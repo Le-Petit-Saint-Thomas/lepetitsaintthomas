@@ -1,3 +1,11 @@
+## IDE
 .idea/
+
+## Commons
+
 node_modules/
 .env
+.eslintcache
+
+## UT
+coverage/
