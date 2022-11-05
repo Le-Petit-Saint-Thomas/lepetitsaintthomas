@@ -1,6 +1,8 @@
 import express, { Express, NextFunction, Request, Response } from 'express';
 import dotenv from 'dotenv';
 import passport from 'passport';
+import session from 'express-session';
+import cors from 'cors';
 import {
   GoogleCallbackParameters,
   Profile,
@@ -13,7 +15,17 @@ dotenv.config();
 const app: Express = express();
 const port = process.env.PORT || 8080;
 
+// Middleware
 app.use(express.json());
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(
+  session({
+    secret: 'keyboard cat',
+    resave: false,
+    saveUninitialized: true,
+    cookie: { secure: true },
+  }),
+);
 app.use(passport.initialize());
 app.use(passport.session());
 
@@ -45,10 +57,8 @@ passport.use(
       profile: Profile,
       done: VerifyCallback,
     ) => {
-      if (req.user) {
-        console.log({ req, accessToken, refreshToken, params, profile, done });
-      }
-      return done(null, profile);
+      console.log(profile);
+      done(null, profile);
     },
   ),
 );
@@ -58,7 +68,8 @@ app.get('/auth/google/failure', (req: Request, res: Response) => {
 });
 
 app.get('/auth/google/success', (req: Request, res: Response) => {
-  res.send(`Welcome ${req?.user}`);
+  console.log({ req, res });
+  res.send(`Welcome ${req.user}`);
 });
 
 app.get(
@@ -85,5 +96,5 @@ app.post('/logout', (req: Request, res: Response, next: NextFunction) => {
 });
 
 app.listen(port, () => {
-  console.log(`⚡️[server]: Server is running at https://localhost:${port}`);
+  console.log(`⚡️[server]: Server is running at http://localhost:${port}`);
 });
