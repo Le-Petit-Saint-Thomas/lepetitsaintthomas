@@ -1,8 +1,6 @@
-import Button, {
-  ButtonColor,
-  ButtonSize,
-  ButtonStyle,
-} from "../components/Button";
+import Button, {ButtonColor, ButtonSize, ButtonStyle,} from "../components/Button";
+import Gallery, {GallerySize} from "../components/Gallery";
+import Footer from "../components/Footer";
 
 export default function Home() {
   return (
@@ -154,6 +152,30 @@ export default function Home() {
           <img src="/logos/white-submenus.png" className=''/>
         </div>
       </main> */}
+
+        <Gallery images={['/photos/restaurant/gallery-1.jpg', '/photos/restaurant/gallery-2.jpg', '/photos/restaurant/gallery-3.jpg', '/photos/restaurant/gallery-4.jpg', '/photos/restaurant/gallery-5.jpg', '/photos/restaurant/gallery-6.jpg']} size={GallerySize.S}/>
+
+        <br />
+        <br />
+
+        <Gallery images={['/photos/restaurant/gallery-1.jpg', '/photos/restaurant/gallery-2.jpg', '/photos/restaurant/gallery-3.jpg', '/photos/restaurant/gallery-4.jpg', '/photos/restaurant/gallery-5.jpg', '/photos/restaurant/gallery-6.jpg']} size={GallerySize.M}/>
+
+        <br />
+        <br />
+
+        <Gallery images={['/photos/restaurant/gallery-1.jpg', '/photos/restaurant/gallery-2.jpg', '/photos/restaurant/gallery-3.jpg', '/photos/restaurant/gallery-4.jpg', '/photos/restaurant/gallery-5.jpg', '/photos/restaurant/gallery-6.jpg']} size={GallerySize.L}/>
+
+        <br />
+        <br />
+
+        <Gallery images={['/photos/restaurant/gallery-1.jpg', '/photos/restaurant/gallery-2.jpg', '/photos/restaurant/gallery-3.jpg', '/photos/restaurant/gallery-4.jpg', '/photos/restaurant/gallery-5.jpg', '/photos/restaurant/gallery-6.jpg']} size={GallerySize.XL}/>
+
+        <br />
+        <br />
+
+{/*
+        <Footer></Footer>
+*/}
     </div>
   );
 }

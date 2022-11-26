@@ -10,6 +10,7 @@ module.exports = {
     colors: {
       orange: "#c2693b",
       gray: "#404040",
+      black: "#000000",
       white: "#FFFFFF",
     },
   },
