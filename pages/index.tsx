@@ -2,6 +2,16 @@ import Button, {ButtonColor, ButtonSize, ButtonStyle} from "../components/Button
 import Gallery, {GallerySize} from "../components/Gallery";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
+import Maps from "../components/Maps";
+import { Wrapper, Status } from "@googlemaps/react-wrapper";
+import Spinner from "../components/Spinner";
+import {ReactElement} from "react";
+
+const render = (status: Status): ReactElement => {
+    if (status === Status.LOADING) return <Spinner/>;
+    if (status === Status.FAILURE) return <h3>{status} ...</h3>;
+    return <Maps center={{ lat: -34.397, lng: 150.644 }} zoom={4} />;
+};
 
 export default function Home() {
   return (
@@ -18,7 +28,15 @@ export default function Home() {
             text="Hello World Gray"
         />
 
-      <Button
+        <Wrapper
+            apiKey={'AIzaSyAKoV_BDJgixLc3iElZUUPVT1AgApwIKJU'}
+            render={render}
+        >
+            <Maps center={{ lat: -34.397, lng: 150.644 }} zoom={4}/>
+        </Wrapper>
+
+
+        <Button
         onClick={() => console.log("toto")}
         color={ButtonColor.Gray}
         style={ButtonStyle.Outline}
@@ -143,7 +161,7 @@ export default function Home() {
             color={ButtonColor.Gray}
             style={ButtonStyle.Regular}
             text="Hello World Gray"
-            leadingIcon="/icons/cadeau.png"
+            leadingIcon="/icons/present-white.png"
         />
 
         <br />
@@ -154,7 +172,7 @@ export default function Home() {
             color={ButtonColor.Gray}
             style={ButtonStyle.Regular}
             text="Hello World Gray"
-            trailingIcon="/icons/cadeau.png"
+            trailingIcon="/icons/present-white.png"
         />
 
         <br />
@@ -165,8 +183,8 @@ export default function Home() {
             color={ButtonColor.Gray}
             style={ButtonStyle.Regular}
             text="Hello World Gray"
-            leadingIcon="/icons/cadeau.png"
-            trailingIcon="/icons/cadeau.png"
+            leadingIcon="/icons/present-white.png"
+            trailingIcon="/icons/present-white.png"
         />
 
         <br />
