@@ -1,16 +1,22 @@
-import Button, {ButtonColor, ButtonSize, ButtonStyle,} from "../components/Button";
+import Button, {ButtonColor, ButtonSize, ButtonStyle} from "../components/Button";
 import Gallery, {GallerySize} from "../components/Gallery";
 import Footer from "../components/Footer";
+import Navbar from "../components/Navbar";
 
 export default function Home() {
   return (
     <div className="mx-12 my-6">
-      <Button
-        onClick={() => console.log("toto")}
-        color={ButtonColor.Gray}
-        style={ButtonStyle.Regular}
-        text="Hello World Gray"
-      />
+        <Navbar></Navbar>
+
+        <br />
+        <br />
+
+        <Button
+            onClick={() => console.log("toto")}
+            color={ButtonColor.Gray}
+            style={ButtonStyle.Regular}
+            text="Hello World Gray"
+        />
 
       <Button
         onClick={() => console.log("toto")}
@@ -128,6 +134,43 @@ export default function Home() {
         size={ButtonSize.XL}
         text="Hello World Orange"
       />
+
+        <br />
+        <br />
+
+        <Button
+            onClick={() => console.log("toto")}
+            color={ButtonColor.Gray}
+            style={ButtonStyle.Regular}
+            text="Hello World Gray"
+            leadingIcon="/icons/cadeau.png"
+        />
+
+        <br />
+        <br />
+
+        <Button
+            onClick={() => console.log("toto")}
+            color={ButtonColor.Gray}
+            style={ButtonStyle.Regular}
+            text="Hello World Gray"
+            trailingIcon="/icons/cadeau.png"
+        />
+
+        <br />
+        <br />
+
+        <Button
+            onClick={() => console.log("toto")}
+            color={ButtonColor.Gray}
+            style={ButtonStyle.Regular}
+            text="Hello World Gray"
+            leadingIcon="/icons/cadeau.png"
+            trailingIcon="/icons/cadeau.png"
+        />
+
+        <br />
+        <br />
 
       {/* <header className="flex flex-row mb-6">
         <div>LOGO</div>
@@ -173,9 +216,7 @@ export default function Home() {
         <br />
         <br />
 
-{/*
         <Footer></Footer>
-*/}
     </div>
   );
 }

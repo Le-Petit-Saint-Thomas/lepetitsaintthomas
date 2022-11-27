@@ -7,6 +7,7 @@ enum ButtonSize {
   L = "l",
   XL = "xl",
 }
+
 enum ButtonColor {
   White = "white",
   Gray = "gray",
@@ -21,6 +22,8 @@ enum ButtonStyle {
 type ButtonProps = {
   onClick: () => void;
   text: string;
+  leadingIcon?: string;
+  trailingIcon?: string;
   color: ButtonColor;
   style: ButtonStyle;
   size?: ButtonSize;
@@ -42,6 +45,8 @@ const ButtonConfigs: Record<string, string> = {
 
 export default function Button(props: ButtonProps): ReactElement {
   const {
+    leadingIcon,
+    trailingIcon,
     color = ButtonColor.Orange,
     style = ButtonStyle.Outline,
     size = ButtonSize.M,
@@ -50,11 +55,13 @@ export default function Button(props: ButtonProps): ReactElement {
 
   return (
     <button
-      className={` font-semibold text-center uppercase border ${
+      className={` font-semibold text-center uppercase border inline-flex items-center ${
         ButtonConfigs[`${style}-${color}`]
       } ${ButtonConfigs[size]}`}
     >
-      {text}
+      {leadingIcon && <img src={leadingIcon} alt='icon' className="mr-2 w-4 h-4 fill-current"></img>}
+      <span>{text}</span>
+      {trailingIcon && <img src={trailingIcon} alt='icon' className="ml-2 w-4 h-4 fill-current"></img>}
     </button>
   );
 }
