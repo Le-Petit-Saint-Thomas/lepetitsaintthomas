@@ -6,6 +6,7 @@ import Maps from "../components/Maps";
 import { Wrapper, Status } from "@googlemaps/react-wrapper";
 import Spinner from "../components/Spinner";
 import {ReactElement} from "react";
+import Items from "../components/Items";
 
 const render = (status: Status): ReactElement => {
     if (status === Status.LOADING) return <Spinner/>;
@@ -189,6 +190,11 @@ export default function Home() {
 
         <br />
         <br />
+
+        <Items>
+            <div key={1}>Toto</div>
+            <div key={1}>Toto</div>
+        </Items>
 
       {/* <header className="flex flex-row mb-6">
         <div>LOGO</div>
