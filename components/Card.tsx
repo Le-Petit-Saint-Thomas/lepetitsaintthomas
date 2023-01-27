@@ -10,9 +10,9 @@ export default function Card(props: CardProps): ReactElement {
   const { title, body, actions = [] } = props;
 
   return (
-    <div className="max-w-sm p-6 bg-white border border-gray-200 rounded-lg shadow-md text-center">
+    <div className="max-w-sm p-6 text-center">
       <a href="#">
-        <h5 className="mb-2 text-2xl font-goudy tracking-tight text-gray">
+        <h5 className="mb-3 text-2xl font-goudy tracking-tight text-gray">
           {title}
         </h5>
       </a>
