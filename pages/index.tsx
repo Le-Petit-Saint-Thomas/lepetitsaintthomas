@@ -14,7 +14,7 @@ const render = (status: Status): ReactElement => {
     return <Maps center={{ lat: -34.397, lng: 150.644 }} zoom={4} />;
 };
 
-export default function Home() {
+export default function Index() {
   return (
     <div className="mx-12 my-6">
         <Navbar></Navbar>
@@ -186,6 +186,14 @@ export default function Home() {
             text="Hello World Gray"
             leadingIcon="/icons/present-white.png"
             trailingIcon="/icons/present-white.png"
+        />
+
+        <Button
+            onClick={() => console.log("toto")}
+            color={ButtonColor.Orange}
+            style={ButtonStyle.Circle}
+            text="Hello World Gray"
+            centerIcon="/icons/present-white.png"
         />
 
         <br />
