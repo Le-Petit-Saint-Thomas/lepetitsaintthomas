@@ -11,6 +11,7 @@ module.exports = {
       orange: '#c2693b',
       gray: '#404040',
       black: '#000000',
+      beige: '#f4efe9',
       white: '#FFFFFF',
     },
     fontFamily: {
