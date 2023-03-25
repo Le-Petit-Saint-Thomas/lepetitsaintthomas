@@ -43,7 +43,7 @@ export const LPSTHeader: FC = () => {
     },
     {
       key: 'booking',
-      label: <LPSTButton>Réservation</LPSTButton>,
+      label: <LPSTButton>Réserver</LPSTButton>,
       onClick: () => router.push('/booking'),
     },
     {

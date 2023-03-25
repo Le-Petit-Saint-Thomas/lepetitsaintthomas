@@ -1,16 +1,15 @@
 import React from 'react';
 import type { AppProps } from 'next/app';
-import '../styles/style.scss';
 import { ConfigProvider } from 'antd';
 import { LPSTLayout } from '../components';
+import '../styles/style.scss';
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: '#c2693b',
-          fontFamily: 'Sorts Mill Goudy, sans-serif',
+          colorPrimary: '#cf6429',
         },
       }}
     >

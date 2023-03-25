@@ -1,0 +1,23 @@
+.ant-btn {
+    @apply rounded-none;
+
+    &-primary {
+        @apply bg-transparent border border-primary;
+
+        &:hover {
+            @apply bg-primary text-white border-primary  #{!important};
+
+            span {
+                @apply text-white;
+            }
+        }
+
+        span {
+            @apply text-primary;
+        }
+    }
+
+    span {
+        @apply uppercase font-semibold font-barlow;
+    }
+}
