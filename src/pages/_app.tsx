@@ -2,6 +2,7 @@ import '../styles/globals.css';
 import React from 'react';
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
+import { LPSTLayout } from '../components';
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -13,7 +14,9 @@ export default function App({ Component, pageProps }: AppProps) {
         },
       }}
     >
-      <Component {...pageProps} />
+      <LPSTLayout>
+        <Component {...pageProps} />
+      </LPSTLayout>
     </ConfigProvider>
   );
 }

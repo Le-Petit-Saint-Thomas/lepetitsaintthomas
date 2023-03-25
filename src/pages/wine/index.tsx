@@ -1,12 +1,7 @@
-import { NextPage } from "next";
-import { LPSTLayout } from "../../components";
+import { NextPage } from 'next';
 
 export const Wine: NextPage = () => {
-  return (
-    <LPSTLayout>
-      <div>Test</div>
-    </LPSTLayout>
-  );
-}
+  return <div>Wine</div>;
+};
 
 export default Wine;

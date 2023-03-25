@@ -8,5 +8,5 @@ type LPSTContentProps = {
 };
 
 export const LPSTContent: FC<LPSTContentProps> = ({ children }) => {
-  return <Content className="px-12">{children}</Content>;
+  return <Content>{children}</Content>;
 };

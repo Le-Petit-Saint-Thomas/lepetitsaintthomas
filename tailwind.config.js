@@ -6,6 +6,7 @@ module.exports = {
   theme: {
     fontFamily: {
       goudy: ['Sorts Mill Goudy', 'serif'],
+      barlow: ['Barlow', 'serif'],
     },
   },
   plugins: [],

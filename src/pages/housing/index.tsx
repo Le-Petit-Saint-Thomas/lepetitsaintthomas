@@ -1,12 +1,7 @@
-import { NextPage } from "next";
-import { LPSTLayout } from "../../components";
+import { NextPage } from 'next';
 
 export const Housing: NextPage = () => {
-  return (
-    <LPSTLayout>
-      <div>Test</div>
-    </LPSTLayout>
-  );
-}
+  return <div>Housing</div>;
+};
 
 export default Housing;
