@@ -1,7 +1,7 @@
 import React from 'react';
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
-import { LPSTLayout } from '../components';
+import { Axeptio, LPSTLayout } from '../components';
 import '../styles/style.scss';
 
 export default function App({ Component, pageProps }: AppProps) {
@@ -16,6 +16,7 @@ export default function App({ Component, pageProps }: AppProps) {
       <LPSTLayout>
         <Component {...pageProps} />
       </LPSTLayout>
+      <Axeptio />
     </ConfigProvider>
   );
 }

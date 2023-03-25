@@ -1,0 +1,1 @@
+export { Axeptio } from './axeptio';
