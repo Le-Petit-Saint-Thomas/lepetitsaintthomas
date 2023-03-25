@@ -1,7 +1,9 @@
 import { FC } from 'react';
 import { useRouter } from 'next/router';
 import { Layout, Menu } from 'antd';
+import { ShoppingOutlined } from '@ant-design/icons';
 import type { ItemType } from 'antd/lib/menu/hooks/useItems';
+import { LPSTButton } from '../button/button';
 
 const { Header } = Layout;
 
@@ -39,11 +41,26 @@ export const LPSTHeader: FC = () => {
       label: 'Contact',
       onClick: () => router.push('/contact'),
     },
+    {
+      key: 'booking',
+      label: <LPSTButton>Réservation</LPSTButton>,
+      onClick: () => router.push('/booking'),
+    },
+    {
+      key: 'offer',
+      label: <LPSTButton>Offrir</LPSTButton>,
+      onClick: () => router.push('/offer'),
+    },
+    {
+      key: 'shop',
+      itemIcon: <ShoppingOutlined />,
+      onClick: () => router.push('/shop'),
+    },
   ];
 
   return (
-    <Header>
-      <div className="logo" />
+    <Header className="sticky p-0 m-0">
+      {/* TODO: Add logo */}
       <Menu mode="horizontal" items={items} />
     </Header>
   );
