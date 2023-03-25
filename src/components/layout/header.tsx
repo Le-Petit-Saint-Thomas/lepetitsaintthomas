@@ -3,13 +3,9 @@ import { useRouter } from 'next/router';
 import { Layout, Menu } from 'antd';
 import type { ItemType } from 'antd/lib/menu/hooks/useItems';
 
-const { Header, Content, Footer } = Layout;
+const { Header } = Layout;
 
-type LPSTLayoutProps = {
-  children: React.ReactNode;
-};
-
-export const LPSTLayout: FC<LPSTLayoutProps> = ({ children }) => {
+export const LPSTHeader: FC = () => {
   const router = useRouter();
 
   const items: ItemType[] = [
@@ -30,7 +26,7 @@ export const LPSTLayout: FC<LPSTLayoutProps> = ({ children }) => {
     },
     {
       key: 'catering',
-      label: 'A propos',
+      label: 'Traiteur',
       onClick: () => router.push('/catering'),
     },
     {
@@ -46,18 +42,9 @@ export const LPSTLayout: FC<LPSTLayoutProps> = ({ children }) => {
   ];
 
   return (
-    <Layout>
-      <Header>
-        <div className="logo" />
-        <Menu
-          mode="horizontal"
-          items={items}
-        />
-      </Header>
-      <Content style={{ padding: '0 50px' }}>{children}</Content>
-      <Footer className="text-center">
-        <div>toto</div>
-      </Footer>
-    </Layout>
+    <Header>
+      <div className="logo" />
+      <Menu mode="horizontal" items={items} />
+    </Header>
   );
 };
