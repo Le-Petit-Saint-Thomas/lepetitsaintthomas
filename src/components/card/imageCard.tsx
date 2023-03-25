@@ -11,7 +11,7 @@ export const LPSTImageCard: FC<LPSTImageCardProps> = (props) => {
   return (
     <Card
       {...props}
-      className={`${className} last:[&>*]:p-0 rounded-none min-h-24`}
+      className={`${className} last:[&>*]:p-0 rounded-none`}
     ></Card>
   );
 };

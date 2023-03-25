@@ -1,7 +1,7 @@
 import { List } from 'antd';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { LPSTImageCard, LPSTImageText } from '../components';
+import { LPSTImage, LPSTImageCard } from '../components';
 
 export const Home: NextPage = () => {
   const router = useRouter();
@@ -31,33 +31,35 @@ export const Home: NextPage = () => {
 
   return (
     <>
-      <section>
-        <img src="/photos/about/banner.jpg" alt="banner"></img>
-      </section>
-      <section>
-        <List
-          grid={{
-            gutter: 16,
-            column: 4,
-            xs: 1,
-            sm: 2,
-            md: 2,
-            lg: 4,
-          }}
-          dataSource={items}
-          renderItem={(item) => (
-            <List.Item>
-              <LPSTImageCard
-                className='[&>.ant-card-cover]:relative [&>.ant-card-cover]:text-center'
-                cover={<LPSTImageText src={item.src} alt={item.title} />}
-                bordered={false}
-                onClick={() => router.push(item.route)}
-                hoverable
-              />
-            </List.Item>
-          )}
-        />
-      </section>
+      {/* <section>
+        <LPSTImage
+          src="/photos/about/banner.jpg"
+          alt="banner"
+          preview={false}
+          className={'object-cover'}
+        ></LPSTImage>
+      </section> */}
+      <List
+        grid={{
+          gutter: 16,
+          column: 4,
+          xs: 1,
+          sm: 2,
+          md: 4,
+          lg: 4,
+        }}
+        dataSource={items}
+        renderItem={(item) => (
+          <List.Item>
+            <LPSTImageCard
+              cover={<LPSTImage src={item.src} alt={item.title}/>}
+              bordered={false}
+              onClick={() => router.push(item.route)}
+              hoverable
+            />
+          </List.Item>
+        )}
+      />
     </>
   );
 };

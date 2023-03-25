@@ -1,6 +1,6 @@
-import '../styles/globals.css';
 import React from 'react';
 import type { AppProps } from 'next/app';
+import '../styles/style.scss';
 import { ConfigProvider } from 'antd';
 import { LPSTLayout } from '../components';
 
