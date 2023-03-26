@@ -78,7 +78,7 @@ export const Home: NextPage = () => {
         </Col>
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h4>Restaurant le Petit Saint Thomas</h4>
+            <h3 className="text-3xl">Restaurant le Petit Saint Thomas</h3>
             <p>
               Un restaurant gastronomique en Vendée niché au coeur de la bande
               rétro-littorale vendéenne, entre Noirmoutier et Nantes.
@@ -88,36 +88,87 @@ export const Home: NextPage = () => {
               Thomas travaille des produits locaux, de saison et 100%
               fait-maison.
             </p>
-            <a>En savoir plus</a>
+            <LPSTButton type="link">En savoir plus</LPSTButton>
             <LPSTButton type="primary" className="h-auto !border-2">
               Réserver une table <br /> au restaurant
             </LPSTButton>
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-primary">
+      <Row className="p-12">
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/david-magali.png"
-              alt="David et Magali"
+              src="/photos/about/catering.png"
+              alt=""
             />
           </div>
         </Col>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
-          <div className="flex flex-col gap-2 text-center items-center justify-center">
-            <h4>Restaurant le Petit Saint Thomas</h4>
+          <div className="flex flex-col gap-4 text-center items-center justify-center">
+            <h3 className="text-3xl">Traiteur le Petit Saint Thomas</h3>
             <p>
-              Un restaurant gastronomique en Vendée niché au coeur de la bande
-              rétro-littorale vendéenne, entre Noirmoutier et Nantes.
+              A la recherche d’un traiteur mariage sur-mesure ? Découvrez nos
+              prestations traiteur en Vendée et en Loire-Atlantique. Mariages,
+              anniversaires, événements professionnels, événements particuliers…
+              Confiez-nous vos plus beaux moments.
+            </p>
+            <LPSTButton type="link">En savoir plus</LPSTButton>
+          </div>
+        </Col>
+      </Row>
+      <Row className="p-12">
+        <Col xs={{ span: 24, order: 1 }} lg={12}>
+          <div className="flex items-center justify-center">
+            <LPSTImage
+              className="max-w-xs max-h-xs"
+              src="/photos/about/sarah.png"
+              alt="Sarah"
+            />
+          </div>
+        </Col>
+        <Col xs={{ span: 24, order: 2 }} lg={12}>
+          <div className="flex flex-col gap-4 text-center items-center justify-center">
+            <h3 className="text-3xl">
+              Bar à Vins et à Manger du Petit Saint Thomas
+            </h3>
+            <p>
+              Découvrez votre nouveau bar à vins en Vendée. Concept de bar à
+              vins et bar à tapas, découvrez une sélection de vins et de petits
+              plats travaillés avec soin, à partager.
             </p>
             <p>
-              Restaurant BIB Michelin et Maître Restaurateur, Le Petit Saint
-              Thomas travaille des produits locaux, de saison et 100%
-              fait-maison.
+              Profitez du bar à vin et à manger les jeudi et vendredi soir et
+              lors de nos soirées dégustation de vin…
             </p>
-            <a>En savoir plus</a>
+            <LPSTButton type="link">En savoir plus</LPSTButton>
+            <LPSTButton type="primary" className="h-auto !border-2">
+              Réserver une table <br /> au bar à vins
+            </LPSTButton>
+          </div>
+        </Col>
+      </Row>
+      <Row className="p-12">
+        <Col xs={{ span: 24, order: 2 }} lg={12}>
+          <div className="flex items-center justify-center">
+            <LPSTImage
+              className="max-w-xs max-h-xs"
+              src="/photos/about/villa.png"
+              alt="Villa"
+            />
+          </div>
+        </Col>
+        <Col xs={{ span: 24, order: 1 }} lg={12}>
+          <div className="flex flex-col gap-4 text-center items-center justify-center">
+            <h3 className="text-3xl">Les Villas du Petit Saint Thomas</h3>
+            <p>
+              Et pourquoi ne pas privatiser ou louer une villa en Vendée ?
+              Découvrez nos deux gîtes en Vendée avec piscine. Non loin du bord
+              de mer, à proximité de la ville et des activités, choisissez la
+              villa au charme d’antan ou la villa d’architecte…
+            </p>
+            <LPSTButton type="link">Bientôt disponible</LPSTButton>
           </div>
         </Col>
       </Row>
