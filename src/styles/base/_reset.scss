@@ -1,6 +1,6 @@
 html,
 body {
-    @apply px-6;
+    @apply px-0;
 }
 
 p {
@@ -9,4 +9,11 @@ p {
 
 * {
     @apply font-goudy;
+}
+
+@screen lg {
+    html,
+    body {
+        @apply px-6;
+    }
 }
