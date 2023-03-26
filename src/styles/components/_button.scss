@@ -38,4 +38,8 @@
             @apply uppercase;
         }
     }
+
+    &.ant-btn-circle {
+        @apply bg-primary;
+    }
 }

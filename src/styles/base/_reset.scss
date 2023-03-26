@@ -1,12 +1,12 @@
 html,
 body {
-    padding: 0 24px;
-}
-
-* {
-    @apply font-goudy;
+    @apply px-6;
 }
 
 p {
     @apply font-barlow font-light;
+}
+
+* {
+    @apply font-goudy;
 }
