@@ -27,8 +27,34 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploy on Google Cloud
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Before running this command, you need to install [Google cloud SDK](https://cloud.google.com/sdk/docs/install-sdk).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+1. Install SDK
+
+```bash
+brew install --cask google-cloud-sdk
+```
+
+2. Run deployment
+
+```bash
+npm run deploy
+```
+
+3. You can stream logs from the command line by running (optional):
+
+```bash
+gcloud app logs tail -s default
+```
+
+4. To view your application in the web browser run:
+
+```bash
+gcloud app browse
+```
+
+## TODO
+
+- Create Github CI / CD for automatic deployment
