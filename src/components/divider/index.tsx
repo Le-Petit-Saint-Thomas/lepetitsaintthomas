@@ -1,0 +1,1 @@
+export { LPSTDivider } from './divider';
