@@ -1,37 +1,32 @@
 import { Booking as BookingModel } from '@prisma/client';
-import { IBookingRepository } from 'src/application/interfaces';
-import { Dependencies } from 'src/infrastructure/di';
-import { Booking } from 'src/domain/entities';
+import { IBookingRepository } from '@application/interfaces';
+import { Dependencies } from '@infrastructure/di';
+import { Booking } from '@domain/entities';
 
 export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBookingRepository => {
   const toEntity = (booking: BookingModel) => {
+    const { comment } = booking;
+
     return new Booking({
-      id: booking.id,
-      firstName: booking.firstName,
-      lastName: booking.lastName,
-      email: booking.email,
-      phone: booking.phone,
-      seats: booking.seats,
-      arrivalDate: booking.arrivalDate,
-      comment: booking.comment ?? undefined,
-      category: booking.category,
-      createdAt: booking.createdAt,
-      updatedAt: booking.updatedAt,
+      ...booking,
+      comment: comment ?? undefined,
     });
   };
 
   return {
     async create({ booking }) {
+      const { firstName, lastName, email, phone, seats, arrivalDate, comment, category } = booking;
+
       const { id } = await db.booking.create({
         data: {
-          firstName: booking.firstName,
-          lastName: booking.lastName,
-          email: booking.email,
-          phone: booking.phone,
-          seats: booking.seats,
-          arrivalDate: booking.arrivalDate,
-          comment: booking.comment,
-          category: booking.category,
+          firstName,
+          lastName,
+          email,
+          phone,
+          seats,
+          arrivalDate,
+          comment,
+          category,
         },
       });
 

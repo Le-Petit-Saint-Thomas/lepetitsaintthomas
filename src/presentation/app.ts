@@ -1,0 +1,37 @@
+import express from 'express';
+import helmet from 'helmet';
+
+import cors from 'cors';
+import passport from 'passport';
+import session from 'express-session';
+
+import { buildHandleNotFound, buildHandleException } from './http/middlewares';
+import * as router from './http/routes';
+import { Dependencies } from './container';
+
+export function buildApp(dependencies: Dependencies) {
+  const app = express();
+
+  // Middlewares
+  app.use(helmet());
+  app.use(express.json());
+  app.use(cors());
+  app.use(
+    session({
+      secret: 'keyboard cat',
+      resave: false,
+      saveUninitialized: true,
+      cookie: { secure: true },
+    }),
+  );
+  app.use(passport.initialize());
+  app.use(passport.session());
+  app.use('/health', (_req, res) => res.status(200).send('OK'));
+  app.use('*', buildHandleNotFound());
+  app.use(buildHandleException(dependencies));
+
+  // Routes
+  app.use('/bookings', router.Booking({ dependencies, router: express.Router() }));
+
+  return app;
+}

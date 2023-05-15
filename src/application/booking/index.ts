@@ -1,15 +1,15 @@
 import { Dependencies } from '@infrastructure/di';
 import { buildCreateBookingHandler } from './commandHandlers';
-import { buildGetBookingHandler, buildListBookingQuery } from './queryHandlers';
+import { buildGetBookingHandler, buildListBookingHandler } from './queryHandlers';
 
-export function buildBooking(dependencies: Dependencies) {
+export const buildBooking = (dependencies: Dependencies) => {
   return {
     commands: {
       createBooking: buildCreateBookingHandler(dependencies),
     },
     queries: {
-      getBooking: buildGetBookingQuery(dependencies),
-      listBooking: buildListBookingQuery(dependencies),
+      getBooking: buildGetBookingHandler(dependencies),
+      listBooking: buildListBookingHandler(dependencies),
     },
   };
-}
+};

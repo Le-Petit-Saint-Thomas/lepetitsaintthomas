@@ -1,6 +1,6 @@
 import { asFunction, asValue, Resolver } from 'awilix';
 import { PrismaClient } from '@prisma/client';
-import * as Interfaces from 'src/application/interfaces';
+import * as Interfaces from '@application/interfaces';
 import * as repositories from './repositories';
 import { buildLogger } from './logger';
 

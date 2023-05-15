@@ -1,6 +1,6 @@
-import { Dependencies } from 'src/infrastructure/di';
-import { NotFoundException } from 'src/application/exceptions';
-import { Booking } from 'src/domain/entities';
+import { Dependencies } from '@infrastructure/di';
+import { NotFoundException } from '@application/exceptions';
+import { Booking } from '@domain/entities';
 
 export function GetBookingDTO(booking: Booking) {
   return {
@@ -25,7 +25,7 @@ export type GetBookingQuery = Readonly<{
 export function buildGetBookingHandler({
   bookingRepository,
 }: Pick<Dependencies, 'bookingRepository'>) {
-  return async function getPostQuery({ id }: GetBookingQuery) {
+  return async function getBookingQuery({ id }: GetBookingQuery) {
     const booking = await bookingRepository.getById({ id });
 
     if (!booking) {

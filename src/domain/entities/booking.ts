@@ -3,7 +3,7 @@ import { Category as CategoryModel } from '@prisma/client';
 export type Category = CategoryModel;
 
 export class Booking {
-  public id: string;
+  public id?: string;
 
   public firstName: string;
 
@@ -26,7 +26,7 @@ export class Booking {
   public updatedAt: Date;
 
   constructor(booking: {
-    id: string;
+    id?: string;
     firstName: string;
     lastName: string;
     email: string;

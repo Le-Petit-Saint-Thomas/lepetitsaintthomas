@@ -5,7 +5,7 @@ export type Dependencies = {
   booking: ReturnType<typeof buildBooking>;
 };
 
-export function makeApplication(): {
+export function buildApplication(): {
   [dependency in keyof Dependencies]: Resolver<Dependencies[dependency]>;
 } {
   return {

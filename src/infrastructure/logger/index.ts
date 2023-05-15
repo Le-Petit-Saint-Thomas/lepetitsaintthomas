@@ -1,5 +1,5 @@
 import winston from 'winston';
-import { ILogger } from 'src/application/interfaces';
+import { ILogger } from '@application/interfaces';
 
 export function buildLogger(): ILogger {
   return winston.createLogger({
