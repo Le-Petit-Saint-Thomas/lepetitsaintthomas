@@ -10,6 +10,8 @@ import * as router from './http/routes';
 import { Dependencies } from './container';
 
 export function buildApp(dependencies: Dependencies) {
+  const { logger } = dependencies;
+
   const app = express();
 
   // Middlewares
@@ -26,12 +28,16 @@ export function buildApp(dependencies: Dependencies) {
   );
   app.use(passport.initialize());
   app.use(passport.session());
-  app.use('/health', (_req, res) => res.status(200).send('OK'));
-  app.use('*', buildHandleNotFound());
-  app.use(buildHandleException(dependencies));
+  app.use('/health', (_req, res) => {
+    logger.info({ message: 'Healthcheck OK' });
+    res.status(200).send('OK');
+  });
 
   // Routes
   app.use('/bookings', router.Booking({ dependencies, router: express.Router() }));
+
+  app.use('*', buildHandleNotFound());
+  app.use(buildHandleException(dependencies));
 
   return app;
 }

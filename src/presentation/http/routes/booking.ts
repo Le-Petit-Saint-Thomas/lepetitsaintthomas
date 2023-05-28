@@ -7,7 +7,7 @@ export const Booking = ({
 }: {
   dependencies: Dependencies;
   router: IRouter;
-}) => {
+}): IRouter => {
   router.post('/', async function createBooking(request, response, next) {
     const { body } = request;
 

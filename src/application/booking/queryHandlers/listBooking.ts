@@ -67,7 +67,7 @@ export const validate = async (query: ListBookingsQuery) => {
       pageSize: z.number().min(1).max(50).int().positive(),
     });
 
-    await schema.safeParseAsync(query);
+    await schema.parseAsync(query);
   } catch (error) {
     const zodError = error as z.ZodError;
     throw new ValidationException(zodError.issues);

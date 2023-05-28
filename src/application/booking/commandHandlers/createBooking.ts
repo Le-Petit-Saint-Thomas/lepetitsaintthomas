@@ -25,12 +25,12 @@ export const validate = async (command: CreateBookingCommand) => {
       email: z.string().email(),
       phone: z.string().refine(validator.isMobilePhone),
       seats: z.number().int().positive(),
-      arrivalDate: z.date(),
+      arrivalDate: z.string().datetime(),
       comment: z.string().optional(),
       category: z.nativeEnum(Category),
     });
 
-    await schema.safeParseAsync(command);
+    await schema.parseAsync(command);
   } catch (error) {
     const zodError = error as z.ZodError;
     throw new ValidationException(zodError.issues);
@@ -39,7 +39,9 @@ export const validate = async (command: CreateBookingCommand) => {
 
 export const buildCreateBookingHandler = ({
   bookingRepository,
-}: Pick<Dependencies, 'bookingRepository'>) => {
+  mail,
+  logger,
+}: Pick<Dependencies, 'logger' | 'mail' | 'bookingRepository'>) => {
   return async function createBookingCommand(command: CreateBookingCommand) {
     const { firstName, lastName, email, phone, seats, arrivalDate, comment, category } = command;
 
@@ -58,7 +60,25 @@ export const buildCreateBookingHandler = ({
       updatedAt: new Date(),
     });
 
-    // TODO: Send email to the customer using `nodemailer` before saving the booking
+    const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
+      await mail.send({
+        to: email,
+        subject: `Votre réservation a bien été prise en compte pour ${seats} personne(s), le ${arrivalDate}`,
+        html: `<body><h1>Bonjour ${firstName} ${lastName}</h1></body>`,
+      }),
+      await mail.send({
+        to: process.env.LPST_RESERVATION_EMAIL!, // FIX: non-null assertion
+        subject: `Vous avez reçu une réservation pour ${seats} personne(s), pour le ${category} (${arrivalDate})`,
+        html: `<body><h1>On aime pas les végans : ${comment}</h1></body>`,
+      }),
+    ]);
+
+    logger.info({
+      message: {
+        client,
+        lepetitsaintthomas,
+      },
+    });
 
     const { id } = await bookingRepository.create({ booking });
 

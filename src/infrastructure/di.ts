@@ -3,9 +3,11 @@ import { PrismaClient } from '@prisma/client';
 import * as Interfaces from '@application/interfaces';
 import * as repositories from './repositories';
 import { buildLogger } from './logger';
+import { buildMailSender } from './mail';
 
 export type Dependencies = {
   db: PrismaClient;
+  mail: Interfaces.IMail;
   logger: Interfaces.ILogger;
   bookingRepository: Interfaces.IBookingRepository;
 };
@@ -16,14 +18,17 @@ export const buildInfrastructure = (): {
   const logger = buildLogger();
   const db = new PrismaClient();
 
-  db.$connect().catch(() => {
-    logger.error({ detail: 'Failed to establish a connection to the database!' });
-    process.exit(1);
-  });
+  db.$connect()
+    .then(() => logger.info({ message: 'Successfully connected to the database!' }))
+    .catch(() => {
+      logger.error({ message: 'Failed to establish a connection to the database!' });
+      process.exit(1);
+    });
 
   return {
     db: asValue(db),
     logger: asValue(logger),
+    mail: asFunction(buildMailSender).singleton(),
     bookingRepository: asFunction(repositories.buildBookingRepository).singleton(),
   };
 };

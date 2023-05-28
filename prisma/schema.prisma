@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -15,7 +12,7 @@ model Booking {
   firstName   String   @db.VarChar(255)
   lastName    String   @db.VarChar(255)
   email       String
-  phone       String   @db.VarChar(15) //E.164 format
+  phone       String   @db.VarChar(15)
   seats       Int      @db.SmallInt
   arrivalDate DateTime
   comment     String?

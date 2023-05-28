@@ -5,7 +5,8 @@ import {
   Dependencies as InfrastructureDependencies,
 } from '@infrastructure/di';
 
-export type Dependencies = Pick<InfrastructureDependencies, 'logger'> & ApplicationDependencies;
+export type Dependencies = Pick<InfrastructureDependencies, 'mail' | 'logger'> &
+  ApplicationDependencies;
 
 export const buildContainer = () => {
   const container = createContainer();
