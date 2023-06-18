@@ -1,9 +1,10 @@
 import { FC } from 'react';
 import { useRouter } from 'next/router';
-import { Layout, Menu } from 'antd';
+import { Col, Layout, Menu, Row } from 'antd';
 import { ShoppingOutlined } from '@ant-design/icons';
 import type { ItemType } from 'antd/lib/menu/hooks/useItems';
 import { LPSTButton } from '../button/button';
+import Link from 'next/link';
 
 const { Header } = Layout;
 
@@ -59,8 +60,7 @@ export const LPSTHeader: FC = () => {
   ];
 
   return (
-    <Header className="sticky p-0 m-0">
-      {/* TODO: Add logo */}
+    <Header>
       <Menu mode="horizontal" items={items} />
     </Header>
   );

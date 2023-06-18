@@ -8,22 +8,22 @@ export const Home: NextPage = () => {
 
   const items = [
     {
-      src: '/photos/about/wine-menu.jpg',
+      src: '/photos/home/wine-menu.jpg',
       title: 'Bar à vin',
       route: '/wine',
     },
     {
-      src: '/photos/about/restaurant-menu.jpg',
+      src: '/photos/home/restaurant-menu.jpg',
       title: 'Restaurant',
       route: '/restaurant',
     },
     {
-      src: '/photos/about/catering-menu.jpg',
+      src: '/photos/home/catering-menu.jpg',
       title: 'Traiteur',
       route: '/catering',
     },
     {
-      src: '/photos/about/villa-menu.jpg',
+      src: '/photos/home/villa-menu.jpg',
       title: 'Villas',
       route: '/housing',
     },
@@ -33,7 +33,7 @@ export const Home: NextPage = () => {
     <>
       <section className="flex items-center justify-center relative">
         <LPSTImage
-          src="/photos/about/banner.jpg"
+          src="/photos/home/banner.jpg"
           alt="banner"
           preview={false}
           className={'object-cover'}
@@ -71,7 +71,7 @@ export const Home: NextPage = () => {
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/david-magali.png"
+              src="/photos/home/david-magali.png"
               alt="David et Magali"
             />
           </div>
@@ -100,7 +100,7 @@ export const Home: NextPage = () => {
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/catering.png"
+              src="/photos/home/catering.png"
               alt=""
             />
           </div>
@@ -123,7 +123,7 @@ export const Home: NextPage = () => {
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/sarah.png"
+              src="/photos/home/sarah.png"
               alt="Sarah"
             />
           </div>
@@ -154,7 +154,7 @@ export const Home: NextPage = () => {
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/villa.png"
+              src="/photos/home/villa.png"
               alt="Villa"
             />
           </div>
