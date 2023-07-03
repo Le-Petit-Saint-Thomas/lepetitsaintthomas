@@ -1,10 +1,9 @@
 import { FC } from 'react';
 import { useRouter } from 'next/router';
-import { Col, Layout, Menu, Row } from 'antd';
+import { Layout, Menu } from 'antd';
 import { ShoppingOutlined } from '@ant-design/icons';
 import type { ItemType } from 'antd/lib/menu/hooks/useItems';
 import { LPSTButton } from '../button/button';
-import Link from 'next/link';
 
 const { Header } = Layout;
 

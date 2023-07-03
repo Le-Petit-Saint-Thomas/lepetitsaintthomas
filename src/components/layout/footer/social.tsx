@@ -5,8 +5,8 @@ import { TripadvisorIcon, FacebookIcon, InstagramIcon } from '../../icons';
 
 export const LPSTFooterSocial: FC = () => {
   return (
-    <Col xs={24} lg={8}>
-      <Row className="pl-12 lg:pl-24 gap-4">
+    <Col className="[&_*]:font-barlow" xs={24} lg={8}>
+      <Row className="px-12 lg:px-24 gap-4">
         <Col className="flex items-center gap-2" xs={24}>
           <LPSTButton type="primary" shape="circle">
             <FacebookIcon />
@@ -19,7 +19,7 @@ export const LPSTFooterSocial: FC = () => {
           </LPSTButton>
         </Col>
         <Col xs={24}>
-          <span className="[&>*]:font-barlow font-barlow">
+          <span>
             <span className="font-semibold">
               Le Petit Saint Thomas
               <br />

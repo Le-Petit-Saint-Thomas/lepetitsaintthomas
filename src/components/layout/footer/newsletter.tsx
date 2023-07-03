@@ -1,62 +1,64 @@
 import { FC } from 'react';
-import { Col, Row } from 'antd';
+import { Col, Input, Row, Form } from 'antd';
 import { LPSTButton } from '../../button';
-import { TripadvisorIcon, FacebookIcon, InstagramIcon } from '../../icons';
+
+type FormValues = {
+  email: string;
+};
 
 export const LPSTFooterNewsletter: FC = () => {
+  const [form] = Form.useForm();
+
+  const onSubmit = (values: FormValues) => {
+    console.log(values);
+    // Bind to API
+  };
+
   return (
     <Col
-      className="border-white border-x border-y-0 border-solid"
+      className="border-white border-x border-y-0 border-solid [&_*]:font-barlow"
       xs={24}
       lg={8}
     >
       <Row className="px-12 gap-4">
-        <Col className="flex items-center gap-2" xs={24}>
-          <LPSTButton type="primary" shape="circle">
-            <FacebookIcon />
-          </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
-            <InstagramIcon />
-          </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
-            <TripadvisorIcon />
-          </LPSTButton>
+        <Col
+          className="border-solid border-0  border-b-2 border-primary max-w-[30px]"
+          xs={24}
+        >
+          <h3 className="font-semibold uppercase">Newsletter</h3>
         </Col>
-        <Col xs={24}>
-          <span className="[&>*]:font-barlow font-barlow">
-            <span className="font-semibold">
-              Le Petit Saint Thomas
-              <br />
-            </span>
-            25 rue de Lattre de Tassigny
-            <br />
-            85710 La Garnache
-            <br />
-            <LPSTButton
-              type="link"
-              className="[&_span]:text-white  h-auto leading-tight p-0"
-              href="tel:+330251490599"
-            >
-              02 51 49 05 99
-            </LPSTButton>
+        <Col className="items-center" xs={24}>
+          <span>
+            Inscrivez-vous à notre newsletter pour ne rien rater de nos
+            actualités.
+            <Form form={form} className="[&>*]:mb-4 mt-4" onFinish={onSubmit}>
+              <Form.Item
+                name="email"
+                required
+                rules={[
+                  { required: true, message: 'Entrez une adresse email' },
+                  {
+                    pattern: /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+                    message: 'Adresse mail non valide',
+                  },
+                ]}
+              >
+                <Input
+                  className="bg-[#404040] text-white rounded-none placeholder:text-white"
+                  placeholder="Entrez votre email"
+                ></Input>
+              </Form.Item>
+              <Form.Item>
+                <LPSTButton
+                  className="bg-[#404040] text-white"
+                  type="default"
+                  htmlType="submit"
+                >
+                  S&apos;abonner
+                </LPSTButton>
+              </Form.Item>
+            </Form>
           </span>
-        </Col>
-        <Col xs={24}>
-          <LPSTButton
-            type="link"
-            className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
-            href="mailto:contact@lepetitsaintthomas.com"
-          >
-            contact@lepetitsaintthomas.com
-          </LPSTButton>
-          <br />
-          <LPSTButton
-            type="link"
-            className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
-            href="mailto:reservationssaintthomas@gmail.com"
-          >
-            reservationssaintthomas@gmail.com
-          </LPSTButton>
         </Col>
       </Row>
     </Col>

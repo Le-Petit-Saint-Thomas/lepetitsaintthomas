@@ -1,58 +1,27 @@
 import { FC } from 'react';
 import { Col, Row } from 'antd';
-import { LPSTButton } from '../../button';
-import { TripadvisorIcon, FacebookIcon, InstagramIcon } from '../../icons';
 
 export const LPSTFooterHours: FC = () => {
   return (
-    <Col xs={24} lg={8}>
-      <Row className="pl-12 lg:pl-24 gap-4">
-        <Col className="flex items-center gap-2" xs={24}>
-          <LPSTButton type="primary" shape="circle">
-            <FacebookIcon />
-          </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
-            <InstagramIcon />
-          </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
-            <TripadvisorIcon />
-          </LPSTButton>
+    <Col className='[&_*]:font-barlow' xs={24} lg={8}>
+      <Row className="px-12 gap-4">
+        <Col
+          className="border-solid border-0  border-b-2 border-primary max-w-[30px]"
+          xs={24}
+        >
+          <h3 className="font-semibold uppercase">Horaires</h3>
         </Col>
         <Col xs={24}>
-          <span className="[&>*]:font-barlow font-barlow">
-            <span className="font-semibold">
-              Le Petit Saint Thomas
-              <br />
-            </span>
-            25 rue de Lattre de Tassigny
+          <span>
+            <span className="font-semibold">Ouvert</span>
             <br />
-            85710 La Garnache
+            du <span className="font-semibold">mercredi au samedi:</span>
             <br />
-            <LPSTButton
-              type="link"
-              className="[&_span]:text-white  h-auto leading-tight p-0"
-              href="tel:+330251490599"
-            >
-              02 51 49 05 99
-            </LPSTButton>
+            12h15 - 13h45 et 19h30 - 21h00
+            <br />
+            <br />
+            <span className="font-semibold">Dimanche</span>: 12h15 - 13h45
           </span>
-        </Col>
-        <Col xs={24}>
-          <LPSTButton
-            type="link"
-            className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
-            href="mailto:contact@lepetitsaintthomas.com"
-          >
-            contact@lepetitsaintthomas.com
-          </LPSTButton>
-          <br />
-          <LPSTButton
-            type="link"
-            className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
-            href="mailto:reservationssaintthomas@gmail.com"
-          >
-            reservationssaintthomas@gmail.com
-          </LPSTButton>
         </Col>
       </Row>
     </Col>
