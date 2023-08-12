@@ -8,7 +8,7 @@ import {
 export type Dependencies = Pick<InfrastructureDependencies, 'mail' | 'logger'> &
   ApplicationDependencies;
 
-export const buildContainer = () => {
+export const buildContainer = (): Dependencies => {
   const container = createContainer();
 
   container.register({
@@ -16,5 +16,5 @@ export const buildContainer = () => {
     ...buildApplication(),
   });
 
-  return container.cradle as Dependencies;
+  return container.cradle;
 };

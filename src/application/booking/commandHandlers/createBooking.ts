@@ -6,6 +6,10 @@ import { ValidationException } from '@application/exceptions';
 import { Dependencies } from '@infrastructure/di';
 import { Booking } from '@domain/entities';
 
+import fs from 'fs';
+import { compile } from 'handlebars';
+import path from 'path';
+
 export type CreateBookingCommand = Readonly<{
   firstName: string;
   lastName: string;
@@ -60,23 +64,26 @@ export const buildCreateBookingHandler = ({
       updatedAt: new Date(),
     });
 
-    const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
+    const emailTemplateSource = fs.readFileSync(path.join(__dirname, '/booking.html.hbs'), 'utf8');
+
+    const [{ response: client } /* , { response: lepetitsaintthomas } */] = await Promise.all([
       await mail.send({
         to: email,
         subject: `Votre réservation a bien été prise en compte pour ${seats} personne(s), le ${arrivalDate}`,
-        html: `<body><h1>Bonjour ${firstName} ${lastName}</h1></body>`,
+        html: compile(emailTemplateSource)(booking),
       }),
-      await mail.send({
-        to: process.env.LPST_RESERVATION_EMAIL!, // FIX: non-null assertion
-        subject: `Vous avez reçu une réservation pour ${seats} personne(s), pour le ${category} (${arrivalDate})`,
-        html: `<body><h1>On aime pas les végans : ${comment}</h1></body>`,
-      }),
+
+      // await mail.send({
+      //   to: process.env.LPST_RESERVATION_EMAIL!, // FIX: non-null assertion
+      //   subject: `Vous avez reçu une réservation pour ${seats} personne(s), pour le ${category} (${arrivalDate})`,
+      //   html: `<body><h1>On aime pas les végans : ${comment}</h1></body>`,
+      // }),
     ]);
 
     logger.info({
       message: {
         client,
-        lepetitsaintthomas,
+        // lepetitsaintthomas,
       },
     });
 

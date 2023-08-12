@@ -1,9 +1,9 @@
 import express from 'express';
 import helmet from 'helmet';
-
 import cors from 'cors';
 import passport from 'passport';
 import session from 'express-session';
+import path from 'path';
 
 import { buildHandleNotFound, buildHandleException } from './http/middlewares';
 import * as router from './http/routes';
@@ -26,6 +26,7 @@ export function buildApp(dependencies: Dependencies) {
       cookie: { secure: true },
     }),
   );
+  app.use(express.static(path.join(__dirname, '/public')));
   app.use(passport.initialize());
   app.use(passport.session());
   app.use('/health', (_req, res) => {

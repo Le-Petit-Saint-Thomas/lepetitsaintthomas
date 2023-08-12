@@ -30,10 +30,13 @@ const internalServerException = (): ExceptionResponse => {
   };
 };
 
-const validationExceptionResponse = (error: ValidationException): ExceptionResponse => {
+const validationExceptionResponse = ({
+  message,
+  issues,
+}: ValidationException): ExceptionResponse => {
   return {
-    ...(error.message && { detail: error.message }),
-    errors: error.issues,
+    ...(message && { detail: message }),
+    errors: issues,
     status: 400,
     title: 'The request was invalid',
     type: 'https://tools.ietf.org/html/rfc7231#section-6.5.1',
@@ -61,15 +64,12 @@ export const buildHandleException = ({ logger }: Pick<Dependencies, 'logger'>) =
   ) {
     let exception: ExceptionResponse | undefined;
 
-    switch (error.constructor) {
-      case NotFoundException:
-        exception = notFoundExceptionResponse(error);
-        break;
-      case ValidationException:
-        exception = validationExceptionResponse(error as ValidationException);
-        break;
-      default:
-        exception = internalServerException();
+    if (error instanceof ValidationException) {
+      exception = validationExceptionResponse(error);
+    } else if (error instanceof NotFoundException) {
+      exception = notFoundExceptionResponse(error);
+    } else {
+      exception = internalServerException();
     }
 
     logger.error({
