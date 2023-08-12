@@ -30,7 +30,7 @@ export const LPSTFooterSocial: FC = () => {
             <br />
             <LPSTButton
               type="link"
-              className="[&_span]:text-white  h-auto leading-tight p-0"
+              className="[&_span]:text-white h-auto leading-tight p-0"
               href="tel:+330251490599"
             >
               02 51 49 05 99
