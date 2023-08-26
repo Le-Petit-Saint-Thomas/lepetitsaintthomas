@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "deploy": "next build && gcloud app deploy --project",
+    "deploy": "next build",
     "lint": "next lint"
   },
   "dependencies": {

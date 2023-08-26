@@ -3,17 +3,59 @@ import { NextPage } from 'next';
 import { LPSTButton, LPSTCarousel, LPSTImage } from '../../components';
 
 export const Restaurant: NextPage = () => {
+  const carouselItems = [
+    {
+      src: '/photos/restaurant/carousel-room.jpg',
+      title: 'La salle',
+    },
+    {
+      src: '/photos/restaurant/carousel-veranda.jpg',
+      title: 'La véranda',
+    },
+    {
+      src: '/photos/restaurant/carousel-terrace.jpg',
+      title: 'La terrasse',
+    },
+  ];
+
+  const galleryItems = [
+    {
+      src: '/photos/restaurant/gallery-1.jpg',
+      title: 'La salle',
+    },
+    {
+      src: '/photos/restaurant/gallery-2.jpg',
+      title: 'Un dessert',
+    },
+    {
+      src: '/photos/restaurant/gallery-3.jpg',
+      title: 'La deuxième salle',
+    },
+    {
+      src: '/photos/restaurant/gallery-4.jpg',
+      title: 'Un plat',
+    },
+    {
+      src: '/photos/restaurant/gallery-5.jpg',
+      title: 'Guide michelin',
+    },
+    {
+      src: '/photos/restaurant/gallery-6.jpg',
+      title: 'Vu extérieur',
+    },
+  ];
+
   return (
     <>
       <section className="flex items-center justify-center relative">
         <LPSTImage
-          src="/photos/about/banner.jpg"
+          src="/photos/restaurant/banner.jpg"
           alt="banner"
           preview={false}
           className={'object-cover'}
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
-          <LPSTButton type="primary" className="h-auto">
+          <LPSTButton type='primary' className="h-auto bg-transparent text-white">
             Réservé une table <br /> au restaurant
           </LPSTButton>
         </div>
@@ -21,20 +63,7 @@ export const Restaurant: NextPage = () => {
       <Row className="p-12 bg-neutral-grey">
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <LPSTCarousel
-            items={[
-              {
-                src: '/photos/restaurant/carousel-room.jpg',
-                title: 'La salle',
-              },
-              {
-                src: '/photos/restaurant/carousel-veranda.jpg',
-                title: 'La véranda',
-              },
-              {
-                src: '/photos/restaurant/carousel-terrace.jpg',
-                title: 'La terrasse',
-              },
-            ]}
+            items={carouselItems}
           ></LPSTCarousel>
         </Col>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
@@ -65,92 +94,85 @@ export const Restaurant: NextPage = () => {
         </Col>
       </Row>
       <Row className="p-12">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+        <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/about/catering.png"
-              alt=""
+              src="/photos/restaurant/menu.jpg"
+              alt="photo d'un plat"
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Traiteur
-              <br />
-              le Petit Saint Thomas
+              Notre CARTE
             </h3>
             <p>
-              A la recherche d’un traiteur mariage sur-mesure ? Découvrez nos
-              prestations traiteur en Vendée et en Loire-Atlantique. Mariages,
-              anniversaires, événements professionnels, événements particuliers…
-              Confiez-nous vos plus beaux moments.
+              Découvrez les menus et choix à la carte de cette saison. Pour toute demande spécifique, merci de nous contacter directement.
             </p>
-            <LPSTButton type="link">En savoir plus</LPSTButton>
+            <LPSTButton type='primary'>Consulter la carte</LPSTButton> {/* TODO: Add link to carte */}
           </div>
         </Col>
       </Row>
       <Row className="p-12">
         <Col xs={{ span: 24, order: 1 }} lg={12}>
-          <div className="flex items-center justify-center">
-            <LPSTImage
-              className="max-w-xs max-h-xs"
-              src="/photos/about/sarah.png"
-              alt="Sarah"
-            />
+          <div className="flex flex-col gap-4 text-center items-center justify-center">
+            <h3 className="text-3xl">
+              Bons Cadeaux à OFFRIR
+            </h3>
+            <p>
+              Découvrez les menus et choix à la carte de cette saison. Pour toute demande spécifique, merci de nous contacter directement.
+            </p>
+            <LPSTButton type='primary'>Offrir une expérience</LPSTButton> {/* TODO: Add link to bon cadeau + icon */}
           </div>
         </Col>
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Bar à Vins et à Manger
-              <br />
-              du Petit Saint Thomas
+              Commande à EMPORTER
             </h3>
             <p>
-              Découvrez votre nouveau bar à vins en Vendée. Concept de bar à
-              vins et bar à tapas, découvrez une sélection de vins et de petits
-              plats travaillés avec soin, à partager.
+                Le Petit Saint Thomas s&apos;invite chez vous... Commandez nos plats à emporter. Disponible sur réservation au 02 51 49 05 99 ou reservationssaintthomas@gmail.com
             </p>
-            <p>
-              Profitez du bar à vin et à manger les jeudi et vendredi soir et
-              lors de nos soirées dégustation de vin…
-            </p>
-            <LPSTButton type="link">En savoir plus</LPSTButton>
-            <LPSTButton type="primary" className="h-auto !border-2">
-              Réserver une table <br /> au bar à vins
-            </LPSTButton>
+            <LPSTButton type='primary'>Plats à emporter</LPSTButton> {/* TODO: Add link to plat à emporter */}
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
-          <div className="flex items-center justify-center">
-            <LPSTImage
-              className="max-w-xs max-h-xs"
-              src="/photos/about/villa.png"
-              alt="Villa"
-            />
-          </div>
-        </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
-          <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">
-              Les Villas
-              <br />
-              du Petit Saint Thomas
-            </h3>
-            <p>
-              Et pourquoi ne pas privatiser ou louer une villa en Vendée ?
-              Découvrez nos deux gîtes en Vendée avec piscine. Non loin du bord
-              de mer, à proximité de la ville et des activités, choisissez la
-              villa au charme d’antan ou la villa d’architecte…
-            </p>
-            <LPSTButton type="link">Bientôt disponible</LPSTButton>
-          </div>
-        </Col>
+        <section className="flex items-center justify-center bg-primary py-4">
+          <span className='text-white text-3xl'>Ils ont adoré...</span>
+          {/* TODO: Bind Google Reviews here */}
+        </section>
+      <Row>
+
       </Row>
+      <Row>
+        {galleryItems.map((item) => {
+          return (
+            <>
+              <Col xs={24} xl={8}>
+                <LPSTImage
+                  src={item.src}
+                  alt={item.title}
+                />
+              </Col>
+            </>
+          )
+        })}
+      </Row>
+      <section className="flex items-center justify-center relative">
+        <LPSTImage
+          src="/photos/about/banner.jpg" /* TODO: Change picture */
+          alt="banner"
+          preview={false}
+          className={'object-cover'}
+        ></LPSTImage>
+        <div className="flex flex-row gap-2 absolute">
+          <LPSTButton type='default' className="h-auto bg-transparent text-white">
+            Réservé une table <br /> au restaurant
+          </LPSTButton>
+        </div>
+      </section>
     </>
   );
 };
