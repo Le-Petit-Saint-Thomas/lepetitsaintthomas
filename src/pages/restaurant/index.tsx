@@ -144,7 +144,6 @@ export const Restaurant: NextPage = () => {
           {/* TODO: Bind Google Reviews here */}
         </section>
       <Row>
-
       </Row>
       <Row>
         {galleryItems.map((item) => {
