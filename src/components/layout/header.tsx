@@ -55,7 +55,6 @@ export const LPSTHeader: FC = () => {
 
   return (
     <Header>
-      <div className="demo-logo" />
       <Menu mode="horizontal" items={items} />
     </Header>
   );

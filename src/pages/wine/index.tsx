@@ -1,10 +1,38 @@
-import { List, Row, Col } from 'antd';
+import { Row, Col } from 'antd';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import { LPSTButton, LPSTImage } from '../../components';
+import { LPSTGallery } from '../../components/gallery';
 
 export const Wine: NextPage = () => {
   const router = useRouter();
+
+  const images = [
+    {
+      src: '/photos/wine/gallery-1.jpg',
+      alt: 'La salle',
+    },
+    {
+      src: '/photos/wine/gallery-2.jpg',
+      alt: 'Un dessert',
+    },
+    {
+      src: '/photos/wine/gallery-3.jpg',
+      alt: 'La deuxième salle',
+    },
+    {
+      src: '/photos/wine/gallery-4.jpg',
+      alt: 'Un plat',
+    },
+    {
+      src: '/photos/wine/gallery-5.jpg',
+      alt: 'Guide michelin',
+    },
+    {
+      src: '/photos/wine/gallery-6.jpg',
+      alt: 'Vu extérieur',
+    },
+  ];
 
   return (
     <>
@@ -26,8 +54,8 @@ export const Wine: NextPage = () => {
           </LPSTButton>
         </div>
       </section>
-      <section className="flex items-center justify-center bg-primary -mx-6 -mt-64 h-96">
-        <h1 className="text-7xl -mb-32 !font-goudy text-white z-50">
+      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
+        <h1 className="text-7xl -mb-32 ml-96 !font-goudy text-white z-50">
           Bar à vins et à manger
         </h1>
       </section>
@@ -83,6 +111,7 @@ export const Wine: NextPage = () => {
           </div>
         </Col>
       </Row>
+      <LPSTGallery images={images} />
     </>
   );
 };

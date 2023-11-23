@@ -1,6 +1,7 @@
 import { Row, Col } from 'antd';
 import { NextPage } from 'next';
 import { LPSTButton, LPSTCarousel, LPSTImage } from '../../components';
+import { LPSTGallery } from '../../components/gallery';
 
 export const Restaurant: NextPage = () => {
   const carouselItems = [
@@ -18,30 +19,30 @@ export const Restaurant: NextPage = () => {
     },
   ];
 
-  const galleryItems = [
+  const images = [
     {
       src: '/photos/restaurant/gallery-1.jpg',
-      title: 'La salle',
+      alt: 'La salle',
     },
     {
       src: '/photos/restaurant/gallery-2.jpg',
-      title: 'Un dessert',
+      alt: 'Un dessert',
     },
     {
       src: '/photos/restaurant/gallery-3.jpg',
-      title: 'La deuxième salle',
+      alt: 'La deuxième salle',
     },
     {
       src: '/photos/restaurant/gallery-4.jpg',
-      title: 'Un plat',
+      alt: 'Un plat',
     },
     {
       src: '/photos/restaurant/gallery-5.jpg',
-      title: 'Guide michelin',
+      alt: 'Guide michelin',
     },
     {
       src: '/photos/restaurant/gallery-6.jpg',
-      title: 'Vu extérieur',
+      alt: 'Vu extérieur',
     },
   ];
 
@@ -145,20 +146,7 @@ export const Restaurant: NextPage = () => {
         </section>
       <Row>
       </Row>
-      <Row>
-        {galleryItems.map((item) => {
-          return (
-            <>
-              <Col xs={24} xl={8}>
-                <LPSTImage
-                  src={item.src}
-                  alt={item.title}
-                />
-              </Col>
-            </>
-          )
-        })}
-      </Row>
+      <LPSTGallery images={images} />
       <section className="flex items-center justify-center relative">
         <LPSTImage
           src="/photos/about/banner.jpg" /* TODO: Change picture */

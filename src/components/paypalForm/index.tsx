@@ -1,0 +1,1 @@
+export { LPSTPayPalForm } from './paypalForm';
