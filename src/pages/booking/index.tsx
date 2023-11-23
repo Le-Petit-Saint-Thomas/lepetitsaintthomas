@@ -5,15 +5,15 @@ import { LPSTButton } from '../../components';
 export const Booking: NextPage = () => {
   return (
     <Row className="[&_*]:font-barlow bg-primary text-white justify-center p-12 gap-4">
-      <Col>
+      <Col span={24} offset={6}>
         <h1 className="text-7xl mb-0 !font-goudy">Réservation & Devis</h1>
       </Col>
-      <Col>
+      <Col span={24} offset={6}>
         <span className="text-base">
           Selectionnez le formulaire de votre choix :
         </span>
       </Col>
-      <Col>
+      <Col span={24} offset={6}>
         <Row className="gap-4">
           <LPSTButton
             type="default"
@@ -41,7 +41,7 @@ export const Booking: NextPage = () => {
           </LPSTButton>
         </Row>
       </Col>
-      <Col>
+      <Col span={24} offset={6}>
         <span className="text-sm">
           Pour toutes autres demandes, contactez-nous au
           <br />

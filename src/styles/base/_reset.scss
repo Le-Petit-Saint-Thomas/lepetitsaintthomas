@@ -1,5 +1,4 @@
-html,
-body {
+html {
     @apply px-0;
 }
 
@@ -11,9 +10,8 @@ p {
     @apply font-goudy;
 }
 
-@screen lg {
-    html,
+@screen xl {
     body {
-        @apply px-6;
+        @apply px-24;
     }
 }

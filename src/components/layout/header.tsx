@@ -51,15 +51,11 @@ export const LPSTHeader: FC = () => {
       label: <LPSTButton>Offrir</LPSTButton>,
       onClick: () => router.push('/offer'),
     },
-    {
-      key: 'shop',
-      itemIcon: <ShoppingOutlined />,
-      onClick: () => router.push('/shop'),
-    },
   ];
 
   return (
     <Header>
+      <div className="demo-logo" />
       <Menu mode="horizontal" items={items} />
     </Header>
   );
