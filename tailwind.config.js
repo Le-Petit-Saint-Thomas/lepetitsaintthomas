@@ -8,6 +8,9 @@ module.exports = {
       colors: {
         primary: '#cf6429',
         'neutral-grey': '#f4efe9',
+      },
+      backgroundImage: {
+        'catering-form-background': "url('/photos/catering/form-background.jpg')",
       }
     },
     fontFamily: {

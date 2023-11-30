@@ -43,16 +43,6 @@ export const Wine: NextPage = () => {
           preview={false}
           className={'object-cover'}
         ></LPSTImage>
-        <div className="flex flex-row gap-2 absolute">
-          <LPSTButton
-            type="default"
-            className="bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto !border-2"
-          >
-            Réserver une table
-            <br />
-            au bar à vins
-          </LPSTButton>
-        </div>
       </section>
       <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
         <h1 className="text-7xl -mb-32 ml-96 !font-goudy text-white z-50">
