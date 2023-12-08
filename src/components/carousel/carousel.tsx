@@ -49,14 +49,12 @@ export const LPSTCarousel: FC<LPSTCarouselProps> = (props) => {
     }
   };
 
-  console.log(height);
-
   return (
     <div className="max-w-xl m-auto">
       <Carousel ref={carouselRef} autoplay dots={false} {...props}>
         {carouselItems}
       </Carousel>
-      <div className="flex justify-center items-center gap-2 py-3 bg-primary -mx-[20px]">
+      <div className="flex justify-center items-center gap-2 py-3 bg-primary -mx-[20px] -mt-[11.5rem] pt-48">
         {carouselButton}
       </div>
     </div>

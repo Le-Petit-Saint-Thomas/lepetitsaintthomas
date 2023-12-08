@@ -36,16 +36,17 @@ export const Wine: NextPage = () => {
 
   return (
     <>
-      <section className="flex items-center justify-center relative">
+     <section className="flex items-center justify-center relative bg-wine-banner bg-center bg-cover">
+        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
         <LPSTImage
           src="/photos/wine/banner.jpg"
-          alt="banner"
+          alt="Bannière bar à vin"
           preview={false}
-          className={'object-cover'}
+          className="opacity-0"
         ></LPSTImage>
       </section>
       <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
-        <h1 className="text-7xl -mb-32 ml-96 !font-goudy text-white z-50">
+        <h1 className="text-8xl -mb-32 ml-48 !font-goudy text-white z-50">
           Bar à vins et à manger
         </h1>
       </section>
@@ -102,6 +103,15 @@ export const Wine: NextPage = () => {
         </Col>
       </Row>
       <LPSTGallery images={images} />
+      <section className="flex items-center justify-center relative bg-wine-footer bg-center bg-cover">
+        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
+        <LPSTImage
+          src="/photos/wine/footer.jpg"
+          alt="Bannière bar à vin"
+          preview={false}
+          className="opacity-0"
+        ></LPSTImage>
+      </section>
     </>
   );
 };

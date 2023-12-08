@@ -19,7 +19,7 @@ export const RestaurantReservationForm: FC = () => {
   };
 
   return (
-    <div className="py-24 bg-catering-form-background bg-center bg-cover">
+    <div className="py-24 bg-booking-form bg-center bg-cover">
       <Card
         className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 mx-48"
         title={

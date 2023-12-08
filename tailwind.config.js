@@ -10,7 +10,14 @@ module.exports = {
         'neutral-grey': '#f4efe9',
       },
       backgroundImage: {
-        'catering-form-background': "url('/photos/catering/form-background.jpg')",
+        'booking-form': "url('/photos/booking/form.jpg')",
+        'about-footer': "url('/photos/about/footer.jpg')",
+        'wine-banner': "url('/photos/wine/banner.jpg')",
+        'wine-footer': "url('/photos/wine/footer.jpg')",
+        'catering-banner': "url('/photos/catering/banner.jpg')",
+        'catering-footer': "url('/photos/catering/footer.jpg')",
+        'restaurant-banner': "url('/photos/restaurant/banner.jpg')",
+        'restaurant-footer': "url('/photos/restaurant/footer.jpg')",
       }
     },
     fontFamily: {

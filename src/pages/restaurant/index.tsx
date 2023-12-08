@@ -1,6 +1,11 @@
 import { Row, Col } from 'antd';
 import { NextPage } from 'next';
-import { LPSTButton, LPSTCarousel, LPSTImage } from '../../components';
+import {
+  LPSTButton,
+  LPSTCarousel,
+  LPSTImage,
+  LPSTReview,
+} from '../../components';
 import { LPSTGallery } from '../../components/gallery';
 import router from 'next/router';
 
@@ -11,7 +16,7 @@ export const Restaurant: NextPage = () => {
       title: 'La salle',
     },
     {
-      src: '/photos/restaurant/carousel-veranda.jpg',
+      src: '/photos/restaurant/carousel-terrace.jpg',
       title: 'La véranda',
     },
     {
@@ -49,12 +54,13 @@ export const Restaurant: NextPage = () => {
 
   return (
     <>
-      <section className="flex items-center justify-center relative">
+      <section className="flex items-center justify-center relative bg-restaurant-banner bg-center bg-cover">
+        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
         <LPSTImage
           src="/photos/restaurant/banner.jpg"
-          alt="banner"
+          alt="Bannière maitre restaurateur"
           preview={false}
-          className={'object-cover'}
+          className="opacity-0"
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton
@@ -66,7 +72,13 @@ export const Restaurant: NextPage = () => {
           </LPSTButton>
         </div>
       </section>
-      <Row className="p-12 bg-neutral-grey">
+      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
+        <h1 className="text-7xl -mb-16 ml-36 !font-goudy text-white z-50">
+          Restaurant
+          <br /> gastronomique
+        </h1>
+      </section>
+      <Row className="p-12">
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <LPSTCarousel items={carouselItems}></LPSTCarousel>
         </Col>
@@ -105,12 +117,12 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
+      <Row className="p-12 bg-neutral-grey">
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
-              src="/photos/restaurant/menu.jpg"
+              src="/photos/restaurant/menu.png"
               alt="photo d'un plat"
             />
           </div>
@@ -122,7 +134,7 @@ export const Restaurant: NextPage = () => {
               Découvrez les menus et choix à la carte de cette saison. Pour
               toute demande spécifique, merci de nous contacter directement.
             </p>
-            <LPSTButton type="primary">Consulter la carte</LPSTButton>{' '}
+            <LPSTButton type="primary">Consulter la carte</LPSTButton>
             {/* TODO: LIEN PDF */}
           </div>
         </Col>
@@ -154,25 +166,24 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <section className="flex items-center justify-center bg-primary py-4">
-        <span className="text-white text-3xl">Ils ont adoré...</span>
-        {/* TODO: Bind Google Reviews here */}
-      </section>
-      <Row></Row>
+      <LPSTReview />
       <LPSTGallery images={images} />
-      <section className="flex items-center justify-center relative">
+      <section className="flex items-center justify-center relative bg-restaurant-footer bg-center bg-cover">
+        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
         <LPSTImage
-          src="/photos/about/banner.jpg" /* TODO: Change picture */
-          alt="banner"
+          src="/photos/restaurant/footer.jpg"
+          alt="Bannière maitre restaurateur"
           preview={false}
-          className={'object-cover'}
+          className="opacity-0"
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton
             type="default"
             className="h-auto bg-transparent text-white"
           >
-            Réserver une table <br /> au restaurant
+            Réserver une table
+            <br />
+            au restaurant
           </LPSTButton>
         </div>
       </section>
