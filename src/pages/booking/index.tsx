@@ -3,6 +3,7 @@ import { Col, Row } from 'antd';
 import { NextPage } from 'next';
 import { LPSTButton } from '../../components';
 import { RestaurantReservationForm } from './RestaurantReservationForm';
+import { CateringReservationForm } from './CateringReservationForm';
 
 type FormType = 'restaurant' | 'catering';
 
@@ -73,6 +74,7 @@ export const Booking: NextPage = () => {
         </Row>
       </Row>
       {formType === 'restaurant' && <RestaurantReservationForm />}
+      {formType === 'catering' && <CateringReservationForm />}
     </div>
   );
 };

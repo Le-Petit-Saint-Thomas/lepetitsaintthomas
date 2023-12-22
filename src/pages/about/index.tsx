@@ -38,7 +38,7 @@ export const About: NextPage = () => {
 
   return (
     <>
-      <LPSTPlayer url="https://vimeo.com/889809418" />
+      <LPSTPlayer url="videos/david.mp4" />
       <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
         <h1 className="text-7xl -mb-8 ml-36 !font-goudy text-white z-50">
           À propos...
@@ -121,7 +121,9 @@ export const About: NextPage = () => {
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Nos producteurs d&apos;exception,<br />en circuit court
+              Nos producteurs d&apos;exception,
+              <br />
+              en circuit court
             </h3>
             <p className="text-left">
               <span className="font-medium">
@@ -181,9 +183,7 @@ export const About: NextPage = () => {
         </Col>
         <Col xs={{ span: 24 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">
-              On parle de nous
-            </h3>
+            <h3 className="text-3xl">On parle de nous</h3>
             <p>
               Découvrez toute les parutions presse, télévisuelles et radio du
               Petit Saint Thomas

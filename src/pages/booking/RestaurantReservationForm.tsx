@@ -15,6 +15,7 @@ export const RestaurantReservationForm: FC = () => {
   const [form] = Form.useForm();
 
   const onFinish = (values: any) => {
+    // Call HTTP endpoint to send the mail with the form values and save them in a database
     console.log(values);
   };
 
@@ -32,7 +33,8 @@ export const RestaurantReservationForm: FC = () => {
       >
         <div className="flex justify-center items-center">
           <span className="font-medium">
-            Votre réservation ne sera confirmée que lorsque vous aurez eu un retour de notre part.
+            Votre réservation ne sera confirmée que lorsque vous aurez eu un
+            retour de notre part.
           </span>
         </div>
         <Form form={form} layout="vertical" name="catering" onFinish={onFinish}>
@@ -109,7 +111,7 @@ export const RestaurantReservationForm: FC = () => {
                   },
                 ]}
               >
-                <InputNumber min={1} />
+                <InputNumber min={1} defaultValue={1} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -143,10 +145,7 @@ export const RestaurantReservationForm: FC = () => {
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item
-                name="comment"
-                label="Commentaire"
-              >
+              <Form.Item name="comment" label="Commentaire">
                 <Input.TextArea placeholder="Merci de nous préciser si vous avez des allergies ou des régimes alimentaires spécifiques." />
               </Form.Item>
             </Col>

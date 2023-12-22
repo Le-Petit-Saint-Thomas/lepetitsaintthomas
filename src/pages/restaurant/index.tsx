@@ -8,6 +8,7 @@ import {
 } from '../../components';
 import { LPSTGallery } from '../../components/gallery';
 import router from 'next/router';
+import { Review } from '../../components/review/review';
 
 export const Restaurant: NextPage = () => {
   const carouselItems = [
@@ -49,6 +50,26 @@ export const Restaurant: NextPage = () => {
     {
       src: '/photos/restaurant/gallery-6.jpg',
       alt: 'Vu extérieur',
+    },
+  ];
+
+  const reviews: Review[] = [
+    {
+      content:
+        'Le chef de cuisine et son équipe font preuve d’une grande créativité. La cave est fort sympathique, le service très agréable et Magali guide parfaitement la clientèle dans le choix des vins',
+      user: 'S. Guenot',
+    },
+    {
+      content: `L'accueil est très agréable. Les saveurs étaient magnifiques à
+      découvrir à chaque plat. Il faut, selon moi, voir ce lieu pas
+      vraiment comme un restaurant mais comme un lieu d'exposition
+      d'art.`,
+      user: 'A. Hivert',
+    },
+    {
+      content: `Tout bonnement un régal pour les papilles. Les produits cuisinés
+      sont de saison, le service irréprochable et le cadre magnifique.`,
+      user: 'C. Gibier',
     },
   ];
 
@@ -166,7 +187,7 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <LPSTReview />
+      <LPSTReview reviews={reviews} />
       <LPSTGallery images={images} />
       <section className="flex items-center justify-center relative bg-restaurant-footer bg-center bg-cover">
         {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}

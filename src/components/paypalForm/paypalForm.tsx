@@ -22,7 +22,9 @@ export const LPSTPayPalForm: FC<LPSTPayPalFormProps> = (props) => {
       <input type="hidden" name="cmd" value="_s-xclick" />
       <input type="hidden" name="hosted_button_id" value={value} />
 
-      <LPSTButton type="primary" className="h-auto mt-8 !border-2" htmlType='submit'>Offrir ce coffret</LPSTButton>
+      <LPSTButton type="primary" htmlType="submit">
+        Offrir ce coffret
+      </LPSTButton>
 
       {/*eslint-disable-next-line @next/next/no-img-element*/}
       <img

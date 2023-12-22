@@ -6,6 +6,7 @@ import {
   LPSTReview,
 } from '../../components';
 import { Col, Row } from 'antd';
+import { Review } from '../../components/review/review';
 
 export const Catering: NextPage = () => {
   const images = [
@@ -32,6 +33,23 @@ export const Catering: NextPage = () => {
     {
       src: '/photos/catering/gallery-6.jpg',
       alt: 'Un infusions de plantes aromatiques',
+    },
+  ];
+
+  const reviews: Review[] = [
+    {
+      content:
+        'Merci à toute l’équipe du Petit Saint-Thomas d’avoir contribué à rendre ce moment exceptionnel ! Les invités ont TOUS fait les louanges de votre travail, aussi bien pour la qualité de ce qu’il y avait dans l’assiette que pour celle de votre service, humain et sincère.',
+      user: 'Clothilde & Denis',
+    },
+    {
+      content: `Depuis plusieurs années j’ai un immense plaisir à proposer les services du petit saint thomas à mes clients. Chaque collaboration se scelle par un franc succès et une pleine satisfaction de mes clients qui tombent complètement sous le charme de la cuisine de David et des précieux conseils de Magali. Choisir le Petit St Thomas pour votre évènement est la garantie d'offrir à vos invités un moment unique.`,
+      user: `Gwendoline Rondeau, wedding planneur agence So’Happy Events`,
+    },
+    {
+      content: `Un immense merci pour avoir si bien régalé nos papilles ! Nous avons eu que de bons retours et c’était un vrai plaisir pour nous. Merci pour la qualité de vos mets et un grand merci pour votre gentillesse. On s’est senti entre de bonnes mains, nous avions totalement confiance.
+      `,
+      user: 'Aurore & Yohann',
     },
   ];
 
@@ -83,7 +101,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <LPSTReview />
+      <LPSTReview reviews={reviews} />
       <Row className="p-12 ">
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex items-center justify-center">

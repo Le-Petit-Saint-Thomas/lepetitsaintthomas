@@ -1,0 +1,133 @@
+import {
+  Card,
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Row,
+  TimePicker,
+} from 'antd';
+import { FC } from 'react';
+import { LPSTButton } from '../../components';
+
+export const CateringReservationForm: FC = () => {
+  const [form] = Form.useForm();
+
+  const onFinish = (values: any) => {
+    // Call HTTP endpoint to send the mail with the form values and save them in a database
+    console.log(values);
+  };
+
+  return (
+    <div className="py-24 bg-booking-form bg-center bg-cover">
+      <Card
+        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 mx-48"
+        title={
+          <div className="flex justify-center items-center">
+            <span className=" text-primary uppercase">
+              Demande de devis prestation traiteur
+            </span>
+          </div>
+        }
+      >
+        <div className="flex justify-center items-center">
+          <span className="font-medium">
+            Votre demande de devis ne sera confirmée que lorsque vous aurez eu
+            un retour de notre part.
+          </span>
+        </div>
+        <Form form={form} layout="vertical" name="catering" onFinish={onFinish}>
+          <Row gutter={24} className="px-24 py-12">
+            <Col span={12}>
+              <Form.Item
+                name="firstname"
+                label="Prénom"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Merci de renseigner votre prénom',
+                    whitespace: true,
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="surname"
+                label="Nom de famille"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Merci de renseigner votre nom de famille',
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item
+                name="email"
+                label="E-mail"
+                rules={[
+                  {
+                    type: 'email',
+                    message: 'The input is not valid E-mail!',
+                  },
+                  {
+                    required: true,
+                    message: 'Merci de rentrer votre e-mail',
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="phone"
+                label="Numéro de téléphone"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Merci de rentrer votre numéro de téléphone',
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="place" label="Lieu de l'évènement">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="date" label="Date de l'évènement">
+                <DatePicker />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="guestNumber" label="Nombre de convives attendus">
+                <InputNumber min={1} defaultValue={1} />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="comment" label="Commentaire">
+                <Input.TextArea placeholder="Merci de nous préciser si vous avez des allergies ou des régimes alimentaires spécifiques." />
+              </Form.Item>
+            </Col>
+            <Col span={24} className="text-center">
+              <LPSTButton type="primary" htmlType="submit">
+                Envoyer
+              </LPSTButton>
+            </Col>
+          </Row>
+        </Form>
+      </Card>
+    </div>
+  );
+};
