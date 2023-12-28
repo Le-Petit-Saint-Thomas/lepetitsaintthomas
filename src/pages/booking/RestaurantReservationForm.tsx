@@ -22,7 +22,7 @@ export const RestaurantReservationForm: FC = () => {
   return (
     <div className="py-24 bg-booking-form bg-center bg-cover">
       <Card
-        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 mx-48"
+        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 mx-24"
         title={
           <div className="flex justify-center items-center">
             <span className=" text-primary uppercase">

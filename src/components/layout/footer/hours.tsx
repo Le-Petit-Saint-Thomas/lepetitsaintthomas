@@ -3,7 +3,7 @@ import { Col, Row } from 'antd';
 
 export const LPSTFooterHours: FC = () => {
   return (
-    <Col className='[&_*]:font-barlow' xs={24} lg={8}>
+    <Col className="[&_*]:font-barlow" xs={24} lg={8}>
       <Row className="px-12 gap-4">
         <Col
           className="border-solid border-0  border-b-2 border-primary max-w-[30px]"

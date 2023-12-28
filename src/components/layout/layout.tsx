@@ -10,7 +10,7 @@ type LPSTLayoutProps = {
 
 export const LPSTLayout: FC<LPSTLayoutProps> = ({ children }) => {
   return (
-    <Layout className="justify-center bg-white">
+    <Layout className="flex justify-center bg-white max-w-screen-lg m-auto">
       <LPSTHeader />
       <LPSTContent>{children}</LPSTContent>
       <LPSTFooter />

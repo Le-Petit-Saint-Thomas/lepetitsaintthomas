@@ -199,7 +199,7 @@ export const About: NextPage = () => {
           src="/photos/about/footer.jpg"
           alt="Bannière maitre restaurateur"
           preview={false}
-          className="opacity-0"
+          className="opacity-0 max-h-[377px]"
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton

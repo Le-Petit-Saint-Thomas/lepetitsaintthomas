@@ -3,10 +3,10 @@ import { LPSTImage } from '../../image';
 
 export const LPSTFooterLogo: FC = () => {
   return (
-    <section className="flex items-center justify-center bg-[#404040] py-4">
+    <section className="flex items-center justify-center bg-[#404040] py-8">
       <LPSTImage
-        className="max-h-xs max-w-xs"
-        src="/logos/footer.png"
+        className="max-w-xs"
+        src="/logos/logo-large-white.svg"
         alt="logo"
       ></LPSTImage>
     </section>

@@ -45,8 +45,8 @@ export const Wine: NextPage = () => {
           className="opacity-0"
         ></LPSTImage>
       </section>
-      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
-        <h1 className="text-8xl -mb-32 ml-48 !font-goudy text-white z-50">
+      <section className="flex items-center bg-primary lg:-mx-24 lg:-mt-64 h-96">
+        <h1 className="text-8xl lg:-mb-32 lg:ml-36 !font-goudy text-white z-50">
           Bar à vins et à manger
         </h1>
       </section>
@@ -93,7 +93,7 @@ export const Wine: NextPage = () => {
                 reservationssaintthomas@gmail.com
               </LPSTButton>
               <br />
-              <LPSTButton type="primary" className="h-auto mt-8 !border-2">
+              <LPSTButton type="primary" className="h-auto mt-8">
                 Découvrir
                 <br />
                 les prochaines soirées
@@ -108,6 +108,7 @@ export const Wine: NextPage = () => {
         <LPSTImage
           src="/photos/wine/footer.jpg"
           alt="Bannière bar à vin"
+          height={377}
           preview={false}
           className="opacity-0"
         ></LPSTImage>

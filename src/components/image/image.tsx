@@ -6,13 +6,13 @@ type LPSTImageProps = ImageProps & {
 };
 
 export const LPSTImage: FC<LPSTImageProps> = (props) => {
-  const { alt, className } = props;
+  const { alt, className, preview = false } = props;
 
   return (
     <Image
       {...props}
       alt={alt}
-      preview={false}
+      preview={preview}
       className={`!rounded-none ${className}`}
     ></Image>
   );

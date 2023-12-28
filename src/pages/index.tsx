@@ -2,6 +2,7 @@ import { List, Row, Col } from 'antd';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import { LPSTButton, LPSTImage, LPSTImageCard } from '../components';
+import { RestaurantReservationForm } from './booking/RestaurantReservationForm';
 
 export const Home: NextPage = () => {
   const router = useRouter();
@@ -39,9 +40,20 @@ export const Home: NextPage = () => {
           className={'object-cover'}
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
-          <LPSTButton type="primary">Réservé une table</LPSTButton>
-          <LPSTButton type="primary">Offrir une expérience</LPSTButton>
+          <LPSTButton className="bg-transparent text-white" type="default">
+            Réservé une table
+          </LPSTButton>
+          <LPSTButton className="bg-transparent text-white" type="default">
+            Offrir une expérience
+          </LPSTButton>
         </div>
+      </section>
+      <section className="hidden items-center justify-center bg-primary -mx-[100%] -mt-52 -mb-56 pt-36 pb-64 lg:flex">
+        <LPSTImage
+          className="max-w-xl"
+          src="/logos/logo-large-white.svg"
+          alt="logo"
+        ></LPSTImage>
       </section>
       <section>
         <List
@@ -57,11 +69,18 @@ export const Home: NextPage = () => {
           renderItem={(item) => (
             <List.Item>
               <LPSTImageCard
-                cover={<LPSTImage src={item.src} alt={item.title} />}
+                cover={
+                  <div className="relative text-center text-white">
+                    <LPSTImage src={item.src} alt={item.title} />
+                    <span className="top-2/4 left-2/4 -translate-x-2/4 -translate-y-2/4 absolute flex items-center justify-center text-white uppercase font-semibold bg-black bg-opacity-50 cursor-pointer w-full h-full duration-300 hover:bg-opacity-0">
+                      {item.title}
+                    </span>
+                  </div>
+                }
                 bordered={false}
                 onClick={() => router.push(item.route)}
                 hoverable
-              />
+              ></LPSTImageCard>
             </List.Item>
           )}
         />
@@ -78,7 +97,11 @@ export const Home: NextPage = () => {
         </Col>
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">Restaurant<br />le Petit Saint Thomas</h3>
+            <h3 className="text-3xl">
+              Restaurant
+              <br />
+              le Petit Saint Thomas
+            </h3>
             <p>
               Un restaurant gastronomique en Vendée niché au coeur de la bande
               rétro-littorale vendéenne, entre Noirmoutier et Nantes.
@@ -89,7 +112,7 @@ export const Home: NextPage = () => {
               fait-maison.
             </p>
             <LPSTButton type="link">En savoir plus</LPSTButton>
-            <LPSTButton type="primary" className="h-auto !border-2">
+            <LPSTButton type="primary" className="h-auto">
               Réserver une table <br /> au restaurant
             </LPSTButton>
           </div>
@@ -107,7 +130,11 @@ export const Home: NextPage = () => {
         </Col>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">Traiteur<br />le Petit Saint Thomas</h3>
+            <h3 className="text-3xl">
+              Traiteur
+              <br />
+              le Petit Saint Thomas
+            </h3>
             <p>
               A la recherche d’un traiteur mariage sur-mesure ? Découvrez nos
               prestations traiteur en Vendée et en Loire-Atlantique. Mariages,
@@ -131,7 +158,9 @@ export const Home: NextPage = () => {
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Bar à Vins et à Manger<br />du Petit Saint Thomas
+              Bar à Vins et à Manger
+              <br />
+              du Petit Saint Thomas
             </h3>
             <p>
               Découvrez votre nouveau bar à vins en Vendée. Concept de bar à
@@ -143,7 +172,7 @@ export const Home: NextPage = () => {
               lors de nos soirées dégustation de vin…
             </p>
             <LPSTButton type="link">En savoir plus</LPSTButton>
-            <LPSTButton type="primary" className="h-auto !border-2">
+            <LPSTButton type="primary" className="h-auto">
               Réserver une table <br /> au bar à vins
             </LPSTButton>
           </div>
@@ -161,7 +190,11 @@ export const Home: NextPage = () => {
         </Col>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">Les Villas<br />du Petit Saint Thomas</h3>
+            <h3 className="text-3xl">
+              Les Villas
+              <br />
+              du Petit Saint Thomas
+            </h3>
             <p>
               Et pourquoi ne pas privatiser ou louer une villa en Vendée ?
               Découvrez nos deux gîtes en Vendée avec piscine. Non loin du bord
@@ -172,6 +205,7 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
+      <RestaurantReservationForm />
     </>
   );
 };

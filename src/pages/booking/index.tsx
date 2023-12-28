@@ -29,7 +29,7 @@ export const Booking: NextPage = () => {
           <Col className="gutter-row" span={12}>
             <LPSTButton
               type="default"
-              className={`bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto !border-2`}
+              className={`bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto`}
               onClick={() => handleFormTypeChange('restaurant')}
             >
               Réserver <br />
@@ -39,7 +39,7 @@ export const Booking: NextPage = () => {
           <Col className="gutter-row" span={12}>
             <LPSTButton
               type="default"
-              className="bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto !border-2"
+              className="bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto"
               onClick={() => handleFormTypeChange('catering')}
             >
               Devis sur-mesure

@@ -1,16 +1,36 @@
-import { FC } from 'react';
+import { FC, useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { Layout, Menu } from 'antd';
-import { ShoppingOutlined } from '@ant-design/icons';
 import type { ItemType } from 'antd/lib/menu/hooks/useItems';
 import { LPSTButton } from '../button/button';
+import { LPSTImage } from '../image';
+import { useWindowSize } from '../../hooks';
 
 const { Header } = Layout;
 
 export const LPSTHeader: FC = () => {
   const router = useRouter();
+  const windowSize = useWindowSize();
 
   const items: ItemType[] = [
+    {
+      key: 'home',
+      label: (
+        <>
+          {windowSize.width >= 960 ? (
+            <LPSTImage
+              className="mb-2 hover:cursor-pointer"
+              src="/logos/logo-orange.svg"
+              width={300}
+              onClick={() => router.push('/')}
+            ></LPSTImage>
+          ) : (
+            'Acceuil'
+          )}
+        </>
+      ),
+      onClick: () => router.push('/'),
+    },
     {
       key: 'about',
       label: 'À propos',
@@ -31,11 +51,11 @@ export const LPSTHeader: FC = () => {
       label: 'Traiteur',
       onClick: () => router.push('/catering'),
     },
-    {
-      key: 'housing',
-      label: 'Les villas',
-      onClick: () => router.push('/housing'),
-    },
+    // {
+    //   key: 'housing',
+    //   label: 'Les villas',
+    //   onClick: () => router.push('/housing'),
+    // },
     {
       key: 'booking',
       label: <LPSTButton>Réserver</LPSTButton>,
@@ -50,7 +70,11 @@ export const LPSTHeader: FC = () => {
 
   return (
     <Header>
-      <Menu mode="horizontal" items={items} />
+      <Menu
+        className="flex-1 min-w-0 items-center align-middle justify-between"
+        mode="horizontal"
+        items={items}
+      />
     </Header>
   );
 };

@@ -122,14 +122,14 @@ export const Restaurant: NextPage = () => {
             <div className="flex flex-col gap-2">
               <LPSTButton
                 type="primary"
-                className="h-auto !border-2"
+                className="h-auto"
                 onClick={() => router.push('/catering')}
               >
                 Réserver une table <br /> au restaurant
               </LPSTButton>
               <LPSTButton
                 type="primary"
-                className="h-auto !border-2"
+                className="h-auto"
                 href="mailto:reservationssaintthomas@gmail.com"
               >
                 Demande de <br /> privatisation
