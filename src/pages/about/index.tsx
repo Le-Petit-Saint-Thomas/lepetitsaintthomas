@@ -5,8 +5,8 @@ import {
   LPSTGallery,
   LPSTPlayer,
 } from '../../components';
-import ReactPlayer from 'react-player';
 import { Col, Row } from 'antd';
+import ReactPlayer from 'react-player';
 
 export const About: NextPage = () => {
   const images = [
@@ -36,11 +36,16 @@ export const About: NextPage = () => {
     },
   ];
 
+  const canPlay = ReactPlayer.canPlay('/videos/david.mp4'); // 'video/mp4
+  console.log({ canPlay });
+
   return (
     <>
-      <LPSTPlayer url="videos/david.mp4" />
-      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
-        <h1 className="text-7xl -mb-8 ml-36 !font-goudy text-white z-50">
+      <LPSTPlayer
+        url="https://vimeo.com/manage/videos/889809418"
+      />
+      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+        <h1 className="text-7xl -mb-16 ml-36 !font-goudy text-white z-50">
           À propos...
         </h1>
       </section>
