@@ -17,7 +17,7 @@ export const Restaurant: NextPage = () => {
       title: 'La salle',
     },
     {
-      src: '/photos/restaurant/carousel-terrace.jpg',
+      src: '/photos/restaurant/carousel-veranda.jpg',
       title: 'La véranda',
     },
     {
@@ -87,19 +87,26 @@ export const Restaurant: NextPage = () => {
           <LPSTButton
             type="primary"
             className="h-auto bg-transparent text-white"
-            onClick={() => router.push('/catering')}
+            onClick={() =>
+              router.push({
+                pathname: '/booking',
+                query: {
+                  type: 'restaurant',
+                },
+              })
+            }
           >
             Réserver une table <br /> au restaurant
           </LPSTButton>
         </div>
       </section>
-      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
-        <h1 className="text-7xl -mb-16 ml-36 !font-goudy text-white z-50">
+      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+        <h1 className="text-7xl -mb-16 ml-[34%] !font-goudy text-white z-50">
           Restaurant
           <br /> gastronomique
         </h1>
       </section>
-      <Row className="p-12">
+      <Row className="p-12" gutter={64}>
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <LPSTCarousel items={carouselItems}></LPSTCarousel>
         </Col>
@@ -123,7 +130,14 @@ export const Restaurant: NextPage = () => {
               <LPSTButton
                 type="primary"
                 className="h-auto"
-                onClick={() => router.push('/catering')}
+                onClick={() =>
+                  router.push({
+                    pathname: '/booking',
+                    query: {
+                      type: 'restaurant',
+                    },
+                  })
+                }
               >
                 Réserver une table <br /> au restaurant
               </LPSTButton>
@@ -155,8 +169,9 @@ export const Restaurant: NextPage = () => {
               Découvrez les menus et choix à la carte de cette saison. Pour
               toute demande spécifique, merci de nous contacter directement.
             </p>
-            <LPSTButton type="primary">Consulter la carte</LPSTButton>
-            {/* TODO: LIEN PDF */}
+            <LPSTButton type="primary" onClick={() => router.push('/menu')}>
+              Consulter la carte
+            </LPSTButton>
           </div>
         </Col>
       </Row>
@@ -182,8 +197,9 @@ export const Restaurant: NextPage = () => {
               plats à emporter. Disponible sur réservation au 02 51 49 05 99 ou
               reservationssaintthomas@gmail.com
             </p>
-            <LPSTButton type="primary">Plats à emporter</LPSTButton>
-            {/* TODO: LIEN PDF */}
+            <LPSTButton type="primary" onClick={() => router.push('/menu')}>
+              Plats à emporter
+            </LPSTButton>
           </div>
         </Col>
       </Row>
@@ -201,6 +217,14 @@ export const Restaurant: NextPage = () => {
           <LPSTButton
             type="default"
             className="h-auto bg-transparent text-white"
+            onClick={() =>
+              router.push({
+                pathname: '/booking',
+                query: {
+                  type: 'restaurant',
+                },
+              })
+            }
           >
             Réserver une table
             <br />

@@ -23,25 +23,11 @@ type LPSTPDfViewerProps = {
 export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
   const { pdf } = props;
 
-  const [file, setFile] = useState<PDFFile>(pdf);
   const [numPages, setNumPages] = useState<number>();
-  const [pageWidth, setPageWidth] = useState<number>(0);
 
-  function onFileChange(event: React.ChangeEvent<HTMLInputElement>): void {
-    const { files } = event.target;
-
-    if (files && files[0]) {
-      setFile(files[0] || null);
-    }
-  }
-
-  function onPageLoadSuccess() {
-    setPageWidth(window.innerWidth);
-  }
-
-  function onDocumentLoadSuccess({
+  const onDocumentLoadSuccess = ({
     numPages: nextNumPages,
-  }: PDFDocumentProxy): void {
+  }: PDFDocumentProxy): void => {
     setNumPages(nextNumPages);
   }
 
@@ -51,7 +37,7 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
         <div className="w-full max-w-screen-2xl my-4">
           <Document
             className="flex flex-col items-center"
-            file={file}
+            file={pdf}
             onLoadSuccess={onDocumentLoadSuccess}
             options={options}
           >
@@ -60,8 +46,7 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
                 className="my-4 shadow-md"
                 key={`page_${index + 1}`}
                 pageNumber={index + 1}
-                onLoadSuccess={onPageLoadSuccess}
-                width={Math.max(maxWidth)}
+                width={maxWidth}
               />
             ))}
           </Document>

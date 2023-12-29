@@ -4,11 +4,16 @@ import { NextPage } from 'next';
 import { LPSTButton } from '../../components';
 import { RestaurantReservationForm } from './RestaurantReservationForm';
 import { CateringReservationForm } from './CateringReservationForm';
+import { useRouter } from 'next/router';
 
 type FormType = 'restaurant' | 'catering';
 
 export const Booking: NextPage = () => {
-  const [formType, setFormType] = useState<FormType>('restaurant');
+  const router = useRouter();
+
+  const { type } = router.query;
+
+  const [formType, setFormType] = useState<FormType>(type as FormType ?? 'restaurant');
 
   const handleFormTypeChange = (type: FormType) => {
     setFormType(type);

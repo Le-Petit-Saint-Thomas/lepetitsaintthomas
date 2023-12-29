@@ -29,7 +29,9 @@ export const LPSTCarousel: FC<LPSTCarouselProps> = (props) => {
   }, [height]);
 
   const carouselItems = items.map((item, index) => (
-    <LPSTImage key={index} src={item.src} alt={item.title} />
+    <div className="max-h-72" key={index}>
+      <LPSTImage src={item.src} alt={item.title} />
+    </div>
   ));
 
   const carouselButton = items.map((item, index) => (
@@ -50,8 +52,8 @@ export const LPSTCarousel: FC<LPSTCarouselProps> = (props) => {
   };
 
   return (
-    <div className="max-w-xl m-auto">
-      <Carousel ref={carouselRef} autoplay dots={false} {...props}>
+    <div className="max-w-lg m-auto">
+      <Carousel ref={carouselRef} dots={false} {...props}>
         {carouselItems}
       </Carousel>
       <div className="flex justify-center items-center gap-2 py-3 bg-primary -mx-[20px] -mt-[11.5rem] pt-48">

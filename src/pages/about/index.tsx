@@ -7,6 +7,7 @@ import {
 } from '../../components';
 import { Col, Row } from 'antd';
 import ReactPlayer from 'react-player';
+import router from 'next/router';
 
 export const About: NextPage = () => {
   const images = [
@@ -41,11 +42,9 @@ export const About: NextPage = () => {
 
   return (
     <>
-      <LPSTPlayer
-        url="https://vimeo.com/manage/videos/889809418"
-      />
+      <LPSTPlayer url="https://vimeo.com/manage/videos/889809418" />
       <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
-        <h1 className="text-7xl -mb-16 ml-36 !font-goudy text-white z-50">
+        <h1 className="text-7xl -mb-16 ml-[33%] !font-goudy text-white z-50">
           À propos...
         </h1>
       </section>
@@ -180,10 +179,12 @@ export const About: NextPage = () => {
             </h3>
             <p>
               Devenez votre propre chef à domicile en retrouvant ici toutes nos
-              vidéos filmées en partenariat avec{' '}
+              vidéos filmées en partenariat avec
               <span className="font-medium">Cooking University</span>
             </p>
-            <LPSTButton type="primary">Voir les vidéos</LPSTButton>
+            <LPSTButton type="primary" onClick={() => router.push('/press')}>
+              Voir les vidéos
+            </LPSTButton>
           </div>
         </Col>
         <Col xs={{ span: 24 }} lg={12}>
@@ -193,7 +194,9 @@ export const About: NextPage = () => {
               Découvrez toute les parutions presse, télévisuelles et radio du
               Petit Saint Thomas
             </p>
-            <LPSTButton type="primary">Voir les parutions</LPSTButton>
+            <LPSTButton type="primary" onClick={() => router.push('/press')}>
+              Voir les parutions
+            </LPSTButton>
           </div>
         </Col>
       </Row>

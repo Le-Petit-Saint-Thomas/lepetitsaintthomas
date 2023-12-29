@@ -17,7 +17,7 @@ export const LPSTReview: FC<LPSTReviewProps> = (props) => {
   return (
     <Row
       className="text-white items-center justify-center bg-primary py-16 gap-4 !mx-0"
-      gutter={128}
+      gutter={32}
     >
       <Col span={24}>
         <div className="text-center">
@@ -26,7 +26,7 @@ export const LPSTReview: FC<LPSTReviewProps> = (props) => {
       </Col>
 
       {reviews.map((review) => (
-        <Col key={review.user} span={4}>
+        <Col key={review.user} span={5}>
           <div className="text-center">
             <LPSTImage
               className="max-w-xs max-h-xs mb-4"

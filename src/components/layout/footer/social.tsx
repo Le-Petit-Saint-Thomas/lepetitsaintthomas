@@ -8,13 +8,28 @@ export const LPSTFooterSocial: FC = () => {
     <Col className="[&_*]:font-barlow" xs={24} lg={8}>
       <Row className="px-12 lg:px-24 gap-4">
         <Col className="flex items-center gap-2" xs={24}>
-          <LPSTButton type="primary" shape="circle">
+          <LPSTButton
+            type="primary"
+            shape="circle"
+            href="https://www.facebook.com/LePetitSaintThomas/"
+            target="_blank"
+          >
             <FacebookIcon />
           </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
+          <LPSTButton
+            type="primary"
+            shape="circle"
+            href="https://www.instagram.com/lepetitsaintthomas/"
+            target="_blank"
+          >
             <InstagramIcon />
           </LPSTButton>
-          <LPSTButton type="primary" shape="circle">
+          <LPSTButton
+            type="primary"
+            shape="circle"
+            href="https://www.tripadvisor.fr/Restaurant_Review-g2260917-d2232696-Reviews-Le_petit_Saint_Thomas-La_Garnache_Vendee_Pays_de_la_Loire.html"
+            target="_blank"
+          >
             <TripadvisorIcon />
           </LPSTButton>
         </Col>

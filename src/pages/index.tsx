@@ -40,10 +40,25 @@ export const Home: NextPage = () => {
           className={'object-cover'}
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
-          <LPSTButton className="bg-transparent text-white" type="default">
+          <LPSTButton
+            className="bg-transparent text-white"
+            type="default"
+            onClick={() =>
+              router.push({
+                pathname: '/booking',
+                query: {
+                  type: 'restaurant',
+                },
+              })
+            }
+          >
             Réservé une table
           </LPSTButton>
-          <LPSTButton className="bg-transparent text-white" type="default">
+          <LPSTButton
+            className="bg-transparent text-white"
+            type="default"
+            onClick={() => router.push('/offer')}
+          >
             Offrir une expérience
           </LPSTButton>
         </div>
@@ -111,8 +126,19 @@ export const Home: NextPage = () => {
               Thomas travaille des produits locaux, de saison et 100%
               fait-maison.
             </p>
-            <LPSTButton type="link">En savoir plus</LPSTButton>
-            <LPSTButton type="primary" className="h-auto">
+            <LPSTButton type="link" onClick={() => router.push('/restaurant')}>En savoir plus</LPSTButton>
+            <LPSTButton
+              type="primary"
+              className="h-auto"
+              onClick={() =>
+                router.push({
+                  pathname: '/booking',
+                  query: {
+                    type: 'restaurant',
+                  },
+                })
+              }
+            >
               Réserver une table <br /> au restaurant
             </LPSTButton>
           </div>
@@ -141,11 +167,11 @@ export const Home: NextPage = () => {
               anniversaires, événements professionnels, événements particuliers…
               Confiez-nous vos plus beaux moments.
             </p>
-            <LPSTButton type="link">En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/catering')}>En savoir plus</LPSTButton>
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
+      <Row className="p-12 bg-neutral-grey">
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -171,7 +197,7 @@ export const Home: NextPage = () => {
               Profitez du bar à vin et à manger les jeudi et vendredi soir et
               lors de nos soirées dégustation de vin…
             </p>
-            <LPSTButton type="link">En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/wine')}>En savoir plus</LPSTButton>
             <LPSTButton type="primary" className="h-auto">
               Réserver une table <br /> au bar à vins
             </LPSTButton>
@@ -201,7 +227,7 @@ export const Home: NextPage = () => {
               de mer, à proximité de la ville et des activités, choisissez la
               villa au charme d’antan ou la villa d’architecte…
             </p>
-            <LPSTButton type="link">Bientôt disponible</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/housing')}>Bientôt disponible</LPSTButton>
           </div>
         </Col>
       </Row>

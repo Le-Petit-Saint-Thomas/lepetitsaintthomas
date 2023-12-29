@@ -45,8 +45,8 @@ export const Wine: NextPage = () => {
           className="opacity-0"
         ></LPSTImage>
       </section>
-      <section className="flex items-center bg-primary lg:-mx-24 lg:-mt-64 h-96">
-        <h1 className="text-8xl lg:-mb-32 lg:ml-36 !font-goudy text-white z-50">
+      <section className="flex items-center bg-primary lg:-mx-[100%] lg:-mt-64 h-96">
+        <h1 className="text-8xl lg:-mb-32 lg:ml-[34%] !font-goudy text-white z-50">
           Bar à vins et à manger
         </h1>
       </section>

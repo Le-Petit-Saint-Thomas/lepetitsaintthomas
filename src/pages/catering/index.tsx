@@ -7,6 +7,7 @@ import {
 } from '../../components';
 import { Col, Row } from 'antd';
 import { Review } from '../../components/review/review';
+import router from 'next/router';
 
 export const Catering: NextPage = () => {
   const images = [
@@ -70,9 +71,9 @@ export const Catering: NextPage = () => {
           <span>plats à emporter</span>
         </Row>
       </section>
-      <section className="flex items-center bg-primary -mx-24 -mt-64 h-96">
-        <h1 className="text-7xl -mb-32 ml-36 !font-goudy text-white z-50">
-          Préstations Traiteur
+      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+        <h1 className="text-7xl -mb-32 ml-[34%] !font-goudy text-white z-50">
+          Prestation traiteur
         </h1>
       </section>
       <Row className="p-12 bg-neutral-grey">
@@ -97,7 +98,19 @@ export const Catering: NextPage = () => {
               100% sur mesure est unique à votre mariage et composée pour vous,
               avec vous.
             </p>
-            <LPSTButton type="primary">Demande d&apos;information</LPSTButton>
+            <LPSTButton
+              type="primary"
+              onClick={() =>
+                router.push({
+                  pathname: '/booking',
+                  query: {
+                    type: 'catering',
+                  },
+                })
+              }
+            >
+              Demande d&apos;information
+            </LPSTButton>
           </div>
         </Col>
       </Row>
@@ -123,7 +136,19 @@ export const Catering: NextPage = () => {
               votre projet en déterminant le réceptif qui répond le mieux à vos
               attentes, selon le budget et sur le lieu de votre choix.
             </p>
-            <LPSTButton type="primary">Demande d&apos;informations</LPSTButton>
+            <LPSTButton
+              type="primary"
+              onClick={() =>
+                router.push({
+                  pathname: '/booking',
+                  query: {
+                    type: 'catering',
+                  },
+                })
+              }
+            >
+              Demande d&apos;informations
+            </LPSTButton>
           </div>
         </Col>
       </Row>
@@ -149,7 +174,19 @@ export const Catering: NextPage = () => {
               de vos besoins et envies. Nous vous apportons une solution globale
               pour garantir une réception de qualité.
             </p>
-            <LPSTButton type="primary">Demande d&apos;informations</LPSTButton>
+            <LPSTButton
+              type="primary"
+              onClick={() =>
+                router.push({
+                  pathname: '/booking',
+                  query: {
+                    type: 'catering',
+                  },
+                })
+              }
+            >
+              Demande d&apos;informations
+            </LPSTButton>
           </div>
         </Col>
       </Row>
@@ -198,7 +235,11 @@ export const Catering: NextPage = () => {
                 reservationssaintthomas@gmail.com
               </LPSTButton>
             </span>
-            <LPSTButton className="h-auto" type="primary">
+            <LPSTButton
+              className="h-auto"
+              type="primary"
+              onClick={() => router.push('/menu')}
+            >
               Consulter la carte <br />
               plats à emporter
             </LPSTButton>
