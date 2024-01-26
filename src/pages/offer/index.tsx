@@ -33,26 +33,26 @@ export const Offer: NextPage = () => {
 
   const offers: LPSTOfferType[] = [
     {
-      src: '/photos/offer/offer-1.jpg',
+      src: '/photos/offer/offer-1.png',
       alt: 'Coffret saint thomas',
       value: '6B3Z5RGG2FWWC',
     },
     {
-      src: '/photos/offer/offer-2.jpg',
+      src: '/photos/offer/offer-2.png',
       alt: 'Coffret maraichin',
       value: '5LB97YPVDVSVJ',
     },
     {
-      src: '/photos/offer/offer-3.jpg',
+      src: '/photos/offer/offer-3.png',
       alt: 'Coffret découverte',
       value: 'XSHAZLWSQLDZA',
     },
     {
-      src: '/photos/offer/offer-4.jpg',
+      src: '/photos/offer/offer-4.png',
       alt: 'Coffret à la carte',
     },
     {
-      src: '/photos/offer/offer-5.jpg',
+      src: '/photos/offer/offer-5.png',
       alt: 'Offrir un coffret cadeau',
     },
     {

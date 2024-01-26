@@ -253,7 +253,7 @@ export const Catering: NextPage = () => {
           src="/photos/catering/footer.jpg"
           alt="Salle de mariage"
           preview={false}
-          className="opacity-0"
+          className="opacity-0 max-h-[377px]"
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton

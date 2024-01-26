@@ -197,7 +197,7 @@ export const Restaurant: NextPage = () => {
               plats à emporter. Disponible sur réservation au 02 51 49 05 99 ou
               reservationssaintthomas@gmail.com
             </p>
-            <LPSTButton type="primary" onClick={() => router.push('/menu')}>
+            <LPSTButton type="primary" onClick={() => router.push('/takeaway')}>
               Plats à emporter
             </LPSTButton>
           </div>
@@ -211,7 +211,7 @@ export const Restaurant: NextPage = () => {
           src="/photos/restaurant/footer.jpg"
           alt="Bannière maitre restaurateur"
           preview={false}
-          className="opacity-0"
+          className="opacity-0 max-h-[377px]"
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton

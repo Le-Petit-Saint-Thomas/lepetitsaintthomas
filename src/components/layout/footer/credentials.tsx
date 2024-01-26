@@ -4,22 +4,18 @@ import { LPSTButton } from '../../button';
 
 export const LPSTFooterCredentials: FC = () => {
   return (
-    <section className="bg-black">
+    <section className="bg-black py-2">
       <Flex gap="small" align='center' justify='space-evenly'>
         <span>
           {/* TODO: Add PDF link or page URL */}
           Mentions légales et CGV
         </span>
-        <span>© Photos : Estelle Gréau / Dorothée Buteau / InBloom Studio / Sophie Masiewicz / Patrick Barbereau & Sarah Moinard</span>
-        <LPSTButton
-          className="p-0 !text-white"
-          type="link"
+        <span>© Photos</span>
+        <a
+        className='text-white hover:text-white font-barlow'
           href="http://www.pause-graphique.fr/"
-          target="_blank"
-        >
-          Graphisme
-        </LPSTButton>
-        <span>Réalisation : Sarah Moinard, Maxime Bourmaud</span>
+          target="_blank" rel="noreferrer"> Graphisme</a>
+        <span>© Création : Sarah Moinard, Maxime Bourmaud</span>
       </Flex>
     </section>
   );

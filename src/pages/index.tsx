@@ -126,7 +126,7 @@ export const Home: NextPage = () => {
               Thomas travaille des produits locaux, de saison et 100%
               fait-maison.
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/restaurant')}>En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/about')}>En savoir plus</LPSTButton>
             <LPSTButton
               type="primary"
               className="h-auto"
@@ -198,9 +198,6 @@ export const Home: NextPage = () => {
               lors de nos soirées dégustation de vin…
             </p>
             <LPSTButton type="link" onClick={() => router.push('/wine')}>En savoir plus</LPSTButton>
-            <LPSTButton type="primary" className="h-auto">
-              Réserver une table <br /> au bar à vins
-            </LPSTButton>
           </div>
         </Col>
       </Row>

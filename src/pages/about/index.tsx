@@ -182,7 +182,7 @@ export const About: NextPage = () => {
               vidéos filmées en partenariat avec
               <span className="font-medium">Cooking University</span>
             </p>
-            <LPSTButton type="primary" onClick={() => router.push('/press')}>
+            <LPSTButton type="primary" onClick={() => router.push('/video')}>
               Voir les vidéos
             </LPSTButton>
           </div>
@@ -213,6 +213,7 @@ export const About: NextPage = () => {
           <LPSTButton
             type="default"
             className="h-auto bg-transparent text-white"
+            href="mailto:reservationssaintthomas@gmail.com"
           >
             Nous contacter
           </LPSTButton>
