@@ -10,7 +10,8 @@ module.exports = {
         'neutral-grey': '#f4efe9',
       },
       backgroundImage: {
-        'booking-form': "url('/photos/booking/form.jpg')",
+        'booking-restaurant-form': "url('/photos/booking/form-restaurant.jpg')",
+        'booking-catering-form': "url('/photos/booking/form-catering.jpg')",
         'about-footer': "url('/photos/about/footer.jpg')",
         'wine-banner': "url('/photos/wine/banner.jpg')",
         'wine-footer': "url('/photos/wine/footer.jpg')",
