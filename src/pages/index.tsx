@@ -70,7 +70,7 @@ export const Home: NextPage = () => {
           alt="logo"
         ></LPSTImage>
       </section>
-      <section>
+      <section className='hidden invisible lg:block lg:visible'>
         <List
           grid={{
             gutter: 16,
@@ -100,7 +100,7 @@ export const Home: NextPage = () => {
           )}
         />
       </section>
-      <Row className="p-12 bg-neutral-grey">
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -144,8 +144,8 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -154,7 +154,7 @@ export const Home: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Traiteur
@@ -171,7 +171,7 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey">
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -201,8 +201,8 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -211,7 +211,7 @@ export const Home: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Les Villas
