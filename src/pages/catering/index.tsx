@@ -71,12 +71,12 @@ export const Catering: NextPage = () => {
           <span>plats à emporter</span>
         </Row>
       </section>
-      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+      <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
         <h1 className="text-7xl -mb-32 ml-[34%] !font-goudy text-white z-50">
           Prestation traiteur
         </h1>
       </section>
-      <Row className="p-12 bg-neutral-grey">
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -114,9 +114,11 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <LPSTReview reviews={reviews} />
-      <Row className="p-12 ">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+      <section className='hidden lg:block'>
+        <LPSTReview reviews={reviews} />
+      </section>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -125,7 +127,7 @@ export const Catering: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Évènements <br />
@@ -152,7 +154,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey">
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -190,8 +192,8 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -200,7 +202,7 @@ export const Catering: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Plats à
@@ -246,6 +248,9 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
+      <section className='block lg:hidden'>
+        <LPSTReview reviews={reviews} />
+      </section>
       <LPSTGallery images={images} />
       <section className="flex items-center justify-center relative bg-catering-footer bg-center bg-cover">
         {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}

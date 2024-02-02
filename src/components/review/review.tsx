@@ -16,20 +16,20 @@ export const LPSTReview: FC<LPSTReviewProps> = (props) => {
 
   return (
     <Row
-      className="text-white items-center justify-center bg-primary py-16 gap-4 !mx-0"
+      className="text-white items-center justify-center bg-primary p-8 gap-4 !mx-0 lg:py-16"
       gutter={32}
     >
       <Col span={24}>
         <div className="text-center">
-          <h3 className="text-5xl ">Ils ont adoré...</h3>
+          <h3 className="text-5xl mb-0 lg:mb-6">Ils ont adoré...</h3>
         </div>
       </Col>
 
       {reviews.map((review) => (
-        <Col key={review.user} span={5}>
+        <Col key={review.user} lg={{span: 5}}>
           <div className="text-center">
             <LPSTImage
-              className="max-w-xs max-h-xs mb-4"
+              className="hidden max-w-xs max-h-xs mb-4 lg:block"
               src="/photos/restaurant/stars.png"
               alt="étoiles"
             />

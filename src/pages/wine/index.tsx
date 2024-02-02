@@ -45,13 +45,13 @@ export const Wine: NextPage = () => {
           className="opacity-0"
         ></LPSTImage>
       </section>
-      <section className="flex items-center bg-primary lg:-mx-[100%] lg:-mt-64 h-96">
-        <h1 className="text-8xl lg:-mb-32 lg:ml-[34%] !font-goudy text-white z-50">
+      <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+        <h1 className="text-7xl -mb-32 ml-[34%] !font-goudy text-white z-50">
           Bar à vins et à manger
         </h1>
       </section>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -60,7 +60,7 @@ export const Wine: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Nos soirées

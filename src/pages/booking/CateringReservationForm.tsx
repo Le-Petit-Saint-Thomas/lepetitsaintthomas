@@ -20,25 +20,25 @@ export const CateringReservationForm: FC = () => {
   };
 
   return (
-    <div className="py-24 bg-booking-catering-form bg-center bg-cover">
+    <div className="bg-booking-catering-form bg-center bg-cover lg:py-24 ">
       <Card
-        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 mx-24"
+        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 lg:mx-24"
         title={
           <div className="flex justify-center items-center">
-            <span className=" text-primary uppercase">
+            <span className=" text-primary uppercase font-medium">
               Demande de devis prestation traiteur
             </span>
           </div>
         }
       >
         <div className="flex justify-center items-center">
-          <span className="font-medium">
+          <span className="font-medium mb-6 text-center lg:mb-0">
             Votre demande de devis ne sera confirmée que lorsque vous aurez eu
             un retour de notre part.
           </span>
         </div>
         <Form form={form} layout="vertical" name="catering" onFinish={onFinish}>
-          <Row gutter={24} className="px-24 py-12">
+          <Row gutter={24} className="lg:px-24 lg:py-12">
             <Col span={12}>
               <Form.Item
                 name="firstname"

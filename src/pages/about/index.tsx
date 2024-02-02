@@ -43,13 +43,13 @@ export const About: NextPage = () => {
   return (
     <>
       <LPSTPlayer url="https://vimeo.com/manage/videos/889809418" />
-      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+      <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
         <h1 className="text-7xl -mb-16 ml-[33%] !font-goudy text-white z-50">
           À propos...
         </h1>
       </section>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -58,7 +58,7 @@ export const About: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 2 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">Magali & David Bourmaud</h3>
             <p>
@@ -78,8 +78,8 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey">
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -88,7 +88,7 @@ export const About: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span:12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Des engagements
@@ -112,8 +112,8 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
-        <Col xs={{ span: 24, order: 1 }} lg={12}>
+      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
@@ -122,7 +122,7 @@ export const About: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 2 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Nos producteurs d&apos;exception,
@@ -169,8 +169,8 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey">
-        <Col xs={{ span: 24 }} lg={12}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+        <Col xs={{ span: 24 }} lg={{ span: 12 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Découvrir
@@ -187,7 +187,7 @@ export const About: NextPage = () => {
             </LPSTButton>
           </div>
         </Col>
-        <Col xs={{ span: 24 }} lg={12}>
+        <Col xs={{ span: 24 }} lg={{ span: 12 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">On parle de nous</h3>
             <p>

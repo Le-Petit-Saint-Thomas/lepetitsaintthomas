@@ -100,13 +100,13 @@ export const Restaurant: NextPage = () => {
           </LPSTButton>
         </div>
       </section>
-      <section className="flex items-center bg-primary -mx-[100%] -mt-64 h-96">
+      <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
         <h1 className="text-7xl -mb-16 ml-[34%] !font-goudy text-white z-50">
           Restaurant
           <br /> gastronomique
         </h1>
       </section>
-      <Row className="p-12" gutter={64}>
+      <Row className="p-12" gutter={[{xs: 0, lg: 64}, {xs: 32, lg: 64}]}>
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <LPSTCarousel items={carouselItems}></LPSTCarousel>
         </Col>
@@ -152,7 +152,7 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey">
+      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -175,7 +175,7 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12">
+      <Row className="p-12" gutter={[{xs: 0, lg: 32}, {xs: 32, lg: 32}]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">Bons Cadeaux à OFFRIR</h3>
