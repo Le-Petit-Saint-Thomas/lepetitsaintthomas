@@ -15,7 +15,7 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
   const { offers } = props;
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 pb-4 lg:pb-0">
+    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 pb-4 lg:pb-0">
       {offers.map((offers, index) => {
         const { src, alt, value } = offers;
 
@@ -30,7 +30,7 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
               alt={alt}
             />
             {value && (
-              <div className="absolute -mb-2 lg:mb-9">
+              <div className="absolute mb-10 lg:mb-9">
                 <LPSTPayPalForm value={value} />
               </div>
             )}

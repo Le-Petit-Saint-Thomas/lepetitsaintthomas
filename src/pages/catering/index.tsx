@@ -193,7 +193,7 @@ export const Catering: NextPage = () => {
         </Col>
       </Row>
       <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
-        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
               className="max-w-xs max-h-xs"
