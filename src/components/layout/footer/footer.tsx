@@ -12,7 +12,7 @@ export const LPSTFooter: FC = () => {
   return (
     <Footer>
       <LPSTFooterLogo />
-      <Row className="bg-[#404040] pb-4">
+      <Row className="bg-[#404040] py-4 gap-4 lg:pb-4 lg:gap-0">
         <LPSTFooterSocial />
         <LPSTFooterNewsletter />
         <LPSTFooterHours />

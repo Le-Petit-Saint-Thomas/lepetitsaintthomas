@@ -16,7 +16,7 @@ export const LPSTFooterNewsletter: FC = () => {
 
   return (
     <Col
-      className="border-white border-x border-y-0 border-solid [&_*]:font-barlow"
+      className="border-white border-x border-y-0 lg:border-solid [&_*]:font-barlow"
       xs={24}
       lg={8}
     >
