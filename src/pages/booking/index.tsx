@@ -30,8 +30,8 @@ export const Booking: NextPage = () => {
             <span>Sélectionnez le formulaire de votre choix :</span>
           </Col>
         </Row>
-        <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }}>
-          <Col className="gutter-row" span={12}>
+        <Row gutter={[{ xs: 8, sm: 16, md: 24, lg: 32 }, {xs: 8}]}>
+          <Col className="gutter-row" lg={12} xs={24}>
             <LPSTButton
               type="default"
               className={`bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto`}
@@ -41,7 +41,7 @@ export const Booking: NextPage = () => {
               <span className="!lowercase">une table au restaurant</span>
             </LPSTButton>
           </Col>
-          <Col className="gutter-row" span={12}>
+          <Col className="gutter-row" lg={12} xs={24}>
             <LPSTButton
               type="default"
               className="bg-transparent border-white text-white hover:bg-white hover:border-transparent hover:text-primary h-auto"

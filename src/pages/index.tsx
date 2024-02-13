@@ -3,6 +3,7 @@ import { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import { LPSTButton, LPSTImage, LPSTImageCard } from '../components';
 import { RestaurantReservationForm } from './booking/RestaurantReservationForm';
+import { LPSTButtonBanner } from '../components/button/buttonBanner';
 
 export const Home: NextPage = () => {
   const router = useRouter();
@@ -41,8 +42,7 @@ export const Home: NextPage = () => {
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton
-            className="bg-transparent text-white"
-            type="default"
+            type="dashed"
             onClick={() =>
               router.push({
                 pathname: '/booking',
@@ -55,8 +55,7 @@ export const Home: NextPage = () => {
             Réservé une table
           </LPSTButton>
           <LPSTButton
-            className="bg-transparent text-white"
-            type="default"
+            type="dashed"
             onClick={() => router.push('/offer')}
           >
             Offrir une expérience

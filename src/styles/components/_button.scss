@@ -21,6 +21,22 @@
         }
     }
 
+    &-dashed {
+        @apply bg-primary border border-primary;
+
+        &:hover {
+            @apply bg-white border-white #{!important};
+
+            span {
+                @apply text-primary;
+            }
+        }
+
+        span {
+            @apply text-white;
+        }
+    }
+
     &-link {
         &:hover {
             @apply text-primary opacity-80 #{!important};

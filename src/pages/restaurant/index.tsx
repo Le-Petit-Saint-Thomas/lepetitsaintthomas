@@ -85,7 +85,7 @@ export const Restaurant: NextPage = () => {
         ></LPSTImage>
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton
-            type="primary"
+            type="dashed"
             className="h-auto bg-transparent text-white"
             onClick={() =>
               router.push({

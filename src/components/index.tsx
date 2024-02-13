@@ -9,3 +9,4 @@ export * from './gallery';
 export * from './paypalForm';
 export * from './player';
 export * from './review';
+export * from './modal';
