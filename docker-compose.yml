@@ -3,7 +3,7 @@ services:
   app:
     image: lepetitsaintthomas/web-restaurant
     ports:
-      - 81:3000
+      - 80:80
     networks:
       - web
   nginx:
