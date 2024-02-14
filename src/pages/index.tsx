@@ -1,9 +1,7 @@
 import { List, Row, Col } from 'antd';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { LPSTButton, LPSTImage, LPSTImageCard } from '../components';
-import { RestaurantReservationForm } from './booking/RestaurantReservationForm';
-import { LPSTButtonBanner } from '../components/button/buttonBanner';
+import { LPSTButton, LPSTImage, LPSTImageCard, LPSTRestaurantReservationForm } from '../components';
 
 export const Home: NextPage = () => {
   const router = useRouter();
@@ -227,7 +225,7 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <RestaurantReservationForm />
+      <LPSTRestaurantReservationForm />
     </>
   );
 };

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Col, Row } from 'antd';
 import { NextPage } from 'next';
-import { LPSTButton } from '../../components';
-import { RestaurantReservationForm } from './RestaurantReservationForm';
-import { CateringReservationForm } from './CateringReservationForm';
+import {
+  LPSTButton,
+  LPSTCateringReservationForm,
+  LPSTRestaurantReservationForm,
+} from '../../components';
 import { useRouter } from 'next/router';
 
 type FormType = 'restaurant' | 'catering';
@@ -13,7 +15,9 @@ export const Booking: NextPage = () => {
 
   const { type } = router.query;
 
-  const [formType, setFormType] = useState<FormType>(type as FormType ?? 'restaurant');
+  const [formType, setFormType] = useState<FormType>(
+    (type as FormType) ?? 'restaurant'
+  );
 
   const handleFormTypeChange = (type: FormType) => {
     setFormType(type);
@@ -24,13 +28,15 @@ export const Booking: NextPage = () => {
       <Row className="flex flex-col gap-4 text-center items-center justify-center bg-primary py-4 text-white">
         <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }}>
           <Col span={24}>
-            <h3 className="text-5xl lg:text-7xl mb-0 !font-goudy">Réservations & Devis</h3>
+            <h3 className="text-5xl lg:text-7xl mb-0 !font-goudy">
+              Réservations & Devis
+            </h3>
           </Col>
           <Col span={24}>
             <span>Sélectionnez le formulaire de votre choix :</span>
           </Col>
         </Row>
-        <Row gutter={[{ xs: 8, sm: 16, md: 24, lg: 32 }, {xs: 8}]}>
+        <Row gutter={[{ xs: 8, sm: 16, md: 24, lg: 32 }, { xs: 8 }]}>
           <Col className="gutter-row" lg={12} xs={24}>
             <LPSTButton
               type="default"
@@ -78,8 +84,8 @@ export const Booking: NextPage = () => {
           </Col>
         </Row>
       </Row>
-      {formType === 'restaurant' && <RestaurantReservationForm />}
-      {formType === 'catering' && <CateringReservationForm />}
+      {formType === 'restaurant' && <LPSTRestaurantReservationForm />}
+      {formType === 'catering' && <LPSTCateringReservationForm />}
     </div>
   );
 };

@@ -15,5 +15,5 @@ const InstagramSvg = () => (
 );
 
 export const InstagramIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon component={InstagramSvg} {...props} />
+  <Icon rev={undefined} component={InstagramSvg} {...props} />
 );

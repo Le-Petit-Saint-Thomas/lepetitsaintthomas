@@ -14,5 +14,5 @@ const TripadvisorSvg = () => (
 );
 
 export const TripadvisorIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon component={TripadvisorSvg} {...props} />
+  <Icon rev={undefined} component={TripadvisorSvg} {...props} />
 );

@@ -6,12 +6,11 @@ import { FC, useState } from 'react';
 import axios from 'axios';
 
 const GoogleSSO: FC = () => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { user, isLoading, isError } = useGoogleAuth();
 
   if (isError) return <div>failed to load</div>;
   if (isLoading) return <Spin size="large" />;
-
-  console.log({ user });
 
   return <div></div>;
 };
@@ -19,6 +18,7 @@ const GoogleSSO: FC = () => {
 export const Admin: NextPage = () => {
   const [shouldLogin, setShouldLogin] = useState(false);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleLogin = () => {
     setShouldLogin(true);
   };

@@ -1,12 +1,9 @@
 import { Row, Col } from 'antd';
 import { NextPage } from 'next';
-import { useRouter } from 'next/router';
 import { LPSTButton, LPSTImage } from '../../components';
 import { LPSTGallery } from '../../components/gallery';
 
 export const Wine: NextPage = () => {
-  const router = useRouter();
-
   const images = [
     {
       src: '/photos/wine/gallery-1.jpg',

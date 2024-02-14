@@ -6,35 +6,35 @@ import {
   Input,
   InputNumber,
   Row,
-  TimePicker,
 } from 'antd';
 import { FC } from 'react';
 import { LPSTButton } from '../../components';
 
-export const RestaurantReservationForm: FC = () => {
+export const LPSTCateringReservationForm: FC = () => {
   const [form] = Form.useForm();
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFinish = (values: any) => {
     // Call HTTP endpoint to send the mail with the form values and save them in a database
     console.log(values);
   };
 
   return (
-    <div className="bg-booking-restaurant-form bg-center bg-cover lg:py-24">
+    <div className="bg-booking-catering-form bg-center bg-cover lg:py-24 ">
       <Card
         className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 lg:mx-24"
         title={
           <div className="flex justify-center items-center">
             <span className=" text-primary uppercase font-medium">
-              Réserver une table au restaurant
+              Demande de devis prestation traiteur
             </span>
           </div>
         }
       >
         <div className="flex justify-center items-center">
           <span className="font-medium mb-6 text-center lg:mb-0">
-            Votre réservation ne sera confirmée que lorsque vous aurez eu un
-            retour de notre part.
+            Votre demande de devis ne sera confirmée que lorsque vous aurez eu
+            un retour de notre part.
           </span>
         </div>
         <Form form={form} layout="vertical" name="catering" onFinish={onFinish}>
@@ -101,47 +101,18 @@ export const RestaurantReservationForm: FC = () => {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item
-                name="guestNumber"
-                label="Nombre de couverts"
-                rules={[
-                  {
-                    required: true,
-                    message: 'Merci de rentrer le nombre de couvert',
-                  },
-                ]}
-              >
-                <InputNumber min={1} defaultValue={1} />
+              <Form.Item name="place" label="Lieu de l'évènement">
+                <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item
-                name="date"
-                label="Date souhaitée"
-                rules={[
-                  {
-                    type: 'object' as const,
-                    required: true,
-                    message: 'Merci de séléctionner votre date',
-                  },
-                ]}
-              >
+              <Form.Item name="date" label="Date de l'évènement">
                 <DatePicker />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item
-                name="hour"
-                label="Heure d'arrivée"
-                rules={[
-                  {
-                    type: 'object' as const,
-                    required: true,
-                    message: `Merci de séléctionner votre heure d'arrivée`,
-                  },
-                ]}
-              >
-                <TimePicker />
+              <Form.Item name="guestNumber" label="Nombre de convives attendus">
+                <InputNumber min={1} defaultValue={1} />
               </Form.Item>
             </Col>
             <Col span={24}>
@@ -151,7 +122,7 @@ export const RestaurantReservationForm: FC = () => {
             </Col>
             <Col span={24} className="text-center">
               <LPSTButton type="primary" htmlType="submit">
-                Réserver
+                Envoyer
               </LPSTButton>
             </Col>
           </Row>

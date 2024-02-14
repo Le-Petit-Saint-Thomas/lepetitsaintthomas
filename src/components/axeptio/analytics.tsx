@@ -1,6 +1,4 @@
-
-import { FC, useEffect } from "react";
-
+export {};
 // const Analytics: FC = () => {
 //   useEffect(() => {
 //     ReactGA.initialize(process.env.ANALYTICS_ID!);

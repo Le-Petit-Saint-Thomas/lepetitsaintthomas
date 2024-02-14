@@ -1,4 +1,4 @@
-import { Flex, Row } from 'antd';
+import { Row } from 'antd';
 import { FC } from 'react';
 
 export const LPSTFooterCredentials: FC = () => {
