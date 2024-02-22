@@ -1,14 +1,9 @@
-import {
-  Card,
-  Col,
-  DatePicker,
-  Form,
-  Input,
-  InputNumber,
-  Row,
-} from 'antd';
+import { Card, Col, DatePicker, Form, Input, InputNumber, Row } from 'antd';
 import { FC } from 'react';
 import { LPSTButton } from '../../components';
+import { RangePickerProps } from 'antd/es/date-picker';
+import dayjs from 'dayjs';
+import 'dayjs/plugin/weekday';
 
 export const LPSTCateringReservationForm: FC = () => {
   const [form] = Form.useForm();
@@ -18,6 +13,12 @@ export const LPSTCateringReservationForm: FC = () => {
     // Call HTTP endpoint to send the mail with the form values and save them in a database
     console.log(values);
   };
+
+  // We can only book starting from today
+  const disabledDate: RangePickerProps['disabledDate'] = (current: dayjs.Dayjs) => {
+    return current && current <= dayjs().startOf('day');
+  };
+
 
   return (
     <div className="bg-booking-catering-form bg-center bg-cover lg:py-24 ">
@@ -107,7 +108,7 @@ export const LPSTCateringReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item name="date" label="Date de l'évènement">
-                <DatePicker />
+                <DatePicker disabledDate={disabledDate} />
               </Form.Item>
             </Col>
             <Col span={12}>

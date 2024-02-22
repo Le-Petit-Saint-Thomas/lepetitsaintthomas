@@ -1,0 +1,18 @@
+// All pickers (Date & Time)
+.ant-picker-panel-layout {
+    * {
+        @apply font-barlow #{!important};
+    }
+}
+
+.ant-picker-footer {
+    @apply hidden #{!important};
+}
+
+
+//Time Picker
+.ant-picker-time-panel-cell.ant-picker-time-panel-cell-disabled {
+    * {
+        @apply hidden #{!important};
+    }
+}

@@ -10,6 +10,8 @@ import {
 } from 'antd';
 import { FC } from 'react';
 import { LPSTButton } from '../../components';
+import { RangePickerProps } from 'antd/es/date-picker';
+import dayjs from 'dayjs';
 
 export const LPSTRestaurantReservationForm: FC = () => {
   const [form] = Form.useForm();
@@ -20,10 +22,33 @@ export const LPSTRestaurantReservationForm: FC = () => {
     console.log(values);
   };
 
+  // We can only book starting from today
+  const disabledDate: RangePickerProps['disabledDate'] = (current) => {
+    return current && current <= dayjs().startOf('day') || current.day() === 1 || current.day() === 2;
+  };
+
+  // We can book a table from 12:00 to 13:30 and from 19:30 to 21:00
+  const disabledTime = () => ({
+    disabledHours: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 22, 23],
+    disabledMinutes: (selectedHour: number) => {
+      if (selectedHour === 12) {
+        return [0];
+      } else if (selectedHour === 13) {
+        return [45];
+      } else if (selectedHour === 19) {
+        return [0, 15];
+      } else if (selectedHour === 21) {
+        return [15, 30, 45];
+      }
+
+      return [];
+    },
+  });
+
   return (
     <div className="bg-booking-restaurant-form bg-center bg-cover lg:py-24">
       <Card
-        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 lg:mx-24"
+        className="[&_*]:rounded-none rounded-none bg-white bg-opacity-80 lg:mx-24 [&_*]:!font-barlow"
         title={
           <div className="flex justify-center items-center">
             <span className=" text-primary uppercase font-medium">
@@ -76,7 +101,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
                 rules={[
                   {
                     type: 'email',
-                    message: 'The input is not valid E-mail!',
+                    message: 'The input is not valid e-mail!',
                   },
                   {
                     required: true,
@@ -127,7 +152,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
                   },
                 ]}
               >
-                <DatePicker />
+                <DatePicker disabledDate={disabledDate} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -142,7 +167,15 @@ export const LPSTRestaurantReservationForm: FC = () => {
                   },
                 ]}
               >
-                <TimePicker />
+                <TimePicker
+                  onSelect={(value) => console.log(value)}
+                  format={'HH:mm'}
+                  disabledDate={disabledDate}
+                  disabledTime={disabledTime}
+                  minuteStep={15}
+                  showSecond={false}
+                  changeOnBlur={true}
+                />
               </Form.Item>
             </Col>
             <Col span={24}>

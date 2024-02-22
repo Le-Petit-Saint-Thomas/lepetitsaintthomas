@@ -1,17 +1,17 @@
 import { List, Row, Col } from 'antd';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { LPSTButton, LPSTImage, LPSTImageCard, LPSTRestaurantReservationForm } from '../components';
+import {
+  LPSTButton,
+  LPSTImage,
+  LPSTImageCard,
+  LPSTRestaurantReservationForm,
+} from '../components';
 
 export const Home: NextPage = () => {
   const router = useRouter();
 
   const items = [
-    {
-      src: '/photos/home/wine-menu.jpg',
-      title: 'Bar à vin',
-      route: '/wine',
-    },
     {
       src: '/photos/home/restaurant-menu.jpg',
       title: 'Restaurant',
@@ -23,8 +23,13 @@ export const Home: NextPage = () => {
       route: '/catering',
     },
     {
+      src: '/photos/home/wine-menu.jpg',
+      title: 'Bar à vin',
+      route: '/wine',
+    },
+    {
       src: '/photos/home/villa-menu.jpg',
-      title: 'Villas',
+      title: 'Hébergements',
       route: '/housing',
     },
   ];
@@ -50,12 +55,9 @@ export const Home: NextPage = () => {
               })
             }
           >
-            Réservé une table
+            Réserver une table
           </LPSTButton>
-          <LPSTButton
-            type="dashed"
-            onClick={() => router.push('/offer')}
-          >
+          <LPSTButton type="dashed" onClick={() => router.push('/offer')}>
             Offrir une expérience
           </LPSTButton>
         </div>
@@ -67,7 +69,7 @@ export const Home: NextPage = () => {
           alt="logo"
         ></LPSTImage>
       </section>
-      <section className='hidden invisible lg:block lg:visible'>
+      <section className="hidden invisible lg:block lg:visible">
         <List
           grid={{
             gutter: 16,
@@ -97,7 +99,7 @@ export const Home: NextPage = () => {
           )}
         />
       </section>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -123,7 +125,9 @@ export const Home: NextPage = () => {
               Thomas travaille des produits locaux, de saison et 100%
               fait-maison.
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/about')}>En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/about')}>
+              En savoir plus
+            </LPSTButton>
             <LPSTButton
               type="primary"
               className="h-auto"
@@ -141,7 +145,7 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -164,11 +168,13 @@ export const Home: NextPage = () => {
               anniversaires, événements professionnels, événements particuliers…
               Confiez-nous vos plus beaux moments.
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/catering')}>En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/catering')}>
+              En savoir plus
+            </LPSTButton>
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -186,19 +192,20 @@ export const Home: NextPage = () => {
               du Petit Saint Thomas
             </h3>
             <p>
-              Découvrez votre nouveau bar à vins en Vendée. Concept de bar à
-              vins et bar à tapas, découvrez une sélection de vins et de petits
-              plats travaillés avec soin, à partager.
+              Découvrez-en plus sur le vin avec notre concept de bar à vins et à
+              tapas, sortes de petits plats travaillés avec soin, à partager.
             </p>
             <p>
-              Profitez du bar à vin et à manger les jeudi et vendredi soir et
-              lors de nos soirées dégustation de vin…
+              Les soirées bar à vins ont lieu plusieurs fois dans l’année et
+              sont animées par Sarah Moinard, consultante en vin.
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/wine')}>En savoir plus</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/wine')}>
+              En savoir plus
+            </LPSTButton>
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -211,7 +218,7 @@ export const Home: NextPage = () => {
         <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Les Villas
+              Les Hébergement
               <br />
               du Petit Saint Thomas
             </h3>
@@ -221,7 +228,9 @@ export const Home: NextPage = () => {
               de mer, à proximité de la ville et des activités, choisissez la
               villa au charme d’antan ou la villa d’architecte…
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/housing')}>Bientôt disponible</LPSTButton>
+            <LPSTButton type="link" onClick={() => router.push('/housing')}>
+              Bientôt disponible
+            </LPSTButton>
           </div>
         </Col>
       </Row>
