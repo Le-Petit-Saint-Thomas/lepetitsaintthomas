@@ -28,7 +28,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: lepetitsaintthomas/web-restaurant:latest
+          tags: lepetitsaintthomas/web-restaurant
 
       - name: Deploy to AWS EC2
         uses: appleboy/ssh-action@master
@@ -37,6 +37,8 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           script: |
+            git clone git@github.com:Le-Petit-Saint-Thomas/website-restaurant.git
+            cd website-restaurant
             sudo docker-compose stop
             sudo docker-compose rm -f
             sudo docker-compose pull
