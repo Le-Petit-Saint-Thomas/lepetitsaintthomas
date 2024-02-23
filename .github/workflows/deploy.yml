@@ -37,8 +37,9 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           script: |
-            git clone git@github.com:Le-Petit-Saint-Thomas/website-restaurant.git
             cd website-restaurant
+            git pull
+            docker login -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }}
             sudo docker-compose stop
             sudo docker-compose rm -f
             sudo docker-compose pull
