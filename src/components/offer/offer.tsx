@@ -1,5 +1,6 @@
 import { FC } from 'react';
 import { LPSTPayPalForm } from '../paypalForm';
+import { LPSTButton } from '../button';
 
 export type LPSTOfferType = {
   alt: string;
@@ -19,6 +20,8 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
       {offers.map((offers, index) => {
         const { src, alt, value } = offers;
 
+        const isCoffret = value === 'coffret-sur-mesure';
+
         return (
           <div key={index} className="flex items-end justify-center relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -29,11 +32,20 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
               src={src}
               alt={alt}
             />
-            {value && (
+            {value && !isCoffret ? (
               <div className="absolute mb-10 lg:mb-9">
                 <LPSTPayPalForm value={value} />
               </div>
-            )}
+            ) : isCoffret ? (
+              <div className="absolute mb-[50%]">
+                <LPSTButton
+                  type="primary"
+                  href="mailto:reservationssaintthomas@gmail.com"
+                >
+                  Offrir ce coffret
+                </LPSTButton>
+              </div>
+            ) : null}
           </div>
         );
       })}

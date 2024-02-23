@@ -50,6 +50,7 @@ export const Offer: NextPage = () => {
     {
       src: '/photos/offer/offer-4.png',
       alt: 'Coffret à la carte',
+      value: 'coffret-sur-mesure',
     },
     {
       src: '/photos/offer/offer-5.png',
@@ -71,17 +72,17 @@ export const Offer: NextPage = () => {
         </Col>
         <Col span={24}>
           <span>
-            Pour une très bonne idée cadeau, régalez vos proches d’un BON CADEAU
-            à valoir 1 an au restaurant le Petit Saint Thomas. Vous pouvez
-            désormais payer directement en ligne via notre plateforme sécurisée.
+            Pour une très bonne idée cadeau, régalez vos proches d’un bon pour
+            une « escapade gourmande » à valoir au restaurant Le Petit Saint
+            Thomas à la date de leur choix. Valable 1 an à partir de la date
+            d’achat.
           </span>
         </Col>
         <Col span={24}>
           <span>
-            A la réception du règlement, nous vous adresserons la carte cadeau
-            par voie postale ou à retirer au restaurant.
-            <br />
-            *Valable 1 an à partir de la date d’achat.
+            Dès réception du règlement, nous vous adresserons la carte cadeau
+            par VOIE POSTALE ou vous pouvez la retirer au restaurant (si c’est
+            le cas, merci de nous le préciser lors de votre commande).
           </span>
         </Col>
       </Row>

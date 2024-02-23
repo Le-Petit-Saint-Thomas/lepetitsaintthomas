@@ -56,7 +56,7 @@ export const Restaurant: NextPage = () => {
   const reviews: Review[] = [
     {
       content:
-        'Le chef de cuisine et son équipe font preuve d’une grande créativité. La cave est fort sympathique, le service très agréable et Magali guide parfaitement la clientèle dans le choix des vins',
+        'Le chef de cuisine et son équipe font preuve d’une grande créativité. La cave est fort sympathique, le service très agréable et Magali guide parfaitement la clientèle dans le choix des vins.',
       user: 'S. Guenot',
     },
     {
@@ -106,7 +106,13 @@ export const Restaurant: NextPage = () => {
           <br /> gastronomique
         </h1>
       </section>
-      <Row className="p-12" gutter={[{xs: 0, lg: 64}, {xs: 32, lg: 64}]}>
+      <Row
+        className="p-12"
+        gutter={[
+          { xs: 0, lg: 64 },
+          { xs: 32, lg: 64 },
+        ]}
+      >
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <LPSTCarousel items={carouselItems}></LPSTCarousel>
         </Col>
@@ -152,7 +158,7 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -175,14 +181,21 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{xs: 0, lg: 32}, {xs: 32, lg: 32}]}>
+      <Row
+        className="p-12"
+        gutter={[
+          { xs: 0, lg: 32 },
+          { xs: 32, lg: 32 },
+        ]}
+      >
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">Bons Cadeaux à OFFRIR</h3>
             <p>
-              Pour une très bonne idée cadeau, régalez vos proches d’un bon
-              cadeau à valoir au restaurant Le Petit Saint Thomas à une date de
-              leur choix. Valable 1 an
+              Pour une très bonne idée cadeau, régalez vos proches d’un bon pour
+              une « escapade gourmande » à valoir au restaurant Le Petit Saint
+              Thomas à la date de leur choix. Valable 1 an à partir de la date
+              d’achat.
             </p>
             <LPSTButton type="primary" onClick={() => router.push('/offer')}>
               Offrir une expérience

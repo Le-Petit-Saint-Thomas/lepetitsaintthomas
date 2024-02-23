@@ -66,17 +66,17 @@ export const Catering: NextPage = () => {
         ></LPSTImage>
         <Row className="flex flex-col text-center gap-2 absolute uppercase text-white [&>*]:font-semibold text-lg">
           <span>traiteur mariage</span>
-          <span>evenements pour particuliers</span>
+          <span>évènements pour particuliers</span>
           <span>réceptions d&apos;entreprises</span>
           <span>plats à emporter</span>
         </Row>
       </section>
       <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
         <h1 className="text-7xl -mb-32 ml-[34%] !font-goudy text-white z-50">
-          Prestation traiteur
+          Prestations traiteur
         </h1>
       </section>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -89,7 +89,7 @@ export const Catering: NextPage = () => {
         <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Un traiteur sur-mesure pour votre MARIAGE
+              Un traiteur sur mesure pour votre MARIAGE
             </h3>
             <p>
               Vin d’honneur, repas, cocktail, soirée, retour de noces, boissons,
@@ -114,10 +114,10 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <section className='hidden lg:block'>
+      <section className="hidden lg:block">
         <LPSTReview reviews={reviews} />
       </section>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -154,7 +154,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -192,7 +192,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -212,7 +212,7 @@ export const Catering: NextPage = () => {
             <p>
               Le Petit Saint Thomas propose également des plats à emporter
               élaborés sous forme de cocottes individuelles déjà dressées.
-              Faciles à réchauffer au four et à déguster chez vous.
+              Faciles à réchauffer au four et à déguster où que vous soyez !
             </p>
             <span>
               <span className="text-primary font-medium">
@@ -240,7 +240,7 @@ export const Catering: NextPage = () => {
             <LPSTButton
               className="h-auto"
               type="primary"
-              onClick={() => router.push('/menu')}
+              onClick={() => router.push('/takeaway')}
             >
               Consulter la carte <br />
               plats à emporter
@@ -248,7 +248,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <section className='block lg:hidden'>
+      <section className="block lg:hidden">
         <LPSTReview reviews={reviews} />
       </section>
       <LPSTGallery images={images} />
@@ -264,6 +264,7 @@ export const Catering: NextPage = () => {
           <LPSTButton
             type="default"
             className="h-auto bg-transparent text-white"
+            href="mailto:contact@lepetitsaintthomas.com"
           >
             Nous contacter
           </LPSTButton>

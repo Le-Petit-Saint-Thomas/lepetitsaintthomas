@@ -1,24 +1,52 @@
-import { Card, Col, DatePicker, Form, Input, InputNumber, Row } from 'antd';
+import {
+  Card,
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Row,
+  notification,
+} from 'antd';
 import { FC } from 'react';
 import { LPSTButton } from '../../components';
 import { RangePickerProps } from 'antd/es/date-picker';
 import dayjs from 'dayjs';
 import 'dayjs/plugin/weekday';
+import { MailTwoTone } from '@ant-design/icons';
 
 export const LPSTCateringReservationForm: FC = () => {
   const [form] = Form.useForm();
+  const [api, contextHolder] = notification.useNotification();
+
+  const openNotification = () => {
+    api.info({
+      icon: <MailTwoTone rev twoToneColor="#cf6429" />,
+      message: <span className="font-medium">Devis</span>,
+      description: (
+        <span>
+          Votre demande de devis a bien été envoyée.
+          <br />
+          Nous vous recontacterons prochainement.
+        </span>
+      ),
+      duration: 5,
+    });
+  };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFinish = (values: any) => {
     // Call HTTP endpoint to send the mail with the form values and save them in a database
     console.log(values);
+    openNotification();
   };
 
   // We can only book starting from today
-  const disabledDate: RangePickerProps['disabledDate'] = (current: dayjs.Dayjs) => {
+  const disabledDate: RangePickerProps['disabledDate'] = (
+    current: dayjs.Dayjs
+  ) => {
     return current && current <= dayjs().startOf('day');
   };
-
 
   return (
     <div className="bg-booking-catering-form bg-center bg-cover lg:py-24 ">
@@ -118,10 +146,11 @@ export const LPSTCateringReservationForm: FC = () => {
             </Col>
             <Col span={24}>
               <Form.Item name="comment" label="Commentaire">
-                <Input.TextArea placeholder="Merci de nous préciser si vous avez des allergies ou des régimes alimentaires spécifiques." />
+                <Input.TextArea placeholder="Merci de nous donner un maximum d’indications sur la nature de votre évènement et vos souhaits afin que nous puissions cibler au mieux votre demande." />
               </Form.Item>
             </Col>
             <Col span={24} className="text-center">
+              {contextHolder}
               <LPSTButton type="primary" htmlType="submit">
                 Envoyer
               </LPSTButton>

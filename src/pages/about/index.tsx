@@ -209,7 +209,7 @@ export const About: NextPage = () => {
           <LPSTButton
             type="default"
             className="h-auto bg-transparent text-white"
-            href="mailto:reservationssaintthomas@gmail.com"
+            href="mailto:contact@lepetitsaintthomas.com"
           >
             Nous contacter
           </LPSTButton>

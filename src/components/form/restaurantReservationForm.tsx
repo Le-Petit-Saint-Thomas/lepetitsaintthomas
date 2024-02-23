@@ -7,29 +7,53 @@ import {
   InputNumber,
   Row,
   TimePicker,
+  notification,
 } from 'antd';
 import { FC } from 'react';
 import { LPSTButton } from '../../components';
 import { RangePickerProps } from 'antd/es/date-picker';
 import dayjs from 'dayjs';
+import { MailTwoTone } from '@ant-design/icons';
 
 export const LPSTRestaurantReservationForm: FC = () => {
   const [form] = Form.useForm();
+  const [api, contextHolder] = notification.useNotification();
+
+  const openNotification = () => {
+    api.info({
+      icon: <MailTwoTone rev twoToneColor="#cf6429" />,
+      message: <span className="font-medium">Réservation</span>,
+      description: (
+        <span>
+          Votre demande de réservation a bien été envoyée.
+          Nous vous recontacterons pour confirmer votre réservation.
+        </span>
+      ),
+      duration: 5,
+    });
+  };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFinish = (values: any) => {
     // Call HTTP endpoint to send the mail with the form values and save them in a database
     console.log(values);
+    openNotification();
   };
 
   // We can only book starting from today
   const disabledDate: RangePickerProps['disabledDate'] = (current) => {
-    return current && current <= dayjs().startOf('day') || current.day() === 1 || current.day() === 2;
+    return (
+      (current && current <= dayjs().startOf('day')) ||
+      current.day() === 1 ||
+      current.day() === 2
+    );
   };
 
   // We can book a table from 12:00 to 13:30 and from 19:30 to 21:00
   const disabledTime = () => ({
-    disabledHours: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 22, 23],
+    disabledHours: () => [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 22, 23,
+    ],
     disabledMinutes: (selectedHour: number) => {
       if (selectedHour === 12) {
         return [0];
@@ -184,6 +208,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
               </Form.Item>
             </Col>
             <Col span={24} className="text-center">
+              {contextHolder}
               <LPSTButton type="primary" htmlType="submit">
                 Réserver
               </LPSTButton>
