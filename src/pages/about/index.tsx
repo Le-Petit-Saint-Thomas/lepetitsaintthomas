@@ -48,7 +48,7 @@ export const About: NextPage = () => {
           À propos...
         </h1>
       </section>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -78,7 +78,7 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -88,7 +88,7 @@ export const About: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 2 }} lg={{ span:12, order: 1 }}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Des engagements
@@ -112,7 +112,7 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -123,45 +123,41 @@ export const About: NextPage = () => {
           </div>
         </Col>
         <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 2 }}>
-          <div className="flex flex-col gap-4 text-center items-center justify-center">
+          <div className="flex flex-col gap-4 text-center items-center justify-center [&_*>span]:font-medium">
             <h3 className="text-3xl">
               Nos producteurs d&apos;exception,
               <br />
               en circuit court
             </h3>
             <p className="text-left">
-              <span className="font-medium">
+              <span>
                 Pour tenir ces engagements, nous bénéficions du soutien de :
               </span>
               <br />
               <br />
               <ul>
                 <li>
-                  <span className="font-medium">Fruits et légumes bio : </span>
+                  <span>Fruits et légumes bio : </span>
                   Louise Maté et Yannick Allouin
                 </li>
                 <li>
-                  <span className="font-medium">Cueillette sauvage : </span>
+                  <span>Cueillette sauvage : </span>
                   Cricri des Bois
                 </li>
                 <li>
-                  <span className="font-medium">Plantes aromatiques : </span>
+                  <span>Plantes aromatiques : </span>
                   Nancy Michaud
                 </li>
                 <li>
-                  <span className="font-medium">Viande : </span>Sophie et Adrien
-                  Choblet, Ludovic Forest, Nicolas Rabiller
+                  <span>Viande : </span>Sophie et Adrien Choblet, Ludovic
+                  Forest, Nicolas Rabiller
                 </li>
                 <li>
-                  <span className="font-medium">Homard et poulpes : </span>
+                  <span>Homard et poulpes : </span>
                   Freddy Pineau
                 </li>
                 <li>
-                  <span className="font-medium">Huîtres : </span>Aurélien Péaud
-                </li>
-                <li>
-                  <span className="font-medium">Pleurotes et Shiitakes : </span>
-                  Angélique Vincendeau
+                  <span>Huîtres : </span>Aurélien Péaud
                 </li>
               </ul>
               Et bien d’autres...
@@ -169,7 +165,7 @@ export const About: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24 }} lg={{ span: 12 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
@@ -180,7 +176,7 @@ export const About: NextPage = () => {
             <p>
               Devenez votre propre chef à domicile en retrouvant ici toutes nos
               vidéos filmées en partenariat avec
-              <span className="font-medium">Cooking University</span>
+              <span className="font-medium"> Cooking University</span>
             </p>
             <LPSTButton type="primary" onClick={() => router.push('/video')}>
               Voir les vidéos
@@ -191,7 +187,7 @@ export const About: NextPage = () => {
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">On parle de nous</h3>
             <p>
-              Découvrez toute les parutions presse, télévisuelles et radio du
+              Découvrez toutes les parutions presse, télévisuelles et radio du
               Petit Saint Thomas
             </p>
             <LPSTButton type="primary" onClick={() => router.push('/press')}>
