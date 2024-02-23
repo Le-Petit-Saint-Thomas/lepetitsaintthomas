@@ -52,10 +52,10 @@ jobs:
 
       - name: Stop running container
         run: |
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_HOST }}@${{ secrets.EC2_USERNAME }} 'sudo docker-compose stop || true'
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_HOST }}@${{ secrets.EC2_USERNAME }} 'sudo docker-compose rm -f || true'
+          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose stop || true'
+          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose rm -f || true'
 
       - name: Run new container
         run: |
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_HOST }}@${{ secrets.EC2_USERNAME }} 'sudo docker-compose up -d'
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_HOST }}@${{ secrets.EC2_USERNAME }} 'docker image prune -af'
+          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose up -d'
+          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'docker image prune -af'
