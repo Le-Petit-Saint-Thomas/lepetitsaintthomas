@@ -1,61 +1,61 @@
 .ant-btn {
-    @apply rounded-none;
+  @apply rounded-none;
+
+  span {
+    @apply uppercase font-semibold font-barlow;
+  }
+
+  &-primary {
+    @apply bg-transparent border border-primary;
+
+    &:hover {
+      @apply bg-primary border-primary #{!important};
+
+      span {
+        @apply text-white;
+      }
+    }
 
     span {
-        @apply uppercase font-semibold font-barlow;
+      @apply text-primary;
+    }
+  }
+
+  &-dashed {
+    @apply bg-primary border border-primary;
+
+    &:hover {
+      @apply bg-white border-white #{!important};
+
+      span {
+        @apply text-primary;
+      }
     }
 
-    &-primary {
-        @apply bg-transparent border border-primary;
+    span {
+      @apply text-white;
+    }
+  }
 
-        &:hover {
-            @apply bg-primary border-primary #{!important};
+  &-link {
+    &:hover {
+      @apply text-primary opacity-80 #{!important};
 
-            span {
-                @apply text-white;
-            }
-        }
-
-        span {
-            @apply text-primary;
-        }
+      span {
+        @apply text-primary;
+      }
     }
 
-    &-dashed {
-        @apply bg-primary border border-primary;
-
-        &:hover {
-            @apply bg-white border-white #{!important};
-
-            span {
-                @apply text-primary;
-            }
-        }
-
-        span {
-            @apply text-white;
-        }
+    span {
+      @apply lowercase text-primary font-semibold;
     }
 
-    &-link {
-        &:hover {
-            @apply text-primary opacity-80 #{!important};
-
-            span {
-                @apply text-primary;
-            }
-        }
-
-        span {
-            @apply lowercase text-primary font-semibold;
-        }
-
-        span::first-letter {
-            @apply uppercase;
-        }
+    span::first-letter {
+      @apply uppercase;
     }
+  }
 
-    &.ant-btn-circle {
-        @apply bg-primary;
-    }
+  &.ant-btn-circle {
+    @apply bg-primary;
+  }
 }

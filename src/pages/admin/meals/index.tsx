@@ -5,4 +5,3 @@ export const Meals: NextPage = () => {
 };
 
 export default Meals;
-

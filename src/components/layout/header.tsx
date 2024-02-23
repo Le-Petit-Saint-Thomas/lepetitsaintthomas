@@ -51,7 +51,7 @@ export const LPSTHeader: FC = () => {
 
   return (
     <Header>
-      <Row className='pl-4'>
+      <Row className="pl-4">
         <Col xl={8} lg={8} md={12} sm={20} xs={21}>
           <LPSTImage
             className="mb-2 hover:cursor-pointer"

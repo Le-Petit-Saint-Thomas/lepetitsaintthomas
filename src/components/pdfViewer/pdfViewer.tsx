@@ -39,9 +39,7 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
           <Document
             className="flex flex-col items-center"
             file={pdf}
-            loading={
-              <Spin tip="Loading" />
-            }
+            loading={<Spin tip="Loading" />}
             onLoadSuccess={onDocumentLoadSuccess}
             options={options}
           >

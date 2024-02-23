@@ -1,5 +1,5 @@
 import axios from 'axios';
-import useSWRMutation from 'swr/mutation'
+import useSWRMutation from 'swr/mutation';
 
 const fetcher = async (url: string, { arg }: { arg: object }) => {
   console.log({ url, arg });

@@ -1,9 +1,7 @@
-import { NextPage } from "next";
+import { NextPage } from 'next';
 
 export const Menus: NextPage = () => {
-  return (
-    <div>Admin: menus</div>
-  );
-}
+  return <div>Admin: menus</div>;
+};
 
 export default Menus;

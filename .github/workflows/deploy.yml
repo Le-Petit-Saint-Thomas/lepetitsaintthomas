@@ -31,7 +31,6 @@ jobs:
           context: ./
           push: true
           tags: lepetitsaintthomas/web-restaurant:latest
-
   deploy:
     needs: build
     name: Deploying to AWS EC2

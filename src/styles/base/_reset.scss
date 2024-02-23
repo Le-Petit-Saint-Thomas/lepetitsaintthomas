@@ -1,17 +1,20 @@
 html {
-    @apply px-0;
+  @apply px-0;
 }
 
-p, ul, li, span {
-    @apply font-barlow font-light;
+p,
+ul,
+li,
+span {
+  @apply font-barlow font-light;
 }
 
 * {
-    @apply font-goudy;
+  @apply font-goudy;
 }
 
 @screen xl {
-    body {
-        @apply px-24;
-    }
+  body {
+    @apply px-24;
+  }
 }

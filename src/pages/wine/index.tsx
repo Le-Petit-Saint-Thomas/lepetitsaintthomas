@@ -33,7 +33,7 @@ export const Wine: NextPage = () => {
 
   return (
     <>
-     <section className="flex items-center justify-center relative bg-wine-banner bg-center bg-cover">
+      <section className="flex items-center justify-center relative bg-wine-banner bg-center bg-cover">
         {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
         <LPSTImage
           src="/photos/wine/banner.jpg"
@@ -47,7 +47,7 @@ export const Wine: NextPage = () => {
           Bar à vins et à manger
         </h1>
       </section>
-      <Row className="p-12" gutter={[{xs: 0}, {xs: 32}]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage

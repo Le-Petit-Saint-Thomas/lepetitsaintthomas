@@ -26,7 +26,7 @@ export const LPSTReview: FC<LPSTReviewProps> = (props) => {
       </Col>
 
       {reviews.map((review) => (
-        <Col key={review.user} lg={{span: 5}}>
+        <Col key={review.user} lg={{ span: 5 }}>
           <div className="text-center">
             <LPSTImage
               className="hidden max-w-xs max-h-xs mb-4 lg:block"
