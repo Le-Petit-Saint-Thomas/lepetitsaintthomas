@@ -1,4 +1,4 @@
-name: Build on Docker Hub & Deploy to AWS EC2
+name: Deploy to AWS EC2
 
 on:
   push:
@@ -9,9 +9,10 @@ on:
       - main
 
 jobs:
-  build:
-    name: Build and Push Docker image to Docker Hub
+  deploy:
+    name: Deploying to AWS EC2
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,34 +29,29 @@ jobs:
       - name: Build and Push Docker image
         uses: docker/build-push-action@v5
         with:
-          context: ./
+          context: .
           push: true
-          tags: lepetitsaintthomas/web-restaurant:latest
-  deploy:
-    needs: build
-    name: Deploying to AWS EC2
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+          tags: lepetitsaintthomas/web-restaurant
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
+      - name: copy file via ssh password
+        uses: appleboy/scp-action@v0.1.7
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          source: './nginx.conf,./docker-compose.yml'
+          target: /home/ubuntu
 
-      - name: Set permissions for private key
-        run: |
-          echo "${{ env.EC2_PRIVATE_KEY }}" > key.pem
-          chmod 600 key.pem
-
-      - name: Stop running container
-        run: |
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose stop || true'
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose rm -f || true'
-
-      - name: Run new container
-        run: |
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'sudo docker-compose up -d'
-          ssh -o StrictHostKeyChecking=no -i key.pem  ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} 'docker image prune -af'
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          script: |
+            cd ~
+            sudo docker stop lepetitsaintthomas/web-restaurant || true
+            sudo docker image rm lepetitsaintthomas/web-restaurant
+            sudo docker pull lepetitsaintthomas/web-restaurant:latest
+            sudo docker-compose -p lepetitsaintthomas/web-restaurant up -d
+            sudo docker image prune -af
