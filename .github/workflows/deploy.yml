@@ -31,6 +31,8 @@ jobs:
         with:
           context: .
           push: true
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64/v8
           tags: lepetitsaintthomas/web-restaurant
 
       - name: Copy Nginx and Docker Compose config to AWS EC2
