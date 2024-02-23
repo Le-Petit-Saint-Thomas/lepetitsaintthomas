@@ -47,8 +47,8 @@ jobs:
 
       - name: Set permissions for private key
         run: |
-        echo "${{ env.EC2_PRIVATE_KEY }}" > key.pem
-        chmod 600 key.pem
+          echo "${{ env.EC2_PRIVATE_KEY }}" > key.pem
+          chmod 600 key.pem
 
       - name: Stop running container
         run: |
