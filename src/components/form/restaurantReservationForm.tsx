@@ -14,10 +14,12 @@ import { LPSTButton } from '../../components';
 import { RangePickerProps } from 'antd/es/date-picker';
 import dayjs from 'dayjs';
 import { MailTwoTone } from '@ant-design/icons';
+import { useCreateBooking } from '../../hooks/booking/booking';
 
 export const LPSTRestaurantReservationForm: FC = () => {
   const [form] = Form.useForm();
   const [api, contextHolder] = notification.useNotification();
+  // const { booking, mutate } = useCreateBooking();
 
   const openNotification = () => {
     api.info({
@@ -25,8 +27,8 @@ export const LPSTRestaurantReservationForm: FC = () => {
       message: <span className="font-medium">Réservation</span>,
       description: (
         <span>
-          Votre demande de réservation a bien été envoyée.
-          Nous vous recontacterons pour confirmer votre réservation.
+          Votre demande de réservation a bien été envoyée. Nous vous
+          recontacterons pour confirmer votre réservation.
         </span>
       ),
       duration: 5,
@@ -36,7 +38,8 @@ export const LPSTRestaurantReservationForm: FC = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFinish = (values: any) => {
     // Call HTTP endpoint to send the mail with the form values and save them in a database
-    console.log(values);
+    // mutate(values);
+    console.log({ values });
     openNotification();
   };
 
@@ -91,7 +94,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
           <Row gutter={24} className="lg:px-24 lg:py-12">
             <Col span={12}>
               <Form.Item
-                name="firstname"
+                name="firstName"
                 label="Prénom"
                 rules={[
                   {
@@ -106,7 +109,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item
-                name="surname"
+                name="lastName"
                 label="Nom de famille"
                 rules={[
                   {
@@ -152,7 +155,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item
-                name="guestNumber"
+                name="seats"
                 label="Nombre de couverts"
                 rules={[
                   {
@@ -176,7 +179,14 @@ export const LPSTRestaurantReservationForm: FC = () => {
                   },
                 ]}
               >
-                <DatePicker disabledDate={disabledDate} />
+                <DatePicker
+                  // format={'HH:mm'}
+                  disabledDate={disabledDate}
+                  //disabledTime={disabledTime}
+                  // showSecond={false}
+                  // changeOnBlur={true}
+                  // showTime
+                />
               </Form.Item>
             </Col>
             <Col span={12}>
