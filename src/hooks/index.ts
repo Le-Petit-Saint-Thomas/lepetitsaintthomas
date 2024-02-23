@@ -1,3 +1,3 @@
 export * from './auth';
-export * from './review';
+export * from './booking';
 export * from './window';

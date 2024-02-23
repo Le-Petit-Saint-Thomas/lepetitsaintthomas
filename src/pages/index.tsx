@@ -218,7 +218,7 @@ export const Home: NextPage = () => {
         <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
-              Les Hébergement
+              Les Hébergements
               <br />
               du Petit Saint Thomas
             </h3>
