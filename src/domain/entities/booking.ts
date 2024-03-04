@@ -13,9 +13,11 @@ export class Booking {
 
   public phone: string;
 
-  public seats: number;
+  public seats?: number;
 
-  public arrivalDate: Date;
+  public arrivalDate?: Date;
+
+  public eventLocation?: string;
 
   public comment?: string;
 
@@ -31,8 +33,9 @@ export class Booking {
     lastName: string;
     email: string;
     phone: string;
-    seats: number;
-    arrivalDate: Date;
+    seats?: number;
+    arrivalDate?: Date;
+    eventLocation?: string;
     comment?: string;
     category: Category;
     createdAt: Date;
@@ -45,6 +48,7 @@ export class Booking {
     this.phone = booking.phone;
     this.seats = booking.seats;
     this.arrivalDate = booking.arrivalDate;
+    this.eventLocation = booking.eventLocation;
     this.comment = booking.comment;
     this.category = booking.category;
     this.createdAt = booking.createdAt;

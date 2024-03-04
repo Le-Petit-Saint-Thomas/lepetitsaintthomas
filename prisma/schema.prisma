@@ -8,20 +8,22 @@ datasource db {
 }
 
 model Booking {
-  id          String   @id @default(uuid())
-  firstName   String   @db.VarChar(255)
-  lastName    String   @db.VarChar(255)
-  email       String
-  phone       String   @db.VarChar(15)
-  seats       Int      @db.SmallInt
-  arrivalDate DateTime
-  comment     String?
-  category    Category @default(RESTAURANT)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String    @id @default(uuid())
+  firstName     String    @db.VarChar(255)
+  lastName      String    @db.VarChar(255)
+  email         String
+  phone         String    @db.VarChar(15)
+  seats         Int?      @db.SmallInt
+  arrivalDate   DateTime?
+  eventLocation String?
+  comment       String?
+  category      Category
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 enum Category {
   RESTAURANT
   WINEBAR
+  CATERING
 }

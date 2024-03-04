@@ -35,7 +35,7 @@ export function buildApp(dependencies: Dependencies) {
   });
 
   // Routes
-  app.use('/bookings', router.Booking({ dependencies, router: express.Router() }));
+  app.use('/booking', router.Booking({ dependencies, router: express.Router() }));
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));

@@ -20,8 +20,8 @@ export const buildInfrastructure = (): {
 
   db.$connect()
     .then(() => logger.info({ message: 'Successfully connected to the database!' }))
-    .catch(() => {
-      logger.error({ message: 'Failed to establish a connection to the database!' });
+    .catch((err) => {
+      logger.error({ message: 'Failed to establish a connection to the database!', err });
       process.exit(1);
     });
 
