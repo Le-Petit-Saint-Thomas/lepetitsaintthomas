@@ -18,11 +18,6 @@ export const LPSTHeader: FC = () => {
       onClick: () => router.push('/about'),
     },
     {
-      key: 'wine',
-      label: 'Bar à vin',
-      onClick: () => router.push('/wine'),
-    },
-    {
       key: 'restaurant',
       label: 'Restaurant',
       onClick: () => router.push('/restaurant'),
@@ -32,11 +27,16 @@ export const LPSTHeader: FC = () => {
       label: 'Traiteur',
       onClick: () => router.push('/catering'),
     },
-    // {
-    //   key: 'housing',
-    //   label: 'Les villas',
-    //   onClick: () => router.push('/housing'),
-    // },
+    {
+      key: 'housing',
+      label: 'Hébergement',
+      onClick: () => router.push('/housing'),
+    },
+    {
+      key: 'menu',
+      label: 'Menu',
+      onClick: () => router.push('/menu'),
+    },
     {
       key: 'booking',
       label: <LPSTButton>Réserver</LPSTButton>,

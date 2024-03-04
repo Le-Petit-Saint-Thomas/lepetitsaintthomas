@@ -19,7 +19,7 @@ import { useCreateBooking } from '../../hooks/booking/booking';
 export const LPSTRestaurantReservationForm: FC = () => {
   const [form] = Form.useForm();
   const [api, contextHolder] = notification.useNotification();
-  // const { booking, mutate } = useCreateBooking();
+  const { createBooking, isMutating } = useCreateBooking();
 
   const openNotification = () => {
     api.info({
@@ -35,12 +35,29 @@ export const LPSTRestaurantReservationForm: FC = () => {
     });
   };
 
+  const errorNotification = () => {
+    api.error({
+      message: <span className="font-medium">Réservation</span>,
+      description: (
+        <span>
+          Nous n&apos;avons pas pu enregistrer votre réservation. Merci de nous contacter par téléphone ou directement par mail.
+        </span>
+      ),
+      duration: 5,
+    });
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const onFinish = (values: any) => {
-    // Call HTTP endpoint to send the mail with the form values and save them in a database
-    // mutate(values);
-    console.log({ values });
-    openNotification();
+  const onFinish = async (values: any) => {
+    try {
+      await createBooking({
+        ...values,
+        category: 'RESTAURANT',
+      });
+      openNotification();
+    } catch (error) {
+      errorNotification();
+    }
   };
 
   // We can only book starting from today
@@ -169,46 +186,23 @@ export const LPSTRestaurantReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item
-                name="date"
+                name="arrivalDate"
                 label="Date souhaitée"
                 rules={[
                   {
                     type: 'object' as const,
                     required: true,
-                    message: 'Merci de séléctionner votre date',
+                    message: 'Merci de séléctionner votre date de réservation',
                   },
                 ]}
               >
                 <DatePicker
-                  // format={'HH:mm'}
-                  disabledDate={disabledDate}
-                  //disabledTime={disabledTime}
-                  // showSecond={false}
-                  // changeOnBlur={true}
-                  // showTime
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="hour"
-                label="Heure d'arrivée"
-                rules={[
-                  {
-                    type: 'object' as const,
-                    required: true,
-                    message: `Merci de séléctionner votre heure d'arrivée`,
-                  },
-                ]}
-              >
-                <TimePicker
-                  onSelect={(value) => console.log(value)}
                   format={'HH:mm'}
                   disabledDate={disabledDate}
                   disabledTime={disabledTime}
-                  minuteStep={15}
                   showSecond={false}
                   changeOnBlur={true}
+                  showTime
                 />
               </Form.Item>
             </Col>
@@ -219,7 +213,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
             </Col>
             <Col span={24} className="text-center">
               {contextHolder}
-              <LPSTButton type="primary" htmlType="submit">
+              <LPSTButton type="primary" htmlType="submit" loading={isMutating}>
                 Réserver
               </LPSTButton>
             </Col>

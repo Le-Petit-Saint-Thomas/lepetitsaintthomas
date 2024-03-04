@@ -37,9 +37,6 @@ export const About: NextPage = () => {
     },
   ];
 
-  const canPlay = ReactPlayer.canPlay('/videos/david.mp4'); // 'video/mp4
-  console.log({ canPlay });
-
   return (
     <>
       <LPSTPlayer url="https://vimeo.com/manage/videos/889809418" />

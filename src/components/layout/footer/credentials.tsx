@@ -9,13 +9,32 @@ export const LPSTFooterCredentials: FC = () => {
         <span>© Photos</span>
         <a
           className="text-white hover:text-white font-barlow font-light"
-          href="http://www.pause-graphique.fr/"
+          href="https://www.pause-graphique.fr/"
           target="_blank"
           rel="noreferrer"
         >
           Graphisme
         </a>
-        <span>© Création : Sarah Moinard, Maxime Bourmaud</span>
+        <span>
+          © Création :{' '}
+          <a
+            className="text-white hover:text-white font-barlow font-light"
+            href="https://sarahmoinard.com/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Sarah Moinard
+          </a>
+          ,{' '}
+          <a
+            className="text-white hover:text-white font-barlow font-light"
+            href="https://github.com/maximebrmd/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Maxime Bourmaud
+          </a>
+        </span>
       </Row>
     </section>
   );
