@@ -5,10 +5,13 @@ import { Booking } from '@domain/entities';
 
 export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBookingRepository => {
   const toEntity = (booking: BookingModel) => {
-    const { comment } = booking;
+    const { comment, seats, arrivalDate, eventLocation } = booking;
 
     return new Booking({
       ...booking,
+      seats: seats ?? undefined,
+      arrivalDate: arrivalDate ?? undefined,
+      eventLocation: eventLocation ?? undefined,
       comment: comment ?? undefined,
     });
   };

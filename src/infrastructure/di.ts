@@ -10,6 +10,7 @@ export type Dependencies = {
   mail: Interfaces.IMail;
   logger: Interfaces.ILogger;
   bookingRepository: Interfaces.IBookingRepository;
+  newsletterSubscriptionRepository: Interfaces.INewsletterSubscriptionRepository;
 };
 
 export const buildInfrastructure = (): {
@@ -30,5 +31,8 @@ export const buildInfrastructure = (): {
     logger: asValue(logger),
     mail: asFunction(buildMailSender).singleton(),
     bookingRepository: asFunction(repositories.buildBookingRepository).singleton(),
+    newsletterSubscriptionRepository: asFunction(
+      repositories.buildNewsletterSubscriptionRepository,
+    ).singleton(),
   };
 };

@@ -91,36 +91,40 @@ export const buildCreateBookingHandler = ({
       updatedAt: new Date(),
     });
 
-    const emailTemplateSource = fs.readFileSync(
-      path.join(__dirname, '/reservation.html.hbs'),
+    const clientTemplate = fs.readFileSync(
+      path.join(__dirname, '/clientReservation.html.hbs'),
       'utf8',
     );
+
+    const lpstTemplate = fs.readFileSync(path.join(__dirname, '/lpstReservation.html.hbs'), 'utf8');
+
+    const formattedBookingValues = {
+      ...booking,
+      firstname: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
+      lastname: lastName.charAt(0).toUpperCase() + lastName.slice(1).toLowerCase(),
+      day: new Date().toLocaleString('fr-FR', { weekday: 'long' }),
+      date: new Date().toLocaleString('fr-FR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
+      hour: new Date().toLocaleString('fr-FR', {
+        hour: 'numeric',
+        minute: 'numeric',
+        hour12: false,
+      }),
+    };
 
     const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
       await mail.send({
         to: email,
-        subject: `Votre réservation a bien été prise en compte pour ${seats} personne(s), le ${arrivalDate}`,
-        html: compile(emailTemplateSource)({
-          ...booking,
-          firstname: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
-          lastname: lastName.charAt(0).toUpperCase() + lastName.slice(1).toLowerCase(),
-          day: new Date().toLocaleString('fr-FR', { weekday: 'long' }),
-          date: new Date().toLocaleString('fr-FR', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }),
-          hour: new Date().toLocaleString('fr-FR', {
-            hour: 'numeric',
-            minute: 'numeric',
-            hour12: false,
-          }),
-        }),
+        subject: `Le Petit Saint Thomas - Votre réservation a bien été prise en compte pour ${seats} personne(s), le ${arrivalDate}`,
+        html: compile(clientTemplate)(formattedBookingValues),
       }),
       await mail.send({
         to: process.env.LPST_RESERVATION_EMAIL!, // FIX: non-null assertion
-        subject: `Vous avez reçu une réservation pour ${seats} personne(s), pour le ${category} (${arrivalDate})`,
-        html: `<body><h1>On aime pas les végans : ${comment}</h1></body>`,
+        subject: `Le Petit Saint Thomas - Demande de réservation pour ${seats} personne(s), le ${category} (${arrivalDate})`,
+        html: compile(lpstTemplate)(formattedBookingValues),
       }),
     ]);
 
