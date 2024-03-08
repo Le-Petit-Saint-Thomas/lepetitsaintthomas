@@ -18,7 +18,17 @@ export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBooki
 
   return {
     async create({ booking }) {
-      const { firstName, lastName, email, phone, seats, arrivalDate, comment, category } = booking;
+      const {
+        firstName,
+        lastName,
+        email,
+        phone,
+        seats,
+        eventLocation,
+        arrivalDate,
+        comment,
+        category,
+      } = booking;
 
       const { id } = await db.booking.create({
         data: {
@@ -27,6 +37,7 @@ export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBooki
           email,
           phone,
           seats,
+          eventLocation,
           arrivalDate,
           comment,
           category,

@@ -52,7 +52,7 @@ export const buildCreateNewsletterSubscriptionHandler = ({
       await mail.send({
         to: process.env.LPST_RESERVATION_EMAIL!,
         subject: `Le Petit Saint Thomas - Nouvelle inscription à notre newsletter !`,
-        html: compile(lpstTemplate)(email),
+        html: compile(lpstTemplate)({ email }),
       }),
     ]);
 

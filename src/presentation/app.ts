@@ -36,6 +36,10 @@ export function buildApp(dependencies: Dependencies) {
 
   // Routes
   app.use('/booking', router.Booking({ dependencies, router: express.Router() }));
+  app.use(
+    '/newsletterSubscription',
+    router.NewsletterSubscription({ dependencies, router: express.Router() }),
+  );
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));

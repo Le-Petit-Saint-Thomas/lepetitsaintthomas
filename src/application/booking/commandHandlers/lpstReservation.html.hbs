@@ -403,7 +403,7 @@
                               >
                                 <tr>
                                   <td
-                                    align='center'
+                                    align='left'
                                     class='es-m-p5r es-m-p5b es-m-p5l'
                                     style='
                                       padding: 0;
@@ -413,7 +413,7 @@
                                       padding-left: 15px;
                                     '
                                   >
-                                    <p
+                                    <ul
                                       style="
                                         margin: 0;
                                         mso-line-height-rule: exactly;
@@ -424,20 +424,15 @@
                                         font-size: 14px;
                                       "
                                     >
-                                      Bonjour
-                                      {{firstname}}
-                                      {{lastname}},<br /><br />Nous avons bien reçu votre demande de
-                                      réservation au restaurant Le Petit Saint Thomas pour
-                                      {{seats}}
-                                      personnes,
-                                      {{day}}
-                                      {{date}}
-                                      à
-                                      {{hour}}.
-                                      <br /><br />Votre réservation n'est pas encore
-                                      confirmée.&nbsp;Vous recevrez prochainement une confirmation
-                                      de réservation de notre part.&nbsp;Merci !
-                                    </p>
+                                      <li>Prénom: {{firstname}}</li>
+                                      <li>Nom: {{lastname}}</li>
+                                      <li>Email: {{email}}</li>
+                                      <li>Téléphone: {{phone}}</li>
+                                      <li>Nombre de couverts: {{seats}}</li>
+                                      <li>Date: {{day}} {{date}}</li>
+                                      <li>Heure: {{hour}}</li>
+                                      <li>Commentaire: {{comment}}</li>
+                                    </ul>
                                   </td>
                                 </tr>
                               </table>
@@ -448,78 +443,6 @@
                     </tr>
                     <tr>
                       <td align='left' style='padding: 20px; margin: 0'>
-                        <table
-                          cellpadding='0'
-                          cellspacing='0'
-                          width='100%'
-                          role='none'
-                          style='
-                            mso-table-lspace: 0pt;
-                            mso-table-rspace: 0pt;
-                            border-collapse: collapse;
-                            border-spacing: 0px;
-                          '
-                        >
-                          <tr>
-                            <td align='left' style='padding: 0; margin: 0; width: 560px'>
-                              <table
-                                cellpadding='0'
-                                cellspacing='0'
-                                width='100%'
-                                role='presentation'
-                                style='
-                                  mso-table-lspace: 0pt;
-                                  mso-table-rspace: 0pt;
-                                  border-collapse: collapse;
-                                  border-spacing: 0px;
-                                '
-                              >
-                                <tr>
-                                  <td
-                                    align='center'
-                                    bgcolor='#f4efe9'
-                                    style='padding: 10px; margin: 0'
-                                  >
-                                    <p
-                                      style="
-                                        margin: 0;
-                                        mso-line-height-rule: exactly;
-                                        font-family: arial, 'helvetica neue', helvetica, sans-serif;
-                                        line-height: 21px;
-                                        letter-spacing: 0;
-                                        color: #333333;
-                                        font-size: 14px;
-                                      "
-                                    >
-                                      Vous avez une question ?<br /><br />Envoyez nous un mail à
-                                      <a
-                                        target='_blank'
-                                        href='mailto:contact@lepetitsaintthomas.com'
-                                        style='
-                                          mso-line-height-rule: exactly;
-                                          text-decoration: none;
-                                          color: #ce6328;
-                                          font-size: 14px;
-                                        '
-                                      >contact@lepetitsaintthomas.com</a>
-                                      ou appelé nous au
-                                      <a
-                                        target='_blank'
-                                        href='tel:+33251490599'
-                                        style='
-                                          mso-line-height-rule: exactly;
-                                          text-decoration: none;
-                                          color: #ce6328;
-                                          font-size: 14px;
-                                        '
-                                      >+33 2 51 49 05 99</a>.
-                                    </p>
-                                  </td>
-                                </tr>
-                              </table>
-                            </td>
-                          </tr>
-                        </table>
                       </td>
                     </tr>
                   </table>
