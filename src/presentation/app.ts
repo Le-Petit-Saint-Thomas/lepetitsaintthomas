@@ -3,11 +3,11 @@ import helmet from 'helmet';
 import cors from 'cors';
 import passport from 'passport';
 import session from 'express-session';
-import path from 'path';
 
-import { buildHandleNotFound, buildHandleException } from './http/middlewares';
-import * as router from './http/routes';
-import { Dependencies } from './container';
+import { buildHandleNotFound, buildHandleException } from '@presentation/http/middlewares';
+import * as router from '@presentation/http/routes';
+
+import { Dependencies } from '@presentation/container';
 
 export function buildApp(dependencies: Dependencies) {
   const { logger } = dependencies;
@@ -26,7 +26,6 @@ export function buildApp(dependencies: Dependencies) {
       cookie: { secure: true },
     }),
   );
-  app.use(express.static(path.join(__dirname, '/public')));
   app.use(passport.initialize());
   app.use(passport.session());
   app.use('/health', (_req, res) => {

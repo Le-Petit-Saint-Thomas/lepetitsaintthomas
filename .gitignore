@@ -4,7 +4,9 @@
 ## Commons
 
 node_modules/
-.env
+dist/
+.env.production
+.env.development
 .eslintcache
 
 ## UT

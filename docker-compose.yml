@@ -1,11 +1,9 @@
 version: '2.4'
 
-name: lpst-backend
-
 services:
   postgres:
     image: postgres:15.3-alpine
-    container_name: lpst-postgres
+    container_name: postgres
     restart: always
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U local -d lepetitsaintthomas']
@@ -14,9 +12,16 @@ services:
       retries: 50
     ports:
       - '5432:5432'
-    environment:
-      - POSTGRES_DB=lepetitsaintthomas
-      - POSTGRES_USER=local
-      - POSTGRES_PASSWORD=local
-      - TZ=Etc/GMT
-      - PGTZ=Etc/GMT
+    env_file:
+      - .env.production
+  backend:
+    #image: lepetitsaintthomas/backend
+    image: backend
+    container_name: backend
+    restart: always
+    ports:
+      - '4000:4000'
+    env_file:
+      - .env.production
+    depends_on:
+      - postgres

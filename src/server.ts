@@ -1,5 +1,5 @@
-import { buildApp } from './app';
-import { buildContainer } from './container';
+import { buildApp } from '@presentation/app';
+import { buildContainer } from '@presentation/container';
 
 const dependencies = buildContainer();
 const PORT = process.env.PORT ?? 8080;
