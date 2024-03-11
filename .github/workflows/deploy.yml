@@ -42,7 +42,7 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           source: './nginx.conf,./docker-compose.yml'
-          target: /home/ubuntu
+          target: /home/ubuntu/app
 
       - name: Deploy to AWS EC2
         uses: appleboy/ssh-action@master
@@ -51,9 +51,9 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           script: |
-            cd ~
+            cd ~/app
             echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin
-            sudo docker pull lepetitsaintthomas/web-restaurant:latest
+            sudo docker pull lepetitsaintthomas/web-restaurant
             sudo docker-compose stop
             sudo docker-compose rm -f
             sudo docker-compose pull
