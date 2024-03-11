@@ -6,7 +6,6 @@ import {
   Input,
   InputNumber,
   Row,
-  TimePicker,
   notification,
 } from 'antd';
 import { FC } from 'react';
@@ -60,7 +59,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
     }
   };
 
-  // We can only book starting from today
+  // We can only book starting from today and not on Monday or Tuesday
   const disabledDate: RangePickerProps['disabledDate'] = (current) => {
     return (
       (current && current <= dayjs().startOf('day')) ||
@@ -181,7 +180,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
                   },
                 ]}
               >
-                <InputNumber min={1} defaultValue={1} />
+                <InputNumber min={1} />
               </Form.Item>
             </Col>
             <Col span={12}>

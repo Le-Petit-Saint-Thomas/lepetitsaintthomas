@@ -5,8 +5,7 @@ import {
   LPSTGallery,
   LPSTPlayer,
 } from '../../components';
-import { Col, Row } from 'antd';
-import ReactPlayer from 'react-player';
+import { Carousel, Col, Row } from 'antd';
 import router from 'next/router';
 
 export const About: NextPage = () => {
@@ -111,13 +110,80 @@ export const About: NextPage = () => {
       </Row>
       <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 1 }}>
-          <div className="flex items-center justify-center">
-            <LPSTImage
-              className="max-w-xs max-h-xs"
-              src="/photos/about/supplier.png"
-              alt="Un fournisseur"
-            />
-          </div>
+          <Carousel autoplay dots={false}>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/aurelien.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/cricri.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/freddy.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/gerald.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/helene.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/louise.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/nancy.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/nicolas.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+            <div className="flex items-center justify-center">
+              <LPSTImage
+                height={300}
+                className="max-w-xs max-h-xs"
+                src="/photos/about/sophie.jpg"
+                alt="Un fournisseur"
+              />
+            </div>
+          </Carousel>
         </Col>
         <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 2 }}>
           <div className="flex flex-col gap-4 text-center items-center justify-center [&_*>span]:font-medium">

@@ -14,10 +14,12 @@ import { RangePickerProps } from 'antd/es/date-picker';
 import dayjs from 'dayjs';
 import 'dayjs/plugin/weekday';
 import { MailTwoTone } from '@ant-design/icons';
+import { useCreateBooking } from '../../hooks';
 
 export const LPSTCateringReservationForm: FC = () => {
   const [form] = Form.useForm();
   const [api, contextHolder] = notification.useNotification();
+  const { createBooking, isMutating } = useCreateBooking();
 
   const openNotification = () => {
     api.info({
@@ -34,18 +36,39 @@ export const LPSTCateringReservationForm: FC = () => {
     });
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const onFinish = (values: any) => {
-    // Call HTTP endpoint to send the mail with the form values and save them in a database
-    console.log(values);
-    openNotification();
+  const errorNotification = () => {
+    api.error({
+      message: <span className="font-medium">Devis</span>,
+      description: (
+        <span>
+          Nous n&apos;avons pas pu enregistrer votre demande de devis. Merci de
+          nous contacter par téléphone ou directement par mail.
+        </span>
+      ),
+      duration: 5,
+    });
   };
 
-  // We can only book starting from today
-  const disabledDate: RangePickerProps['disabledDate'] = (
-    current: dayjs.Dayjs
-  ) => {
-    return current && current <= dayjs().startOf('day');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onFinish = async (values: any) => {
+    try {
+      await createBooking({
+        ...values,
+        category: 'CATERING',
+      });
+      openNotification();
+    } catch (error) {
+      errorNotification();
+    }
+  };
+
+  // We can only book starting from today and not on Monday or Tuesday
+  const disabledDate: RangePickerProps['disabledDate'] = (current) => {
+    return (
+      (current && current <= dayjs().startOf('day')) ||
+      current.day() === 1 ||
+      current.day() === 2
+    );
   };
 
   return (
@@ -70,7 +93,7 @@ export const LPSTCateringReservationForm: FC = () => {
           <Row gutter={24} className="lg:px-24 lg:py-12">
             <Col span={12}>
               <Form.Item
-                name="firstname"
+                name="firstName"
                 label="Prénom"
                 rules={[
                   {
@@ -85,7 +108,7 @@ export const LPSTCateringReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item
-                name="surname"
+                name="lastName"
                 label="Nom de famille"
                 rules={[
                   {
@@ -130,18 +153,18 @@ export const LPSTCateringReservationForm: FC = () => {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="place" label="Lieu de l'évènement">
+              <Form.Item name="eventLocation" label="Lieu de l'évènement">
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="date" label="Date de l'évènement">
-                <DatePicker disabledDate={disabledDate} />
+              <Form.Item name="arrivalDate" label="Date de l'évènement">
+                <DatePicker disabledDate={disabledDate} changeOnBlur={true} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="guestNumber" label="Nombre de convives attendus">
-                <InputNumber min={1} defaultValue={1} />
+              <Form.Item name="seats" label="Nombre de convives attendus">
+                <InputNumber min={1} />
               </Form.Item>
             </Col>
             <Col span={24}>
@@ -151,7 +174,7 @@ export const LPSTCateringReservationForm: FC = () => {
             </Col>
             <Col span={24} className="text-center">
               {contextHolder}
-              <LPSTButton type="primary" htmlType="submit">
+              <LPSTButton type="primary" htmlType="submit" loading={isMutating}>
                 Envoyer
               </LPSTButton>
             </Col>

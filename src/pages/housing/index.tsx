@@ -1,7 +1,8 @@
 import { NextPage } from 'next';
+import { LPSTPDFViewer } from '../../components/pdfViewer';
 
 export const Housing: NextPage = () => {
-  return <div>Test</div>;
+  return <LPSTPDFViewer pdf={'/pdf/housing.pdf'} />;
 };
 
 export default Housing;
