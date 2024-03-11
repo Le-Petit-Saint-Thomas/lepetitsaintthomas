@@ -52,11 +52,9 @@ jobs:
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           script: |
             cd ~/app
-            echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin
-            sudo docker pull lepetitsaintthomas/web-restaurant
             sudo docker-compose stop
             sudo docker-compose rm -f
-            sudo docker-compose pull
+            echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin && docker pull lepetitsaintthomas/web-restaurant
             sudo docker-compose up -d
             sudo docker image prune -af
             docker logout
