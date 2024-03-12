@@ -1,5 +1,6 @@
 # Dockerfile
 FROM node:18-alpine
+
 # Set the working directory
 WORKDIR /app
 
@@ -14,6 +15,7 @@ COPY . .
 
 # Build the Next.js application for production
 RUN npm run build
+
 # Set the environment variable to run the Next.js application in production mode
 ENV NODE_ENV production
 ENV PORT 80

@@ -23,7 +23,7 @@ export const LPSTCateringReservationForm: FC = () => {
 
   const openNotification = () => {
     api.info({
-      icon: <MailTwoTone rev twoToneColor="#cf6429" />,
+      icon: <MailTwoTone twoToneColor="#cf6429" />,
       message: <span className="font-medium">Devis</span>,
       description: (
         <span>

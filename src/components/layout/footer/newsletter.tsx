@@ -16,7 +16,7 @@ export const LPSTFooterNewsletter: FC = () => {
 
   const openNotification = () => {
     api.info({
-      icon: <ContactsTwoTone rev twoToneColor="#cf6429" />,
+      icon: <ContactsTwoTone twoToneColor="#cf6429" />,
       message: <span className="font-medium">Newsletter</span>,
       description: (
         <span>

@@ -11,8 +11,6 @@ export const useCreateNewsletterSubscription = () => {
 
   const { apiUrl} = publicRuntimeConfig;
 
-  console.log({ publicRuntimeConfig, apiUrl })
-
   const { data, trigger, error, isMutating } = useSWRMutation(
     `${apiUrl}/newsletterSubscription`,
     fetcher
