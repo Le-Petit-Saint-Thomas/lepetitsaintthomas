@@ -1,5 +1,5 @@
 # Dockerfile
-FROM node:18-alpine
+FROM node:20.6.0-alpine
 
 # Set the working directory
 WORKDIR /app
@@ -26,4 +26,4 @@ ENV PORT 4000
 EXPOSE 4000
 
 # Start the application
-CMD ["node", "presentation/server.js"]
+CMD ["npm", "run", "start:migrate:prod"]

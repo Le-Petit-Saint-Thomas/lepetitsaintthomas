@@ -1,5 +1,4 @@
-version: '2.4'
-
+version: '3'
 services:
   postgres:
     image: postgres:15.3-alpine
@@ -10,17 +9,18 @@ services:
       interval: 1s
       timeout: 30s
       retries: 50
+    volumes:
+      - ./data:/var/lib/postgresql/data
     ports:
-      - '5432:5432'
+      - 5432:5432
     env_file:
       - .env.production
   backend:
-    #image: lepetitsaintthomas/backend
-    image: backend
+    image: lepetitsaintthomas/backend
     container_name: backend
     restart: always
     ports:
-      - '4000:4000'
+      - 4000:4000
     env_file:
       - .env.production
     depends_on:

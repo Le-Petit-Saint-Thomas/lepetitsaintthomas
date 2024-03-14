@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import passport from 'passport';
-import session from 'express-session';
+import session from 'cookie-session';
 
 import { buildHandleNotFound, buildHandleException } from '@presentation/http/middlewares';
 import * as router from '@presentation/http/routes';
@@ -20,10 +20,9 @@ export function buildApp(dependencies: Dependencies) {
   app.use(cors());
   app.use(
     session({
-      secret: 'keyboard cat',
-      resave: false,
-      saveUninitialized: true,
-      cookie: { secure: true },
+      name: 'session',
+      keys: [process.env.SESSION_KEY ?? 'default'],
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
     }),
   );
   app.use(passport.initialize());
