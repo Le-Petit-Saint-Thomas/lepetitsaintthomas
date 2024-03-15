@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 const fs = require('fs');
 const path = require('path');
-const { PHASE_DEVELOPMENT_SERVER } = require('next/constants')
 
 function getAllPackageNames() {
   const nodeModulesPath = path.join(process.cwd(), 'node_modules');
@@ -23,9 +22,6 @@ const nextConfig = {
   },
   // Transpile all packages except pdfjs-dist (which is already transpiled)
   transpilePackages: getAllPackageNames(),
-  publicRuntimeConfig: {
-    apiUrl: PHASE_DEVELOPMENT_SERVER ? 'http://localhost:4000/' : 'https://ec2-18-171-248-165.eu-west-2.compute.amazonaws.com:4000/',
-  },
 };
 
 module.exports = nextConfig;
