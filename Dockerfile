@@ -9,10 +9,12 @@ COPY package*.json ./
 
 # Install dependencies
 RUN npm install
-RUN npm run prisma:generate
 
 # Copy the entire project to the working directory
 COPY . .
+
+# Generate the Prisma client
+RUN npm run prisma:generate
 
 # Build the application for production
 RUN npm run build
