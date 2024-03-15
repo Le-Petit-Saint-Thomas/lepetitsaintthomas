@@ -117,7 +117,7 @@ export const buildCreateBookingHandler = ({
           timeZone: 'Europe/Paris',
         })
       : undefined;
-    console.log({ day, date, hour });
+    // console.log({ day, date, hour });
 
     const formattedBookingValues = {
       ...booking,
