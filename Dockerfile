@@ -1,20 +1,20 @@
-# Dockerfile
-FROM node:18-alpine
+# Build the app
+FROM node:18-alpine as build
 
-# Set the working directory
 WORKDIR /app
 
-# Copy package.json and package-lock.json to the working directory
-COPY package*.json ./
-
-# Install dependencies
-RUN npm install
-
-# Copy the entire project to the working directory
 COPY . .
-
-# Build the Next.js application for production
+RUN npm ci
 RUN npm run build
+COPY ./.next ./.next
+
+# Run app
+FROM node:18-alpine
+
+# Only copy files required to run the app
+COPY --from=build /app/.next ./
+COPY --from=build /app/package.json ./
+COPY --from=build /app/package-lock.json ./
 
 # Set the environment variable to run the Next.js application in production mode
 ENV NODE_ENV production
@@ -23,5 +23,12 @@ ENV PORT 80
 # Expose the port that the application will run on
 EXPOSE 80
 
-# Start the application
+# By adding --production npm's devDependencies are not installed
+RUN npm ci --production
+RUN ./node_modules/.bin/next telemetry disable
+
+RUN addgroup -g 1001 -S nodejs
+RUN adduser -S nextjs -u 1001
+
+USER nextjs
 CMD ["npm", "start"]
