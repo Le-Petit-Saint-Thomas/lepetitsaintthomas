@@ -159,7 +159,7 @@ export const LPSTCateringReservationForm: FC = () => {
             </Col>
             <Col span={12}>
               <Form.Item name="arrivalDate" label="Date de l'évènement">
-                <DatePicker disabledDate={disabledDate} changeOnBlur={true} />
+                <DatePicker disabledDate={disabledDate} />
               </Form.Item>
             </Col>
             <Col span={12}>

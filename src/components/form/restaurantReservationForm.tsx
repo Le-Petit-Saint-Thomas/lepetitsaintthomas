@@ -39,7 +39,8 @@ export const LPSTRestaurantReservationForm: FC = () => {
       message: <span className="font-medium">Réservation</span>,
       description: (
         <span>
-          Nous n&apos;avons pas pu enregistrer votre réservation. Merci de nous contacter par téléphone ou directement par mail.
+          Nous n&apos;avons pas pu enregistrer votre réservation. Merci de nous
+          contacter par téléphone ou directement par mail.
         </span>
       ),
       duration: 5,
@@ -69,24 +70,40 @@ export const LPSTRestaurantReservationForm: FC = () => {
   };
 
   // We can book a table from 12:00 to 13:30 and from 19:30 to 21:00
-  const disabledTime = () => ({
-    disabledHours: () => [
-      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 22, 23,
-    ],
-    disabledMinutes: (selectedHour: number) => {
-      if (selectedHour === 12) {
-        return [0];
-      } else if (selectedHour === 13) {
-        return [45];
-      } else if (selectedHour === 19) {
-        return [0, 15];
-      } else if (selectedHour === 21) {
-        return [15, 30, 45];
+  const disabledTime = () => {
+    const generateHours = (excludeValues: number[]): number[] => {
+      const hours: number[] = [];
+
+      for (let i = 0; i <= 60; i++) {
+        if (!excludeValues.includes(i)) {
+          hours.push(i);
+        }
       }
 
-      return [];
-    },
-  });
+      return hours;
+    };
+
+    return {
+      disabledHours: () => [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 22, 23,
+      ],
+      disabledMinutes: (selectedHour: number) => {
+        if (selectedHour === 12) {
+          return [...generateHours([0, 15, 30, 45])];
+        } else if (selectedHour === 13) {
+          return [...generateHours([0, 15, 30])];
+        } else if (selectedHour === 19) {
+          return [...generateHours([30, 45])];
+        } else if (selectedHour === 20) {
+          return [...generateHours([0, 15, 30, 45])];
+        } else if (selectedHour === 21) {
+          return [...generateHours([0])];
+        }
+
+        return [];
+      },
+    };
+  };
 
   return (
     <div className="bg-booking-restaurant-form bg-center bg-cover lg:py-24">
@@ -199,8 +216,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
                   format={'HH:mm'}
                   disabledDate={disabledDate}
                   disabledTime={disabledTime}
-                  showSecond={false}
-                  changeOnBlur={true}
+                  hideDisabledOptions={true}
                   showTime
                 />
               </Form.Item>
