@@ -5,13 +5,6 @@
   }
 }
 
-.ant-picker-footer {
+.ant-picker-now {
   @apply hidden #{!important};
-}
-
-//Time Picker
-.ant-picker-time-panel-cell.ant-picker-time-panel-cell-disabled {
-  * {
-    @apply hidden #{!important};
-  }
 }

@@ -65,7 +65,7 @@ export const LPSTCateringReservationForm: FC = () => {
   // We can only book starting from today and not on Monday or Tuesday
   const disabledDate: RangePickerProps['disabledDate'] = (current) => {
     return (
-      (current && current <= dayjs().startOf('day')) ||
+      (current && current < dayjs().startOf('day')) ||
       current.day() === 1 ||
       current.day() === 2
     );

@@ -63,7 +63,7 @@ export const LPSTRestaurantReservationForm: FC = () => {
   // We can only book starting from today and not on Monday or Tuesday
   const disabledDate: RangePickerProps['disabledDate'] = (current) => {
     return (
-      (current && current <= dayjs().startOf('day')) ||
+      (current && current < dayjs().startOf('day')) ||
       current.day() === 1 ||
       current.day() === 2
     );
@@ -213,10 +213,11 @@ export const LPSTRestaurantReservationForm: FC = () => {
                 ]}
               >
                 <DatePicker
-                  format={'HH:mm'}
+                  format={'YYYY-MM-DD HH:mm'}
                   disabledDate={disabledDate}
                   disabledTime={disabledTime}
                   hideDisabledOptions={true}
+                  needConfirm={true}
                   showTime
                 />
               </Form.Item>

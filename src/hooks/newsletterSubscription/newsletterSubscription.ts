@@ -1,4 +1,5 @@
 import axios from 'axios';
+import getConfig from 'next/config';
 import useSWRMutation from 'swr/mutation';
 
 const fetcher = async (url: string, { arg }: { arg: object }) => {
@@ -6,8 +7,10 @@ const fetcher = async (url: string, { arg }: { arg: object }) => {
 };
 
 export const useCreateNewsletterSubscription = () => {
+  const { publicRuntimeConfig } = getConfig();
+
   const { data, trigger, error, isMutating } = useSWRMutation(
-    `${process.env.SERVER_API_URL}/newsletterSubscription`,
+    `${publicRuntimeConfig.SERVER_API_URL}/newsletterSubscription`,
     fetcher
   );
 
