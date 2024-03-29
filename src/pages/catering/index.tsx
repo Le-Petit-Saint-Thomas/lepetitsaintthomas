@@ -76,7 +76,7 @@ export const Catering: NextPage = () => {
           Prestations traiteur
         </h1>
       </section>
-      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -117,7 +117,7 @@ export const Catering: NextPage = () => {
       <section className="hidden lg:block">
         <LPSTReview reviews={reviews} />
       </section>
-      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -154,7 +154,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -192,7 +192,7 @@ export const Catering: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage

@@ -1,17 +1,5 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
-const fs = require('fs');
 const path = require('path');
-
-function getAllPackageNames() {
-  const nodeModulesPath = path.join(process.cwd(), 'node_modules');
-  const files = fs.readdirSync(nodeModulesPath, { withFileTypes: true });
-
-  const packageNames = files
-    .filter((dirent) => dirent.isDirectory() && dirent.name !== 'pdfjs-dist')
-    .map((dirent) => dirent.name)
-
-  return packageNames;
-}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -20,8 +8,20 @@ const nextConfig = {
   sassOptions: {
     includePaths: [path.join(__dirname, 'styles')],
   },
-  // Transpile all packages except pdfjs-dist (which is already transpiled)
-  transpilePackages: getAllPackageNames(),
+  /**
+   * @see {@link https://github.com/vercel/next.js/issues/62472}
+   */
+  transpilePackages: [
+    'antd',
+    '@ant-design',
+    'rc-util',
+    'rc-pagination',
+    'rc-picker',
+    'rc-notification',
+    'rc-tooltip',
+    'rc-tree',
+    'rc-table',
+  ],
 };
 
 module.exports = nextConfig;

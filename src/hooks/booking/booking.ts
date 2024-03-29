@@ -7,7 +7,7 @@ const fetcher = async (url: string, { arg }: { arg: object }) => {
 
 export const useCreateBooking = () => {
   const { data, trigger, error, isMutating } = useSWRMutation(
-    'http://localhost:4000/booking',
+    `${process.env.SERVER_API_URL}/booking`,
     fetcher
   );
 

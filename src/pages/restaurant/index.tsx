@@ -158,7 +158,7 @@ export const Restaurant: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage

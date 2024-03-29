@@ -47,7 +47,7 @@ export const Wine: NextPage = () => {
           Bar à vins et à manger
         </h1>
       </section>
-      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32 }]}>
+      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
           <div className="flex items-center justify-center">
             <LPSTImage
