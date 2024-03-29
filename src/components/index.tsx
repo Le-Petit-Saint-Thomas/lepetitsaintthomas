@@ -5,6 +5,7 @@ export * from './card';
 export * from './axeptio';
 export * from './icons';
 export * from './carousel';
+export * from './carouselProducer';
 export * from './gallery';
 export * from './paypalForm';
 export * from './player';

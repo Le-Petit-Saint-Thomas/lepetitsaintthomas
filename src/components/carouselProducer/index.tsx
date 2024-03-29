@@ -1,0 +1,1 @@
+export { LPSTCarouselProducer } from './carouselProducer';
