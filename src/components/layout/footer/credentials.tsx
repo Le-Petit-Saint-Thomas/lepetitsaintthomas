@@ -22,7 +22,7 @@ export const LPSTFooterCredentials: FC = () => {
         </a>
         <a
           className="text-white hover:text-white font-barlow font-light"
-          href="https://www.pause-graphique.fr/"
+          href="https://pause-graphique.fr/"
           target="_blank"
           rel="noreferrer"
         >
