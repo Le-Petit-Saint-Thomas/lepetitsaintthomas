@@ -18,7 +18,7 @@ module.exports = {
         'restaurant-banner': "url('/photos/restaurant/banner.jpg')",
         'restaurant-footer': "url('/photos/restaurant/footer.jpg')",
         'housing-banner': "url('/photos/housing/banner.jpg')",
-        'housing-footer': "url('/photos/housing/footer.jpg')",
+        'housing-footer': "url('/photos/housing/footer.png')",
       },
     },
     fontFamily: {

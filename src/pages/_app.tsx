@@ -2,12 +2,19 @@
 'use client';
 import 'dayjs/locale/fr';
 
-import React from 'react';
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
-import { Axeptio, LPSTLayout } from '../components';
+import { Axeptio } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
+import dynamic from 'next/dynamic';
+import { LPSTLayoutProps } from '../components/layout/layout';
+
+// https://github.com/ant-design/ant-design/issues/35351
+const LPSTDynamicLayout = dynamic<LPSTLayoutProps>(
+  () => import('../components/layout').then((mod) => mod.LPSTLayout),
+  { ssr: false },
+);
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -19,9 +26,9 @@ export default function App({ Component, pageProps }: AppProps) {
         },
       }}
     >
-      <LPSTLayout>
+      <LPSTDynamicLayout>
         <Component {...pageProps} />
-      </LPSTLayout>
+      </LPSTDynamicLayout>
       <Axeptio />
     </ConfigProvider>
   );

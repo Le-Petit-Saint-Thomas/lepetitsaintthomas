@@ -13,6 +13,7 @@
     "@ant-design/icons": "5.3.1",
     "@babel/runtime": "^7.24.0",
     "@googlemaps/react-wrapper": "1.1.35",
+    "@next/bundle-analyzer": "^14.1.4",
     "antd": "5.15.2",
     "axios": "1.6.7",
     "next": "14.1.3",

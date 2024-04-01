@@ -5,7 +5,7 @@ import { LPSTFooter } from './footer';
 import { LPSTContent } from './content';
 import { LPSTModal } from '../modal';
 
-type LPSTLayoutProps = {
+export type LPSTLayoutProps = {
   children: React.ReactNode;
 };
 
