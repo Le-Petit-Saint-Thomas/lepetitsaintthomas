@@ -99,7 +99,10 @@ export const Home: NextPage = () => {
           )}
         />
       </section>
-      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
+      <Row
+        className="p-12 bg-neutral-grey"
+        gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}
+      >
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -174,7 +177,10 @@ export const Home: NextPage = () => {
           </div>
         </Col>
       </Row>
-      <Row className="p-12 bg-neutral-grey" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
+      <Row
+        className="p-12 bg-neutral-grey"
+        gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}
+      >
         <Col xs={{ span: 24, order: 1 }} lg={12}>
           <div className="flex items-center justify-center">
             <LPSTImage
@@ -223,10 +229,10 @@ export const Home: NextPage = () => {
               du Petit Saint Thomas
             </h3>
             <p>
-              Et pourquoi ne pas privatiser ou louer une villa en Vendée ?
-              Découvrez nos deux gîtes en Vendée avec piscine. Non loin du bord
-              de mer, à proximité de la ville et des activités, choisissez la
-              villa au charme d’antan ou la villa d’architecte…
+              Niché au cœur du bourg historique de la Garnache, le Clos du Petit
+              Saint Thomas vous accueille dans un cadre intimiste et haut de
+              gamme de plus de 400m2. Jusqu’à 18 couchages à louer ou privatiser
+              pour des évènements, retrouvailles, vacances…
             </p>
             <LPSTButton type="link" onClick={() => router.push('/housing')}>
               Bientôt disponible
