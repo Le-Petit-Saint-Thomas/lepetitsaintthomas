@@ -20,34 +20,34 @@ export const Booking = ({
     }
   });
 
-  router.get('/:id', async function getBooking({ params }, response, next) {
-    const { id } = params;
+  // router.get('/:id', async function getBooking({ params }, response, next) {
+  //   const { id } = params;
 
-    try {
-      const result = await dependencies.booking.queries.getBooking({
-        id,
-      });
+  //   try {
+  //     const result = await dependencies.booking.queries.getBooking({
+  //       id,
+  //     });
 
-      return response.status(200).json(result);
-    } catch (error) {
-      return next(error);
-    }
-  });
+  //     return response.status(200).json(result);
+  //   } catch (error) {
+  //     return next(error);
+  //   }
+  // });
 
-  router.get('/', async function listBooking({ query }, response, next) {
-    const { pageNumber, pageSize } = query;
+  // router.get('/', async function listBooking({ query }, response, next) {
+  //   const { pageNumber, pageSize } = query;
 
-    try {
-      const result = await dependencies.booking.queries.listBooking({
-        pageNumber: Number(pageNumber ?? 1),
-        pageSize: Number(pageSize ?? 10),
-      });
+  //   try {
+  //     const result = await dependencies.booking.queries.listBooking({
+  //       pageNumber: Number(pageNumber ?? 1),
+  //       pageSize: Number(pageSize ?? 10),
+  //     });
 
-      return response.status(200).json(result);
-    } catch (error) {
-      return next(error);
-    }
-  });
+  //     return response.status(200).json(result);
+  //   } catch (error) {
+  //     return next(error);
+  //   }
+  // });
 
   return router;
 };

@@ -23,10 +23,10 @@ WORKDIR /app/dist
 
 # Set the environment variable to run the application in production mode
 ENV NODE_ENV production
-ENV PORT 80
+ENV PORT 4000
 
 # Expose the port that the application will run on
-EXPOSE 80
+EXPOSE 4000
 
 # Start the application
 CMD ["npm", "run", "start:migrate:prod"]

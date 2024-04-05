@@ -21,34 +21,34 @@ export const NewsletterSubscription = ({
     }
   });
 
-  router.get('/:id', async function getNewsletterSubscription({ params }, response, next) {
-    const { id } = params;
+  // router.get('/:id', async function getNewsletterSubscription({ params }, response, next) {
+  //   const { id } = params;
 
-    try {
-      const result = await dependencies.newsletterSubscription.queries.getNewsletterSubscription({
-        id,
-      });
+  //   try {
+  //     const result = await dependencies.newsletterSubscription.queries.getNewsletterSubscription({
+  //       id,
+  //     });
 
-      return response.status(200).json(result);
-    } catch (error) {
-      return next(error);
-    }
-  });
+  //     return response.status(200).json(result);
+  //   } catch (error) {
+  //     return next(error);
+  //   }
+  // });
 
-  router.get('/', async function listNewsletterSubscription({ query }, response, next) {
-    const { pageNumber, pageSize } = query;
+  // router.get('/', async function listNewsletterSubscription({ query }, response, next) {
+  //   const { pageNumber, pageSize } = query;
 
-    try {
-      const result = await dependencies.newsletterSubscription.queries.listNewsletterSubscription({
-        pageNumber: Number(pageNumber ?? 1),
-        pageSize: Number(pageSize ?? 10),
-      });
+  //   try {
+  //     const result = await dependencies.newsletterSubscription.queries.listNewsletterSubscription({
+  //       pageNumber: Number(pageNumber ?? 1),
+  //       pageSize: Number(pageSize ?? 10),
+  //     });
 
-      return response.status(200).json(result);
-    } catch (error) {
-      return next(error);
-    }
-  });
+  //     return response.status(200).json(result);
+  //   } catch (error) {
+  //     return next(error);
+  //   }
+  // });
 
   return router;
 };

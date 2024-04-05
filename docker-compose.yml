@@ -20,7 +20,7 @@ services:
     container_name: backend
     restart: always
     ports:
-      - 4000:80
+      - 4000:4000
     env_file:
       - .env.production
     depends_on:
