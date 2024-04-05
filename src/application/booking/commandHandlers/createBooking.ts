@@ -91,8 +91,13 @@ export const buildCreateBookingHandler = ({
       updatedAt: moment.tz(new Date(), 'Europe/Paris').toDate(),
     });
 
-    const clientTemplate = fs.readFileSync(
+    const clientRestaurantTemplate = fs.readFileSync(
       path.join(__dirname, '/clientReservation.html.hbs'),
+      'utf8',
+    );
+
+    const clientDevisTemplate = fs.readFileSync(
+      path.join(__dirname, '/clientDevis.html.hbs'),
       'utf8',
     );
 
@@ -124,7 +129,9 @@ export const buildCreateBookingHandler = ({
         subject: `Le Petit Saint Thomas - Votre ${
           category === CategoryEnum.RESTAURANT ? 'réservation' : 'demande de devis traiteur'
         } a bien été prise en compte`,
-        html: compile(clientTemplate)(formattedBookingValues),
+        html: compile(
+          category === CategoryEnum.RESTAURANT ? clientRestaurantTemplate : clientDevisTemplate,
+        )(formattedBookingValues),
       }),
       await mail.send({
         to: process.env.LPST_RESERVATION_EMAIL!,
