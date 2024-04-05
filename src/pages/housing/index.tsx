@@ -71,7 +71,7 @@ export const Housing: NextPage = () => {
               décoration artistique. Besoin d&apos;un lieu privé pour se
               retrouver ?
             </p>
-            <LPSTButton type="default">Décourvrir nos Villas</LPSTButton>
+            <LPSTButton type="default">Découvrir nos Villas</LPSTButton>
           </div>
         </Col>
       </Row>
