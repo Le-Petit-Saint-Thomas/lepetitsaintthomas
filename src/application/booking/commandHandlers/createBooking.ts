@@ -98,34 +98,24 @@ export const buildCreateBookingHandler = ({
 
     const lpstTemplate = fs.readFileSync(path.join(__dirname, '/lpstReservation.html.hbs'), 'utf8');
 
-    const day = arrivalDate
-      ? arrivalDate.toLocaleString('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' })
-      : undefined;
-    const date = arrivalDate
-      ? arrivalDate.toLocaleString('fr-FR', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          timeZone: 'Europe/Paris',
-        })
-      : undefined;
-    const hour = arrivalDate
-      ? arrivalDate.toLocaleString('fr-FR', {
-          hour: 'numeric',
-          minute: 'numeric',
-          hour12: false,
-          timeZone: 'Europe/Paris',
-        })
-      : undefined;
-    // console.log({ day, date, hour });
+    const formatDate = (date: Date): string => {
+      const options: Intl.DateTimeFormatOptions = {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        timeZone: 'Europe/Paris',
+      };
+      return date.toLocaleString('fr-FR', options);
+    };
 
     const formattedBookingValues = {
       ...booking,
       firstname: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
       lastname: lastName.charAt(0).toUpperCase() + lastName.slice(1).toLowerCase(),
-      day,
-      date,
-      hour,
+      date: arrivalDate ? formatDate(new Date(arrivalDate)) : '-',
     };
 
     const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
