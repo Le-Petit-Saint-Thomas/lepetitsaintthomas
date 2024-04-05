@@ -70,12 +70,15 @@ export const buildHandleException = ({ logger }: Pick<Dependencies, 'logger'>) =
       exception = notFoundExceptionResponse(error);
     } else {
       exception = internalServerException();
+
+      logger.error({
+        message: {
+          ...exception,
+          error,
+        },
+      });
+
+      return response.status(exception.status).json(exception);
     }
-
-    logger.error({
-      message: exception,
-    });
-
-    return response.status(exception.status).json(exception);
   };
 };
