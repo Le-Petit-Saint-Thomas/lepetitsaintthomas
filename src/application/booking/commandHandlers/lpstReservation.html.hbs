@@ -428,9 +428,14 @@
                                       <li>Nom: {{lastname}}</li>
                                       <li>Email: {{email}}</li>
                                       <li>Téléphone: {{phone}}</li>
-                                      <li>Nombre de couverts: {{seats}}</li>
-                                      <li>Date: {{date}}</li>
-                                      <li>Commentaire: {{comment}}</li>
+                                      {{#if eventLocation}}
+                                      <li>Lieu de l'évènement: {{eventLocation}}</li>
+                                      {{/if}}
+                                      <li>Nombre de couverts:
+                                        {{seats}}{{#unless seats}}-{{/unless}}</li>
+                                      <li>Date: {{date}}{{#unless date}}-{{/unless}}</li>
+                                      <li>Commentaire:
+                                        {{comment}}{{#unless comment}}-{{/unless}}</li>
                                     </ul>
                                   </td>
                                 </tr>

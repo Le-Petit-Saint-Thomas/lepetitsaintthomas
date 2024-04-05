@@ -120,7 +120,8 @@ export const buildCreateBookingHandler = ({
       ...booking,
       firstname: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
       lastname: lastName.charAt(0).toUpperCase() + lastName.slice(1).toLowerCase(),
-      date: arrivalDate ? formatDate(new Date(arrivalDate)) : '-',
+      seats: seats ?? undefined,
+      date: arrivalDate ? formatDate(new Date(arrivalDate)) : undefined,
     };
 
     const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
