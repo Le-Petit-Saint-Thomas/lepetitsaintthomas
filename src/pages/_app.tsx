@@ -4,7 +4,7 @@ import 'dayjs/locale/fr';
 
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
-import { Axeptio } from '../components';
+import { Axeptio, GoogleAnalytics } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
 import dynamic from 'next/dynamic';
@@ -29,6 +29,7 @@ export default function App({ Component, pageProps }: AppProps) {
       <LPSTDynamicLayout>
         <Component {...pageProps} />
       </LPSTDynamicLayout>
+      <GoogleAnalytics />
       <Axeptio />
     </ConfigProvider>
   );
