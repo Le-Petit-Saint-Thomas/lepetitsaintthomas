@@ -3,7 +3,7 @@ import { Modal, ModalProps } from 'antd';
 import { LPSTButton } from '../button';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(true);
 
   const onClose = () => {
     setIsModalOpen(false);
@@ -13,7 +13,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermeture exceptionnelle du restaurant du 8 avril au 23 avril
+          Fermeture exceptionnelle samedi 4 et dimanche 5 mai
         </span>
       }
       open={isModalOpen}
@@ -24,11 +24,10 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p>
         Cher client,
         <br /> <br />
-        Nous vous informons que le restaurant sera exceptionnellement fermé du 8
-        avril au 23 avril inclus.
+        Le restaurant sera ouvert mercredi 1er mai pour le déjeuner seulement.
         <br />
-        <br />
-        Mais comme une nouvelle ne vient jamais seule, vous l&apos;auriez peut-être remarqué notre site internet a fait peau neuve ! 🎉
+        Nous fermerons exceptionnellement samedi 4 et dimanche 5 mai pour une
+        prestation traiteur à l’extérieur.
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
