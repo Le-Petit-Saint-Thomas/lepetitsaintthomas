@@ -3,7 +3,7 @@ import { Modal, ModalProps } from 'antd';
 import { LPSTButton } from '../button';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(true);
 
   const onClose = () => {
     setIsModalOpen(false);
@@ -13,7 +13,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermeture exceptionnelle samedi 4 et dimanche 5 mai
+          Fermetures exceptionelles les samedis 1er et 8 juin prochain
         </span>
       }
       open={isModalOpen}
@@ -22,12 +22,15 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       {...props}
     >
       <p>
-        Cher client,
+        Chers clients,
         <br /> <br />
-        Le restaurant sera ouvert mercredi 1er mai pour le déjeuner seulement.
+        Nous vous proposons un menu unique spécialement élaboré pour la Fête des
+        Mères le dimanche 26 mai prochain. N’hésitez pas à le consulter dans
+        notre onglet « menus » et à réserver.
         <br />
-        Nous fermerons exceptionnellement samedi 4 et dimanche 5 mai pour une
-        prestation traiteur à l’extérieur.
+        <br />
+        A noter : nous serons exceptionnellement fermés les samedis 1er et 8
+        juin prochain pour cause de prestation traiteur à l’extérieur.
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
