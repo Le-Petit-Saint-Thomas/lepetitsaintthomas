@@ -1,0 +1,3 @@
+lepetitsaintthomas.com www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
+        reverse_proxy localhost:3000
+}

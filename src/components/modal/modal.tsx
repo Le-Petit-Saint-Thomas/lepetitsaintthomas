@@ -13,7 +13,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermetures exceptionelles les samedis 1er et 8 juin prochain
+          Fermetures exceptionelles les samedis 13, 20 et 27 juillet
         </span>
       }
       open={isModalOpen}
@@ -24,13 +24,11 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p>
         Chers clients,
         <br /> <br />
-        Nous vous proposons un menu unique spécialement élaboré pour la Fête des
-        Mères le dimanche 26 mai prochain. N’hésitez pas à le consulter dans
-        notre onglet « menus » et à réserver.
+        Le restaurant sera fermé pour congés annuels du 24 juin au 11 juillet
+        inclus.
         <br />
-        <br />
-        A noter : nous serons exceptionnellement fermés les samedis 1er et 8
-        juin prochain pour cause de prestation traiteur à l’extérieur.
+        Nous serons également exceptionnellement fermés les samedis 13, 20 et 27
+        juillet.
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
