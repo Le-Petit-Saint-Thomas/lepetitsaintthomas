@@ -1,1 +1,1 @@
-export { LPSTLayout } from './layout';
+export { LCSTLayout } from './layout';

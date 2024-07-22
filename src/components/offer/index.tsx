@@ -1,3 +1,2 @@
-export { LPSTOffer } from './offer';
-export type { LPSTOfferType } from './offer';
-
+export { LCSTOffer } from './offer';
+export type { LCSTOfferType } from './offer';

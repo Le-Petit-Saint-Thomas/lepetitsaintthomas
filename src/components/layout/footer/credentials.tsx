@@ -1,22 +1,45 @@
-import { Button, Flex, Segmented } from 'antd';
+import { Row } from 'antd';
+import router from 'next/router';
 import { FC } from 'react';
-import { LPSTButton } from '../../button';
 
-export const LPSTFooterCredentials: FC = () => {
+export const LCSTFooterCredentials: FC = () => {
   return (
-    <section className="bg-black py-2">
-      <Flex gap="small" align='center' justify='space-evenly'>
-        <span>
-          {/* TODO: Add PDF link or page URL */}
-          Mentions légales et CGV
-        </span>
-        <span>© Photos</span>
+    <section className="bg-black px-12 py-2 lg:px-0">
+      <Row className="gap-2 align-middle justify-evenly">
         <a
-        className='text-white hover:text-white font-barlow'
-          href="http://www.pause-graphique.fr/"
-          target="_blank" rel="noreferrer"> Graphisme</a>
-        <span>© Création : Sarah Moinard, Maxime Bourmaud</span>
-      </Flex>
+          className="text-white hover:text-white font-barlow font-light"
+          rel="noreferrer"
+          onClick={() => router.push('/cgv')}
+        >
+          Mentions légales et CGV
+        </a>
+        <a
+          className="text-white hover:text-white font-barlow font-light"
+          rel="noreferrer"
+          onClick={() => router.push('/photos')}
+        >
+          © Photos
+        </a>
+        <a
+          className="text-white hover:text-white font-barlow font-light"
+          href="https://sarahmoinard.com/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Graphisme & Conception : Sarah Moinard
+        </a>
+        <span>
+          © Réalisation :
+          <a
+            className="text-white hover:text-white font-barlow font-light"
+            href="https://github.com/maximebrmd/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Maxime Bourmaud
+          </a>
+        </span>
+      </Row>
     </section>
   );
 };

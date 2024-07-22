@@ -1,1 +1,1 @@
-export { LPSTReview } from './review';
+export { LCSTReview } from './review';

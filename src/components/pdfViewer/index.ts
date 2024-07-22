@@ -1,1 +1,1 @@
-export { LPSTPDFViewer } from './pdfViewer';
+export { LCSTPDFViewer } from './pdfViewer';

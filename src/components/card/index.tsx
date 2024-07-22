@@ -1,2 +1,2 @@
-export { LPSTCard } from './card';
-export { LPSTImageCard } from './imageCard';
+export { LCSTCard } from './card';
+export { LCSTImageCard } from './imageCard';

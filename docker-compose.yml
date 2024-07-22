@@ -1,0 +1,9 @@
+version: '3'
+services:
+  app:
+    image: lepetitsaintthomas/web-housing
+    container_name: app
+    ports:
+      - 3000:80
+    env_file:
+      - .env.production

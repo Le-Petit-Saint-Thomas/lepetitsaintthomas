@@ -1,1 +1,0 @@
-export { LPSTCarousel } from './carousel';

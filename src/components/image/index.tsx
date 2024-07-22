@@ -1,1 +1,1 @@
-export { LPSTImage } from './image';
+export { LCSTImage } from './image';

@@ -1,1 +1,1 @@
-export { LPSTFooter } from './footer';
+export { LCSTFooter } from './footer';

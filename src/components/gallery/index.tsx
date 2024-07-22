@@ -1,3 +1,2 @@
-export { LPSTGallery } from './gallery';
-export type { LPSTGalleryImage } from './gallery';
-
+export { LCSTGallery } from './gallery';
+export type { LCSTGalleryImage } from './gallery';

@@ -1,1 +1,1 @@
-export { LPSTDivider } from './divider';
+export { LCSTDivider } from './divider';

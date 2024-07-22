@@ -1,1 +1,1 @@
-export { LPSTPlayer } from './player';
+export { LCSTPlayer } from './player';

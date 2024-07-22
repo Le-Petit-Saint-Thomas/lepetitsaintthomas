@@ -1,17 +1,17 @@
 import { Col, Row } from 'antd';
 import { FC } from 'react';
-import { LPSTImage } from '../image';
+import { LCSTImage } from '../image';
 
 export type Review = {
   content: string;
   user: string;
 };
 
-type LPSTReviewProps = {
+type LCSTReviewProps = {
   reviews: Review[];
 };
 
-export const LPSTReview: FC<LPSTReviewProps> = (props) => {
+export const LCSTReview: FC<LCSTReviewProps> = (props) => {
   const { reviews } = props;
 
   return (
@@ -26,9 +26,9 @@ export const LPSTReview: FC<LPSTReviewProps> = (props) => {
       </Col>
 
       {reviews.map((review) => (
-        <Col key={review.user} lg={{span: 5}}>
+        <Col key={review.user} lg={{ span: 5 }}>
           <div className="text-center">
-            <LPSTImage
+            <LCSTImage
               className="hidden max-w-xs max-h-xs mb-4 lg:block"
               src="/photos/restaurant/stars.png"
               alt="étoiles"

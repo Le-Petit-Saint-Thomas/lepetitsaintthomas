@@ -1,11 +1,11 @@
 import { FC } from 'react';
 import { Card, CardProps } from 'antd';
 
-type LPSTImageCardProps = CardProps & {
+type LCSTImageCardProps = CardProps & {
   className?: string;
 };
 
-export const LPSTImageCard: FC<LPSTImageCardProps> = (props) => {
+export const LCSTImageCard: FC<LCSTImageCardProps> = (props) => {
   const { className } = props;
 
   return (

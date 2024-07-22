@@ -1,0 +1,10 @@
+// All pickers (Date & Time)
+.ant-picker-panel-layout {
+  * {
+    @apply font-barlow #{!important};
+  }
+}
+
+.ant-picker-now {
+  @apply hidden #{!important};
+}

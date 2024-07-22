@@ -3,10 +3,10 @@ import { Layout } from 'antd';
 
 const { Content } = Layout;
 
-type LPSTContentProps = {
+type LCSTContentProps = {
   children: React.ReactNode;
 };
 
-export const LPSTContent: FC<LPSTContentProps> = ({ children }) => {
+export const LCSTContent: FC<LCSTContentProps> = ({ children }) => {
   return <Content>{children}</Content>;
 };

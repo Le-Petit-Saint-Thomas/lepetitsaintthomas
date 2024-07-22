@@ -14,5 +14,5 @@ const FacebookSvg = () => (
 );
 
 export const FacebookIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon component={FacebookSvg} {...props} />
+  <Icon rev={undefined} component={FacebookSvg} {...props} />
 );

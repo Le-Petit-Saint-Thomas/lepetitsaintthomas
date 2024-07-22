@@ -1,11 +1,11 @@
 import { FC } from 'react';
 import { Image, ImageProps } from 'antd';
 
-type LPSTImageProps = ImageProps & {
+type LCSTImageProps = ImageProps & {
   className?: string;
 };
 
-export const LPSTImage: FC<LPSTImageProps> = (props) => {
+export const LCSTImage: FC<LCSTImageProps> = (props) => {
   const { alt, className, preview = false } = props;
 
   return (

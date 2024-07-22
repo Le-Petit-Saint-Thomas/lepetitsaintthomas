@@ -1,15 +1,15 @@
 import { FC } from 'react';
 
-type LPSTGalleryProps = {
-  images: LPSTGalleryImage[];
+type LCSTGalleryProps = {
+  images: LCSTGalleryImage[];
 };
 
-export type LPSTGalleryImage = {
+export type LCSTGalleryImage = {
   alt: string;
   src: string;
 };
 
-export const LPSTGallery: FC<LPSTGalleryProps> = (props) => {
+export const LCSTGallery: FC<LCSTGalleryProps> = (props) => {
   const { images } = props;
 
   return (
