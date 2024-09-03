@@ -13,7 +13,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermetures exceptionelles les samedis 13, 20 et 27 juillet
+          Fermeture samedi 7 septembre
         </span>
       }
       open={isModalOpen}
@@ -24,11 +24,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p>
         Chers clients,
         <br /> <br />
-        Le restaurant sera fermé pour congés annuels du 24 juin au 11 juillet
-        inclus.
-        <br />
-        Nous serons également exceptionnellement fermés les samedis 13, 20 et 27
-        juillet.
+        Le restaurant sera fermé le samedi 7 septembre pour cause d'évènement extérieur.
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
