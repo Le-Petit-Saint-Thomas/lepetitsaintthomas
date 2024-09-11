@@ -13,7 +13,8 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermeture samedi 7 septembre
+          Fermetures dimanche 22, mercredi 25
+          et samedi 28 septembre
         </span>
       }
       open={isModalOpen}
@@ -24,7 +25,8 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p>
         Chers clients,
         <br /> <br />
-        Le restaurant sera fermé le samedi 7 septembre pour cause d&apos;évènement extérieur.
+        Le restaurant sera exceptionnellement fermé le dimanche 22, mercredi 25
+        et samedi 28 septembre.
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
