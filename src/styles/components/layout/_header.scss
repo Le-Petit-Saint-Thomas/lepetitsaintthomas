@@ -1,15 +1,23 @@
 .ant-layout-header {
-  @apply bg-transparent sticky text-white p-0;
+  @apply bg-primary sticky text-white p-0;
 }
 
 .ant-menu {
   li > span {
-    @apply font-goudy;
+    @apply font-tanMeringue text-white;
+  }
+
+  .ant-menu-submenu-title {
+    @apply text-white;
   }
 }
 
 .ant-menu-submenu {
   li > span {
-    @apply font-goudy;
+    @apply font-tanMeringue;
   }
+}
+
+.ant-menu.ant-menu-sub.ant-menu-vertical {
+  @apply bg-primary;
 }

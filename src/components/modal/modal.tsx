@@ -3,7 +3,7 @@ import { Modal, ModalProps } from 'antd';
 import { LCSTButton } from '../button';
 
 export const LCSTModal: FC<ModalProps> = (props) => {
-  const [isModalOpen, setIsModalOpen] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const onClose = () => {
     setIsModalOpen(false);

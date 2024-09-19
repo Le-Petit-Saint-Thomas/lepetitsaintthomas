@@ -2,15 +2,12 @@ html {
   @apply px-0;
 }
 
-p,
-ul,
-li,
-span {
-  @apply font-barlow font-light;
+h1, h2, h3, h4, h5, h6 {
+  @apply font-tanMeringue font-normal;
 }
 
 * {
-  @apply font-goudy;
+  @apply font-goudy font-normal;
 }
 
 @screen xl {

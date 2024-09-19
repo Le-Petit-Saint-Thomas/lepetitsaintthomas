@@ -13,7 +13,7 @@ export const LCSTHeader: FC = () => {
   const items: ItemType[] = [
     {
       key: 'housing',
-      label: 'Hébergement',
+      label: 'Hébergements',
       onClick: () => router.push('/housing'),
     },
     {
@@ -23,7 +23,7 @@ export const LCSTHeader: FC = () => {
     },
     {
       key: 'service',
-      label: 'Service',
+      label: 'Services',
       onClick: () => router.push('/service'),
     },
     {
@@ -33,25 +33,25 @@ export const LCSTHeader: FC = () => {
     },
     {
       key: 'contact',
-      label: 'Contact & Tarifs',
+      label: 'Contact | Tarifs',
       onClick: () => router.push('/contact'),
     },
   ];
 
   return (
-    <Header>
-      <Row className="pl-4">
+    <Header className='bg-primary'>
+      <Row className="pl-0 bg-primary">
         <Col xl={8} lg={8} md={12} sm={20} xs={21}>
           <LCSTImage
-            className="mb-2 hover:cursor-pointer"
-            src="/logos/logo-orange.svg"
-            width={300}
+            className="m-2 hover:cursor-pointer"
+            src="/logos/logo-white.svg"
+            width={150}
             onClick={() => router.push('/')}
           ></LCSTImage>
         </Col>
         <Col xl={16} lg={16} md={12} sm={4} xs={3}>
           <Menu
-            className="flex-1 min-w-0 items-center align-middle justify-between"
+            className="flex-1 min-w-0 items-center align-middle justify-between bg-primary"
             mode="horizontal"
             overflowedIndicator={<MenuOutlined rev={undefined} />}
             items={items}

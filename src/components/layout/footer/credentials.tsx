@@ -4,7 +4,7 @@ import { FC } from 'react';
 
 export const LCSTFooterCredentials: FC = () => {
   return (
-    <section className="bg-black px-12 py-2 lg:px-0">
+    <section className="bg-[#D2C6BC] px-12 py-2 lg:px-0">
       <Row className="gap-2 align-middle justify-evenly">
         <a
           className="text-white hover:text-white font-barlow font-light"
@@ -16,7 +16,7 @@ export const LCSTFooterCredentials: FC = () => {
         <a
           className="text-white hover:text-white font-barlow font-light"
           rel="noreferrer"
-          onClick={() => router.push('/photos')}
+          onClick={() => router.push('/gallery')}
         >
           © Photos
         </a>
@@ -26,10 +26,10 @@ export const LCSTFooterCredentials: FC = () => {
           target="_blank"
           rel="noreferrer"
         >
-          Graphisme & Conception : Sarah Moinard
+          Graphisme & Conception: Sarah Moinard
         </a>
         <span>
-          © Réalisation :
+          © Réalisation:{' '}
           <a
             className="text-white hover:text-white font-barlow font-light"
             href="https://github.com/maximebrmd/"

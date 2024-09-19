@@ -9,6 +9,7 @@ import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
 import dynamic from 'next/dynamic';
 import { LCSTLayoutProps } from '../components/layout/layout';
+import Script from 'next/script';
 
 // https://github.com/ant-design/ant-design/issues/35351
 const LCSTDynamicLayout = dynamic<LCSTLayoutProps>(
@@ -22,7 +23,7 @@ export default function App({ Component, pageProps }: AppProps) {
       locale={frFR}
       theme={{
         token: {
-          colorPrimary: '#cf6429',
+          colorPrimary: '#D0C4B8',
         },
       }}
     >
@@ -30,7 +31,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <Component {...pageProps} />
       </LCSTDynamicLayout>
       <GoogleAnalytics />
-      <Axeptio />
+      {/* <Axeptio /> */}
     </ConfigProvider>
   );
 }

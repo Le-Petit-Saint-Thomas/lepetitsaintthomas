@@ -4,16 +4,17 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        primary: '#d1c6ba',
+        primary: '#D0C4B8',
         secondary: '#414530',
       },
       backgroundImage: {
-        'welcome-banner': "url('/photos/restaurant/banner.jpg')",
+        'home-banner': "url('/photos/home/banner.jpg')",
       },
     },
     fontFamily: {
       goudy: ['Sorts Mill Goudy', 'serif'],
       barlow: ['Barlow', 'serif'],
+      tanMeringue: ['Tan Meringue', 'serif'],
     },
   },
   plugins: [],
