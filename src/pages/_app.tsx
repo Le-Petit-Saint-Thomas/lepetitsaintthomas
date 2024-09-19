@@ -4,12 +4,11 @@ import 'dayjs/locale/fr';
 
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
-import { Axeptio, GoogleAnalytics } from '../components';
+import { GoogleAnalytics } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
 import dynamic from 'next/dynamic';
 import { LCSTLayoutProps } from '../components/layout/layout';
-import Script from 'next/script';
 
 // https://github.com/ant-design/ant-design/issues/35351
 const LCSTDynamicLayout = dynamic<LCSTLayoutProps>(
