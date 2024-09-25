@@ -18,12 +18,13 @@ type PDFFile = string | File | null;
 
 type LCSTPDfViewerProps = {
   pdf: PDFFile;
+  initialPage?: number;
 };
 
 export const LCSTPDFViewer: FC<LCSTPDfViewerProps> = (props) => {
   const { pdf } = props;
 
-  const [numPages, setNumPages] = useState<number>();
+  const [numPages, setNumPages] = useState<number>(1);
   const { ref, width = 1 } = useResizeObserver<HTMLDivElement>();
 
   const onDocumentLoadSuccess = ({

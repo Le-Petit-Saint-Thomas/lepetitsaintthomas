@@ -97,14 +97,12 @@ export const Contact: NextPage = () => {
             xs={{ span: 24, order: 1 }}
             lg={{ span: 6, order: 1 }}
           >
-            <h3>
-              Le clos
-              <br />
-              <span>du petit saint thomas</span>
-            </h3>
+            <h3 className="text-2xl">Le clos</h3>
             <p>
               = la villa arty + l&apos;atelier d’artistes jusqu&apos;à 18
-              couchages exterieur privatisé
+              couchages
+              <br />
+              exterieur privatisé
             </p>
           </Col>
           <Col
@@ -121,7 +119,7 @@ export const Contact: NextPage = () => {
             xs={{ span: 24, order: 1 }}
             lg={{ span: 6, order: 1 }}
           >
-            <h3>
+            <h3 className="text-2xl">
               La villa
               <br />
               Arty
@@ -146,7 +144,7 @@ export const Contact: NextPage = () => {
             xs={{ span: 24, order: 1 }}
             lg={{ span: 6, order: 1 }}
           >
-            <h3>
+            <h3 className="text-2xl">
               l&apos;atelier
               <br />
               d&apos;artistes
@@ -170,7 +168,7 @@ export const Contact: NextPage = () => {
 
       <section className="[&_*]:justify-center [&_*]:items-center [&_*]:text-center py-12">
         <Row className="px-12 pb-6">
-          <p>
+          <p className="text-xl">
             Le Clos du Petit Saint Thomas est composé de deux bâtiments : <br />
             La Villa Arty et l’Atelier d’Artistes, reliés par le patio
             extérieur.
@@ -184,9 +182,9 @@ export const Contact: NextPage = () => {
         <Row className="px-12 pb-6">
           <LCSTGallery images={images} />
         </Row>
-        <Row className="[&_h5]:uppercase px-12" gutter={[0, 8]}>
+        <Row className="[&_h5]:uppercase px-12" gutter={[0, 16]}>
           <Col span={24}>
-            <h5>services inclus</h5>
+            <h5 className="text-sm font-goudy font-bold">services inclus</h5>
             <p>
               Les prix indiqués ci-dessus comprennent le linge de maison (draps,
               serviettes, torchons) ainsi que les produits de bain (gel douche,
@@ -198,7 +196,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <h5>menage</h5>
+            <h5 className="text-sm font-goudy font-bold">menage</h5>
             <p>
               Les frais de ménage sont à régler en supplément lors de votre
               réservation. Pour les séjours de plus de 10 jours, un ménage
@@ -209,7 +207,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <h5>caution</h5>
+            <h5 className="text-sm font-goudy font-bold">caution</h5>
             <p>
               Un chèque de caution vous sera demandé lors de votre réservation :
               2000€ pour la Villa Arty, 2000€ pour l’Atelier d’Artistes, 4000€
@@ -217,7 +215,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <h5>exterieur</h5>
+            <h5 className="text-sm font-goudy font-bold">exterieur</h5>
             <p>
               La Villa Arty et l’Atelier d’Artistes sont reliés par un patio
               central commun aux deux hébergements. Si vous ne louez que la
@@ -228,6 +226,13 @@ export const Contact: NextPage = () => {
           </Col>
           <Col span={24}>
             <p>
+              <a className="text-sm" href="/contrat">
+                Consultez nos conditions générales de vente ici
+              </a>
+            </p>
+          </Col>
+          <Col span={24}>
+            <p className="font-bold">
               Pour toute question ou autre demande
               <br />
               (location à la demi-journée, à la journée, demande
@@ -237,7 +242,7 @@ export const Contact: NextPage = () => {
           <Col span={24}>
             <LCSTButton
               className="text-white bg-[#42462F]"
-              href="mailto:maxime.brmd@gmail.com"
+              href="mailto:reservationssaintthomas@gmail.com"
             >
               Nous contacter
             </LCSTButton>

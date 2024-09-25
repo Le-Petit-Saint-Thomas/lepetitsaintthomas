@@ -1,6 +1,6 @@
 import { Col, Divider, Row } from 'antd';
 import { NextPage } from 'next';
-import { LCSTGalleryImage } from '../../components';
+import { LCSTButton, LCSTGalleryImage } from '../../components';
 
 export const Service: NextPage = () => {
   const serviceIncludedImages: LCSTGalleryImage[] = [
@@ -43,41 +43,37 @@ export const Service: NextPage = () => {
 
   const goodAddressImages: LCSTGalleryImage[] = [
     {
+      src: '/photos/service/puy-fou.png',
+      alt: 'Le puy du fou',
+    },
+    {
+      src: '/photos/service/gois.png',
+      alt: 'Le passage du gois',
+    },
+    {
       src: '/photos/service/sea.jpg',
       alt: "L'océan",
-    },
-    {
-      src: '/photos/service/dessert.jpg',
-      alt: 'Dessert',
-    },
-    {
-      src: '/photos/service/sea.jpg',
-      alt: "L'océan",
-    },
-    {
-      src: '/photos/service/dessert.jpg',
-      alt: 'Dessert',
     },
   ];
 
   return (
     <>
       <section className="p-12">
-        <Row>
+        <Row className="pb-12">
           <Col className="py-12 pl-12 pr-6" span={18}>
-            <h3 className="uppercase pb-4">Nos services inclus</h3>
-            <p>
+            <h3 className="uppercase pb-4 text-2xl">Nos services inclus</h3>
+            <p className="text-justify">
               Afin de faciliter votre installation et votre séjour, vous
               trouverez dès votre arrivée des lits faits, ainsi que des
               serviettes de bain, shampooing et gel douche éco-responsables à
               disposition. Nous vous fournissons également torchons et
-              vaisselle.
+              vaisselle. Sur les séjours de 10 jours ou plus, nous incluons un
+              service de ménage pour changer le linge de lit et les serviettes.
               <br />
-              Sur les séjours de 10 jours ou plus, nous incluons un service de
-              ménage pour changer le linge de lit et les serviettes. Vous
-              trouverez également tout ce qu’il vous faut côté électroménager,
-              ainsi qu’une cuisine entièrement équipée. Nous vous laissons
-              également à disposition quelques vélos.
+              <br />
+              Vous trouverez également tout ce qu’il vous faut côté
+              électroménager, ainsi qu’une cuisine entièrement équipée. Nous
+              vous laissons également à disposition quelques vélos.
             </p>
           </Col>
           <Col className="pt-12" span={6}>
@@ -107,7 +103,9 @@ export const Service: NextPage = () => {
             lg={{ span: 18, order: 2 }}
             md={{ span: 18, order: 2 }}
           >
-            <h3 className="uppercase pb-4">Nos services en supplément</h3>
+            <h3 className="uppercase pb-4 text-2xl">
+              Nos services en supplément
+            </h3>
             <p>
               Afin de faire de votre séjour une véritable expérience, nous vous
               proposons également de nombreuses prestations en supplément. Vous
@@ -124,7 +122,6 @@ export const Service: NextPage = () => {
                   12,00€ par personne en version sucré / 19,00€ par personne en
                   version sucré + salé
                   <br />
-                  <a href="#">consulter la carte</a>
                 </span>
               </li>
               <li>
@@ -134,7 +131,6 @@ export const Service: NextPage = () => {
                   par le Restaurant le Petit Saint Thomas - commande avant 12h
                   la veille
                   <br />
-                  <a href="#">consulter la carte</a>
                 </span>
               </li>
               <li>
@@ -149,7 +145,7 @@ export const Service: NextPage = () => {
                 <br />
                 <span className="normal-case">
                   créée sur mesure, animée par une professionnelle / contacter
-                  Sarah ici
+                  Sarah au 07 87 07 95 09
                   <br />à partir de 30,00€ par personne
                 </span>
               </li>
@@ -157,7 +153,7 @@ export const Service: NextPage = () => {
                 Coaching sportif
                 <br />
                 <span className="normal-case">
-                  en solo ou en groupe / contacter Layla ici
+                  en solo ou en groupe / contacter Layla au 06 48 28 57 82
                   <br />
                   1h : 55,00€ pour un groupe d’au moins 2 personnes
                 </span>
@@ -166,7 +162,7 @@ export const Service: NextPage = () => {
                 Massage a domicile
                 <br />
                 <span className="normal-case">
-                  réalisée par une professionnelle / contacter Laurence ici
+                  réalisée par une professionnelle / contacter Laurence au 06 75 74 72 20
                   <br />
                   1h (corps entier) : 65,00€
                 </span>
@@ -179,6 +175,9 @@ export const Service: NextPage = () => {
                 </span>
               </li>
             </ul>
+            <LCSTButton href="/service/all">
+              Voir plus de détails
+            </LCSTButton>
           </Col>
           <Col
             className="pt-12"
@@ -215,14 +214,18 @@ export const Service: NextPage = () => {
       </section>
       <section className="bg-primary p-12">
         <Row className="justify-center items-center" gutter={[0, 16]}>
-          <h3>Nos bonnes adresses</h3>
+          <h3 className='text-2xl'>Nos bonnes adresses</h3>
           <p>
-            Retrouvez toutes nos recommandations de sorties, bonnes adresses
-            shopping, adresses utiles, musées, bar, restaurants, activités,
-            visites, balades... en scannant le QR code ci-dessous ou en suivant
-            @leclosdupetitsaintthomas sur <span>Mapstr</span> !
+            Nous sommes ravis de partager avec vous nos coups de cœur dans la région de La Garnache et ses alentours. Nichée entre Nantes, Challans et Noirmoutier, notre belle contrée regorge de trésors à découvrir.
+            <br />
+            <br />
+            Pour vous aider à profiter pleinement de votre séjour, nous avons rassemblé nos meilleures adresses : restaurants savoureux, boutiques charmantes, musées passionnants, bars conviviaux, activités variées et balades pittoresques.
+            <br />
+            <br />
+            Nous vous invitons à suivre notre page @leclosdupetitsaintthomas sur{' '}
+            <span>Mapstr</span>. Vous y trouverez toutes nos recommandations géolocalisées pour explorer facilement les pépites de notre région. Que vous soyez gourmand, amateur d&apos;histoire, amoureux de la nature ou simplement curieux, notre sélection sur Mapstr vous guidera vers des expériences authentiques qui rendront votre séjour mémorable !
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 gap-6 px-16 py-6">
             {goodAddressImages.map((image, index) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img

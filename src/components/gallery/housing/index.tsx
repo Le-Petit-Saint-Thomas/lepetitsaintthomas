@@ -1,0 +1,1 @@
+export { LCSTHousingGallery } from './housing';

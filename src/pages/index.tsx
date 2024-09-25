@@ -1,6 +1,7 @@
 import { NextPage } from 'next';
 import { LCSTImage } from '../components';
 import { Col, Divider, Row } from 'antd';
+import Link from 'next/link';
 //import { useRouter } from 'next/router';
 
 export const Home: NextPage = () => {
@@ -24,61 +25,63 @@ export const Home: NextPage = () => {
             <h3 className="uppercase">
               Bienvenue
               <br />
-              <span>au clos du petit saint thomas</span>
+              <span>au clos du petit saint thomas !</span>
             </h3>
           </Row>
           <Row gutter={32}>
             <Col span={12}>
-              <p>
+              <p className="text-justify">
                 Professionnels de la restauration depuis 30 ans, Magali et David
                 Bourmaud se lancent dans l’aventure de l’hôtellerie dans le
                 village de la Garnache, là où se trouve déjà leur restaurant
                 traiteur.
-              </p>
-              <br />
-              <p>
+                <br />
+                <br />
                 Passionnés par leur métier de restaurateurs, tout autant que par
                 l’art et l’histoire, ils souhaitent transmettre leur amour du
                 partage auprès de leurs hôtes en ouvrant à la réservation le
                 Clos du Petit Saint Thomas.
-              </p>
-              <br />
-              <p>
+                <br />
+                <br />
                 Véritable offre haut de gamme, pensée comme un hôtel privé, ils
                 souhaitent offrir des prestations hôtelières tout en laissant la
                 possibilité aux hôtes d’être indépendants et de profiter
                 pleinement de tous les espaces et services proposés.
+                <br />
+                <br />
+                <span className="font-bold italic">
+                  “Sentez-vous comme chez vous, nous espérons vous transmettre
+                  notre amour du partage dans ce lieu unique.“
+                </span>
+                <br />
+                <br />
+                <span className="float-right">Magali & David</span>
               </p>
-              <br />
-              <p className="font-bold italic">
-                “Sentez-vous comme chez vous, nous espérons vous transmettre
-                notre amour du partage dans ce lieu unique.“
-              </p>
-              <br />
-              <p className='float-right'>Magali & David</p>
             </Col>
             <Col span={12}>
               <LCSTImage
                 src="/photos/home/owners.jpg"
                 alt="David et Magali"
-                className="max-h-[400px]"
               ></LCSTImage>
             </Col>
           </Row>
         </Row>
       </section>
-      <Row className="p-16">
-        <Col className='pr-12' span={12}>
+      <Row className="px-16 pb-16">
+        <Col className="pr-12" span={12}>
+          <Divider className="border-black my-12" />
           <Row>
-            <h3>hébergements</h3>
-            <p>
-              Un lieu pour se reposer, se retrouver, célébrer.
+            <h3 className="text-xl">hébergements</h3>
+            <p className="text-justify">
+              <span className="text-base">
+                Un lieu pour se reposer, se retrouver, célébrer.
+              </span>
               <br />
               <br />
               Niché au cœur du bourg historique de la Garnache, sur la bande
               rétro-littorale vendéenne, le Clos du Petit Saint Thomas vous
               accueille dans un cadre intimiste et haut de gamme de plus de
-              400m2.
+              400m2, classé meublé de tourisme 4*.
               <br />
               <br />
               Les deux bâtisses et leur patio du XVIIème siècle sans vis-à-vis
@@ -87,21 +90,22 @@ export const Home: NextPage = () => {
               décoration artistique.
               <br />
               <br />
-              <a className="float-right" href="#">
+              <Link href="/housing" className="float-right">
                 Voir plus
-              </a>
+              </Link>
             </p>
             <LCSTImage
               src="/photos/home/room.jpg"
               alt="Une chambre du clos"
-              className="max-h-[400px]"
             ></LCSTImage>
           </Row>
-          <Divider className='border-black my-12' />
+          <Divider className="border-black my-12" />
           <Row>
-            <h3>privatisation</h3>
-            <p>
-              Besoin d’un lieu privé pour se retrouver ?
+            <h3 className="text-xl">privatisation</h3>
+            <p className="text-justify">
+              <span className="text-base">
+                Besoin d’un lieu privé pour se retrouver ?
+              </span>
               <br />
               <br />
               Le Clos du Petit Saint Thomas, la Villa Arty et l’Atelier
@@ -114,22 +118,24 @@ export const Home: NextPage = () => {
               vous accueillir pour vos évènements privés ou professionnels.
               <br />
               <br />
-              <a className="float-right" href="#">
+              <Link href="/privatisation" className="float-right">
                 Voir plus
-              </a>
+              </Link>
             </p>
             <LCSTImage
               src="/photos/home/table.jpg"
               alt="Table dressée"
-              className="max-h-[400px]"
             ></LCSTImage>
           </Row>
         </Col>
-        <Col className="pt-32 pl-12" span={12}>
+        <Col className="pt-48 pl-12" span={12}>
+          <Divider className="border-black my-12" />
           <Row>
-            <h3>services</h3>
-            <p>
-              Être comme à l&apos;hôtel tout en se sentant chez soi.
+            <h3 className="text-xl">services</h3>
+            <p className="text-justify">
+              <span className="text-base">
+                Être comme à l&apos;hôtel tout en se sentant chez soi.
+              </span>
               <br />
               <br />
               Posez vos valises et profitez. La maison est entièrement équipée
@@ -141,35 +147,30 @@ export const Home: NextPage = () => {
               véritable expérience.
               <br />
               <br />
-              <a className="float-right" href="#">
+              <Link href="/service" className="float-right">
                 Voir plus
-              </a>
+              </Link>
             </p>
-            <LCSTImage
-              src="/photos/home/sauna.jpg"
-              alt="Sauna"
-              className="max-h-[400px]"
-            ></LCSTImage>
+            <LCSTImage src="/photos/home/sauna.jpg" alt="Sauna"></LCSTImage>
           </Row>
-          <Divider className='border-black my-12' />
+          <Divider className="border-black my-12" />
           <Row>
-            <h3>contact & tarifs</h3>
-            <p>
-              Vous souhaitez en savoir plus ?
+            <h3 className="text-xl">contact & tarifs</h3>
+            <p className="text-justify">
+              <span className="text-base">Vous souhaitez en savoir plus ?</span>
               <br />
               <br />
               Consultez nos tarifs et réservez directement sur notre site. Une
               question ? N’hésitez pas à nous contacter.
               <br />
               <br />
-              <a className="float-right" href="#">
+              <Link href="/contact" className="float-right">
                 Voir plus
-              </a>
+              </Link>
             </p>
             <LCSTImage
               src="/photos/home/phone.jpg"
               alt="David et Magali"
-              className="max-h-[400px]"
             ></LCSTImage>
           </Row>
         </Col>
