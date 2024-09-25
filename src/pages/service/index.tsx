@@ -1,8 +1,242 @@
+import { Col, Divider, Row } from 'antd';
 import { NextPage } from 'next';
-import { LCSTPDFViewer } from '../../components/pdfViewer';
+import { LCSTGalleryImage } from '../../components';
 
 export const Service: NextPage = () => {
-  return <LCSTPDFViewer pdf={'/pdf/takeaway.pdf'} />;
+  const serviceIncludedImages: LCSTGalleryImage[] = [
+    {
+      src: '/photos/service/shower.jpg',
+      alt: 'Douche',
+    },
+    {
+      src: '/photos/service/sink.jpg',
+      alt: 'Lavabo',
+    },
+    {
+      src: '/photos/service/kitchen.jpg',
+      alt: 'Cuisine',
+    },
+    {
+      src: '/photos/service/table.jpg',
+      alt: 'Table',
+    },
+  ];
+
+  const serviceOptionalImages: LCSTGalleryImage[] = [
+    {
+      src: '/photos/service/breakfast.jpg',
+      alt: 'Petit-déjeuner',
+    },
+    {
+      src: '/photos/service/massage.jpg',
+      alt: 'Massage',
+    },
+    {
+      src: '/photos/service/wine.jpg',
+      alt: 'Vin',
+    },
+    {
+      src: '/photos/service/grocery.jpg',
+      alt: 'grocery',
+    },
+  ];
+
+  const goodAddressImages: LCSTGalleryImage[] = [
+    {
+      src: '/photos/service/sea.jpg',
+      alt: "L'océan",
+    },
+    {
+      src: '/photos/service/dessert.jpg',
+      alt: 'Dessert',
+    },
+    {
+      src: '/photos/service/sea.jpg',
+      alt: "L'océan",
+    },
+    {
+      src: '/photos/service/dessert.jpg',
+      alt: 'Dessert',
+    },
+  ];
+
+  return (
+    <>
+      <section className="p-12">
+        <Row>
+          <Col className="py-12 pl-12 pr-6" span={18}>
+            <h3 className="uppercase pb-4">Nos services inclus</h3>
+            <p>
+              Afin de faciliter votre installation et votre séjour, vous
+              trouverez dès votre arrivée des lits faits, ainsi que des
+              serviettes de bain, shampooing et gel douche éco-responsables à
+              disposition. Nous vous fournissons également torchons et
+              vaisselle.
+              <br />
+              Sur les séjours de 10 jours ou plus, nous incluons un service de
+              ménage pour changer le linge de lit et les serviettes. Vous
+              trouverez également tout ce qu’il vous faut côté électroménager,
+              ainsi qu’une cuisine entièrement équipée. Nous vous laissons
+              également à disposition quelques vélos.
+            </p>
+          </Col>
+          <Col className="pt-12" span={6}>
+            <Divider
+              className="!border-black h-[100%] ms-[55%] top-0"
+              type="vertical"
+            />
+          </Col>
+          <Col span={24}>
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
+              {serviceIncludedImages.map((image, index) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={index}
+                  className="w-full h-full object-cover"
+                  src={image.src}
+                  alt={image.alt}
+                />
+              ))}
+            </div>
+          </Col>
+        </Row>
+        <Row>
+          <Col
+            className="py-12 pl-12 pr-6"
+            xs={{ span: 18, order: 2 }}
+            lg={{ span: 18, order: 2 }}
+            md={{ span: 18, order: 2 }}
+          >
+            <h3 className="uppercase pb-4">Nos services en supplément</h3>
+            <p>
+              Afin de faire de votre séjour une véritable expérience, nous vous
+              proposons également de nombreuses prestations en supplément. Vous
+              pouvez les réserver avant ou pendant votre séjour. Contactez-nous
+              ou contactez nos prestataires partenaires directement pour toute
+              demande.
+            </p>
+            <ul className="[&>li]:uppercase [&>li]:pt-4 font-bold">
+              <li>
+                Panier petit-déjeuner 100% MAISON
+                <br />
+                <span className="normal-case">
+                  par le Petit Saint Thomas - commande avant 10h la veille
+                  12,00€ par personne en version sucré / 19,00€ par personne en
+                  version sucré + salé
+                  <br />
+                  <a href="#">consulter la carte</a>
+                </span>
+              </li>
+              <li>
+                APERITIFS, REPAS À EMPORTER, GRILLADES 100% MAISON
+                <br />
+                <span className="normal-case">
+                  par le Restaurant le Petit Saint Thomas - commande avant 12h
+                  la veille
+                  <br />
+                  <a href="#">consulter la carte</a>
+                </span>
+              </li>
+              <li>
+                Livraison d’un panier de courses
+                <br />
+                <span className="normal-case">
+                  avant votre arrivée - sur commande préalable
+                </span>
+              </li>
+              <li>
+                Dégustation de vin
+                <br />
+                <span className="normal-case">
+                  créée sur mesure, animée par une professionnelle / contacter
+                  Sarah ici
+                  <br />à partir de 30,00€ par personne
+                </span>
+              </li>
+              <li>
+                Coaching sportif
+                <br />
+                <span className="normal-case">
+                  en solo ou en groupe / contacter Layla ici
+                  <br />
+                  1h : 55,00€ pour un groupe d’au moins 2 personnes
+                </span>
+              </li>
+              <li>
+                Massage a domicile
+                <br />
+                <span className="normal-case">
+                  réalisée par une professionnelle / contacter Laurence ici
+                  <br />
+                  1h (corps entier) : 65,00€
+                </span>
+              </li>
+              <li>
+                Chauffeur VTC
+                <br />
+                <span className="normal-case">
+                  contacter JC au 07 85 50 57 33
+                </span>
+              </li>
+            </ul>
+          </Col>
+          <Col
+            className="pt-12"
+            xs={{ span: 6, order: 1 }}
+            lg={{ span: 6, order: 1 }}
+            md={{ span: 6, order: 1 }}
+          >
+            <Divider
+              className="!border-black h-[100%] ms-[45%] top-0"
+              type="vertical"
+            />
+          </Col>
+          <Col
+            xs={{ span: 24, order: 2 }}
+            lg={{ span: 24, order: 2 }}
+            md={{ span: 24, order: 2 }}
+          >
+            {/**
+             * @todo: create a component for this
+             */}
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
+              {serviceOptionalImages.map((image, index) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={index}
+                  className="w-full h-full object-cover"
+                  src={image.src}
+                  alt={image.alt}
+                />
+              ))}
+            </div>
+          </Col>
+        </Row>
+      </section>
+      <section className="bg-primary p-12">
+        <Row className="justify-center items-center" gutter={[0, 16]}>
+          <h3>Nos bonnes adresses</h3>
+          <p>
+            Retrouvez toutes nos recommandations de sorties, bonnes adresses
+            shopping, adresses utiles, musées, bar, restaurants, activités,
+            visites, balades... en scannant le QR code ci-dessous ou en suivant
+            @leclosdupetitsaintthomas sur <span>Mapstr</span> !
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
+            {goodAddressImages.map((image, index) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={index}
+                className="w-full h-full object-cover"
+                src={image.src}
+                alt={image.alt}
+              />
+            ))}
+          </div>
+        </Row>
+      </section>
+    </>
+  );
 };
 
 export default Service;
