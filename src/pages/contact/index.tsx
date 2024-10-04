@@ -168,7 +168,7 @@ export const Contact: NextPage = () => {
 
       <section className="[&_*]:justify-center [&_*]:items-center [&_*]:text-center py-12">
         <Row className="px-12 pb-6">
-          <p className="text-xl">
+          <p className="text-xl not-italic">
             Le Clos du Petit Saint Thomas est composé de deux bâtiments : <br />
             La Villa Arty et l’Atelier d’Artistes, reliés par le patio
             extérieur.
@@ -184,8 +184,8 @@ export const Contact: NextPage = () => {
         </Row>
         <Row className="[&_h5]:uppercase px-12" gutter={[0, 16]}>
           <Col span={24}>
-            <h5 className="text-sm font-goudy font-bold">services inclus</h5>
-            <p>
+            <h5 className="text-sm font-goudy">services inclus</h5>
+            <p className="not-italic">
               Les prix indiqués ci-dessus comprennent le linge de maison (draps,
               serviettes, torchons) ainsi que les produits de bain (gel douche,
               savon mains, shampooing).
@@ -196,8 +196,8 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <h5 className="text-sm font-goudy font-bold">menage</h5>
-            <p>
+            <h5 className="text-sm font-goudy">menage</h5>
+            <p className="not-italic">
               Les frais de ménage sont à régler en supplément lors de votre
               réservation. Pour les séjours de plus de 10 jours, un ménage
               supplémentaire est compris. Si vous souhaitez qu’un ménage
@@ -207,16 +207,16 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <h5 className="text-sm font-goudy font-bold">caution</h5>
-            <p>
+            <h5 className="text-sm font-goudy">caution</h5>
+            <p className="not-italic">
               Un chèque de caution vous sera demandé lors de votre réservation :
               2000€ pour la Villa Arty, 2000€ pour l’Atelier d’Artistes, 4000€
               pour les deux.
             </p>
           </Col>
           <Col span={24}>
-            <h5 className="text-sm font-goudy font-bold">exterieur</h5>
-            <p>
+            <h5 className="text-sm font-goudy">exterieur</h5>
+            <p className="not-italic">
               La Villa Arty et l’Atelier d’Artistes sont reliés par un patio
               central commun aux deux hébergements. Si vous ne louez que la
               Villa Arty ou que l’Atelier d’Artistes, il est possible que
@@ -225,7 +225,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col span={24}>
-            <p>
+            <p className="not-italic">
               <a className="text-sm" href="/contrat">
                 Consultez nos conditions générales de vente ici
               </a>
@@ -242,7 +242,7 @@ export const Contact: NextPage = () => {
           <Col span={24}>
             <LCSTButton
               className="text-white bg-[#42462F]"
-              href="mailto:reservationssaintthomas@gmail.com"
+              href="mailto:contact@leclosdupetitsaintthomas.com"
             >
               Nous contacter
             </LCSTButton>

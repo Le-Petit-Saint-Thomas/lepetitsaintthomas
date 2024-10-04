@@ -85,7 +85,7 @@ export const Gallery: NextPage = () => {
   ];
 
   return (
-    <section className="py-2">
+    <section className="py-2 px-2 lg:px-0">
       <LCSTMasonry images={images} />
     </section>
   );

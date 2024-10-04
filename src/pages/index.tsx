@@ -128,7 +128,7 @@ export const Home: NextPage = () => {
             ></LCSTImage>
           </Row>
         </Col>
-        <Col className="pt-48 pl-12" span={12}>
+        <Col className="pt-64 pl-12" span={12}>
           <Divider className="border-black my-12" />
           <Row>
             <h3 className="text-xl">services</h3>

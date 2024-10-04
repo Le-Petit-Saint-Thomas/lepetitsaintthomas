@@ -345,14 +345,16 @@
   src: url('/fonts/tanMeringue.ttf');
 }
 
-// @font-face {
-//   font-family: 'Sorts Mill Goudy';
-//   font-style: normal;
-//   src: url('/fonts/SortsMillGoudy-Regular.ttf');
-// }
+@font-face {
+  font-family: 'Sorts Mill Goudy';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/SortsMillGoudy-Regular.ttf');
+}
 
 @font-face {
   font-family: 'Sorts Mill Goudy';
   font-style: italic;
+  font-weight: 400;
   src: url('/fonts/SortsMillGoudy-Italic.ttf');
 }

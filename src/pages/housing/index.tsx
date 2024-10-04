@@ -86,9 +86,9 @@ export const Housing: NextPage = () => {
 
   return (
     <div>
-      <section className="p-12 py-24">
-        <Row gutter={[0, 48]}>
-          <Col span={12}>
+      <section className="px-12 py-12 md:py-24">
+        <Row gutter={[0, { xs: 32, md: 48 }]}>
+          <Col xs={{ span: 24 }} md={{ span: 12 }}>
             <h3 className="text-2xl uppercase pb-4">La villa arty</h3>
             <p className="text-justify pr-6">
               La Villa Arty est une maison sur 2 niveaux à louer tout au long de
@@ -112,12 +112,11 @@ export const Housing: NextPage = () => {
               <br />
               <br />
               ​La Villa Arty (12 couchages) se réserve{' '}
-              <span>seule ou avec</span>{' '}
-              l’Atelier d’Artistes (6 couchages) pour totalement privatiser le
-              Clos du Petit Saint Thomas.
+              <span>seule ou avec</span> l’Atelier d’Artistes (6 couchages) pour
+              totalement privatiser le Clos du Petit Saint Thomas.
             </p>
           </Col>
-          <Col span={12}>
+          <Col span={12} className="hidden md:block">
             <div className="pl-12">
               <img
                 className="w-full h-full object-cover"
@@ -127,13 +126,13 @@ export const Housing: NextPage = () => {
             </div>
           </Col>
           <Col span={24}>
-            <Row>
-              <Col className="text-center" span={3}>
+            <Row className="justify-center" gutter={[16, { xs: 32, md: 0 }]}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/people.png'} width={42.5} height={42.5} />
                 <br />
                 <span>jusqu&apos;à 12 personnes</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/bed.png'} width={42.5} height={42.5} />
                 <br />
                 <span>
@@ -141,32 +140,32 @@ export const Housing: NextPage = () => {
                   <br />2 canapés doubles convertibles
                 </span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/shower.png'} width={42.5} height={42.5} />
                 <br />
                 <span>5 salles de bain</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/wifi.png'} width={42.5} height={42.5} />
                 <br />
                 <span>wifi</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/sauna.png'} width={42.5} height={42.5} />
                 <br />
                 <span>sauna</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/parking.png'} width={42.5} height={42.5} />
                 <br />
                 <span>parking gratuit</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/terrasse.png'} width={42.5} height={42.5} />
                 <br />
                 <span>terrasse</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/washing.png'} width={42.5} height={42.5} />
                 <br />
                 <span>électroménager</span>
@@ -178,22 +177,22 @@ export const Housing: NextPage = () => {
           </Col>
         </Row>
       </section>
-      <section className="p-12 py-24 bg-[#f4f1ed]">
-        <Row gutter={[0, 48]}>
+      <section className="px-12 py-12 md:py-24 bg-[#f4f1ed]">
+        <Row gutter={[0, { xs: 32, md: 48 }]}>
           <Col
-            span={12}
-            xs={{ span: 12, order: 2 }}
+            xs={{ span: 24, order: 2 }}
             md={{ span: 12, order: 2 }}
+            lg={{ span: 12, order: 2 }}
             xl={{ span: 12, order: 2 }}
           >
-             <h3 className="text-2xl uppercase pb-4 pl-6">
+            <h3 className="text-2xl uppercase pb-4 pl-6">
               L&apos;atelier d&apos;artistes
             </h3>
             <p className="text-justify pl-6">
-              L&apos;Atelier d’Artistes est un ancien atelier de peintre aujourd’hui
-              rénové, à louer tout au long de l&apos;année, classé 4 étoiles. Il peut
-              accueillir jusqu’à 6 personnes et bénéficie d’une entrée
-              privative.
+              L&apos;Atelier d’Artistes est un ancien atelier de peintre
+              aujourd’hui rénové, à louer tout au long de l&apos;année, classé 4
+              étoiles. Il peut accueillir jusqu’à 6 personnes et bénéficie d’une
+              entrée privative.
               <br />
               <br />
               Au rez-de-chaussée, deux belles pièces de vie vous accueillent: un
@@ -212,27 +211,23 @@ export const Housing: NextPage = () => {
               totalement privatiser le Clos du Petit Saint Thomas.
             </p>
           </Col>
-          <Col span={12}>
+          <Col span={12} className="hidden md:block">
             <div className="pr-12">
               <img
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover hidden md:block"
                 src={'/photos/housing/entree-artiste.jpg'}
                 alt={'Entrée de la villa artiste'}
               ></img>
             </div>
           </Col>
-          <Col
-            xs={{ span: 24, order: 3 }}
-            md={{ span: 24, order: 3 }}
-            xl={{ span: 24, order: 3 }}
-          >
-            <Row className="justify-center" gutter={[16, 0]}>
-              <Col className="text-center" span={4}>
+          <Col xs={{ span: 24, order: 3 }} md={{ span: 24, order: 3 }}>
+            <Row className="justify-center" gutter={[16, { xs: 32, md: 0 }]}>
+              <Col className="text-center" xs={{ span: 8 }} md={{ span: 4 }}>
                 <img src={'/icons/people.png'} width={42.5} height={42.5} />
                 <br />
                 <span>jusqu&apos;à 6 personnes</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 8 }} md={{ span: 3 }}>
                 <img src={'/icons/bed.png'} width={42.5} height={42.5} />
                 <br />
                 <span>
@@ -240,27 +235,27 @@ export const Housing: NextPage = () => {
                   <br />1 canapé double convertible
                 </span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 8 }} md={{ span: 3 }}>
                 <img src={'/icons/shower.png'} width={42.5} height={42.5} />
                 <br />
                 <span>2 salles de bain</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/wifi.png'} width={42.5} height={42.5} />
                 <br />
                 <span>wifi</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/parking.png'} width={42.5} height={42.5} />
                 <br />
                 <span>parking gratuit</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/terrasse.png'} width={42.5} height={42.5} />
                 <br />
                 <span>terrasse</span>
               </Col>
-              <Col className="text-center" span={3}>
+              <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
                 <img src={'/icons/washing.png'} width={42.5} height={42.5} />
                 <br />
                 <span>électroménager</span>
@@ -270,31 +265,38 @@ export const Housing: NextPage = () => {
           <Col
             xs={{ span: 24, order: 3 }}
             md={{ span: 24, order: 3 }}
+            lg={{ span: 24, order: 3 }}
             xl={{ span: 24, order: 3 }}
           >
             <LCSTHousingGallery images={artisteImages} />
           </Col>
         </Row>
       </section>
-      <section className="p-12 py-24">
-        <Row gutter={[0, 48]}>
-          <Col span={12}>
+      <section className="px-12 py-12 md:py-24">
+        <Row gutter={[0, { xs: 16, md: 48 }]}>
+          <Col xs={{ span: 24 }} md={{ span: 12 }}>
             <h3 className="text-2xl uppercase pb-4">Le patio</h3>
             <p className="text-justify pr-6">
               Cette cour intérieure de 80m2 et entièrement sans vis-à-vis vous
-              amène à la détente et aux retrouvailles.<br /><br />Pavé et arboré, le Patio
-              permet de se retrouver à l’extérieur pour déjeuner ou dîner,
-              prendre le café ou lire un livre dans un havre de paix entouré
-              d’agapanthes et d’hortensias. Le patio relie la Villa Arty et
-              l’Atelier d’Artistes, on y entrevoit même le clocher de l’Eglise
-              de la Garnache.<br /><br />Plancha électrique et brasero sont à votre disposition
-              pour profiter de l’extérieur, ainsi qu&apos;une grande table de jardin idéale pour se réunir.
+              amène à la détente et aux retrouvailles.
+              <br />
+              <br />
+              Pavé et arboré, le Patio permet de se retrouver à l’extérieur pour
+              déjeuner ou dîner, prendre le café ou lire un livre dans un havre
+              de paix entouré d’agapanthes et d’hortensias. Le patio relie la
+              Villa Arty et l’Atelier d’Artistes, on y entrevoit même le clocher
+              de l’Eglise de la Garnache.
+              <br />
+              <br />
+              Plancha électrique et brasero sont à votre disposition pour
+              profiter de l’extérieur, ainsi qu&apos;une grande table de jardin
+              idéale pour se réunir.
             </p>
           </Col>
-          <Col span={12}>
+          <Col span={12} className="hidden md:block">
             <div className="pl-12">
               <img
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover hidden md:block"
                 src={'/photos/housing/patio.jpg'}
                 alt={'Le patio'}
               ></img>

@@ -39,21 +39,23 @@ export const LCSTHeader: FC = () => {
   ];
 
   return (
-    <Header className='bg-primary'>
+    <Header className="bg-primary">
       <Row className="pl-0 bg-primary">
         <Col xl={8} lg={8} md={12} sm={20} xs={21}>
           <LCSTImage
-            className="m-2 hover:cursor-pointer"
+            className="hover:cursor-pointer p-2 pl-6"
             src="/logos/logo-white.svg"
-            width={150}
+            width={120}
             onClick={() => router.push('/')}
           ></LCSTImage>
         </Col>
         <Col xl={16} lg={16} md={12} sm={4} xs={3}>
           <Menu
-            className="flex-1 min-w-0 items-center align-middle justify-between bg-primary"
+            className="flex-1 min-w-0 items-center align-middle justify-between uppercase bg-primary"
             mode="horizontal"
-            overflowedIndicator={<MenuOutlined rev={undefined} />}
+            overflowedIndicator={
+              <MenuOutlined className="text-white" rev={undefined} />
+            }
             items={items}
           />
         </Col>

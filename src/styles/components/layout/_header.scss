@@ -7,6 +7,10 @@
     @apply font-tanMeringue text-white;
   }
 
+  .ant-menu-item-selected {
+    @apply bg-black;
+  }
+
   .ant-menu-submenu-title {
     @apply text-white;
   }
@@ -19,5 +23,5 @@
 }
 
 .ant-menu.ant-menu-sub.ant-menu-vertical {
-  @apply bg-primary;
+  @apply bg-primary uppercase;
 }

@@ -23,7 +23,7 @@ export const Privatisation: NextPage = () => {
   ];
 
   return (
-    <section className="px-12 py-24">
+    <section className="p-12 py-24">
       <Row gutter={[0, 48]}>
         <Col span={12}>
           <h3 className="text-2xl uppercase pb-4">Privatisation</h3>
@@ -57,7 +57,7 @@ export const Privatisation: NextPage = () => {
           </p>
         </Col>
         <Col span={12}>
-          <div className="pt-12 px-12">
+          <div className="pl-12">
             <img
               className="w-full h-full object-cover"
               src={'/photos/privatisation/sauna.jpg'}
@@ -72,7 +72,7 @@ export const Privatisation: NextPage = () => {
             </LCSTButton>
             <LCSTButton
               className="text-white bg-[#42462F]"
-              href="mailto:reservationssaintthomas@gmail.com"
+              href="mailto:contact@leclosdupetitsaintthomas.com"
             >
               Vous souhaitez privatiser ? Contactez-nous !
             </LCSTButton>

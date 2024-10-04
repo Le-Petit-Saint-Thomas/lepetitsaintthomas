@@ -36,9 +36,9 @@ export const LCSTModal: FC<ModalProps> = (props) => {
         <LCSTButton
           type="link"
           className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
-          href="mailto:reservationssaintthomas@gmail.com"
+          href="mailto:contact@leclosdupetitsaintthomas.com"
         >
-          reservationssaintthomas@gmail.com
+          contact@leclosdupetitsaintthomas.com
         </LCSTButton>
         <br /> <br />
         Merci pour votre compréhension et à bientôt Au Petit Saint Thomas !

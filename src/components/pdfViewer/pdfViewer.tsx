@@ -35,7 +35,7 @@ export const LCSTPDFViewer: FC<LCSTPDfViewerProps> = (props) => {
 
   return (
     <div className="header text-white">
-      <div className="flex flex-col items-center px-4">
+      <div className="flex flex-col items-center">
         <div ref={ref} className="w-full max-w-screen-2xl">
           <Document
             className="flex flex-col items-center"
