@@ -19,7 +19,7 @@ export const LCSTFooterTransit: FC = () => {
           <br />
           <h6 className="text-xs">Avion</h6>
           <p className="text-white mb-6">
-            35 minutes depuis l'aéroport de Nantes
+            35 minutes depuis l&apos;aéroport de Nantes
           </p>
           <h6 className="text-xs">Train</h6>
           <p className="text-white mb-0">

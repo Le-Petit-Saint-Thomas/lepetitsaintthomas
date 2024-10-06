@@ -8,6 +8,7 @@ import {
 import { Col, Row } from 'antd';
 import Script from 'next/script';
 import { LCSTButton, LCSTGallery, LCSTGalleryImage } from '../../components';
+import Link from 'next/link';
 
 declare global {
   interface Window {
@@ -226,9 +227,9 @@ export const Contact: NextPage = () => {
           </Col>
           <Col span={24}>
             <p className="not-italic">
-              <a className="text-sm" href="/contrat">
+              <Link className="text-sm" href="/contrat">
                 Consultez nos conditions générales de vente ici
-              </a>
+              </Link>
             </p>
           </Col>
           <Col span={24}>
