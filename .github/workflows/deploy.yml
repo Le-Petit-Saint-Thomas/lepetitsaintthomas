@@ -33,7 +33,7 @@ jobs:
           push: true
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64/v8
-          tags: lepetitsaintthomas/web-restaurant
+          tags: lepetitsaintthomas/web-housing
 
       - name: Copy Nginx and Docker Compose config to AWS EC2
         uses: appleboy/scp-action@v0.1.7
