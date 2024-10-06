@@ -128,12 +128,22 @@ export const Housing: NextPage = () => {
           <Col span={24}>
             <Row className="justify-center" gutter={[16, { xs: 32, md: 0 }]}>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/people.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/people.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône nombre de personnes"
+                />
                 <br />
                 <span>jusqu&apos;à 12 personnes</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/bed.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/bed.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de lit"
+                />
                 <br />
                 <span>
                   4 chambres
@@ -141,32 +151,62 @@ export const Housing: NextPage = () => {
                 </span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/shower.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/shower.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de douche"
+                />
                 <br />
                 <span>5 salles de bain</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/wifi.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/wifi.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de wifi"
+                />
                 <br />
                 <span>wifi</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/sauna.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/sauna.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de sauna"
+                />
                 <br />
                 <span>sauna</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/parking.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/parking.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de parking"
+                />
                 <br />
                 <span>parking gratuit</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/terrasse.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/terrasse.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de terrasse"
+                />
                 <br />
                 <span>terrasse</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/washing.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/washing.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de lave-vaisselle"
+                />
                 <br />
                 <span>électroménager</span>
               </Col>
@@ -223,12 +263,22 @@ export const Housing: NextPage = () => {
           <Col xs={{ span: 24, order: 3 }} md={{ span: 24, order: 3 }}>
             <Row className="justify-center" gutter={[16, { xs: 32, md: 0 }]}>
               <Col className="text-center" xs={{ span: 8 }} md={{ span: 4 }}>
-                <img src={'/icons/people.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/people.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icone nombre de personnes"
+                />
                 <br />
                 <span>jusqu&apos;à 6 personnes</span>
               </Col>
               <Col className="text-center" xs={{ span: 8 }} md={{ span: 3 }}>
-                <img src={'/icons/bed.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/bed.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de lit"
+                />
                 <br />
                 <span>
                   2 chambres
@@ -236,27 +286,52 @@ export const Housing: NextPage = () => {
                 </span>
               </Col>
               <Col className="text-center" xs={{ span: 8 }} md={{ span: 3 }}>
-                <img src={'/icons/shower.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/shower.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de douche"
+                />
                 <br />
                 <span>2 salles de bain</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/wifi.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/wifi.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de wifi"
+                />
                 <br />
                 <span>wifi</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/parking.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/parking.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de parking"
+                />
                 <br />
                 <span>parking gratuit</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/terrasse.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/terrasse.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de terrasse"
+                />
                 <br />
                 <span>terrasse</span>
               </Col>
               <Col className="text-center" xs={{ span: 6 }} md={{ span: 3 }}>
-                <img src={'/icons/washing.png'} width={42.5} height={42.5} />
+                <img
+                  src={'/icons/washing.png'}
+                  width={42.5}
+                  height={42.5}
+                  alt="Icône de lave-vaisselle"
+                />
                 <br />
                 <span>électroménager</span>
               </Col>

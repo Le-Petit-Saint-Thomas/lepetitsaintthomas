@@ -24,7 +24,7 @@ const nextConfig = {
   ],
   publicRuntimeConfig: {
     SERVER_API_URL: process.env.SERVER_API_URL,
-    NEXT_PUBLIC_MEASUREMENT_ID: process.env.NEXT_PUBLIC_MEASUREMENT_ID,
+    //NEXT_PUBLIC_MEASUREMENT_ID: process.env.NEXT_PUBLIC_MEASUREMENT_ID,
   }
 };
 
