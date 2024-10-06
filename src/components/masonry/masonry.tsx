@@ -10,8 +10,8 @@ export const LCSTMasonry: FC<LCSTMasonryProps> = ({ images }) => {
     <Masonry
       items={images}
       config={{
-        columns: [1, 2, 3],
-        gap: [24, 12, 6],
+        columns: [2, 3, 4],
+        gap: [6, 6, 6],
         media: [640, 1024, 1280],
       }}
       render={(item, idx) => (

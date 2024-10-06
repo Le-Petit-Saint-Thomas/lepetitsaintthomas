@@ -106,7 +106,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col
-            className="py-12 md:px-48 lg:px-24"
+            className="pt-4 pb-12 md:py-12 md:px-48 lg:px-24"
             xs={{ span: 24, order: 2 }}
             lg={{ span: 18, order: 2 }}
           >
@@ -131,7 +131,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col
-            className="py-12 md:px-48 lg:px-24"
+            className="pt-4 pb-12 md:py-12 md:px-48 lg:px-24"
             xs={{ span: 24, order: 1 }}
             lg={{ span: 18, order: 2 }}
           >
@@ -156,7 +156,7 @@ export const Contact: NextPage = () => {
             </p>
           </Col>
           <Col
-            className="py-12 md:px-48 lg:px-24"
+            className="pt-4 pb-12 md:py-12 md:px-48 lg:px-24"
             xs={{ span: 24, order: 1 }}
             lg={{ span: 18, order: 2 }}
           >

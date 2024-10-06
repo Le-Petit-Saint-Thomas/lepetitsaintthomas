@@ -3,7 +3,7 @@ import type { CustomIconComponentProps } from '@ant-design/icons/lib/components/
 
 const FacebookSvg = () => (
   <svg
-    fill="#FFFFFF"
+    fill="#42462F"
     width="20"
     height="20"
     viewBox="0 0 32 32"

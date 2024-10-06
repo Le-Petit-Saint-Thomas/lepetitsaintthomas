@@ -58,9 +58,9 @@ export const Service: NextPage = () => {
 
   return (
     <>
-      <section className="p-12">
-        <Row className="pb-12">
-          <Col className="py-12 pl-12 pr-6" span={18}>
+      <section className="px-12 pb-12 md:p-12">
+        <Row className="md:pb-12">
+          <Col className="py-12 md:pl-12 pr-6" span={18}>
             <h3 className="uppercase pb-4 text-2xl">Nos services inclus</h3>
             <p className="text-justify">
               Afin de faciliter votre installation et votre séjour, vous
@@ -98,7 +98,7 @@ export const Service: NextPage = () => {
         </Row>
         <Row>
           <Col
-            className="py-12 pl-12 pr-6"
+            className="py-12 md:pl-12 pr-6"
             xs={{ span: 18, order: 2 }}
             lg={{ span: 18, order: 2 }}
             md={{ span: 18, order: 2 }}
@@ -162,7 +162,8 @@ export const Service: NextPage = () => {
                 Massage a domicile
                 <br />
                 <span className="normal-case">
-                  réalisée par une professionnelle / contacter Laurence au 06 75 74 72 20
+                  réalisée par une professionnelle / contacter Laurence au 06 75
+                  74 72 20
                   <br />
                   1h (corps entier) : 65,00€
                 </span>
@@ -175,9 +176,7 @@ export const Service: NextPage = () => {
                 </span>
               </li>
             </ul>
-            <LCSTButton href="/service/all">
-              Voir plus de détails
-            </LCSTButton>
+            <LCSTButton href="/service/all">Voir plus de détails</LCSTButton>
           </Col>
           <Col
             className="pt-12"
@@ -214,23 +213,35 @@ export const Service: NextPage = () => {
       </section>
       <section className="bg-primary p-12">
         <Row className="justify-center items-center" gutter={[0, 16]}>
-          <h3 className='text-2xl'>Nos bonnes adresses</h3>
+          <h3 className="text-2xl">Nos bonnes adresses</h3>
           <p>
-            Nous sommes ravis de partager avec vous nos coups de cœur dans la région de La Garnache et ses alentours. Nichée entre Nantes, Challans et Noirmoutier, notre belle contrée regorge de trésors à découvrir.
+            Nous sommes ravis de partager avec vous nos coups de cœur dans la
+            région de La Garnache et ses alentours. Nichée entre Nantes,
+            Challans et Noirmoutier, notre belle contrée regorge de trésors à
+            découvrir.
             <br />
             <br />
-            Pour vous aider à profiter pleinement de votre séjour, nous avons rassemblé nos meilleures adresses : restaurants savoureux, boutiques charmantes, musées passionnants, bars conviviaux, activités variées et balades pittoresques.
+            Pour vous aider à profiter pleinement de votre séjour, nous avons
+            rassemblé nos meilleures adresses : restaurants savoureux, boutiques
+            charmantes, musées passionnants, bars conviviaux, activités variées
+            et balades pittoresques.
             <br />
             <br />
             Nous vous invitons à suivre notre page @leclosdupetitsaintthomas sur{' '}
-            <span>Mapstr</span>. Vous y trouverez toutes nos recommandations géolocalisées pour explorer facilement les pépites de notre région. Que vous soyez gourmand, amateur d&apos;histoire, amoureux de la nature ou simplement curieux, notre sélection sur Mapstr vous guidera vers des expériences authentiques qui rendront votre séjour mémorable !
+            <span>Mapstr</span>. Vous y trouverez toutes nos recommandations
+            géolocalisées pour explorer facilement les pépites de notre région.
+            Que vous soyez gourmand, amateur d&apos;histoire, amoureux de la
+            nature ou simplement curieux, notre sélection sur Mapstr vous
+            guidera vers des expériences authentiques qui rendront votre séjour
+            mémorable !
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 gap-6 px-16 py-6">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 gap-6 md:px-16 md:py-6">
             {goodAddressImages.map((image, index) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={index}
-                className="w-full h-full object-cover"
+                // Hide third image on small devices
+                className={`w-full h-full object-cover ${index === 2 ? 'hidden sm:block' : ''}`}
                 src={image.src}
                 alt={image.alt}
               />

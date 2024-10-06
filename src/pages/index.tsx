@@ -21,15 +21,16 @@ export const Home: NextPage = () => {
       </section>
       <section className="px-16 py-16">
         <Row className="flex bg-primary text-black px-16 py-8">
-          <Row className="my-4">
-            <h3 className="uppercase">
-              Bienvenue
-              <br />
-              <span>au clos du petit saint thomas !</span>
-            </h3>
-          </Row>
-          <Row gutter={32}>
-            <Col span={12}>
+          <Row className="my-4"></Row>
+          <Row gutter={[64, 32]}>
+            <Col xs={{ span: 24 }} md={{ span: 12 }}>
+              <h3 className="uppercase md:text-2xl mb-4">
+                Bienvenue
+                <br />
+                <span className="uppercase text-sm md:text-lg mb-2">
+                  au clos du petit saint thomas !
+                </span>
+              </h3>
               <p className="text-justify">
                 Professionnels de la restauration depuis 30 ans, Magali et David
                 Bourmaud se lancent dans l’aventure de l’hôtellerie dans le
@@ -55,10 +56,10 @@ export const Home: NextPage = () => {
                 </span>
                 <br />
                 <br />
-                <span className="float-right">Magali & David</span>
+                <span className="float-right text-black">Magali & David</span>
               </p>
             </Col>
-            <Col span={12}>
+            <Col xs={{ span: 24 }} md={{ span: 12 }}>
               <LCSTImage
                 src="/photos/home/owners.jpg"
                 alt="David et Magali"
@@ -68,8 +69,8 @@ export const Home: NextPage = () => {
         </Row>
       </section>
       <Row className="px-16 pb-16">
-        <Col className="pr-12" span={12}>
-          <Divider className="border-black my-12" />
+        <Col className="md:pr-12" xs={{ span: 24 }} md={{ span: 12 }}>
+          <Divider className="border-black mt-0 md:my-12" />
           <Row>
             <h3 className="text-xl">hébergements</h3>
             <p className="text-justify">
@@ -90,7 +91,10 @@ export const Home: NextPage = () => {
               décoration artistique.
               <br />
               <br />
-              <Link href="/housing" className="float-right">
+              <Link
+                href="/housing"
+                className="float-right text-black hover:text-primary not-italic underline hover:decoration-primary hover:underline"
+              >
                 Voir plus
               </Link>
             </p>
@@ -118,7 +122,10 @@ export const Home: NextPage = () => {
               vous accueillir pour vos évènements privés ou professionnels.
               <br />
               <br />
-              <Link href="/privatisation" className="float-right">
+              <Link
+                href="/privatisation"
+                className="float-right text-black hover:text-primary not-italic underline hover:decoration-primary hover:underline"
+              >
                 Voir plus
               </Link>
             </p>
@@ -128,7 +135,7 @@ export const Home: NextPage = () => {
             ></LCSTImage>
           </Row>
         </Col>
-        <Col className="pt-64 pl-12" span={12}>
+        <Col className="md:pt-64 md:pl-12" xs={{ span: 24 }} md={{ span: 12 }}>
           <Divider className="border-black my-12" />
           <Row>
             <h3 className="text-xl">services</h3>
@@ -147,7 +154,10 @@ export const Home: NextPage = () => {
               véritable expérience.
               <br />
               <br />
-              <Link href="/service" className="float-right">
+              <Link
+                href="/service"
+                className="float-right text-black hover:text-primary not-italic underline hover:decoration-primary hover:underline"
+              >
                 Voir plus
               </Link>
             </p>
@@ -164,7 +174,10 @@ export const Home: NextPage = () => {
               question ? N’hésitez pas à nous contacter.
               <br />
               <br />
-              <Link href="/contact" className="float-right">
+              <Link
+                href="/contact"
+                className="float-right text-black hover:text-primary not-italic underline hover:decoration-primary hover:underline"
+              >
                 Voir plus
               </Link>
             </p>

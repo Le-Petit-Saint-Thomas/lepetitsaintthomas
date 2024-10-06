@@ -1,12 +1,12 @@
-name: 'Unit'
+name: Unit
 
 on:
   push:
     branches:
-      - 'main'
+      - main
   pull_request:
     branches:
-      - 'main'
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -15,19 +15,15 @@ concurrency:
 
 jobs:
   unit:
-    runs-on: 'ubuntu-latest'
+    runs-on: ubuntu-latest
     steps:
-      - uses: 'actions/checkout@v3'
+      - uses: actions/checkout@v4
 
-      - uses: 'actions/setup-node@v3'
-        with:
-          node-version: '16.x'
+      - uses: actions/setup-node@v4
 
-      - name: 'npm build'
-        run: 'npm ci && npm run build'
+      - name: npm build
+        run: npm ci && npm run build
 
-      - name: 'npm lint'
-        # There's no need to run the linter for each operating system, since it
-        # will find the same thing 3x and clog up the PR review.
+      - name: npm lint
         if: ${{ matrix.os == 'ubuntu-latest' }}
-        run: 'npm run lint'
+        run: npm run lint

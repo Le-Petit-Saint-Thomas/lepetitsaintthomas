@@ -23,9 +23,9 @@ export const Privatisation: NextPage = () => {
   ];
 
   return (
-    <section className="p-12 py-24">
+    <section className="px-12 py-12 md:py-24">
       <Row gutter={[0, 48]}>
-        <Col span={12}>
+        <Col xs={{ span: 24 }} md={{ span: 12 }}>
           <h3 className="text-2xl uppercase pb-4">Privatisation</h3>
           <p className="text-justify">
             <span className="text-base">
@@ -56,7 +56,7 @@ export const Privatisation: NextPage = () => {
             </ul>
           </p>
         </Col>
-        <Col span={12}>
+        <Col span={12} className="hidden md:block">
           <div className="pl-12">
             <img
               className="w-full h-full object-cover"
