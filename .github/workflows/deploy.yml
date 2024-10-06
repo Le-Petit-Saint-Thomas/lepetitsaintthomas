@@ -53,7 +53,7 @@ jobs:
           script: |
             cd ~/app
             sudo docker-compose down
-            echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin && docker pull lepetitsaintthomas/web-restaurant
+            echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin && docker pull lepetitsaintthomas/web-housing
             sudo docker-compose up -d
             sudo docker image prune -af
             docker logout
