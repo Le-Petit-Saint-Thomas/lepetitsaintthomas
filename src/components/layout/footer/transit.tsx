@@ -50,10 +50,12 @@ export const LCSTFooterTransit: FC = () => {
           <p className="mb-0 not-italic">Centre bourg</p>
           <p className="not-italic mb-6">85710 La Garnache</p>
           <p className="mb-0 not-italic">02 51 49 05 99</p>
-          <p className="not-italic mb-6">contact@leclospetitsaintthomas.com</p>
+          <p className="not-italic mb-6">
+            contact@leclosdupetitsaintthomas.com
+          </p>
           <div>
             <LCSTButton
-            className='mr-2'
+              className="mr-2"
               type="default"
               shape="circle"
               href="https://www.facebook.com/leclosdupetitsaintthomas"

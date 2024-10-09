@@ -15,10 +15,11 @@ export const LCSTFooterCredentials: FC = () => {
         </a>
         <a
           className="text-white hover:text-white font-barlow font-light"
+          href="https://greau-photographie.com/"
+          target="_blank"
           rel="noreferrer"
-          onClick={() => router.push('/gallery')}
         >
-          © Photos
+          © Photos: Estelle Greau
         </a>
         <a
           className="text-white hover:text-white font-barlow font-light"
