@@ -6,7 +6,6 @@ import LightGalleryComponent from 'lightgallery/react';
 import { Masonry } from 'react-plock';
 
 import lgThumbnail from 'lightgallery/plugins/thumbnail';
-import 'lightgallery/css/lg-thumbnail.css';
 
 type LCSTMasonryProps = {
   images: string[];
@@ -46,7 +45,7 @@ export const LCSTMasonry: FC<LCSTMasonryProps> = ({ images }) => {
           >
             <img
               src={item}
-              alt="toto"
+              alt={`image + ${idx}`}
               style={{ width: '100%', height: 'auto' }}
             />
           </button>
