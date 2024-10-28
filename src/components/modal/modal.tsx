@@ -13,8 +13,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
     <Modal
       title={
         <span className="text-primary font-barlow font-medium">
-          Fermetures dimanche 22, mercredi 25
-          et samedi 28 septembre
+          Fêtes de fin d&apos;année
         </span>
       }
       open={isModalOpen}
@@ -25,8 +24,25 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p>
         Chers clients,
         <br /> <br />
-        Le restaurant sera exceptionnellement fermé le dimanche 22, mercredi 25
-        et samedi 28 septembre.
+        Voici ce que nous vous proposons pour les fêtes de fin d’année
+        <br />
+        <br />
+        Noël:
+        <ul>
+          <li>
+            Ouvert le 24/12 pour récupération de plats à emporter entre 10h et
+            12h (restaurant fermé)
+          </li>
+          <li>Ouvert le 25/12 pour le déjeuner uniquement (menu unique)</li>
+          <li>Fermé le 26/12</li>
+        </ul>
+        Nouvel an:
+        <ul>
+          <li>Ouvert le 31/12 pour le dîner uniquement (menu unique)</li>
+          <li>Plats à emporter le 31/12 entre 10h et 12h</li>
+          <li>Fermé du 1er au 21 janvier</li>
+        </ul>
+        Notre carte de fin d’année arrive dans quelques semaines !
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
