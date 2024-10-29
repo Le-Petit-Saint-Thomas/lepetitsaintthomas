@@ -30,7 +30,8 @@ export const LPSTHeader: FC = () => {
     {
       key: 'housing',
       label: 'Hébergement',
-      onClick: () => router.push('/housing'),
+      onClick: () =>
+        window.location.assign('https://www.leclosdupetitsaintthomas.com/'),
     },
     {
       key: 'menu',
