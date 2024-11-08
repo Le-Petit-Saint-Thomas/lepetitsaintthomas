@@ -1,4 +1,4 @@
-FROM node:18-alpine as BUILD_IMAGE
+FROM node:18-alpine AS BUILD_IMAGE
 
 RUN apk add --no-cache libc6-compat
 

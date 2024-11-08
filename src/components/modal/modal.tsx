@@ -1,6 +1,7 @@
 import { FC, useState } from 'react';
 import { Modal, ModalProps } from 'antd';
 import { LPSTButton } from '../button';
+import router from 'next/router';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
   const [isModalOpen, setIsModalOpen] = useState(true);
@@ -42,7 +43,17 @@ export const LPSTModal: FC<ModalProps> = (props) => {
           <li>Plats à emporter le 31/12 entre 10h et 12h</li>
           <li>Fermé du 1er au 21 janvier</li>
         </ul>
-        Notre carte de fin d’année arrive dans quelques semaines !
+        Notre carte de fin d’année est disponible, consultez là{' '}
+        <LPSTButton
+          type="link"
+          className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
+          onClick={() => {
+            onClose();
+            router.push('/christmas');
+          }}
+        >
+          ici
+        </LPSTButton>
         <br />
         <br />
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
