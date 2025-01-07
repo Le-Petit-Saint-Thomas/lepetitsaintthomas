@@ -36,7 +36,8 @@ export const LPSTModal: FC<ModalProps> = (props) => {
           reservationssaintthomas@gmail.com
         </LPSTButton>
         <br /> <br />
-        Merci pour votre compréhension et à bientôt Au Petit Saint Thomas !
+        {/* Merci pour votre compréhension et à bientôt Au Petit Saint Thomas ! */}
+        Nous vous souhaitons une belle année 2025, on se retrouve bientôt !
       </p>
     </Modal>
   );
