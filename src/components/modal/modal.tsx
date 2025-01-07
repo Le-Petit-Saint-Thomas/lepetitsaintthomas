@@ -1,7 +1,6 @@
 import { FC, useState } from 'react';
 import { Modal, ModalProps } from 'antd';
 import { LPSTButton } from '../button';
-import router from 'next/router';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
   const [isModalOpen, setIsModalOpen] = useState(true);
