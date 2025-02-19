@@ -2,12 +2,7 @@ import { NextPage } from 'next';
 import { LPSTPDFViewer } from '../../components/pdfViewer';
 
 export const Menu: NextPage = () => {
-  return (
-    <>
-      <LPSTPDFViewer pdf={'/pdf/sv-menu.pdf'} />
-      <LPSTPDFViewer pdf={'/pdf/menu.pdf'} />
-    </>
-  );
+  return <LPSTPDFViewer pdf={'/pdf/menu.pdf'} />;
 };
 
 export default Menu;

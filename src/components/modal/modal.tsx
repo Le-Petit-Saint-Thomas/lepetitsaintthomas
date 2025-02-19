@@ -4,7 +4,7 @@ import { LPSTButton } from '../button';
 import router from 'next/router';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
-  const [isModalOpen, setIsModalOpen] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const onClose = () => {
     setIsModalOpen(false);
