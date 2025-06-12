@@ -26,7 +26,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       {...props}
     >
       <p>
-        En cas d'urgence, merci de privilégier la prise de contact par mail
+        En cas d&apos;urgence, merci de privilégier la prise de contact par mail
         pendant cette période de congés. Nous vous retrouvons à partir du 10
         juillet avec la nouvelle carte été !
       </p>
