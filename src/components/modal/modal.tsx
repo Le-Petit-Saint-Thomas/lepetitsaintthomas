@@ -30,7 +30,6 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         pendant cette période de congés. Nous vous retrouvons à partir du 10
         juillet avec la nouvelle carte été !
       </p>
-      <br /> <br />
       <p>
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
         contacter par mail:&nbsp;
