@@ -92,7 +92,7 @@ export const Home: NextPage = () => {
                   </div>
                 }
                 bordered={false}
-                onClick={() => router.push(item.route)}
+                onClick={() => item.route !== '/housing' ? router.push(item.route) : window.location.assign('https://www.leclosdupetitsaintthomas.com/')}
                 hoverable
               ></LPSTImageCard>
             </List.Item>
@@ -234,8 +234,13 @@ export const Home: NextPage = () => {
               gamme de plus de 400m2. Jusqu’à 18 couchages à louer ou privatiser
               pour des évènements, retrouvailles, vacances…
             </p>
-            <LPSTButton type="link" onClick={() => router.push('/housing')}>
-              Bientôt disponible
+            <LPSTButton
+              type="link"
+              onClick={() => window.location.assign(
+                'https://www.leclosdupetitsaintthomas.com/',
+              )}
+            >
+              En savoir plus
             </LPSTButton>
           </div>
         </Col>
