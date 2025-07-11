@@ -15,8 +15,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Le restaurant et le traiteur sont fermés du lundi 23 juin au
-            mercredi 9 juillet inclus.
+            Le restaurant sera fermé les samedis 12, 19 et 26 juillet pour cause de prestation traiteur à l’extérieur.
           </span>
         </>
       }
@@ -25,11 +24,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       onCancel={onClose}
       {...props}
     >
-      <p>
-        En cas d&apos;urgence, merci de privilégier la prise de contact par mail
-        pendant cette période de congés. Nous vous retrouvons à partir du 10
-        juillet avec la nouvelle carte été !
-      </p>
+      <br />
       <p>
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
         contacter par mail:&nbsp;
