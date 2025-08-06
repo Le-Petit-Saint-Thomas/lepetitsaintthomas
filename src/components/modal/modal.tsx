@@ -15,7 +15,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Le restaurant sera fermé les samedis 12, 19 et 26 juillet pour cause de prestation traiteur à l’extérieur.
+            Le restaurant sera fermé les samedis 23 et le 30 août pour cause de prestation traiteur à l’extérieur.
           </span>
         </>
       }
