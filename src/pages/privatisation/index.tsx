@@ -52,7 +52,7 @@ export const Privatisation: NextPage = () => {
               <li>petits-déjeuners faits maison</li>
               <li>dégustation de vins</li>
               <li>cours de sport</li>
-              <li>massage...</li>
+              <li>massage... </li>
             </ul>
           </p>
         </Col>
