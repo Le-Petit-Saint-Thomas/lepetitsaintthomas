@@ -3,7 +3,7 @@ import { Modal, ModalProps } from 'antd';
 import { LPSTButton } from '../button';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(true);
 
   const onClose = () => {
     setIsModalOpen(false);
@@ -15,8 +15,8 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Le restaurant sera fermé ou privatisé les jours suivants pour cause
-            de prestation traiteur
+            Le restaurant sera fermé du lundi 20 au mardi 28 octobre pour
+            congés.
           </span>
         </>
       }
@@ -25,12 +25,6 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       onCancel={onClose}
       {...props}
     >
-      <ul>
-        <li>Samedi 6 septembre toute la journée</li>
-        <li>Vendredi 19 septembre pour le dîner</li>
-        <li>Samedi 20 septembre toute la journée</li>
-        <li>Samedi 4 octobre</li>
-      </ul>
       <p>
         Pour toute réservation ou demande d&apos;information, vous pouvez nous
         contacter par mail:&nbsp;
