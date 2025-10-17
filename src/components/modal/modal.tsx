@@ -15,7 +15,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Le restaurant sera fermé du lundi 20 au mardi 28 octobre pour
+            Le restaurant sera fermé du lundi 20 au mercredi 29 octobre pour
             congés.
           </span>
         </>
@@ -25,9 +25,15 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       onCancel={onClose}
       {...props}
     >
-      <p>
-        Pour toute réservation ou demande d&apos;information, vous pouvez nous
-        contacter par mail:&nbsp;
+      <p className="mb-4">
+        Nouvelle soirée « Défie tes papilles » Vendredi 14 novembre à 19h45.
+        <br />
+        Jeu autour de la dégustation à l'aveugle de vins et de petits plats en équipe !
+        <br />
+        Toutes les infos sur nos réseaux sociaux. Pensez à réserver !
+      </p>
+      <p className="mb-4">
+        Pour toute réservation ou demande d&apos;information, contactez-nous par mail :&nbsp;
         <LPSTButton
           type="link"
           className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
@@ -35,7 +41,9 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         >
           reservationssaintthomas@gmail.com
         </LPSTButton>
-        <br /> <br />
+      </p>
+
+      <p className="text-sm">
         Merci pour votre compréhension et à bientôt Au Petit Saint Thomas !
       </p>
     </Modal>
