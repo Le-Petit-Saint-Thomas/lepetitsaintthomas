@@ -28,7 +28,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       <p className="mb-4">
         Nouvelle soirée « Défie tes papilles » Vendredi 14 novembre à 19h45.
         <br />
-        Jeu autour de la dégustation à l'aveugle de vins et de petits plats en équipe !
+        Jeu autour de la dégustation à l&apos;aveugle de vins et de petits plats en équipe !
         <br />
         Toutes les infos sur nos réseaux sociaux. Pensez à réserver !
       </p>
