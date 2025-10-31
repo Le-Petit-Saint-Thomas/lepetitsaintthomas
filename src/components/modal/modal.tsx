@@ -15,8 +15,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Le restaurant sera fermé du lundi 20 au mercredi 29 octobre pour
-            congés.
+            Nouvelle soirée « Défie tes papilles » Vendredi 14 novembre à 19h45.
           </span>
         </>
       }
@@ -26,8 +25,6 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       {...props}
     >
       <p className="mb-4">
-        Nouvelle soirée « Défie tes papilles » Vendredi 14 novembre à 19h45.
-        <br />
         Jeu autour de la dégustation à l&apos;aveugle de vins et de petits plats en équipe !
         <br />
         Toutes les infos sur nos réseaux sociaux. Pensez à réserver !
