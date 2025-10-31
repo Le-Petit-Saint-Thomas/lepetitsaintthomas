@@ -24,7 +24,7 @@ export const Service: NextPage = () => {
 
   const serviceOptionalImages: LCSTGalleryImage[] = [
     {
-      src: '/photos/service/breakfast.jpg',
+      src: '/photos/service/breakfast.png',
       alt: 'Petit-déjeuner',
     },
     {

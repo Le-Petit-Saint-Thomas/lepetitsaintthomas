@@ -372,7 +372,7 @@ export const Housing: NextPage = () => {
             <div className="pl-12">
               <img
                 className="w-full h-full object-cover hidden md:block"
-                src={'/photos/housing/patio.jpg'}
+                src={'/photos/housing/patio.png'}
                 alt={'Le patio'}
               ></img>
             </div>

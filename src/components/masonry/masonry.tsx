@@ -7,8 +7,13 @@ import { Masonry } from 'react-plock';
 
 import lgThumbnail from 'lightgallery/plugins/thumbnail';
 
+type LCSTMansoryImagesProps = {
+  src: string;
+  idx: number;
+};
+
 type LCSTMasonryProps = {
-  images: string[];
+  images: LCSTMansoryImagesProps[];
 };
 
 export const LCSTMasonry: FC<LCSTMasonryProps> = ({ images }) => {
@@ -24,10 +29,10 @@ export const LCSTMasonry: FC<LCSTMasonryProps> = ({ images }) => {
         }}
         plugins={[lgThumbnail]}
         dynamic
-        dynamicEl={images.map((image, idx) => ({
-          src: image,
-          thumb: image,
-          alt: `image + ${idx}`,
+        dynamicEl={images.map((image) => ({
+          src: image.src,
+          thumb: image.src,
+          alt: `image + ${image.idx}`,
         }))}
       />
 
@@ -38,14 +43,14 @@ export const LCSTMasonry: FC<LCSTMasonryProps> = ({ images }) => {
           gap: [6, 6, 6],
           media: [640, 1024, 1280],
         }}
-        render={(item, idx) => (
+        render={(item) => (
           <button
-            onClick={() => lightbox.current?.openGallery(idx)}
+            onClick={() => lightbox.current?.openGallery(item.idx)}
             className="w-full h-auto border-none bg-transparent p-0 cursor-pointer hover:opacity-80"
           >
             <img
-              src={item}
-              alt={`image + ${idx}`}
+              src={item.src}
+              alt={`image + ${item.idx}`}
               style={{ width: '100%', height: 'auto' }}
             />
           </button>

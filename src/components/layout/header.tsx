@@ -17,6 +17,11 @@ export const LCSTHeader: FC = () => {
       onClick: () => router.push('/housing'),
     },
     {
+      key: 'contact',
+      label: 'Contact | Tarifs',
+      onClick: () => router.push('/contact'),
+    },
+    {
       key: 'privatisation',
       label: 'Privatisation',
       onClick: () => router.push('/privatisation'),
@@ -30,11 +35,6 @@ export const LCSTHeader: FC = () => {
       key: 'gallery',
       label: 'Galerie',
       onClick: () => router.push('/gallery'),
-    },
-    {
-      key: 'contact',
-      label: 'Contact | Tarifs',
-      onClick: () => router.push('/contact'),
     },
   ];
 
