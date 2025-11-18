@@ -28,7 +28,7 @@ export const LPSTModal: FC<ModalProps> = (props) => {
         <>
           <br />
           <span className="text-primary font-barlow font-medium">
-            Nouvelle soirée « Défie tes papilles » Vendredi 14 novembre à 19h45.
+            Célébrez les fêtes avec nous !
           </span>
         </>
       }
@@ -38,32 +38,25 @@ export const LPSTModal: FC<ModalProps> = (props) => {
       {...props}
     >
       <p className="mb-4">
-        Jeu autour de la dégustation à l&apos;aveugle de vins et de petits plats
-        en équipe !
-        <br />
-        Toutes les infos sur nos réseaux sociaux.
-      </p>
-      <p>
-        Les menus pour les Fêtes de fin d&apos;année sont&nbsp;
+        Pour vos repas de fin d&apos;année, nous avons préparé avec soin nos&nbsp;
         <LPSTButton
           type="link"
           className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
           onClick={() => openChristmasMenu()}
         >
-          disponibles ici
+          menus de fêtes
         </LPSTButton>
-        , ainsi que les plats à emporter&nbsp;
+        &nbsp;ainsi qu&apos;une sélection de&nbsp;
         <LPSTButton
           type="link"
           className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
           onClick={() => openTakeawayMenu()}
         >
-          disponibles ici
+          plats à emporter
         </LPSTButton>.
       </p>
       <p className="mb-4">
-        Pour toute réservation ou demande d&apos;information, contactez-nous par
-        mail :&nbsp;
+        N&apos;hésitez pas à nous contacter pour toute réservation ou information :&nbsp;
         <LPSTButton
           type="link"
           className="[&_span]:first-letter:lowercase h-auto leading-tight p-0"
@@ -72,7 +65,6 @@ export const LPSTModal: FC<ModalProps> = (props) => {
           reservationssaintthomas@gmail.com
         </LPSTButton>
       </p>
-
       <p className="text-sm">
         Merci pour votre compréhension et à bientôt Au Petit Saint Thomas !
       </p>
