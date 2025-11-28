@@ -3,10 +3,11 @@ import { LPSTButton } from '../button';
 
 type LPSTPayPalFormProps = {
   value: string;
+  buttonLabel?: string;
 };
 
 export const LPSTPayPalForm: FC<LPSTPayPalFormProps> = (props) => {
-  const { value } = props;
+  const { value, buttonLabel = 'Offrir ce coffret' } = props;
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.currentTarget.submit();
@@ -14,25 +15,16 @@ export const LPSTPayPalForm: FC<LPSTPayPalFormProps> = (props) => {
 
   return (
     <form
-      action="https://www.paypal.com/cgi-bin/webscr"
+      action={`https://www.paypal.com/ncp/payment/${value}`}
       method="post"
-      target="_top"
+      target="_blank"
       onSubmit={onSubmit}
+      style={{ display: 'inline-grid', justifyItems: 'center', alignContent: 'start', gap: '0.5rem' }}
     >
-      <input type="hidden" name="cmd" value="_s-xclick" />
-      <input type="hidden" name="hosted_button_id" value={value} />
-
       <LPSTButton type="primary" htmlType="submit">
-        Offrir ce coffret
+        {buttonLabel}
       </LPSTButton>
 
-      {/*eslint-disable-next-line @next/next/no-img-element*/}
-      <img
-        alt=""
-        src="https://www.paypalobjects.com/fr_FR/i/scr/pixel.gif"
-        width="1"
-        height="1"
-      />
     </form>
   );
 };

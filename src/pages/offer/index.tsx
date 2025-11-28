@@ -35,22 +35,22 @@ export const Offer: NextPage = () => {
     {
       src: '/photos/offer/offer-1.png',
       alt: 'Coffret saint thomas',
-      value: '6B3Z5RGG2FWWC',
+      value: '62RYDU9TLSXHJ',
     },
     {
       src: '/photos/offer/offer-2.png',
       alt: 'Coffret maraichin',
-      value: '5LB97YPVDVSVJ',
+      value: 'HMVMTBH6SXNY2',
     },
     {
       src: '/photos/offer/offer-3.png',
       alt: 'Coffret découverte',
-      value: 'XSHAZLWSQLDZA',
+      value: '76693HM3279P8',
     },
     {
       src: '/photos/offer/offer-4.png',
       alt: 'Coffret à la carte',
-      value: 'coffret-sur-mesure',
+      value: 'Z2LFBGE6LR7XL',
     },
     {
       src: '/photos/offer/offer-5.png',

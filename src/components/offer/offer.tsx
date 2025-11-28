@@ -20,7 +20,7 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
       {offers.map((offers, index) => {
         const { src, alt, value } = offers;
 
-        const isCoffret = value === 'coffret-sur-mesure';
+        const isCoffret = value === 'Z2LFBGE6LR7XL';
 
         return (
           <div key={index} className="flex items-end justify-center relative">
@@ -38,12 +38,7 @@ export const LPSTOffer: FC<LPSTOfferProps> = (props) => {
               </div>
             ) : isCoffret ? (
               <div className="absolute mb-[50%]">
-                <LPSTButton
-                  type="primary"
-                  href="mailto:reservationssaintthomas@gmail.com"
-                >
-                  Offrir ce coffret
-                </LPSTButton>
+                <LPSTPayPalForm value={value} />
               </div>
             ) : null}
           </div>
