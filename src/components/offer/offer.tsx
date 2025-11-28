@@ -1,6 +1,5 @@
 import { FC } from 'react';
 import { LPSTPayPalForm } from '../paypalForm';
-import { LPSTButton } from '../button';
 
 export type LPSTOfferType = {
   alt: string;
