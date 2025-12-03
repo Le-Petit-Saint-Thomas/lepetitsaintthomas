@@ -72,17 +72,17 @@ export const Offer: NextPage = () => {
         </Col>
         <Col span={24}>
           <span>
-            Pour une très bonne idée cadeau, régalez vos proches d’un bon pour
-            une « escapade gourmande » à valoir au restaurant Le Petit Saint
-            Thomas à la date de leur choix. Valable 1 an à partir de la date
-            d’achat.
+            Pour une très bonne idée cadeau, régalez vos proches d&apos;un bon à
+            valoir au restaurant Le Petit Saint Thomas à la date de leur choix.
+            Valable 1 an à partir de la date d&apos;achat.
           </span>
         </Col>
         <Col span={24}>
           <span>
-            Dès réception du règlement, nous vous adresserons la carte cadeau
-            par VOIE POSTALE ou vous pouvez la retirer au restaurant (si c’est
-            le cas, merci de nous le préciser lors de votre commande).
+            Les bons cadeaux commandés en ligne sont envoyés sur l&apos;adresse
+            mail de l&apos;acheteur. Il vous suffit de les imprimer et de les
+            offrir. Vous pouvez aussi acheter vos bons cadeaux directement au
+            restaurant !
           </span>
         </Col>
       </Row>
