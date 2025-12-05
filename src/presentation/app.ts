@@ -38,6 +38,7 @@ export function buildApp(dependencies: Dependencies) {
     '/newsletterSubscription',
     router.NewsletterSubscription({ dependencies, router: express.Router() }),
   );
+  app.use('/make', router.Make({ dependencies, router: express.Router() }));
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));
