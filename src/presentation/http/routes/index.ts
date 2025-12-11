@@ -1,3 +1,4 @@
 export * from './booking';
 export * from './newsletterSubscription';
 export * from './make';
+export * from './giftCard';

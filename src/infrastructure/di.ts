@@ -11,6 +11,7 @@ export type Dependencies = {
   logger: Interfaces.ILogger;
   bookingRepository: Interfaces.IBookingRepository;
   newsletterSubscriptionRepository: Interfaces.INewsletterSubscriptionRepository;
+  giftCardRepository: Interfaces.IGiftCardRepository;
 };
 
 export const buildInfrastructure = (): {
@@ -34,5 +35,6 @@ export const buildInfrastructure = (): {
     newsletterSubscriptionRepository: asFunction(
       repositories.buildNewsletterSubscriptionRepository,
     ).singleton(),
+    giftCardRepository: asFunction(repositories.buildGiftCardRepository).singleton(),
   };
 };

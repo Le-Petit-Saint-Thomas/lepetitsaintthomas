@@ -1,0 +1,29 @@
+version: '3'
+services:
+  postgres:
+    image: postgres:15.3-alpine
+    container_name: postgres
+    restart: always
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U local -d lepetitsaintthomas']
+      interval: 1s
+      timeout: 30s
+      retries: 50
+    volumes:
+      - ./data:/var/lib/postgresql/data
+    ports:
+      - 5432:5432
+    env_file:
+      - .env.localhost
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend
+    restart: always
+    ports:
+      - 4000:4000
+    env_file:
+      - .env.localhost
+    depends_on:
+      - postgres

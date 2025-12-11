@@ -30,6 +30,18 @@ model NewsletterSubscription {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+model GiftCard {
+  id            String   @id @default(uuid())
+  giftId        String   @unique
+  paymentDate   DateTime @db.Timestamptz(3)
+  customerName  String   @db.VarChar(255)
+  dailySequence Int      @db.SmallInt
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([paymentDate])
+}
+
 enum Category {
   RESTAURANT
   WINEBAR

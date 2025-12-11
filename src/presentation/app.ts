@@ -39,6 +39,7 @@ export function buildApp(dependencies: Dependencies) {
     router.NewsletterSubscription({ dependencies, router: express.Router() }),
   );
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
+  app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));
