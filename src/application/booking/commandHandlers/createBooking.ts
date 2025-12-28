@@ -127,8 +127,8 @@ export const buildCreateBookingHandler = ({
     const [{ response: client }, { response: lepetitsaintthomas }] = await Promise.all([
       await mail.send({
         to: email,
-        subject: `Le Petit Saint Thomas - Votre ${
-          category === CategoryEnum.RESTAURANT ? 'réservation' : 'demande de devis traiteur'
+        subject: `Le Petit Saint Thomas - Votre demande de ${
+          category === CategoryEnum.RESTAURANT ? 'réservation' : 'devis traiteur'
         } a bien été prise en compte`,
         html: compile(
           category === CategoryEnum.RESTAURANT ? clientRestaurantTemplate : clientDevisTemplate,
