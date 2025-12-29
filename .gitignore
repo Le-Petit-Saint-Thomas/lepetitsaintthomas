@@ -7,7 +7,7 @@ node_modules/
 dist/
 data/
 .env.production
-.env.development
+.env.localhost
 .eslintcache
 
 ## UT
