@@ -13,3 +13,4 @@ export * from './review';
 export * from './modal';
 export * from './form';
 export * from './analytics';
+export * from './auth';
