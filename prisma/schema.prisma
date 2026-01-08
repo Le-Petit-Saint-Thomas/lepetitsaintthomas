@@ -42,6 +42,21 @@ model GiftCard {
   @@index([paymentDate])
 }
 
+model User {
+  id          String   @id @default(uuid())
+  googleId    String   @unique
+  email       String   @unique
+  displayName String   @db.VarChar(255)
+  firstName   String   @db.VarChar(255)
+  lastName    String   @db.VarChar(255)
+  picture     String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([email])
+  @@index([googleId])
+}
+
 enum Category {
   RESTAURANT
   WINEBAR

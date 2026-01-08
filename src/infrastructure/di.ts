@@ -12,6 +12,7 @@ export type Dependencies = {
   bookingRepository: Interfaces.IBookingRepository;
   newsletterSubscriptionRepository: Interfaces.INewsletterSubscriptionRepository;
   giftCardRepository: Interfaces.IGiftCardRepository;
+  userRepository: Interfaces.IUserRepository;
 };
 
 export const buildInfrastructure = (): {
@@ -36,5 +37,6 @@ export const buildInfrastructure = (): {
       repositories.buildNewsletterSubscriptionRepository,
     ).singleton(),
     giftCardRepository: asFunction(repositories.buildGiftCardRepository).singleton(),
+    userRepository: asFunction(repositories.buildUserRepository).singleton(),
   };
 };

@@ -4,4 +4,5 @@ export interface ILogger {
   debug: LogMethod;
   error: LogMethod;
   info: LogMethod;
+  warn: LogMethod;
 }
