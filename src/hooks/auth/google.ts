@@ -2,7 +2,7 @@ import axios from 'axios';
 import useSWR from 'swr';
 
 // API base URL - uses environment variable or defaults to localhost
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_URL = process.env.SERVER_API_URL || 'http://localhost:4000';
 
 const fetcher = (url: string) =>
   axios.get(url, { withCredentials: true }).then((res) => res.data);
