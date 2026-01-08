@@ -3,3 +3,4 @@ export * from './newsletterSubscription';
 export * from './make';
 export * from './giftCard';
 export * from './auth';
+export * from './menu';

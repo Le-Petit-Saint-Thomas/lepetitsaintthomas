@@ -95,6 +95,7 @@ export function buildApp(dependencies: Dependencies) {
   );
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
   app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
+  app.use('/menu', router.Menu({ dependencies, router: express.Router() }));
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));

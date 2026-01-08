@@ -57,6 +57,24 @@ model User {
   @@index([googleId])
 }
 
+model Menu {
+  id        String   @id @default(uuid())
+  type      MenuType @unique
+  name      String   @db.VarChar(255)
+  isActive  Boolean  @default(false)
+  pdfUrl    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum MenuType {
+  takeaway
+  menu
+  valentine_day
+  christmas
+  new_year_eve
+}
+
 enum Category {
   RESTAURANT
   WINEBAR
