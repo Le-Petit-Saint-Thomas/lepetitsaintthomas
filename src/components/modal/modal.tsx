@@ -1,5 +1,5 @@
 import { FC, useState, useEffect } from 'react';
-import { Modal, ModalProps, Spin } from 'antd';
+import { Modal, ModalProps } from 'antd';
 import { usePublicAnnouncement } from '../../hooks/announcement';
 
 export const LPSTModal: FC<ModalProps> = (props) => {
