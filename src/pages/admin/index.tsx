@@ -83,19 +83,19 @@ export const Admin: NextPage = () => {
             >
               <Card
                 hoverable
-                onClick={() => router.push('/admin/bookings')}
-                style={{ textAlign: 'center' }}
-              >
-                <Title level={4}>Réservations</Title>
-                <Text>Gérer les réservations</Text>
-              </Card>
-              <Card
-                hoverable
                 onClick={() => router.push('/admin/menus')}
                 style={{ textAlign: 'center' }}
               >
                 <Title level={4}>Menus</Title>
                 <Text>Gérer les menus</Text>
+              </Card>
+              <Card
+                hoverable
+                onClick={() => router.push('/admin/announcement')}
+                style={{ textAlign: 'center' }}
+              >
+                <Title level={4}>Popup</Title>
+                <Text>Gérer la popup</Text>
               </Card>
             </div>
           </Space>
