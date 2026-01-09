@@ -34,6 +34,8 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64/v8
           tags: lepetitsaintthomas/web-restaurant
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
 
       - name: Copy Nginx and Docker Compose config to AWS EC2
         uses: appleboy/scp-action@v0.1.7
