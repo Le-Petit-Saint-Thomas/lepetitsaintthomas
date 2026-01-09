@@ -1,8 +1,6 @@
 import axios from 'axios';
+import getConfig from 'next/config';
 import useSWR from 'swr';
-
-// API base URL - uses environment variable or defaults to localhost
-const API_URL = process.env.SERVER_API_URL || 'http://localhost:4000';
 
 const fetcher = (url: string) =>
   axios.get(url, { withCredentials: true }).then((res) => res.data);
@@ -22,8 +20,10 @@ export interface AuthStatus {
 }
 
 export const useGoogleAuth = () => {
+  const { publicRuntimeConfig } = getConfig();
+
   const { data, error, isLoading, mutate } = useSWR<AuthStatus>(
-    `${API_URL}/auth/status`,
+    `${publicRuntimeConfig.SERVER_API_URL}/auth/status`,
     fetcher,
     {
       revalidateOnFocus: true,
@@ -33,12 +33,12 @@ export const useGoogleAuth = () => {
 
   const login = () => {
     // Redirect to Google OAuth endpoint
-    window.location.href = `${API_URL}/auth/google`;
+    window.location.href = `${publicRuntimeConfig.SERVER_API_URL}/auth/google`;
   };
 
   const logout = async () => {
     try {
-      await axios.post(`${API_URL}/auth/logout`, {}, { withCredentials: true });
+      await axios.post(`${publicRuntimeConfig.SERVER_API_URL}/auth/logout`, {}, { withCredentials: true });
       mutate({ authenticated: false });
     } catch (err) {
       console.error('Logout failed:', err);
@@ -55,7 +55,3 @@ export const useGoogleAuth = () => {
     mutate,
   };
 };
-
-// Higher-order component for protected pages
-export const getApiUrl = () => API_URL;
-
