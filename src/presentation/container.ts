@@ -7,7 +7,12 @@ import {
 
 export type Dependencies = Pick<
   InfrastructureDependencies,
-  'mail' | 'logger' | 'userRepository' | 'menuRepository' | 'storageService'
+  | 'mail'
+  | 'logger'
+  | 'userRepository'
+  | 'menuRepository'
+  | 'storageService'
+  | 'announcementRepository'
 > &
   ApplicationDependencies;
 

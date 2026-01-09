@@ -67,6 +67,15 @@ model Menu {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+model Announcement {
+  id        String   @id @default(uuid())
+  title     String   @db.VarChar(255)
+  content   String   @db.Text
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 enum MenuType {
   takeaway
   menu

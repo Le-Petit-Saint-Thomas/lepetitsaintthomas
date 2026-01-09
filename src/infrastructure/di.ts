@@ -2,7 +2,7 @@ import { asFunction, asValue, Resolver } from 'awilix';
 import { PrismaClient } from '@prisma/client';
 import * as Interfaces from '@application/interfaces';
 import * as repositories from './repositories';
-import * as storage from './storage';
+import { buildStorageService } from './storage';
 import { buildLogger } from './logger';
 import { buildMailSender } from './mail';
 
@@ -16,6 +16,7 @@ export type Dependencies = {
   userRepository: Interfaces.IUserRepository;
   menuRepository: Interfaces.IMenuRepository;
   storageService: Interfaces.IStorageService;
+  announcementRepository: Interfaces.IAnnouncementRepository;
 };
 
 export const buildInfrastructure = (): {
@@ -42,6 +43,7 @@ export const buildInfrastructure = (): {
     giftCardRepository: asFunction(repositories.buildGiftCardRepository).singleton(),
     userRepository: asFunction(repositories.buildUserRepository).singleton(),
     menuRepository: asFunction(repositories.buildMenuRepository).singleton(),
-    storageService: asFunction(storage.buildStorageService).singleton(),
+    storageService: asFunction(buildStorageService).singleton(),
+    announcementRepository: asFunction(repositories.buildAnnouncementRepository).singleton(),
   };
 };

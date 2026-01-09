@@ -4,3 +4,4 @@ export * from './make';
 export * from './giftCard';
 export * from './auth';
 export * from './menu';
+export * from './announcement';

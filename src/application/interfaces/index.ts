@@ -6,3 +6,4 @@ export * from './IGiftCardRepository';
 export * from './IUserRepository';
 export * from './IMenuRepository';
 export * from './IStorageService';
+export * from './IAnnouncementRepository';
