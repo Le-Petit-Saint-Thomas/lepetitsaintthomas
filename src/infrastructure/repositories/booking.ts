@@ -63,12 +63,22 @@ export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBooki
       const bookings = await db.booking.findMany({
         skip: (pageNumber - 1) * pageSize,
         take: pageSize,
+        orderBy: { createdAt: 'desc' },
       });
 
       return {
         count,
         bookings: bookings.map(toEntity),
       };
+    },
+    async listAllEmails() {
+      const bookings = await db.booking.findMany({
+        select: { email: true, firstName: true, lastName: true },
+        distinct: ['email'],
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return bookings;
     },
   };
 };

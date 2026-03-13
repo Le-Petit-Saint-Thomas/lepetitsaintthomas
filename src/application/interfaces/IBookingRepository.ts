@@ -7,4 +7,5 @@ export interface IBookingRepository {
     pageNumber: number;
     pageSize: number;
   }): Promise<{ count: number; bookings: Array<Booking> }>;
+  listAllEmails(): Promise<Array<{ email: string; firstName: string; lastName: string }>>;
 }
