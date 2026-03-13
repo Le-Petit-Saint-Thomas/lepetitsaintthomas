@@ -97,6 +97,14 @@ export const Admin: NextPage = () => {
                 <Title level={4}>Popup</Title>
                 <Text>Gérer la popup</Text>
               </Card>
+              <Card
+                hoverable
+                onClick={() => router.push('/admin/bookings')}
+                style={{ textAlign: 'center' }}
+              >
+                <Title level={4}>Réservations</Title>
+                <Text>Voir les réservations</Text>
+              </Card>
             </div>
           </Space>
         </Card>
