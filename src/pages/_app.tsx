@@ -7,14 +7,7 @@ import { ConfigProvider } from 'antd';
 import { Axeptio, GoogleAnalytics } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
-import dynamic from 'next/dynamic';
-import { LPSTLayoutProps } from '../components/layout/layout';
-
-// https://github.com/ant-design/ant-design/issues/35351
-const LPSTDynamicLayout = dynamic<LPSTLayoutProps>(
-  () => import('../components/layout').then((mod) => mod.LPSTLayout),
-  { ssr: false },
-);
+import { LPSTLayout } from '../components/layout';
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -26,9 +19,9 @@ export default function App({ Component, pageProps }: AppProps) {
         },
       }}
     >
-      <LPSTDynamicLayout>
+      <LPSTLayout>
         <Component {...pageProps} />
-      </LPSTDynamicLayout>
+      </LPSTLayout>
       <GoogleAnalytics />
       <Axeptio />
     </ConfigProvider>
