@@ -1,6 +1,10 @@
 import { Dependencies } from '@infrastructure/di';
 import { buildCreateBookingHandler } from './commandHandlers';
-import { buildGetBookingHandler, buildListBookingHandler } from './queryHandlers';
+import {
+  buildGetBookingHandler,
+  buildListBookingHandler,
+  buildExportBookingEmailsHandler,
+} from './queryHandlers';
 
 export const buildBooking = (dependencies: Dependencies) => {
   return {
@@ -10,6 +14,7 @@ export const buildBooking = (dependencies: Dependencies) => {
     queries: {
       getBooking: buildGetBookingHandler(dependencies),
       listBooking: buildListBookingHandler(dependencies),
+      exportBookingEmails: buildExportBookingEmailsHandler(dependencies),
     },
   };
 };

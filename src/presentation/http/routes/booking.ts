@@ -1,5 +1,6 @@
 import { IRouter } from 'express';
 import { Dependencies } from '@presentation/container';
+import { isAuthenticated } from './auth';
 
 export const Booking = ({
   dependencies,
@@ -20,34 +21,39 @@ export const Booking = ({
     }
   });
 
-  // router.get('/:id', async function getBooking({ params }, response, next) {
-  //   const { id } = params;
+  // Admin: list bookings with pagination
+  router.get('/', isAuthenticated, async function listBooking({ query }, response, next) {
+    const { pageNumber, pageSize } = query;
 
-  //   try {
-  //     const result = await dependencies.booking.queries.getBooking({
-  //       id,
-  //     });
+    try {
+      const result = await dependencies.booking.queries.listBooking({
+        pageNumber: Number(pageNumber ?? 1),
+        pageSize: Number(pageSize ?? 10),
+      });
 
-  //     return response.status(200).json(result);
-  //   } catch (error) {
-  //     return next(error);
-  //   }
-  // });
+      return response.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
-  // router.get('/', async function listBooking({ query }, response, next) {
-  //   const { pageNumber, pageSize } = query;
+  // Admin: export booking emails as CSV (for Brevo import)
+  router.get(
+    '/export/emails',
+    isAuthenticated,
+    async function exportBookingEmails(_request, response, next) {
+      try {
+        const csv = await dependencies.booking.queries.exportBookingEmails();
 
-  //   try {
-  //     const result = await dependencies.booking.queries.listBooking({
-  //       pageNumber: Number(pageNumber ?? 1),
-  //       pageSize: Number(pageSize ?? 10),
-  //     });
+        response.setHeader('Content-Type', 'text/csv');
+        response.setHeader('Content-Disposition', 'attachment; filename="booking-emails.csv"');
 
-  //     return response.status(200).json(result);
-  //   } catch (error) {
-  //     return next(error);
-  //   }
-  // });
+        return response.status(200).send(csv);
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
 
   return router;
 };
