@@ -15,6 +15,9 @@
 /public/photos/gallery/optimized/
 /public/photos/gallery/thumbs/
 
+# pdf.js worker (copied at build time)
+/public/pdf.worker.min.mjs
+
 # next.js
 /.next/
 /out/

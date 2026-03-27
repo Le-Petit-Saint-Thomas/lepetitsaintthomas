@@ -6,7 +6,7 @@ import 'react-pdf/dist/Page/TextLayer.css';
 import { Spin } from 'antd';
 import useResizeObserver from 'use-resize-observer';
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 const options = {
   cMapUrl: '/cmaps/',
@@ -37,7 +37,7 @@ export const LCSTPDFViewer: FC<LCSTPDfViewerProps> = (props) => {
           <Document
             className="flex flex-col items-center"
             file={pdf}
-            loading={<Spin tip="Loading" />}
+            loading={<Spin description="Loading" />}
             onLoadSuccess={onDocumentLoadSuccess}
             options={options}
           >

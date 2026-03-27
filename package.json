@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "optimize-images": "node scripts/optimize-gallery.mjs",
-    "build": "node scripts/optimize-gallery.mjs && next build",
+    "prebuild": "node scripts/optimize-gallery.mjs && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/pdf.worker.min.mjs",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint src/",
     "format": "prettier --write ."
