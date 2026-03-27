@@ -79,13 +79,13 @@ export const Service: NextPage = () => {
           <Col className="pt-12" span={6}>
             <Divider
               className="!border-black h-[100%] ms-[55%] top-0"
-              type="vertical"
+              vertical
             />
           </Col>
           <Col span={24}>
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
               {serviceIncludedImages.map((image, index) => (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img
                   key={index}
                   className="w-full h-full object-cover"
@@ -186,7 +186,7 @@ export const Service: NextPage = () => {
           >
             <Divider
               className="!border-black h-[100%] ms-[45%] top-0"
-              type="vertical"
+              vertical
             />
           </Col>
           <Col
@@ -199,7 +199,7 @@ export const Service: NextPage = () => {
              */}
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
               {serviceOptionalImages.map((image, index) => (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img
                   key={index}
                   className="w-full h-full object-cover"
@@ -237,7 +237,7 @@ export const Service: NextPage = () => {
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 gap-6 md:px-16 md:py-6">
             {goodAddressImages.map((image, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img
                 key={index}
                 // Hide third image on small devices

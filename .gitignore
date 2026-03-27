@@ -11,6 +11,10 @@
 # testing
 /coverage
 
+# optimized gallery images (generated at build time)
+/public/photos/gallery/optimized/
+/public/photos/gallery/thumbs/
+
 # next.js
 /.next/
 /out/

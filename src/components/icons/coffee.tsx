@@ -55,5 +55,5 @@ const CoffeeSvg = () => (
 );
 
 export const CoffeeIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={CoffeeSvg} {...props} />
+  <Icon component={CoffeeSvg} {...props} />
 );

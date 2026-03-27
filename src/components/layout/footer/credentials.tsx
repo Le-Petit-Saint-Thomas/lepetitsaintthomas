@@ -1,8 +1,9 @@
 import { Row } from 'antd';
-import router from 'next/router';
+import { useRouter } from 'next/router';
 import { FC } from 'react';
 
 export const LCSTFooterCredentials: FC = () => {
+  const router = useRouter();
   return (
     <section className="bg-[#D2C6BC] px-12 py-2 lg:px-0">
       <Row className="gap-2 align-middle justify-evenly">

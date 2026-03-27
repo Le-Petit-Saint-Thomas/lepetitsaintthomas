@@ -1,11 +1,12 @@
 import { Col, Row } from 'antd';
 import { FC } from 'react';
 import { LCSTImage } from '../../image';
-import router from 'next/router';
+import { useRouter } from 'next/router';
 import { LCSTButton } from '../../button';
 import { FacebookIcon, InstagramIcon } from '../../icons';
 
 export const LCSTFooterTransit: FC = () => {
+  const router = useRouter();
   return (
     <section className="bg-primary px-12 py-12">
       <Row

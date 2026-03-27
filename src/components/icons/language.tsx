@@ -19,5 +19,5 @@ const LanguageSvg = () => (
 );
 
 export const LanguageIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={LanguageSvg} {...props} />
+  <Icon component={LanguageSvg} {...props} />
 );

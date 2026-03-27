@@ -58,5 +58,5 @@ const DeliverySvg = () => (
 );
 
 export const DeliveryIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={DeliverySvg} {...props} />
+  <Icon component={DeliverySvg} {...props} />
 );

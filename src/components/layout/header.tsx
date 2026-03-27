@@ -1,7 +1,8 @@
 import { FC } from 'react';
 import { useRouter } from 'next/router';
-import { Col, Layout, Menu, Row } from 'antd';
-import type { ItemType } from 'antd/lib/menu/hooks/useItems';
+import { Col, Layout, Menu, MenuProps, Row } from 'antd';
+
+type MenuItem = Required<MenuProps>['items'][number];
 import { LCSTImage } from '../image';
 import { MenuOutlined } from '@ant-design/icons';
 
@@ -10,7 +11,7 @@ const { Header } = Layout;
 export const LCSTHeader: FC = () => {
   const router = useRouter();
 
-  const items: ItemType[] = [
+  const items: MenuItem[] = [
     {
       key: 'housing',
       label: 'Hébergements',
@@ -54,7 +55,7 @@ export const LCSTHeader: FC = () => {
             className="flex-1 min-w-0 items-center align-middle justify-between uppercase bg-primary"
             mode="horizontal"
             overflowedIndicator={
-              <MenuOutlined className="text-white" rev={undefined} />
+              <MenuOutlined className="text-white" />
             }
             items={items}
           />

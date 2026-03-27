@@ -58,5 +58,5 @@ const StarSvg = () => (
 );
 
 export const StarIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={StarSvg} {...props} />
+  <Icon component={StarSvg} {...props} />
 );
