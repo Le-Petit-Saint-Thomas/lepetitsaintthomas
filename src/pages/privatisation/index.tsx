@@ -27,23 +27,29 @@ export const Privatisation: NextPage = () => {
       <Row gutter={[0, 48]}>
         <Col xs={{ span: 24 }} md={{ span: 12 }}>
           <h3 className="text-2xl uppercase pb-4">Privatisation</h3>
-          <p className="text-justify">
-            <span className="text-base">
-              Besoin d’un lieu chaleureux et atypique pour vous réunir ?
-            </span>
+          <div className="text-justify">
+            <p>
+              <span className="text-base">
+                Besoin d’un lieu chaleureux et atypique pour vous réunir ?
+              </span>
+            </p>
             <br />
+            <p>
+              Shooting photo, tournage, séminaire d’entreprise, enterrement de vie
+              de jeune fille ou de garçon, week-end en famille ou entre amis,
+              mariage en petit comité, anniversaire... nous vous accueillons avec
+              plaisir pour vos célébrations privées et professionnelles.
+            </p>
             <br />
-            Shooting photo, tournage, séminaire d’entreprise, enterrement de vie
-            de jeune fille ou de garçon, week-end en famille ou entre amis,
-            mariage en petit comité, anniversaire... nous vous accueillons avec
-            plaisir pour vos célébrations privées et professionnelles.
+            <p>
+              Les espaces se louent à la demi-journée, à la journée ou pour une ou
+              plusieurs nuitées.
+            </p>
             <br />
-            <br />
-            Les espaces se louent à la demi-journée, à la journée ou pour une ou
-            plusieurs nuitées. <br />
-            <br />
-            N’hésitez pas à faire appel à nos prestations de service en
-            supplément pour compléter votre expérience :<br />
+            <p>
+              N&apos;hésitez pas à faire appel à nos prestations de service en
+              supplément pour compléter votre expérience :
+            </p>
             <br />
             <ul>
               <li>service traiteur</li>
@@ -54,7 +60,7 @@ export const Privatisation: NextPage = () => {
               <li>cours de sport</li>
               <li>massage... </li>
             </ul>
-          </p>
+          </div>
         </Col>
         <Col span={12} className="hidden md:block">
           <div className="pl-12">
@@ -81,7 +87,7 @@ export const Privatisation: NextPage = () => {
         <Col span={24}>
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-6">
             {serviceIncludedImages.map((image, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img
                 key={index}
                 className="w-full h-full object-cover"

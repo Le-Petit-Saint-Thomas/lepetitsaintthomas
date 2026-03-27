@@ -56,5 +56,5 @@ const CleaningSvg = () => (
 );
 
 export const CleaningIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={CleaningSvg} {...props} />
+  <Icon component={CleaningSvg} {...props} />
 );

@@ -12,5 +12,5 @@ const BritishSvg = () => (
 );
 
 export const BritishFlagIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={BritishSvg} {...props} />
+  <Icon component={BritishSvg} {...props} />
 );

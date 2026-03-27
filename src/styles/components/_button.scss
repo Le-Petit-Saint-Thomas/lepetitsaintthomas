@@ -1,61 +1,68 @@
-.ant-btn {
-  @apply rounded-none;
+.ant-btn.ant-btn {
+  border-radius: 0;
 
   span {
     @apply uppercase font-semibold font-barlow;
   }
+}
 
-  &-primary {
-    @apply bg-transparent border border-primary;
+.ant-btn.ant-btn-primary {
+  background-color: transparent;
+  border: 1px solid #D0C4B8;
 
-    &:hover {
-      @apply bg-primary border-primary #{!important};
-
-      span {
-        @apply text-white;
-      }
-    }
+  &:hover {
+    background-color: #D0C4B8 !important;
+    border-color: #D0C4B8 !important;
 
     span {
-      @apply text-primary;
+      color: white;
     }
   }
 
-  &-dashed {
-    @apply bg-primary border border-primary;
+  span {
+    color: #D0C4B8;
+  }
+}
 
-    &:hover {
-      @apply bg-white border-white #{!important};
+.ant-btn.ant-btn-dashed {
+  background-color: #D0C4B8;
+  border: 1px solid #D0C4B8;
 
-      span {
-        @apply text-primary;
-      }
-    }
+  &:hover {
+    background-color: white !important;
+    border-color: white !important;
 
     span {
-      @apply text-white;
+      color: #D0C4B8;
     }
   }
 
-  &-link {
-    &:hover {
-      @apply text-primary opacity-80 #{!important};
+  span {
+    color: white;
+  }
+}
 
-      span {
-        @apply text-primary;
-      }
-    }
+.ant-btn.ant-btn-link {
+  &:hover {
+    color: #D0C4B8 !important;
+    opacity: 0.8 !important;
 
     span {
-      @apply lowercase text-primary font-semibold;
-    }
-
-    span::first-letter {
-      @apply uppercase;
+      color: #D0C4B8;
     }
   }
 
-  &.ant-btn-circle {
-    @apply bg-primary;
+  span {
+    text-transform: lowercase;
+    color: #D0C4B8;
+    @apply font-semibold;
   }
+
+  span::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.ant-btn.ant-btn-circle {
+  background-color: #D0C4B8;
 }

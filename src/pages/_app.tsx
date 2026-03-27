@@ -6,15 +6,9 @@ import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
 //import { GoogleAnalytics } from '../components';
 import frFR from 'antd/locale/fr_FR';
+import '../styles/tailwind.css';
 import '../styles/style.scss';
-import dynamic from 'next/dynamic';
-import { LCSTLayoutProps } from '../components/layout/layout';
-
-// https://github.com/ant-design/ant-design/issues/35351
-const LCSTDynamicLayout = dynamic<LCSTLayoutProps>(
-  () => import('../components/layout').then((mod) => mod.LCSTLayout),
-  { ssr: false },
-);
+import { LCSTLayout } from '../components/layout';
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -24,11 +18,31 @@ export default function App({ Component, pageProps }: AppProps) {
         token: {
           colorPrimary: '#D0C4B8',
         },
+        components: {
+          Layout: {
+            headerBg: '#D0C4B8',
+            headerPadding: 0,
+            footerBg: 'transparent',
+            footerPadding: 0,
+          },
+          Menu: {
+            horizontalItemSelectedColor: '#fff',
+            horizontalItemHoverColor: '#fff',
+            itemColor: '#fff',
+            itemBg: '#D0C4B8',
+            horizontalItemSelectedBg: 'transparent',
+            horizontalItemHoverBg: 'transparent',
+            subMenuItemBg: '#D0C4B8',
+            popupBg: '#D0C4B8',
+            itemSelectedColor: '#fff',
+            itemHoverColor: '#fff',
+          },
+        },
       }}
     >
-      <LCSTDynamicLayout>
+      <LCSTLayout>
         <Component {...pageProps} />
-      </LCSTDynamicLayout>
+      </LCSTLayout>
       {/* <GoogleAnalytics /> */}
       {/* <Axeptio /> */}
     </ConfigProvider>

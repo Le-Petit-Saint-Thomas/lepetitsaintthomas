@@ -35,5 +35,5 @@ const EucalyptusSvg = () => (
 );
 
 export const EucalyptusIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={EucalyptusSvg} {...props} />
+  <Icon component={EucalyptusSvg} {...props} />
 );

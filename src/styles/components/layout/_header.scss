@@ -1,27 +1,28 @@
-.ant-layout-header {
-  @apply bg-primary sticky text-white p-0;
+.ant-layout-header.ant-layout-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  color: white;
 }
 
-.ant-menu {
+.ant-menu.ant-menu-horizontal {
   li > span {
-    @apply font-tanMeringue text-white;
-  }
-
-  .ant-menu-item-selected {
-    @apply bg-black;
+    font-family: 'Tan Meringue', serif;
+    color: white;
   }
 
   .ant-menu-submenu-title {
-    @apply text-white;
+    color: white;
   }
 }
 
 .ant-menu-submenu {
   li > span {
-    @apply font-tanMeringue;
+    font-family: 'Tan Meringue', serif;
   }
 }
 
 .ant-menu.ant-menu-sub.ant-menu-vertical {
-  @apply bg-primary uppercase;
+  background-color: #D0C4B8;
+  text-transform: uppercase;
 }

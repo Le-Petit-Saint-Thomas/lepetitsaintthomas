@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y/alt-text */
+ 
 import { NextPage } from 'next';
 import {
   LCSTOpenProArty,
@@ -12,7 +12,7 @@ import Link from 'next/link';
 
 declare global {
   interface Window {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     AllianceReseaux: any;
   }
 }

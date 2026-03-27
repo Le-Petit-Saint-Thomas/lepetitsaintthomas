@@ -10,5 +10,5 @@ const FrenchSvg = () => (
 );
 
 export const FrenchFlagIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={FrenchSvg} {...props} />
+  <Icon component={FrenchSvg} {...props} />
 );

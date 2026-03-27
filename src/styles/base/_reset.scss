@@ -14,7 +14,12 @@ p {
   @apply font-goudy font-normal;
 }
 
-@screen xl {
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+@media (min-width: 1280px) {
   body {
     @apply px-24;
   }

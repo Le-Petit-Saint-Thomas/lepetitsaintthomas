@@ -58,5 +58,5 @@ const WineSvg = () => (
 );
 
 export const WineIcon = (props: Partial<CustomIconComponentProps>) => (
-  <Icon rev={undefined} component={WineSvg} {...props} />
+  <Icon component={WineSvg} {...props} />
 );
