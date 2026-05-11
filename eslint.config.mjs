@@ -1,12 +1,20 @@
-import nextConfig from 'eslint-config-next';
-import prettierConfig from 'eslint-config-prettier';
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-export default [
-  ...nextConfig,
-  prettierConfig,
-  {
-    rules: {
-      '@next/next/no-img-element': 'off',
-    },
-  },
-];
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // Override default ignores of eslint-config-next.
+  globalIgnores([
+    // Default ignores of eslint-config-next:
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    // Worktree dirs left over from parallel-agent runs (gitignored)
+    ".claude/worktrees/**",
+  ]),
+]);
+
+export default eslintConfig;

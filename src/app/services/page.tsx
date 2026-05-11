@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
+import { InnerPageHero } from "@/components/InnerPageHero";
+import { ReserveCTA } from "@/components/ReserveCTA";
+import { ServicesHorizontalScroller } from "@/components/ServicesHorizontalScroller";
+import { FAQSection } from "@/components/FAQSection";
+import { MotionH2 } from "@/components/motion/MotionH2";
+import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
+import { AnimatedImageReveal } from "@/components/motion/AnimatedImageReveal";
+import { allServices } from "@/lib/content";
+import type { Service } from "@/types/content";
+
+export const metadata: Metadata = {
+  title: "Services — Bellevoire",
+  description:
+    "More than a stay — a collection of services designed around you.",
+};
+
+// Override images for the services that don't yet have proper bundle assets
+// referenced in lib/content. These map titles → bundle-synced asset paths.
+const serviceImageOverrides: Record<string, string> = {
+  Concierge: "/images/services/concierge.jpeg",
+  "Spa & Wellness": "/images/services/spa-wellness.jpeg",
+  "Petite Café": "/images/services/petite-cafe.jpeg",
+  "Photography Styling": "/images/services/photography-styling.jpeg",
+  "Event Hosting": "/images/services/event-hosting.jpeg",
+};
+
+const imgFor = (s: Service): string => serviceImageOverrides[s.title] ?? s.image;
+
+export default function ServicesPage() {
+  return (
+    <>
+      <Nav />
+      <main className="relative w-full">
+        <InnerPageHero
+          titleLine1="Bellevoire"
+          titleLine2="Experience"
+          italicLine={2}
+          tagline="More than a stay — a collection of services designed around you."
+          imageSrc="/images/services-page/hero.png"
+          imageAlt="Bellevoire experience"
+        />
+
+        <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]">
+          {/* Where Elegance Meets Ease — heading + asymmetric 2-col image grid */}
+          <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] lg:gap-[100px] md:px-[50px]">
+            <div className="flex w-full flex-col items-center gap-[14px] text-center md:gap-[20px]">
+              <div className="flex flex-col items-center">
+                <MotionH2 align="center">Where Elegance</MotionH2>
+                <MotionH2 align="center" italic delay={0.12}>Meets Ease</MotionH2>
+              </div>
+              <AnimatedFadeUp as="p" delay={0.24} className="w-[300px] max-w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] lg:text-[16px] lg:leading-[22.4px]">
+                Exceptional services tailored to your lifestyle, every step of the way.
+              </AnimatedFadeUp>
+            </div>
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[10px] md:flex-row">
+              <AnimatedImageReveal className="relative h-[266px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/488] lg:aspect-auto lg:h-[488px] lg:w-[665px] lg:flex-none">
+                <Image src="/images/services-page/gallery-1.jpeg" alt="Bellevoire group in the garden" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+              </AnimatedImageReveal>
+              <AnimatedImageReveal className="relative h-[399px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/732] lg:aspect-auto lg:h-[732px] lg:w-[665px] lg:flex-none" delay={0.15}>
+                <Image src="/images/services-page/gallery-2.png" alt="Bellevoire aesthetic — woman in sunlight" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+              </AnimatedImageReveal>
+            </div>
+          </section>
+
+          {/* Every Detail, Personally Curated — bundle's horizontal sticky scroller */}
+          <ServicesHorizontalScroller
+            services={allServices.map((s) => ({ ...s, resolvedImage: imgFor(s) }))}
+          />
+        </div>
+
+        <ReserveCTA />
+
+        {/* Need-to-Know Elegance — FAQ accordion, comes after Reserve in bundle */}
+        <div className="bg-cream pt-[70px] pb-[70px] md:pt-[120px] md:pb-[120px] lg:pt-[200px] lg:pb-[200px]">
+          <FAQSection />
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

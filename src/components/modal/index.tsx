@@ -1,1 +1,0 @@
-export { LCSTModal } from './modal';

@@ -1,0 +1,208 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { StarMarkIcon } from "@/components/icons";
+import { SlideUnderline } from "@/components/SlideUnderline";
+import { contact, hotels, sitemapLinks } from "@/lib/content";
+
+const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const };
+
+export function Nav() {
+  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  return (
+    <>
+      <nav
+        aria-label="Primary"
+        className={`fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] text-cream md:h-[100px] md:px-[50px] md:py-[30px] ${
+          open ? "" : "mix-blend-difference"
+        }`}
+      >
+        <Link
+          href="/"
+          aria-label="Bellevoire home"
+          className="flex h-[26px] items-center gap-[5px] md:h-[40px] md:gap-[10px]"
+          onClick={() => setOpen(false)}
+        >
+          <StarMarkIcon className="h-[26px] w-[33px] shrink-0 md:h-[40px] md:w-[50px]" />
+          <span className="font-serif text-[24px] leading-[24px] md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+            Bellovoire
+          </span>
+        </Link>
+
+        <button
+          type="button"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          aria-controls="primary-menu"
+          onClick={() => setOpen((v) => !v)}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          className={`relative h-[30px] w-[40px] cursor-pointer ${
+            open ? "text-ink" : ""
+          }`}
+        >
+          {/*
+            Both lines are anchored at the OPEN-state position (centered, 22w) and
+            transformed via translate + scaleX + rotate to reach the closed state.
+            Animating only `transform` properties keeps everything on the compositor —
+            no layout reflows means a perfectly smooth morph at 60fps.
+          */}
+          {/* Top line — closed: 40w at (0, 9) → open: 22w centered + rotate(45°) */}
+          <motion.span
+            aria-hidden
+            className="absolute block h-px origin-center bg-current"
+            style={{ left: 9, top: 14.5, width: 22 }}
+            initial={false}
+            animate={{
+              x: 0,
+              y: open ? 0 : -5.5,
+              scaleX: open ? 1 : 40 / 22,
+              rotate: open ? 45 : 0,
+            }}
+            transition={HAMBURGER_TRANSITION}
+          />
+          {/* Bottom line — closed: 30w at (10, 20) [hover: 15w right-aligned] → open: 22w centered + rotate(-45°) */}
+          <motion.span
+            aria-hidden
+            className="absolute block h-px origin-center bg-current"
+            style={{ left: 9, top: 14.5, width: 22 }}
+            initial={false}
+            animate={{
+              x: open ? 0 : hover ? 12.5 : 5,
+              y: open ? 0 : 5.5,
+              scaleX: open ? 1 : hover ? 15 / 22 : 30 / 22,
+              rotate: open ? -45 : 0,
+            }}
+            transition={HAMBURGER_TRANSITION}
+          />
+        </button>
+      </nav>
+
+      <div
+        aria-hidden={!open}
+        onClick={() => setOpen(false)}
+        className={`fixed inset-0 z-20 transition-opacity duration-500 ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      />
+
+      {/*
+        Bundle's open menu is a right-anchored panel that becomes full-screen on
+        narrow mobile viewports (<600). Layout reflows by breakpoint:
+        - mobile (<810): single column, Menu first then Hotels, padding 100/30/50,
+          panel = full-screen at <600 and 600px right-anchored at 600-810.
+        - tablet (810-1199): 600w right panel, padding 50, two columns Hotels|Menu,
+          Instrument Serif menu items at 32px.
+        - desktop (>=1200): same as tablet but Instrument Serif menu items at 40px,
+          section labels 14px, hotel/email/book links 16px.
+      */}
+      <aside
+        id="primary-menu"
+        aria-label="Site navigation"
+        aria-hidden={!open}
+        className={`fixed inset-y-0 right-0 z-20 flex w-full max-w-[600px] flex-col items-center justify-center bg-cream px-[30px] pb-[50px] pt-[100px] text-ink transition-transform duration-500 md:px-[50px] md:py-[50px] ${
+          open ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
+        <div className="flex h-full w-full max-w-[500px] flex-col items-center justify-between gap-[10px] md:gap-[10px]">
+          {/*
+            Wrapper that vertically centers the Hotels|Menu block on tablet/desktop.
+            On mobile this just stacks naturally so space-between handles top/bottom anchoring.
+            On tablet+, flex-1 expands to fill available height and centers the inner row.
+          */}
+          <div className="flex w-full flex-col items-start gap-0 md:flex-1 md:flex-row md:items-center md:justify-center">
+            <div className="flex w-full flex-col-reverse gap-[30px] md:flex-row md:items-start md:gap-0">
+              <section className="flex w-full flex-col items-start gap-[20px] md:w-1/2">
+                <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]">
+                  Hotels
+                </p>
+                <ul className="flex flex-col items-start gap-[15px]">
+                  {hotels.map((h) => (
+                    <li key={h.slug}>
+                      <Link
+                        href={h.href}
+                        onClick={() => setOpen(false)}
+                        className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+                      >
+                        <SlideUnderline>{h.name.replace("Bellevoire ", "")}</SlideUnderline>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="flex w-full flex-col items-start gap-[20px] md:w-1/2">
+                <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]">
+                  Menu
+                </p>
+                <ul className="flex flex-col items-start gap-[10px] md:gap-[14px]">
+                  {sitemapLinks.map((l) => (
+                    <li key={l.href}>
+                      <Link
+                        href={l.href}
+                        onClick={() => setOpen(false)}
+                        className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+                      >
+                        <SlideUnderline>{l.label}</SlideUnderline>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </div>
+
+          {/*
+            Bottom block.
+            Bundle structure: column with gap 20:
+              [Stay Connected label]
+              [row: email | BOOK NOW each in a 250w cell]
+            Mobile: vertical stack. Tablet+: label on own row, email/book in horizontal row.
+          */}
+          <div className="flex w-full flex-col items-start gap-[14px] md:gap-[20px]">
+            <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px]">
+              Stay Connected
+            </p>
+            <div className="flex w-full flex-col items-start gap-[14px] md:flex-row md:items-center md:gap-0">
+              <div className="flex w-full md:w-1/2 md:justify-start">
+                <a
+                  href={contact.emailHref}
+                  onClick={() => setOpen(false)}
+                  className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+                >
+                  <SlideUnderline>{contact.email}</SlideUnderline>
+                </a>
+              </div>
+              <div className="flex w-full md:w-1/2 md:justify-start">
+                <Link
+                  href="/book"
+                  onClick={() => setOpen(false)}
+                  className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+                >
+                  <SlideUnderline>BOOK NOW</SlideUnderline>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}

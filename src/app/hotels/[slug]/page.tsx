@@ -1,0 +1,332 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
+import { MotionH2 } from "@/components/motion/MotionH2";
+import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
+import { AnimatedImageReveal } from "@/components/motion/AnimatedImageReveal";
+import { AnimatedChars } from "@/components/motion/AnimatedChars";
+import { BlurWordReveal } from "@/components/InnerPageHero";
+import { MxpSlideUnderline } from "@/components/SlideUnderline";
+import { hotelDetails } from "@/lib/content";
+
+type Params = { slug: string };
+
+const heroImageOverrides: Record<string, string> = {
+  "bellevoire-montmartre": "/images/hotels/montmartre/hero.png",
+  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/hero.png",
+  "bellevoire-saint-germain": "/images/hotels/saint-germain/hero.png",
+};
+
+const staggeredGalleryOverrides: Record<string, { src: string; alt: string }[]> = {
+  "bellevoire-montmartre": [
+    { src: "/images/hotels/montmartre/about-1.jpeg", alt: "Bellevoire Montmartre" },
+    { src: "/images/hotels/montmartre/about-2.jpeg", alt: "Bellevoire Montmartre" },
+    { src: "/images/hotels/montmartre/about-3.jpeg", alt: "Bellevoire Montmartre" },
+  ],
+  "bellevoire-champs-elysees": [
+    { src: "/images/hotels/champs-elysees/img1.jpeg", alt: "Bellevoire Champs-Élysées" },
+    { src: "/images/hotels/champs-elysees/img2.png", alt: "Bellevoire Champs-Élysées" },
+    { src: "/images/hotels/champs-elysees/img3.png", alt: "Bellevoire Champs-Élysées" },
+  ],
+  "bellevoire-saint-germain": [
+    { src: "/images/hotels/saint-germain/img1.png", alt: "Bellevoire Saint-Germain" },
+    { src: "/images/hotels/saint-germain/img2.png", alt: "Bellevoire Saint-Germain" },
+    { src: "/images/hotels/saint-germain/img3.png", alt: "Bellevoire Saint-Germain" },
+  ],
+};
+
+const roomsImageOverrides: Record<string, string> = {
+  "bellevoire-montmartre": "/images/hotels/montmartre/rooms.jpeg",
+  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/rooms.png",
+  "bellevoire-saint-germain": "/images/hotels/saint-germain/rooms.png",
+};
+
+const designToneOverrides: Record<string, string> = {
+  "bellevoire-montmartre": "/images/hotels/montmartre/design-tone.png",
+  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/design-tone.png",
+  "bellevoire-saint-germain": "/images/hotels/saint-germain/design-tone.png",
+};
+
+export function generateStaticParams(): Params[] {
+  return Object.keys(hotelDetails).map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const { slug } = await params;
+  const hotel = hotelDetails[slug];
+  if (!hotel) return { title: "Hotel not found — Bellevoire" };
+  return { title: `${hotel.name} — Bellevoire`, description: hotel.description };
+}
+
+export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
+  const { slug } = await params;
+  const hotel = hotelDetails[slug];
+  if (!hotel) notFound();
+
+  const heroImage = heroImageOverrides[slug] ?? hotel.mainImage;
+  const staggeredGallery =
+    staggeredGalleryOverrides[slug] ?? hotel.galleryImages.slice(0, 3);
+  const roomsImage =
+    roomsImageOverrides[slug] ?? hotel.galleryImages[0]?.src ?? hotel.mainImage;
+  const designToneImage = designToneOverrides[slug];
+
+  return (
+    <>
+      <Nav />
+      <main className="relative w-full">
+        {/* HERO — full-viewport, dark photo, text BOTTOM-LEFT, BOOK NOW bottom-left below title */}
+        <header className="relative z-[1] flex h-[100vh] w-full flex-col items-start overflow-hidden bg-ink">
+          <div className="absolute inset-0">
+            <Image
+              src={heroImage}
+              alt={hotel.name}
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="relative z-[1] flex h-full w-full flex-col items-start justify-end px-[14px] pb-[40px] md:px-[50px] md:pb-[50px]">
+            <div className="flex w-full flex-col items-start md:flex-row md:items-end md:justify-between">
+              <div className="flex flex-col items-start">
+                <p className="block font-sans text-[16px] font-normal leading-[19.2px] tracking-[-0.48px] text-cream md:text-[22px] md:leading-[26.4px] md:tracking-[-0.66px]">
+                  <AnimatedChars text="Welcome to" staggerDelay={0.012} initialDelay={0.4} duration={0.6} opacityOnly />
+                </p>
+                <h1 className="mt-[20px] font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">
+                  <BlurWordReveal text={hotel.name} delay={0.1} />
+                </h1>
+              </div>
+              <Link
+                href="/book"
+                className="mt-[20px] inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream md:mt-0 md:text-[16px] md:leading-[16px]"
+              >
+                <MxpSlideUnderline>BOOK NOW</MxpSlideUnderline>
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] md:gap-[120px] md:pt-[120px] md:pb-0 lg:gap-[200px] lg:pt-[200px] lg:pb-0">
+          {/* SECTION - ABOUT — centered tagline + intro, then 3 top-aligned images of varying heights */}
+          <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]">
+            <div className="mx-auto flex w-full max-w-[400px] flex-col items-center gap-[14px] text-center md:max-w-[400px] md:gap-[20px] lg:max-w-[640px]">
+              <MotionH2 align="center">{hotel.tagline}</MotionH2>
+              <AnimatedFadeUp
+                as="p"
+                delay={0.2}
+                className="max-w-[420px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]"
+              >
+                {hotel.description}
+              </AnimatedFadeUp>
+            </div>
+
+            {/* Three images, all top-aligned, gap 10px on desktop, varying heights */}
+            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[10px] md:grid-cols-3">
+              <AnimatedImageReveal className="relative aspect-[440/424] w-full overflow-hidden">
+                <Image
+                  src={staggeredGallery[0]?.src ?? hotel.mainImage}
+                  alt={staggeredGallery[0]?.alt ?? hotel.name}
+                  fill
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  className="object-cover"
+                />
+              </AnimatedImageReveal>
+              <AnimatedImageReveal
+                className="relative aspect-[440/550] w-full overflow-hidden"
+                delay={0.1}
+              >
+                <Image
+                  src={staggeredGallery[1]?.src ?? hotel.mainImage}
+                  alt={staggeredGallery[1]?.alt ?? hotel.name}
+                  fill
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  className="object-cover"
+                />
+              </AnimatedImageReveal>
+              <AnimatedImageReveal
+                className="relative aspect-[440/306] w-full overflow-hidden"
+                delay={0.2}
+              >
+                <Image
+                  src={staggeredGallery[2]?.src ?? hotel.mainImage}
+                  alt={staggeredGallery[2]?.alt ?? hotel.name}
+                  fill
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  className="object-cover"
+                />
+              </AnimatedImageReveal>
+            </div>
+          </section>
+
+          {/* SECTION - ROOMS — heading + intro at top; 2-col layout: image left, room types right; below image stacked details */}
+          <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[14px] text-left md:gap-[20px]">
+              <MotionH2 align="left">Rooms &amp; Suites</MotionH2>
+              <AnimatedFadeUp
+                as="p"
+                delay={0.2}
+                className="max-w-[480px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]"
+              >
+                {hotel.intro}
+              </AnimatedFadeUp>
+            </div>
+
+            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-x-[30px] gap-y-[30px] md:grid-cols-2 lg:gap-x-[50px]">
+              {/* Left column: image (top-aligned) */}
+              <AnimatedImageReveal className="relative aspect-[7/8] w-full overflow-hidden md:col-span-1 md:aspect-[645/737]">
+                <Image
+                  src={roomsImage}
+                  alt={`${hotel.name} — rooms overview`}
+                  fill
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              </AnimatedImageReveal>
+
+              {/* Right column: 4 room blocks. Bundle wraps the whole group in an
+                   X-axis slide-in (`translateX(-20px) → 0` with opacity fade). */}
+              <AnimatedFadeUp className="flex flex-col gap-[20px] md:gap-[30px]" xFrom={-20}>
+                {hotel.rooms.map((room) => (
+                  <div
+                    key={room.name}
+                    className="flex flex-col gap-[10px] pb-[20px] text-left md:pb-[30px]"
+                  >
+                    <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                      {room.count}&nbsp;{room.name}
+                    </h4>
+                    <p className="max-w-[520px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                      {room.description}
+                    </p>
+                  </div>
+                ))}
+              </AnimatedFadeUp>
+            </div>
+
+            {/* Below image: stacked details on the LEFT half (matches bundle's Rooms - Details container) */}
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-[40px]">
+              <AnimatedFadeUp className="flex max-w-[700px] flex-col gap-4 text-left">
+                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                  {hotel.roomFeaturesTitle}
+                </h4>
+                <ul className="flex flex-col gap-1 font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                  {hotel.roomFeatures.map((feat) => (
+                    <li key={feat} className="pl-[30px]">
+                      {feat}
+                    </li>
+                  ))}
+                </ul>
+              </AnimatedFadeUp>
+
+              <AnimatedFadeUp className="flex max-w-[700px] flex-col gap-4 text-left" delay={0.05}>
+                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                  Amenities
+                </h4>
+                <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                  {hotel.amenitiesSubtitle}
+                </p>
+                <ul className="flex flex-col gap-1 font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                  {hotel.amenities.map((a) => (
+                    <li key={a.title} className="pl-[30px]">
+                      {a.title}: {a.description}
+                    </li>
+                  ))}
+                </ul>
+              </AnimatedFadeUp>
+
+              <AnimatedFadeUp className="flex max-w-[700px] flex-col gap-4 text-left" delay={0.1}>
+                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                  {hotel.locationHeading}
+                </h4>
+                <p className="max-w-[700px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                  {hotel.locationBody}
+                </p>
+              </AnimatedFadeUp>
+
+              <AnimatedFadeUp className="flex max-w-[700px] flex-col gap-4 text-left" delay={0.15}>
+                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                  {hotel.storyHeading}
+                </h4>
+                <p className="max-w-[700px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                  {hotel.storyBody}
+                </p>
+              </AnimatedFadeUp>
+            </div>
+          </section>
+
+          {/* GLIMPSE OF... GALLERY — bundle uses a horizontal marquee at 576x476 */}
+          <section className="relative z-[2] flex w-full flex-col gap-[40px] overflow-hidden bg-cream md:gap-[60px] lg:gap-[100px]">
+            <header className="flex w-full flex-col gap-[14px] px-[14px] md:gap-[20px] md:px-[50px]">
+              <MotionH2 align="left" className="max-w-[650px]">{hotel.galleryHeading}</MotionH2>
+              <AnimatedFadeUp
+                as="p"
+                delay={0.2}
+                className="max-w-[500px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]"
+              >
+                {hotel.galleryBlurb}
+              </AnimatedFadeUp>
+            </header>
+            <div className="w-full overflow-hidden">
+              <div className="flex w-max animate-marquee gap-[10px]">
+                {[...hotel.galleryImages, ...hotel.galleryImages, ...hotel.galleryImages, ...hotel.galleryImages].map((img, i) => (
+                  <div
+                    key={`${img.src}-${i}`}
+                    className="relative h-[290px] w-[351px] shrink-0 overflow-hidden md:h-[331px] md:w-[400px] lg:h-[476px] lg:w-[576px]"
+                  >
+                    <Image
+                      src={img.src}
+                      alt={img.alt}
+                      fill
+                      sizes="(min-width: 810px) 576px, 351px"
+                      className="object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        {/* DESIGN & TONE — full-bleed background image with overlay heading + paragraph + Book Now */}
+        <section className="relative z-[2] mt-[70px] flex h-[550px] w-full flex-col items-center justify-end overflow-hidden bg-ink md:mt-[120px] md:aspect-[81/55] md:h-auto lg:mt-[200px] lg:aspect-auto lg:h-[900px]">
+          {designToneImage ? (
+            <Image
+              src={designToneImage}
+              alt={`${hotel.name} — design & tone`}
+              fill
+              sizes="100vw"
+              className="object-cover"
+            />
+          ) : null}
+          <div className="absolute inset-x-0 top-[100px] flex justify-center md:top-[396px]">
+            <div className="flex w-full max-w-[1340px] flex-col items-stretch px-[14px] md:flex-row md:justify-between md:px-[50px]">
+              <span className="self-start font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">Design</span>
+              <span className="self-center font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">&amp;</span>
+              <span className="self-end font-serif text-[64px] font-normal italic leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">Tone</span>
+            </div>
+          </div>
+          <div className="absolute inset-x-0 bottom-[60px] flex flex-col items-center gap-[20px] px-[14px] text-center md:bottom-[100px] md:gap-[30px] md:px-[50px]">
+            <AnimatedFadeUp
+              as="p"
+              className="max-w-[700px] font-serif text-[24px] font-normal leading-[24px] text-cream md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+            >
+              {hotel.designToneSubtitle}
+            </AnimatedFadeUp>
+            <AnimatedFadeUp delay={0.15}>
+              <Link
+                href="/book"
+                className="inline-block font-sans text-[16px] font-semibold uppercase leading-[16px] tracking-[-0.01em] text-cream"
+              >
+                <MxpSlideUnderline>BOOK NOW</MxpSlideUnderline>
+              </Link>
+            </AnimatedFadeUp>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  );
+}
