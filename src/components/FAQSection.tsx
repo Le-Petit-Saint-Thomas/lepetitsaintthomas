@@ -23,7 +23,7 @@ export function FAQSection() {
       <header className="flex w-full max-w-[1340px] flex-col items-start gap-[14px] md:gap-[20px]">
         <MotionH2 align="left">{t("heading")}</MotionH2>
         <AnimatedFadeUp as="p" delay={0.24} className="max-w-[600px] font-sans text-[14px] leading-[19.6px] tracking-[-0.04em] text-ink md:text-[14px] md:leading-[20px] lg:text-[16px] lg:leading-[22.4px]">
-          Everything you may wonder before (and during) your stay at Bellevoire.
+          {t("subheading")}
         </AnimatedFadeUp>
       </header>
 

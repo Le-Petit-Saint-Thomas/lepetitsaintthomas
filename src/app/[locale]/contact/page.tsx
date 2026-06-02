@@ -34,7 +34,7 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
           taglineWidth={450}
           imageBrightness={0.8}
           tagline={t("tagline")}
-          imageSrc="/images/contact-hero.jpg"
+          imageSrc="/photos/contact/gallery-1.jpg"
           imageAlt="Le Clos du Petit Saint Thomas"
         />
 

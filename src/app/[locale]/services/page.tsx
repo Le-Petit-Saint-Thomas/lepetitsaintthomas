@@ -55,7 +55,7 @@ export default async function ServicesPage({
           taglineWidth={470}
           taglineWidthTablet={350}
           tagline={t("tagline")}
-          imageSrc="/images/services-page/hero.png"
+          imageSrc="/photos/service/kitchen.jpg"
           imageAlt="Bellevoire experience"
         />
 
@@ -73,10 +73,10 @@ export default async function ServicesPage({
             </div>
             <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[10px] md:flex-row">
               <AnimatedImageReveal className="relative h-[266px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/488] lg:aspect-auto lg:h-[488px] lg:w-[665px] lg:flex-none">
-                <ParallaxImage src="/images/services-page/gallery-1.jpeg" alt="Bellevoire group in the garden" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+                <ParallaxImage src="/photos/service/table.jpg" alt="Le Clos du Petit Saint Thomas" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
               </AnimatedImageReveal>
               <AnimatedImageReveal className="relative h-[399px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/732] lg:aspect-auto lg:h-[732px] lg:w-[665px] lg:flex-none" delay={0.15}>
-                <ParallaxImage src="/images/services-page/gallery-2.png" alt="Bellevoire aesthetic — woman in sunlight" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+                <ParallaxImage src="/photos/housing/arty-gallery1.jpg" alt="Le Clos du Petit Saint Thomas" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
               </AnimatedImageReveal>
             </div>
           </section>
