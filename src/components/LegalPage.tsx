@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -38,10 +39,16 @@ export function LegalPage({
   sections,
 }: {
   title: string;
-  lastUpdate: string;
-  intro: string;
+  lastUpdate?: string;
+  intro?: string;
   sections: LegalSection[];
 }) {
+  const t = useTranslations("legal");
+  const introParagraphs = (intro ?? "")
+    .split("\n\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   return (
     <main className="relative w-full bg-cream pt-[120px] md:pt-[160px] lg:pt-[200px]">
       <section className="mx-auto flex w-full max-w-[800px] flex-col gap-[60px] px-[14px] pb-[120px] md:px-0 md:pb-[160px] lg:pb-[200px]">
@@ -54,38 +61,42 @@ export function LegalPage({
         >
           <motion.h1
             variants={fadeUp}
-            className="font-serif text-[64px] font-normal leading-[57.6px] text-ink md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]"
+            className="font-serif text-[48px] font-normal leading-[48px] text-ink md:text-[72px] md:leading-[68px] lg:text-[90px] lg:leading-[84px]"
           >
             {title}
           </motion.h1>
-          <motion.div
-            variants={fadeUp}
-            className="flex flex-row gap-[5px] font-sans text-[14px] font-medium leading-[16.8px] tracking-[-0.04em] text-ink md:text-[18px] md:leading-[21.6px] lg:text-[20px] lg:leading-[24px]"
-          >
-            <span>Last Update:</span>
-            <span>{lastUpdate}</span>
-          </motion.div>
-          <motion.p variants={fadeUp} className={bodyType}>
-            {intro}
-          </motion.p>
+          {lastUpdate ? (
+            <motion.div
+              variants={fadeUp}
+              className="flex flex-row gap-[5px] font-sans text-[14px] font-medium leading-[16.8px] tracking-[-0.04em] text-ink md:text-[16px] md:leading-[19.2px]"
+            >
+              <span>{t("lastUpdate")}</span>
+              <span>{lastUpdate}</span>
+            </motion.div>
+          ) : null}
+          {introParagraphs.map((p, i) => (
+            <motion.p key={i} variants={fadeUp} className={bodyType}>
+              {p}
+            </motion.p>
+          ))}
         </motion.header>
 
-        <div className="flex flex-col gap-[50px]">
+        <div className="flex flex-col gap-[40px]">
           {sections.map((s) => (
             <motion.article
               key={s.title}
-              className="flex flex-col gap-[18px]"
+              className="flex flex-col gap-[14px]"
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true, amount: 0.2 }}
               variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.06 } } }}
             >
-              <motion.h3
+              <motion.h2
                 variants={fadeUp}
-                className="font-serif text-[32px] font-normal leading-[32px] tracking-[-0.04em] text-ink md:text-[48px] md:leading-[48px] lg:text-[60px] lg:leading-[60px]"
+                className="font-serif text-[24px] font-normal leading-[26px] tracking-[-0.02em] text-ink md:text-[28px] md:leading-[30px] lg:text-[32px] lg:leading-[34px]"
               >
                 {s.title}
-              </motion.h3>
+              </motion.h2>
               {s.blocks.map((b, i) => (
                 <motion.div key={i} variants={fadeUp}>
                   <Body block={b} />

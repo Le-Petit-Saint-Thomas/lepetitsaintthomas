@@ -1,13 +1,58 @@
 {
-  "metaTitle": "Legal notice — Le Clos du Petit Saint Thomas",
-  "metaDescription": "Legal notice for Le Clos du Petit Saint Thomas.",
-  "title": "Legal notice",
-  "lastUpdateDate": "June 2, 2026",
-  "intro": "The website leclosdupetitsaintthomas.com is published by SARL Le Petit Saint Thomas.",
-  "editorTitle": "Publisher",
-  "editor": "SARL Le Petit Saint Thomas — 25 rue de Lattre de Tassigny, 85710 La Garnache, France. Phone +33 2 51 49 05 99. RCS La Roche-sur-Yon B 437 744 196. VAT FR40437744196.",
-  "hostTitle": "Host",
-  "host": "Host: Amazon Web Services EMEA SARL, 38 avenue John F. Kennedy, L-1855 Luxembourg.",
-  "photosTitle": "Credits",
-  "photos": "Photo credits: Estelle Greau (greau-photographie.com). Design: Sarah Moinard. Development: Maxime Bourmaud."
+  "metaTitle": "Legal Notice — Le Clos du Petit Saint Thomas",
+  "metaDescription": "Legal notice for the Le Clos du Petit Saint Thomas website.",
+  "title": "Legal Notice",
+  "lastUpdateDate": "2 June 2026",
+  "intro": "",
+  "sections": [
+    {
+      "title": "Publisher",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "The Le Clos du Petit Saint Thomas website is produced by SARL Le Petit Saint Thomas, with share capital of 7800,00€, registered under number B 437744196 RCS La Roche sur Yon, whose registered office is located at 25 rue de Lattre de Tassigny, 85710 La Garnache France. Tel.: 02 51 49 05 99, restolesaintthomas@gmail.com. VAT identification number: FR40437744196."
+        }
+      ]
+    },
+    {
+      "title": "Website hosting",
+      "blocks": [
+        {
+          "kind": "ul",
+          "items": [
+            "Host company name: AMAZON WEB SERVICES EMEA SARL",
+            "Address: 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
+            "RCS: Nanterre B831001334",
+            "NAF code: 6203Z"
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Company responsible for storing the website data on its servers:"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Host company name: AMAZON WEB SERVICES EMEA SARL",
+            "Address: 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
+            "RCS: Nanterre B831001334",
+            "NAF code: 6203Z"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Authority issuing the restaurant licence",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Préfecture de la Vendée"
+        },
+        {
+          "kind": "p",
+          "text": "29 rue Delille 85000 La Roche Sur Yon"
+        }
+      ]
+    }
+  ]
 }

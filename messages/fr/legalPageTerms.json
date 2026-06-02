@@ -1,15 +1,84 @@
 {
-  "metaTitle": "CGV — Le Clos du Petit Saint Thomas",
-  "metaDescription": "Conditions générales de location du Clos du Petit Saint Thomas.",
+  "metaTitle": "Conditions générales de vente — Le Clos du Petit Saint Thomas",
+  "metaDescription": "Conditions générales de vente du Clos du Petit Saint Thomas et politique de traitement des données personnelles.",
   "title": "Conditions générales de vente",
-  "lastUpdate": "2 juin 2026",
-  "intro": "Conditions générales de location du Clos du Petit Saint Thomas (Villa Arty, Atelier d'Artistes).",
-  "paymentTitle": "Paiement",
-  "payment": "Réservation : acompte de 50 % à la signature, solde au plus tard 30 jours avant l'arrivée, taxe de séjour de 0,45 € par adulte et par jour incluse.",
-  "depositTitle": "Dépôt de garantie",
-  "deposit": "Dépôt de garantie : 2000 € par maison (4000 € pour le Clos complet).",
-  "checkinTitle": "Arrivée et départ",
-  "checkin": "Arrivée à partir de 15h, départ avant 10h.",
-  "cancellationTitle": "Annulation",
-  "cancellation": "Annulation par le locataire : aucun remboursement ; un séjour écourté reste dû en totalité."
+  "lastUpdateDate": "2 juin 2026",
+  "intro": "Contrat de location saisonnière.",
+  "sections": [
+    {
+      "title": "Traitement des données personnelles et utilisation des cookies",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Organisme responsable du traitement informatique des données personnelles : SARL Le Petit Saint Thomas, 25 rue de Lattre de Tassigny 85710 La Garnache, 02 51 49 05 99. Le Petit Saint Thomas a désigné un Délégué à la Protection des Données Personnelles (DPO) qui sera votre contact pour toute question relative au traitement de vos Données. Il sera joignable à restolesaintthomas@gmail.com ou par courrier à l’adresse suivante : 25 rue de Lattre de Tassigny 85710 La Garnache."
+        },
+        {
+          "kind": "p",
+          "text": "Les données personnelles collectées ont pour finalité de constituer un fichier client pour SARL Le Petit Saint Thomas dans l’objectif de faire parvenir des campagnes de communication liées à l’activité de Le Petit Saint Thomas."
+        },
+        {
+          "kind": "p",
+          "text": "Conformément à la réglementation applicable en matière de protection des données personnelles, nous ne collectons des Données Personnelles que lorsque nous disposons d’un fondement légal à cet effet."
+        },
+        {
+          "kind": "p",
+          "text": "Les Données Personnelles sont collectées soit :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "sur la base de votre consentement",
+            "afin de remplir nos obligations légales"
+          ]
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Nous collectons des Données Personnelles sur la base de votre consentement pour les finalités suivantes : gérer vos demandes de réservations et questions et vous adresser nos campagnes de communication.",
+            "Nous pouvons également être amenés à conserver vos Données Personnelles lorsque la loi Nous y oblige ou afin de faire valoir les droits dont Nous disposons en vertu de la loi."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Pour toute réservation (restaurant, traiteur ou bar à vins), il Nous est obligatoire de recueillir vos données personnelles afin de procéder à la réservation. En cas de non-fourniture des données, votre réservation peut ne pas être prise en compte."
+        },
+        {
+          "kind": "p",
+          "text": "Seul SARL Le Petit Saint Thomas va recevoir et accéder aux données personnelles. Vos Données sont conservées pendant toute la durée nécessaire à la finalité pour laquelle elles ont été collectées et, en tout état de cause, seront détruites à l’issue de cette durée."
+        },
+        {
+          "kind": "p",
+          "text": "Conformément à la réglementation en vigueur, Vous disposez d’un droit d’accès à vos Données. Vous avez également la possibilité de demander la correction de Vos Données Personnelles si celles-ci sont inexactes. Vous avez également le droit, selon la finalité du traitement, de demander que les Données Personnelles incomplètes soient complétées."
+        },
+        {
+          "kind": "p",
+          "text": "Vous pouvez, dans les limites prévues par la loi, exercer votre droit à la portabilité des Données Vous permettant de récupérer, dans un format interopérable, les Données Personnelles que Vous Nous avez communiquées."
+        },
+        {
+          "kind": "p",
+          "text": "Vous pouvez demander l’effacement de vos Données Personnelles dans les cas suivants :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Vous estimez que le traitement de vos Données Personnelles auquel Nous procédons n’est plus nécessaire à la réalisation des finalités visées dans la présente Politique relative à la Protection des Données ;",
+            "Vous considérez que le traitement est illicite ou contestez l’exactitude des Données que Nous traitons Vous concernant ;",
+            "Vous avez retiré votre consentement au traitement de vos Données."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Il Vous est également possible, dans les limites prévues par la loi, de demander la limitation du traitement de vos Données."
+        },
+        {
+          "kind": "p",
+          "text": "Veuillez noter que malgré l’exercice de votre droit à l’effacement des Données ou à la limitation du traitement, Nous conserverons certaines de vos Données Personnelles lorsque la loi Nous l’imposera ou afin d’exercer ou d’assurer la défense de nos droits."
+        },
+        {
+          "kind": "p",
+          "text": "En cas de réclamation sur la manière dont Nous traitons vos Données, Vous disposez également du droit de contacter la Commission Nationale de l’Informatique et des Libertés (CNIL), 3 Place de Fontenoy – TSA 80715 – 75334 PARIS CEDEX 07, Tél. : 01 53 73 22 22, www.cnil.fr"
+        }
+      ]
+    }
+  ]
 }

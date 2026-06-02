@@ -149,6 +149,12 @@ export function Footer() {
             >
               <MxpSlideUnderline>{t("privacy")}</MxpSlideUnderline>
             </Link>
+            <Link
+              href="/contrat"
+              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+            >
+              <MxpSlideUnderline>{t("contract")}</MxpSlideUnderline>
+            </Link>
           </div>
         </motion.div>
       </motion.div>

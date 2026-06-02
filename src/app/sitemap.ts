@@ -15,6 +15,7 @@ const STATIC_PATHS = [
   "/book",
   "/privacy-policy",
   "/terms-conditions",
+  "/contrat",
 ];
 
 function href(locale: string, path: string) {
