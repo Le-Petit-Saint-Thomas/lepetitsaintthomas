@@ -15,7 +15,7 @@ export const housings: Housing[] = [
     slug: "la-villa-arty",
     name: "La Villa Arty",
     description:
-      "Une maison sur deux niveaux classée 4 étoiles, jusqu'à 12 personnes, à la décoration « Arty » qui met à l'honneur les artistes locaux — avec son sauna et son entrée privative.",
+      "Une maison sur deux niveaux classée 4 étoiles, jusqu'à 12 personnes, à la décoration « Arty » qui met à l'honneur les artistes locaux, avec son sauna et son entrée privative.",
     href: "/hebergements/la-villa-arty",
     thumbImage: "/photos/housing/entree-arty.jpg",
     mainImage: "/photos/housing/entree-arty.jpg",
@@ -45,7 +45,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ...housings[0],
     tagline: "Une maison d'artistes, jusqu'à 12 personnes",
     intro:
-      "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration se veut « Arty », marquée par des touches artistiques fortes et la mise à l'honneur de nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle…",
+      "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration est « Arty », avec des touches artistiques fortes et un clin d'œil à nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle…",
     storyHeading: "L'esprit Arty",
     storyBody:
       "La décoration met à l'honneur les artistes locaux, jusque dans le nom des chambres : Paul Baudry, Henry Simon, Florelle. C'est tout l'esprit de la maison.",
@@ -98,7 +98,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     locationHeading: "Situation",
     locationBody:
-      "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
     galleryHeading: "La Villa Arty en images",
     galleryBlurb:
       "Le salon, les chambres d'artistes, le sauna et le patio intérieur.",
@@ -166,7 +166,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     locationHeading: "Situation",
     locationBody:
-      "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
     galleryHeading: "L'Atelier d'Artistes en images",
     galleryBlurb:
       "Le salon, la verrière, les chambres et le patio.",
@@ -388,13 +388,13 @@ export const activityDetails: ActivityDetail[] = [
     ...activities[1],
     tagline: "Le grand parc à une heure.",
     description:
-      "Le Puy du Fou, plusieurs fois élu meilleur parc du monde, est à 1 h de route du Clos — une journée à ne pas manquer.",
+      "Le Puy du Fou, plusieurs fois élu meilleur parc du monde, est à 1 h de route du Clos. Prévoyez la journée.",
   },
   {
     ...activities[2],
     tagline: "La route qui disparaît sous la mer.",
     description:
-      "Le célèbre passage du Gois, qui relie le continent à l'île de Noirmoutier, est à 30 minutes — à découvrir à marée basse.",
+      "Le célèbre passage du Gois, qui relie le continent à l'île de Noirmoutier, est à 30 minutes. À découvrir à marée basse.",
   },
   {
     ...activities[3],
@@ -406,7 +406,7 @@ export const activityDetails: ActivityDetail[] = [
     ...activities[4],
     tagline: "Entre marais et bocage.",
     description:
-      "La Garnache est bordée d'un côté par le Marais Breton Vendéen, de l'autre par le bocage et ses prairies et forêts — idéal pour les balades nature.",
+      "La Garnache est bordée d'un côté par le Marais Breton Vendéen, de l'autre par le bocage, ses prairies et ses forêts. De quoi marcher des heures.",
   },
   {
     ...activities[5],
@@ -526,7 +526,7 @@ export const faqs = [
   },
   {
     q: "Peut-on privatiser le lieu pour un événement ?",
-    a: "Oui. Le Clos, la Villa Arty et l'Atelier d'Artistes se privatisent pour vos événements privés ou professionnels, avec ou sans couchage — à la demi-journée, à la journée ou pour une ou plusieurs nuitées.",
+    a: "Oui. Le Clos, la Villa Arty et l'Atelier d'Artistes se privatisent pour vos événements privés ou professionnels, avec ou sans couchage : à la demi-journée, à la journée ou pour une ou plusieurs nuitées.",
   },
   {
     q: "Le WiFi est-il disponible ?",

@@ -15,7 +15,7 @@ export const housings: Housing[] = [
     slug: "la-villa-arty",
     name: "La Villa Arty",
     description:
-      "A 4-star, two-storey house for up to 12 guests, with an \"Arty\" decor that celebrates local artists — complete with its own sauna and private entrance.",
+      "A 4-star, two-storey house for up to 12 guests, with an \"Arty\" decor inspired by local artists. It has its own sauna and a private entrance.",
     href: "/hebergements/la-villa-arty",
     thumbImage: "/photos/housing/entree-arty.jpg",
     mainImage: "/photos/housing/entree-arty.jpg",
@@ -45,12 +45,12 @@ export const housingDetails: Record<string, HousingDetail> = {
     ...housings[0],
     tagline: "An artists' house, for up to 12 guests",
     intro:
-      "La Villa Arty is a two-storey house available to rent all year round and rated 4 stars. It sleeps up to 12 guests and has its own private entrance. The decor is resolutely \"Arty\", with bold artistic touches and a celebration of our local artists. Enjoy the Paul Baudry, Henry Simon and Florelle bedrooms…",
+      "La Villa Arty is a two-storey house available to rent all year round and rated 4 stars. It sleeps up to 12 guests and has its own private entrance. The decor is \"Arty\", with artistic touches and a nod to our local artists. The bedrooms are named after Paul Baudry, Henry Simon and Florelle.",
     storyHeading: "The Arty spirit",
     storyBody:
-      "The decor celebrates local artists, right down to the names of the bedrooms: Paul Baudry, Henry Simon, Florelle. That is the very spirit of the house.",
+      "The decor draws on local artists, right down to the names of the bedrooms: Paul Baudry, Henry Simon, Florelle. That is the spirit of the house.",
     designToneSubtitle:
-      "An \"Arty\" decor that puts local artists centre stage.",
+      "An \"Arty\" decor inspired by local artists.",
     rooms: [
       {
         count: "4",
@@ -98,7 +98,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     locationHeading: "Location",
     locationBody:
-      "In the heart of the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance; the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance, the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
     galleryHeading: "La Villa Arty in pictures",
     galleryBlurb:
       "The living room, the artists' bedrooms, the sauna and the inner courtyard.",
@@ -119,9 +119,9 @@ export const housingDetails: Record<string, HousingDetail> = {
       "L'Atelier d'Artistes is a former painter's studio, now renovated, available to rent all year round and rated 4 stars. It sleeps up to 6 guests and has its own private entrance.",
     storyHeading: "The studio spirit",
     storyBody:
-      "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard. You cook here, you gather here, and the light pours in all day long.",
+      "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard. You cook here and gather here, with light coming in all day.",
     designToneSubtitle:
-      "The character of a former painter's studio, bathed in light by its glass roof.",
+      "The character of a former painter's studio, lit by its glass roof.",
     rooms: [
       {
         count: "1",
@@ -166,7 +166,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     locationHeading: "Location",
     locationBody:
-      "In the heart of the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance; the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance, the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
     galleryHeading: "L'Atelier d'Artistes in pictures",
     galleryBlurb:
       "The living room, the glass roof, the bedrooms and the courtyard.",
@@ -189,7 +189,7 @@ export const housingDetails: Record<string, HousingDetail> = {
       "Le Clos du Petit Saint Thomas brings together La Villa Arty (12 beds) and L'Atelier d'Artistes (6 beds), linked by the courtyard. Book the whole property for up to 18 guests, with a fully private outdoor space.",
     storyHeading: "Two 17th-century buildings",
     storyBody:
-      "More than 400 m² renovated by two local architects, who sought the balance between old-world charm and modern comfort, with an artistic decor. The two buildings and their courtyard, with no overlooking neighbours, were designed like a private hotel.",
+      "More than 400 m² renovated by two local architects, who wanted to keep the old-world charm while adding modern comfort and an artistic decor. The two buildings and their courtyard, with no overlooking neighbours, were designed like a private hotel.",
     designToneSubtitle:
       "Old-world charm and modern comfort, around a courtyard with no overlooking neighbours.",
     rooms: [
@@ -239,7 +239,7 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     locationHeading: "Location",
     locationBody:
-      "Right in the village of La Garnache, on a quiet street with no overlooking neighbours, between Nantes, Challans and Noirmoutier. Every amenity is within walking distance; beaches, Puy du Fou and the Marais Breton Vendéen are all close by.",
+      "Right in the village of La Garnache, on a quiet street with no overlooking neighbours, between Nantes, Challans and Noirmoutier. Every amenity is within walking distance, and the beaches, Puy du Fou and the Marais Breton Vendéen are all close by.",
     galleryHeading: "Le Clos in pictures",
     galleryBlurb:
       "The courtyard, the two buildings and their living spaces.",
@@ -354,7 +354,7 @@ export const onsiteExperiences: Service[] = [
     number: "03",
     title: "An artists' decor",
     description:
-      "\"Arty\" interiors that celebrate local artists, right down to the names of the bedrooms.",
+      "\"Arty\" interiors inspired by local artists, right down to the names of the bedrooms.",
     image: "/photos/housing/arty-gallery1.jpg",
   },
   {
@@ -388,13 +388,13 @@ export const activityDetails: ActivityDetail[] = [
     ...activities[1],
     tagline: "The great park an hour away.",
     description:
-      "Puy du Fou, voted best park in the world several times over, is a 1-hour drive from Le Clos — a day not to be missed.",
+      "Puy du Fou, voted best park in the world several times over, is a 1-hour drive from Le Clos. Plan a full day for it.",
   },
   {
     ...activities[2],
     tagline: "The road that vanishes under the sea.",
     description:
-      "The famous Passage du Gois, which links the mainland to the island of Noirmoutier, is 30 minutes away — best discovered at low tide.",
+      "The famous Passage du Gois, which links the mainland to the island of Noirmoutier, is 30 minutes away. Go at low tide, when the road is clear of the sea.",
   },
   {
     ...activities[3],
@@ -406,7 +406,7 @@ export const activityDetails: ActivityDetail[] = [
     ...activities[4],
     tagline: "Between marshland and bocage.",
     description:
-      "La Garnache is bordered on one side by the Marais Breton Vendéen and on the other by the bocage with its meadows and woodlands — ideal for nature walks.",
+      "La Garnache is bordered on one side by the Marais Breton Vendéen and on the other by the bocage with its meadows and woodlands, good country for walking.",
   },
   {
     ...activities[5],
@@ -526,7 +526,7 @@ export const faqs = [
   },
   {
     q: "Can the property be hired privately for an event?",
-    a: "Yes. Le Clos, La Villa Arty and L'Atelier d'Artistes can be hired privately for your personal or professional events, with or without overnight stays — by the half-day, the day, or for one or more nights.",
+    a: "Yes. Le Clos, La Villa Arty and L'Atelier d'Artistes can be hired privately for your personal or professional events, with or without overnight stays. Book by the half-day, the day, or for one or more nights.",
   },
   {
     q: "Is WiFi available?",
