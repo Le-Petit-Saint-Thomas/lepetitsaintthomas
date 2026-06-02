@@ -1,11 +1,14 @@
-// Fails if messages/fr.json and messages/en.json have different key sets.
+// Fails if any fr/en message file pair has different key sets.
+// Checks the base catalog (messages/fr.json vs en.json) and every per-namespace
+// file (messages/fr/<ns>.json vs messages/en/<ns>.json).
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
+let failed = false;
 const fail = (m) => {
   console.error("❌ " + m);
-  process.exitCode = 1;
+  failed = true;
 };
 
 function keysOf(obj, prefix = "") {
@@ -18,12 +21,32 @@ function keysOf(obj, prefix = "") {
   return out.sort();
 }
 
-const fr = JSON.parse(fs.readFileSync(path.join(ROOT, "messages/fr.json"), "utf8"));
-const en = JSON.parse(fs.readFileSync(path.join(ROOT, "messages/en.json"), "utf8"));
-const fk = keysOf(fr);
-const ek = keysOf(en);
-const missingEn = fk.filter((k) => !ek.includes(k));
-const missingFr = ek.filter((k) => !fk.includes(k));
-if (missingEn.length) fail(`Keys in fr.json missing from en.json: ${missingEn.join(", ")}`);
-if (missingFr.length) fail(`Keys in en.json missing from fr.json: ${missingFr.join(", ")}`);
-if (!process.exitCode) console.log(`✅ message keys in parity (${fk.length} keys)`);
+function read(p) {
+  return JSON.parse(fs.readFileSync(p, "utf8"));
+}
+
+function compare(label, frObj, enObj) {
+  const fk = keysOf(frObj);
+  const ek = keysOf(enObj);
+  const missingEn = fk.filter((k) => !ek.includes(k));
+  const missingFr = ek.filter((k) => !fk.includes(k));
+  if (missingEn.length) fail(`[${label}] keys in fr missing from en: ${missingEn.join(", ")}`);
+  if (missingFr.length) fail(`[${label}] keys in en missing from fr: ${missingFr.join(", ")}`);
+  return fk.length;
+}
+
+let total = compare("base", read(path.join(ROOT, "messages/fr.json")), read(path.join(ROOT, "messages/en.json")));
+
+const nsDir = path.join(ROOT, "messages/fr");
+for (const file of fs.readdirSync(nsDir).filter((f) => f.endsWith(".json"))) {
+  const frPath = path.join(ROOT, "messages/fr", file);
+  const enPath = path.join(ROOT, "messages/en", file);
+  if (!fs.existsSync(enPath)) {
+    fail(`namespace ${file} exists in fr but not en`);
+    continue;
+  }
+  total += compare(file, read(frPath), read(enPath));
+}
+
+if (!failed) console.log(`✅ message keys in parity (${total} keys across base + namespaces)`);
+process.exitCode = failed ? 1 : 0;
