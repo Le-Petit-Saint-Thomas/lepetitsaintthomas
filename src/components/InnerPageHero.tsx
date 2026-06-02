@@ -2,8 +2,7 @@
 
 import Image from "next/image";
 import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
-import { useRef, Fragment } from "react";
-import { AnimatedChars } from "@/components/motion/AnimatedChars";
+import { useRef, Fragment, type CSSProperties } from "react";
 
 type InnerPageHeroProps = {
   eyebrow?: string;
@@ -14,9 +13,28 @@ type InnerPageHeroProps = {
   imageSrc: string;
   imageAlt: string;
   size?: "default" | "large";
+  /** Title layout: "inline-center" (e.g. About — both words on one centered line)
+   *  or "stacked-center" (e.g. Services — two centered lines stacked vertically). */
+  titleVariant?: "inline-center" | "stacked-center";
+  /** Desktop tagline width in px — chosen per page so the tagline wraps to 2 lines
+   *  (About 300, Services 470). */
+  taglineWidth?: number;
+  /** Phone (<810px) tagline width in px. Framer narrows the tagline per page:
+   *  About 200, Activities 250, Services/Contact 300. Defaults to 300. */
+  taglineWidthPhone?: number;
+  /** Tablet (810–1199px) tagline width in px. Defaults to the desktop `taglineWidth`
+   *  (correct for About 300 / Contact 450); Services & Activities override to 350. */
+  taglineWidthTablet?: number;
+  /** Brightness filter on the hero image (some bundle heroes darken a bright photo
+   *  for text legibility, e.g. Contact = 0.8; default 1 = none). */
+  imageBrightness?: number;
 };
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+// Bundle inner-hero image wrapper mask: fades the image to 20% alpha at the very
+// bottom (revealing the dark #170f0b header bg) up to full opacity by 73% height —
+// a bottom vignette for eyebrow/tagline legibility. CSS 0deg = `to top`.
+const HERO_MASK = "linear-gradient(to top, rgba(0,0,0,0.2) 0%, rgba(0,0,0,1) 73%)";
 
 /**
  * Inner-page hero animation profile (matches bellevoire.framer.website):
@@ -36,18 +54,30 @@ export function InnerPageHero({
   imageSrc,
   imageAlt,
   size = "default",
+  titleVariant = "inline-center",
+  taglineWidth = 300,
+  taglineWidthPhone = 300,
+  taglineWidthTablet,
+  imageBrightness = 1,
 }: InnerPageHeroProps) {
+  const tagTablet = taglineWidthTablet ?? taglineWidth;
+  const stacked = titleVariant === "stacked-center";
   const reduce = useReducedMotion();
   const headerRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: headerRef,
     offset: ["start start", "end start"],
   });
-  // Bundle behavior at 1440x900: header translateY(0 → -80) over the hero scroll.
-  // useScroll progress 0..1 spans the entire hero traversal, so map to 0..-80.
-  const headerY = useTransform(scrollYProgress, [0, 1], [0, -80]);
-  // Image wrapper opacity scroll-fade: 1 → 0.4 over hero range.
-  const imgOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0.4]);
+  // Bundle inner-hero content barely moves with scroll (measured: title drifts up only
+  // ~25px over 250px = 0.1×). A relative header scrolls away at -1×; to net -0.1× the
+  // parallax must COUNTERACT most of the scroll → translate DOWN +0.9·scrollY (≈ +810 over
+  // the 900px hero range), so the hero looks near-locked while the cream content (z-[2])
+  // scrolls up over it. (The old -90 was the wrong sign+size → a -1.1× run-away of 275px.)
+  // Kept on a RELATIVE header (not sticky) so useScroll still drives the image opacity fade.
+  // "90%" = 90% of the hero's OWN 100vh height = +0.9·vpH = exactly +0.9× the per-hero
+  // scroll at EVERY breakpoint (desktop 810 / tablet 738 / mobile per-vh) without measuring.
+  const headerY = useTransform(scrollYProgress, [0, 1], ["0%", "90%"]);
+  const imgOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0]);
 
   const isLarge = size === "large";
   const titleClass = isLarge
@@ -65,18 +95,29 @@ export function InnerPageHero({
         initial={reduce ? false : { scale: 1.2 }}
         animate={reduce ? undefined : { scale: 1 }}
         transition={{ duration: 2, ease: EASE }}
-        style={reduce ? undefined : { opacity: imgOpacity }}
+        style={{
+          WebkitMaskImage: HERO_MASK,
+          maskImage: HERO_MASK,
+          ...(imageBrightness !== 1 ? { filter: `brightness(${imageBrightness})` } : {}),
+          ...(reduce ? {} : { opacity: imgOpacity }),
+        }}
       >
         <Image src={imageSrc} alt={imageAlt} fill priority sizes="100vw" className="object-cover" />
       </motion.div>
 
       <div className="absolute left-0 right-0 top-1/2 z-[1] flex w-full -translate-y-1/2 justify-center px-[14px] md:px-[50px]">
-        <div className="flex w-full max-w-[1340px] flex-col items-center justify-center gap-x-[20px] gap-y-[6px] md:gap-y-0">
-          <h1 className={`text-center ${titleClass}${italicLine === 1 ? " italic" : ""}`}>
-            <BlurWordReveal text={titleLine1} delay={0.1} />
+        <div
+          className={
+            stacked
+              ? "flex w-full max-w-[1340px] flex-col items-center"
+              : "flex w-full max-w-[1340px] flex-row flex-wrap items-end justify-center gap-x-[20px]"
+          }
+        >
+          <h1 className={`text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 1 ? " italic" : ""}`}>
+            <BlurWordReveal text={titleLine1} delay={0.2} />
           </h1>
-          <h1 className={`text-center ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
-            <BlurWordReveal text={titleLine2} delay={0.2} />
+          <h1 className={`text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
+            <BlurWordReveal text={titleLine2} delay={0.3} />
           </h1>
         </div>
       </div>
@@ -84,26 +125,25 @@ export function InnerPageHero({
       {(eyebrow || tagline) ? (
         <div className="absolute bottom-[70px] left-0 right-0 z-[1] flex flex-col items-center gap-[14px] px-[14px] text-center md:bottom-[50px] md:gap-[20px] md:px-[50px]">
           {eyebrow ? (
-            <p className="font-sans text-[12px] font-semibold uppercase leading-[16px] tracking-[-0.01em] text-cream lg:text-[16px]">
-              <AnimatedChars
-                text={eyebrow}
-                staggerDelay={0.012}
-                initialDelay={0.5}
-                duration={0.6}
-                opacityOnly
-              />
-            </p>
+            <motion.p
+              className="font-sans text-[12px] font-semibold uppercase leading-[16px] tracking-[-0.01em] text-cream lg:text-[16px]"
+              initial={reduce ? false : { opacity: 0.001 }}
+              animate={reduce ? undefined : { opacity: 1 }}
+              transition={{ duration: 1.5, delay: 0.5, ease: EASE }}
+            >
+              {eyebrow}
+            </motion.p>
           ) : null}
           {tagline ? (
-            <p className="max-w-[300px] font-serif text-[24px] font-normal leading-[24px] text-cream md:max-w-[470px] md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
-              <AnimatedChars
-                text={tagline}
-                staggerDelay={0.012}
-                initialDelay={0.7}
-                duration={0.6}
-                opacityOnly
-              />
-            </p>
+            <motion.p
+              className="w-[var(--tag-w-phone)] max-w-full font-serif text-[24px] font-normal leading-[24px] text-cream md:w-[var(--tag-w-md)] md:text-[32px] md:leading-[32px] lg:w-[var(--tag-w)] lg:text-[40px] lg:leading-[40px]"
+              style={{ "--tag-w": `${taglineWidth}px`, "--tag-w-md": `${tagTablet}px`, "--tag-w-phone": `${taglineWidthPhone}px` } as CSSProperties}
+              initial={reduce ? false : { opacity: 0.001 }}
+              animate={reduce ? undefined : { opacity: 1 }}
+              transition={{ duration: 1.5, delay: 0.7, ease: EASE }}
+            >
+              {tagline}
+            </motion.p>
           ) : null}
         </div>
       ) : null}
@@ -146,11 +186,11 @@ export function BlurWordReveal({
             key={`w-${i}`}
             className="inline-block whitespace-nowrap"
             variants={{
-              hidden: { opacity: 0, y: 20, filter: "blur(10px)" },
-              visible: { opacity: 1, y: 0, filter: "blur(0px)" },
+              hidden: { opacity: 0, filter: "blur(10px)" },
+              visible: { opacity: 1, filter: "blur(0px)" },
             }}
-            transition={{ duration: 0.9, ease: EASE }}
-            style={{ willChange: "transform, opacity, filter" }}
+            transition={{ duration: 1.2, ease: EASE }}
+            style={{ willChange: "opacity, filter" }}
           >
             {w}
           </motion.span>

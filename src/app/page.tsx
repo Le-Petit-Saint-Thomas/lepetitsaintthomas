@@ -34,7 +34,6 @@ export default function Home() {
             italicWord={1}
             spacedHeading="Every moment curated, every experience unforgettable — leave the planning to us."
             subtitleWidth={450}
-            subtitleTopLg={683}
             ctaLabel="Book now"
             ctaHref="/book"
           />

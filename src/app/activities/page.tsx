@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
 import { ReserveCTA } from "@/components/ReserveCTA";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
+import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { allActivityDetails } from "@/lib/content";
 
 export const metadata: Metadata = {
@@ -39,6 +39,9 @@ export default function ActivitiesPage() {
           titleLine1="Discover &"
           titleLine2="Do"
           italicLine={2}
+          taglineWidth={450}
+          taglineWidthPhone={250}
+          taglineWidthTablet={350}
           tagline="Explore activities that connect you to the soul of Paris."
           imageSrc="/images/activities-page/hero.png"
           imageAlt="Bellevoire activities"
@@ -50,23 +53,26 @@ export default function ActivitiesPage() {
             <div className="flex w-full flex-col items-start gap-[20px] px-[14px] md:px-[50px]">
               <div className="flex flex-col">
                 <MotionH2 align="left">Live the</MotionH2>
-                <MotionH2 align="left" italic delay={0.12}>Parisian Way</MotionH2>
+                <MotionH2 align="left" italic delay={0.2}>Parisian Way</MotionH2>
               </div>
               <AnimatedFadeUp
                 as="p"
                 delay={0.24}
-                className="w-full max-w-full font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[500px] md:text-[14px] md:leading-[19.6px] lg:text-[16px] lg:leading-[22.4px]"
+                className="w-full max-w-[340px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[500px] md:max-w-none md:text-[14px] md:leading-[19.6px] lg:text-[16px] lg:leading-[22.4px]"
               >
                 Immerse yourself in timeless moments — from hidden cafés to rooftop views — through experiences crafted for every kind of traveler.
               </AnimatedFadeUp>
             </div>
-            <div className="relative h-[197px] w-[351px] max-w-full overflow-hidden md:aspect-[16/9] md:h-auto md:w-[80%] lg:aspect-auto lg:h-[648px] lg:w-[1152px]">
-              <Image
+            <div className="relative h-[197px] w-[90%] max-w-full overflow-hidden md:aspect-[16/9] md:h-auto md:w-[80%] lg:aspect-auto lg:h-[648px] lg:w-[1152px]">
+              {/* Bundle parallax: 680px image in the 648 clip (32px overflow, top-aligned),
+                  translateY -100 -> +72 across the traversal (slope ~0.111). */}
+              <ParallaxImage
                 src="/images/activities-page/yacht.jpg"
                 alt="Woman portrait on a yacht"
                 fill
                 sizes="(min-width: 1152px) 1152px, (min-width: 810px) 80vw, 351px"
                 className="object-cover"
+                containerStyle={{ filter: "brightness(0.9)" }}
               />
             </div>
           </section>
@@ -75,7 +81,7 @@ export default function ActivitiesPage() {
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]">
             <header className="flex w-full flex-col">
               <MotionH2>Where Every Day is</MotionH2>
-              <MotionH2 italic delay={0.12}>Designed for You</MotionH2>
+              <MotionH2 italic delay={0.2}>Designed for You</MotionH2>
             </header>
 
             <div className="flex w-full flex-col gap-[40px] md:gap-[60px] lg:gap-[100px]">
@@ -88,7 +94,12 @@ export default function ActivitiesPage() {
                 // Row 4: pair  | left 516x538 short  | right 774x796 tall (50px gap)
                 // Row 5: solo  | 938x656 center-shifted (left:201 within 1340 area)
                 // Row 6: pair  | left 774x776 tall   | right 516x518 short (50px gap)
-                // Mobile heights (mh) come from bundle measurements at 390px viewport (362 content width).
+                // Mobile heights (mh) = the bundle's LIVE-MEASURED phone container heights
+                // (getBoundingClientRect at 390), per activity title:
+                // Swimming 245, Golf 432, In-Suite Spa 219, Cultural 416, Cooking 229,
+                // Chauffeured 236, Yoga 334, River Cruise 305, Air Balloon 219,
+                // Helicopter 288, Rooftop 334. (An earlier @media-CSS plan mis-stated
+                // these as 359/546/… — the live render is authoritative.)
                 const layouts: Array<
                   | { kind: "pair"; left: { w: number; h: number; mh: number }; right: { w: number; h: number; mh: number } }
                   | { kind: "solo"; w: number; h: number; mh: number; align: "left" | "right" | "center-shift" }
@@ -112,6 +123,13 @@ export default function ActivitiesPage() {
                     return (
                       <AnimatedFadeUp
                         key={`row-${ri}`}
+                        // Bundle reveals these activity card rows EAGERLY (a card entering
+                        // at the viewport bottom already reads opacity 1). Pre-trigger 300px
+                        // early so the fade completes before it's in view — matches the
+                        // bundle and removes the false bottom-band diff. (Headings/other
+                        // sections keep the conservative default; the bundle's threshold is
+                        // per-element, so this is scoped to the card rows.)
+                        margin="0px 0px 300px 0px"
                         className="mx-auto flex w-full max-w-[1340px] flex-col gap-[40px] md:flex-row md:items-start md:gap-[20px] lg:gap-[50px]"
                       >
                         <PairCard activity={a1} dim={layout.left} imageSrc={activityPageImages[a1.slug] ?? a1.image} mobileH={layout.left.mh} />
@@ -130,7 +148,7 @@ export default function ActivitiesPage() {
                       ? "md:ml-auto"
                       : "md:mx-auto lg:ml-[201px]"; // center-shift: tablet centered; desktop 251px from viewport - 50px section padding = 201px
                   return (
-                    <AnimatedFadeUp key={`row-${ri}`} className="mx-auto flex w-full max-w-[1340px]">
+                    <AnimatedFadeUp key={`row-${ri}`} margin="0px 0px 300px 0px" className="mx-auto flex w-full max-w-[1340px]">
                       <SoloCard
                         activity={a}
                         w={layout.w}
@@ -163,7 +181,12 @@ function CardBody({ activity }: { activity: (typeof allActivityDetails)[number] 
       <h5 className="font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:w-[35%] lg:shrink-0 lg:text-[28px] lg:leading-[30.8px]">
         {activity.title}
       </h5>
-      <div className="flex flex-1 flex-col gap-[5px] md:gap-[10px]">
+      {/* Bundle constrains the tagline+description block to a FIXED 400px at tablet (so
+          the description wraps to 3 lines, NOT 2). Without this the text block is one
+          line shorter per card and the rows drift up ~17px each, accumulating down the
+          page. max-w-full keeps it from overflowing narrower tablet cards; lg resets to
+          the flex-row column layout. */}
+      <div className="flex flex-1 flex-col gap-[5px] md:max-w-[400px] lg:max-w-none md:gap-[10px]">
         <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
           {activity.tagline}
         </p>
@@ -194,18 +217,19 @@ function PairCard({
     774: "md:flex-[774]",
     516: "md:flex-[516]",
   };
-  // Tablet uses bundle's tablet variant aspect ratios (designed at 810vp), then
-  // lg overrides with the desktop dims. The aspects are derived from bundle's
-  // tablet design dims (345/207, 345/395 etc.) — NOT desktop aspects.
+  // Tablet aspect ratios = CLIP aspect (clipW/clipH), live-measured from the bundle
+  // at 1000px. NOTE: measure the CLIP, not the <img> — the parallax img layer is 105%
+  // taller than the clip, so img-derived aspects make the clip 5% too tall and shift
+  // the crop. lg overrides with the desktop dims.
   const aspectClass: Record<string, string> = {
-    "645x518": "md:aspect-[345/207]",
-    "645x852": "md:aspect-[345/395]",
-    "645x832": "md:aspect-[345/377]",
-    "645x489": "md:aspect-[345/192]",
-    "516x513": "md:aspect-[276/211]",
-    "774x758": "md:aspect-[414/349]",
-    "774x739": "md:aspect-[414/332]",
-    "516x493": "md:aspect-[276/194]",
+    "645x518": "md:aspect-[1.512]",
+    "645x852": "md:aspect-[0.847]",
+    "645x832": "md:aspect-[0.847]",
+    "645x489": "md:aspect-[1.521]",
+    "516x513": "md:aspect-[1.206]",
+    "774x758": "md:aspect-[1.150]",
+    "774x739": "md:aspect-[1.193]",
+    "516x493": "md:aspect-[1.206]",
   };
   const desktopHeightClass: Record<number, string> = {
     518: "lg:h-[518px]",
@@ -228,12 +252,13 @@ function PairCard({
         className={`relative h-[var(--mh)] w-full overflow-hidden md:h-auto lg:aspect-auto ${aspectClass[`${dim.w}x${dim.h}`] ?? "md:aspect-[645/518]"} ${desktopHeightClass[dim.h] ?? "lg:h-[544px]"}`}
         style={{ ["--mh" as string]: `${mobileH}px` }}
       >
-        <Image
+        <ParallaxImage
           src={imageSrc}
           alt={activity.title}
           fill
           sizes={`(min-width: 1200px) ${dim.w}px, (min-width: 810px) 50vw, 100vw`}
           className="object-cover"
+          tabletFactor={0.55}
         />
       </div>
       <CardBody activity={activity} />
@@ -263,8 +288,8 @@ function SoloCard({
     938: "md:w-[70%]",
   };
   const aspectClass: Record<string, string> = {
-    "1072x732": "md:aspect-[1072/725]",
-    "938x625": "md:aspect-[938/619]",
+    "1072x732": "md:aspect-[1.68]",
+    "938x625": "md:aspect-[1.765]",
   };
   const desktopWidthClass: Record<number, string> = {
     1072: "lg:w-[1072px]",
@@ -280,12 +305,13 @@ function SoloCard({
         className={`relative h-[var(--mh)] w-full overflow-hidden md:h-auto lg:aspect-auto ${aspectClass[`${w}x${h}`] ?? "md:aspect-[1072/732]"} ${desktopHeightClass[h] ?? "lg:h-[656px]"}`}
         style={{ ["--mh" as string]: `${mobileH}px` }}
       >
-        <Image
+        <ParallaxImage
           src={imageSrc}
           alt={activity.title}
           fill
           sizes={`(min-width: 1340px) ${w}px, (min-width: 810px) 80vw, 100vw`}
           className="object-cover"
+          tabletFactor={0.55}
         />
       </div>
       <CardBody activity={activity} />

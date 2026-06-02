@@ -15,8 +15,8 @@ const containerVariants = {
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } },
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 1.5, ease: EASE } },
 };
 
 export function Footer() {
@@ -122,10 +122,10 @@ export function Footer() {
         */}
         <motion.div
           className="flex flex-col-reverse items-center justify-center gap-[20px] md:grid md:grid-cols-2 md:gap-0 lg:grid-cols-[1fr_536px]"
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.5 }}
-          transition={{ duration: 0.6, ease: EASE }}
+          transition={{ duration: 1.5, ease: EASE }}
         >
           <p className="w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-3 md:text-left lg:text-[16px] lg:leading-[22.4px]">© 2025 All rights reserved.</p>
           <div className="flex items-center justify-center gap-[20px] md:gap-x-[30px] md:gap-y-[14px] lg:justify-start">

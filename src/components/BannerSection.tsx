@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { AnimatedChars } from "@/components/motion/AnimatedChars";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
+import { ProgressiveBlur } from "@/components/ProgressiveBlur";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 
 type BannerProps = {
@@ -14,10 +14,21 @@ type BannerProps = {
   spacedHeading: string;
   /** Desktop subtitle width in px (Banner1=600, Banner2=450) */
   subtitleWidth?: number;
-  /** Desktop subtitle top offset in px (deprecated — subtitle is now bottom-anchored to match bundle). */
-  subtitleTopLg?: number;
   ctaLabel?: string;
   ctaHref?: string;
+};
+
+const EASE = [0.16, 1, 0.3, 1] as const;
+// Bundle banner image wrapper mask: fades the image to 50% alpha at the BOTTOM,
+// revealing the dark section background (#170f0b) — a bottom vignette behind the
+// subtitle. CSS `0deg` points up, so `to top` here: 0.5 alpha at bottom -> 1 at top.
+const BANNER_MASK =
+  "linear-gradient(to top, rgba(0,0,0,0.5) 0%, rgba(0,0,0,1) 100%)";
+// Bundle banner big words: opacity 0->1 + filter blur(10px)->blur(0px), 1.2s,
+// ease-out, NO translate. Stacked/column words stagger 200ms (each is a line).
+const blurWord = {
+  hidden: { opacity: 0, filter: "blur(10px)" },
+  visible: { opacity: 1, filter: "blur(0px)" },
 };
 
 export function BannerSection({
@@ -30,22 +41,36 @@ export function BannerSection({
   ctaLabel,
   ctaHref,
 }: BannerProps) {
-  // Layout rule:
-  //   - 3 separate columns (no italic grouping) when ALL words are non-italic OR each group has ≤1 word
-  //   - 2 columns grouped by italic state when one group has >1 word
-  // Simpler heuristic: if italicWord === 1 (single non-italic prefix, italic suffix of >=2 words) → 2 columns.
-  // Otherwise render 3 separate columns spread evenly with text-align left/center/right.
   const nonItalic = bigWords.slice(0, italicWord);
   const italics = bigWords.slice(italicWord);
   const useTwoCol = nonItalic.length === 1 && italics.length >= 2;
 
+  // Bundle subtitle width ladder differs per banner: Banner 1 (600) → 500 tablet → 390
+  // phone; Banner 2 (450) stays 450 at every breakpoint. Derive from the desktop width.
+  const subMd = subtitleWidth >= 600 ? 500 : subtitleWidth;
+  const subPhone = subtitleWidth >= 600 ? 390 : subtitleWidth;
+
   const wordClass =
     "inline-block font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
+
+  const word = (text: string, delay: number, italic = false, extra = "", keyId?: string | number) => (
+    <motion.span
+      key={keyId}
+      className={`${wordClass} ${italic ? "italic" : ""} ${extra}`}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.4 }}
+      variants={blurWord}
+      transition={{ duration: 1.2, delay, ease: EASE }}
+    >
+      {text}
+    </motion.span>
+  );
 
   return (
     <section
       data-framer-name="Section - Banner"
-      className="relative z-[2] flex aspect-[1.6/1] min-h-[450px] w-full items-center justify-center overflow-hidden"
+      className="relative z-[2] flex aspect-[1.6/1] min-h-[450px] w-full items-center justify-center overflow-hidden bg-[#170f0b]"
     >
       <ParallaxImage
         src={imageSrc}
@@ -54,54 +79,30 @@ export function BannerSection({
         priority
         sizes="100vw"
         className="object-cover"
-        distance={180}
+        containerStyle={{
+          filter: "brightness(0.9)",
+          WebkitMaskImage: BANNER_MASK,
+          maskImage: BANNER_MASK,
+        }}
       />
 
-      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center px-[14px] md:px-[50px] lg:px-0">
-        <div className={`flex w-full max-w-[1340px] flex-row items-center ${useTwoCol ? "justify-between" : ""}`}>
+      <ProgressiveBlur />
+
+      <div className="absolute inset-x-0 top-1/2 z-[2] -translate-y-1/2 flex justify-center px-[14px] md:px-[50px] lg:px-0">
+        <div className={`flex w-full max-w-[1340px] flex-col items-center md:flex-row ${useTwoCol ? "md:justify-between" : ""}`}>
           {useTwoCol ? (
             <>
-              <div className="flex-1 text-left">
-                <motion.span
-                  className={wordClass}
-                  initial={{ opacity: 0, y: 60 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.4 }}
-                  transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] as const }}
-                >
-                  {nonItalic[0]}
-                </motion.span>
-              </div>
-              <div className="flex-1 text-right">
-                {italics.map((word, i) => (
-                  <motion.span
-                    key={i}
-                    className={`${wordClass} italic ${i > 0 ? "ml-[20px]" : ""}`}
-                    initial={{ opacity: 0, y: 60 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.4 }}
-                    transition={{ duration: 1, delay: 0.12 + i * 0.12, ease: [0.16, 1, 0.3, 1] as const }}
-                  >
-                    {word}
-                  </motion.span>
-                ))}
+              <div className="w-full text-left md:flex-1">{word(nonItalic[0], 0)}</div>
+              <div className="w-full text-right md:flex-1">
+                {italics.map((w, i) => word(w, 0.2 + i * 0.08, true, i > 0 ? "ml-[20px]" : "", `it-${i}`))}
               </div>
             </>
           ) : (
-            // 3 separate columns, text-align left / center / right by index
-            bigWords.map((word, i) => {
+            bigWords.map((w, i) => {
               const align = i === 0 ? "text-left" : i === bigWords.length - 1 ? "text-right" : "text-center";
               return (
-                <div key={i} className={`flex-1 ${align}`}>
-                  <motion.span
-                    className={`${wordClass} ${i >= italicWord ? "italic" : ""}`}
-                    initial={{ opacity: 0, y: 60 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.4 }}
-                    transition={{ duration: 1, delay: i * 0.12, ease: [0.16, 1, 0.3, 1] as const }}
-                  >
-                    {word}
-                  </motion.span>
+                <div key={i} className={`w-full md:flex-1 ${align}`}>
+                  {word(w, i * 0.2, i >= italicWord)}
                 </div>
               );
             })
@@ -109,33 +110,38 @@ export function BannerSection({
         </div>
       </div>
 
-      <p
-        className="absolute inset-x-0 bottom-[20px] mx-auto w-full max-w-full px-[14px] text-center font-serif text-[24px] font-normal leading-[26px] text-cream md:bottom-[50px] md:w-[500px] md:px-0 md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px] lg:[width:var(--sub-w)]"
-        style={
-          {
-            "--sub-w": `${subtitleWidth}px`,
-          } as React.CSSProperties
-        }
-      >
-        <AnimatedChars text={spacedHeading} staggerDelay={0.012} initialDelay={0.2} duration={0.6} viewportAmount={0.4} />
-      </p>
-
-      {ctaLabel && ctaHref ? (
-        <motion.div
-          className="absolute bottom-[40px] md:bottom-[60px] lg:bottom-[67px]"
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
+      {/* Subtitle + optional CTA: a bottom-anchored centered column (50px from the
+          banner bottom). Banner 1 has no CTA, so the subtitle alone sits at bottom-50;
+          Banner 2's CTA sits at bottom-50 and pushes the subtitle up by the 30px gap. */}
+      <div className="absolute inset-x-0 bottom-[20px] z-[1] flex flex-col items-center gap-[20px] px-[14px] md:bottom-[50px] md:gap-[30px] md:px-0">
+        <motion.p
+          className="w-full max-w-[var(--sub-w-phone)] text-center font-serif text-[24px] font-normal leading-[26px] text-cream md:max-w-none md:w-[var(--sub-w-md)] md:text-[32px] md:leading-[32px] lg:w-[var(--sub-w)] lg:text-[40px] lg:leading-[40px]"
+          style={{ "--sub-w": `${subtitleWidth}px`, "--sub-w-md": `${subMd}px`, "--sub-w-phone": `${subPhone}px` } as React.CSSProperties}
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.8, delay: 0.8, ease: [0.16, 1, 0.3, 1] as const }}
+          transition={{ duration: 1.5, delay: 0.2, ease: EASE }}
         >
-          <Link
-            href={ctaHref}
-            className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px] lg:tracking-[-0.16px]"
+          {spacedHeading}
+        </motion.p>
+
+        {ctaLabel && ctaHref ? (
+          <motion.div
+            className="flex leading-none"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 1.5, delay: 0.6, ease: EASE }}
           >
-            <MxpSlideUnderline>{ctaLabel}</MxpSlideUnderline>
-          </Link>
-        </motion.div>
-      ) : null}
+            <Link
+              href={ctaHref}
+              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px] lg:tracking-[-0.16px]"
+            >
+              <MxpSlideUnderline>{ctaLabel}</MxpSlideUnderline>
+            </Link>
+          </motion.div>
+        ) : null}
+      </div>
     </section>
   );
 }

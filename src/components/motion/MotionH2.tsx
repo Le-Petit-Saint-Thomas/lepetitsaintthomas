@@ -10,16 +10,30 @@ type Props = {
   delay?: number;
   italic?: boolean;
   align?: "left" | "center" | "right";
+  /** Phone (<md) text alignment. "inherit" (default) keeps the desktop `align` at
+   *  every breakpoint — this is Framer's default (no @media text-align override),
+   *  e.g. the About-page "Welcome to / Bellevoire" header stays left/right-staggered
+   *  on phone. "center" centers a left/right heading on phone — used only where the
+   *  bundle actually has a phone center override (e.g. the homepage About heading). */
+  phoneAlign?: "inherit" | "center";
   /** When true (default), splits string children into per-word motion spans
-   *  matching the bundle's word-by-word reveal. Pass `false` to fade the whole
-   *  heading as one unit (use this when children include nested JSX). */
+   *  matching the bundle's word-by-word blur reveal. Pass `false` to blur-fade
+   *  the whole heading as one unit (use this when children include nested JSX). */
   staggerWords?: boolean;
 };
 
+// Captured from the bundle's Framer runtime: heading words reveal with
+// opacity 0->1 AND filter blur(10px)->blur(0px), 1.2s, ease-out, NO translate.
+// Words stagger 80ms; each heading line is delayed by its line index * 200ms
+// (passed in by callers via `delay`).
 const EASE = [0.16, 1, 0.3, 1] as const;
-const WORD_STAGGER = 0.05;
-const WORD_DURATION = 0.9;
-const WORD_Y = 20;
+const WORD_STAGGER = 0.08;
+const WORD_DURATION = 1.2;
+
+const wordVariants = {
+  hidden: { opacity: 0, filter: "blur(10px)" },
+  visible: { opacity: 1, filter: "blur(0px)" },
+};
 
 export function MotionH2({
   children,
@@ -27,14 +41,24 @@ export function MotionH2({
   delay = 0,
   italic,
   align = "center",
+  phoneAlign = "inherit",
   staggerWords = true,
 }: Props) {
   const reduce = useReducedMotion();
+  const phoneCenter = phoneAlign === "center";
+  const alignClass =
+    align === "left"
+      ? phoneCenter
+        ? "text-center md:text-left"
+        : "text-left"
+      : align === "right"
+        ? phoneCenter
+          ? "text-center md:text-right"
+          : "text-right"
+        : "text-center";
   const headingClass = `block w-full font-serif text-[40px] font-normal leading-[36px] text-ink md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px] ${
     italic ? "italic" : ""
-  } ${
-    align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center"
-  } ${className ?? ""}`;
+  } ${alignClass} ${className ?? ""}`;
 
   const text = childrenToText(children);
 
@@ -42,19 +66,17 @@ export function MotionH2({
     return (
       <motion.h2
         className={headingClass}
-        initial={reduce ? false : { opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={reduce ? false : { opacity: 0, filter: "blur(10px)" }}
+        whileInView={{ opacity: 1, filter: "blur(0px)" }}
         viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.9, delay, ease: EASE }}
+        transition={{ duration: WORD_DURATION, delay, ease: EASE }}
       >
         {children}
       </motion.h2>
     );
   }
 
-  // Per-word stagger matches the bundle: each word starts at y:20 opacity:0 and
-  // animates to y:0 opacity:1 with a staggered delay between words. Using
-  // mr-[0.25em] for inter-word spacing avoids inline-block whitespace doubling.
+  // Per-word blur reveal — each word fades + de-blurs, staggered 80ms.
   const words = text.split(/\s+/).filter(Boolean);
   return (
     <motion.h2
@@ -68,10 +90,7 @@ export function MotionH2({
         <Fragment key={`${word}-${i}`}>
           <motion.span
             className="inline-block"
-            variants={{
-              hidden: { opacity: 0, y: WORD_Y },
-              visible: { opacity: 1, y: 0 },
-            }}
+            variants={wordVariants}
             transition={{ duration: WORD_DURATION, ease: EASE }}
           >
             {word}

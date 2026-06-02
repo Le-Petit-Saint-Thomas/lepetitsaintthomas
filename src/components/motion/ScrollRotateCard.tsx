@@ -11,12 +11,12 @@ import type { ReactNode } from "react";
  * before entering the viewport, and progressively unrotates / translates
  * back to identity as the user scrolls past the section.
  *
- * Bundle behavior at 1440x900 (sampled):
- *   scrollOffset ≈ -100 → rotate(-15deg) translateY(300px)
- *   scrollOffset ≈ +200 → rotate(-13deg) translateY(265px)
- *   scrollOffset ≈ section_height/2 → rotate(0) translateY(0)
- *
- * Active range maps useScroll progress 0.27..0.6 (matches Reserve pattern).
+ * Bundle behavior (measured at rest, fresh scroll-down, 1440x900): the card rests
+ * at -4.5deg / y=90 when its section top is at the viewport top, settling to 0/0
+ * once scrolled past — identical to the Reserve card curve (rotate = -0.025·clipTopVp
+ * - 4.5). Scroll is measured on a NON-transformed wrapper (the card's layout box,
+ * 600px tall → useScroll range 1500) to avoid a measurement feedback loop; the card
+ * box top sits at viewport ~180 when centred, so progress maps -15 at 0.2, 0 at 0.6.
  */
 type Props = {
   children: ReactNode;
@@ -36,21 +36,22 @@ export function ScrollRotateCard({
     target: ref,
     offset: ["start end", "end start"],
   });
-  const rotate = useTransform(scrollYProgress, [0.27, 0.6], [rotateFrom, 0]);
-  const y = useTransform(scrollYProgress, [0.27, 0.6], [yFrom, 0]);
+  const rotate = useTransform(scrollYProgress, [0.2, 0.6], [rotateFrom, 0]);
+  const y = useTransform(scrollYProgress, [0.2, 0.6], [yFrom, 0]);
 
   return (
-    <motion.div
-      ref={ref}
-      className={className}
-      style={{
-        rotate,
-        y,
-        transformOrigin: "50% 50%",
-        willChange: "transform",
-      }}
-    >
-      {children}
-    </motion.div>
+    <div ref={ref} className="flex w-full justify-center">
+      <motion.div
+        className={className}
+        style={{
+          rotate,
+          y,
+          transformOrigin: "50% 50%",
+          willChange: "transform",
+        }}
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }

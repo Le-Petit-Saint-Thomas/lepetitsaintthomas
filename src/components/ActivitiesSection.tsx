@@ -7,26 +7,36 @@ import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import { activities } from "@/lib/content";
 
+// Bundle behaviour (measured): a list heading is ink (#170f0b) while its TOP is
+// above ~47.8% of the viewport height, else gray (#c7c7c7) — position-based, it
+// reverts to gray when scrolled back down. The sticky image shows the deepest
+// activity currently past that line (images stack with opacity, latest on top);
+// before any heading reaches the line, the first image (Swimming) is shown.
+const TRIGGER_RATIO = 430 / 900;
+
 export function ActivitiesSection() {
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [revealed, setRevealed] = useState(-1);
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length === 0) return;
-        const top = visible.reduce((acc, e) =>
-          e.boundingClientRect.top < acc.boundingClientRect.top ? e : acc,
-        );
-        const idx = Number((top.target as HTMLElement).dataset.idx);
-        if (!Number.isNaN(idx)) setActiveIdx(idx);
-      },
-      { rootMargin: "-40% 0px -40% 0px", threshold: 0 },
-    );
-    itemRefs.current.forEach((el) => el && observer.observe(el));
-    return () => observer.disconnect();
+    const onScroll = () => {
+      const line = window.innerHeight * TRIGGER_RATIO;
+      let idx = -1;
+      itemRefs.current.forEach((el, i) => {
+        if (el && el.getBoundingClientRect().top < line) idx = i;
+      });
+      setRevealed(idx);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
+
+  const shown = Math.max(0, revealed);
 
   return (
     <section
@@ -35,13 +45,13 @@ export function ActivitiesSection() {
     >
       <header className="mx-auto flex w-full flex-col md:w-[600px]">
         <MotionH2>Where Every Day is</MotionH2>
-        <MotionH2 italic delay={0.12}>Designed for You</MotionH2>
+        <MotionH2 italic delay={0.2}>Designed for You</MotionH2>
       </header>
 
       <div className="flex w-full flex-col gap-[40px] md:flex-row md:gap-[30px] lg:gap-[50px]">
-        {/* Left: image (sticky 516×630 on desktop, 348×464 on tablet) */}
+        {/* Left: sticky image stack (516×630 desktop, 348×464 tablet — bundle .75 ratio, live-measured) */}
         <div className="hidden w-full md:block md:w-[348px] md:shrink-0 lg:w-[516px]">
-          <div className="md:sticky md:top-[120px]">
+          <div className="md:sticky md:top-[100px]">
             <div className="relative h-[280px] w-full overflow-hidden md:h-[464px] md:w-[348px] lg:h-[630px] lg:w-[516px]">
               {activities.map((a, i) => (
                 <Image
@@ -50,7 +60,8 @@ export function ActivitiesSection() {
                   alt={a.title}
                   fill
                   sizes="(min-width: 1200px) 516px, (min-width: 810px) 348px, 100vw"
-                  className={`object-cover transition-opacity duration-700 ${i === activeIdx ? "opacity-100" : "opacity-0"}`}
+                  className="object-cover transition-opacity duration-500 ease-out"
+                  style={{ opacity: i <= shown ? 1 : 0 }}
                   priority={i === 0}
                 />
               ))}
@@ -58,42 +69,32 @@ export function ActivitiesSection() {
           </div>
         </div>
 
-        {/* Right: list */}
+        {/* Right: list + paragraph + CTA */}
         <div className="flex-1">
           <ul className="flex w-full flex-col">
-            {activities.map((a, i) => {
-              const isActive = i === activeIdx;
-              return (
-                <li
-                  key={a.slug}
-                  ref={(el) => { itemRefs.current[i] = el; }}
-                  data-idx={i}
-                  aria-current={isActive ? "true" : undefined}
-                  className="border-t border-ink/15 last:border-b"
-                >
-                  <div className="flex items-center justify-between gap-6 pt-[20px] pb-[20px] md:pt-[39px] md:pb-[40px]">
-                    <h3
-                      className={`flex-1 font-serif text-[32px] font-normal leading-[32px] tracking-[-0.04em] transition-colors duration-500 md:text-[48px] md:leading-[48px] lg:text-[60px] lg:leading-[60px] ${
-                        isActive ? "text-ink" : "text-[#c7c7c7]"
-                      }`}
-                    >
-                      {a.title}
-                    </h3>
-                    <span
-                      className={`hidden font-sans text-[14px] tracking-[-0.04em] transition-colors duration-500 md:inline ${
-                        isActive ? "text-ink/60" : "text-[#c7c7c7]"
-                      }`}
-                    >
-                      0{i + 1}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
+            {activities.map((a, i) => (
+              <li
+                key={a.slug}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                aria-current={i <= revealed ? "true" : undefined}
+              >
+                <div className="flex items-center pt-[20px] pb-[20px] md:pt-[40px] md:pb-[40px]">
+                  <h3
+                    className={`font-serif text-[32px] font-normal leading-[32px] tracking-[-0.04em] transition-colors duration-500 md:text-[48px] md:leading-[48px] lg:text-[60px] lg:leading-[60px] ${
+                      i <= revealed ? "text-ink" : "text-[#c7c7c7]"
+                    }`}
+                  >
+                    {a.title}
+                  </h3>
+                </div>
+              </li>
+            ))}
           </ul>
 
-          <div className="mt-[30px] flex flex-col items-start gap-[20px] md:mt-[60px] md:gap-[30px] md:-translate-x-[20px] lg:mt-[100px]">
-            <p className="w-full font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] lg:text-[16px] lg:leading-[22.4px]">
+          <div className="mt-[40px] flex flex-col items-start gap-[30px] md:mt-[60px] lg:mt-[100px]">
+            <p className="w-full max-w-[300px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] md:max-w-none lg:text-[16px] lg:leading-[22.4px]">
               Bellevoire presents a curated collection of experiences, from serene riverside strolls to immersive art and culture tours.
             </p>
             <Link

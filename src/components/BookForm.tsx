@@ -97,7 +97,7 @@ export function BookForm() {
 
       <button
         type="submit"
-        className="mt-[20px] block self-start font-serif text-[12px] font-normal leading-[21px] text-ink md:mt-[20px] md:text-[14px] md:leading-[25px] lg:mt-[30px] lg:text-[28px] lg:leading-[32px]"
+        className="mt-[20px] block self-start font-serif text-[18px] font-normal leading-[19.8px] text-ink md:mt-[20px] md:text-[22px] md:leading-[24.2px] lg:mt-[30px] lg:text-[28px] lg:leading-[32px]"
       >
         <MxpSlideUnderline>Book Now</MxpSlideUnderline>
       </button>
@@ -119,7 +119,7 @@ type FieldProps = {
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
   return (
-    <span className="font-sans text-[12px] font-normal leading-[16.8px] text-ink lg:text-[14px] lg:leading-[19.6px]">
+    <span className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-ink lg:text-[14px] lg:leading-[19.6px]">
       {label}
       {required ? <span className="text-[#c0392b]">*</span> : null}
     </span>

@@ -43,14 +43,14 @@ function ServicesVerticalStack({ services }: Props) {
   return (
     <section
       data-framer-name="Services row"
-      className="relative w-full bg-cream"
+      className="relative w-full bg-ink"
     >
       <div className="flex w-full flex-col gap-[40px] px-[14px] pt-[70px] pb-[70px] md:gap-[60px] md:px-[50px] md:pt-[120px] md:pb-[120px]">
         <header className="flex w-full flex-col">
-          <h2 className="font-serif text-[40px] font-normal leading-[36px] text-ink md:text-[60px] md:leading-[54px]">
+          <h2 className="font-serif text-[40px] font-normal leading-[36px] text-cream md:text-[60px] md:leading-[54px]">
             Every Detail,
           </h2>
-          <h2 className="font-serif text-[40px] font-normal italic leading-[36px] text-ink md:text-[60px] md:leading-[54px]">
+          <h2 className="font-serif text-[40px] font-normal italic leading-[36px] text-cream md:text-[60px] md:leading-[54px]">
             Personally Curated
           </h2>
         </header>
@@ -70,10 +70,10 @@ function ServicesVerticalStack({ services }: Props) {
                 />
               </div>
               <div className="flex flex-col gap-[10px]">
-                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px]">
+                <h4 className="font-serif text-[24px] font-normal leading-[24px] text-cream md:text-[32px] md:leading-[32px]">
                   {service.title}
                 </h4>
-                <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
+                <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-[#c7c7c7] lg:text-[16px] lg:leading-[22.4px]">
                   {service.description}
                 </p>
               </div>
@@ -103,7 +103,7 @@ function ServicesHorizontalScrollerDesktop({ services }: Props) {
   const x = useTransform(
     scrollYProgress,
     [0, 0.81, 1],
-    ["-1544px", "-6000px", "-6000px"],
+    ["-1600px", "-6000px", "-6000px"],
   );
 
   return (
@@ -111,7 +111,7 @@ function ServicesHorizontalScrollerDesktop({ services }: Props) {
       ref={ref}
       data-framer-name="Services row"
       className="relative w-full bg-ink"
-      style={{ height: "3500px" }}
+      style={{ height: "4460px" }}
     >
       <div className="sticky top-0 flex h-screen w-full items-center overflow-hidden">
         <motion.div
@@ -152,7 +152,7 @@ function ServicesHorizontalScrollerDesktop({ services }: Props) {
                     <h4 className="font-serif text-[40px] font-normal leading-[40px] text-cream">
                       {service.title}
                     </h4>
-                    <p className="font-sans text-[16px] font-normal leading-[22.4px] tracking-[-0.04em] text-cream">
+                    <p className="font-sans text-[16px] font-normal leading-[22.4px] tracking-[-0.04em] text-[#c7c7c7]">
                       {service.description}
                     </p>
                   </div>

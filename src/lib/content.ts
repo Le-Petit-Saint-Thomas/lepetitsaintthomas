@@ -329,7 +329,7 @@ export const galleryByHotel: { slug: string; anchor: string; label: string; imag
   {
     slug: "bellevoire-montmartre",
     anchor: "bellevoire-montmartre",
-    label: "BELLEVOIRE MONTMARTRE",
+    label: "Bellevoire Montmartre",
     images: [
       { src: "/images/gallery/montmartre/01.png", alt: "Bellevoire Montmartre" },
       { src: "/images/gallery/montmartre/02.jpeg", alt: "Bellevoire Montmartre" },
@@ -346,7 +346,7 @@ export const galleryByHotel: { slug: string; anchor: string; label: string; imag
   {
     slug: "bellevoire-champs-elysees",
     anchor: "champs-elysees",
-    label: "BELLEVOIRE CHAMPS-ÉLYSÉES",
+    label: "Bellevoire Champs-Élysées",
     images: [
       { src: "/images/gallery/champs-elysees/01.png", alt: "Bellevoire Champs-Élysées" },
       { src: "/images/gallery/champs-elysees/02.jpeg", alt: "Bellevoire Champs-Élysées" },
@@ -363,7 +363,7 @@ export const galleryByHotel: { slug: string; anchor: string; label: string; imag
   {
     slug: "bellevoire-saint-germain",
     anchor: "saint-germain",
-    label: "BELLEVOIRE SAINT-GERMAIN",
+    label: "Bellevoire Saint-Germain",
     images: [
       { src: "/images/gallery/saint-germain/01.png", alt: "Bellevoire Saint-Germain" },
       { src: "/images/gallery/saint-germain/02.png", alt: "Bellevoire Saint-Germain" },
@@ -375,6 +375,8 @@ export const galleryByHotel: { slug: string; anchor: string; label: string; imag
       { src: "/images/gallery/saint-germain/08.png", alt: "Bellevoire Saint-Germain" },
       { src: "/images/gallery/saint-germain/09.png", alt: "Bellevoire Saint-Germain" },
       { src: "/images/gallery/saint-germain/10.png", alt: "Bellevoire Saint-Germain" },
+      // 11th image — bundle's final 3-up row reuses the reserve (WxpSVkj47) asset
+      { src: "/images/reserve-bedroom.jpeg", alt: "Bellevoire Saint-Germain" },
     ],
   },
 ];

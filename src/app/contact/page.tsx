@@ -24,6 +24,9 @@ export default function ContactPage() {
           titleLine1={"Let’s"}
           titleLine2="Connect"
           italicLine={2}
+          titleVariant="inline-center"
+          taglineWidth={450}
+          imageBrightness={0.8}
           tagline="Whether you're planning your stay or have a special request"
           imageSrc="/images/contact-hero.jpg"
           imageAlt="Contact Bellevoire"
@@ -31,13 +34,15 @@ export default function ContactPage() {
 
         <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] pb-[70px] md:gap-[120px] md:pt-[120px] md:pb-[120px] lg:gap-[200px] lg:pt-[200px] lg:pb-[200px]">
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] lg:gap-[100px] md:px-[50px]">
-            <div className="mx-auto flex w-full max-w-[1340px] flex-col md:items-center">
-              <MotionH2 align="center" className="lg:!text-left">Need assistance?</MotionH2>
-              <MotionH2 italic align="center" delay={0.12} className="lg:!text-right">We&rsquo;re here to guide</MotionH2>
+            {/* Bundle: centered stacked block (300 phone / 450 tablet / 650 desktop) —
+                line1 left, line2 right-aligned (no phone centering). */}
+            <div className="mx-auto flex w-full max-w-[300px] flex-col items-center md:max-w-[450px] lg:max-w-[650px]">
+              <MotionH2 align="left">Need assistance?</MotionH2>
+              <MotionH2 italic align="right" delay={0.2}>We&rsquo;re here to guide</MotionH2>
             </div>
 
-            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[40px] md:grid-cols-[1fr_1fr] md:gap-[60px]">
-              <AnimatedFadeUp className="flex flex-col gap-[30px]">
+            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[40px] md:grid-cols-[1fr_1.54fr] md:gap-[60px] lg:grid-cols-[1fr_1fr]">
+              <AnimatedFadeUp className="order-2 flex flex-col gap-[30px] md:order-none md:gap-[50px]">
                 <div className="flex flex-col gap-[10px]">
                   <h3 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">Contact Us</h3>
                   <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
@@ -66,9 +71,9 @@ export default function ContactPage() {
                 </ContactItem>
               </AnimatedFadeUp>
 
-              <AnimatedFadeUp delay={0.15}>
+              <AnimatedFadeUp delay={0.15} className="order-1 md:order-none">
                 <form className="flex w-full flex-col gap-[10px] md:gap-[30px]" aria-label="Contact form">
-                  <div className="grid grid-cols-2 gap-[20px] md:gap-[30px]">
+                  <div className="grid grid-cols-2 gap-[20px]">
                     <FormField label="First Name" name="firstName" autoComplete="given-name" />
                     <FormField label="Last Name" name="lastName" autoComplete="family-name" />
                   </div>
@@ -77,7 +82,7 @@ export default function ContactPage() {
                   <FormField label="Your Message" name="message" textarea />
                   <button
                     type="submit"
-                    className="mt-[30px] self-start font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:mt-[20px] md:text-[22px] md:leading-[24.2px] lg:mt-[30px] lg:text-[28px] lg:leading-[30.8px]"
+                    className="mt-[20px] self-start font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:mt-[20px] md:text-[22px] md:leading-[24.2px] lg:mt-[30px] lg:text-[28px] lg:leading-[30.8px]"
                   >
                     <MxpSlideUnderline>Send Message</MxpSlideUnderline>
                   </button>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
@@ -9,6 +8,7 @@ import { FAQSection } from "@/components/FAQSection";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { AnimatedImageReveal } from "@/components/motion/AnimatedImageReveal";
+import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { allServices } from "@/lib/content";
 import type { Service } from "@/types/content";
 
@@ -39,6 +39,9 @@ export default function ServicesPage() {
           titleLine1="Bellevoire"
           titleLine2="Experience"
           italicLine={2}
+          titleVariant="stacked-center"
+          taglineWidth={470}
+          taglineWidthTablet={350}
           tagline="More than a stay — a collection of services designed around you."
           imageSrc="/images/services-page/hero.png"
           imageAlt="Bellevoire experience"
@@ -50,7 +53,7 @@ export default function ServicesPage() {
             <div className="flex w-full flex-col items-center gap-[14px] text-center md:gap-[20px]">
               <div className="flex flex-col items-center">
                 <MotionH2 align="center">Where Elegance</MotionH2>
-                <MotionH2 align="center" italic delay={0.12}>Meets Ease</MotionH2>
+                <MotionH2 align="center" italic delay={0.2}>Meets Ease</MotionH2>
               </div>
               <AnimatedFadeUp as="p" delay={0.24} className="w-[300px] max-w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] lg:text-[16px] lg:leading-[22.4px]">
                 Exceptional services tailored to your lifestyle, every step of the way.
@@ -58,10 +61,10 @@ export default function ServicesPage() {
             </div>
             <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[10px] md:flex-row">
               <AnimatedImageReveal className="relative h-[266px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/488] lg:aspect-auto lg:h-[488px] lg:w-[665px] lg:flex-none">
-                <Image src="/images/services-page/gallery-1.jpeg" alt="Bellevoire group in the garden" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+                <ParallaxImage src="/images/services-page/gallery-1.jpeg" alt="Bellevoire group in the garden" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
               </AnimatedImageReveal>
               <AnimatedImageReveal className="relative h-[399px] w-full overflow-hidden md:h-auto md:flex-1 md:basis-0 md:aspect-[665/732] lg:aspect-auto lg:h-[732px] lg:w-[665px] lg:flex-none" delay={0.15}>
-                <Image src="/images/services-page/gallery-2.png" alt="Bellevoire aesthetic — woman in sunlight" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
+                <ParallaxImage src="/images/services-page/gallery-2.png" alt="Bellevoire aesthetic — woman in sunlight" fill sizes="(min-width: 1200px) 665px, (min-width: 810px) 50vw, 100vw" className="object-cover" />
               </AnimatedImageReveal>
             </div>
           </section>

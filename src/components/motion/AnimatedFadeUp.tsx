@@ -9,34 +9,36 @@ type AnimatedFadeUpProps = {
   className?: string;
   as?: "div" | "section" | "article" | "header" | "aside" | "nav" | "h1" | "h2" | "h3" | "h4" | "p" | "li" | "ul";
   amount?: number; // viewport amount visible to trigger (0..1)
-  yFrom?: number; // px
-  /** Optional horizontal slide-in offset. When set, replaces the Y motion
-   *  with an X translation. Bundle uses xFrom={-20} for left-slide reveals
-   *  (e.g. About "From One Dream..." text and Hotel detail "Rooms" details). */
+  /** IntersectionObserver root margin. Default reveals when the element scrolls into
+   *  view; pass a positive bottom margin (e.g. "0px 0px 300px 0px") for sections the
+   *  bundle reveals EAGERLY (pre-trigger before entering) — but only where measured,
+   *  since the bundle's reveal threshold varies per element. */
+  margin?: string;
+  /** @deprecated bundle reveals are opacity-only — kept for caller compat, ignored. */
+  yFrom?: number;
+  /** @deprecated bundle reveals are opacity-only — kept for caller compat, ignored. */
   xFrom?: number;
   duration?: number;
 };
 
-export function AnimatedFadeUp({
-  children,
-  delay = 0,
-  className,
-  as = "div",
-  amount = 0.3,
-  yFrom = 32,
-  xFrom,
-  duration = 0.9,
-}: AnimatedFadeUpProps) {
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+/**
+ * Bundle reveal: a plain opacity fade (NO translate), ~1.5s, ease-out
+ * cubic-bezier(0.16,1,0.3,1). Captured from the Framer runtime — every
+ * non-hero reveal on the site animates `opacity: 0 -> 1` only (no slide).
+ */
+export function AnimatedFadeUp(props: AnimatedFadeUpProps) {
+  const { children, delay = 0, className, as = "div", amount = 0.3, duration = 1.5, margin } = props;
   const reduce = useReducedMotion();
   const Comp = motion[as] as typeof motion.div;
-  const useX = typeof xFrom === "number";
   return (
     <Comp
       className={className}
-      initial={reduce ? false : useX ? { opacity: 0, x: xFrom } : { opacity: 0, y: yFrom }}
-      whileInView={useX ? { opacity: 1, x: 0 } : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount }}
-      transition={{ duration, delay, ease: [0.16, 1, 0.3, 1] as const }}
+      initial={reduce ? false : { opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, amount, ...(margin ? { margin } : {}) }}
+      transition={{ duration, delay, ease: EASE }}
     >
       {children}
     </Comp>

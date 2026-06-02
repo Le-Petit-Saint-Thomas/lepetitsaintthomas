@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { FAQSection } from "@/components/FAQSection";
 import { BookForm } from "@/components/BookForm";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
-import { AnimatedChars } from "@/components/motion/AnimatedChars";
+import { BlurWords } from "@/components/motion/BlurWords";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 
 export const metadata: Metadata = {
@@ -23,25 +23,25 @@ export default function BookPage() {
         {/* Heading + form section */}
         <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] lg:gap-[100px] md:px-[50px]">
           <header className="relative mx-auto flex w-full max-w-[1340px] flex-col gap-[14px] md:gap-[30px] lg:gap-[30px]">
-            <AnimatedFadeUp
+            <BlurWords
               as="h1"
+              text="Book Your Stay"
+              italicFrom={2}
+              delay={0.2}
               className="font-serif text-[64px] leading-[57.6px] font-normal text-ink md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]"
-            >
-              Book Your <span className="italic">Stay</span>
-            </AnimatedFadeUp>
+            />
 
-            <p className="max-w-[700px] font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
-              <AnimatedChars
-                text="Select your dates, customize your experience, and let us take care of the rest."
-                staggerDelay={0.012}
-                initialDelay={0.2}
-                duration={0.6}
-              />
-            </p>
+            <AnimatedFadeUp
+              as="p"
+              delay={0.3}
+              className="max-w-[350px] font-serif text-[24px] font-normal leading-[24px] text-ink md:max-w-[500px] md:text-[32px] md:leading-[32px] lg:max-w-[650px] lg:text-[40px] lg:leading-[40px]"
+            >
+              Select your dates, customize your experience, and let us take care of the rest.
+            </AnimatedFadeUp>
           </header>
 
           <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-y-[40px] md:flex-row md:items-start md:gap-x-[50px] md:gap-y-[60px] lg:gap-x-0">
-            <AnimatedFadeUp as="aside" delay={0.05} className="flex w-full flex-col gap-[50px] md:w-[340px] md:shrink-0 lg:w-[670px] lg:pr-[50px]">
+            <AnimatedFadeUp as="aside" delay={0.05} className="flex w-full flex-col gap-[50px] md:flex-1 lg:w-[670px] lg:flex-none lg:shrink-0 lg:pr-[50px]">
               <SidebarCard
                 heading="Add-On Services"
                 body="Looking for something extra? Browse our curated services to personalize every detail of your stay."
@@ -56,7 +56,7 @@ export default function BookPage() {
               />
             </AnimatedFadeUp>
 
-            <AnimatedFadeUp delay={0.18} className="w-full md:flex-1 lg:w-[670px] lg:flex-none lg:shrink-0">
+            <AnimatedFadeUp delay={0.18} className="w-full md:flex-[1.5_1_0%] lg:w-[670px] lg:flex-none lg:shrink-0">
               <BookForm />
             </AnimatedFadeUp>
           </div>
@@ -87,13 +87,13 @@ function SidebarCard({
         <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
           {heading}
         </h4>
-        <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-4 lg:text-[16px] lg:leading-[22.4px]">
+        <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-4 lg:max-w-[420px] lg:text-[16px] lg:leading-[22.4px]">
           {body}
         </p>
       </div>
       <Link
         href={ctaHref}
-        className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[13px] tracking-[-0.01em] text-ink lg:text-[14px] lg:leading-[17px]"
+        className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[13px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
       >
         <MxpSlideUnderline>{ctaLabel}</MxpSlideUnderline>
       </Link>
