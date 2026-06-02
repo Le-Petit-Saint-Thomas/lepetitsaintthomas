@@ -1,3 +1,4 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { HeroSection } from "@/components/HeroSection";
 import { AboutSection } from "@/components/AboutSection";
@@ -9,7 +10,16 @@ import { GallerySection } from "@/components/GallerySection";
 import { ReserveSection } from "@/components/ReserveSection";
 import { Footer } from "@/components/Footer";
 
-export default function Home() {
+export default async function Home({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("homePage");
+  const tc = await getTranslations("common");
+
   return (
     <>
       <Nav />
@@ -19,22 +29,29 @@ export default function Home() {
           <AboutSection />
           <HotelsSection />
           <ServicesSection />
+          {/* On-site experiences (sauna, patio, art, privatisation) — same layout as Services */}
+          <ServicesSection
+            source="onsiteExperiences"
+            ns="onsiteSection"
+            ctaHref="/privatisation"
+            ctaLabelKey="viewMore"
+          />
           <BannerSection
-            imageSrc="/images/banner-seaside.jpeg"
-            imageAlt="Seaside view"
-            bigWords={["More", "than", "stay"]}
+            imageSrc="/photos/gallery/optimized/galerie8.webp"
+            imageAlt={t("banner1alt")}
+            bigWords={[t("banner1w1"), t("banner1w2"), t("banner1w3")]}
             italicWord={2}
-            spacedHeading="At Bellevoire, every detail is designed to make you feel at home — with the elegance of Paris just beyond your door"
+            spacedHeading={t("banner1heading")}
           />
           <ActivitiesSection />
           <BannerSection
-            imageSrc="/images/banner-yacht.jpg"
-            imageAlt="Yacht in the middle of sea"
-            bigWords={["Planned", "for", "You"]}
+            imageSrc="/photos/home/table.jpg"
+            imageAlt={t("banner2alt")}
+            bigWords={[t("banner2w1"), t("banner2w2"), t("banner2w3")]}
             italicWord={1}
-            spacedHeading="Every moment curated, every experience unforgettable — leave the planning to us."
+            spacedHeading={t("banner2heading")}
             subtitleWidth={450}
-            ctaLabel="Book now"
+            ctaLabel={tc("bookNow")}
             ctaHref="/book"
           />
           <GallerySection />

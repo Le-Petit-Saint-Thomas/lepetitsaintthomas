@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function HeroSection() {
+  const t = useTranslations("heroSection");
   return (
     <header
       className="sticky top-0 z-[1] flex h-screen min-h-[640px] w-full items-end justify-center bg-ink"
@@ -18,60 +20,44 @@ export function HeroSection() {
         transition={{ duration: 2, delay: 0.2, ease: EASE }}
       >
         <Image
-          src="/images/hero-bg.jpg"
-          alt="Bellevoire hotel facade"
+          src="/photos/home/banner.jpg"
+          alt={t("bgAlt")}
           fill
           priority
           sizes="100vw"
           className="object-cover"
         />
+        {/* Subtle bottom scrim so the white logo + tagline stay legible. */}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/10 to-transparent" />
       </motion.div>
 
-      {/* Content sits at the very bottom; the bundle lets the wordmark's box
-          extend ~20px below the fold (empty all-caps descender space). */}
-      <div className="relative z-[1] flex w-full flex-col items-center gap-[14px] px-[14px] pb-[70px] md:gap-0 md:px-[50px] md:pb-0 md:translate-y-[20px]">
+      {/* Content sits at the very bottom; the wordmark box may extend slightly below the fold. */}
+      <div className="relative z-[1] flex w-full flex-col items-center gap-[14px] px-[14px] pb-[70px] md:gap-[30px] md:px-[50px] md:pb-[60px]">
         {/* Bundle tagline: opacity 0 -> 1, 2s, 400ms delay (block fade). */}
         <motion.p
-          className="w-[200px] text-center font-sans text-[16px] font-normal leading-[19.2px] tracking-[-0.48px] text-cream md:mb-[30px] md:w-[250px] md:text-[18px] md:leading-[21.6px] md:tracking-[-0.54px] lg:mb-[30px] lg:text-[22px] lg:leading-[26.4px] lg:tracking-[-0.66px]"
+          className="w-[240px] text-center font-sans text-[16px] font-normal leading-[19.2px] tracking-[-0.48px] text-cream md:w-[300px] md:text-[18px] md:leading-[21.6px] md:tracking-[-0.54px] lg:text-[22px] lg:leading-[26.4px] lg:tracking-[-0.66px]"
           initial={{ opacity: 0.001 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 2, delay: 0.4, ease: EASE }}
         >
-          Where Dreams Meet the Beauty of France
+          {t("tagline")}
         </motion.p>
-        {/* Bundle giant wordmark: Framer fit-text SVG (viewBox 70x14) so the text
-            scales to exactly fill the content width. translateY(50px)->0 + opacity,
-            1.5s, 800ms delay, ease-out. */}
+        {/* Giant wordmark → the real Le Clos logo, width-constrained so it fills the
+            hero without overpowering it. translateY(50px)->0 + opacity, 1.5s, 800ms delay. */}
         <motion.div
-          className="w-full"
+          className="w-full max-w-[1000px]"
           initial={{ opacity: 0.001, y: 50 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.5, delay: 0.8, ease: EASE }}
         >
-          <svg
-            viewBox="0 0 70 14"
-            className="block w-full"
-            style={{ overflow: "visible" }}
-            role="img"
-            aria-label="Bellevoire"
-          >
-            <foreignObject width="100%" height="100%" style={{ overflow: "visible" }}>
-              <h1
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--font-instrument-serif), serif",
-                  fontSize: "16px",
-                  lineHeight: "0.9em",
-                  textAlign: "center",
-                  textTransform: "uppercase",
-                  color: "var(--color-cream)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Bellevoire
-              </h1>
-            </foreignObject>
-          </svg>
+          <h1 className="sr-only">{t("wordmarkAlt")}</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logos/logo-white.svg"
+            alt={t("wordmarkAlt")}
+            aria-hidden
+            className="block h-auto w-full"
+          />
         </motion.div>
       </div>
     </header>

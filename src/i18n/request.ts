@@ -12,6 +12,7 @@ const NAMESPACES = [
   "activitiesSection",
   "gallerySection",
   "reserveSection",
+  "onsiteSection",
   "homePage",
   "aboutPage",
   "servicesPage",

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useRef } from "react";
 import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
@@ -13,9 +13,20 @@ import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export function ServicesSection() {
+export function ServicesSection({
+  source = "services",
+  ns = "servicesSection",
+  ctaHref = "/services",
+  ctaLabelKey = "viewAllServices",
+}: {
+  source?: "services" | "onsiteExperiences";
+  ns?: string;
+  ctaHref?: string;
+  ctaLabelKey?: string;
+} = {}) {
   const content = getContent(useLocale() as Locale);
-  const t = useTranslations("servicesSection");
+  const data = content[source];
+  const t = useTranslations(ns);
   const tc = useTranslations("common");
   return (
     <section
@@ -28,7 +39,7 @@ export function ServicesSection() {
       </header>
 
       <div className="flex w-full flex-col gap-[20px]">
-        {content.services.map((service) => (
+        {data.map((service) => (
           <ServiceRow key={service.number} service={service} />
         ))}
       </div>
@@ -44,10 +55,10 @@ export function ServicesSection() {
           {t("intro")}
         </motion.p>
         <Link
-          href="/services"
+          href={ctaHref}
           className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
         >
-          <MxpSlideUnderline>{tc("viewAllServices")}</MxpSlideUnderline>
+          <MxpSlideUnderline>{tc(ctaLabelKey)}</MxpSlideUnderline>
         </Link>
       </footer>
     </section>
