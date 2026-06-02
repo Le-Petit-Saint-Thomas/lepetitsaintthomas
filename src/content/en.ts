@@ -1,3 +1,586 @@
-// English content. Until Phase 4 (translation) this mirrors the FR module so the
-// site builds in both locales; Phase 4 replaces this with a real English SiteContent.
-export { fr as en } from "./fr";
+import type { Activity, FooterLink, GalleryImage, Housing, Service } from "@/types/content";
+import type {
+  ActivityDetail,
+  GalleryGroup,
+  HousingDetail,
+  SiteContent,
+} from "./types";
+
+// Le Clos du Petit Saint Thomas — English content.
+// Translated from the canonical French module (./fr); structure mirrors fr.ts exactly.
+// Filler written to fill rich template sections is marked TODO(content).
+
+export const housings: Housing[] = [
+  {
+    slug: "la-villa-arty",
+    name: "La Villa Arty",
+    description:
+      "A 4-star, two-storey house for up to 12 guests, with an \"Arty\" decor that celebrates local artists — complete with its own sauna and private entrance.",
+    href: "/hebergements/la-villa-arty",
+    thumbImage: "/photos/housing/entree-arty.jpg",
+    mainImage: "/photos/housing/entree-arty.jpg",
+  },
+  {
+    slug: "l-atelier-d-artistes",
+    name: "L'Atelier d'Artistes",
+    description:
+      "A renovated former painter's studio, rated 4 stars, for up to 6 guests, with its large glass roof opening onto the courtyard and its own private entrance.",
+    href: "/hebergements/l-atelier-d-artistes",
+    thumbImage: "/photos/housing/entree-artiste.jpg",
+    mainImage: "/photos/housing/entree-artiste.jpg",
+  },
+  {
+    slug: "le-clos-du-petit-saint-thomas",
+    name: "Le Clos du Petit Saint Thomas",
+    description:
+      "La Villa Arty and L'Atelier d'Artistes brought together: up to 18 beds and a fully private outdoor space, set around the 17th-century courtyard.",
+    href: "/hebergements/le-clos-du-petit-saint-thomas",
+    thumbImage: "/photos/housing/patio.jpg",
+    mainImage: "/photos/housing/patio.jpg",
+  },
+];
+
+export const housingDetails: Record<string, HousingDetail> = {
+  "la-villa-arty": {
+    ...housings[0],
+    tagline: "An artists' house, for up to 12 guests",
+    intro:
+      "La Villa Arty is a two-storey house available to rent all year round and rated 4 stars. It sleeps up to 12 guests and has its own private entrance. The decor is resolutely \"Arty\", with bold artistic touches and a celebration of our local artists. Enjoy the Paul Baudry, Henry Simon and Florelle bedrooms…",
+    storyHeading: "The Arty spirit",
+    storyBody:
+      "The decor celebrates local artists, right down to the names of the bedrooms: Paul Baudry, Henry Simon, Florelle. That is the very spirit of the house.",
+    designToneSubtitle:
+      "An \"Arty\" decor that puts local artists centre stage.",
+    rooms: [
+      {
+        count: "4",
+        name: "double bedrooms",
+        description:
+          "Spacious and light-filled, each with its own bathroom — including the Paul Baudry, Henry Simon and Florelle bedrooms, reached upstairs by an old wooden staircase overlooking the courtyard.",
+      },
+      {
+        count: "1",
+        name: "living room & dining room",
+        description:
+          "On the ground floor, a cosy living room with two double sofa beds and a welcoming dining room.",
+      },
+      {
+        count: "1",
+        name: "fully equipped kitchen",
+        description: "Everything you need to cook and gather together.",
+      },
+      {
+        count: "1",
+        name: "four-person sauna",
+        description:
+          "Set in the old wood-fired oven room, with its own shower room and WC.",
+      },
+    ],
+    roomFeaturesTitle: "At your disposal:",
+    roomFeatures: [
+      "Beds made up on arrival",
+      "Household & bath linen (sheets, towels, tea towels)",
+      "Eco-friendly shampoo & shower gel",
+      "Fully equipped kitchen & appliances",
+      "Bikes available",
+      "WiFi",
+      "Four-person sauna",
+      "Free parking & terrace",
+    ],
+    amenitiesSubtitle: "Up to 12 guests — 4 bedrooms, 5 bathrooms",
+    amenities: [
+      { title: "Capacity", description: "up to 12 guests (12 beds)" },
+      { title: "Bedrooms", description: "4 double bedrooms + 2 double sofa beds" },
+      { title: "Bathrooms", description: "5 bathrooms" },
+      { title: "Sauna", description: "four-person sauna" },
+      { title: "Outdoors", description: "terrace, courtyard access & free parking" },
+      { title: "Amenities", description: "WiFi, appliances, private entrance" },
+    ],
+    locationHeading: "Location",
+    locationBody:
+      "In the heart of the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance; the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+    galleryHeading: "La Villa Arty in pictures",
+    galleryBlurb:
+      "The living room, the artists' bedrooms, the sauna and the inner courtyard.",
+    galleryImages: [
+      { src: "/photos/housing/entree-arty.jpg", alt: "Entrance to La Villa Arty" },
+      { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery2.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery3.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery4.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery5.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery6.jpg", alt: "La Villa Arty" },
+    ],
+  },
+  "l-atelier-d-artistes": {
+    ...housings[1],
+    tagline: "A painter's studio, for up to 6 guests",
+    intro:
+      "L'Atelier d'Artistes is a former painter's studio, now renovated, available to rent all year round and rated 4 stars. It sleeps up to 6 guests and has its own private entrance.",
+    storyHeading: "The studio spirit",
+    storyBody:
+      "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard. You cook here, you gather here, and the light pours in all day long.",
+    designToneSubtitle:
+      "The character of a former painter's studio, bathed in light by its glass roof.",
+    rooms: [
+      {
+        count: "1",
+        name: "spacious suite",
+        description: "Upstairs, a spacious, light-filled suite.",
+      },
+      {
+        count: "1",
+        name: "double bedroom",
+        description: "Also upstairs, a double bedroom opening onto the courtyard.",
+      },
+      {
+        count: "1",
+        name: "living room & glass roof",
+        description:
+          "On the ground floor, a cosy living room with a double sofa bed and a large glass roof overlooking the courtyard, for cooking and gathering together.",
+      },
+      {
+        count: "1",
+        name: "shower room & laundry",
+        description: "A shower room with WC and a laundry room complete the setup.",
+      },
+    ],
+    roomFeaturesTitle: "At your disposal:",
+    roomFeatures: [
+      "Beds made up on arrival",
+      "Household & bath linen (sheets, towels, tea towels)",
+      "Eco-friendly shampoo & shower gel",
+      "Fully equipped kitchen & appliances",
+      "Bikes available",
+      "WiFi",
+      "Free parking & terrace",
+    ],
+    amenitiesSubtitle: "Up to 6 guests — 2 bedrooms, 2 bathrooms",
+    amenities: [
+      { title: "Capacity", description: "up to 6 guests (6 beds)" },
+      { title: "Bedrooms", description: "1 suite + 1 double bedroom + 1 double sofa bed" },
+      { title: "Bathrooms", description: "2 bathrooms" },
+      { title: "Glass roof", description: "large glass roof overlooking the courtyard" },
+      { title: "Outdoors", description: "terrace, courtyard access & free parking" },
+      { title: "Amenities", description: "WiFi, appliances, laundry, private entrance" },
+    ],
+    locationHeading: "Location",
+    locationBody:
+      "In the heart of the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance; the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+    galleryHeading: "L'Atelier d'Artistes in pictures",
+    galleryBlurb:
+      "The living room, the glass roof, the bedrooms and the courtyard.",
+    galleryImages: [
+      { src: "/photos/housing/entree-artiste.jpg", alt: "Entrance to L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery2.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery4.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery5.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery6.jpg", alt: "L'Atelier d'Artistes" },
+    ],
+  },
+  "le-clos-du-petit-saint-thomas": {
+    ...housings[2],
+    tagline: "Both gîtes together, sleeping up to 18",
+    // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
+    // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
+    intro:
+      "Le Clos du Petit Saint Thomas brings together La Villa Arty (12 beds) and L'Atelier d'Artistes (6 beds), linked by the courtyard. Book the whole property for up to 18 guests, with a fully private outdoor space.",
+    storyHeading: "Two 17th-century buildings",
+    storyBody:
+      "More than 400 m² renovated by two local architects, who sought the balance between old-world charm and modern comfort, with an artistic decor. The two buildings and their courtyard, with no overlooking neighbours, were designed like a private hotel.",
+    designToneSubtitle:
+      "Old-world charm and modern comfort, around a courtyard with no overlooking neighbours.",
+    rooms: [
+      {
+        count: "6",
+        name: "bedrooms",
+        description:
+          "4 bedrooms in La Villa Arty and 2 in L'Atelier d'Artistes, each with its own bathroom.",
+      },
+      {
+        count: "1",
+        name: "80 m² courtyard",
+        description:
+          "A paved, leafy inner courtyard with no overlooking neighbours, linking the two buildings — plancha grill, fire pit and large garden table.",
+      },
+      {
+        count: "1",
+        name: "four-person sauna",
+        description: "In La Villa Arty, set in the old wood-fired oven room.",
+      },
+      {
+        count: "2",
+        name: "living rooms & equipped kitchens",
+        description:
+          "Each house has its own living room, its own fully equipped kitchen and its own private entrance.",
+      },
+    ],
+    roomFeaturesTitle: "At your disposal:",
+    roomFeatures: [
+      "Beds made up on arrival",
+      "Household & bath linen (sheets, towels, tea towels)",
+      "Eco-friendly shampoo & shower gel",
+      "Two fully equipped kitchens & appliances",
+      "Bikes available",
+      "WiFi",
+      "Four-person sauna",
+      "80 m² courtyard: plancha grill, fire pit & large garden table",
+    ],
+    amenitiesSubtitle: "Sleeps up to 18 — fully private outdoor space",
+    amenities: [
+      { title: "Capacity", description: "sleeps up to 18 (12 + 6)" },
+      { title: "Bedrooms", description: "6 bedrooms in total" },
+      { title: "Bathrooms", description: "7 bathrooms (5 + 2)" },
+      { title: "Courtyard", description: "80 m² inner courtyard, no overlooking neighbours" },
+      { title: "Sauna", description: "four-person sauna in La Villa Arty" },
+      { title: "Outdoors", description: "fully private, free parking" },
+    ],
+    locationHeading: "Location",
+    locationBody:
+      "Right in the village of La Garnache, on a quiet street with no overlooking neighbours, between Nantes, Challans and Noirmoutier. Every amenity is within walking distance; beaches, Puy du Fou and the Marais Breton Vendéen are all close by.",
+    galleryHeading: "Le Clos in pictures",
+    galleryBlurb:
+      "The courtyard, the two buildings and their living spaces.",
+    galleryImages: [
+      { src: "/photos/housing/patio.jpg", alt: "The courtyard of Le Clos" },
+      { src: "/photos/housing/patio-gallery1.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery2.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery3.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/entree-arty.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/entree-artiste.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/patio-gallery4.jpg", alt: "The courtyard" },
+    ],
+  },
+};
+
+// Home "Services" section — 4 cards summarising what's included / on offer.
+export const services: Service[] = [
+  {
+    number: "01",
+    title: "Included services",
+    description:
+      "Beds made up, household and bath linen, eco-friendly bath products, crockery and tea towels: everything is ready the moment you arrive.",
+    image: "/photos/service/shower.jpg",
+  },
+  {
+    number: "02",
+    title: "Kitchen & appliances",
+    description:
+      "A fully equipped kitchen, a complete set of appliances, and even a few bikes for you to use.",
+    image: "/photos/service/kitchen.jpg",
+  },
+  {
+    number: "03",
+    title: "Housekeeping",
+    description:
+      "For stays of 10 days or more, a clean is included to refresh the bed linen and towels.",
+    image: "/photos/service/sink.jpg",
+  },
+  {
+    number: "04",
+    title: "Bespoke services",
+    description:
+      "Homemade breakfast baskets, takeaway meals, wine tasting, sports coaching, in-home massage, private driver… to book before or during your stay.",
+    image: "/photos/service/breakfast.jpg",
+  },
+];
+
+// Paid add-ons shown on the dedicated /services page (with real prices).
+export const extraServices: Service[] = [
+  {
+    number: "05",
+    title: "100% homemade breakfast basket",
+    description:
+      "Prepared by Le Petit Saint Thomas. €12/person for the sweet version, €19/person for the sweet + savoury version. Order before 10am the day before.",
+    image: "/photos/service/breakfast.jpg",
+  },
+  {
+    number: "06",
+    title: "Aperitifs, takeaway meals & grills",
+    description:
+      "Homemade by the Le Petit Saint Thomas restaurant. Order before 12pm the day before, delivered on site.",
+    image: "/photos/service/table.jpg",
+  },
+  {
+    number: "07",
+    title: "Grocery basket delivery",
+    description: "Before you arrive, ordered in advance.",
+    image: "/photos/service/grocery.jpg",
+  },
+  {
+    number: "08",
+    title: "Wine tasting",
+    description:
+      "Tailor-made and hosted by a professional. From 2 to 18 guests, from €30/person.",
+    image: "/photos/service/wine.jpg",
+  },
+  {
+    number: "09",
+    title: "In-home massage",
+    description:
+      "A one-hour full-body treatment with organic oil, by a professional. €65/hour.",
+    image: "/photos/service/massage.jpg",
+  },
+  {
+    number: "10",
+    title: "Sports coaching",
+    description:
+      "Strength training, cross training or pilates, solo or in a group. €55/hour for a group of at least 2 people.",
+    image: "/photos/service/sea.jpg", // TODO(content): no dedicated sport photo — placeholder
+  },
+];
+
+export const allServices: Service[] = [...services, ...extraServices];
+
+// Home "On-site experiences" section.
+export const onsiteExperiences: Service[] = [
+  {
+    number: "01",
+    title: "The sauna",
+    description:
+      "A four-person sauna in La Villa Arty, set in the old bakehouse. Perfect after a day in the fresh air.",
+    image: "/photos/home/sauna.jpg",
+  },
+  {
+    number: "02",
+    title: "The 17th-century courtyard",
+    description:
+      "An 80 m² inner courtyard, paved and leafy, with no overlooking neighbours: plancha grill, fire pit and large garden table, surrounded by agapanthus and hydrangeas.",
+    image: "/photos/housing/patio.jpg",
+  },
+  {
+    number: "03",
+    title: "An artists' decor",
+    description:
+      "\"Arty\" interiors that celebrate local artists, right down to the names of the bedrooms.",
+    image: "/photos/housing/arty-gallery1.jpg",
+  },
+  {
+    number: "04",
+    title: "Private hire",
+    description:
+      "Family gatherings, intimate weddings, seminars, photo shoots… book the whole of Le Clos for your events, with or without overnight stays.",
+    image: "/photos/privatisation/meeting.jpg",
+  },
+];
+
+// "Activities" repurposed → Alentours (the area).
+export const activities: Activity[] = [
+  { slug: "plages", title: "The beaches", image: "/photos/service/sea.jpg" },
+  { slug: "puy-du-fou", title: "Puy du Fou", image: "/photos/service/puy-fou.png" },
+  { slug: "passage-du-gois", title: "The Passage du Gois", image: "/photos/service/gois.png" },
+  { slug: "noirmoutier", title: "The island of Noirmoutier", image: "/photos/service/gois.png" },
+  { slug: "marais-breton", title: "The Marais Breton Vendéen", image: "/photos/service/sea.jpg" },
+  { slug: "a-velo", title: "By bike", image: "/photos/gallery/optimized/galerie6.webp" },
+  { slug: "commerces", title: "Everything on foot", image: "/photos/gallery/optimized/galerie3.webp" },
+];
+
+export const activityDetails: ActivityDetail[] = [
+  {
+    ...activities[0],
+    tagline: "20 minutes from the nearest beaches.",
+    description:
+      "Saint-Jean-de-Monts 20 min away, the port of Saint-Gilles-Croix-de-Vie 25 min, the island of Noirmoutier and its Passage du Gois 30 min, the bay of Les Sables-d'Olonne 1 hr.",
+  },
+  {
+    ...activities[1],
+    tagline: "The great park an hour away.",
+    description:
+      "Puy du Fou, voted best park in the world several times over, is a 1-hour drive from Le Clos — a day not to be missed.",
+  },
+  {
+    ...activities[2],
+    tagline: "The road that vanishes under the sea.",
+    description:
+      "The famous Passage du Gois, which links the mainland to the island of Noirmoutier, is 30 minutes away — best discovered at low tide.",
+  },
+  {
+    ...activities[3],
+    tagline: "The island of mimosas.",
+    description:
+      "The island of Noirmoutier, with its salt marshes and beaches, is 30 minutes away by bridge or via the Passage du Gois.",
+  },
+  {
+    ...activities[4],
+    tagline: "Between marshland and bocage.",
+    description:
+      "La Garnache is bordered on one side by the Marais Breton Vendéen and on the other by the bocage with its meadows and woodlands — ideal for nature walks.",
+  },
+  {
+    ...activities[5],
+    tagline: "Explore by bike.",
+    description:
+      "Bikes are available for you to explore the village and the surrounding paths.",
+  },
+  {
+    ...activities[6],
+    tagline: "Everything is within walking distance.",
+    description:
+      "Supermarket, bakery, pharmacy, restaurant, bank, florist, tobacconist and post office are all on foot. Challans is 5 min away by car, Nantes 45 min.",
+  },
+];
+
+export const extraActivityDetails: ActivityDetail[] = [];
+
+export const allActivityDetails: ActivityDetail[] = [
+  ...activityDetails,
+  ...extraActivityDetails,
+];
+
+// Home gallery marquee — 5 images.
+export const galleryImages: GalleryImage[] = [
+  { src: "/photos/gallery/optimized/galerie1.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie2.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie3.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie4.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie5.webp", alt: "Le Clos du Petit Saint Thomas" },
+];
+
+// Extended gallery for the /gallery page.
+export const fullGallery: GalleryImage[] = [
+  ...galleryImages,
+  { src: "/photos/gallery/optimized/galerie6.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie7.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie8.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie9.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie10.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie11.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie12.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie13.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie14.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/salon-clos.webp", alt: "The living room of Le Clos" },
+];
+
+// /gallery page — three housing-grouped photo grids.
+export const galleryByHousing: GalleryGroup[] = [
+  {
+    slug: "la-villa-arty",
+    anchor: "la-villa-arty",
+    label: "La Villa Arty",
+    images: [
+      { src: "/photos/housing/entree-arty.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery2.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery3.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery4.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery5.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery6.jpg", alt: "La Villa Arty" },
+    ],
+  },
+  {
+    slug: "l-atelier-d-artistes",
+    anchor: "l-atelier-d-artistes",
+    label: "L'Atelier d'Artistes",
+    images: [
+      { src: "/photos/housing/entree-artiste.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery2.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery4.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery5.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery6.jpg", alt: "L'Atelier d'Artistes" },
+    ],
+  },
+  {
+    slug: "le-clos-du-petit-saint-thomas",
+    anchor: "le-patio",
+    label: "Le Patio & Le Clos",
+    images: [
+      { src: "/photos/housing/patio.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery1.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery2.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery3.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery4.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery5.jpg", alt: "The courtyard" },
+      { src: "/photos/housing/patio-gallery6.jpg", alt: "The courtyard" },
+    ],
+  },
+];
+
+export const faqs = [
+  {
+    q: "How many guests can the accommodations sleep?",
+    a: "La Villa Arty sleeps up to 12 guests, L'Atelier d'Artistes up to 6, and the full Clos (both together) up to 18.",
+  },
+  {
+    q: "What are the check-in and check-out times?",
+    a: "Check-in is from 3pm and check-out is before 10am. Please let us know if you expect to arrive late.",
+  },
+  {
+    q: "Are linen and bath products provided?",
+    a: "Yes: beds made up on arrival, household and bath linen (sheets, towels, tea towels) and eco-friendly bath products (shower gel, soap, shampoo) are all included.",
+  },
+  {
+    q: "Is there a sauna?",
+    a: "Yes, a four-person sauna is located in La Villa Arty, set in the old wood-fired oven room.",
+  },
+  {
+    q: "Is housekeeping included?",
+    a: "The cleaning fee is payable separately at the time of booking. For stays of more than 10 days, an additional clean is included.",
+  },
+  {
+    q: "How much is the security deposit?",
+    a: "A deposit of €2,000 is required per building (La Villa Arty or L'Atelier d'Artistes), so €4,000 for the full Clos.",
+  },
+  {
+    q: "Can the property be hired privately for an event?",
+    a: "Yes. Le Clos, La Villa Arty and L'Atelier d'Artistes can be hired privately for your personal or professional events, with or without overnight stays — by the half-day, the day, or for one or more nights.",
+  },
+  {
+    q: "Is WiFi available?",
+    a: "Yes, WiFi is available in both accommodations.",
+  },
+  {
+    q: "Is there parking?",
+    a: "Free parking and a terrace are at your disposal.",
+  },
+  {
+    q: "Do you offer bespoke services?",
+    a: "Yes: homemade breakfast baskets, takeaway meals, wine tasting, sports coaching, in-home massage, private driver… to book before or during your stay.",
+  },
+];
+
+export const contact = {
+  address: "Centre bourg, 85710 La Garnache",
+  email: "contact@leclosdupetitsaintthomas.com",
+  emailHref: "mailto:contact@leclosdupetitsaintthomas.com",
+  phone: "02 51 49 05 99",
+  phoneHref: "tel:+33251490599",
+};
+
+export const sitemapLinks: FooterLink[] = [
+  { label: "Home", href: "/" },
+  { label: "About", href: "/about" },
+  { label: "Services", href: "/services" },
+  { label: "The area", href: "/alentours" },
+  { label: "Gallery", href: "/gallery" },
+  { label: "Private hire", href: "/privatisation" },
+  { label: "Contact", href: "/contact" },
+];
+
+export const socialLinks: FooterLink[] = [
+  { label: "Facebook", href: "https://www.facebook.com/leclosdupetitsaintthomas", external: true },
+  { label: "Instagram", href: "https://www.instagram.com/leclosdupetitsaintthomas/", external: true },
+];
+
+export const en: SiteContent = {
+  housings,
+  housingDetails,
+  services,
+  extraServices,
+  allServices,
+  onsiteExperiences,
+  activities,
+  activityDetails,
+  extraActivityDetails,
+  allActivityDetails,
+  galleryImages,
+  fullGallery,
+  galleryByHousing,
+  faqs,
+  contact,
+  sitemapLinks,
+  socialLinks,
+};

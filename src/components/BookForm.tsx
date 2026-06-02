@@ -2,12 +2,14 @@
 
 import type { FormEvent } from "react";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
 export function BookForm() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("form");
+  const tc = useTranslations("common");
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -17,84 +19,73 @@ export function BookForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      aria-label="Booking form"
+      aria-label={t("bookingFormAria")}
       className="flex w-full flex-col gap-[20px] md:gap-[30px]"
     >
       <div className="grid grid-cols-2 gap-[20px] md:gap-[30px]">
         <FormField
-          label="First name"
+          label={t("firstName")}
           name="firstName"
           required
-          placeholder="Jhon"
+          placeholder={t("firstNamePlaceholder")}
           autoComplete="given-name"
         />
         <FormField
-          label="Last name"
+          label={t("lastName")}
           name="lastName"
           required
-          placeholder="Doe"
+          placeholder={t("lastNamePlaceholder")}
           autoComplete="family-name"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-[20px] md:gap-[30px]">
         <FormField
-          label="Your email"
+          label={t("email")}
           name="email"
           type="email"
           required
-          placeholder="example@email.com"
+          placeholder={t("emailPlaceholder")}
           autoComplete="email"
         />
         <FormField
-          label="Your phone"
+          label={t("phone")}
           name="phone"
           type="tel"
           required
-          placeholder="+01 2345678901"
+          placeholder={t("phonePlaceholder")}
           autoComplete="tel"
         />
       </div>
 
       <SelectField
-        label="Select Hotel"
-        name="hotel"
+        label={t("selectHousing")}
+        name="housing"
         required
-        placeholder="Select Hotel..."
+        placeholder={t("selectHousingPlaceholder")}
         options={content.housings.map((h) => ({ value: h.slug, label: h.name }))}
       />
 
       <div className="grid grid-cols-2 gap-[20px] md:gap-[30px]">
-        <FormField
-          label="Date of stay"
-          name="dateOfStay"
-          type="date"
-          required
-        />
-        <FormField
-          label="Date of leave"
-          name="dateOfLeave"
-          type="date"
-          required
-        />
+        <FormField label={t("dateOfStay")} name="dateOfStay" type="date" required />
+        <FormField label={t("dateOfLeave")} name="dateOfLeave" type="date" required />
       </div>
 
       <FormField
-        label="Add on Activities & Services"
+        label={t("addons")}
         name="addons"
         textarea
-        required
-        placeholder="Swimming, Cooking masterclass etc..."
+        placeholder={t("addonsPlaceholder")}
         textareaMinHeight={50}
         textareaRows={2}
       />
 
       <FormField
-        label="Your Message"
+        label={t("message")}
         name="message"
         textarea
         required
-        placeholder="Write your text here..."
+        placeholder={t("messagePlaceholder")}
         textareaMinHeight={150}
         textareaRows={2}
       />
@@ -103,7 +94,7 @@ export function BookForm() {
         type="submit"
         className="mt-[20px] block self-start font-serif text-[18px] font-normal leading-[19.8px] text-ink md:mt-[20px] md:text-[22px] md:leading-[24.2px] lg:mt-[30px] lg:text-[28px] lg:leading-[32px]"
       >
-        <MxpSlideUnderline>Book Now</MxpSlideUnderline>
+        <MxpSlideUnderline>{tc("bookNow")}</MxpSlideUnderline>
       </button>
     </form>
   );
@@ -194,7 +185,7 @@ function SelectField({
         className="h-[51px] border-b border-ink/30 bg-transparent px-0 py-4 font-sans text-[16px] font-normal leading-[19.2px] text-ink outline-none transition-colors focus:border-ink"
       >
         <option value="" disabled>
-          {placeholder ?? "Select..."}
+          {placeholder ?? "…"}
         </option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
