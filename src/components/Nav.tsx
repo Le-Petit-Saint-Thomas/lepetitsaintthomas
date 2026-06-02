@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Link } from "@/i18n/navigation";
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { motion } from "framer-motion";
 import { StarMarkIcon } from "@/components/icons";
 import { SlideUnderline } from "@/components/SlideUnderline";
@@ -46,7 +47,13 @@ export function Nav() {
           </span>
         </Link>
 
-        <button
+        <div
+          className={`flex items-center gap-[16px] md:gap-[24px] ${
+            open ? "text-ink" : ""
+          }`}
+        >
+          <LocaleSwitcher />
+          <button
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
@@ -92,7 +99,8 @@ export function Nav() {
             }}
             transition={HAMBURGER_TRANSITION}
           />
-        </button>
+          </button>
+        </div>
       </nav>
 
       <div
