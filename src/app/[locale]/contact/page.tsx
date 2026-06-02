@@ -53,7 +53,7 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
                 <div className="flex flex-col gap-[10px]">
                   <h3 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">{t("heading")}</h3>
                   <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
-                    Let&rsquo;s talk. Whatever you need, we&rsquo;re ready to help.
+                    {t("blurb")}
                   </p>
                 </div>
                 <div className="flex flex-col gap-[14px]">
@@ -78,6 +78,20 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
                 <ContactItem label={t("addressLabel")} stack>
                   <h5 className="max-w-[220px] font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]">{content.contact.address}</h5>
                 </ContactItem>
+                {/* Google Maps embed below the address. data-lenis-prevent + inline
+                    pointer-events re-enable interaction (globals.css disables iframe
+                    pointer-events during smooth scroll). */}
+                <div data-lenis-prevent className="w-full overflow-hidden border border-ink/15">
+                  <iframe
+                    title={t("mapTitle")}
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d129398.49721758532!2d-1.9376673707800434!3d46.94388794122046!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x4805afaa9a806a89%3A0x290566c26fa80eb6!2sLe%20Clos%20du%20Petit%20Saint%20Thomas!5e0!3m2!1sfr!2sfr!4v1780414366511!5m2!1sfr!2sfr"
+                    className="block h-[280px] w-full md:h-[320px]"
+                    style={{ border: 0, pointerEvents: "auto" }}
+                    loading="lazy"
+                    allowFullScreen
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
               </AnimatedFadeUp>
 
               <AnimatedFadeUp delay={0.15} className="order-1 md:order-none">

@@ -543,7 +543,7 @@ export const faqs = [
 ];
 
 export const contact = {
-  address: "Centre bourg, 85710 La Garnache",
+  address: "16 Grand Rue, 85710 La Garnache",
   email: "contact@leclosdupetitsaintthomas.com",
   emailHref: "mailto:contact@leclosdupetitsaintthomas.com",
   phone: "02 51 49 05 99",

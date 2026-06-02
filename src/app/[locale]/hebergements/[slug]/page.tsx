@@ -22,8 +22,8 @@ import { localeAlternates } from "@/lib/seo";
 type Params = { locale: string; slug: string };
 
 const heroImageOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/housing/entree-arty.jpg",
-  "l-atelier-d-artistes": "/photos/housing/entree-artiste.jpg",
+  "la-villa-arty": "/photos/gallery/optimized/galerie2.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie5.webp",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 
@@ -46,14 +46,14 @@ const staggeredGalleryOverrides: Record<string, { src: string; alt: string }[]> 
 };
 
 const roomsImageOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/housing/arty-gallery4.jpg",
-  "l-atelier-d-artistes": "/photos/housing/artiste-gallery4.jpg",
-  "le-clos-du-petit-saint-thomas": "/photos/housing/patio-gallery4.jpg",
+  "la-villa-arty": "/photos/gallery/optimized/galerie3.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie6.webp",
+  "le-clos-du-petit-saint-thomas": "/photos/gallery/optimized/galerie9.webp",
 };
 
 const designToneOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/housing/arty-gallery5.jpg",
-  "l-atelier-d-artistes": "/photos/housing/artiste-gallery5.jpg",
+  "la-villa-arty": "/photos/gallery/optimized/galerie4.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie11.webp",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 

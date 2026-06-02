@@ -7,12 +7,12 @@ import { getContent } from "@/content";
 
 const BASE = "https://leclosdupetitsaintthomas.com";
 
-// La Garnache town centre (approximate). TODO(content): confirm exact coordinates with owner.
-const GEO = { latitude: 46.8917, longitude: -1.8233 };
+// Le Clos du Petit Saint Thomas, 16 Grand Rue, La Garnache (from Google Maps pin).
+const GEO = { latitude: 46.8899023, longitude: -1.8312939 };
 
 const POSTAL_ADDRESS = {
   "@type": "PostalAddress",
-  streetAddress: "Centre bourg",
+  streetAddress: "16 Grand Rue",
   addressLocality: "La Garnache",
   postalCode: "85710",
   addressRegion: "Vendée",

@@ -65,7 +65,7 @@ export default async function Home({
           />
           <ActivitiesSection />
           <BannerSection
-            imageSrc="/photos/home/table.jpg"
+            imageSrc="/photos/gallery/optimized/galerie10.webp"
             imageAlt={t("banner2alt")}
             bigWords={[t("banner2w1"), t("banner2w2"), t("banner2w3")]}
             italicWord={1}

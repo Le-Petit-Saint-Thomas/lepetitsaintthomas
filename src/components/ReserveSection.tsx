@@ -42,7 +42,7 @@ export function ReserveSection() {
       {/* Bundle bg is a parallax layer: 1008px in the 960 clip (48px overflow,
           top-aligned), translateY -100 -> +107 across the traversal (slope 0.111). */}
       <ParallaxImage
-        src="/photos/housing/arty-gallery2.jpg"
+        src="/photos/gallery/optimized/galerie14.webp"
         alt="Le Clos du Petit Saint Thomas"
         fill
         sizes="100vw"
