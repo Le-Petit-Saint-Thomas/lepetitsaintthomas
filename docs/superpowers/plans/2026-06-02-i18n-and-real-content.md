@@ -759,3 +759,19 @@ Update `heroImageOverrides`, `staggeredGalleryOverrides`, `roomsImageOverrides`,
 - **Out of scope** (OpenPro, favicon/OG, brand-font pass, extra locales) intentionally excluded.
 - **Type consistency:** `Housing`/`HousingDetail`, `getContent(locale)`, `housings`/`housingDetails`, `galleryByHousing`, `onsiteExperiences` used consistently across tasks.
 - **Known judgement calls flagged for executor:** client components (`Nav`/`Footer`) receiving content via props vs context (Task 2.2 Step 4); legal source may be PDF (3.9); some Alentours imagery may be representative stock (flag with `TODO(content)`).
+
+---
+
+## Execution addendum — deviations log
+
+### After Phase 1 (i18n infra)
+- **Stale `.next/dev` types:** a prior `next dev` left `.next/dev/types/validator.ts` referencing pre-move paths; `tsconfig` includes that dir, so `tsc` fails until `rm -rf .next/dev`. `next build` regenerates `.next/types` (prod) but not the dev copy. Workaround: clear `.next/dev` before `typecheck`. Not committed (`.next` is gitignored).
+- Switcher placed in the top nav bar (wraps the hamburger in a flex row, color flips to `text-ink` when the cream menu is open). No in-menu duplicate — keeps menu-open state logic untouched.
+
+### After Phase 2 (content model)
+- **Client components read `getContent(useLocale() as Locale)` directly** instead of prop-drilling (Task 2.2 Step 4's two options → chose the simpler one). `getContent` is a pure function over static fr/en data, so it's client-safe; avoids threading content through `Nav`/`Footer`. Both locale bundles ship to the client (text-only, negligible).
+- **`content/en.ts` re-exports `fr`** as an interim (`export { fr as en }`) so the site builds bilingually; Phase 4 replaces it with a real English `SiteContent`.
+- **`hotels/[slug]/generateStaticParams` uses `getContent("en")`** to enumerate slugs — safe while en=fr; revisit in Phase 4 if EN slugs ever diverge (they won't; slugs are locale-agnostic).
+- **Phase 2.3 split:** the message *catalogs* (`messages/{fr,en}.json`, 54 stable chrome keys) are created now, but **per-component string wiring is folded into Phase 3**. Rationale: Phase 3 already edits every section/page for real content, so wiring `t()` calls there means **one edit per component** instead of two. Page-specific headings/taglines are externalized **with their real French values in Phase 3**, not as throwaway English in 2.3.
+- Static `export const metadata` (Bellevoire) still present on `contact`/`gallery`/`services` pages — left for Phase 3/5 localization (converted to `generateMetadata`).
+- Type move: `HousingDetail`/`ActivityDetail`/`SiteContent` now live in `src/content/types.ts`; `src/lib/utils.ts` (the `cn` helper) stays put.
