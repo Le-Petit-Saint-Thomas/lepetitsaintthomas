@@ -56,7 +56,7 @@ export default async function ServicesPage({
           taglineWidthTablet={350}
           tagline={t("tagline")}
           imageSrc="/photos/service/kitchen.jpg"
-          imageAlt="Bellevoire experience"
+          imageAlt="Le Clos du Petit Saint Thomas"
         />
 
         <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]">
