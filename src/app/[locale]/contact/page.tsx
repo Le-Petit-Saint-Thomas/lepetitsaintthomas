@@ -7,7 +7,8 @@ import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ReserveCTA } from "@/components/ReserveCTA";
 import { FAQSection } from "@/components/FAQSection";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { contact } from "@/lib/content";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 export const metadata: Metadata = {
   title: "Contact — Bellevoire",
@@ -15,7 +16,9 @@ export const metadata: Metadata = {
     "Whether you're planning your stay or have a special request, our team is here to guide you.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const content = getContent(locale as Locale);
   return (
     <>
       <Nav />
@@ -51,23 +54,23 @@ export default function ContactPage() {
                 </div>
                 <div className="flex flex-col gap-[14px]">
                   <ContactItem label="Email">
-                    <a href={contact.emailHref} className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">
-                      <MxpSlideUnderline>{contact.email}</MxpSlideUnderline>
+                    <a href={content.contact.emailHref} className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">
+                      <MxpSlideUnderline>{content.contact.email}</MxpSlideUnderline>
                     </a>
                   </ContactItem>
                   <ContactItem label="Phone">
-                    <a href={contact.phoneHref} className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">
-                      <MxpSlideUnderline>{contact.phone}</MxpSlideUnderline>
+                    <a href={content.contact.phoneHref} className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">
+                      <MxpSlideUnderline>{content.contact.phone}</MxpSlideUnderline>
                     </a>
                   </ContactItem>
                   <ContactItem label="Whatsapp">
                     <a href="https://wa.me/0112345678900" target="_blank" rel="noopener noreferrer" className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">
-                      <MxpSlideUnderline>{contact.phone}</MxpSlideUnderline>
+                      <MxpSlideUnderline>{content.contact.phone}</MxpSlideUnderline>
                     </a>
                   </ContactItem>
                 </div>
                 <ContactItem label="Address" stack>
-                  <h5 className="max-w-[220px] font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]">{contact.address}</h5>
+                  <h5 className="max-w-[220px] font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]">{content.contact.address}</h5>
                 </ContactItem>
               </AnimatedFadeUp>
 

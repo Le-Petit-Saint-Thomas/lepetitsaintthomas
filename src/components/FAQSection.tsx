@@ -4,7 +4,9 @@ import { useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
-import { faqs } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 // Accordion expansion easing — a custom curve tuned for height-animation
 // (gentle slow-start, smooth deceleration as the drawer settles open).
@@ -12,6 +14,7 @@ const ACCORDION_EASE = [0.04, 0.62, 0.23, 0.98] as const;
 const ICON_EASE = [0.65, 0, 0.35, 1] as const;
 
 export function FAQSection() {
+  const content = getContent(useLocale() as Locale);
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   return (
@@ -25,7 +28,7 @@ export function FAQSection() {
 
       <LayoutGroup>
         <div className="mt-10 flex w-full max-w-[1340px] flex-col gap-6 md:mt-[60px] lg:mt-[100px]">
-          {faqs.map((item, i) => {
+          {content.faqs.map((item, i) => {
             const open = openIdx === i;
             return (
               <AnimatedFadeUp

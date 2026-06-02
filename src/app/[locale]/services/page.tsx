@@ -9,7 +9,8 @@ import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { AnimatedImageReveal } from "@/components/motion/AnimatedImageReveal";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
-import { allServices } from "@/lib/content";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 import type { Service } from "@/types/content";
 
 export const metadata: Metadata = {
@@ -30,7 +31,13 @@ const serviceImageOverrides: Record<string, string> = {
 
 const imgFor = (s: Service): string => serviceImageOverrides[s.title] ?? s.image;
 
-export default function ServicesPage() {
+export default async function ServicesPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const content = getContent(locale as Locale);
   return (
     <>
       <Nav />
@@ -71,7 +78,7 @@ export default function ServicesPage() {
 
           {/* Every Detail, Personally Curated — bundle's horizontal sticky scroller */}
           <ServicesHorizontalScroller
-            services={allServices.map((s) => ({ ...s, resolvedImage: imgFor(s) }))}
+            services={content.allServices.map((s) => ({ ...s, resolvedImage: imgFor(s) }))}
           />
         </div>
 

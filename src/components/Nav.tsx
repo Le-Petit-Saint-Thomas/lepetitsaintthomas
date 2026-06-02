@@ -6,11 +6,14 @@ import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { motion } from "framer-motion";
 import { StarMarkIcon } from "@/components/icons";
 import { SlideUnderline } from "@/components/SlideUnderline";
-import { contact, hotels, sitemapLinks } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const };
 
 export function Nav() {
+  const content = getContent(useLocale() as Locale);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
 
@@ -142,7 +145,7 @@ export function Nav() {
                   Hotels
                 </p>
                 <ul className="flex flex-col items-start gap-[15px]">
-                  {hotels.map((h) => (
+                  {content.housings.map((h) => (
                     <li key={h.slug}>
                       <Link
                         href={h.href}
@@ -161,7 +164,7 @@ export function Nav() {
                   Menu
                 </p>
                 <ul className="flex flex-col items-start gap-[10px] md:gap-[14px]">
-                  {sitemapLinks.map((l) => (
+                  {content.sitemapLinks.map((l) => (
                     <li key={l.href}>
                       <Link
                         href={l.href}
@@ -191,11 +194,11 @@ export function Nav() {
             <div className="flex w-full flex-col items-start gap-[14px] md:flex-row md:items-center md:gap-0">
               <div className="flex w-full md:w-1/2 md:justify-start">
                 <a
-                  href={contact.emailHref}
+                  href={content.contact.emailHref}
                   onClick={() => setOpen(false)}
                   className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
                 >
-                  <SlideUnderline>{contact.email}</SlideUnderline>
+                  <SlideUnderline>{content.contact.email}</SlideUnderline>
                 </a>
               </div>
               <div className="flex w-full md:w-1/2 md:justify-start">

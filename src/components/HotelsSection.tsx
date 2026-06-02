@@ -5,9 +5,12 @@ import { motion } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { hotels } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 export function HotelsSection() {
+  const content = getContent(useLocale() as Locale);
   return (
     <section
       data-framer-name="Section - Hotels"
@@ -19,7 +22,7 @@ export function HotelsSection() {
       </header>
 
       <div className="flex w-full flex-col gap-[60px] md:gap-[80px] lg:gap-[100px]">
-        {hotels.map((hotel) => (
+        {content.housings.map((hotel) => (
           <motion.article
             key={hotel.slug}
             className="flex w-full flex-col gap-[20px] md:gap-[22px] lg:flex-row lg:gap-[20px]"

@@ -2,9 +2,13 @@
 
 import type { FormEvent } from "react";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { hotels } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 export function BookForm() {
+  const content = getContent(useLocale() as Locale);
+
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // Static template — no real submit logic.
@@ -57,7 +61,7 @@ export function BookForm() {
         name="hotel"
         required
         placeholder="Select Hotel..."
-        options={hotels.map((h) => ({ value: h.slug, label: h.name }))}
+        options={content.housings.map((h) => ({ value: h.slug, label: h.name }))}
       />
 
       <div className="grid grid-cols-2 gap-[20px] md:gap-[30px]">

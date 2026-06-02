@@ -12,9 +12,10 @@ import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 import { ProgressiveBlur } from "@/components/ProgressiveBlur";
 import { BlurWordReveal } from "@/components/InnerPageHero";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { hotelDetails } from "@/lib/content";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
-type Params = { slug: string };
+type Params = { locale: string; slug: string };
 
 const heroImageOverrides: Record<string, string> = {
   "bellevoire-montmartre": "/images/hotels/montmartre/hero.png",
@@ -52,20 +53,22 @@ const designToneOverrides: Record<string, string> = {
   "bellevoire-saint-germain": "/images/hotels/saint-germain/design-tone.png",
 };
 
-export function generateStaticParams(): Params[] {
-  return Object.keys(hotelDetails).map((slug) => ({ slug }));
+export function generateStaticParams(): { slug: string }[] {
+  return Object.keys(getContent("en" as Locale).housingDetails).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { slug } = await params;
-  const hotel = hotelDetails[slug];
+  const { locale, slug } = await params;
+  const content = getContent(locale as Locale);
+  const hotel = content.housingDetails[slug];
   if (!hotel) return { title: "Hotel not found — Bellevoire" };
   return { title: `${hotel.name} — Bellevoire`, description: hotel.description };
 }
 
 export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
-  const { slug } = await params;
-  const hotel = hotelDetails[slug];
+  const { locale, slug } = await params;
+  const content = getContent(locale as Locale);
+  const hotel = content.housingDetails[slug];
   if (!hotel) notFound();
 
   const heroImage = heroImageOverrides[slug] ?? hotel.mainImage;

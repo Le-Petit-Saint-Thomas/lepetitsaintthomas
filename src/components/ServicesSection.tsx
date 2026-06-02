@@ -6,12 +6,15 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { services } from "@/lib/content";
 import type { Service } from "@/types/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function ServicesSection() {
+  const content = getContent(useLocale() as Locale);
   return (
     <section
       data-framer-name="Section - Services"
@@ -23,7 +26,7 @@ export function ServicesSection() {
       </header>
 
       <div className="flex w-full flex-col gap-[20px]">
-        {services.map((service) => (
+        {content.services.map((service) => (
           <ServiceRow key={service.number} service={service} />
         ))}
       </div>

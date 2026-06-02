@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { activities } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 // Bundle behaviour (measured): a list heading is ink (#170f0b) while its TOP is
 // above ~47.8% of the viewport height, else gray (#c7c7c7) — position-based, it
@@ -15,6 +17,7 @@ import { activities } from "@/lib/content";
 const TRIGGER_RATIO = 430 / 900;
 
 export function ActivitiesSection() {
+  const content = getContent(useLocale() as Locale);
   const [revealed, setRevealed] = useState(-1);
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
 
@@ -53,7 +56,7 @@ export function ActivitiesSection() {
         <div className="hidden w-full md:block md:w-[348px] md:shrink-0 lg:w-[516px]">
           <div className="md:sticky md:top-[100px]">
             <div className="relative h-[280px] w-full overflow-hidden md:h-[464px] md:w-[348px] lg:h-[630px] lg:w-[516px]">
-              {activities.map((a, i) => (
+              {content.activities.map((a, i) => (
                 <Image
                   key={a.slug}
                   src={a.image}
@@ -72,7 +75,7 @@ export function ActivitiesSection() {
         {/* Right: list + paragraph + CTA */}
         <div className="flex-1">
           <ul className="flex w-full flex-col">
-            {activities.map((a, i) => (
+            {content.activities.map((a, i) => (
               <li
                 key={a.slug}
                 ref={(el) => {

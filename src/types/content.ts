@@ -1,4 +1,4 @@
-export type Hotel = {
+export type Housing = {
   slug: string;
   name: string;
   description: string;

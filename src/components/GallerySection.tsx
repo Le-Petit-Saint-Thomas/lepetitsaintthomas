@@ -6,13 +6,16 @@ import { useRef } from "react";
 import { motion, useAnimationFrame, useReducedMotion } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { galleryImages } from "@/lib/content";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function GallerySection() {
+  const content = getContent(useLocale() as Locale);
   // Duplicate for a seamless marquee loop (CSS translates the track -50%).
-  const looped = [...galleryImages, ...galleryImages, ...galleryImages, ...galleryImages];
+  const looped = [...content.galleryImages, ...content.galleryImages, ...content.galleryImages, ...content.galleryImages];
   const reduce = useReducedMotion();
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
 

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { StarMarkIcon } from "@/components/icons";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { contact, hotels, sitemapLinks, socialLinks } from "@/lib/content";
 import { cn } from "@/lib/utils";
+import { useLocale } from "next-intl";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -20,6 +22,7 @@ const itemVariants = {
 };
 
 export function Footer() {
+  const content = getContent(useLocale() as Locale);
   return (
     <footer className="relative z-[2] flex w-full flex-col gap-[40px] bg-ink px-[14px] pt-[60px] pb-[30px] text-cream md:gap-[60px] md:px-[50px] lg:gap-[100px] lg:pt-[100px]">
       <motion.div
@@ -58,26 +61,26 @@ export function Footer() {
         <div className="grid w-full grid-cols-2 items-start gap-x-0 gap-y-[50px] py-[30px] md:py-[50px] lg:grid-cols-[1fr_268px_268px_268px] lg:gap-y-0">
           <FooterColumn label="CONTACT" className="order-3 col-span-2 md:order-1 md:col-span-1">
             <h5 className="w-[220px] max-w-full text-center font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream md:text-[22px] md:leading-[24.2px] lg:text-left lg:text-[28px] lg:leading-[30.8px]">
-              {contact.address}
+              {content.contact.address}
             </h5>
             <div className="mt-0 flex flex-col items-center gap-[14px] md:mt-[16px] lg:items-start">
               <a
-                href={contact.emailHref}
+                href={content.contact.emailHref}
                 className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>{contact.email}</MxpSlideUnderline>
+                <MxpSlideUnderline>{content.contact.email}</MxpSlideUnderline>
               </a>
               <a
-                href={contact.phoneHref}
+                href={content.contact.phoneHref}
                 className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>{contact.phone}</MxpSlideUnderline>
+                <MxpSlideUnderline>{content.contact.phone}</MxpSlideUnderline>
               </a>
             </div>
           </FooterColumn>
 
           <FooterColumn label="HOTELS" className="order-4 col-span-2 md:order-2 md:col-span-1">
-            {hotels.map((h) => (
+            {content.housings.map((h) => (
               <Link
                 key={h.slug}
                 href={h.href}
@@ -89,7 +92,7 @@ export function Footer() {
           </FooterColumn>
 
           <FooterColumn label="SITEMAP" className="order-1 md:order-3">
-            {sitemapLinks.map((l) => (
+            {content.sitemapLinks.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
@@ -101,7 +104,7 @@ export function Footer() {
           </FooterColumn>
 
           <FooterColumn label="SOCIALS" className="order-2 md:order-4">
-            {socialLinks.map((l) => (
+            {content.socialLinks.map((l) => (
               <a
                 key={l.label}
                 href={l.href}

@@ -1,0 +1,67 @@
+import type {
+  Activity,
+  FooterLink,
+  GalleryImage,
+  Housing,
+  Service,
+} from "@/types/content";
+
+export type HousingDetail = Housing & {
+  tagline: string;
+  intro: string;
+  storyHeading: string;
+  storyBody: string;
+  designToneSubtitle: string;
+  rooms: { count: string; name: string; description: string }[];
+  roomFeaturesTitle: string;
+  roomFeatures: string[];
+  amenitiesSubtitle: string;
+  amenities: { title: string; description: string }[];
+  locationHeading: string;
+  locationBody: string;
+  galleryHeading: string;
+  galleryBlurb: string;
+  galleryImages: GalleryImage[];
+};
+
+export type ActivityDetail = Activity & {
+  tagline: string;
+  description: string;
+};
+
+export type GalleryGroup = {
+  slug: string;
+  anchor: string;
+  label: string;
+  images: GalleryImage[];
+};
+
+export type Contact = {
+  address: string;
+  email: string;
+  emailHref: string;
+  phone: string;
+  phoneHref: string;
+};
+
+/** Full set of locale-dependent structured content for the site. */
+export type SiteContent = {
+  housings: Housing[];
+  housingDetails: Record<string, HousingDetail>;
+  services: Service[];
+  extraServices: Service[];
+  allServices: Service[];
+  /** On-site experiences (sauna, patio, art, privatisation teaser). */
+  onsiteExperiences: Service[];
+  activities: Activity[];
+  activityDetails: ActivityDetail[];
+  extraActivityDetails: ActivityDetail[];
+  allActivityDetails: ActivityDetail[];
+  galleryImages: GalleryImage[];
+  fullGallery: GalleryImage[];
+  galleryByHousing: GalleryGroup[];
+  faqs: { q: string; a: string }[];
+  contact: Contact;
+  sitemapLinks: FooterLink[];
+  socialLinks: FooterLink[];
+};

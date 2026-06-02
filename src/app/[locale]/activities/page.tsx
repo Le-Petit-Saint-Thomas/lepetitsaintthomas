@@ -6,7 +6,9 @@ import { ReserveCTA } from "@/components/ReserveCTA";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
-import { allActivityDetails } from "@/lib/content";
+import { getContent } from "@/content";
+import type { ActivityDetail } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 export const metadata: Metadata = {
   title: "Activities — Bellevoire",
@@ -30,7 +32,13 @@ const activityPageImages: Record<string, string> = {
   "rooftop-dining": "/images/activities-page/rooftop-dining.webp",
 };
 
-export default function ActivitiesPage() {
+export default async function ActivitiesPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const content = getContent(locale as Locale);
   return (
     <>
       <Nav />
@@ -116,8 +124,8 @@ export default function ActivitiesPage() {
                 let i = 0;
                 return layouts.map((layout, ri) => {
                   if (layout.kind === "pair") {
-                    const a1 = allActivityDetails[i];
-                    const a2 = allActivityDetails[i + 1];
+                    const a1 = content.allActivityDetails[i];
+                    const a2 = content.allActivityDetails[i + 1];
                     i += 2;
                     if (!a1 || !a2) return null;
                     return (
@@ -137,7 +145,7 @@ export default function ActivitiesPage() {
                       </AnimatedFadeUp>
                     );
                   }
-                  const a = allActivityDetails[i];
+                  const a = content.allActivityDetails[i];
                   i += 1;
                   if (!a) return null;
                   // align: left -> margin-right auto; right -> margin-left auto; center-shift -> centered at tablet, offset at desktop
@@ -172,7 +180,7 @@ export default function ActivitiesPage() {
   );
 }
 
-function CardBody({ activity }: { activity: (typeof allActivityDetails)[number] }) {
+function CardBody({ activity }: { activity: ActivityDetail }) {
   // Mobile (bundle): stacked title + tagline + description, all left-aligned, 5px gap.
   // Tablet (md): bundle keeps stacked column layout; uses 22/24.2 h5, 14/19.6 tagline, 12/16.8 description; gap 10.
   // Desktop (lg): title on the left (~30% column), then tagline + description stacked on the right (~65% column)
@@ -204,7 +212,7 @@ function PairCard({
   dim,
   mobileH,
 }: {
-  activity: (typeof allActivityDetails)[number];
+  activity: ActivityDetail;
   imageSrc: string;
   dim: { w: number; h: number };
   mobileH: number;
@@ -274,7 +282,7 @@ function SoloCard({
   justify,
   mobileH,
 }: {
-  activity: (typeof allActivityDetails)[number];
+  activity: ActivityDetail;
   imageSrc: string;
   w: number;
   h: number;

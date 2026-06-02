@@ -7,7 +7,8 @@ import { GalleryGrid } from "@/components/GalleryGrid";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { BlurWords } from "@/components/motion/BlurWords";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { galleryByHotel } from "@/lib/content";
+import { getContent } from "@/content";
+import type { Locale } from "@/i18n/routing";
 
 export const metadata: Metadata = {
   title: "Gallery — Bellevoire",
@@ -15,7 +16,13 @@ export const metadata: Metadata = {
     "A visual journey through the elegance, charm, and timeless beauty of our spaces and experiences.",
 };
 
-export default function GalleryPage() {
+export default async function GalleryPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const content = getContent(locale as Locale);
   return (
     <>
       <Nav />
@@ -62,7 +69,7 @@ export default function GalleryPage() {
             aria-label="Gallery filter"
             className="relative z-[1] flex w-full flex-col gap-[14px] md:hidden"
           >
-            {galleryByHotel.map((hotel) => (
+            {content.galleryByHousing.map((hotel) => (
               <a
                 key={hotel.slug}
                 href={`#${hotel.anchor}`}
@@ -76,13 +83,13 @@ export default function GalleryPage() {
 
         {/* Three hotel-grouped grids */}
         <div className="relative z-[2] flex w-full flex-col gap-[14px] bg-cream pb-[60px] md:mt-[120px] md:gap-[20px] md:pb-[120px] lg:mt-[200px] lg:gap-[50px] lg:pb-[206px]">
-          {galleryByHotel.map((hotel, hi) => (
+          {content.galleryByHousing.map((hotel, hi) => (
             <GalleryGrid
               key={hotel.slug}
               anchor={hotel.anchor}
               label={hotel.label}
               images={hotel.images}
-              filterLabels={hi === 0 ? galleryByHotel.map(h => ({ label: h.label, anchor: h.anchor })) : undefined}
+              filterLabels={hi === 0 ? content.galleryByHousing.map(h => ({ label: h.label, anchor: h.anchor })) : undefined}
             />
           ))}
         </div>

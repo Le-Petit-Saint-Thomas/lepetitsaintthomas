@@ -1,6 +1,12 @@
-import type { Activity, FooterLink, GalleryImage, Hotel, Service } from "@/types/content";
+import type { Activity, FooterLink, GalleryImage, Housing, Service } from "@/types/content";
+import type {
+  ActivityDetail,
+  GalleryGroup,
+  HousingDetail,
+  SiteContent,
+} from "./types";
 
-export const hotels: Hotel[] = [
+export const housings: Housing[] = [
   {
     slug: "bellevoire-montmartre",
     name: "Bellevoire Montmartre",
@@ -30,27 +36,9 @@ export const hotels: Hotel[] = [
   },
 ];
 
-export type HotelDetail = Hotel & {
-  tagline: string;
-  intro: string;
-  storyHeading: string;
-  storyBody: string;
-  designToneSubtitle: string;
-  rooms: { count: string; name: string; description: string }[];
-  roomFeaturesTitle: string;
-  roomFeatures: string[];
-  amenitiesSubtitle: string;
-  amenities: { title: string; description: string }[];
-  locationHeading: string;
-  locationBody: string;
-  galleryHeading: string;
-  galleryBlurb: string;
-  galleryImages: { src: string; alt: string }[];
-};
-
-export const hotelDetails: Record<string, HotelDetail> = {
+export const housingDetails: Record<string, HousingDetail> = {
   "bellevoire-montmartre": {
-    ...hotels[0],
+    ...housings[0],
     tagline: "Where Elegance Meets Ease",
     intro:
       "Bellevoire Montmartre features 18 uniquely designed rooms, each thoughtfully crafted to reflect the artistic soul of Montmartre while offering modern-day comfort.",
@@ -100,7 +88,7 @@ export const hotelDetails: Record<string, HotelDetail> = {
     ],
   },
   "bellevoire-champs-elysees": {
-    ...hotels[1],
+    ...housings[1],
     tagline: "Parisian Prestige, Redefined",
     intro:
       "Bellevoire Champs-Élysées offers 22 meticulously styled rooms and suites, blending modern Parisian design with comfort and class.",
@@ -147,7 +135,7 @@ export const hotelDetails: Record<string, HotelDetail> = {
     ],
   },
   "bellevoire-saint-germain": {
-    ...hotels[2],
+    ...housings[2],
     tagline: "Where Paris Thinks, Dreams, and Sleeps",
     intro:
       "Bellevoire Saint-Germain features 16 character-rich rooms, blending classical French architecture with modern bohemian warmth.",
@@ -266,10 +254,8 @@ export const extraServices: Service[] = [
 
 export const allServices: Service[] = [...services, ...extraServices];
 
-export type ActivityDetail = Activity & {
-  tagline: string;
-  description: string;
-};
+// On-site experiences (sauna, patio XVIIᵉ, art, privatisation) — populated in Phase 3.
+export const onsiteExperiences: Service[] = [];
 
 export const activities: Activity[] = [
   { slug: "swimming", title: "Swimming", image: "/images/activities/swimming.jpeg" },
@@ -325,7 +311,7 @@ export const fullGallery: GalleryImage[] = [
 ];
 
 // /gallery page — three hotel-grouped photo grids that mirror the bundle's filter-tab layout.
-export const galleryByHotel: { slug: string; anchor: string; label: string; images: GalleryImage[] }[] = [
+export const galleryByHousing: GalleryGroup[] = [
   {
     slug: "bellevoire-montmartre",
     anchor: "bellevoire-montmartre",
@@ -447,3 +433,23 @@ export const socialLinks: FooterLink[] = [
   { label: "Linkedin", href: "https://www.linkedin.com", external: true },
   { label: "Store", href: "#", external: true },
 ];
+
+export const fr: SiteContent = {
+  housings,
+  housingDetails,
+  services,
+  extraServices,
+  allServices,
+  onsiteExperiences,
+  activities,
+  activityDetails,
+  extraActivityDetails,
+  allActivityDetails,
+  galleryImages,
+  fullGallery,
+  galleryByHousing,
+  faqs,
+  contact,
+  sitemapLinks,
+  socialLinks,
+};
