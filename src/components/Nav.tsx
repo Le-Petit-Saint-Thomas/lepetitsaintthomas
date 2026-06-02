@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { motion } from "framer-motion";
@@ -45,7 +46,14 @@ export function Nav() {
           className="flex h-[26px] items-center gap-[5px] md:h-[40px] md:gap-[10px]"
           onClick={() => setOpen(false)}
         >
-          <img src="/logos/logo-white.svg" alt="Le Clos du Petit Saint Thomas" className="h-[26px] w-auto md:h-[40px]" />
+          <Image
+            src="/logos/logo-white.svg"
+            alt="Le Clos du Petit Saint Thomas"
+            width={150}
+            height={51}
+            priority
+            className="h-[26px] w-auto md:h-[40px]"
+          />
         </Link>
 
         <div

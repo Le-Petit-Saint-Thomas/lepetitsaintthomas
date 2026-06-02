@@ -6,8 +6,9 @@ export function StructuredData({ data }: { data: object | object[] }) {
   return (
     <script
       type="application/ld+json"
-      // JSON.stringify output is safe inside a JSON-LD script tag.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      // Per Next.js JSON-LD guide: escape `<` to its unicode form so the
+      // payload can't break out of the <script> tag (XSS hardening).
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
     />
   );
 }

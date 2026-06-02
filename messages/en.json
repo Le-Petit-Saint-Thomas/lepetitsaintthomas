@@ -51,6 +51,17 @@
   "legal": {
     "lastUpdate": "Last update:"
   },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you're looking for doesn't exist or has moved.",
+    "cta": "Back to home"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "Something went wrong on our end. You can try again.",
+    "retry": "Try again",
+    "home": "Back to home"
+  },
   "form": {
     "firstName": "First name",
     "lastName": "Last name",

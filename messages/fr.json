@@ -51,6 +51,17 @@
   "legal": {
     "lastUpdate": "Dernière mise à jour :"
   },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "La page que vous cherchez n'existe pas ou a été déplacée.",
+    "cta": "Retour à l'accueil"
+  },
+  "error": {
+    "title": "Une erreur est survenue",
+    "body": "Quelque chose s'est mal passé de notre côté. Vous pouvez réessayer.",
+    "retry": "Réessayer",
+    "home": "Retour à l'accueil"
+  },
   "form": {
     "firstName": "Prénom",
     "lastName": "Nom",

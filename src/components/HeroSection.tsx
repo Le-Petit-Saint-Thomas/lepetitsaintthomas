@@ -51,11 +51,13 @@ export function HeroSection() {
           transition={{ duration: 1.5, delay: 0.8, ease: EASE }}
         >
           <h1 className="sr-only">{t("wordmarkAlt")}</h1>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src="/logos/logo-white.svg"
-            alt={t("wordmarkAlt")}
+            alt=""
             aria-hidden
+            width={1000}
+            height={337}
+            priority
             className="block h-auto w-full"
           />
         </motion.div>
