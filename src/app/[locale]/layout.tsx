@@ -4,7 +4,9 @@ import { Instrument_Serif } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { routing } from "@/i18n/routing";
+import { StructuredData } from "@/components/StructuredData";
+import { siteLodgingJsonLd } from "@/lib/structured-data";
+import { routing, type Locale } from "@/i18n/routing";
 import "../globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -30,6 +32,21 @@ export async function generateMetadata({
     metadataBase: new URL("https://leclosdupetitsaintthomas.com"),
     title: t("title"),
     description: t("description"),
+    openGraph: {
+      type: "website",
+      siteName: "Le Clos du Petit Saint Thomas",
+      locale: locale === "fr" ? "fr_FR" : "en_GB",
+      url: locale === "fr" ? "/" : "/en",
+      title: t("title"),
+      description: t("description"),
+      images: [{ url: "/photos/home/banner.jpg", alt: "Le Clos du Petit Saint Thomas" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: t("title"),
+      description: t("description"),
+      images: ["/photos/home/banner.jpg"],
+    },
   };
 }
 
@@ -43,10 +60,12 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: "meta" });
 
   return (
     <html lang={locale} className={`${instrumentSerif.variable} antialiased`}>
       <body className="bg-cream text-ink font-sans">
+        <StructuredData data={siteLodgingJsonLd(locale as Locale, t("description"))} />
         <NextIntlClientProvider>
           <SmoothScrollProvider>{children}</SmoothScrollProvider>
         </NextIntlClientProvider>

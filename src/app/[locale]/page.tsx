@@ -9,6 +9,9 @@ import { ActivitiesSection } from "@/components/ActivitiesSection";
 import { GallerySection } from "@/components/GallerySection";
 import { ReserveSection } from "@/components/ReserveSection";
 import { Footer } from "@/components/Footer";
+import { StructuredData } from "@/components/StructuredData";
+import { faqJsonLd } from "@/lib/structured-data";
+import type { Locale } from "@/i18n/routing";
 
 export default async function Home({
   params,
@@ -22,6 +25,7 @@ export default async function Home({
 
   return (
     <>
+      <StructuredData data={faqJsonLd(locale as Locale)} />
       <Nav />
       <main className="relative w-full">
         <HeroSection />

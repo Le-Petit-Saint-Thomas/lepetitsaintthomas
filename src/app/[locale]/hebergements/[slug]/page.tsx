@@ -15,6 +15,8 @@ import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import { getTranslations } from "next-intl/server";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
+import { StructuredData } from "@/components/StructuredData";
+import { housingJsonLd } from "@/lib/structured-data";
 
 type Params = { locale: string; slug: string };
 
@@ -84,6 +86,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
 
   return (
     <>
+      <StructuredData data={housingJsonLd(locale as Locale, slug) ?? {}} />
       <Nav />
       <main className="relative w-full">
         {/* HERO — full-viewport, dark photo, text BOTTOM-LEFT, BOOK NOW bottom-left below title */}
