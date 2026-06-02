@@ -5,7 +5,7 @@ import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { StructuredData } from "@/components/StructuredData";
-import { siteLodgingJsonLd } from "@/lib/structured-data";
+import { siteLodgingJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { routing, type Locale } from "@/i18n/routing";
 import "../globals.css";
 
@@ -65,7 +65,12 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} className={`${instrumentSerif.variable} antialiased`}>
       <body className="bg-cream text-ink font-sans">
-        <StructuredData data={siteLodgingJsonLd(locale as Locale, t("description"))} />
+        <StructuredData
+          data={[
+            siteLodgingJsonLd(locale as Locale, t("description")),
+            websiteJsonLd(locale as Locale),
+          ]}
+        />
         <NextIntlClientProvider>
           <SmoothScrollProvider>{children}</SmoothScrollProvider>
         </NextIntlClientProvider>

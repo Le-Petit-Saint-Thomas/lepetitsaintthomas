@@ -1,3 +1,4 @@
+import { localeAlternates } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
@@ -11,7 +12,7 @@ import { MxpSlideUnderline } from "@/components/SlideUnderline";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "bookPage" });
-  return { title: t("metaTitle"), description: t("metaDescription") };
+  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/book") };
 }
 
 export default async function BookPage({ params }: { params: Promise<{ locale: string }> }) {

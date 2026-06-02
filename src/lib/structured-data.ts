@@ -108,6 +108,19 @@ export function housingJsonLd(locale: Locale, slug: string) {
   };
 }
 
+/** WebSite entity, linked to the LodgingBusiness as publisher. */
+export function websiteJsonLd(locale: Locale) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${BASE}/#website`,
+    name: "Le Clos du Petit Saint Thomas",
+    url: localeUrl(locale),
+    inLanguage: locale === "fr" ? "fr-FR" : "en-GB",
+    publisher: { "@id": `${BASE}/#lodging` },
+  };
+}
+
 /** FAQPage markup from the localized FAQ list. */
 export function faqJsonLd(locale: Locale) {
   const c = getContent(locale);

@@ -113,11 +113,15 @@ export function InnerPageHero({
               : "flex w-full max-w-[1340px] flex-row flex-wrap items-end justify-center gap-x-[20px]"
           }
         >
-          <h1 className={`text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 1 ? " italic" : ""}`}>
-            <BlurWordReveal text={titleLine1} delay={0.2} />
-          </h1>
-          <h1 className={`text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
-            <BlurWordReveal text={titleLine2} delay={0.3} />
+          {/* One semantic <h1> (display:contents) so its two lines remain
+              separate flex items without producing two H1s on the page. */}
+          <h1 className="contents">
+            <span className={`block text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 1 ? " italic" : ""}`}>
+              <BlurWordReveal text={titleLine1} delay={0.2} />
+            </span>
+            <span className={`block text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
+              <BlurWordReveal text={titleLine2} delay={0.3} />
+            </span>
           </h1>
         </div>
       </div>

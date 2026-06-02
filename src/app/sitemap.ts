@@ -33,7 +33,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: "monthly",
     priority: path === "" ? 1 : 0.7,
     alternates: {
-      languages: Object.fromEntries(routing.locales.map((l) => [l, href(l, path)])),
+      languages: {
+        ...Object.fromEntries(routing.locales.map((l) => [l, href(l, path)])),
+        "x-default": href(routing.defaultLocale, path),
+      },
     },
   }));
 }

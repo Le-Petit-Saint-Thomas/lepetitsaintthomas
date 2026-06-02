@@ -17,6 +17,7 @@ import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 import { StructuredData } from "@/components/StructuredData";
 import { housingJsonLd } from "@/lib/structured-data";
+import { localeAlternates } from "@/lib/seo";
 
 type Params = { locale: string; slug: string };
 
@@ -65,7 +66,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const content = getContent(locale as Locale);
   const hotel = content.housingDetails[slug];
   if (!hotel) return { title: "Hotel not found — Le Clos du Petit Saint Thomas" };
-  return { title: `${hotel.name} — Le Clos du Petit Saint Thomas`, description: hotel.description };
+  return {
+    title: `${hotel.name} — Le Clos du Petit Saint Thomas`,
+    description: hotel.description,
+    alternates: localeAlternates(locale, `/hebergements/${slug}`),
+  };
 }
 
 export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
