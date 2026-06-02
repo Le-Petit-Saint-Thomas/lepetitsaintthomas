@@ -6,432 +6,563 @@ import type {
   SiteContent,
 } from "./types";
 
+// Le Clos du Petit Saint Thomas — real French content (canonical).
+// Verbatim copy sourced from docs/superpowers/specs/2026-06-02-content-inventory.md.
+// Filler written to fill rich template sections is marked TODO(content).
+
 export const housings: Housing[] = [
   {
-    slug: "bellevoire-montmartre",
-    name: "Bellevoire Montmartre",
+    slug: "la-villa-arty",
+    name: "La Villa Arty",
     description:
-      "Nestled in the artistic heart of Paris, this boutique hotel blends bohemian charm with serene garden courtyards and panoramic city views.",
-    href: "/hotels/bellevoire-montmartre",
-    thumbImage: "/images/hotels/montmartre-thumb.jpeg",
-    mainImage: "/images/hotels/montmartre-main.jpeg",
+      "Une maison sur deux niveaux classée 4 étoiles, jusqu'à 12 personnes, à la décoration « Arty » qui met à l'honneur les artistes locaux — avec son sauna et son entrée privative.",
+    href: "/hebergements/la-villa-arty",
+    thumbImage: "/photos/housing/entree-arty.jpg",
+    mainImage: "/photos/housing/entree-arty.jpg",
   },
   {
-    slug: "bellevoire-champs-elysees",
-    name: "Bellevoire Champs-Élysées",
+    slug: "l-atelier-d-artistes",
+    name: "L'Atelier d'Artistes",
     description:
-      "Just steps from luxury shopping and iconic landmarks, experience modern elegance and refined Parisian glamour.",
-    href: "/hotels/bellevoire-champs-elysees",
-    thumbImage: "/images/hotels/champs-elysees-thumb.jpeg",
-    mainImage: "/images/hotels/champs-elysees-main.png",
+      "Un ancien atelier de peintre rénové, classé 4 étoiles, jusqu'à 6 personnes, avec sa grande verrière ouverte sur le patio et son entrée privative.",
+    href: "/hebergements/l-atelier-d-artistes",
+    thumbImage: "/photos/housing/entree-artiste.jpg",
+    mainImage: "/photos/housing/entree-artiste.jpg",
   },
   {
-    slug: "bellevoire-saint-germain",
-    name: "Bellevoire Saint-Germain",
+    slug: "le-clos-du-petit-saint-thomas",
+    name: "Le Clos du Petit Saint Thomas",
     description:
-      "Tucked into the storied Left Bank, Bellevoire Saint-Germain is a refined retreat for the poetic soul. Surrounded by art galleries, antique bookstores, historic cafés.",
-    href: "/hotels/bellevoire-saint-germain",
-    thumbImage: "/images/hotels/saint-germain-thumb.png",
-    mainImage: "/images/hotels/saint-germain-main.png",
+      "La Villa Arty et l'Atelier d'Artistes réunis : jusqu'à 18 couchages et un extérieur entièrement privatisé, autour du patio du XVIIᵉ siècle.",
+    href: "/hebergements/le-clos-du-petit-saint-thomas",
+    thumbImage: "/photos/housing/patio.jpg",
+    mainImage: "/photos/housing/patio.jpg",
   },
 ];
 
 export const housingDetails: Record<string, HousingDetail> = {
-  "bellevoire-montmartre": {
+  "la-villa-arty": {
     ...housings[0],
-    tagline: "Where Elegance Meets Ease",
+    tagline: "Une maison d'artistes, jusqu'à 12 personnes",
     intro:
-      "Bellevoire Montmartre features 18 uniquely designed rooms, each thoughtfully crafted to reflect the artistic soul of Montmartre while offering modern-day comfort.",
-    storyHeading: "A Parisian Stay Like No Other",
+      "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration se veut « Arty », marquée par des touches artistiques fortes et la mise à l'honneur de nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle…",
+    storyHeading: "L'esprit Arty",
     storyBody:
-      "At Bellevoire Montmartre, you're not just staying in a hotel — you're stepping into a story of beauty, art, and soul. Whether you're here for romance, inspiration, or relaxation, every detail is designed to create a memorable Parisian experience.",
+      "Touches artistiques fortes, œuvres d'artistes locaux et chambres qui portent leurs noms — Paul Baudry, Henry Simon, Florelle… : la Villa Arty cultive l'art de recevoir dans une atmosphère chaleureuse et inspirée.",
     designToneSubtitle:
-      "Inspired by the golden age of Montmartre's revolution. Rich velvet textures & locally sourced antiques create a soulful aesthetic.",
+      "Une décoration « Arty », ponctuée de touches artistiques et d'œuvres d'artistes locaux.",
     rooms: [
-      { count: "6", name: "Deluxe Rooms", description: "Elegant queen beds, large windows overlooking the garden, and curated vintage décor." },
-      { count: "5", name: "Montmartre View Rooms", description: "City-facing rooms with postcard-worthy views of Montmartre rooftops and the Eiffel Tower in the distance." },
-      { count: "4", name: "Garden Suites", description: "Spacious king suites with private balconies opening to our serene inner courtyard." },
-      { count: "3", name: "Bellevoire Signature Suites", description: "Top-floor panoramic suites with a private terrace, walk-in showers, reading nooks, and designer furnishings." },
+      {
+        count: "4",
+        name: "chambres doubles",
+        description:
+          "Spacieuses et lumineuses, chacune avec sa propre salle de bain — dont les chambres Paul Baudry, Henry Simon et Florelle, desservies à l'étage par un vieil escalier en bois donnant sur le patio.",
+      },
+      {
+        count: "1",
+        name: "salon & salle à manger",
+        description:
+          "Au rez-de-chaussée, un salon douillet avec deux canapés doubles convertibles et une salle à manger conviviale.",
+      },
+      {
+        count: "1",
+        name: "cuisine entièrement équipée",
+        description: "Tout le nécessaire pour cuisiner et se réunir.",
+      },
+      {
+        count: "1",
+        name: "sauna quatre places",
+        description:
+          "Installé dans l'ancienne pièce du four à bois, avec sa salle de douche et WC.",
+      },
     ],
-    roomFeaturesTitle: "Each room includes:",
+    roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "Plush bedding with high-thread-count linens",
-      "Marble bathrooms with rain showers",
-      "Artisan-crafted furniture",
-      "High-speed Wi-Fi",
-      "Flat-screen TV with international channels",
-      "Eco-friendly toiletries",
-      "Complimentary minibar with French delicacies",
+      "Lits faits à l'arrivée",
+      "Linge de maison & de toilette (draps, serviettes, torchons)",
+      "Shampooing & gel douche éco-responsables",
+      "Cuisine entièrement équipée & électroménager",
+      "Vélos à disposition",
+      "WiFi",
+      "Sauna quatre places",
+      "Parking gratuit & terrasse",
     ],
-    amenitiesSubtitle: "Comfort and Tranquility at Every Turn",
+    amenitiesSubtitle: "Jusqu'à 12 personnes — 4 chambres, 5 salles de bain",
     amenities: [
-      { title: "Secret Courtyard Garden", description: "A tranquil green space perfect for morning coffee or evening wine." },
-      { title: "Panoramic Rooftop Lounge", description: "Enjoy sunsets and skyline views over Paris." },
-      { title: "Bellevoire Breakfast", description: "Locally sourced organic ingredients served in-room or garden-side." },
-      { title: "24/7 Concierge", description: "Personalized experiences, restaurant bookings, and neighborhood secrets." },
-      { title: "Art Library & Reading Room", description: "Cozy space featuring Parisian art books and vintage records." },
-      { title: "In-Room Spa Services", description: "Massage, facials, and wellness treatments available on request." },
+      { title: "Capacité", description: "jusqu'à 12 personnes (12 couchages)" },
+      { title: "Chambres", description: "4 chambres doubles + 2 canapés doubles convertibles" },
+      { title: "Salles de bain", description: "5 salles de bain" },
+      { title: "Sauna", description: "sauna quatre places" },
+      { title: "Extérieur", description: "terrasse, accès au patio & parking gratuit" },
+      { title: "Équipements", description: "WiFi, électroménager, entrée privative" },
     ],
-    locationHeading: "Location",
+    locationHeading: "Situation",
     locationBody:
-      "Just steps from the Sacré-Cœur Basilica, Place du Tertre, and countless galleries and cafés, Bellevoire Montmartre places you at the cultural and creative heart of Paris.",
-    galleryHeading: "A Glimpse of Bellevoire - Montmartre",
+      "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+    galleryHeading: "La Villa Arty en images",
     galleryBlurb:
-      "Discover the timeless charm of Bellevoire Montmartre through curated visuals of our rooms, gardens, and breathtaking views.",
+      "Découvrez les espaces de la Villa Arty — salon, chambres d'artistes, sauna et patio intérieur.",
     galleryImages: [
-      // Match bundle order: WxpSVkj47 (5), VVHoIQ6v (4), aBAIVgABn (1), 8orgR1nd (2), tonXqKxJ (3)
-      { src: "/images/hotels/montmartre/glimpse-5.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/hotels/montmartre/glimpse-4.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/hotels/montmartre/glimpse-1.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/hotels/montmartre/glimpse-2.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/hotels/montmartre/glimpse-3.jpeg", alt: "Bellevoire Montmartre" },
+      { src: "/photos/housing/entree-arty.jpg", alt: "Entrée de la Villa Arty" },
+      { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery2.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery3.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery4.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery5.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery6.jpg", alt: "La Villa Arty" },
     ],
   },
-  "bellevoire-champs-elysees": {
+  "l-atelier-d-artistes": {
     ...housings[1],
-    tagline: "Parisian Prestige, Redefined",
+    tagline: "Un atelier de peintre, jusqu'à 6 personnes",
     intro:
-      "Bellevoire Champs-Élysées offers 22 meticulously styled rooms and suites, blending modern Parisian design with comfort and class.",
-    storyHeading: "Bellevoire, Reimagined",
+      "L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 6 personnes et bénéficie d'une entrée privative.",
+    storyHeading: "L'esprit atelier",
     storyBody:
-      "At Bellevoire Champs-Élysées, luxury isn't loud — it's curated, personal, and deeply Parisian. Whether you're in town for fashion, business, or romance, our boutique hotel offers a stay that's both memorable and meaningful.",
-    designToneSubtitle: "With a color palette of ivory, gold, and deep charcoal",
+      "Ancien atelier de peintre rénové, l'Atelier d'Artistes conserve son âme créative — notamment sa grande verrière ouverte sur le patio, idéale pour cuisiner, se réunir et laisser entrer la lumière.",
+    designToneSubtitle:
+      "Le caractère d'un atelier d'artiste, baigné de lumière par sa grande verrière.",
     rooms: [
-      { count: "8", name: "Deluxe Rooms", description: "Featuring soft neutral palettes, plush king beds, and large windows overlooking the iconic Parisian boulevards." },
-      { count: "6", name: "Avenue View Rooms", description: "Elegant rooms with direct views of the Champs-Élysées and custom furniture inspired by mid-century Paris." },
-      { count: "5", name: "Bellevoire Prestige Suites", description: "Spacious, light-filled suites with private balconies, premium furnishings, and designer lighting." },
-      { count: "3", name: "Grand Parisian Residences", description: "Ultimate indulgence — expansive suites with dining areas, soaking tubs, curated art, and full panoramic city views." },
+      {
+        count: "1",
+        name: "suite spacieuse",
+        description: "À l'étage, une suite spacieuse et lumineuse.",
+      },
+      {
+        count: "1",
+        name: "chambre double",
+        description: "À l'étage également, une chambre double ouverte sur le patio.",
+      },
+      {
+        count: "1",
+        name: "salon & verrière",
+        description:
+          "Au rez-de-chaussée, un salon douillet avec un canapé double convertible et une grande verrière donnant sur le patio, pour cuisiner et se réunir.",
+      },
+      {
+        count: "1",
+        name: "salle de douche & buanderie",
+        description: "Une salle de douche avec WC et une buanderie complètent l'équipement.",
+      },
     ],
-    roomFeaturesTitle: "Each room includes:",
+    roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "High-thread-count linens & premium mattresses",
-      "Marble-clad bathrooms with rain showers or tubs",
-      "Soundproof windows",
-      "In-room espresso bar",
-      "Complimentary Wi-Fi and entertainment system",
-      "Handcrafted minibar selection",
-      "Signature Bellevoire fragrance amenities",
+      "Lits faits à l'arrivée",
+      "Linge de maison & de toilette (draps, serviettes, torchons)",
+      "Shampooing & gel douche éco-responsables",
+      "Cuisine entièrement équipée & électroménager",
+      "Vélos à disposition",
+      "WiFi",
+      "Parking gratuit & terrasse",
     ],
-    amenitiesSubtitle: "Elevated Comfort in Every Detail",
+    amenitiesSubtitle: "Jusqu'à 6 personnes — 2 chambres, 2 salles de bain",
     amenities: [
-      { title: "Private Rooftop Lounge", description: "Sunset cocktails with views of the Eiffel Tower." },
-      { title: "In-Room Dining", description: "Refined French cuisine brought to your door." },
-      { title: "Wellness Studio", description: "Personal training, yoga, and massage services." },
-      { title: "Concierge Services", description: "From private drivers to exclusive shopping appointments." },
-      { title: "Petite Bellevoire Café", description: "A stylish breakfast and afternoon tea lounge." },
-      { title: "VIP Transfers", description: "Luxury car service to/from Charles de Gaulle or Le Bourget." },
+      { title: "Capacité", description: "jusqu'à 6 personnes (6 couchages)" },
+      { title: "Chambres", description: "1 suite + 1 chambre double + 1 canapé double convertible" },
+      { title: "Salles de bain", description: "2 salles de bain" },
+      { title: "Verrière", description: "grande verrière donnant sur le patio" },
+      { title: "Extérieur", description: "terrasse, accès au patio & parking gratuit" },
+      { title: "Équipements", description: "WiFi, électroménager, buanderie, entrée privative" },
     ],
-    locationHeading: "Location",
+    locationHeading: "Situation",
     locationBody:
-      "Located on the legendary Champs-Élysées, the hotel places you moments away from the Arc de Triomphe, Place de la Concorde, and the finest haute couture fashion houses in Paris.",
-    galleryHeading: "A Glimpse of Bellevoire Champs-Élysées",
+      "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+    galleryHeading: "L'Atelier d'Artistes en images",
     galleryBlurb:
-      "Step inside the elegance of Bellevoire Champs-Élysées through captivating visuals — from opulent suites and rooftop views to quiet corners of refined Parisian charm.",
+      "Découvrez les espaces de l'Atelier d'Artistes — salon, verrière, chambres et patio.",
     galleryImages: [
-      { src: "/images/hotels/champs-elysees/gallery-01.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/hotels/champs-elysees/gallery-02.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/hotels/champs-elysees/gallery-03.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/hotels/champs-elysees/design-tone.png", alt: "Bellevoire Champs-Élysées" },
+      { src: "/photos/housing/entree-artiste.jpg", alt: "Entrée de l'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery2.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery4.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery5.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery6.jpg", alt: "L'Atelier d'Artistes" },
     ],
   },
-  "bellevoire-saint-germain": {
+  "le-clos-du-petit-saint-thomas": {
     ...housings[2],
-    tagline: "Where Paris Thinks, Dreams, and Sleeps",
+    tagline: "Les deux gîtes réunis, jusqu'à 18 couchages",
+    // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
+    // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
     intro:
-      "Bellevoire Saint-Germain features 16 character-rich rooms, blending classical French architecture with modern bohemian warmth.",
-    storyHeading: "Bellevoire for the Soul",
+      "Le Clos du Petit Saint Thomas réunit la Villa Arty (12 couchages) et l'Atelier d'Artistes (6 couchages), reliés par le patio. Privatisez l'ensemble pour accueillir jusqu'à 18 personnes, avec un extérieur entièrement privatif.",
+    storyHeading: "Deux bâtisses du XVIIᵉ siècle",
     storyBody:
-      "At Bellevoire Saint-Germain, every moment is an invitation to slow down, reflect, and reconnect — with Paris, with beauty, and with yourself.",
-    designToneSubtitle: "A blend of Left Bank charm and quiet luxury",
+      "Plus de 400 m² entièrement refaits par deux architectes locaux, où le charme d'antan rencontre le confort moderne et une décoration artistique. Les deux bâtisses et leur patio du XVIIᵉ siècle, sans vis-à-vis, forment un véritable hôtel privé au cœur de La Garnache.",
+    designToneSubtitle:
+      "Charme d'antan et confort moderne, à la décoration artistique, autour d'un patio sans vis-à-vis.",
     rooms: [
-      { count: "6", name: "Classic Rooms", description: "Cozy and elegant, with exposed beams, vintage furnishings, and views over cobbled streets." },
-      { count: "4", name: "Seine View Rooms", description: "Romantic, light-filled rooms facing the river — perfect for dreamy mornings and sunset reflections." },
-      { count: "4", name: "Writer's Suites", description: "Inspired by literary legends, each suite features a quiet writing corner, curated art, and deep soaking tubs." },
-      { count: "2", name: "Bellevoire Library Suites", description: "Lined with antique books and furnished with custom pieces, these top-floor suites offer immersive comfort and cityscape views." },
+      {
+        count: "6",
+        name: "chambres",
+        description:
+          "4 chambres dans la Villa Arty et 2 dans l'Atelier d'Artistes, toutes avec leur salle de bain.",
+      },
+      {
+        count: "1",
+        name: "patio de 80 m²",
+        description:
+          "Une cour intérieure pavée et arborée, sans vis-à-vis, reliant les deux bâtisses — plancha, brasero et grande table de jardin.",
+      },
+      {
+        count: "1",
+        name: "sauna quatre places",
+        description: "Dans la Villa Arty, installé dans l'ancienne pièce du four à bois.",
+      },
+      {
+        count: "2",
+        name: "salons & cuisines équipées",
+        description:
+          "Chaque maison dispose de son salon, de sa cuisine entièrement équipée et de son entrée privative.",
+      },
     ],
-    roomFeaturesTitle: "Room features include:",
+    roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "Organic French linens & artisan pillows",
-      "Stone bathrooms with walk-in rainfall showers",
-      "Built-in reading nooks and writing desks",
-      "Curated mini libraries with Parisian classics",
-      "High-speed Wi-Fi & Bluetooth speakers",
-      "Complimentary organic tea and espresso sets",
+      "Lits faits à l'arrivée",
+      "Linge de maison & de toilette (draps, serviettes, torchons)",
+      "Shampooing & gel douche éco-responsables",
+      "Deux cuisines entièrement équipées & électroménager",
+      "Vélos à disposition",
+      "WiFi",
+      "Sauna quatre places",
+      "Patio de 80 m² : plancha, brasero & grande table de jardin",
     ],
-    amenitiesSubtitle: "Quiet Luxury in the Cultural Heart of Paris",
+    amenitiesSubtitle: "Jusqu'à 18 couchages — extérieur entièrement privatif",
     amenities: [
-      { title: "Garden Breakfast Room", description: "Sunlit, serene, and freshly baked each morning." },
-      { title: "Evening Lounge Bar", description: "Ideal for sipping wine or reading by the fireplace." },
-      { title: "In-Room Wellness Kits", description: "Aromatherapy, yoga mats, and sleep rituals on request." },
-      { title: "Cultural Concierge", description: "Bookstore tours, private gallery visits, and literary walks." },
-      { title: "Bicycle Rentals", description: "Explore the Left Bank like a local." },
-      { title: "Pet-Friendly Services", description: "Because true comfort includes your companion." },
+      { title: "Capacité", description: "jusqu'à 18 couchages (12 + 6)" },
+      { title: "Chambres", description: "6 chambres au total" },
+      { title: "Salles de bain", description: "7 salles de bain (5 + 2)" },
+      { title: "Patio", description: "cour intérieure de 80 m², sans vis-à-vis" },
+      { title: "Sauna", description: "sauna quatre places dans la Villa Arty" },
+      { title: "Extérieur", description: "entièrement privatif, parking gratuit" },
     ],
-    locationHeading: "Location",
+    locationHeading: "Situation",
     locationBody:
-      "Located in Saint-Germain-des-Prés, just moments from the Luxembourg Gardens, Café de Flore, and Musée d'Orsay. It's the perfect setting for those who want to live Paris like a local — with heart, intellect, and style.",
-    galleryHeading: "A Glimpse of Bellevoire Saint-Germain",
+      "En plein bourg de La Garnache, dans une rue tranquille et sans vis-à-vis, entre Nantes, Challans et Noirmoutier. Toutes les commodités sont à pied ; plages, Puy du Fou et Marais Breton Vendéen sont à proximité.",
+    galleryHeading: "Le Clos en images",
     galleryBlurb:
-      "Explore our space through curated images that capture the charm, stillness, and elegance of Bellevoire Saint-Germain — from heritage rooms to riverside mornings.",
+      "Le patio, les deux bâtisses et leurs espaces de vie — un aperçu du Clos du Petit Saint Thomas.",
     galleryImages: [
-      { src: "/images/hotels/saint-germain/gallery-01.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/hotels/saint-germain/gallery-02.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/hotels/saint-germain/gallery-03.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/hotels/saint-germain/design-tone.png", alt: "Bellevoire Saint-Germain" },
+      { src: "/photos/housing/patio.jpg", alt: "Le patio du Clos" },
+      { src: "/photos/housing/patio-gallery1.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery2.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery3.jpg", alt: "Le patio" },
+      { src: "/photos/housing/entree-arty.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/entree-artiste.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/patio-gallery4.jpg", alt: "Le patio" },
     ],
   },
 };
 
+// Home "Services" section — 4 cards summarising what's included / on offer.
 export const services: Service[] = [
   {
     number: "01",
-    title: "Private Chef",
+    title: "Services inclus",
     description:
-      "Core Elements, Guidelines  We create engaging brand and campaign identities that resonate with your target audience, from logo design to complete brand experience.",
-    image: "/images/services/private-chef.jpeg",
+      "Lits faits, linge de maison et de toilette, produits de bain éco-responsables, vaisselle et torchons : tout est prêt dès votre arrivée.",
+    image: "/photos/service/shower.jpg",
   },
   {
     number: "02",
-    title: "Boarding Assistance",
+    title: "Cuisine & électroménager",
     description:
-      "Begin and end your journey with ease. Our VIP airport service includes priority check-in, luggage handling, and a smooth, stress-free transfer to your hotel.",
-    image: "/images/services/boarding-assistance.jpeg",
+      "Une cuisine entièrement équipée, l'électroménager au complet, et même quelques vélos à votre disposition.",
+    image: "/photos/service/kitchen.jpg",
   },
   {
     number: "03",
-    title: "Personal Concierge",
+    title: "Ménage",
     description:
-      "From securing reservations at Paris's finest restaurants to arranging exclusive cultural experiences, our dedicated concierge ensures your stay is effortlessly exceptional.",
-    image: "/images/services/personal-concierge.jpeg",
+      "Sur les séjours de 10 jours ou plus, un ménage est inclus pour rafraîchir le linge de lit et les serviettes.",
+    image: "/photos/service/sink.jpg",
   },
   {
     number: "04",
-    title: "Chauffeur-Driven",
+    title: "Services sur mesure",
     description:
-      "Discover Paris at your own pace in a luxury vehicle with a professional chauffeur — whether for city sightseeing, shopping trips, or elegant evening outings.",
-    image: "/images/services/chauffeur-driven.jpeg",
+      "Paniers petit-déjeuner maison, repas à emporter, dégustation de vins, coaching sportif, massage à domicile, VTC… à réserver avant ou pendant votre séjour.",
+    image: "/photos/service/breakfast.jpg",
   },
 ];
 
-// Extra services that appear on the dedicated /services page
+// Paid add-ons shown on the dedicated /services page (with real prices).
 export const extraServices: Service[] = [
   {
     number: "05",
-    title: "Concierge",
+    title: "Panier petit-déjeuner 100 % maison",
     description:
-      "From exclusive reservations to custom experiences, our concierge is here to fulfill every detail of your Parisian journey.",
-    image: "/images/services/personal-concierge.jpeg",
+      "Préparé par Le Petit Saint Thomas. 12 €/pers en version sucrée, 19 €/pers en version sucrée + salée. Commande avant 10h la veille.",
+    image: "/photos/service/breakfast.jpg",
   },
   {
     number: "06",
-    title: "Spa & Wellness",
+    title: "Apéritifs, repas à emporter & grillades",
     description:
-      "In-room massage, aromatherapy, and curated wellness kits designed to help you unwind in luxury.",
-    image: "/images/activities/in-suite-spa.png",
+      "Faits maison par le restaurant Le Petit Saint Thomas. Commande avant 12h la veille, livrés sur place.",
+    image: "/photos/service/table.jpg",
   },
   {
     number: "07",
-    title: "Petite Café",
-    description:
-      "Daily artisan pastries, locally sourced breakfast, and signature tea blends in an intimate, Parisian setting.",
-    image: "/images/services/private-chef.jpeg",
+    title: "Livraison d'un panier de courses",
+    description: "Avant votre arrivée, sur commande préalable.",
+    image: "/photos/service/grocery.jpg",
   },
   {
     number: "08",
-    title: "Photography Styling",
+    title: "Dégustation de vins",
     description:
-      "Whether for personal memories or branding needs, enjoy in-house photo sessions and artistic styling services.",
-    image: "/images/about/woman-portrait.jpg",
+      "Créée sur mesure et animée par une professionnelle. De 2 à 18 personnes, à partir de 30 €/pers.",
+    image: "/photos/service/wine.jpg",
   },
   {
     number: "09",
-    title: "Event Hosting",
+    title: "Massage à domicile",
     description:
-      "Host private dinners, elopements, or meetings with full Bellevoire curation — design, service, and atmosphere.",
-    image: "/images/about/rooftop-dining.webp",
+      "Soin d'une heure, corps entier, à l'huile bio, réalisé par une professionnelle. 65 €/h.",
+    image: "/photos/service/massage.jpg",
+  },
+  {
+    number: "10",
+    title: "Coaching sportif",
+    description:
+      "Renforcement musculaire, cross training ou pilates, en solo ou en groupe. 55 €/h pour un groupe d'au moins 2 personnes.",
+    image: "/photos/service/sea.jpg", // TODO(content): no dedicated sport photo — placeholder
   },
 ];
 
 export const allServices: Service[] = [...services, ...extraServices];
 
-// On-site experiences (sauna, patio XVIIᵉ, art, privatisation) — populated in Phase 3.
-export const onsiteExperiences: Service[] = [];
+// Home "On-site experiences" section.
+export const onsiteExperiences: Service[] = [
+  {
+    number: "01",
+    title: "Le sauna",
+    description:
+      "Un sauna quatre places dans la Villa Arty, installé dans l'ancien fournil — pour se détendre après une journée au grand air.",
+    image: "/photos/home/sauna.jpg",
+  },
+  {
+    number: "02",
+    title: "Le patio du XVIIᵉ",
+    description:
+      "Une cour intérieure de 80 m², pavée et arborée, sans vis-à-vis : plancha, brasero et grande table de jardin, entourés d'agapanthes et d'hortensias.",
+    image: "/photos/housing/patio.jpg",
+  },
+  {
+    number: "03",
+    title: "Une décoration d'artistes",
+    description:
+      "Des intérieurs « Arty » qui mettent à l'honneur les artistes locaux, jusque dans le nom des chambres.",
+    image: "/photos/housing/arty-gallery1.jpg",
+  },
+  {
+    number: "04",
+    title: "La privatisation",
+    description:
+      "Réunions de famille, mariages en petit comité, séminaires, shootings photo… privatisez le Clos pour vos événements, avec ou sans couchage.",
+    image: "/photos/privatisation/meeting.jpg",
+  },
+];
 
+// "Activities" repurposed → Alentours (the area).
 export const activities: Activity[] = [
-  { slug: "swimming", title: "Swimming", image: "/images/activities/swimming.jpeg" },
-  { slug: "golf-getaways", title: "Golf Getaways", image: "/images/activities/golf-getaways.jpeg" },
-  { slug: "in-suite-spa", title: "In-Suite Spa", image: "/images/activities/in-suite-spa.png" },
-  { slug: "cultural-tours", title: "Cultural Tours", image: "/images/activities/cultural-tours.webp" },
-  { slug: "cooking-masterclass", title: "Cooking Masterclass", image: "/images/activities/cooking-masterclass.jpeg" },
-  { slug: "chauffeured-trips", title: "Chauffeured Trips", image: "/images/activities/chauffeured-trips.jpeg" },
-  { slug: "yoga-meditation", title: "Yoga & Meditation", image: "/images/activities/yoga-meditation.png" },
+  { slug: "plages", title: "Les plages", image: "/photos/service/sea.jpg" },
+  { slug: "puy-du-fou", title: "Le Puy du Fou", image: "/photos/service/puy-fou.png" },
+  { slug: "passage-du-gois", title: "Le passage du Gois", image: "/photos/service/gois.png" },
+  { slug: "noirmoutier", title: "L'île de Noirmoutier", image: "/photos/service/gois.png" },
+  { slug: "marais-breton", title: "Le Marais Breton Vendéen", image: "/photos/service/sea.jpg" },
+  { slug: "a-velo", title: "À vélo", image: "/photos/gallery/optimized/galerie6.webp" },
+  { slug: "commerces", title: "Tout à pied", image: "/photos/gallery/optimized/galerie3.webp" },
 ];
 
 export const activityDetails: ActivityDetail[] = [
-  { ...activities[0], tagline: "Dip into serenity.", description: "Discover tranquil indoor and rooftop pools where elegance meets calm. Whether you're unwinding after a day in the city or starting fresh in the morning light." },
-  { ...activities[1], tagline: "Tee off in timeless style.", description: "Enjoy exclusive access to lush, world-class golf courses just outside Paris. Our golf getaways include private transport, curated tee times, and post-game relaxation." },
-  { ...activities[2], tagline: "Wellness, reimagined in your room.", description: "Rejuvenate in total privacy with our bespoke in-suite spa rituals. From aromatherapy massages to calming facials, each treatment is delivered by expert therapists using premium organic products, tailored to your needs." },
-  { ...activities[3], tagline: "Walk through Parisian history.", description: "Embark on private, guided tours through museums, hidden art studios, and historic landmarks. Our cultural journeys are led by local experts who bring the soul of Paris to life with depth, insight, and elegance." },
-  { ...activities[4], tagline: "Taste, create, savor.", description: "Join an intimate culinary experience with Parisian chefs. Learn to craft traditional dishes from scratch — from fresh baguettes to delicate pastries" },
-  { ...activities[5], tagline: "Paris, effortlessly yours.", description: "Travel in comfort and class with our private chauffeured service. Whether you're exploring the city, heading to a vineyard, or arriving at an event, your ride is seamless, stylish, and entirely at your pace." },
-  { ...activities[6], tagline: "Find stillness in the city.", description: "Start your day with peace and clarity. Our guided yoga and meditation sessions." },
+  {
+    ...activities[0],
+    tagline: "À 20 minutes des premières plages.",
+    description:
+      "Saint-Jean-de-Monts à 20 min, le port de Saint-Gilles-Croix-de-Vie à 25 min, l'île de Noirmoutier et son passage du Gois à 30 min, la baie des Sables-d'Olonne à 1 h.",
+  },
+  {
+    ...activities[1],
+    tagline: "Le grand parc à une heure.",
+    description:
+      "Le Puy du Fou, plusieurs fois élu meilleur parc du monde, est à 1 h de route du Clos — une journée à ne pas manquer.",
+  },
+  {
+    ...activities[2],
+    tagline: "La route qui disparaît sous la mer.",
+    description:
+      "Le célèbre passage du Gois, qui relie le continent à l'île de Noirmoutier, est à 30 minutes — à découvrir à marée basse.",
+  },
+  {
+    ...activities[3],
+    tagline: "L'île aux mimosas.",
+    description:
+      "L'île de Noirmoutier, ses marais salants et ses plages, est à 30 minutes par le pont ou le passage du Gois.",
+  },
+  {
+    ...activities[4],
+    tagline: "Entre marais et bocage.",
+    description:
+      "La Garnache est bordée d'un côté par le Marais Breton Vendéen, de l'autre par le bocage et ses prairies et forêts — idéal pour les balades nature.",
+  },
+  {
+    ...activities[5],
+    tagline: "Explorez à vélo.",
+    description:
+      "Des vélos sont à votre disposition pour parcourir le bourg et les chemins des environs.",
+  },
+  {
+    ...activities[6],
+    tagline: "Tout est accessible à pied.",
+    description:
+      "Supermarché, boulangerie, pharmacie, restaurant, banque, fleuriste, tabac et bureau de poste sont à pied. Challans est à 5 min en voiture, Nantes à 45 min.",
+  },
 ];
 
-export const extraActivityDetails: ActivityDetail[] = [
-  { slug: "river-cruise", title: "River Cruise", image: "/images/about/yacht-portrait.webp", tagline: "Sail through the heart of Paris.", description: "Experience the Seine like never before on a private or small-group river cruise. Float past illuminated landmarks." },
-  { slug: "air-balloon-rides", title: "Air Balloon Rides", image: "/images/activities/golf-getaways.jpeg", tagline: "Above the rooftops, beyond the ordinary.", description: "Rise at dawn for a magical hot air balloon ride over the French countryside. With panoramic views, gentle silence, and a celebratory toast in the sky, this is one of the most breathtaking experiences we offer." },
-  { slug: "helicopter-tour", title: "Helicopter Tour", image: "/images/activities/chauffeured-trips.jpeg", tagline: "Paris from a new perspective.", description: "Take to the skies in a luxury helicopter for an unforgettable aerial tour. Fly over the Eiffel Tower, the Seine, and the rolling countryside with commentary and comfort only Bellevoire can provide." },
-  { slug: "rooftop-dining", title: "Rooftop Dining", image: "/images/about/rooftop-dining.webp", tagline: "Savor the skyline.", description: "Enjoy gourmet cuisine under the stars with our rooftop dining experiences. From intimate candlelit dinners to private tastings." },
+export const extraActivityDetails: ActivityDetail[] = [];
+
+export const allActivityDetails: ActivityDetail[] = [
+  ...activityDetails,
+  ...extraActivityDetails,
 ];
 
-export const allActivityDetails: ActivityDetail[] = [...activityDetails, ...extraActivityDetails];
-
-// Home gallery marquee — bundle cycles 5 images in this exact order.
+// Home gallery marquee — 5 images.
 export const galleryImages: GalleryImage[] = [
-  { src: "/images/gallery/gate.jpg", alt: "Bellevoire Gate" },
-  { src: "/images/gallery/view.png", alt: "Bellevoire view" },
-  { src: "/images/gallery/portrait.png", alt: "Bellevoire portrait" },
-  { src: "/images/gallery/hotel-location.png", alt: "Bellevoire hotel location" },
-  { src: "/images/gallery/bellevoire.jpg", alt: "Bellevoire" },
+  { src: "/photos/gallery/optimized/galerie1.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie2.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie3.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie4.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie5.webp", alt: "Le Clos du Petit Saint Thomas" },
 ];
 
-// Extended gallery for the /gallery page (more images)
+// Extended gallery for the /gallery page.
 export const fullGallery: GalleryImage[] = [
   ...galleryImages,
-  { src: "/images/gallery-extra/img1.png", alt: "Bellevoire detail" },
-  { src: "/images/gallery-extra/img2.jpeg", alt: "Bellevoire dining" },
-  { src: "/images/gallery-extra/img3.jpeg", alt: "Bellevoire suite" },
-  { src: "/images/gallery-extra/img4.jpeg", alt: "Bellevoire courtyard" },
-  { src: "/images/about/rooftop-dining.webp", alt: "Rooftop dining at Bellevoire" },
-  { src: "/images/about/yacht-portrait.webp", alt: "Bellevoire experience — yacht" },
-  { src: "/images/about/woman-portrait.jpg", alt: "Bellevoire guest portrait" },
-  { src: "/images/about/interior.jpg", alt: "Bellevoire interior detail" },
-  { src: "/images/about/montmartre-extra.jpg", alt: "Bellevoire Montmartre street" },
-  { src: "/images/banner-seaside.jpeg", alt: "Bellevoire seaside escape" },
+  { src: "/photos/gallery/optimized/galerie6.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie7.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie8.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie9.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie10.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie11.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie12.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie13.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/galerie14.webp", alt: "Le Clos du Petit Saint Thomas" },
+  { src: "/photos/gallery/optimized/salon-clos.webp", alt: "Le salon du Clos" },
 ];
 
-// /gallery page — three hotel-grouped photo grids that mirror the bundle's filter-tab layout.
+// /gallery page — three housing-grouped photo grids.
 export const galleryByHousing: GalleryGroup[] = [
   {
-    slug: "bellevoire-montmartre",
-    anchor: "bellevoire-montmartre",
-    label: "Bellevoire Montmartre",
+    slug: "la-villa-arty",
+    anchor: "la-villa-arty",
+    label: "La Villa Arty",
     images: [
-      { src: "/images/gallery/montmartre/01.png", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/02.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/03.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/04.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/05.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/06.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/07.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/08.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/09.jpeg", alt: "Bellevoire Montmartre" },
-      { src: "/images/gallery/montmartre/10.jpeg", alt: "Bellevoire Montmartre" },
+      { src: "/photos/housing/entree-arty.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery2.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery3.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery4.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery5.jpg", alt: "La Villa Arty" },
+      { src: "/photos/housing/arty-gallery6.jpg", alt: "La Villa Arty" },
     ],
   },
   {
-    slug: "bellevoire-champs-elysees",
-    anchor: "champs-elysees",
-    label: "Bellevoire Champs-Élysées",
+    slug: "l-atelier-d-artistes",
+    anchor: "l-atelier-d-artistes",
+    label: "L'Atelier d'Artistes",
     images: [
-      { src: "/images/gallery/champs-elysees/01.png", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/02.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/03.png", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/04.png", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/05.png", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/06.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/07.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/08.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/09.jpeg", alt: "Bellevoire Champs-Élysées" },
-      { src: "/images/gallery/champs-elysees/10.jpeg", alt: "Bellevoire Champs-Élysées" },
+      { src: "/photos/housing/entree-artiste.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery2.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery4.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery5.jpg", alt: "L'Atelier d'Artistes" },
+      { src: "/photos/housing/artiste-gallery6.jpg", alt: "L'Atelier d'Artistes" },
     ],
   },
   {
-    slug: "bellevoire-saint-germain",
-    anchor: "saint-germain",
-    label: "Bellevoire Saint-Germain",
+    slug: "le-clos-du-petit-saint-thomas",
+    anchor: "le-patio",
+    label: "Le Patio & Le Clos",
     images: [
-      { src: "/images/gallery/saint-germain/01.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/02.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/03.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/04.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/05.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/06.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/07.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/08.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/09.png", alt: "Bellevoire Saint-Germain" },
-      { src: "/images/gallery/saint-germain/10.png", alt: "Bellevoire Saint-Germain" },
-      // 11th image — bundle's final 3-up row reuses the reserve (WxpSVkj47) asset
-      { src: "/images/reserve-bedroom.jpeg", alt: "Bellevoire Saint-Germain" },
+      { src: "/photos/housing/patio.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery1.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery2.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery3.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery4.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery5.jpg", alt: "Le patio" },
+      { src: "/photos/housing/patio-gallery6.jpg", alt: "Le patio" },
     ],
   },
 ];
 
 export const faqs = [
   {
-    q: "What time is check-in and check-out?",
-    a: "Check-in is from 3:00 PM and check-out is by 11:00 AM. Early check-in or late check-out can be arranged based on availability — just let our concierge know in advance.",
+    q: "Quelle est la capacité des hébergements ?",
+    a: "La Villa Arty accueille jusqu'à 12 personnes, l'Atelier d'Artistes jusqu'à 6, et le Clos complet (les deux réunis) jusqu'à 18 couchages.",
   },
   {
-    q: "Is breakfast included in my stay?",
-    a: "A daily Parisian breakfast at our Petite Café is included in most of our rates. In-room breakfast is available for a small additional charge.",
+    q: "À quelle heure se font l'arrivée et le départ ?",
+    a: "L'arrivée se fait à partir de 15h et le départ avant 10h. Pensez à nous prévenir en cas d'arrivée tardive.",
   },
   {
-    q: "Are pets allowed at the hotel?",
-    a: "Yes — we welcome well-behaved pets in our designated rooms. Please let us know at the time of booking so we can prepare a comfortable space for them.",
+    q: "Le linge et les produits de bain sont-ils fournis ?",
+    a: "Oui : lits faits à l'arrivée, linge de maison et de toilette (draps, serviettes, torchons) et produits de bain éco-responsables (gel douche, savon, shampooing) sont inclus.",
   },
   {
-    q: "Do rooms include Wi-Fi?",
-    a: "All rooms and suites include complimentary high-speed Wi-Fi. Premium connections are available for guests who need conferencing or streaming-grade bandwidth.",
+    q: "Y a-t-il un sauna ?",
+    a: "Oui, un sauna quatre places se trouve dans la Villa Arty, installé dans l'ancienne pièce du four à bois.",
   },
   {
-    q: "Are there in-room wellness or spa services?",
-    a: "Yes. Our in-suite spa rituals include aromatherapy massages, facials, and curated wellness kits — all bookable through your concierge.",
+    q: "Le ménage est-il compris ?",
+    a: "Les frais de ménage sont à régler en supplément à la réservation. Pour les séjours de plus de 10 jours, un ménage supplémentaire est inclus.",
   },
   {
-    q: "Can I customize my stay with additional services?",
-    a: "Absolutely. From private chefs to chauffeured day trips and event hosting, every Bellevoire stay can be tailored to your preferences.",
+    q: "Quel est le montant de la caution ?",
+    a: "Une caution de 2000 € est demandée par bâtisse (Villa Arty ou Atelier d'Artistes), soit 4000 € pour le Clos complet.",
   },
   {
-    q: "Is there parking available?",
-    a: "Valet parking is available at each Bellevoire hotel, subject to availability. We also offer secure on-site garage parking at our Champs-Élysées location.",
+    q: "Peut-on privatiser le lieu pour un événement ?",
+    a: "Oui. Le Clos, la Villa Arty et l'Atelier d'Artistes se privatisent pour vos événements privés ou professionnels, avec ou sans couchage — à la demi-journée, à la journée ou pour une ou plusieurs nuitées.",
   },
   {
-    q: "Do you offer airport transfers?",
-    a: "Yes — our Boarding Assistance service includes priority check-in, luggage handling, and a smooth chauffeured transfer between Paris airports and your hotel.",
+    q: "Le WiFi est-il disponible ?",
+    a: "Oui, le WiFi est disponible dans les deux hébergements.",
   },
   {
-    q: "Is smoking allowed in the rooms?",
-    a: "Smoking is not permitted indoors. Designated outdoor terraces and courtyards are available at each property for guests who wish to smoke.",
+    q: "Y a-t-il un parking ?",
+    a: "Un parking gratuit et une terrasse sont à votre disposition.",
   },
   {
-    q: "How do I make a special request?",
-    a: "Reach out to our concierge anytime — by email, phone, or directly through your booking portal. We tailor every stay to your preferences, so no request is too small.",
+    q: "Proposez-vous des services sur mesure ?",
+    a: "Oui : paniers petit-déjeuner maison, repas à emporter, dégustation de vins, coaching sportif, massage à domicile, chauffeur VTC… à réserver avant ou pendant votre séjour.",
   },
 ];
 
 export const contact = {
-  address: "128 Rue de Rivoli, 4th Arrondissement 75001 Paris, France",
-  email: "INFO@BELLEVOIRE.COM",
-  emailHref: "mailto:info@bellevoire.com",
-  phone: "+01 1234567890",
-  phoneHref: "tel:+0112345678900",
+  address: "Centre bourg, 85710 La Garnache",
+  email: "contact@leclosdupetitsaintthomas.com",
+  emailHref: "mailto:contact@leclosdupetitsaintthomas.com",
+  phone: "02 51 49 05 99",
+  phoneHref: "tel:+33251490599",
 };
 
 export const sitemapLinks: FooterLink[] = [
-  { label: "Home", href: "/" },
-  { label: "About us", href: "/about" },
+  { label: "Accueil", href: "/" },
+  { label: "À propos", href: "/about" },
   { label: "Services", href: "/services" },
-  { label: "Activities", href: "/activities" },
-  { label: "Gallery", href: "/gallery" },
+  { label: "Alentours", href: "/alentours" },
+  { label: "Galerie", href: "/gallery" },
+  { label: "Privatisation", href: "/privatisation" },
   { label: "Contact", href: "/contact" },
 ];
 
 export const socialLinks: FooterLink[] = [
-  { label: "Twitter", href: "https://x.com", external: true },
-  { label: "Instagram", href: "https://www.instagram.com", external: true },
-  { label: "Linkedin", href: "https://www.linkedin.com", external: true },
-  { label: "Store", href: "#", external: true },
+  { label: "Facebook", href: "https://www.facebook.com/leclosdupetitsaintthomas", external: true },
+  { label: "Instagram", href: "https://www.instagram.com/leclosdupetitsaintthomas/", external: true },
 ];
 
 export const fr: SiteContent = {
