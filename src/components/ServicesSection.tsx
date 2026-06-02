@@ -7,7 +7,7 @@ import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } f
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import type { Service } from "@/types/content";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -15,14 +15,16 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function ServicesSection() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("servicesSection");
+  const tc = useTranslations("common");
   return (
     <section
       data-framer-name="Section - Services"
       className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
     >
       <header className="flex w-full flex-col">
-        <MotionH2>Personalized</MotionH2>
-        <MotionH2 italic delay={0.2}>Services</MotionH2>
+        <MotionH2>{t("line1")}</MotionH2>
+        <MotionH2 italic delay={0.2}>{t("line2")}</MotionH2>
       </header>
 
       <div className="flex w-full flex-col gap-[20px]">
@@ -39,13 +41,13 @@ export function ServicesSection() {
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 1.5, ease: EASE }}
         >
-          {"Your comfort and desires shape every detail of your stay. Whether you're eager to immerse yourself in handpicked Parisian experiences."}
+          {t("intro")}
         </motion.p>
         <Link
           href="/services"
           className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
         >
-          <MxpSlideUnderline>View All services</MxpSlideUnderline>
+          <MxpSlideUnderline>{tc("viewAllServices")}</MxpSlideUnderline>
         </Link>
       </footer>
     </section>

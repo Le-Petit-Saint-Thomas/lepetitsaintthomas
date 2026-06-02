@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -18,6 +18,8 @@ const TRIGGER_RATIO = 430 / 900;
 
 export function ActivitiesSection() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("activitiesSection");
+  const tc = useTranslations("common");
   const [revealed, setRevealed] = useState(-1);
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
 
@@ -47,8 +49,8 @@ export function ActivitiesSection() {
       className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
     >
       <header className="mx-auto flex w-full flex-col md:w-[600px]">
-        <MotionH2>Where Every Day is</MotionH2>
-        <MotionH2 italic delay={0.2}>Designed for You</MotionH2>
+        <MotionH2>{t("line1")}</MotionH2>
+        <MotionH2 italic delay={0.2}>{t("line2")}</MotionH2>
       </header>
 
       <div className="flex w-full flex-col gap-[40px] md:flex-row md:gap-[30px] lg:gap-[50px]">
@@ -98,13 +100,13 @@ export function ActivitiesSection() {
 
           <div className="mt-[40px] flex flex-col items-start gap-[30px] md:mt-[60px] lg:mt-[100px]">
             <p className="w-full max-w-[300px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] md:max-w-none lg:text-[16px] lg:leading-[22.4px]">
-              Bellevoire presents a curated collection of experiences, from serene riverside strolls to immersive art and culture tours.
+              {t("paragraph")}
             </p>
             <Link
-              href="/activities"
+              href="/alentours"
               className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
             >
-              <MxpSlideUnderline>View All Activities</MxpSlideUnderline>
+              <MxpSlideUnderline>{tc("viewAllActivities")}</MxpSlideUnderline>
             </Link>
           </div>
         </div>

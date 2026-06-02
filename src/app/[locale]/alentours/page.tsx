@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
@@ -9,28 +8,13 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { getContent } from "@/content";
 import type { ActivityDetail } from "@/content";
 import type { Locale } from "@/i18n/routing";
+import { getTranslations } from "next-intl/server";
 
-export const metadata: Metadata = {
-  title: "Activities — Bellevoire",
-  description:
-    "Discover & Do — explore activities that connect you to the soul of Paris.",
-};
-
-// Map activity slug → dedicated /activities page image (.webp variants).
-// These differ from the home-page activity cycle, which uses /images/activities/<slug>.<ext>.
-const activityPageImages: Record<string, string> = {
-  "swimming": "/images/activities-page/swimming.webp",
-  "golf-getaways": "/images/activities-page/golf.webp",
-  "in-suite-spa": "/images/activities-page/in-suite-spa.webp",
-  "cultural-tours": "/images/activities-page/cultural-tours.webp",
-  "cooking-masterclass": "/images/activities-page/cooking-masterclass.webp",
-  "chauffeured-trips": "/images/activities-page/chauffeured-trips.webp",
-  "yoga-meditation": "/images/activities-page/yoga-meditation.webp",
-  "river-cruise": "/images/activities-page/river-cruise.webp",
-  "air-balloon-rides": "/images/activities-page/air-balloon.webp",
-  "helicopter-tour": "/images/activities-page/helicopter-tour.webp",
-  "rooftop-dining": "/images/activities-page/rooftop-dining.webp",
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "alentoursPage" });
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function ActivitiesPage({
   params,
@@ -39,20 +23,21 @@ export default async function ActivitiesPage({
 }) {
   const { locale } = await params;
   const content = getContent(locale as Locale);
+  const t = await getTranslations("alentoursPage");
   return (
     <>
       <Nav />
       <main className="relative w-full">
         <InnerPageHero
-          titleLine1="Discover &"
-          titleLine2="Do"
+          titleLine1={t("line1")}
+          titleLine2={t("line2")}
           italicLine={2}
           taglineWidth={450}
           taglineWidthPhone={250}
           taglineWidthTablet={350}
-          tagline="Explore activities that connect you to the soul of Paris."
-          imageSrc="/images/activities-page/hero.png"
-          imageAlt="Bellevoire activities"
+          tagline={t("tagline")}
+          imageSrc="/photos/service/sea.jpg"
+          imageAlt={t("line1") + " " + t("line2")}
         />
 
         <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]">
@@ -60,23 +45,23 @@ export default async function ActivitiesPage({
           <section className="relative z-[2] flex w-full flex-col items-start gap-[40px] bg-cream md:gap-[60px] lg:gap-[100px]">
             <div className="flex w-full flex-col items-start gap-[20px] px-[14px] md:px-[50px]">
               <div className="flex flex-col">
-                <MotionH2 align="left">Live the</MotionH2>
-                <MotionH2 align="left" italic delay={0.2}>Parisian Way</MotionH2>
+                <MotionH2 align="left">{t("heroLine1")}</MotionH2>
+                <MotionH2 align="left" italic delay={0.2}>{t("heroLine2")}</MotionH2>
               </div>
               <AnimatedFadeUp
                 as="p"
                 delay={0.24}
                 className="w-full max-w-[340px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[500px] md:max-w-none md:text-[14px] md:leading-[19.6px] lg:text-[16px] lg:leading-[22.4px]"
               >
-                Immerse yourself in timeless moments — from hidden cafés to rooftop views — through experiences crafted for every kind of traveler.
+                {t("heroDescription")}
               </AnimatedFadeUp>
             </div>
             <div className="relative h-[197px] w-[90%] max-w-full overflow-hidden md:aspect-[16/9] md:h-auto md:w-[80%] lg:aspect-auto lg:h-[648px] lg:w-[1152px]">
               {/* Bundle parallax: 680px image in the 648 clip (32px overflow, top-aligned),
                   translateY -100 -> +72 across the traversal (slope ~0.111). */}
               <ParallaxImage
-                src="/images/activities-page/yacht.jpg"
-                alt="Woman portrait on a yacht"
+                src="/photos/service/puy-fou.png"
+                alt={t("heroLine1") + " " + t("heroLine2")}
                 fill
                 sizes="(min-width: 1152px) 1152px, (min-width: 810px) 80vw, 351px"
                 className="object-cover"
@@ -88,8 +73,8 @@ export default async function ActivitiesPage({
           {/* Where Every Day is Designed for You — editorial row layouts (matches bundle 1:1) */}
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]">
             <header className="flex w-full flex-col">
-              <MotionH2>Where Every Day is</MotionH2>
-              <MotionH2 italic delay={0.2}>Designed for You</MotionH2>
+              <MotionH2>{t("sectionLine1")}</MotionH2>
+              <MotionH2 italic delay={0.2}>{t("sectionLine2")}</MotionH2>
             </header>
 
             <div className="flex w-full flex-col gap-[40px] md:gap-[60px] lg:gap-[100px]">
@@ -140,8 +125,8 @@ export default async function ActivitiesPage({
                         margin="0px 0px 300px 0px"
                         className="mx-auto flex w-full max-w-[1340px] flex-col gap-[40px] md:flex-row md:items-start md:gap-[20px] lg:gap-[50px]"
                       >
-                        <PairCard activity={a1} dim={layout.left} imageSrc={activityPageImages[a1.slug] ?? a1.image} mobileH={layout.left.mh} />
-                        <PairCard activity={a2} dim={layout.right} imageSrc={activityPageImages[a2.slug] ?? a2.image} mobileH={layout.right.mh} />
+                        <PairCard activity={a1} dim={layout.left} imageSrc={a1.image} mobileH={layout.left.mh} />
+                        <PairCard activity={a2} dim={layout.right} imageSrc={a2.image} mobileH={layout.right.mh} />
                       </AnimatedFadeUp>
                     );
                   }
@@ -161,7 +146,7 @@ export default async function ActivitiesPage({
                         activity={a}
                         w={layout.w}
                         h={layout.h}
-                        imageSrc={activityPageImages[a.slug] ?? a.image}
+                        imageSrc={a.image}
                         justify={justify}
                         mobileH={layout.mh}
                       />

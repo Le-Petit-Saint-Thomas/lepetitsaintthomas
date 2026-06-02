@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { FAQSection } from "@/components/FAQSection";
@@ -8,13 +8,16 @@ import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { BlurWords } from "@/components/motion/BlurWords";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 
-export const metadata: Metadata = {
-  title: "Book — Bellevoire",
-  description:
-    "Select your dates, customize your experience, and let us take care of the rest.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "bookPage" });
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
-export default function BookPage() {
+export default async function BookPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "bookPage" });
+  const tc = await getTranslations({ locale, namespace: "common" });
   return (
     <>
       <Nav />
@@ -25,7 +28,7 @@ export default function BookPage() {
           <header className="relative mx-auto flex w-full max-w-[1340px] flex-col gap-[14px] md:gap-[30px] lg:gap-[30px]">
             <BlurWords
               as="h1"
-              text="Book Your Stay"
+              text={t("heading")}
               italicFrom={2}
               delay={0.2}
               className="font-serif text-[64px] leading-[57.6px] font-normal text-ink md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]"
@@ -36,23 +39,23 @@ export default function BookPage() {
               delay={0.3}
               className="max-w-[350px] font-serif text-[24px] font-normal leading-[24px] text-ink md:max-w-[500px] md:text-[32px] md:leading-[32px] lg:max-w-[650px] lg:text-[40px] lg:leading-[40px]"
             >
-              Select your dates, customize your experience, and let us take care of the rest.
+              {t("intro")}
             </AnimatedFadeUp>
           </header>
 
           <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-y-[40px] md:flex-row md:items-start md:gap-x-[50px] md:gap-y-[60px] lg:gap-x-0">
             <AnimatedFadeUp as="aside" delay={0.05} className="flex w-full flex-col gap-[50px] md:flex-1 lg:w-[670px] lg:flex-none lg:shrink-0 lg:pr-[50px]">
               <SidebarCard
-                heading="Add-On Services"
-                body="Looking for something extra? Browse our curated services to personalize every detail of your stay."
-                ctaLabel="View all services"
+                heading={t("servicesHeading")}
+                body={t("servicesBody")}
+                ctaLabel={tc("viewAllServices")}
                 ctaHref="/services"
               />
               <SidebarCard
-                heading="Add-On Activities"
-                body="Explore unique activities designed to elevate your experience."
-                ctaLabel="View all activities"
-                ctaHref="/activities"
+                heading={t("activitiesHeading")}
+                body={t("activitiesBody")}
+                ctaLabel={tc("viewAllActivities")}
+                ctaHref="/alentours"
               />
             </AnimatedFadeUp>
 

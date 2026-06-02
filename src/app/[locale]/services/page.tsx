@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
@@ -13,11 +13,15 @@ import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 import type { Service } from "@/types/content";
 
-export const metadata: Metadata = {
-  title: "Services — Bellevoire",
-  description:
-    "More than a stay — a collection of services designed around you.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "servicesPage" });
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 // Override images for the services that don't yet have proper bundle assets
 // referenced in lib/content. These map titles → bundle-synced asset paths.
@@ -37,19 +41,20 @@ export default async function ServicesPage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  const t = await getTranslations("servicesPage");
   const content = getContent(locale as Locale);
   return (
     <>
       <Nav />
       <main className="relative w-full">
         <InnerPageHero
-          titleLine1="Bellevoire"
-          titleLine2="Experience"
+          titleLine1={t("line1")}
+          titleLine2={t("line2")}
           italicLine={2}
           titleVariant="stacked-center"
           taglineWidth={470}
           taglineWidthTablet={350}
-          tagline="More than a stay — a collection of services designed around you."
+          tagline={t("tagline")}
           imageSrc="/images/services-page/hero.png"
           imageAlt="Bellevoire experience"
         />
@@ -59,11 +64,11 @@ export default async function ServicesPage({
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream px-[14px] md:gap-[60px] lg:gap-[100px] md:px-[50px]">
             <div className="flex w-full flex-col items-center gap-[14px] text-center md:gap-[20px]">
               <div className="flex flex-col items-center">
-                <MotionH2 align="center">Where Elegance</MotionH2>
-                <MotionH2 align="center" italic delay={0.2}>Meets Ease</MotionH2>
+                <MotionH2 align="center">{t("sectionLine1")}</MotionH2>
+                <MotionH2 align="center" italic delay={0.2}>{t("sectionLine2")}</MotionH2>
               </div>
               <AnimatedFadeUp as="p" delay={0.24} className="w-[300px] max-w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[350px] lg:text-[16px] lg:leading-[22.4px]">
-                Exceptional services tailored to your lifestyle, every step of the way.
+                {t("sectionTagline")}
               </AnimatedFadeUp>
             </div>
             <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[10px] md:flex-row">

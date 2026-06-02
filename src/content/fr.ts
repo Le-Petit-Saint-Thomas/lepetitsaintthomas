@@ -48,9 +48,9 @@ export const housingDetails: Record<string, HousingDetail> = {
       "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration se veut « Arty », marquée par des touches artistiques fortes et la mise à l'honneur de nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle…",
     storyHeading: "L'esprit Arty",
     storyBody:
-      "Touches artistiques fortes, œuvres d'artistes locaux et chambres qui portent leurs noms — Paul Baudry, Henry Simon, Florelle… : la Villa Arty cultive l'art de recevoir dans une atmosphère chaleureuse et inspirée.",
+      "La décoration met à l'honneur les artistes locaux, jusque dans le nom des chambres : Paul Baudry, Henry Simon, Florelle. C'est tout l'esprit de la maison.",
     designToneSubtitle:
-      "Une décoration « Arty », ponctuée de touches artistiques et d'œuvres d'artistes locaux.",
+      "Une décoration « Arty », qui fait la part belle aux artistes locaux.",
     rooms: [
       {
         count: "4",
@@ -101,7 +101,7 @@ export const housingDetails: Record<string, HousingDetail> = {
       "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
     galleryHeading: "La Villa Arty en images",
     galleryBlurb:
-      "Découvrez les espaces de la Villa Arty — salon, chambres d'artistes, sauna et patio intérieur.",
+      "Le salon, les chambres d'artistes, le sauna et le patio intérieur.",
     galleryImages: [
       { src: "/photos/housing/entree-arty.jpg", alt: "Entrée de la Villa Arty" },
       { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
@@ -119,9 +119,9 @@ export const housingDetails: Record<string, HousingDetail> = {
       "L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 6 personnes et bénéficie d'une entrée privative.",
     storyHeading: "L'esprit atelier",
     storyBody:
-      "Ancien atelier de peintre rénové, l'Atelier d'Artistes conserve son âme créative — notamment sa grande verrière ouverte sur le patio, idéale pour cuisiner, se réunir et laisser entrer la lumière.",
+      "C'était l'atelier d'un peintre ; il en garde la grande verrière ouverte sur le patio. On y cuisine, on s'y retrouve, et la lumière y entre toute la journée.",
     designToneSubtitle:
-      "Le caractère d'un atelier d'artiste, baigné de lumière par sa grande verrière.",
+      "Le caractère d'un ancien atelier de peintre, baigné de lumière par sa verrière.",
     rooms: [
       {
         count: "1",
@@ -169,7 +169,7 @@ export const housingDetails: Record<string, HousingDetail> = {
       "Au cœur du bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
     galleryHeading: "L'Atelier d'Artistes en images",
     galleryBlurb:
-      "Découvrez les espaces de l'Atelier d'Artistes — salon, verrière, chambres et patio.",
+      "Le salon, la verrière, les chambres et le patio.",
     galleryImages: [
       { src: "/photos/housing/entree-artiste.jpg", alt: "Entrée de l'Atelier d'Artistes" },
       { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
@@ -189,9 +189,9 @@ export const housingDetails: Record<string, HousingDetail> = {
       "Le Clos du Petit Saint Thomas réunit la Villa Arty (12 couchages) et l'Atelier d'Artistes (6 couchages), reliés par le patio. Privatisez l'ensemble pour accueillir jusqu'à 18 personnes, avec un extérieur entièrement privatif.",
     storyHeading: "Deux bâtisses du XVIIᵉ siècle",
     storyBody:
-      "Plus de 400 m² entièrement refaits par deux architectes locaux, où le charme d'antan rencontre le confort moderne et une décoration artistique. Les deux bâtisses et leur patio du XVIIᵉ siècle, sans vis-à-vis, forment un véritable hôtel privé au cœur de La Garnache.",
+      "Plus de 400 m² refaits par deux architectes locaux, qui ont cherché l'équilibre entre le charme d'antan et le confort moderne, avec une décoration artistique. Les deux bâtisses et leur patio, sans vis-à-vis, ont été pensés comme un hôtel privé.",
     designToneSubtitle:
-      "Charme d'antan et confort moderne, à la décoration artistique, autour d'un patio sans vis-à-vis.",
+      "Le charme d'antan et le confort moderne, autour d'un patio sans vis-à-vis.",
     rooms: [
       {
         count: "6",
@@ -242,7 +242,7 @@ export const housingDetails: Record<string, HousingDetail> = {
       "En plein bourg de La Garnache, dans une rue tranquille et sans vis-à-vis, entre Nantes, Challans et Noirmoutier. Toutes les commodités sont à pied ; plages, Puy du Fou et Marais Breton Vendéen sont à proximité.",
     galleryHeading: "Le Clos en images",
     galleryBlurb:
-      "Le patio, les deux bâtisses et leurs espaces de vie — un aperçu du Clos du Petit Saint Thomas.",
+      "Le patio, les deux bâtisses et leurs espaces de vie.",
     galleryImages: [
       { src: "/photos/housing/patio.jpg", alt: "Le patio du Clos" },
       { src: "/photos/housing/patio-gallery1.jpg", alt: "Le patio" },
@@ -340,7 +340,7 @@ export const onsiteExperiences: Service[] = [
     number: "01",
     title: "Le sauna",
     description:
-      "Un sauna quatre places dans la Villa Arty, installé dans l'ancien fournil — pour se détendre après une journée au grand air.",
+      "Un sauna quatre places dans la Villa Arty, installé dans l'ancien fournil. Idéal après une journée au grand air.",
     image: "/photos/home/sauna.jpg",
   },
   {

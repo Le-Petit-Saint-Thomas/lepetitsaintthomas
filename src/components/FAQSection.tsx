@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -15,12 +15,13 @@ const ICON_EASE = [0.65, 0, 0.35, 1] as const;
 
 export function FAQSection() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("faq");
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   return (
     <section className="relative z-[2] flex w-full flex-col items-center bg-cream px-[14px] md:px-[50px]">
       <header className="flex w-full max-w-[1340px] flex-col items-start gap-[14px] md:gap-[20px]">
-        <MotionH2 align="left">Need-to-Know Elegance</MotionH2>
+        <MotionH2 align="left">{t("heading")}</MotionH2>
         <AnimatedFadeUp as="p" delay={0.24} className="max-w-[600px] font-sans text-[14px] leading-[19.6px] tracking-[-0.04em] text-ink md:text-[14px] md:leading-[20px] lg:text-[16px] lg:leading-[22.4px]">
           Everything you may wonder before (and during) your stay at Bellevoire.
         </AnimatedFadeUp>

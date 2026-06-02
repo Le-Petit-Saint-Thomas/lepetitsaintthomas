@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import Image from "next/image";
+import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { ReserveCTA } from "@/components/ReserveCTA";
@@ -10,11 +10,11 @@ import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
-export const metadata: Metadata = {
-  title: "Gallery — Bellevoire",
-  description:
-    "A visual journey through the elegance, charm, and timeless beauty of our spaces and experiences.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "galleryPage" });
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function GalleryPage({
   params,
@@ -23,6 +23,7 @@ export default async function GalleryPage({
 }) {
   const { locale } = await params;
   const content = getContent(locale as Locale);
+  const t = await getTranslations("galleryPage");
   return (
     <>
       <Nav />
@@ -49,8 +50,8 @@ export default async function GalleryPage({
           <header className="relative z-[1] flex w-full max-w-[1340px] flex-col gap-[14px] md:gap-[30px]">
             <BlurWords
               as="h1"
-              text="Our gallery"
-              italicFrom={1}
+              text={`${t("line1")} ${t("line2")}`}
+              italicFrom={2}
               delay={0.2}
               className="font-serif text-[64px] font-normal leading-[57.6px] text-ink md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]"
             />
@@ -59,14 +60,14 @@ export default async function GalleryPage({
               delay={0.3}
               className="max-w-[700px] font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
             >
-              A visual journey through the elegance, charm, and timeless beauty of our spaces and experiences.
+              {t("tagline")}
             </AnimatedFadeUp>
           </header>
 
           {/* Filter tabs — vertical stack, visible on mobile only. At md+ the filters render INSIDE GalleryGrid as a sticky left column. */}
           <AnimatedFadeUp
             as="nav"
-            aria-label="Gallery filter"
+            aria-label={t("filterAria")}
             className="relative z-[1] flex w-full flex-col gap-[14px] md:hidden"
           >
             {content.galleryByHousing.map((hotel) => (

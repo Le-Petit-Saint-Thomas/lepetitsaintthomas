@@ -20,6 +20,8 @@ const NAMESPACES = [
   "galleryPage",
   "bookPage",
   "privatisationPage",
+  "legalPagePrivacy",
+  "legalPageTerms",
 ] as const;
 
 export default getRequestConfig(async ({ requestLocale }) => {

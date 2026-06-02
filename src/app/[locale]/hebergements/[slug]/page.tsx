@@ -12,45 +12,46 @@ import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 import { ProgressiveBlur } from "@/components/ProgressiveBlur";
 import { BlurWordReveal } from "@/components/InnerPageHero";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
+import { getTranslations } from "next-intl/server";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
 type Params = { locale: string; slug: string };
 
 const heroImageOverrides: Record<string, string> = {
-  "bellevoire-montmartre": "/images/hotels/montmartre/hero.png",
-  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/hero.png",
-  "bellevoire-saint-germain": "/images/hotels/saint-germain/hero.png",
+  "la-villa-arty": "/photos/housing/entree-arty.jpg",
+  "l-atelier-d-artistes": "/photos/housing/entree-artiste.jpg",
+  "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 
 const staggeredGalleryOverrides: Record<string, { src: string; alt: string }[]> = {
-  "bellevoire-montmartre": [
-    { src: "/images/hotels/montmartre/about-1.jpeg", alt: "Bellevoire Montmartre" },
-    { src: "/images/hotels/montmartre/about-2.jpeg", alt: "Bellevoire Montmartre" },
-    { src: "/images/hotels/montmartre/about-3.jpeg", alt: "Bellevoire Montmartre" },
+  "la-villa-arty": [
+    { src: "/photos/housing/arty-gallery1.jpg", alt: "La Villa Arty" },
+    { src: "/photos/housing/arty-gallery2.jpg", alt: "La Villa Arty" },
+    { src: "/photos/housing/arty-gallery3.jpg", alt: "La Villa Arty" },
   ],
-  "bellevoire-champs-elysees": [
-    { src: "/images/hotels/champs-elysees/img1.jpeg", alt: "Bellevoire Champs-Élysées" },
-    { src: "/images/hotels/champs-elysees/img2.png", alt: "Bellevoire Champs-Élysées" },
-    { src: "/images/hotels/champs-elysees/img3.png", alt: "Bellevoire Champs-Élysées" },
+  "l-atelier-d-artistes": [
+    { src: "/photos/housing/artiste-gallery1.jpg", alt: "L'Atelier d'Artistes" },
+    { src: "/photos/housing/artiste-gallery2.jpg", alt: "L'Atelier d'Artistes" },
+    { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
   ],
-  "bellevoire-saint-germain": [
-    { src: "/images/hotels/saint-germain/img1.png", alt: "Bellevoire Saint-Germain" },
-    { src: "/images/hotels/saint-germain/img2.png", alt: "Bellevoire Saint-Germain" },
-    { src: "/images/hotels/saint-germain/img3.png", alt: "Bellevoire Saint-Germain" },
+  "le-clos-du-petit-saint-thomas": [
+    { src: "/photos/housing/patio-gallery1.jpg", alt: "Le patio" },
+    { src: "/photos/housing/patio-gallery2.jpg", alt: "Le patio" },
+    { src: "/photos/housing/patio-gallery3.jpg", alt: "Le patio" },
   ],
 };
 
 const roomsImageOverrides: Record<string, string> = {
-  "bellevoire-montmartre": "/images/hotels/montmartre/rooms.jpeg",
-  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/rooms.png",
-  "bellevoire-saint-germain": "/images/hotels/saint-germain/rooms.png",
+  "la-villa-arty": "/photos/housing/arty-gallery4.jpg",
+  "l-atelier-d-artistes": "/photos/housing/artiste-gallery4.jpg",
+  "le-clos-du-petit-saint-thomas": "/photos/housing/patio-gallery4.jpg",
 };
 
 const designToneOverrides: Record<string, string> = {
-  "bellevoire-montmartre": "/images/hotels/montmartre/design-tone.png",
-  "bellevoire-champs-elysees": "/images/hotels/champs-elysees/design-tone.png",
-  "bellevoire-saint-germain": "/images/hotels/saint-germain/design-tone.png",
+  "la-villa-arty": "/photos/housing/arty-gallery5.jpg",
+  "l-atelier-d-artistes": "/photos/housing/artiste-gallery5.jpg",
+  "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 
 export function generateStaticParams(): { slug: string }[] {
@@ -61,8 +62,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { locale, slug } = await params;
   const content = getContent(locale as Locale);
   const hotel = content.housingDetails[slug];
-  if (!hotel) return { title: "Hotel not found — Bellevoire" };
-  return { title: `${hotel.name} — Bellevoire`, description: hotel.description };
+  if (!hotel) return { title: "Hotel not found — Le Clos du Petit Saint Thomas" };
+  return { title: `${hotel.name} — Le Clos du Petit Saint Thomas`, description: hotel.description };
 }
 
 export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
@@ -70,6 +71,9 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
   const content = getContent(locale as Locale);
   const hotel = content.housingDetails[slug];
   if (!hotel) notFound();
+
+  const t = await getTranslations("housingDetail");
+  const tc = await getTranslations("common");
 
   const heroImage = heroImageOverrides[slug] ?? hotel.mainImage;
   const staggeredGallery =
@@ -104,7 +108,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                   delay={0.4}
                   className="block font-sans text-[16px] font-normal leading-[19.2px] tracking-[-0.48px] text-cream md:text-[18px] md:leading-[21.6px] md:tracking-[-0.54px] lg:text-[22px] lg:leading-[26.4px] lg:tracking-[-0.66px]"
                 >
-                  Welcome to
+                  {t("welcomeTo")}
                 </AnimatedFadeUp>
                 <h1 className="mt-[14px] font-serif text-[64px] font-normal leading-[57.6px] text-cream md:mt-[20px] md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">
                   <BlurWordReveal text={hotel.name} delay={0.1} />
@@ -114,7 +118,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                 href="/book"
                 className="mt-[20px] inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream md:mt-0 lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>BOOK NOW</MxpSlideUnderline>
+                <MxpSlideUnderline>{tc("bookNow")}</MxpSlideUnderline>
               </Link>
             </div>
           </div>
@@ -184,7 +188,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                 the room blocks (verified x50/left at BOTH tablet & desktop). The grid
                 below is then image-LEFT | rooms-RIGHT, both starting at the grid top. */}
             <div className="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[20px] text-left">
-              <MotionH2 align="left">Rooms &amp; Suites</MotionH2>
+              <MotionH2 align="left">{t("spaces")}</MotionH2>
               <AnimatedFadeUp>
                 <p className="max-w-[400px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:max-w-[480px] lg:text-[16px] lg:leading-[22.4px]">
                   {hotel.intro}
@@ -242,7 +246,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
 
               <AnimatedFadeUp className="flex max-w-[700px] flex-col gap-5 text-left" delay={0.05}>
                 <h4 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
-                  Amenities
+                  {t("amenities")}
                 </h4>
                 <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]">
                   {hotel.amenitiesSubtitle}
@@ -328,9 +332,9 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
           ) : null}
           {/* Bundle: full-width row, padding 0 50px, justify-between (Design left edge, Tone right edge). */}
           <div className="absolute inset-x-0 top-1/2 z-[2] flex -translate-y-1/2 flex-col items-stretch px-[14px] md:flex-row md:justify-between md:px-[50px]">
-            <span className="self-start font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">Design</span>
-            <span className="self-center font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">&amp;</span>
-            <span className="self-end font-serif text-[64px] font-normal italic leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">Tone</span>
+            <span className="self-start font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">{t("design")}</span>
+            <span className="self-center font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">{t("and")}</span>
+            <span className="self-end font-serif text-[64px] font-normal italic leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">{t("tone")}</span>
           </div>
           <div className="absolute inset-x-0 bottom-[30px] z-[2] flex flex-col items-center gap-[20px] px-[14px] text-center md:bottom-[50px] md:gap-[30px] md:px-[50px]">
             <AnimatedFadeUp
@@ -344,7 +348,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                 href="/book"
                 className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>BOOK NOW</MxpSlideUnderline>
+                <MxpSlideUnderline>{tc("bookNow")}</MxpSlideUnderline>
               </Link>
             </AnimatedFadeUp>
           </div>

@@ -6,13 +6,15 @@ import { useRef } from "react";
 import { motion, useAnimationFrame, useReducedMotion } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function GallerySection() {
+  const t = useTranslations("gallerySection");
+  const tc = useTranslations("common");
   const content = getContent(useLocale() as Locale);
   // Duplicate for a seamless marquee loop (CSS translates the track -50%).
   const looped = [...content.galleryImages, ...content.galleryImages, ...content.galleryImages, ...content.galleryImages];
@@ -43,8 +45,8 @@ export function GallerySection() {
     >
       <header className="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-[50px]">
         <div className="flex flex-col items-center">
-          <MotionH2>Experience Bellevoire</MotionH2>
-          <MotionH2 italic delay={0.2}>in Pictures</MotionH2>
+          <MotionH2>{t("headingLine1")}</MotionH2>
+          <MotionH2 italic delay={0.2}>{t("headingLine2")}</MotionH2>
         </div>
         <motion.p
           className="w-full max-w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[500px] lg:text-[16px] lg:leading-[22.4px]"
@@ -53,7 +55,7 @@ export function GallerySection() {
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 1.5, delay: 0.24, ease: EASE }}
         >
-          Step inside the world of Bellevoire through our gallery—where timeless interiors, elegant details, and enchanting Parisian scenes come together to tell the story of your next unforgettable escape.
+          {t("description")}
         </motion.p>
         <motion.div
           className="flex leading-none"
@@ -66,7 +68,7 @@ export function GallerySection() {
             href="/gallery"
             className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
           >
-            <MxpSlideUnderline>View Gallery</MxpSlideUnderline>
+            <MxpSlideUnderline>{tc("viewGallery")}</MxpSlideUnderline>
           </Link>
         </motion.div>
       </header>

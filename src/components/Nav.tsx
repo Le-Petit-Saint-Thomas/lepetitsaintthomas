@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { motion } from "framer-motion";
-import { StarMarkIcon } from "@/components/icons";
 import { SlideUnderline } from "@/components/SlideUnderline";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -14,6 +13,8 @@ const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const 
 
 export function Nav() {
   const content = getContent(useLocale() as Locale);
+  const tn = useTranslations("nav");
+  const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
 
@@ -33,21 +34,18 @@ export function Nav() {
   return (
     <>
       <nav
-        aria-label="Primary"
+        aria-label={tn("primaryAria")}
         className={`fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] text-cream md:h-[100px] md:px-[50px] md:py-[30px] ${
           open ? "" : "mix-blend-difference"
         }`}
       >
         <Link
           href="/"
-          aria-label="Bellevoire home"
+          aria-label={tn("homeAria")}
           className="flex h-[26px] items-center gap-[5px] md:h-[40px] md:gap-[10px]"
           onClick={() => setOpen(false)}
         >
-          <StarMarkIcon className="h-[26px] w-[33px] shrink-0 md:h-[40px] md:w-[50px]" />
-          <span className="font-serif text-[24px] leading-[24px] md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
-            Bellovoire
-          </span>
+          <img src="/logos/logo-white.svg" alt="Le Clos du Petit Saint Thomas" className="h-[26px] w-auto md:h-[40px]" />
         </Link>
 
         <div
@@ -58,7 +56,7 @@ export function Nav() {
           <LocaleSwitcher />
           <button
           type="button"
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-label={open ? tn("closeMenu") : tn("openMenu")}
           aria-expanded={open}
           aria-controls="primary-menu"
           onClick={() => setOpen((v) => !v)}
@@ -126,7 +124,7 @@ export function Nav() {
       */}
       <aside
         id="primary-menu"
-        aria-label="Site navigation"
+        aria-label={tn("siteNavAria")}
         aria-hidden={!open}
         className={`fixed inset-y-0 right-0 z-20 flex w-full max-w-[600px] flex-col items-center justify-center bg-cream px-[30px] pb-[50px] pt-[100px] text-ink transition-transform duration-500 md:px-[50px] md:py-[50px] ${
           open ? "translate-x-0" : "translate-x-full"
@@ -142,7 +140,7 @@ export function Nav() {
             <div className="flex w-full flex-col-reverse gap-[30px] md:flex-row md:items-start md:gap-0">
               <section className="flex w-full flex-col items-start gap-[20px] md:w-1/2">
                 <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]">
-                  Hotels
+                  {tn("housings")}
                 </p>
                 <ul className="flex flex-col items-start gap-[15px]">
                   {content.housings.map((h) => (
@@ -152,7 +150,7 @@ export function Nav() {
                         onClick={() => setOpen(false)}
                         className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
                       >
-                        <SlideUnderline>{h.name.replace("Bellevoire ", "")}</SlideUnderline>
+                        <SlideUnderline>{h.name}</SlideUnderline>
                       </Link>
                     </li>
                   ))}
@@ -161,7 +159,7 @@ export function Nav() {
 
               <section className="flex w-full flex-col items-start gap-[20px] md:w-1/2">
                 <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]">
-                  Menu
+                  {tn("menu")}
                 </p>
                 <ul className="flex flex-col items-start gap-[10px] md:gap-[14px]">
                   {content.sitemapLinks.map((l) => (
@@ -189,7 +187,7 @@ export function Nav() {
           */}
           <div className="flex w-full flex-col items-start gap-[14px] md:gap-[20px]">
             <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px]">
-              Stay Connected
+              {tn("stayConnected")}
             </p>
             <div className="flex w-full flex-col items-start gap-[14px] md:flex-row md:items-center md:gap-0">
               <div className="flex w-full md:w-1/2 md:justify-start">
@@ -207,7 +205,7 @@ export function Nav() {
                   onClick={() => setOpen(false)}
                   className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
                 >
-                  <SlideUnderline>BOOK NOW</SlideUnderline>
+                  <SlideUnderline>{tc("bookNow")}</SlideUnderline>
                 </Link>
               </div>
             </div>

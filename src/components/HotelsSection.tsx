@@ -5,20 +5,22 @@ import { motion } from "framer-motion";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
 export function HotelsSection() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("hotelsSection");
+  const tc = useTranslations("common");
   return (
     <section
       data-framer-name="Section - Hotels"
       className="relative z-[2] flex w-full flex-col gap-[40px] overflow-hidden bg-cream px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
     >
       <header className="flex w-full flex-col">
-        <MotionH2>Paris Awaits at</MotionH2>
-        <MotionH2 italic delay={0.2}>Your Bellevoire Retreat</MotionH2>
+        <MotionH2>{t("line1")}</MotionH2>
+        <MotionH2 italic delay={0.2}>{t("line2")}</MotionH2>
       </header>
 
       <div className="flex w-full flex-col gap-[60px] md:gap-[80px] lg:gap-[100px]">
@@ -46,7 +48,7 @@ export function HotelsSection() {
                   href={hotel.href}
                   className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
                 >
-                  <MxpSlideUnderline>Learn more</MxpSlideUnderline>
+                  <MxpSlideUnderline>{tc("learnMore")}</MxpSlideUnderline>
                 </Link>
               </div>
               {/* Secondary thumb (desktop only). Bundle clip is 370×300 (the 315 was the

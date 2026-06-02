@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { useTranslations } from "next-intl";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { StarMarkIcon } from "@/components/icons";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
@@ -21,6 +22,8 @@ import { MxpSlideUnderline } from "@/components/SlideUnderline";
  * (progress = (900-clipTopVp)/1860): -15 at 0.258, 0 at 0.5806.
  */
 export function ReserveSection() {
+  const t = useTranslations("reserveSection");
+  const tc = useTranslations("common");
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -57,11 +60,11 @@ export function ReserveSection() {
             card's gap (30) separates [icon] / [heading+para] / [CTA]. */}
         <div className="flex flex-col items-center gap-[10px]">
           <h2 className="font-serif text-[40px] font-normal italic leading-[36px] text-ink md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]">
-            Reserve Your Stay
+            {t("heading")}
           </h2>
 
           <p className="w-full font-sans text-[14px] font-normal leading-[20px] tracking-[-0.04em] text-ink md:w-[450px] md:text-[16px] md:leading-[22.4px]">
-            Booking with Bellevoire means more than just selecting dates — it&rsquo;s about tailoring every detail to suit your stay. Whether you&rsquo;d like to include curated add-on services or keep things minimal, you have full control over your experience.
+            {t("paragraph")}
           </p>
         </div>
 
@@ -70,7 +73,7 @@ export function ReserveSection() {
             href="/book"
             className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
           >
-            <MxpSlideUnderline>BOOK NOW</MxpSlideUnderline>
+            <MxpSlideUnderline>{tc("bookNow")}</MxpSlideUnderline>
           </Link>
         </div>
       </motion.div>

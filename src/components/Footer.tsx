@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { motion } from "framer-motion";
-import { StarMarkIcon } from "@/components/icons";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import { cn } from "@/lib/utils";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -23,6 +23,7 @@ const itemVariants = {
 
 export function Footer() {
   const content = getContent(useLocale() as Locale);
+  const t = useTranslations("footer");
   return (
     <footer className="relative z-[2] flex w-full flex-col gap-[40px] bg-ink px-[14px] pt-[60px] pb-[30px] text-cream md:gap-[60px] md:px-[50px] lg:gap-[100px] lg:pt-[100px]">
       <motion.div
@@ -33,16 +34,20 @@ export function Footer() {
         variants={containerVariants}
       >
         <motion.div className="flex flex-col items-center gap-[10px]" variants={itemVariants}>
-          <StarMarkIcon className="h-[26px] w-[33px] text-cream md:h-[40px] md:w-[50px]" />
-          <h2 className="font-serif text-[40px] font-normal leading-[36px] text-cream md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]">
-            Bellevoire
-          </h2>
+          <Image
+            src="/logos/logo-white.svg"
+            alt="Le Clos du Petit Saint Thomas"
+            width={400}
+            height={80}
+            className="h-[40px] w-auto md:h-[60px] lg:h-[80px]"
+            priority={false}
+          />
         </motion.div>
         <motion.h5
           className="w-[350px] max-w-full font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream-3 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
           variants={itemVariants}
         >
-          Bellevoire is a collection of elegant Parisian retreats
+          Le Clos du Petit Saint Thomas
         </motion.h5>
       </motion.div>
 
@@ -59,7 +64,7 @@ export function Footer() {
           Desktop (≥1200): single row of 4 cols [1fr 268 268 268], left-aligned.
         */}
         <div className="grid w-full grid-cols-2 items-start gap-x-0 gap-y-[50px] py-[30px] md:py-[50px] lg:grid-cols-[1fr_268px_268px_268px] lg:gap-y-0">
-          <FooterColumn label="CONTACT" className="order-3 col-span-2 md:order-1 md:col-span-1">
+          <FooterColumn label={t("contact")} className="order-3 col-span-2 md:order-1 md:col-span-1">
             <h5 className="w-[220px] max-w-full text-center font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream md:text-[22px] md:leading-[24.2px] lg:text-left lg:text-[28px] lg:leading-[30.8px]">
               {content.contact.address}
             </h5>
@@ -79,19 +84,19 @@ export function Footer() {
             </div>
           </FooterColumn>
 
-          <FooterColumn label="HOTELS" className="order-4 col-span-2 md:order-2 md:col-span-1">
+          <FooterColumn label={t("housings")} className="order-4 col-span-2 md:order-2 md:col-span-1">
             {content.housings.map((h) => (
               <Link
                 key={h.slug}
                 href={h.href}
                 className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>{h.name.replace("Bellevoire ", "")}</MxpSlideUnderline>
+                <MxpSlideUnderline>{h.name}</MxpSlideUnderline>
               </Link>
             ))}
           </FooterColumn>
 
-          <FooterColumn label="SITEMAP" className="order-1 md:order-3">
+          <FooterColumn label={t("sitemap")} className="order-1 md:order-3">
             {content.sitemapLinks.map((l) => (
               <Link
                 key={l.href}
@@ -103,7 +108,7 @@ export function Footer() {
             ))}
           </FooterColumn>
 
-          <FooterColumn label="SOCIALS" className="order-2 md:order-4">
+          <FooterColumn label={t("socials")} className="order-2 md:order-4">
             {content.socialLinks.map((l) => (
               <a
                 key={l.label}
@@ -130,19 +135,19 @@ export function Footer() {
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 1.5, ease: EASE }}
         >
-          <p className="w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-3 md:text-left lg:text-[16px] lg:leading-[22.4px]">© 2025 All rights reserved.</p>
+          <p className="w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-3 md:text-left lg:text-[16px] lg:leading-[22.4px]">{t("rights")}</p>
           <div className="flex items-center justify-center gap-[20px] md:gap-x-[30px] md:gap-y-[14px] lg:justify-start">
             <Link
               href="/terms-conditions"
               className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
             >
-              <MxpSlideUnderline>Terms &amp; Conditions</MxpSlideUnderline>
+              <MxpSlideUnderline>{t("terms")}</MxpSlideUnderline>
             </Link>
             <Link
               href="/privacy-policy"
               className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
             >
-              <MxpSlideUnderline>Privacy Policy</MxpSlideUnderline>
+              <MxpSlideUnderline>{t("privacy")}</MxpSlideUnderline>
             </Link>
           </div>
         </motion.div>
