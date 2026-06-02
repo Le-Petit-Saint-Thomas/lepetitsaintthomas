@@ -211,3 +211,20 @@ Where the live site is thin and a rich template section needs filler, I will wri
 
 - `npm run check` (lint + typecheck + build) green.
 - Manual: `/` (FR) and `/en` render; language switcher preserves path; each housing page; gallery; contact; privatisation; alentours. No leftover "Bellevoire"/"Bellovoire"; no English strings in the FR build; no broken image/logo paths; `<html lang>` correct per locale; hreflang present.
+
+---
+
+## 16. Reconciliation with content-inventory (post-extraction)
+
+The extraction workflow produced `2026-06-02-content-inventory.md` (authoritative verbatim copy + asset paths). It refines this spec:
+
+1. **No Michelin / Maîtres-Restaurateurs / star credential** exists in the real site — only "Meublés de tourisme 4 étoiles". Those icon PNGs (`michelin.png`, `maitres-restaurateurs.png`, `star.png`) are **unused legacy**; do **not** surface them. The 8 real amenity icons used are: `people, bed, shower, wifi, sauna, parking, terrasse, washing`.
+2. **Per-gîte m² is genuinely missing** (only "plus de 400 m²" whole Clos + "80 m²" Patio). Do **not** invent per-unit m² badges.
+3. **Three brand fonts** (for the optional later brand pass): **Tan Meringue** (display/headings), **Sorts Mill Goudy** (body serif), **Barlow** (accent/buttons). Brand color **#D0C4B8** taupe; CTA green **#42462F**.
+4. **Legal pages are PDFs** (`cgv.pdf`, `contrat.pdf`). For i18n we **convert to inline HTML** (FR + EN) using the verbatim text extracted in inventory §8 (operator: **SARL Le Petit Saint Thomas**), rather than embedding untranslatable PDFs. Confirm with owner before publishing legal text.
+5. **Real footer details to use:** Facebook `facebook.com/leclosdupetitsaintthomas`, Instagram `instagram.com/leclosdupetitsaintthomas`; credits — Photos **Estelle Greau**, Graphisme **Sarah Moinard**, Réalisation **Maxime Bourmaud**; transport "Nous rejoindre" block (avion/train/voiture).
+6. **Hero tagline:** the real banner has no headline. The new design's hero needs one — use the real owners' quote *"Sentez-vous comme chez vous…"* (genuine copy) rather than inventing.
+7. **Expanded invented-content flags** (supersedes §13) — see inventory §13. Notably **no nightly tariffs** (OpenPro-managed), **no "Le Clos" combined landing copy**, **address/email inconsistency** (public `contact@…` + "Centre bourg" vs legal `restolesaintthomas@gmail` + "25 rue de Lattre de Tassigny"), **deposit 2000€/4000€ vs a stray 1500€ in the contract PDF**, **coaching price 55€ page vs 40€/55€ PDF**. These require **owner confirmation** — flag, don't guess.
+8. **Page-specific photo folders** (`home/`, `housing/`, `contact/`, `privatisation/`, `service/`) are **not in this branch** — import from `/tmp/lcst-main` (plan Task 3.1). Several originals are huge (`patio.png` ~37 MB, `breakfast.png` ~15 MB); optimize on import.
+
+The implementation plan's content tasks (Phase 3) draw their exact copy and image paths from the inventory, not from loose recollection.
