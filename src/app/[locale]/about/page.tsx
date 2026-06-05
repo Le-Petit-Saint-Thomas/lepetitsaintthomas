@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { localeAlternates } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -11,7 +12,7 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { ScrollRotateCard } from "@/components/motion/ScrollRotateCard";
 import { GalleryMarquee } from "@/components/GalleryMarquee";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { StarMarkIcon, FivePointStarIcon } from "@/components/icons";
+import { StarMarkIcon } from "@/components/icons";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -35,7 +36,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
           italicLine={2}
           tagline={t("tagline")}
           taglineWidthPhone={200}
-          imageSrc="/photos/home/banner.jpg"
+          imageSrc="/photos/gallery/optimized/galerie.webp"
           imageAlt={t("welcomeLine2")}
         />
 
@@ -43,22 +44,13 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
           {/* Welcome to Bellevoire section */}
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream md:gap-[60px] lg:gap-[100px]">
             <div className="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-0">
-              <AnimatedFadeUp className="flex flex-row items-center justify-center gap-[8px] md:gap-[10px]" yFrom={20}>
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <FivePointStarIcon key={i} className="h-[12px] w-[12px] text-ink" />
-                ))}
-              </AnimatedFadeUp>
-              {/* Fixed-width block (200 phone / 300 tablet / 400 desktop): "Welcome to"
-                  left-aligned + "Bellevoire" right-aligned → the bundle's staggered
-                  two-line header. Lines keep left/right at every breakpoint (no phone
-                  centering — the bundle has no text-align @media override here). */}
+              {/* Fixed-width block (200 phone / 300 tablet / 400 desktop): left-aligned
+                  line 1 + right-aligned italic line 2 → the bundle's staggered two-line
+                  header. Lines keep left/right at every breakpoint. */}
               <div className="flex w-[200px] flex-col md:w-[300px] lg:w-[400px]">
                 <MotionH2 align="left">{t("welcomeLine1")}</MotionH2>
                 <MotionH2 align="right" italic delay={0.2}>{t("welcomeLine2")}</MotionH2>
               </div>
-              <AnimatedFadeUp as="p" className="text-center font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream-4 lg:text-[16px] lg:leading-[16px]" delay={0.2}>
-                {t("brand")}
-              </AnimatedFadeUp>
             </div>
 
             {/* Image is full-bleed (flush-left) on phone; only the text column is padded. */}
@@ -93,36 +85,52 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
             </div>
           </section>
 
-          {/* In the Spotlight — label + the bundle's partner-logo strip: 5 logos rendered
-              as ink-colored CSS mask-image shapes (sourced from bellevoire.framer.website),
-              in a centered flex-wrap row (1 row desktop/tablet, 2 rows on phone). */}
+          {/* In the Spotlight — label + real partner-listing logos in their own brand
+              colours (Madame Figaro wordmark, En Vendée two-tone, Go Challans full-colour).
+              Each logo links to our listing on that site. */}
           <AnimatedFadeUp as="section" className="relative z-[2] flex w-full flex-col items-center gap-[20px] bg-cream px-[14px] md:gap-[30px] md:px-[50px]">
             <p className="text-center font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">{t("spotlight")}</p>
-            <div className="flex w-full max-w-[1340px] flex-wrap items-center justify-center gap-x-[40px] gap-y-[24px]">
-              {/* TODO(content): replace placeholder spotlight logo SVGs with real press/partner logos */}
+            <div className="flex w-full max-w-[1340px] flex-wrap items-center justify-center gap-x-[50px] gap-y-[24px]">
               {[
-                { src: "/images/about/spotlight/logo1.svg", ratio: "249 / 40" },
-                { src: "/images/about/spotlight/logo2.svg", ratio: "176 / 40" },
-                { src: "/images/about/spotlight/logo3.svg", ratio: "169 / 40" },
-                { src: "/images/about/spotlight/logo4.svg", ratio: "100 / 40" },
-                { src: "/images/about/spotlight/logo5.svg", ratio: "235 / 41" },
+                {
+                  src: "/images/about/spotlight/madame-figaro.svg",
+                  width: 200,
+                  height: 51,
+                  label: "Madame Figaro",
+                  href: "https://adresses-incontournables.madame.lefigaro.fr/besoin-evasion/clos-du-petit-saint-thomas/",
+                },
+                {
+                  src: "/images/about/spotlight/en-vendee.png",
+                  width: 790,
+                  height: 545,
+                  label: "En Vendée",
+                  href: "https://www.vendee-tourisme.com/locations-et-gites-en-vendee/le-clos-du-petit-saint-thomas-latelier-dartistes/la-garnache/hlopdl085v51ywk2",
+                },
+                {
+                  src: "/images/about/spotlight/go-challans-gois.svg",
+                  width: 106,
+                  height: 64,
+                  label: "Go Challans Gois",
+                  href: "https://www.gochallansgois.fr/hebergements-locatifs/le-clos-du-petit-saint-thomas-la-villa-arty/",
+                },
               ].map((logo) => (
-                <span
+                <a
                   key={logo.src}
-                  aria-hidden
-                  className="block h-[20px] bg-ink md:h-[24px]"
-                  style={{
-                    aspectRatio: logo.ratio,
-                    WebkitMaskImage: `url(${logo.src})`,
-                    maskImage: `url(${logo.src})`,
-                    WebkitMaskRepeat: "no-repeat",
-                    maskRepeat: "no-repeat",
-                    WebkitMaskSize: "contain",
-                    maskSize: "contain",
-                    WebkitMaskPosition: "center",
-                    maskPosition: "center",
-                  }}
-                />
+                  href={logo.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={logo.label}
+                  className="block transition-opacity hover:opacity-70"
+                >
+                  <Image
+                    src={logo.src}
+                    alt={logo.label}
+                    width={logo.width}
+                    height={logo.height}
+                    unoptimized
+                    className="h-[52px] w-auto md:h-[60px]"
+                  />
+                </a>
               ))}
             </div>
           </AnimatedFadeUp>

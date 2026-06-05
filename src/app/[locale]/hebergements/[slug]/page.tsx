@@ -23,7 +23,7 @@ type Params = { locale: string; slug: string };
 
 const heroImageOverrides: Record<string, string> = {
   "la-villa-arty": "/photos/gallery/optimized/galerie2.webp",
-  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie5.webp",
+  "l-atelier-d-artistes": "/photos/housing/artiste-gallery4.jpg",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 
@@ -53,8 +53,8 @@ const roomsImageOverrides: Record<string, string> = {
 
 const designToneOverrides: Record<string, string> = {
   "la-villa-arty": "/photos/gallery/optimized/galerie4.webp",
-  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie11.webp",
-  "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
+  "l-atelier-d-artistes": "/photos/housing/artiste-gallery6.jpg",
+  "le-clos-du-petit-saint-thomas": "/photos/housing/patio-gallery6.jpg",
 };
 
 export function generateStaticParams(): { slug: string }[] {

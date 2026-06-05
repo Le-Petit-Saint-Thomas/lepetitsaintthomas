@@ -6,5 +6,14 @@
   "servicesHeading": "Services en option",
   "servicesBody": "Envie d'un petit plus ? Découvrez nos services sur mesure pour personnaliser votre séjour.",
   "activitiesHeading": "Aux alentours",
-  "activitiesBody": "Des idées d'escapades et d'activités autour du Clos."
+  "activitiesBody": "Des idées d'escapades et d'activités autour du Clos.",
+  "booking": {
+    "selectProperty": "Choisissez un hébergement",
+    "tabLeClos": "Le Clos",
+    "tabVillaArty": "La Villa Arty",
+    "tabAtelier": "L'Atelier d'Artistes",
+    "loading": "Chargement des disponibilités…",
+    "errorTitle": "Le module de réservation est momentanément indisponible.",
+    "errorBody": "Contactez-nous directement, nous nous occupons de votre réservation :"
+  }
 }

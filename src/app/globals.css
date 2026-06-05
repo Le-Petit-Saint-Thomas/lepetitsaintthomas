@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./openpro.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -155,6 +156,9 @@
     /* Ensures framer-motion useScroll target offsets resolve correctly
        (otherwise it warns the document scrolling element is position: static). */
     position: relative;
+    /* Suppress the browser's two-finger swipe back/forward navigation when a
+       horizontal scroll (carousel, marquee) overscrolls past its edge. */
+    overscroll-behavior-x: none;
   }
   html.lenis,
   html.lenis body {

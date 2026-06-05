@@ -13,8 +13,8 @@ import { getTranslations } from "next-intl/server";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "alentoursPage" });
-  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/alentours") };
+  const t = await getTranslations({ locale, namespace: "activitiesPage" });
+  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/activities") };
 }
 
 export default async function ActivitiesPage({
@@ -24,7 +24,7 @@ export default async function ActivitiesPage({
 }) {
   const { locale } = await params;
   const content = getContent(locale as Locale);
-  const t = await getTranslations("alentoursPage");
+  const t = await getTranslations("activitiesPage");
   return (
     <>
       <Nav />
@@ -113,7 +113,9 @@ export default async function ActivitiesPage({
                     const a1 = content.allActivityDetails[i];
                     const a2 = content.allActivityDetails[i + 1];
                     i += 2;
-                    if (!a1 || !a2) return null;
+                    // a1 missing -> nothing left to render. a2 missing (odd trailing
+                    // item) -> render a1 alone rather than dropping it.
+                    if (!a1) return null;
                     return (
                       <AnimatedFadeUp
                         key={`row-${ri}`}
@@ -127,7 +129,7 @@ export default async function ActivitiesPage({
                         className="mx-auto flex w-full max-w-[1340px] flex-col gap-[40px] md:flex-row md:items-start md:gap-[20px] lg:gap-[50px]"
                       >
                         <PairCard activity={a1} dim={layout.left} imageSrc={a1.image} mobileH={layout.left.mh} />
-                        <PairCard activity={a2} dim={layout.right} imageSrc={a2.image} mobileH={layout.right.mh} />
+                        {a2 && <PairCard activity={a2} dim={layout.right} imageSrc={a2.image} mobileH={layout.right.mh} />}
                       </AnimatedFadeUp>
                     );
                   }

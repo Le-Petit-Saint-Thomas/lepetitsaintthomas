@@ -25,7 +25,7 @@ export function Footer() {
   const content = getContent(useLocale() as Locale);
   const t = useTranslations("footer");
   return (
-    <footer className="relative z-[2] flex w-full flex-col gap-[40px] bg-ink px-[14px] pt-[60px] pb-[30px] text-cream md:gap-[60px] md:px-[50px] lg:gap-[100px] lg:pt-[100px]">
+    <footer className="relative z-[2] flex w-full flex-col gap-[40px] bg-[#a8c5d6] px-[14px] pt-[60px] pb-[30px] text-ink md:gap-[60px] md:px-[50px] lg:gap-[100px] lg:pt-[100px]">
       <motion.div
         className="flex w-full flex-col items-center gap-[10px] text-center"
         initial="hidden"
@@ -35,21 +35,17 @@ export function Footer() {
       >
         <motion.div className="flex flex-col items-center gap-[10px]" variants={itemVariants}>
           <Image
-            src="/logos/logo-white.svg"
+            src="/logos/logo-ink.svg"
             alt="Le Clos du Petit Saint Thomas"
-            width={400}
-            height={80}
+            width={317}
+            height={107}
             className="h-[40px] w-auto md:h-[60px] lg:h-[80px]"
             priority={false}
           />
         </motion.div>
-        <motion.h5
-          className="w-[350px] max-w-full font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream-3 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
-          variants={itemVariants}
-        >
-          Le Clos du Petit Saint Thomas
-        </motion.h5>
       </motion.div>
+
+      <div className="h-px w-full bg-ink/15" aria-hidden="true" />
 
       <motion.div
         className="flex w-full flex-col gap-[30px]"
@@ -65,19 +61,19 @@ export function Footer() {
         */}
         <div className="grid w-full grid-cols-2 items-start gap-x-0 gap-y-[50px] py-[30px] md:py-[50px] lg:grid-cols-[1fr_268px_268px_268px] lg:gap-y-0">
           <FooterColumn label={t("contact")} className="order-3 col-span-2 md:order-1 md:col-span-1">
-            <h5 className="w-[220px] max-w-full text-center font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream md:text-[22px] md:leading-[24.2px] lg:text-left lg:text-[28px] lg:leading-[30.8px]">
+            <h5 className="w-[220px] max-w-full text-center font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:text-left lg:text-[28px] lg:leading-[30.8px]">
               {content.contact.address}
             </h5>
             <div className="mt-0 flex flex-col items-center gap-[14px] md:mt-[16px] lg:items-start">
               <a
                 href={content.contact.emailHref}
-                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
               >
                 <MxpSlideUnderline>{content.contact.email}</MxpSlideUnderline>
               </a>
               <a
                 href={content.contact.phoneHref}
-                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
               >
                 <MxpSlideUnderline>{content.contact.phone}</MxpSlideUnderline>
               </a>
@@ -89,9 +85,9 @@ export function Footer() {
               <Link
                 key={h.slug}
                 href={h.href}
-                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+                className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>{h.name}</MxpSlideUnderline>
+                <MxpSlideUnderline>{h.footerName ?? h.name}</MxpSlideUnderline>
               </Link>
             ))}
           </FooterColumn>
@@ -101,7 +97,7 @@ export function Footer() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="inline-block w-fit font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream transition-opacity duration-300 hover:opacity-70 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
+                className="inline-block w-fit font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink transition-opacity duration-300 hover:opacity-70 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
               >
                 {l.label}
               </Link>
@@ -115,13 +111,15 @@ export function Footer() {
                 href={l.href}
                 target={l.external ? "_blank" : undefined}
                 rel={l.external ? "noopener noreferrer" : undefined}
-                className="inline-block w-fit font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-cream transition-opacity duration-300 hover:opacity-70 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
+                className="inline-block w-fit font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink transition-opacity duration-300 hover:opacity-70 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
               >
                 {l.label}
               </a>
             ))}
           </FooterColumn>
         </div>
+
+        <div className="h-px w-full bg-ink/15" aria-hidden="true" />
 
         {/*
           Mobile (<810): Terms/Privacy stacked above © text — flex-col-reverse, centered.
@@ -135,25 +133,19 @@ export function Footer() {
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 1.5, ease: EASE }}
         >
-          <p className="w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-3 md:text-left lg:text-[16px] lg:leading-[22.4px]">{t("rights")}</p>
+          <p className="w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink/70 md:text-left lg:text-[16px] lg:leading-[22.4px]">{t("rights")}</p>
           <div className="flex items-center justify-center gap-[20px] md:gap-x-[30px] md:gap-y-[14px] lg:justify-start">
             <Link
               href="/terms-conditions"
-              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
             >
               <MxpSlideUnderline>{t("terms")}</MxpSlideUnderline>
             </Link>
             <Link
               href="/privacy-policy"
-              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
+              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
             >
               <MxpSlideUnderline>{t("privacy")}</MxpSlideUnderline>
-            </Link>
-            <Link
-              href="/contrat"
-              className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream lg:text-[16px] lg:leading-[16px]"
-            >
-              <MxpSlideUnderline>{t("contract")}</MxpSlideUnderline>
             </Link>
           </div>
         </motion.div>
@@ -171,7 +163,7 @@ function FooterColumn({ label, children, className }: { label: string; children:
       )}
       variants={itemVariants}
     >
-      <h3 className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-cream-4 lg:text-[16px] lg:leading-[16px]">
+      <h3 className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink/70 lg:text-[16px] lg:leading-[16px]">
         {label}
       </h3>
       <div className="flex flex-col items-center gap-[14px] lg:items-start">{children}</div>

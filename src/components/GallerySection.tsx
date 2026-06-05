@@ -48,15 +48,6 @@ export function GallerySection() {
           <MotionH2>{t("headingLine1")}</MotionH2>
           <MotionH2 italic delay={0.2}>{t("headingLine2")}</MotionH2>
         </div>
-        <motion.p
-          className="w-full max-w-full text-center font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[500px] lg:text-[16px] lg:leading-[22.4px]"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true, amount: 0.5 }}
-          transition={{ duration: 1.5, delay: 0.24, ease: EASE }}
-        >
-          {t("description")}
-        </motion.p>
         <motion.div
           className="flex leading-none"
           initial={{ opacity: 0 }}

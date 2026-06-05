@@ -58,7 +58,7 @@ function AboutImage({ alt }: { alt: string }) {
         alt={alt}
         fill
         sizes="(min-width: 1152px) 1152px, 100vw"
-        className="object-cover"
+        className="object-cover object-[center_22%]"
       />
     </div>
   );

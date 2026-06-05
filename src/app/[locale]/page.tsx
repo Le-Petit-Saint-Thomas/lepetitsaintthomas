@@ -49,15 +49,8 @@ export default async function Home({
           <AboutSection />
           <HotelsSection />
           <ServicesSection />
-          {/* On-site experiences (sauna, patio, art, privatisation) — same layout as Services */}
-          <ServicesSection
-            source="onsiteExperiences"
-            ns="onsiteSection"
-            ctaHref="/privatisation"
-            ctaLabelKey="viewMore"
-          />
           <BannerSection
-            imageSrc="/photos/gallery/optimized/galerie8.webp"
+            imageSrc="/photos/gallery/optimized/6- EXT-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-3.webp"
             imageAlt={t("banner1alt")}
             bigWords={[t("banner1w1"), t("banner1w2"), t("banner1w3")]}
             italicWord={2}

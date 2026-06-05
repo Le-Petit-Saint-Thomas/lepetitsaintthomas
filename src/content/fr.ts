@@ -17,26 +17,27 @@ export const housings: Housing[] = [
     description:
       "Une maison sur deux niveaux classée 4 étoiles, jusqu'à 12 personnes, à la décoration « Arty » qui met à l'honneur les artistes locaux, avec son sauna et son entrée privative.",
     href: "/hebergements/la-villa-arty",
-    thumbImage: "/photos/housing/entree-arty.jpg",
-    mainImage: "/photos/housing/entree-arty.jpg",
+    thumbImage: "/photos/housing/arty-thumb.jpg",
+    mainImage: "/photos/housing/arty-main.jpg",
   },
   {
     slug: "l-atelier-d-artistes",
     name: "L'Atelier d'Artistes",
     description:
-      "Un ancien atelier de peintre rénové, classé 4 étoiles, jusqu'à 6 personnes, avec sa grande verrière ouverte sur le patio et son entrée privative.",
+      "Un ancien atelier de peintre rénové, classé 4 étoiles, jusqu'à 7 personnes, avec sa grande verrière ouverte sur le patio et son entrée privative.",
     href: "/hebergements/l-atelier-d-artistes",
     thumbImage: "/photos/housing/entree-artiste.jpg",
-    mainImage: "/photos/housing/entree-artiste.jpg",
+    mainImage: "/photos/housing/atelier-main.jpg",
   },
   {
     slug: "le-clos-du-petit-saint-thomas",
     name: "Le Clos du Petit Saint Thomas",
+    footerName: "Le Clos",
     description:
-      "La Villa Arty et l'Atelier d'Artistes réunis : jusqu'à 18 couchages et un extérieur entièrement privatisé, autour du patio du XVIIᵉ siècle.",
+      "La Villa Arty et l'Atelier d'Artistes réunis : jusqu'à 19 couchages et un extérieur entièrement privatisé, autour du patio du XVIIᵉ siècle.",
     href: "/hebergements/le-clos-du-petit-saint-thomas",
     thumbImage: "/photos/housing/patio.jpg",
-    mainImage: "/photos/housing/patio.jpg",
+    mainImage: "/photos/housing/clos-main.jpg",
   },
 ];
 
@@ -78,11 +79,8 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "Lits faits à l'arrivée",
-      "Linge de maison & de toilette (draps, serviettes, torchons)",
       "Shampooing & gel douche éco-responsables",
       "Cuisine entièrement équipée & électroménager",
-      "Vélos à disposition",
       "WiFi",
       "Sauna quatre places",
       "Parking gratuit & terrasse",
@@ -114,9 +112,9 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "l-atelier-d-artistes": {
     ...housings[1],
-    tagline: "Un atelier de peintre, jusqu'à 6 personnes",
+    tagline: "Un atelier de peintre, jusqu'à 7 personnes",
     intro:
-      "L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 6 personnes et bénéficie d'une entrée privative.",
+      "L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 7 personnes et bénéficie d'une entrée privative.",
     storyHeading: "L'esprit atelier",
     storyBody:
       "C'était l'atelier d'un peintre ; il en garde la grande verrière ouverte sur le patio. On y cuisine, on s'y retrouve, et la lumière y entre toute la journée.",
@@ -147,17 +145,14 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "Lits faits à l'arrivée",
-      "Linge de maison & de toilette (draps, serviettes, torchons)",
       "Shampooing & gel douche éco-responsables",
       "Cuisine entièrement équipée & électroménager",
-      "Vélos à disposition",
       "WiFi",
       "Parking gratuit & terrasse",
     ],
-    amenitiesSubtitle: "Jusqu'à 6 personnes — 2 chambres, 2 salles de bain",
+    amenitiesSubtitle: "Jusqu'à 7 personnes — 2 chambres, 2 salles de bain",
     amenities: [
-      { title: "Capacité", description: "jusqu'à 6 personnes (6 couchages)" },
+      { title: "Capacité", description: "jusqu'à 7 personnes (7 couchages)" },
       { title: "Chambres", description: "1 suite + 1 chambre double + 1 canapé double convertible" },
       { title: "Salles de bain", description: "2 salles de bain" },
       { title: "Verrière", description: "grande verrière donnant sur le patio" },
@@ -182,11 +177,11 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "le-clos-du-petit-saint-thomas": {
     ...housings[2],
-    tagline: "Les deux gîtes réunis, jusqu'à 18 couchages",
+    tagline: "Les deux gîtes réunis, jusqu'à 19 couchages",
     // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
     // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
     intro:
-      "Le Clos du Petit Saint Thomas réunit la Villa Arty (12 couchages) et l'Atelier d'Artistes (6 couchages), reliés par le patio. Privatisez l'ensemble pour accueillir jusqu'à 18 personnes, avec un extérieur entièrement privatif.",
+      "Le Clos du Petit Saint Thomas réunit la Villa Arty (12 couchages) et l'Atelier d'Artistes (7 couchages), reliés par le patio. Privatisez l'ensemble pour accueillir jusqu'à 19 personnes, avec un extérieur entièrement privatif.",
     storyHeading: "Deux bâtisses du XVIIᵉ siècle",
     storyBody:
       "Plus de 400 m² refaits par deux architectes locaux, qui ont cherché l'équilibre entre le charme d'antan et le confort moderne, avec une décoration artistique. Les deux bâtisses et leur patio, sans vis-à-vis, ont été pensés comme un hôtel privé.",
@@ -219,18 +214,15 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
-      "Lits faits à l'arrivée",
-      "Linge de maison & de toilette (draps, serviettes, torchons)",
       "Shampooing & gel douche éco-responsables",
       "Deux cuisines entièrement équipées & électroménager",
-      "Vélos à disposition",
       "WiFi",
       "Sauna quatre places",
       "Patio de 80 m² : plancha, brasero & grande table de jardin",
     ],
-    amenitiesSubtitle: "Jusqu'à 18 couchages — extérieur entièrement privatif",
+    amenitiesSubtitle: "Jusqu'à 19 couchages — extérieur entièrement privatif",
     amenities: [
-      { title: "Capacité", description: "jusqu'à 18 couchages (12 + 6)" },
+      { title: "Capacité", description: "jusqu'à 19 couchages (12 + 7)" },
       { title: "Chambres", description: "6 chambres au total" },
       { title: "Salles de bain", description: "7 salles de bain (5 + 2)" },
       { title: "Patio", description: "cour intérieure de 80 m², sans vis-à-vis" },
@@ -259,23 +251,23 @@ export const housingDetails: Record<string, HousingDetail> = {
 export const services: Service[] = [
   {
     number: "01",
-    title: "Services inclus",
+    title: "Sauna finlandais",
     description:
-      "Lits faits, linge de maison et de toilette, produits de bain éco-responsables, vaisselle et torchons : tout est prêt dès votre arrivée.",
-    image: "/photos/service/shower.jpg",
+      "Un sauna finlandais quatre places, installé dans l'ancienne pièce du four à pain, avec sa salle de douche et ses WC.",
+    image: "/photos/service/sauna.jpg",
   },
   {
     number: "02",
     title: "Cuisine & électroménager",
     description:
-      "Une cuisine entièrement équipée, l'électroménager au complet, et même quelques vélos à votre disposition.",
-    image: "/photos/service/kitchen.jpg",
+      "Chaque cuisine est équipée de façon professionnelle, avec tout l'électroménager, la vaisselle et le nécessaire de cuisine.",
+    image: "/photos/service/kitchen-pro.jpg",
   },
   {
     number: "03",
     title: "Ménage",
     description:
-      "Sur les séjours de 10 jours ou plus, un ménage est inclus pour rafraîchir le linge de lit et les serviettes.",
+      "Le ménage de fin de séjour est inclus dans chaque réservation. Le linge en coton (lit, toilette, torchons) et les lits faits à l'arrivée sont proposés en supplément.",
     image: "/photos/service/sink.jpg",
   },
   {
@@ -285,46 +277,53 @@ export const services: Service[] = [
       "Paniers petit-déjeuner maison, repas à emporter, dégustation de vins, coaching sportif, massage à domicile, VTC… à réserver avant ou pendant votre séjour.",
     image: "/photos/service/breakfast.jpg",
   },
+  {
+    number: "05",
+    title: "La privatisation",
+    description:
+      "Réunions de famille, mariages en petit comité, séminaires, shootings photo… privatisez le Clos pour vos événements, avec ou sans couchage.",
+    image: "/photos/privatisation/meeting.jpg",
+  },
 ];
 
 // Paid add-ons shown on the dedicated /services page (with real prices).
 export const extraServices: Service[] = [
   {
-    number: "05",
+    number: "06",
     title: "Panier petit-déjeuner 100 % maison",
     description:
       "Préparé par Le Petit Saint Thomas. 12 €/pers en version sucrée, 19 €/pers en version sucrée + salée. Commande avant 10h la veille.",
     image: "/photos/service/breakfast.jpg",
   },
   {
-    number: "06",
+    number: "07",
     title: "Apéritifs, repas à emporter & grillades",
     description:
       "Faits maison par le restaurant Le Petit Saint Thomas. Commande avant 12h la veille, livrés sur place.",
     image: "/photos/service/table.jpg",
   },
   {
-    number: "07",
+    number: "08",
     title: "Livraison d'un panier de courses",
     description: "Avant votre arrivée, sur commande préalable.",
     image: "/photos/service/grocery.jpg",
   },
   {
-    number: "08",
+    number: "09",
     title: "Dégustation de vins",
     description:
-      "Créée sur mesure et animée par une professionnelle. De 2 à 18 personnes, à partir de 30 €/pers.",
+      "Créée sur mesure et animée par une professionnelle. De 2 à 19 personnes, à partir de 30 €/pers.",
     image: "/photos/service/wine.jpg",
   },
   {
-    number: "09",
+    number: "10",
     title: "Massage à domicile",
     description:
       "Soin d'une heure, corps entier, à l'huile bio, réalisé par une professionnelle. 65 €/h.",
     image: "/photos/service/massage.jpg",
   },
   {
-    number: "10",
+    number: "11",
     title: "Coaching sportif",
     description:
       "Renforcement musculaire, cross training ou pilates, en solo ou en groupe. 55 €/h pour un groupe d'au moins 2 personnes.",
@@ -334,47 +333,15 @@ export const extraServices: Service[] = [
 
 export const allServices: Service[] = [...services, ...extraServices];
 
-// Home "On-site experiences" section.
-export const onsiteExperiences: Service[] = [
-  {
-    number: "01",
-    title: "Le sauna",
-    description:
-      "Un sauna quatre places dans la Villa Arty, installé dans l'ancien fournil. Idéal après une journée au grand air.",
-    image: "/photos/home/sauna.jpg",
-  },
-  {
-    number: "02",
-    title: "Le patio du XVIIᵉ",
-    description:
-      "Une cour intérieure de 80 m², pavée et arborée, sans vis-à-vis : plancha, brasero et grande table de jardin, entourés d'agapanthes et d'hortensias.",
-    image: "/photos/housing/patio.jpg",
-  },
-  {
-    number: "03",
-    title: "Une décoration d'artistes",
-    description:
-      "Des intérieurs « Arty » qui mettent à l'honneur les artistes locaux, jusque dans le nom des chambres.",
-    image: "/photos/housing/arty-gallery1.jpg",
-  },
-  {
-    number: "04",
-    title: "La privatisation",
-    description:
-      "Réunions de famille, mariages en petit comité, séminaires, shootings photo… privatisez le Clos pour vos événements, avec ou sans couchage.",
-    image: "/photos/privatisation/meeting.jpg",
-  },
-];
-
 // "Activities" repurposed → Alentours (the area).
 export const activities: Activity[] = [
-  { slug: "plages", title: "Les plages", image: "/photos/service/sea.jpg" },
-  { slug: "puy-du-fou", title: "Le Puy du Fou", image: "/photos/service/puy-fou.png" },
-  { slug: "passage-du-gois", title: "Le passage du Gois", image: "/photos/service/gois.png" },
-  { slug: "noirmoutier", title: "L'île de Noirmoutier", image: "/photos/service/gois.png" },
-  { slug: "marais-breton", title: "Le Marais Breton Vendéen", image: "/photos/service/sea.jpg" },
-  { slug: "a-velo", title: "À vélo", image: "/photos/gallery/optimized/galerie6.webp" },
-  { slug: "commerces", title: "Tout à pied", image: "/photos/gallery/optimized/galerie3.webp" },
+  { slug: "plages", title: "Les plages", image: "/photos/activities/plages.jpg" },
+  { slug: "puy-du-fou", title: "Le Puy du Fou", image: "/photos/activities/puy-du-fou.jpg" },
+  { slug: "passage-du-gois", title: "Le passage du Gois", image: "/photos/service/gois-2.jpg" },
+  { slug: "noirmoutier", title: "Les îles : Yeu et Noirmoutier", image: "/photos/activities/noirmoutier.jpg" },
+  { slug: "marais-breton", title: "Le Marais Breton Vendéen", image: "/photos/activities/marais-breton-bourrine.jpg" },
+  { slug: "nantes", title: "La Ville de Nantes", image: "/photos/activities/nantes.jpg" },
+  { slug: "grand-air", title: "Le grand air", image: "/photos/activities/grand-air.jpg" },
 ];
 
 export const activityDetails: ActivityDetail[] = [
@@ -398,9 +365,9 @@ export const activityDetails: ActivityDetail[] = [
   },
   {
     ...activities[3],
-    tagline: "L'île aux mimosas.",
+    tagline: "Cap sur les îles.",
     description:
-      "L'île de Noirmoutier, ses marais salants et ses plages, est à 30 minutes par le pont ou le passage du Gois.",
+      "Noirmoutier, ses marais salants et ses plages, à 30 minutes par le pont ou le passage du Gois ; l'île d'Yeu, plus sauvage, à une traversée en bateau depuis Fromentine.",
   },
   {
     ...activities[4],
@@ -410,15 +377,15 @@ export const activityDetails: ActivityDetail[] = [
   },
   {
     ...activities[5],
-    tagline: "Explorez à vélo.",
+    tagline: "La cité des ducs, à 45 minutes.",
     description:
-      "Des vélos sont à votre disposition pour parcourir le bourg et les chemins des environs.",
+      "Le château des ducs de Bretagne, les Machines de l'île et le Jardin des plantes : Nantes se visite en une journée, à 45 minutes du Clos.",
   },
   {
     ...activities[6],
-    tagline: "Tout est accessible à pied.",
+    tagline: "Marais, bocage et océan à portée de main.",
     description:
-      "Supermarché, boulangerie, pharmacie, restaurant, banque, fleuriste, tabac et bureau de poste sont à pied. Challans est à 5 min en voiture, Nantes à 45 min.",
+      "Entre le Marais Breton, le bocage vendéen et les plages de l'océan, les activités de plein air ne manquent pas : randonnée, vélo, balades nature, baignade et sports nautiques au fil des saisons.",
   },
 ];
 
@@ -502,7 +469,7 @@ export const galleryByHousing: GalleryGroup[] = [
 export const faqs = [
   {
     q: "Quelle est la capacité des hébergements ?",
-    a: "La Villa Arty accueille jusqu'à 12 personnes, l'Atelier d'Artistes jusqu'à 6, et le Clos complet (les deux réunis) jusqu'à 18 couchages.",
+    a: "La Villa Arty accueille jusqu'à 12 personnes, l'Atelier d'Artistes jusqu'à 7, et le Clos complet (les deux réunis) jusqu'à 19 couchages.",
   },
   {
     q: "À quelle heure se font l'arrivée et le départ ?",
@@ -510,7 +477,7 @@ export const faqs = [
   },
   {
     q: "Le linge et les produits de bain sont-ils fournis ?",
-    a: "Oui : lits faits à l'arrivée, linge de maison et de toilette (draps, serviettes, torchons) et produits de bain éco-responsables (gel douche, savon, shampooing) sont inclus.",
+    a: "Les produits de bain éco-responsables (gel douche, savon, shampooing) sont inclus. Le linge en coton (draps, serviettes, torchons) et les lits faits à l'arrivée sont proposés en supplément.",
   },
   {
     q: "Y a-t-il un sauna ?",
@@ -554,9 +521,8 @@ export const sitemapLinks: FooterLink[] = [
   { label: "Accueil", href: "/" },
   { label: "À propos", href: "/about" },
   { label: "Services", href: "/services" },
-  { label: "Alentours", href: "/alentours" },
+  { label: "Activités", href: "/activities" },
   { label: "Galerie", href: "/gallery" },
-  { label: "Privatisation", href: "/privatisation" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -571,7 +537,6 @@ export const fr: SiteContent = {
   services,
   extraServices,
   allServices,
-  onsiteExperiences,
   activities,
   activityDetails,
   extraActivityDetails,

@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { FAQSection } from "@/components/FAQSection";
-import { BookForm } from "@/components/BookForm";
+import { BookingWidget } from "@/components/booking/BookingWidget";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { BlurWords } from "@/components/motion/BlurWords";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
@@ -56,12 +56,12 @@ export default async function BookPage({ params }: { params: Promise<{ locale: s
                 heading={t("activitiesHeading")}
                 body={t("activitiesBody")}
                 ctaLabel={tc("viewAllActivities")}
-                ctaHref="/alentours"
+                ctaHref="/activities"
               />
             </AnimatedFadeUp>
 
             <AnimatedFadeUp delay={0.18} className="w-full md:flex-[1.5_1_0%] lg:w-[670px] lg:flex-none lg:shrink-0">
-              <BookForm />
+              <BookingWidget />
             </AnimatedFadeUp>
           </div>
         </section>

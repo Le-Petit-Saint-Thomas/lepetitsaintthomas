@@ -135,8 +135,8 @@
           "kind": "ul",
           "items": [
             "12 personnes dans la Villa Arty",
-            "6 personnes dans l'Atelier d'Artistes",
-            "18 personnes dans le Clos du Petit Saint Thomas (Villa Arty + Atelier d'Artistes)"
+            "7 personnes dans l'Atelier d'Artistes",
+            "19 personnes dans le Clos du Petit Saint Thomas (Villa Arty + Atelier d'Artistes)"
           ]
         }
       ]
@@ -202,7 +202,7 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "Le linge de lit, torchons et linge de toilette sont fournis pendant votre séjour."
+          "text": "Le linge de lit, torchons et linge de toilette ne sont pas inclus. Ils sont proposés en supplément, sur demande, avec la mise à disposition des lits faits."
         }
       ]
     },

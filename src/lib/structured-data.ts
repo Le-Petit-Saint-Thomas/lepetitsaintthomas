@@ -32,8 +32,8 @@ const HOUSING_FACTS: Record<
   { occupancy: number; bedrooms: number; bathrooms: number }
 > = {
   "la-villa-arty": { occupancy: 12, bedrooms: 4, bathrooms: 5 },
-  "l-atelier-d-artistes": { occupancy: 6, bedrooms: 2, bathrooms: 2 },
-  "le-clos-du-petit-saint-thomas": { occupancy: 18, bedrooms: 6, bathrooms: 7 },
+  "l-atelier-d-artistes": { occupancy: 7, bedrooms: 2, bathrooms: 2 },
+  "le-clos-du-petit-saint-thomas": { occupancy: 19, bedrooms: 6, bathrooms: 7 },
 };
 
 /** Site-wide LodgingBusiness (rendered on every page via the locale layout). */

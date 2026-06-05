@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
-import { motion } from "framer-motion";
+import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { SlideUnderline } from "@/components/SlideUnderline";
+import { ArrowRightIcon } from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
@@ -18,6 +19,28 @@ export function Nav() {
   const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  // Hide the bar on scroll-down, reveal it on scroll-up. We compare each scroll
+  // position with the previous one to derive direction, and never hide while the
+  // menu is open or near the very top of the page.
+  const { scrollY } = useScroll();
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    if (open) {
+      setHidden(false);
+      return;
+    }
+    const previous = scrollY.getPrevious() ?? 0;
+    const delta = latest - previous;
+    // Ignore micro-jitter from trackpads / momentum so a single stray upward
+    // pixel doesn't reveal the bar mid-down-scroll (and vice versa).
+    if (Math.abs(delta) < 6) return;
+    if (delta > 0 && latest > 120) {
+      setHidden(true);
+    } else if (delta < 0) {
+      setHidden(false);
+    }
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -34,11 +57,29 @@ export function Nav() {
 
   return (
     <>
-      <nav
+      {/*
+        Readability scrim — a soft top-down gradient sitting BEHIND the bar. The
+        nav text is solid `cream` (NOT mix-blend-difference): that blend only
+        reads on near-pure black/white and washes to mid-grey over busy mid-tone
+        photography, which is exactly the contrast failure we're fixing here. A
+        plain scrim + fixed cream text is reliable on any background. Fades out
+        when the menu opens (the cream panel provides its own contrast) and
+        slides away together with the bar on scroll-down.
+      */}
+      <motion.div
+        aria-hidden
+        initial={false}
+        animate={{ y: hidden ? "-100%" : "0%", opacity: open ? 0 : 1 }}
+        transition={{ duration: 0.45, ease: [0.65, 0, 0.35, 1] }}
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[120px] bg-gradient-to-b from-black/40 to-transparent md:h-[160px]"
+      />
+
+      <motion.nav
         aria-label={tn("primaryAria")}
-        className={`fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] text-cream md:h-[100px] md:px-[50px] md:py-[30px] ${
-          open ? "" : "mix-blend-difference"
-        }`}
+        initial={false}
+        animate={{ y: hidden ? "-100%" : "0%" }}
+        transition={{ duration: 0.45, ease: [0.65, 0, 0.35, 1] }}
+        className="fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] text-cream md:h-[100px] md:px-[50px] md:py-[30px]"
       >
         <Link
           href="/"
@@ -49,19 +90,43 @@ export function Nav() {
           <Image
             src="/logos/logo-white.svg"
             alt="Le Clos du Petit Saint Thomas"
-            width={150}
-            height={51}
+            width={317}
+            height={107}
             priority
             className="h-[26px] w-auto md:h-[40px]"
           />
         </Link>
 
         <div
-          className={`flex items-center gap-[16px] md:gap-[24px] ${
+          className={`flex items-center gap-[12px] md:gap-[20px] ${
             open ? "text-ink" : ""
           }`}
         >
           <LocaleSwitcher />
+
+          {/* Slim divider echoing the "/" separators in the locale switcher. */}
+          <span
+            aria-hidden
+            className="h-[14px] w-px bg-current opacity-30 md:h-[16px]"
+          />
+
+          {/*
+            Primary CTA — an outlined pill so it composites cleanly under the
+            nav's mix-blend-difference (currentColor only, no opaque fill that
+            would invert unpredictably over photography). Sharp corners + an
+            arrow that nudges on hover keep it in the editorial slide-underline
+            vocabulary used everywhere else.
+          */}
+          <Link
+            href="/book"
+            onClick={() => setOpen(false)}
+            className="flex items-center border border-current px-[11px] py-[7px] transition-colors duration-300 hover:bg-current/10 md:px-[16px] md:py-[9px]"
+          >
+            <span className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[0.02em] lg:text-[14px]">
+              {tn("bookNow")}
+            </span>
+          </Link>
+
           <button
           type="button"
           aria-label={open ? tn("closeMenu") : tn("openMenu")}
@@ -110,7 +175,7 @@ export function Nav() {
           />
           </button>
         </div>
-      </nav>
+      </motion.nav>
 
       <div
         aria-hidden={!open}
@@ -187,36 +252,40 @@ export function Nav() {
           </div>
 
           {/*
-            Bottom block.
-            Bundle structure: column with gap 20:
+            Bottom block — promoted to a clear primary/secondary hierarchy:
               [Stay Connected label]
-              [row: email | BOOK NOW each in a 250w cell]
-            Mobile: vertical stack. Tablet+: label on own row, email/book in horizontal row.
+              [email — quiet secondary text link]
+              [BOOK — the ONLY filled CTA in the panel, full width]
+            Previously book was a text link sharing a 50/50 row with the email, so
+            it read as just another menu link (and collided with the email column
+            on desktop). Giving it the sole solid ink-on-cream treatment makes it
+            the obvious primary action on both mobile and desktop. Sharp corners +
+            an arrow nudge keep it consistent with the editorial slide-underline
+            vocabulary used everywhere else.
           */}
-          <div className="flex w-full flex-col items-start gap-[14px] md:gap-[20px]">
-            <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px]">
-              {tn("stayConnected")}
-            </p>
-            <div className="flex w-full flex-col items-start gap-[14px] md:flex-row md:items-center md:gap-0">
-              <div className="flex w-full md:w-1/2 md:justify-start">
-                <a
-                  href={content.contact.emailHref}
-                  onClick={() => setOpen(false)}
-                  className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-                >
-                  <SlideUnderline>{content.contact.email}</SlideUnderline>
-                </a>
-              </div>
-              <div className="flex w-full md:w-1/2 md:justify-start">
-                <Link
-                  href="/book"
-                  onClick={() => setOpen(false)}
-                  className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-                >
-                  <SlideUnderline>{tc("bookNow")}</SlideUnderline>
-                </Link>
-              </div>
+          <div className="flex w-full flex-col items-stretch gap-[16px] md:gap-[20px]">
+            <div className="flex w-full flex-col items-start gap-[10px]">
+              <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px]">
+                {tn("stayConnected")}
+              </p>
+              <a
+                href={content.contact.emailHref}
+                onClick={() => setOpen(false)}
+                className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+              >
+                <SlideUnderline>{content.contact.email}</SlideUnderline>
+              </a>
             </div>
+            <Link
+              href="/book"
+              onClick={() => setOpen(false)}
+              className="group flex w-full items-center justify-between gap-[16px] bg-ink px-[24px] py-[18px] text-cream transition-colors duration-300 hover:bg-cream-4"
+            >
+              <span className="font-sans text-[14px] font-semibold uppercase leading-none tracking-[0.04em] lg:text-[16px]">
+                {tc("bookNow")}
+              </span>
+              <ArrowRightIcon className="h-[16px] w-[16px] shrink-0 transition-transform duration-300 group-hover:translate-x-[4px]" />
+            </Link>
           </div>
         </div>
       </aside>

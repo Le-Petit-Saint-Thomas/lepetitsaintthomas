@@ -6,6 +6,17 @@
   "intro": "Contrat de location saisonnière.",
   "sections": [
     {
+      "title": "Contrat de location",
+      "blocks": [
+        {
+          "kind": "link",
+          "text": "La location est encadrée par un contrat de location saisonnière, à consulter ici :",
+          "href": "/contrat",
+          "linkText": "Contrat de location"
+        }
+      ]
+    },
+    {
       "title": "Traitement des données personnelles et utilisation des cookies",
       "blocks": [
         {

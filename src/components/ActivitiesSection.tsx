@@ -103,7 +103,7 @@ export function ActivitiesSection() {
               {t("paragraph")}
             </p>
             <Link
-              href="/alentours"
+              href="/activities"
               className="inline-block font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
             >
               <MxpSlideUnderline>{tc("viewAllActivities")}</MxpSlideUnderline>

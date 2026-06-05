@@ -17,26 +17,27 @@ export const housings: Housing[] = [
     description:
       "A 4-star, two-storey house for up to 12 guests, with an \"Arty\" decor inspired by local artists. It has its own sauna and a private entrance.",
     href: "/hebergements/la-villa-arty",
-    thumbImage: "/photos/housing/entree-arty.jpg",
-    mainImage: "/photos/housing/entree-arty.jpg",
+    thumbImage: "/photos/housing/arty-thumb.jpg",
+    mainImage: "/photos/housing/arty-main.jpg",
   },
   {
     slug: "l-atelier-d-artistes",
     name: "L'Atelier d'Artistes",
     description:
-      "A renovated former painter's studio, rated 4 stars, for up to 6 guests, with its large glass roof opening onto the courtyard and its own private entrance.",
+      "A renovated former painter's studio, rated 4 stars, for up to 7 guests, with its large glass roof opening onto the courtyard and its own private entrance.",
     href: "/hebergements/l-atelier-d-artistes",
     thumbImage: "/photos/housing/entree-artiste.jpg",
-    mainImage: "/photos/housing/entree-artiste.jpg",
+    mainImage: "/photos/housing/atelier-main.jpg",
   },
   {
     slug: "le-clos-du-petit-saint-thomas",
     name: "Le Clos du Petit Saint Thomas",
+    footerName: "Le Clos",
     description:
-      "La Villa Arty and L'Atelier d'Artistes brought together: up to 18 beds and a fully private outdoor space, set around the 17th-century courtyard.",
+      "La Villa Arty and L'Atelier d'Artistes brought together: up to 19 beds and a fully private outdoor space, set around the 17th-century courtyard.",
     href: "/hebergements/le-clos-du-petit-saint-thomas",
     thumbImage: "/photos/housing/patio.jpg",
-    mainImage: "/photos/housing/patio.jpg",
+    mainImage: "/photos/housing/clos-main.jpg",
   },
 ];
 
@@ -78,11 +79,8 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "At your disposal:",
     roomFeatures: [
-      "Beds made up on arrival",
-      "Household & bath linen (sheets, towels, tea towels)",
       "Eco-friendly shampoo & shower gel",
       "Fully equipped kitchen & appliances",
-      "Bikes available",
       "WiFi",
       "Four-person sauna",
       "Free parking & terrace",
@@ -114,9 +112,9 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "l-atelier-d-artistes": {
     ...housings[1],
-    tagline: "A painter's studio, for up to 6 guests",
+    tagline: "A painter's studio, for up to 7 guests",
     intro:
-      "L'Atelier d'Artistes is a former painter's studio, now renovated, available to rent all year round and rated 4 stars. It sleeps up to 6 guests and has its own private entrance.",
+      "L'Atelier d'Artistes is a former painter's studio, now renovated, available to rent all year round and rated 4 stars. It sleeps up to 7 guests and has its own private entrance.",
     storyHeading: "The studio spirit",
     storyBody:
       "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard. You cook here and gather here, with light coming in all day.",
@@ -147,17 +145,14 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "At your disposal:",
     roomFeatures: [
-      "Beds made up on arrival",
-      "Household & bath linen (sheets, towels, tea towels)",
       "Eco-friendly shampoo & shower gel",
       "Fully equipped kitchen & appliances",
-      "Bikes available",
       "WiFi",
       "Free parking & terrace",
     ],
-    amenitiesSubtitle: "Up to 6 guests — 2 bedrooms, 2 bathrooms",
+    amenitiesSubtitle: "Up to 7 guests — 2 bedrooms, 2 bathrooms",
     amenities: [
-      { title: "Capacity", description: "up to 6 guests (6 beds)" },
+      { title: "Capacity", description: "up to 7 guests (7 beds)" },
       { title: "Bedrooms", description: "1 suite + 1 double bedroom + 1 double sofa bed" },
       { title: "Bathrooms", description: "2 bathrooms" },
       { title: "Glass roof", description: "large glass roof overlooking the courtyard" },
@@ -182,11 +177,11 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "le-clos-du-petit-saint-thomas": {
     ...housings[2],
-    tagline: "Both gîtes together, sleeping up to 18",
+    tagline: "Both gîtes together, sleeping up to 19",
     // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
     // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
     intro:
-      "Le Clos du Petit Saint Thomas brings together La Villa Arty (12 beds) and L'Atelier d'Artistes (6 beds), linked by the courtyard. Book the whole property for up to 18 guests, with a fully private outdoor space.",
+      "Le Clos du Petit Saint Thomas brings together La Villa Arty (12 beds) and L'Atelier d'Artistes (7 beds), linked by the courtyard. Book the whole property for up to 19 guests, with a fully private outdoor space.",
     storyHeading: "Two 17th-century buildings",
     storyBody:
       "More than 400 m² renovated by two local architects, who wanted to keep the old-world charm while adding modern comfort and an artistic decor. The two buildings and their courtyard, with no overlooking neighbours, were designed like a private hotel.",
@@ -219,18 +214,15 @@ export const housingDetails: Record<string, HousingDetail> = {
     ],
     roomFeaturesTitle: "At your disposal:",
     roomFeatures: [
-      "Beds made up on arrival",
-      "Household & bath linen (sheets, towels, tea towels)",
       "Eco-friendly shampoo & shower gel",
       "Two fully equipped kitchens & appliances",
-      "Bikes available",
       "WiFi",
       "Four-person sauna",
       "80 m² courtyard: plancha grill, fire pit & large garden table",
     ],
-    amenitiesSubtitle: "Sleeps up to 18 — fully private outdoor space",
+    amenitiesSubtitle: "Sleeps up to 19 — fully private outdoor space",
     amenities: [
-      { title: "Capacity", description: "sleeps up to 18 (12 + 6)" },
+      { title: "Capacity", description: "sleeps up to 19 (12 + 7)" },
       { title: "Bedrooms", description: "6 bedrooms in total" },
       { title: "Bathrooms", description: "7 bathrooms (5 + 2)" },
       { title: "Courtyard", description: "80 m² inner courtyard, no overlooking neighbours" },
@@ -259,23 +251,23 @@ export const housingDetails: Record<string, HousingDetail> = {
 export const services: Service[] = [
   {
     number: "01",
-    title: "Included services",
+    title: "Finnish sauna",
     description:
-      "Beds made up, household and bath linen, eco-friendly bath products, crockery and tea towels: everything is ready the moment you arrive.",
-    image: "/photos/service/shower.jpg",
+      "A four-person Finnish sauna, set in the old bread-oven room, with its own shower room and toilet.",
+    image: "/photos/service/sauna.jpg",
   },
   {
     number: "02",
     title: "Kitchen & appliances",
     description:
-      "A fully equipped kitchen, a complete set of appliances, and even a few bikes for you to use.",
-    image: "/photos/service/kitchen.jpg",
+      "Each kitchen is fitted to professional standards, with all the appliances, crockery and cookware you need.",
+    image: "/photos/service/kitchen-pro.jpg",
   },
   {
     number: "03",
     title: "Housekeeping",
     description:
-      "For stays of 10 days or more, a clean is included to refresh the bed linen and towels.",
+      "End-of-stay cleaning is included with every booking. Cotton bedding, towels and tea towels — plus having the beds made up — are available at an extra charge.",
     image: "/photos/service/sink.jpg",
   },
   {
@@ -285,46 +277,53 @@ export const services: Service[] = [
       "Homemade breakfast baskets, takeaway meals, wine tasting, sports coaching, in-home massage, private driver… to book before or during your stay.",
     image: "/photos/service/breakfast.jpg",
   },
+  {
+    number: "05",
+    title: "Private hire",
+    description:
+      "Family gatherings, intimate weddings, seminars, photo shoots… book the whole of Le Clos for your events, with or without overnight stays.",
+    image: "/photos/privatisation/meeting.jpg",
+  },
 ];
 
 // Paid add-ons shown on the dedicated /services page (with real prices).
 export const extraServices: Service[] = [
   {
-    number: "05",
+    number: "06",
     title: "100% homemade breakfast basket",
     description:
       "Prepared by Le Petit Saint Thomas. €12/person for the sweet version, €19/person for the sweet + savoury version. Order before 10am the day before.",
     image: "/photos/service/breakfast.jpg",
   },
   {
-    number: "06",
+    number: "07",
     title: "Aperitifs, takeaway meals & grills",
     description:
       "Homemade by the Le Petit Saint Thomas restaurant. Order before 12pm the day before, delivered on site.",
     image: "/photos/service/table.jpg",
   },
   {
-    number: "07",
+    number: "08",
     title: "Grocery basket delivery",
     description: "Before you arrive, ordered in advance.",
     image: "/photos/service/grocery.jpg",
   },
   {
-    number: "08",
+    number: "09",
     title: "Wine tasting",
     description:
-      "Tailor-made and hosted by a professional. From 2 to 18 guests, from €30/person.",
+      "Tailor-made and hosted by a professional. From 2 to 19 guests, from €30/person.",
     image: "/photos/service/wine.jpg",
   },
   {
-    number: "09",
+    number: "10",
     title: "In-home massage",
     description:
       "A one-hour full-body treatment with organic oil, by a professional. €65/hour.",
     image: "/photos/service/massage.jpg",
   },
   {
-    number: "10",
+    number: "11",
     title: "Sports coaching",
     description:
       "Strength training, cross training or pilates, solo or in a group. €55/hour for a group of at least 2 people.",
@@ -334,47 +333,15 @@ export const extraServices: Service[] = [
 
 export const allServices: Service[] = [...services, ...extraServices];
 
-// Home "On-site experiences" section.
-export const onsiteExperiences: Service[] = [
-  {
-    number: "01",
-    title: "The sauna",
-    description:
-      "A four-person sauna in La Villa Arty, set in the old bakehouse. Perfect after a day in the fresh air.",
-    image: "/photos/home/sauna.jpg",
-  },
-  {
-    number: "02",
-    title: "The 17th-century courtyard",
-    description:
-      "An 80 m² inner courtyard, paved and leafy, with no overlooking neighbours: plancha grill, fire pit and large garden table, surrounded by agapanthus and hydrangeas.",
-    image: "/photos/housing/patio.jpg",
-  },
-  {
-    number: "03",
-    title: "An artists' decor",
-    description:
-      "\"Arty\" interiors inspired by local artists, right down to the names of the bedrooms.",
-    image: "/photos/housing/arty-gallery1.jpg",
-  },
-  {
-    number: "04",
-    title: "Private hire",
-    description:
-      "Family gatherings, intimate weddings, seminars, photo shoots… book the whole of Le Clos for your events, with or without overnight stays.",
-    image: "/photos/privatisation/meeting.jpg",
-  },
-];
-
 // "Activities" repurposed → Alentours (the area).
 export const activities: Activity[] = [
-  { slug: "plages", title: "The beaches", image: "/photos/service/sea.jpg" },
-  { slug: "puy-du-fou", title: "Puy du Fou", image: "/photos/service/puy-fou.png" },
-  { slug: "passage-du-gois", title: "The Passage du Gois", image: "/photos/service/gois.png" },
-  { slug: "noirmoutier", title: "The island of Noirmoutier", image: "/photos/service/gois.png" },
-  { slug: "marais-breton", title: "The Marais Breton Vendéen", image: "/photos/service/sea.jpg" },
-  { slug: "a-velo", title: "By bike", image: "/photos/gallery/optimized/galerie6.webp" },
-  { slug: "commerces", title: "Everything on foot", image: "/photos/gallery/optimized/galerie3.webp" },
+  { slug: "plages", title: "The beaches", image: "/photos/activities/plages.jpg" },
+  { slug: "puy-du-fou", title: "Puy du Fou", image: "/photos/activities/puy-du-fou.jpg" },
+  { slug: "passage-du-gois", title: "The Passage du Gois", image: "/photos/service/gois-2.jpg" },
+  { slug: "noirmoutier", title: "The islands: Yeu and Noirmoutier", image: "/photos/activities/noirmoutier.jpg" },
+  { slug: "marais-breton", title: "The Marais Breton Vendéen", image: "/photos/activities/marais-breton-bourrine.jpg" },
+  { slug: "nantes", title: "The city of Nantes", image: "/photos/activities/nantes.jpg" },
+  { slug: "grand-air", title: "The great outdoors", image: "/photos/activities/grand-air.jpg" },
 ];
 
 export const activityDetails: ActivityDetail[] = [
@@ -398,9 +365,9 @@ export const activityDetails: ActivityDetail[] = [
   },
   {
     ...activities[3],
-    tagline: "The island of mimosas.",
+    tagline: "Off to the islands.",
     description:
-      "The island of Noirmoutier, with its salt marshes and beaches, is 30 minutes away by bridge or via the Passage du Gois.",
+      "Noirmoutier, with its salt marshes and beaches, 30 minutes away by bridge or via the Passage du Gois; the wilder Île d'Yeu, a boat crossing from Fromentine.",
   },
   {
     ...activities[4],
@@ -410,15 +377,15 @@ export const activityDetails: ActivityDetail[] = [
   },
   {
     ...activities[5],
-    tagline: "Explore by bike.",
+    tagline: "The city of the Dukes, 45 minutes away.",
     description:
-      "Bikes are available for you to explore the village and the surrounding paths.",
+      "The Château des ducs de Bretagne, the Machines de l'île and the Jardin des plantes: Nantes makes an easy day out, 45 minutes from Le Clos.",
   },
   {
     ...activities[6],
-    tagline: "Everything is within walking distance.",
+    tagline: "Marsh, bocage and ocean within easy reach.",
     description:
-      "Supermarket, bakery, pharmacy, restaurant, bank, florist, tobacconist and post office are all on foot. Challans is 5 min away by car, Nantes 45 min.",
+      "Between the Marais Breton, the Vendée bocage and the ocean beaches, there's no shortage of outdoor activities: hiking, cycling, nature walks, swimming and water sports through the seasons.",
   },
 ];
 
@@ -502,7 +469,7 @@ export const galleryByHousing: GalleryGroup[] = [
 export const faqs = [
   {
     q: "How many guests can the accommodations sleep?",
-    a: "La Villa Arty sleeps up to 12 guests, L'Atelier d'Artistes up to 6, and the full Clos (both together) up to 18.",
+    a: "La Villa Arty sleeps up to 12 guests, L'Atelier d'Artistes up to 7, and the full Clos (both together) up to 19.",
   },
   {
     q: "What are the check-in and check-out times?",
@@ -510,7 +477,7 @@ export const faqs = [
   },
   {
     q: "Are linen and bath products provided?",
-    a: "Yes: beds made up on arrival, household and bath linen (sheets, towels, tea towels) and eco-friendly bath products (shower gel, soap, shampoo) are all included.",
+    a: "Eco-friendly bath products (shower gel, soap, shampoo) are included. Cotton bedding, towels and tea towels — and having the beds made up — are available at an extra charge.",
   },
   {
     q: "Is there a sauna?",
@@ -554,9 +521,8 @@ export const sitemapLinks: FooterLink[] = [
   { label: "Home", href: "/" },
   { label: "About", href: "/about" },
   { label: "Services", href: "/services" },
-  { label: "The area", href: "/alentours" },
+  { label: "Activities", href: "/activities" },
   { label: "Gallery", href: "/gallery" },
-  { label: "Private hire", href: "/privatisation" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -571,7 +537,6 @@ export const en: SiteContent = {
   services,
   extraServices,
   allServices,
-  onsiteExperiences,
   activities,
   activityDetails,
   extraActivityDetails,

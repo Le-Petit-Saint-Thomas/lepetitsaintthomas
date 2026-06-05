@@ -2,10 +2,12 @@
 
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
-  | { kind: "ul"; items: string[] };
+  | { kind: "ul"; items: string[] }
+  | { kind: "link"; href: string; linkText: string; text?: string };
 
 export type LegalSection = { title: string; blocks: LegalBlock[] };
 
@@ -27,6 +29,19 @@ function Body({ block }: { block: LegalBlock }) {
           <li key={it}>{it}</li>
         ))}
       </ul>
+    );
+  }
+  if (block.kind === "link") {
+    return (
+      <p className={bodyType}>
+        {block.text ? `${block.text} ` : ""}
+        <Link
+          href={block.href}
+          className="underline underline-offset-2 transition-opacity duration-300 hover:opacity-70"
+        >
+          {block.linkText}
+        </Link>
+      </p>
     );
   }
   return <p className={bodyType}>{block.text}</p>;

@@ -1,6 +1,8 @@
 export type Housing = {
   slug: string;
   name: string;
+  /** Optional shorter label used in compact contexts like the footer. Falls back to `name`. */
+  footerName?: string;
   description: string;
   href: string;
   thumbImage: string;

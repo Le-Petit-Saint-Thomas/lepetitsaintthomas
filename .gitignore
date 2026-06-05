@@ -49,3 +49,4 @@ next-env.d.ts
 temp/
 .claude/worktrees/
 .cmp/
+.audit-shots/

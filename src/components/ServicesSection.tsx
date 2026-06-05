@@ -13,20 +13,10 @@ import type { Locale } from "@/i18n/routing";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export function ServicesSection({
-  source = "services",
-  ns = "servicesSection",
-  ctaHref = "/services",
-  ctaLabelKey = "viewAllServices",
-}: {
-  source?: "services" | "onsiteExperiences";
-  ns?: string;
-  ctaHref?: string;
-  ctaLabelKey?: string;
-} = {}) {
+export function ServicesSection() {
   const content = getContent(useLocale() as Locale);
-  const data = content[source];
-  const t = useTranslations(ns);
+  const data = content.services;
+  const t = useTranslations("servicesSection");
   const tc = useTranslations("common");
   return (
     <section
@@ -55,10 +45,10 @@ export function ServicesSection({
           {t("intro")}
         </motion.p>
         <Link
-          href={ctaHref}
+          href="/services"
           className="inline-block w-fit font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
         >
-          <MxpSlideUnderline>{tc(ctaLabelKey)}</MxpSlideUnderline>
+          <MxpSlideUnderline>{tc("viewAllServices")}</MxpSlideUnderline>
         </Link>
       </footer>
     </section>

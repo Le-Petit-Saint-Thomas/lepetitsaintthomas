@@ -20,7 +20,7 @@ export function HeroSection() {
         transition={{ duration: 2, delay: 0.2, ease: EASE }}
       >
         <Image
-          src="/photos/home/banner.jpg"
+          src="/photos/gallery/optimized/12-CHAMBRE 3-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-1.webp"
           alt={t("bgAlt")}
           fill
           priority

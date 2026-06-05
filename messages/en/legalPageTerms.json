@@ -6,6 +6,17 @@
   "intro": "Seasonal rental agreement.",
   "sections": [
     {
+      "title": "Rental agreement",
+      "blocks": [
+        {
+          "kind": "link",
+          "text": "The rental is governed by a seasonal rental agreement, available here:",
+          "href": "/contrat",
+          "linkText": "Rental agreement"
+        }
+      ]
+    },
+    {
       "title": "Processing of Personal Data and Use of Cookies",
       "blocks": [
         {

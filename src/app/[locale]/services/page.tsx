@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
 import { ReserveCTA } from "@/components/ReserveCTA";
 import { ServicesHorizontalScroller } from "@/components/ServicesHorizontalScroller";
+import { PrivatisationSection } from "@/components/PrivatisationSection";
 import { FAQSection } from "@/components/FAQSection";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
@@ -56,7 +57,7 @@ export default async function ServicesPage({
           taglineWidth={470}
           taglineWidthTablet={350}
           tagline={t("tagline")}
-          imageSrc="/photos/gallery/optimized/galerie13.webp"
+          imageSrc="/photos/gallery/optimized/galerie9.webp"
           imageAlt="Le Clos du Petit Saint Thomas"
         />
 
@@ -86,6 +87,9 @@ export default async function ServicesPage({
           <ServicesHorizontalScroller
             services={content.allServices.map((s) => ({ ...s, resolvedImage: imgFor(s) }))}
           />
+
+          {/* Private hire — merged in from the former /privatisation page */}
+          <PrivatisationSection />
         </div>
 
         <ReserveCTA />

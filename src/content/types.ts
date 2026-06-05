@@ -51,8 +51,6 @@ export type SiteContent = {
   services: Service[];
   extraServices: Service[];
   allServices: Service[];
-  /** On-site experiences (sauna, patio, art, privatisation teaser). */
-  onsiteExperiences: Service[];
   activities: Activity[];
   activityDetails: ActivityDetail[];
   extraActivityDetails: ActivityDetail[];
