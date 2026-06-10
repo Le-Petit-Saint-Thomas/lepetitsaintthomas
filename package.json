@@ -1,27 +1,24 @@
 {
-  "name": "ai-website-clone-template",
-  "version": "0.3.1",
+  "name": "le-clos-du-petit-saint-thomas",
+  "version": "0.1.0",
   "private": true,
-  "description": "Clone any website into a clean, modern Next.js codebase using AI coding agents",
-  "author": "JCodesMore",
+  "description": "Website for Le Clos du Petit Saint Thomas — gîte rental in La Garnache, Vendée",
+  "author": "Maxime Bourmaud",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/JCodesMore/ai-website-cloner-template.git"
+    "url": "https://github.com/Le-Petit-Saint-Thomas/website-housing.git"
   },
-  "homepage": "https://github.com/JCodesMore/ai-website-cloner-template",
+  "homepage": "https://github.com/Le-Petit-Saint-Thomas/website-housing",
   "bugs": {
-    "url": "https://github.com/JCodesMore/ai-website-cloner-template/issues"
+    "url": "https://github.com/Le-Petit-Saint-Thomas/website-housing/issues"
   },
   "keywords": [
-    "claude-code",
-    "website-clone",
-    "reverse-engineering",
+    "gite",
+    "vacation-rental",
     "nextjs",
-    "ai",
-    "template",
     "tailwindcss",
-    "shadcn-ui"
+    "next-intl"
   ],
   "engines": {
     "node": ">=24"
