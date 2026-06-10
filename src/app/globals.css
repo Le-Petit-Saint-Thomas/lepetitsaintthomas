@@ -170,8 +170,23 @@
   .lenis.lenis-smooth [data-lenis-prevent] {
     overscroll-behavior: contain;
   }
-  .lenis.lenis-stopped {
-    overflow: clip;
+  /* The lock-time root clip is DESKTOP-ONLY, on purpose. On iOS WebKit,
+     clipping the scroll ROOT freezes the inner touch-scroll of every
+     position:fixed overlay (the OpenPro popups stop scrolling entirely);
+     Blink ignores it, so it broke Safari only. On touch devices the lock is
+     lenis.stop()'s preventDefault on wheel/touch (bound {passive:false}).
+     But wheel/touch is ALL Lenis intercepts — on desktop, keyboard scrolling
+     (Space/PageDown/arrows), native scrollbar drags, and Tab-focus
+     scroll-into-view would still move the page behind an open popup, and
+     lenis.start() adopts the drifted position on unlock. The clip removes the
+     scroll mechanism entirely for those vectors. hover+fine matches only
+     primary fine-pointer devices — iOS/iPadOS (coarse/none) never match, so
+     the touch freeze can't come back. Lenis itself only writes overflow:clip
+     when autoToggle is on — ours is off, this rule is the only source. */
+  @media (hover: hover) and (pointer: fine) {
+    .lenis.lenis-stopped {
+      overflow: clip;
+    }
   }
   .lenis.lenis-smooth iframe {
     pointer-events: none;

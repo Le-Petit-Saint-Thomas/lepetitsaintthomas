@@ -32,23 +32,35 @@ export function useScrollLock(): ScrollLockApi {
 }
 
 /**
- * Returns true when `node` is inside an *open* OpenPro overlay PANEL that the
- * vendor mounts at <body> — the suppléments modal or the "?" info popover (both
- * carry `os-overlay`). Lenis evaluates this predicate BEFORE its is-stopped
- * branch and, when it matches, bails WITHOUT preventDefault — so the panel
- * scrolls natively (overflow-y:auto + overscroll-behavior:contain in openpro.css)
- * even while lenis.stop() has frozen the page. That ordering is what avoids the
- * classic "modal won't scroll" bug.
+ * Lenis `prevent` predicate for the OpenPro popups (mounted at <body>). Lenis
+ * evaluates this BEFORE its is-stopped branch; returning true bails WITHOUT
+ * preventDefault, so the gesture scrolls the popup natively even while
+ * lenis.stop() has frozen the page.
  *
- * The backdrop `.os-overlay-mask` is deliberately EXCLUDED: it isn't scrollable,
- * so a drag on it must fall through to lenis.stop()'s preventDefault, which blocks
- * page scroll at the engine level on iOS (Lenis binds touch with {passive:false}).
- * `touch-action:none` on the mask (openpro.css) is the browser-level belt. The
- * empty init shell (.OsPanierPopIn.CssCustom.Attente) has no `os-overlay` class,
- * so it's excluded too.
+ * Bail ONLY when the gesture starts inside one of the popups' designated
+ * scrollers — `.BlocSupplement` (suppléments modal list) / `.OverlayDescription`
+ * ("?" popover body) — AND that scroller actually overflows. Both blanket
+ * variants are proven broken on real iOS WebKit:
+ *  - always bailing (`closest('.os-overlay')` / data-lenis-prevent) lets a
+ *    FITTING popup's gestures fall through to the native page scroll → the
+ *    /book page scrolls behind the open popup;
+ *  - never bailing means lenis.stop()'s preventDefault eats the touchmove →
+ *    an OVERFLOWING list "can't scroll".
+ * Overflowing → bail → native scroll; `overscroll-behavior: contain` holds the
+ * edges (iOS only honors it on a genuinely scrollable element). Fitting → no
+ * bail → preventDefault → page frozen.
+ *
+ * Everything else in a popup (pinned title, totals, footer, the backdrop
+ * `.os-overlay-mask`) must NOT bail, so those drags hit lenis.stop()'s
+ * preventDefault; `touch-action:none` on the mask (openpro.css) is the
+ * browser-level belt. The empty init shell (.OsPanierPopIn.CssCustom.Attente)
+ * contains no scroller, so it's excluded too.
  */
-function isInsideOpenProOverlay(node: HTMLElement): boolean {
-  return !!node.closest?.(".os-overlay");
+function preventLenis(node: HTMLElement): boolean {
+  const scroller = node.closest?.(
+    ".BlocSupplement, .OverlayDescription"
+  ) as HTMLElement | null;
+  return !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
 }
 
 export function SmoothScrollProvider({ children }: { children: React.ReactNode }) {
@@ -68,7 +80,12 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       // it does NOT call preventDefault(), so the browser scrolls the popup
       // natively. This is what lets the popup scroll even while lenis.stop()
       // has locked the page (stop() otherwise preventDefaults every gesture).
-      prevent: (node) => isInsideOpenProOverlay(node),
+      prevent: (node) => preventLenis(node),
+      // Generic fallback for any other nested scroller. NOT sufficient for the
+      // OpenPro popups on iOS WebKit (hasNestedScroll misses their overflowing
+      // scrollers there — hence the explicit predicate above), but harmless and
+      // useful for future in-page scrollables.
+      allowNestedScroll: true,
     });
     lenisRef.current = lenis;
     // The bridge component (<OpenProOverlayLock/>) is a child, so its effect —
@@ -94,8 +111,8 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
   const lock = useCallback(() => {
     lockCountRef.current += 1;
     // First holder locks the page: lenis.stop() preventDefaults wheel/touch
-    // that DON'T originate in the popup, and .lenis-stopped{overflow:clip}
-    // pins <html>. In-popup gestures still scroll via the `prevent` predicate.
+    // that the `prevent` predicate doesn't bail for. (No overflow:clip on
+    // <html> — that froze every popup's inner touch-scroll on iOS WebKit.)
     if (lockCountRef.current === 1) lenisRef.current?.stop();
   }, []);
 
@@ -103,8 +120,10 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     if (lockCountRef.current === 0) return;
     lockCountRef.current -= 1;
     // Resume smooth scrolling only once the LAST overlay has closed.
-    // lenis.start() restores from the same scroll position (no jump): stop()
-    // only toggles overflow:clip + a flag, it never alters scrollTop.
+    // lenis.start() restores from the same scroll position (no jump): with
+    // autoToggle off, stop() only sets a flag + the lenis-stopped class, it
+    // never alters scrollTop. (globals.css uses that class for the
+    // desktop-only overflow:clip lock — see the comment there.)
     if (lockCountRef.current === 0) lenisRef.current?.start();
   }, []);
 
@@ -146,21 +165,12 @@ function OpenProOverlayLock() {
       // keeps this true, so we only unlock on the LAST close.
       const open = document.querySelector(OVERLAY_SELECTOR) !== null;
 
-      // Belt-and-suspenders for the Lenis `prevent` predicate: stamp the
-      // scrollable PANELS (not the mask) with the repo's own data-lenis-prevent
-      // idiom, so Lenis also bails on them via its attribute check. The mask is
-      // intentionally NOT stamped — a backdrop drag must reach lenis.stop()'s
-      // preventDefault (see isInsideOpenProOverlay). NB: globals.css's
-      // `.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}` is inert
-      // while stopped (Lenis drops the lenis-smooth class), so panel containment
-      // comes from the inline overscroll-behavior:contain in openpro.css.
-      document
-        .querySelectorAll<HTMLElement>(".OsPanierPopIn.os-overlay")
-        .forEach((el) => {
-          if (!el.hasAttribute("data-lenis-prevent")) {
-            el.setAttribute("data-lenis-prevent", "");
-          }
-        });
+      // Deliberately NO data-lenis-prevent stamping here: Lenis's attribute
+      // check is an unconditional bail, so a stamped panel that happens to FIT
+      // (nothing to scroll) would let the gesture fall through to the native
+      // page scroll — the page scrolls behind the open popup (verified on the
+      // real iOS simulator). Scroll routing is owned solely by the
+      // can-it-actually-scroll `prevent` predicate (see preventLenis above).
 
       if (open && !locked) {
         locked = true;

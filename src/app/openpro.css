@@ -681,7 +681,10 @@
    vars don't reach out here.
    ====================================================================== */
 
-/* Backdrop — soften the vendor's solid black to a warm ink veil. */
+/* Backdrop — soften the vendor's solid black to a warm ink veil, and PIN it:
+   the vendor sizes the mask via runtime inline styles (a bare .os-overlay-mask
+   computes position:static; height:0), so if that JS sizing lags, the backdrop
+   vanishes and the page shows through behind the popup. */
 /* touch-action:none swallows drags that START on the mask itself: it's a
    position:fixed, non-scrollable element, so overscroll-behavior can't contain a
    gesture it has no scroll of its own to absorb. The mask is deliberately EXCLUDED
@@ -690,6 +693,10 @@
    (Lenis binds touch with {passive:false}); touch-action:none is the browser-level
    belt that stops the pan before it can ever become a page scroll. */
 .os-overlay-mask {
+  position: fixed !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
   background: rgba(23, 15, 11, 0.55) !important;
   touch-action: none !important;
 }
@@ -707,99 +714,183 @@
   --os-btn-radius: 0px;
 }
 
-/* The active modal panel: cream card, fixed-centred, scrollable, sharp. */
+/* The suppléments modal: a full-screen cream sheet at EVERY viewport. */
 /* :not(.OverlayPlusInfo) — the "?" info popover shares .OsPanierPopIn.os-overlay
    but is a small contextual card, not the full supplements modal (styled below). */
+/* Full-screen (inset:0) rather than a centred card, on purpose:
+   - no centring math → immune to the device-emulation innerWidth artifact
+     (left:50% resolves against innerWidth, which emulation misreports; the
+     vw-based width math doesn't — the two used to disagree → off-centre);
+   - the readable content lives in a centred ≤600px column (.BlocPage below),
+     so a 4-row list never sprawls across a 1440px screen;
+   - flex-region layout: the panel itself NEVER scrolls. Only .BlocSupplement
+     scrolls (its scrollbar runs mid-screen, never beside the corner ×); the
+     title and the totals+Continuer footer stay pinned and always visible. */
 .OsPanierPopIn.os-overlay:not(.OverlayPlusInfo) {
   position: fixed !important;
-  left: 50% !important;
-  top: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  width: min(660px, calc(100vw - 24px)) !important;
-  max-width: min(660px, calc(100vw - 24px)) !important;
-  max-height: 88vh !important;
-  max-height: 88dvh !important; /* iOS: dvh excludes the Safari toolbar so the
-                                  bottom (Continuer button) stays reachable */
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important; /* no scroll-chaining to the page on iOS */
-  -webkit-overflow-scrolling: touch !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  transform: none !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100vh !important;
+  height: 100dvh !important; /* iOS: dvh excludes the Safari toolbar so the
+                                pinned footer (Continuer) stays reachable */
+  max-height: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  overflow: hidden !important; /* the regions manage their own scroll */
+  padding: 0 !important;
   background-color: var(--color-cream, #ede9e4) !important;
-  border: 1px solid rgba(23, 15, 11, 0.12) !important;
+  border: none !important;
   border-radius: 0 !important;
-  box-shadow: 0 24px 60px -20px rgba(23, 15, 11, 0.45) !important;
+  box-shadow: none !important; /* brand has no ambient shadows; the ink veil separates */
 }
 
-/* "?" info popover — a small centred dialog (title + description). */
+/* "?" info popover — a small centred card (pinned title header + scrolling body). */
+/* Centre on vw/dvh, NOT left:50%/top:50%: for a position:fixed element the
+   %-offsets resolve against window.innerWidth/Height, which Chrome's device
+   emulation misreports (e.g. 600 while 100vw correctly reads 390) — % and vw
+   disagree and the card lands off-centre. On real devices vw == %, so no-op. */
+/* Flex-region like the modal: the card itself NEVER scrolls (overflow:hidden);
+   .OverlayLibelle is a pinned header that holds the close ×, and
+   .OverlayDescription is the ONLY scroller — a LONG description must scroll
+   inside the body, never carry the corner close away with it. */
 .OsPanierPopIn.OverlayPlusInfo {
   position: fixed !important;
-  left: 50% !important;
-  top: 50% !important;
+  left: 50vw !important;
+  top: 50vh !important;
+  top: 50dvh !important;
   transform: translate(-50%, -50%) !important;
   width: min(400px, calc(100vw - 32px)) !important;
   max-width: min(400px, calc(100vw - 32px)) !important;
   height: auto !important;
   max-height: 82vh !important;
   max-height: 82dvh !important; /* iOS toolbar-safe height */
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-  -webkit-overflow-scrolling: touch !important;
-  padding: 26px 28px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding: 0 !important;
   background-color: var(--color-cream, #ede9e4) !important;
-  border: 1px solid rgba(23, 15, 11, 0.12) !important;
+  border: 1px solid rgba(23, 15, 11, 0.15) !important;
   border-radius: 0 !important;
-  box-shadow: 0 24px 60px -20px rgba(23, 15, 11, 0.45) !important;
+  box-shadow: none !important;
 }
 .OsPanierPopIn.OverlayPlusInfo .OverlayLibelle {
+  flex: 0 0 auto !important;
   font-family: var(--font-serif) !important;
   font-size: 21px !important;
   font-weight: 400 !important;
-  line-height: 1.1 !important;
+  line-height: 1.15 !important;
   color: var(--color-ink, #170f0b) !important;
-  margin: 0 0 12px !important;
-  padding: 0 34px 12px 0 !important; /* leave room for the corner close button */
-  border-bottom: 1px solid rgba(23, 15, 11, 0.12) !important;
+  margin: 0 !important;
+  padding: 22px 56px 14px 26px !important; /* right padding clears the corner × */
+  border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
+  overflow-wrap: anywhere !important;
 }
 .OsPanierPopIn.OverlayPlusInfo .OverlayDescription {
+  flex: 1 1 auto !important;
+  min-height: 0 !important; /* load-bearing: lets this flex child shrink below its
+                               content height so IT scrolls instead of growing */
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 16px 26px 24px !important;
   font-family: var(--font-sans) !important;
   font-size: 13px !important;
   line-height: 1.65 !important;
   letter-spacing: -0.01em !important;
   color: rgba(23, 15, 11, 0.78) !important;
   white-space: pre-line !important; /* keep the vendor's line breaks (item lists) */
+  overflow-wrap: anywhere !important;
+}
+/* The popover close: pinned in its own card corner at every viewport. This
+   (0,3,0) selector beats the modal close's mobile env-floor rule at (0,2,0),
+   so the popover never inherits the full-screen sheet's 54px offset. */
+.OsPanierPopIn.OverlayPlusInfo .close {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  width: 32px !important;
+  height: 32px !important;
 }
 
 /* Supplements modal internals (always under .OsPanierPopIn → safely scoped). */
 .OsPanierPopIn {
+  /* The readable column inside the full-screen sheet: centred, ≤600px.
+     flex:0 1 auto + margin:auto centres a SHORT list in the viewport;
+     max-height:100% makes a LONG list fill the screen and hand the overflow
+     down to .BlocSupplement. (Only the modal has a .BlocPage — the popover
+     doesn't, so this can live on the shared root.) */
   & .BlocPage {
-    padding: 28px 32px 26px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 0 1 auto !important;
+    width: 100% !important;
+    max-width: 600px !important;
+    margin: auto !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    padding: 40px 40px 0 !important;
     background: transparent !important;
   }
 
-  /* Close button (<a class="close" aria-label="close"><span>Fermer</span></a>):
-     drop the vendor icon image, render a clean ink "×" chip inside the corner. */
+  /* Propagate the height constraint down the vendor chain — EVERY level needs
+     flex + min-height:0, or it never reaches the scroller and .BlocSupplement
+     just grows past the screen instead of scrolling. */
+  & .BlocContenu,
+  & .BlocProduits,
+  & .BlocProduit {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+
+  /* Close button (modal: <a class="close"><span>Fermer</span></a>; popover:
+     <a class="close">X</a> with a literal "X" text node): drop the vendor icon,
+     render a SHARP SQUARE ink chip — the site is 0-radius everywhere, a circle
+     reads off-brand. Cream-filled (not transparent) so the × stays legible
+     whatever scrolls underneath; inverts to ink on hover. */
   & .close {
     position: absolute !important;
-    top: 12px !important;
-    right: 12px !important;
-    width: 30px !important;
-    height: 30px !important;
+    top: 18px !important;
+    right: 18px !important;
+    width: 34px !important;
+    height: 34px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    background-color: transparent !important;
+    background-color: var(--color-cream, #ede9e4) !important;
     background-image: none !important;
-    border: 1px solid rgba(23, 15, 11, 0.15) !important;
-    border-radius: 50% !important;
+    border: 1px solid rgba(23, 15, 11, 0.3) !important;
+    border-radius: 0 !important;
     text-decoration: none !important;
     font-size: 0 !important; /* hide any literal close text ("Fermer"/"X"); the ::before "×" shows */
+    cursor: pointer !important;
     z-index: 5 !important;
-    transition: border-color 0.2s, background-color 0.2s !important;
+    /* The four properties the vendor mbp-v2 theme sets that we'd otherwise
+       leave unopposed (its all-!important rule turns the close into a
+       full-width bar pulled above the panel via translate(0,-100%) with the
+       label yanked off-screen by text-indent). The theme links are dropped by
+       the layout's vendor-css guard; these keep the chip intact even if a
+       theme sheet ever slips through. */
+    transform: none !important;
+    text-indent: 0 !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+    transition: border-color 0.2s ease, background-color 0.2s ease !important;
   }
   & .close:hover {
+    background-color: var(--color-ink, #170f0b) !important;
     border-color: var(--color-ink, #170f0b) !important;
-    background-color: rgba(23, 15, 11, 0.06) !important;
+  }
+  & .close:focus-visible {
+    outline: 2px solid var(--color-ink, #170f0b) !important;
+    outline-offset: 2px !important;
   }
   & .close span {
     position: absolute !important;
@@ -812,21 +903,42 @@
   & .close::before {
     content: "\00d7" !important;
     font-family: var(--font-sans) !important;
-    font-size: 19px !important;
+    font-size: 20px !important;
     line-height: 1 !important;
     color: var(--color-ink, #170f0b) !important;
+    transition: color 0.2s ease !important;
+  }
+  & .close:hover::before {
+    color: var(--color-cream, #ede9e4) !important;
   }
 
+  /* Pinned header region — holds its ground while the list scrolls below. */
   & .BlocTitre {
+    flex: 0 0 auto !important;
     font-family: var(--font-serif) !important;
     color: var(--color-ink, #170f0b) !important;
     font-size: 26px !important;
-    line-height: 1 !important;
+    line-height: 1.05 !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    padding: 0 0 16px !important;
+    padding: 0 48px 16px 0 !important; /* right padding clears the corner × */
     margin: 0 0 4px !important;
-    border-bottom: 1px solid rgba(23, 15, 11, 0.12) !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  /* THE one and only scroller in the modal. Its scrollbar runs mid-screen —
+     never beside the corner × (the old WebKit close-clip) — and the totals +
+     Continuer below stay pinned and always visible. */
+  & .BlocSupplement {
+    flex: 1 1 auto !important;
+    min-height: 0 !important; /* load-bearing: allows shrinking below content height */
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain !important; /* iOS honors this on a genuinely
+                                                scrollable element — no chaining
+                                                to the page at the list's edges */
+    -webkit-overflow-scrolling: touch !important;
   }
 
   /* Each supplement is a one-row <table>: [Libelle] ........ [Operation].
@@ -836,7 +948,7 @@
   & .TableSupplement {
     display: block !important;
     width: 100% !important;
-    border-bottom: 1px solid rgba(23, 15, 11, 0.08) !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
   }
   & .TableSupplement tbody {
     display: block !important;
@@ -854,16 +966,23 @@
     flex: 1 1 auto !important;
     font-family: var(--font-sans) !important;
     font-size: 14px !important;
-    line-height: 1.35 !important;
+    line-height: 1.4 !important;
+    letter-spacing: -0.04em !important; /* the site's body-copy recipe */
     color: var(--color-ink, #170f0b) !important;
     padding: 14px 0 !important;
+    text-align: left !important; /* vendor centres short labels */
+    overflow-wrap: anywhere !important;
   }
 
   & td.Operation {
     flex: 0 0 auto !important;
+    min-width: clamp(200px, 38%, 260px) !important; /* steady price column —
+                                       totals stop jittering as quantities change */
     display: flex !important;
     flex-direction: row-reverse !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: nowrap !important; /* NEVER wrap: wrapping a row-reverse flexbox
+                                     scrambles the unit × jours × qty = total order */
+    justify-content: flex-start !important; /* row-reverse → packs the group at the right */
     align-items: center !important;
     gap: 7px !important;
     padding: 14px 0 !important;
@@ -873,6 +992,49 @@
      contain the vendor's section floats (totals / buttons) from collapsing. */
   & td.Operation > .Clear {
     display: none !important;
+  }
+
+  /* Mandatory supplements: tag the label — they ARE charged, so "Obligatoire",
+     not "Inclus" — and hide their per-unit math (qty is fixed; the breakdown is
+     noise), leaving just the line total. display:none keeps the row-reverse
+     order intact where flex-wrap would scramble it. */
+  & .SupplementObligatoire td.Libelle::after {
+    content: "Obligatoire" !important;
+    display: inline-block !important;
+    margin-left: 8px !important;
+    padding: 2px 7px !important;
+    font-family: var(--font-sans) !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.12em !important;
+    color: rgba(23, 15, 11, 0.55) !important;
+    border: 1px solid rgba(23, 15, 11, 0.25) !important;
+    vertical-align: 0.1em !important;
+  }
+  & .SupplementObligatoire td.Operation .Prix,
+  & .SupplementObligatoire td.Operation .Operateur,
+  & .SupplementObligatoire td.Operation .NbJours,
+  & .SupplementObligatoire td.Operation .NbPers {
+    display: none !important;
+  }
+
+  /* "En option" section break before the FIRST optional row. Each row is its
+     own <table>, so :first-of-type would match the obligatory table — only the
+     adjacent sibling finds the boundary. (.TableSupplement is display:block,
+     so the ::before renders as a normal block label.) */
+  & .SupplementObligatoire + .SupplementOptionnel {
+    margin-top: 22px !important;
+  }
+  & .SupplementObligatoire + .SupplementOptionnel::before {
+    content: "En option" !important;
+    display: block !important;
+    padding: 0 0 8px !important;
+    font-family: var(--font-sans) !important;
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.14em !important;
+    color: rgba(23, 15, 11, 0.5) !important;
   }
 
   /* Money amounts → Instrument Serif (keep the vendor float layout intact). */
@@ -886,8 +1048,11 @@
   & .Total .BlocMontant {
     font-size: 17px !important;
   }
+  /* De-emphasise the per-unit price — unsized it inherits ~16px UA serif and
+     fights the line total for attention. */
   & .Prix .BlocMontant {
-    color: rgba(23, 15, 11, 0.65) !important;
+    font-size: 11px !important;
+    color: rgba(23, 15, 11, 0.42) !important;
   }
   & .Decimale00 {
     display: none !important;
@@ -953,8 +1118,10 @@
     border-color: var(--color-ink, #170f0b) !important;
   }
 
-  /* "?" info badge → a thin outlined circle that fills with ink on hover. */
+  /* "?" info badge → a sharp outlined square that fills with ink on hover
+     (squared like the close: the site is 0-radius everywhere). */
   & .Info {
+    position: relative !important; /* anchors the ::after tap target */
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -962,11 +1129,11 @@
     width: 18px !important;
     height: 18px !important;
     margin-left: 8px !important;
-    vertical-align: middle !important;
+    vertical-align: -0.18em !important; /* seat the square on the text baseline */
     background: transparent !important;
     border: 1px solid rgba(23, 15, 11, 0.3) !important;
     color: rgba(23, 15, 11, 0.62) !important;
-    border-radius: 50% !important;
+    border-radius: 0 !important;
     font-family: var(--font-sans) !important;
     font-size: 10px !important;
     font-weight: 500 !important;
@@ -974,52 +1141,86 @@
     line-height: 1 !important;
     text-decoration: none !important;
     cursor: pointer !important;
-    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
-      transform 0.2s ease !important;
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease !important;
   }
   & .Info:hover {
     background: var(--color-ink, #170f0b) !important;
     border-color: var(--color-ink, #170f0b) !important;
     color: var(--color-cream, #ede9e4) !important;
-    transform: scale(1.12) !important;
+  }
+  /* Invisible 40px touch target (WCAG 2.5.8) around the 18px chip. */
+  & .Info::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: -11px !important;
   }
 
-  /* Totals block. */
+  /* Totals block — pinned above the CTA, never scrolls away. */
+  /* float:none/width:100% neutralises the vendor's inline <style>
+     `.BlocPrix{float:right;width:110px}` — left in place it crams the totals
+     into a 110px stub: amounts stranded mid-row, a stunted border hairline. */
   & .BlocPrix {
+    flex: 0 0 auto !important;
+    float: none !important;
+    width: 100% !important;
+    clear: both !important;
     padding-top: 14px !important;
   }
   & .BlocPrixOption,
   & .BlocPrixTotal {
     display: flex !important;
-    justify-content: flex-end !important;
+    justify-content: space-between !important; /* label left, serif amount flush right */
     align-items: baseline !important;
     gap: 16px !important;
     padding: 4px 0 !important;
   }
+  /* The vendor's .Clear clearfix is a THIRD flex item here — under
+     space-between it strands the amount in the middle of the row. Hide it
+     SCOPED to these two rows only (blanket-hiding .Clear collapses
+     .BlocBoutons up over the totals). */
+  & .BlocPrixOption > .Clear,
+  & .BlocPrixTotal > .Clear {
+    display: none !important;
+  }
+  /* Both rows ship as a bare "Total :" — genuinely confusing twice in a row.
+     Relabel via ::before; the amounts live in the SIBLING .PrixOption/.PrixTotal
+     so they stay visible. FR-only is correct: the widget always runs langue=fr. */
   & .LibellePrixOption,
   & .LibellePrixTotal {
-    font-family: var(--font-sans) !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.14em !important;
-    font-size: 11px !important;
-    color: rgba(23, 15, 11, 0.5) !important;
+    font-size: 0 !important; /* mute the vendor text; the ::before label shows */
     white-space: nowrap !important;
   }
+  & .LibellePrixOption::before,
+  & .LibellePrixTotal::before {
+    font-family: var(--font-sans) !important;
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.14em !important;
+    white-space: nowrap !important;
+  }
+  & .LibellePrixOption::before {
+    content: "Sous-total suppléments" !important;
+    color: rgba(23, 15, 11, 0.5) !important;
+  }
+  & .LibellePrixTotal::before {
+    content: "Total du séjour" !important;
+    color: var(--color-ink, #170f0b) !important;
+  }
   & .BlocPrixTotal {
-    border-top: 1px solid rgba(23, 15, 11, 0.12) !important;
+    border-top: 1px solid rgba(23, 15, 11, 0.15) !important;
     margin-top: 8px !important;
     padding-top: 14px !important;
-  }
-  & .BlocPrixTotal .LibellePrixTotal {
-    color: var(--color-ink, #170f0b) !important;
   }
   & .PrixTotal .BlocMontant {
     font-size: 24px !important;
   }
 
-  /* "Continuer" → full-width ink CTA (the <a> itself carries no class). */
+  /* "Continuer" → full-width ink CTA, pinned at the bottom (the <a> itself
+     carries no class). Desktop bottom padding balances the column's 40px top
+     so the CTA doesn't kiss the screen edge; mobile swaps in safe-area. */
   & .BlocBoutons {
-    padding: 22px 0 2px !important;
+    flex: 0 0 auto !important;
+    padding: 18px 0 40px !important;
   }
   & .BlocBoutons .BoutonAjouter a {
     display: block !important;
@@ -1066,26 +1267,41 @@
    names/descriptions (the panel also clips h-overflow via overflow-x:hidden).
    ====================================================================== */
 @media (max-width: 767px) {
-  .OsPanierPopIn .BlocPage {
-    padding: 24px 20px 22px !important;
-  }
-  .OsPanierPopIn.OverlayPlusInfo {
-    padding: 22px 20px !important;
+  /* Edge-to-edge sheet: the centred column becomes the whole screen, top-aligned.
+     Safe-area padding with HARD FLOORS — env() reads 0 on the iOS Simulator AND
+     in real-device minimal-UI (the state the modal usually opens in, post-scroll),
+     which is exactly when the 100dvh sheet slides under the Dynamic Island.
+     62px = the close's 54px floor + 8px, so the title clears the chip; an honest
+     env() (~73px on device) still wins through max(). */
+  .OsPanierPopIn.os-overlay:not(.OverlayPlusInfo) .BlocPage {
+    max-width: none !important;
+    margin: 0 !important;
+    flex: 1 1 auto !important;
+    padding: max(calc(env(safe-area-inset-top, 0px) + 22px), 62px)
+      calc(env(safe-area-inset-right, 0px) + 20px) 0
+      calc(env(safe-area-inset-left, 0px) + 20px) !important;
   }
 
-  /* Long supplement names / descriptions / titles must wrap, never overflow. */
-  .OsPanierPopIn td.Libelle,
-  .OsPanierPopIn .BlocTitre,
-  .OsPanierPopIn.OverlayPlusInfo .OverlayLibelle,
-  .OsPanierPopIn.OverlayPlusInfo .OverlayDescription {
-    overflow-wrap: anywhere !important;
+  /* The sheet's close ×: bigger touch chip, floored clear of the Dynamic Island.
+     (The "?" popover's own (0,3,0) close rule beats this — it stays a 32px chip
+     pinned at its card corner.) */
+  .OsPanierPopIn .close {
+    top: max(calc(env(safe-area-inset-top, 0px) + 14px), 54px) !important;
+    right: max(calc(env(safe-area-inset-right, 0px) + 14px), 14px) !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  /* Pinned CTA: clear the home indicator. */
+  .OsPanierPopIn .BlocBoutons {
+    padding: 16px 0 calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
   }
 
   /* Deterministic supplement-row stack: label on its own line (left), price
      breakdown on the line below. WebKit's vendor theme already stacks these, but
      only via the race-prone async CDN sheet — declare it ourselves so it's never
      the side-by-side overflow variant. Keep the breakdown on ONE line (nowrap):
-     wrapping a row-reverse flexbox scrambles the unit×jours×qty=total order. */
+     wrapping a row-reverse flexbox scrambles the unit × jours × qty = total order. */
   .OsPanierPopIn .TableSupplement tr {
     flex-direction: column !important;
     align-items: stretch !important;
@@ -1098,6 +1314,7 @@
   }
   .OsPanierPopIn td.Operation {
     width: 100% !important;
+    min-width: 0 !important; /* release the desktop fixed price column */
     padding: 0 0 12px !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important; /* row-reverse → packs the group at the right */
