@@ -37,19 +37,22 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
           tagline={t("tagline")}
           taglineWidthPhone={200}
           imageSrc="/photos/gallery/optimized/galerie.webp"
-          imageAlt={t("welcomeLine2")}
+          imageAlt={t("brand")}
         />
 
         <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[70px] pb-[74px] md:gap-[120px] md:pt-[120px] md:pb-[120px] lg:gap-[200px] lg:pt-[200px] lg:pb-[205px]">
           {/* Welcome to Bellevoire section */}
           <section className="relative z-[2] flex w-full flex-col gap-[40px] bg-cream md:gap-[60px] lg:gap-[100px]">
             <div className="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-0">
-              {/* Fixed-width block (200 phone / 300 tablet / 400 desktop): left-aligned
-                  line 1 + right-aligned italic line 2 → the bundle's staggered two-line
-                  header. Lines keep left/right at every breakpoint. */}
-              <div className="flex w-[200px] flex-col md:w-[300px] lg:w-[400px]">
-                <MotionH2 align="left">{t("welcomeLine1")}</MotionH2>
-                <MotionH2 align="right" italic delay={0.2}>{t("welcomeLine2")}</MotionH2>
+              {/* Same three-line lockup as the homepage AboutSection heading
+                  (left / center / right-italic, centered on phone). These lines are
+                  shorter than the homepage ones, so the block is wider (700/950 vs
+                  600/800) to keep the line starts stepping left → right; at 600/800
+                  the centered line 2 and right-aligned line 3 start at the same x. */}
+              <div className="flex w-full max-w-full flex-col md:w-[700px] lg:w-[950px]">
+                <MotionH2 align="left" phoneAlign="center">{t("welcomeLine1")}</MotionH2>
+                <MotionH2 align="center" phoneAlign="center" delay={0.2}>{t("welcomeLine2")}</MotionH2>
+                <MotionH2 align="right" phoneAlign="center" italic delay={0.4}>{t("welcomeLine3")}</MotionH2>
               </div>
             </div>
 
@@ -64,7 +67,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
                     measured clip + viewport so it tracks every breakpoint. */}
                 <ParallaxImage
                   src="/photos/home/owners.jpg"
-                  alt={t("welcomeLine2")}
+                  alt={t("ownersHeading")}
                   fill
                   sizes="(min-width: 1200px) 731px, (min-width: 810px) 398px, 100vw"
                   className="object-cover"
@@ -72,7 +75,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
               </AnimatedImageReveal>
               <AnimatedFadeUp className="flex flex-col gap-[14px] px-[14px] md:flex-[1_0_0%] md:gap-[30px] md:px-0 md:pl-[30px] md:pr-[50px] lg:pl-[50px] lg:pr-[50px]" delay={0.1} xFrom={-20}>
                 <h3 className="font-serif text-[24px] font-normal leading-[24px] text-ink md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
-                  {t("welcomeLine2")}
+                  {t("ownersHeading")}
                 </h3>
                 <p className="font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]">
                   {t("bodyP1")}
@@ -92,6 +95,14 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
             <p className="text-center font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]">{t("spotlight")}</p>
             <div className="flex w-full max-w-[1340px] flex-wrap items-center justify-center gap-x-[50px] gap-y-[24px]">
               {[
+                {
+                  // Links to the ELLE print feature (PDF) rather than an external listing.
+                  src: "/images/about/spotlight/elle.svg",
+                  width: 3000,
+                  height: 1228,
+                  label: "ELLE",
+                  href: "/docs/parution-elle.pdf",
+                },
                 {
                   src: "/images/about/spotlight/madame-figaro.svg",
                   width: 200,
@@ -154,7 +165,20 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
                 {t("historyHeading")}
               </h2>
               <div className="flex flex-col gap-[10px] font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:flex-row md:gap-[50px] lg:text-[16px] lg:leading-[22.4px]">
-                <p className="flex-1">{t("historyP1")}</p>
+                <p className="flex-1">
+                  {t.rich("historyP1", {
+                    a: (chunks) => (
+                      <a
+                        href="https://lepetitsaintthomas.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                      >
+                        {chunks}
+                      </a>
+                    ),
+                  })}
+                </p>
                 <p className="flex-1">{t("historyP2")}</p>
               </div>
               <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink md:w-[400px] lg:text-[16px] lg:leading-[22.4px]">
@@ -184,7 +208,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
                 { src: "/photos/housing/artiste-gallery1.jpg", alt: t("brand") },
                 { src: "/photos/housing/patio.jpg", alt: t("brand") },
                 { src: "/photos/home/banner.jpg", alt: t("brand") },
-                { src: "/photos/home/owners.jpg", alt: t("welcomeLine2") },
+                { src: "/photos/home/owners.jpg", alt: t("ownersHeading") },
               ]}
             />
           </section>
