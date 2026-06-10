@@ -326,7 +326,7 @@ export const extraServices: Service[] = [
     title: "Cours de sport",
     description:
       "Renforcement musculaire, cross training ou pilates, en solo ou en groupe, animés à domicile par Layla.",
-    image: "/photos/service/cours-de-sport-layla.webp",
+    image: "/photos/service/cours-de-sport-layla-v4.webp",
     detailImages: ["/photos/services/menus/sport-fr.webp"],
   },
   {

@@ -326,7 +326,7 @@ export const extraServices: Service[] = [
     title: "Sports session",
     description:
       "Strength training, cross training or pilates, solo or in a group, hosted at home by Layla.",
-    image: "/photos/service/cours-de-sport-layla.webp",
+    image: "/photos/service/cours-de-sport-layla-v4.webp",
     detailImages: ["/photos/services/menus/sport-en.webp"],
   },
   {

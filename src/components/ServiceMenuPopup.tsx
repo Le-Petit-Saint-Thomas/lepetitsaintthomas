@@ -130,30 +130,17 @@ function ServiceMenuPopup({
         type="button"
         aria-label={closeLabel}
         onClick={beginClose}
-        className="absolute inset-0 cursor-default bg-ink/80 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-ink/75"
         style={{ touchAction: "none" }}
       />
 
-      {/* Close — thin 1px line "×" in a cream disc, matching the site's hairline
-          icon language (Nav burger / FAQ +/− are all 1px strokes). Pinned to the
-          viewport corner so it never scrolls with the menu. */}
-      <button
-        type="button"
-        onClick={beginClose}
-        aria-label={closeLabel}
-        className="absolute right-[16px] top-[16px] z-[3] flex h-[40px] w-[40px] items-center justify-center rounded-full bg-cream text-ink shadow-md transition-colors duration-300 hover:bg-cream-2"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="square" aria-hidden className="h-[18px] w-[18px]">
-          <line x1="5" y1="5" x2="19" y2="19" />
-          <line x1="19" y1="5" x2="5" y2="19" />
-        </svg>
-      </button>
-
-      {/* Scroll panel — `.service-menu-scroll` is what the Lenis prevent
-          predicate looks for to route the gesture to native scroll while the
-          page is locked; overscroll-contain holds the edges. */}
+      {/* Scroll panel — square cream sheet on a dimmed backdrop (matches the
+          Nav slide-out menu: bg-cream, sharp corners, hairline rules — no disc,
+          no generic drop-shadow). `.service-menu-scroll` is what the Lenis
+          prevent predicate looks for to route the gesture to native scroll while
+          the page is locked; overscroll-contain holds the edges. */}
       <motion.div
-        className="service-menu-scroll relative z-[1] my-[3vh] flex max-h-[94vh] w-[calc(100%-28px)] max-w-[560px] flex-col overflow-y-auto overscroll-contain rounded-[2px] bg-cream shadow-2xl"
+        className="service-menu-scroll relative z-[1] my-[3vh] flex max-h-[94vh] w-[calc(100%-28px)] max-w-[560px] flex-col overflow-y-auto overscroll-contain bg-cream"
         initial={{ y: reduce ? 0 : 28, scale: reduce ? 1 : 0.985 }}
         animate={{
           y: closing && !reduce ? 28 : 0,
@@ -161,6 +148,45 @@ function ServiceMenuPopup({
         }}
         transition={{ duration: 0.42, ease: EASE }}
       >
+        {/* Header — serif title + hairline "×", on a pinned cream bar with a
+            bottom rule (the site's editorial divider, border-ink/15). */}
+        <div className="sticky top-0 z-[2] flex items-center justify-between gap-[20px] border-b border-ink/15 bg-cream px-[20px] py-[16px] md:px-[28px] md:py-[18px]">
+          <h3 className="font-serif text-[22px] font-normal leading-[24px] tracking-[-0.02em] text-ink md:text-[28px] md:leading-[30px]">
+            {title}
+          </h3>
+          <motion.button
+            type="button"
+            onClick={beginClose}
+            aria-label={closeLabel}
+            initial="rest"
+            animate="rest"
+            whileHover="hover"
+            whileTap={{ scale: 0.9 }}
+            className="flex h-[28px] w-[28px] shrink-0 items-center justify-center text-ink"
+          >
+            {/* Hairline "×" that spins a quarter-turn and brightens on hover,
+                on the site's signature easing (same curve as the Nav burger).
+                Variant propagates from the parent button's whileHover. */}
+            <motion.svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1}
+              strokeLinecap="square"
+              aria-hidden
+              className="h-[22px] w-[22px] origin-center"
+              variants={{
+                rest: { rotate: 0, opacity: 0.8 },
+                hover: { rotate: 90, opacity: 1 },
+              }}
+              transition={{ duration: 0.45, ease: EASE }}
+            >
+              <line x1="5" y1="5" x2="19" y2="19" />
+              <line x1="19" y1="5" x2="5" y2="19" />
+            </motion.svg>
+          </motion.button>
+        </div>
+
         {images.map((src) => (
           <Image
             key={src}
