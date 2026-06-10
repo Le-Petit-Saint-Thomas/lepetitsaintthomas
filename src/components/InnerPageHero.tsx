@@ -74,7 +74,7 @@ export function InnerPageHero({
   // the 900px hero range), so the hero looks near-locked while the cream content (z-[2])
   // scrolls up over it. (The old -90 was the wrong sign+size → a -1.1× run-away of 275px.)
   // Kept on a RELATIVE header (not sticky) so useScroll still drives the image opacity fade.
-  // "90%" = 90% of the hero's OWN 100vh height = +0.9·vpH = exactly +0.9× the per-hero
+  // "90%" = 90% of the hero's OWN height = +0.9·vpH = exactly +0.9× the per-hero
   // scroll at EVERY breakpoint (desktop 810 / tablet 738 / mobile per-vh) without measuring.
   const headerY = useTransform(scrollYProgress, [0, 1], ["0%", "90%"]);
   const imgOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0]);
@@ -87,10 +87,13 @@ export function InnerPageHero({
       // tracks the scaled size (= old 57.6/64). md:/lg: keep the fixed bundle sizes.
       "font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
 
+  // h-[100svh] (small viewport height), NOT 100vh: iOS/Android browser toolbars overlay a
+  // 100vh box, hiding the bottom-[70px] tagline behind the toolbar. svh = the toolbar-VISIBLE
+  // height, so the whole hero (incl. the bottom tagline) always fits within the viewport.
   return (
     <motion.header
       ref={headerRef}
-      className="relative z-[1] flex h-[100vh] w-full flex-col items-center overflow-hidden bg-ink"
+      className="relative z-[1] flex h-[100svh] w-full flex-col items-center overflow-hidden bg-ink"
       style={reduce ? undefined : { y: headerY, willChange: "transform" }}
     >
       <motion.div

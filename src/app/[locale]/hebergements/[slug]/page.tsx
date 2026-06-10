@@ -95,7 +95,9 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
       <Nav />
       <main className="relative w-full">
         {/* HERO — full-viewport, dark photo, text BOTTOM-LEFT, BOOK NOW bottom-left below title */}
-        <header className="relative z-[1] flex h-[100vh] w-full flex-col items-start overflow-hidden bg-ink">
+        {/* h-[100svh] not 100vh: a 100vh box sits behind the mobile browser toolbar, hiding
+            the bottom-anchored name/CTA. svh = toolbar-visible height, so it always fits. */}
+        <header className="relative z-[1] flex h-[100svh] w-full flex-col items-start overflow-hidden bg-ink">
           {/* Bundle hero: scale(1.2)->1 Ken-Burns + bottom-fade mask vignette. */}
           <KenBurnsImage
             src={heroImage}

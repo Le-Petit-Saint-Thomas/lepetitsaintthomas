@@ -8,9 +8,12 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function HeroSection() {
   const t = useTranslations("heroSection");
+  // h-[100svh] not h-screen(100vh): a full-vh box sits behind the mobile browser toolbar,
+  // hiding the bottom-anchored (items-end pb-[70px]) wordmark + tagline. svh = the
+  // toolbar-visible height, so the bottom content always clears the toolbar.
   return (
     <header
-      className="sticky top-0 z-[1] flex h-screen min-h-[640px] w-full items-end justify-center bg-ink"
+      className="sticky top-0 z-[1] flex h-[100svh] min-h-[640px] w-full items-end justify-center bg-ink"
     >
       {/* Bundle hero bg: scale(1.2) -> 1, 2s, 200ms delay, ease-out (Ken-Burns). */}
       <motion.div
