@@ -4,6 +4,7 @@ import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { ReserveCTA } from "@/components/ReserveCTA";
 import { GalleryGrid } from "@/components/GalleryGrid";
+import { GalleryNav } from "@/components/GalleryNav";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { BlurWords } from "@/components/motion/BlurWords";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
@@ -83,17 +84,19 @@ export default async function GalleryPage({
           </AnimatedFadeUp>
         </section>
 
-        {/* Rooms grouped by housing — reveal on scroll */}
-        <div className="relative z-[2] flex w-full flex-col gap-[14px] bg-cream pb-[60px] md:mt-[120px] md:gap-[20px] md:pb-[120px] lg:mt-[200px] lg:gap-[50px] lg:pb-[206px]">
-          {content.galleryByHousing.map((room, ri) => (
-            <GalleryGrid
-              key={room.slug}
-              anchor={room.anchor}
-              label={room.label}
-              images={room.images}
-              navGroups={ri === 0 ? navGroups : undefined}
-            />
-          ))}
+        {/* Rooms grouped by housing — persistent sticky menu + reveal on scroll */}
+        <div className="relative z-[2] bg-cream pb-[60px] md:mt-[120px] md:flex md:gap-x-[50px] md:px-[50px] md:pb-[120px] lg:mt-[200px] lg:gap-x-[100px] lg:pb-[206px]">
+          <GalleryNav groups={navGroups} />
+          <div className="flex min-w-0 flex-1 flex-col gap-[14px] px-[14px] md:gap-[20px] md:px-0 lg:gap-[50px]">
+            {content.galleryByHousing.map((room) => (
+              <GalleryGrid
+                key={room.slug}
+                anchor={room.anchor}
+                label={room.label}
+                images={room.images}
+              />
+            ))}
+          </div>
         </div>
 
         <ReserveCTA />

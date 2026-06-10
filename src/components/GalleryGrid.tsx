@@ -2,15 +2,12 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
-import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import type { GalleryImage } from "@/types/content";
 
 type GalleryGridProps = {
   anchor: string;
   label: string;
   images: GalleryImage[];
-  /** When set, render the housing-grouped anchors INSIDE the left column at md+ (usually only on the FIRST section). */
-  navGroups?: { axis: string; rooms: { label: string; anchor: string }[] }[];
 };
 
 type GCell = { aspect: number; flex?: number };
@@ -74,44 +71,19 @@ function buildRows(count: number): GRow[] {
   return rows;
 }
 
-export function GalleryGrid({ anchor, label, images, navGroups }: GalleryGridProps) {
+export function GalleryGrid({ anchor, label, images }: GalleryGridProps) {
   const reduce = useReducedMotion();
   const rows = buildRows(images.length);
   let idx = 0;
   return (
     <section
       id={anchor}
-      className="flex w-full flex-col gap-[60px] scroll-mt-[120px] md:flex-row md:gap-x-[50px] md:gap-y-0 md:px-[50px] lg:gap-x-[100px]"
+      className="flex w-full min-w-0 flex-col gap-[14px] scroll-mt-[120px] md:gap-[20px] lg:gap-[50px]"
     >
-      {/* Left column — sticky housing-grouped anchors, only on the first section, only at md+ */}
-      {navGroups ? (
-        <aside className="hidden md:block md:w-[183px] md:shrink-0 lg:w-[243px]">
-          <div className="sticky top-[120px] flex flex-col gap-[24px]">
-            {navGroups.map((group) => (
-              <div key={group.axis} className="flex flex-col gap-[12px]">
-                <span className="font-serif text-[18px] font-normal leading-[1] text-ink lg:text-[22px]">{group.axis}</span>
-                {group.rooms.map((room) => (
-                  <a
-                    key={room.anchor}
-                    href={`#${room.anchor}`}
-                    className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-                  >
-                    <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
-                  </a>
-                ))}
-              </div>
-            ))}
-          </div>
-        </aside>
-      ) : (
-        <div className="hidden md:block md:w-[183px] md:shrink-0 lg:w-[243px]" />
-      )}
+      {/* Section heading retained for accessibility but visually hidden — the left anchors label the sections */}
+      <h2 className="sr-only">{label}</h2>
 
-      <div className="flex w-full flex-col gap-[14px] px-[14px] md:gap-[20px] md:px-0 lg:gap-[50px]">
-        {/* Section heading retained for accessibility but visually hidden — the left anchors label the sections */}
-        <h2 className="sr-only">{label}</h2>
-
-        {rows.map((row, ri) => {
+      {rows.map((row, ri) => {
           const solo = row.cells.length === 1;
           return (
             <div
@@ -156,7 +128,6 @@ export function GalleryGrid({ anchor, label, images, navGroups }: GalleryGridPro
             </div>
           );
         })}
-      </div>
     </section>
   );
 }
