@@ -7,7 +7,6 @@ import { GalleryGrid } from "@/components/GalleryGrid";
 import { GalleryNav } from "@/components/GalleryNav";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { BlurWords } from "@/components/motion/BlurWords";
-import { MxpSlideUnderline } from "@/components/SlideUnderline";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 
@@ -60,28 +59,6 @@ export default async function GalleryPage({
               {t("tagline")}
             </AnimatedFadeUp>
           </header>
-
-          {/* Anchors grouped by housing — vertical stack, visible on mobile only. At md+ they render INSIDE GalleryGrid as a sticky left column. */}
-          <AnimatedFadeUp
-            as="nav"
-            aria-label={t("filterAria")}
-            className="relative z-[1] flex w-full flex-col gap-[20px] md:hidden"
-          >
-            {navGroups.map((group) => (
-              <div key={group.axis} className="flex flex-col gap-[10px]">
-                <span className="font-serif text-[18px] font-normal leading-[1] text-ink">{group.axis}</span>
-                {group.rooms.map((room) => (
-                  <a
-                    key={room.anchor}
-                    href={`#${room.anchor}`}
-                    className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-                  >
-                    <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
-                  </a>
-                ))}
-              </div>
-            ))}
-          </AnimatedFadeUp>
         </section>
 
         {/* Rooms grouped by housing — persistent sticky menu + reveal on scroll */}
