@@ -50,8 +50,12 @@ export function BannerSection({
   const subMd = subtitleWidth >= 600 ? 500 : subtitleWidth;
   const subPhone = subtitleWidth >= 600 ? 390 : subtitleWidth;
 
+  // Mobile size is a clamp (not a fixed 64px) so long French words never clip on
+  // narrow/zoomed phones (≤375px / iOS Display Zoom). Caps at 64px so normal phones
+  // are unchanged; only shrinks below ~376px. leading-[0.9] tracks the scaled size
+  // (= the old 57.6/64). md:/lg: keep the fixed bundle sizes (ample width there).
   const wordClass =
-    "inline-block font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
+    "inline-block font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
 
   const word = (text: string, delay: number, italic = false, extra = "", keyId?: string | number) => (
     <motion.span

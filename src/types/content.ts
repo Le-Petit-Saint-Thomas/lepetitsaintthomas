@@ -14,12 +14,21 @@ export type Service = {
   title: string;
   description: string;
   image: string;
+  /**
+   * Optional full-detail menu pages (the printed "carte des services" flyer),
+   * one or more localized images shown in a "Voir plus" popup. Locale is baked
+   * in via the per-locale content file, so fr.ts points to the FR pages and
+   * en.ts to the EN pages. Cards without this render no popup trigger.
+   */
+  detailImages?: string[];
 };
 
 export type Activity = {
   slug: string;
   title: string;
   image: string;
+  /** CSS object-position for the cover crop; defaults to centered. */
+  imagePosition?: string;
 };
 
 export type GalleryImage = {

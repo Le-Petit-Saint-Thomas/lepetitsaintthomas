@@ -82,7 +82,10 @@ export function InnerPageHero({
   const isLarge = size === "large";
   const titleClass = isLarge
     ? "font-serif text-[clamp(56px,12vw,200px)] font-normal leading-[0.92] text-cream"
-    : "font-serif text-[64px] font-normal leading-[57.6px] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
+    : // Mobile size clamps (not a fixed 64px) so long French titles never clip on
+      // narrow/zoomed phones; caps at 64px so normal phones are unchanged. leading-[0.9]
+      // tracks the scaled size (= old 57.6/64). md:/lg: keep the fixed bundle sizes.
+      "font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]";
 
   return (
     <motion.header

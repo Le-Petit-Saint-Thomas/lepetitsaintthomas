@@ -275,52 +275,67 @@ export const services: Service[] = [
     title: "La privatisation",
     description:
       "Réunions de famille, mariages en petit comité, séminaires, shootings photo… privatisez le Clos pour vos événements, avec ou sans couchage.",
-    image: "/photos/privatisation/meeting.jpg",
+    image: "/photos/privatisation/shooting-photo.webp",
   },
 ];
 
-// Paid add-ons shown on the dedicated /services page (with real prices).
+// Carte des services « à la carte » présentée sur la page /services.
+// Chaque entrée renvoie, via detailImages, vers la page correspondante de la
+// carte imprimée (versions FR ici, EN dans en.ts), affichée dans un popup.
 export const extraServices: Service[] = [
   {
     number: "05",
-    title: "Panier petit-déjeuner 100 % maison",
-    description:
-      "Préparé par Le Petit Saint Thomas. 12 €/pers en version sucrée, 19 €/pers en version sucrée + salée. Commande avant 10h la veille.",
-    image: "/photos/service/breakfast.jpg",
+    title: "Panier petit déjeuner",
+    description: "Préparé maison par Le Petit Saint Thomas.",
+    image: "/photos/service/petit-dejeuner.webp",
+    detailImages: ["/photos/services/menus/petit-dejeuner-fr.webp"],
   },
   {
     number: "06",
-    title: "Apéritifs, repas à emporter & grillades",
+    title: "Apéritifs & repas",
     description:
-      "Faits maison par le restaurant Le Petit Saint Thomas. Commande avant 12h la veille, livrés sur place.",
-    image: "/photos/service/table.jpg",
+      "Apéritifs, plats en cocotte, plancha & barbecue bio… faits maison par Le Petit Saint Thomas.",
+    image: "/photos/service/aperitifs-brunch.webp",
+    detailImages: [
+      "/photos/services/menus/aperitif-fr.webp",
+      "/photos/services/menus/cocotte-fr.webp",
+      "/photos/services/menus/plancha-fr.webp",
+      "/photos/services/menus/sucre-fr.webp",
+    ],
   },
   {
     number: "07",
-    title: "Livraison d'un panier de courses",
-    description: "Avant votre arrivée, sur commande préalable.",
-    image: "/photos/service/grocery.jpg",
+    title: "Les boissons",
+    description: "Avec ou sans alcool.",
+    image: "/photos/service/boissons-jars.webp",
+    detailImages: [
+      "/photos/services/menus/vins-fr.webp",
+      "/photos/services/menus/cocktails-fr.webp",
+    ],
   },
   {
     number: "08",
     title: "Dégustation de vins",
     description:
-      "Créée sur mesure et animée par une professionnelle. De 2 à 19 personnes, à partir de 30 €/pers.",
-    image: "/photos/service/wine.jpg",
+      "Créée sur mesure et animée par une professionnelle. À partir de 4 personnes.",
+    image: "/photos/service/degustation-sarah.webp",
+    detailImages: ["/photos/services/menus/degustation-fr.webp"],
   },
   {
     number: "09",
-    title: "Massage à domicile",
+    title: "Cours de sport",
     description:
-      "Soin d'une heure, corps entier, à l'huile bio, réalisé par une professionnelle. 65 €/h.",
-    image: "/photos/service/massage.jpg",
+      "Renforcement musculaire, cross training ou pilates, en solo ou en groupe, animés à domicile par Layla.",
+    image: "/photos/service/cours-de-sport-layla.webp",
+    detailImages: ["/photos/services/menus/sport-fr.webp"],
   },
   {
     number: "10",
-    title: "Coaching sportif",
+    title: "Massage à domicile",
     description:
-      "Renforcement musculaire, cross training ou pilates, en solo ou en groupe. 55 €/h pour un groupe d'au moins 2 personnes.",
-    image: "/photos/service/sea.jpg", // TODO(content): no dedicated sport photo — placeholder
+      "Soin énergétique d'une heure, corps entier, à l'huile bio, réalisé par Laurence.",
+    image: "/photos/service/massage.jpg",
+    detailImages: ["/photos/services/menus/massage-fr.webp"],
   },
 ];
 
@@ -334,7 +349,7 @@ export const activities: Activity[] = [
   { slug: "noirmoutier", title: "Les îles : Yeu et Noirmoutier", image: "/photos/activities/noirmoutier.jpg" },
   { slug: "marais-breton", title: "Le Marais Breton Vendéen", image: "/photos/activities/marais-breton-bourrine.jpg" },
   { slug: "nantes", title: "La Ville de Nantes", image: "/photos/activities/nantes.jpg" },
-  { slug: "grand-air", title: "Le grand air", image: "/photos/activities/grand-air.jpg", imagePosition: "right center" },
+  { slug: "grand-air", title: "Le grand air", image: "/photos/activities/grand-air-plage-la-terriere.webp", imagePosition: "right center" },
 ];
 
 export const activityDetails: ActivityDetail[] = [
@@ -655,15 +670,11 @@ export const faqs = [
   },
   {
     q: "À quelle heure se font l'arrivée et le départ ?",
-    a: "L'arrivée se fait à partir de 15h et le départ avant 10h. Pensez à nous prévenir en cas d'arrivée tardive.",
+    a: "L'arrivée se fait à partir de 15h et le départ avant 10h. S'il n'y a pas de réservation juste avant ou après votre séjour, on s'arrange volontiers sur ces horaires : n'hésitez pas à nous le demander.",
   },
   {
     q: "Le linge et les produits de bain sont-ils fournis ?",
     a: "Les produits de bain éco-responsables (gel douche, savon, shampooing) sont inclus. Le linge en coton (draps, serviettes, torchons) et les lits faits à l'arrivée sont proposés en supplément.",
-  },
-  {
-    q: "Y a-t-il un sauna ?",
-    a: "Oui, un sauna quatre places se trouve dans la Villa Arty, installé dans l'ancienne pièce du four à bois.",
   },
   {
     q: "Le ménage est-il compris ?",
@@ -683,11 +694,7 @@ export const faqs = [
   },
   {
     q: "Y a-t-il un parking ?",
-    a: "Un parking gratuit et une terrasse sont à votre disposition.",
-  },
-  {
-    q: "Proposez-vous des services sur mesure ?",
-    a: "Oui : paniers petit-déjeuner maison, repas à emporter, dégustation de vins, coaching sportif, massage à domicile, chauffeur VTC… à réserver avant ou pendant votre séjour.",
+    a: "Deux parkings publics gratuits se situent à proximité du lieu.",
   },
 ];
 

@@ -22,8 +22,8 @@ import { localeAlternates } from "@/lib/seo";
 type Params = { locale: string; slug: string };
 
 const heroImageOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/gallery/optimized/galerie2.webp",
-  "l-atelier-d-artistes": "/photos/housing/artiste-gallery4.jpg",
+  "la-villa-arty": "/photos/gallery/optimized/galerie9.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie2.webp",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
 };
 
@@ -118,7 +118,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                 >
                   {t("welcomeTo")}
                 </AnimatedFadeUp>
-                <h1 className="mt-[14px] font-serif text-[64px] font-normal leading-[57.6px] text-cream md:mt-[20px] md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">
+                <h1 className="mt-[14px] font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:mt-[20px] md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">
                   <BlurWordReveal text={hotel.name} delay={0.1} />
                 </h1>
               </div>

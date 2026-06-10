@@ -37,7 +37,7 @@ export default async function ActivitiesPage({
           taglineWidthPhone={250}
           taglineWidthTablet={350}
           tagline={t("tagline")}
-          imageSrc="/photos/service/sea.jpg"
+          imageSrc="/photos/service/saint-gilles-croix-de-vie.webp"
           imageAlt={t("line1") + " " + t("line2")}
         />
 
@@ -61,7 +61,7 @@ export default async function ActivitiesPage({
               {/* Bundle parallax: 680px image in the 648 clip (32px overflow, top-aligned),
                   translateY -100 -> +72 across the traversal (slope ~0.111). */}
               <ParallaxImage
-                src="/photos/service/puy-fou.png"
+                src="/photos/service/place-napoleon.webp"
                 alt={t("heroLine1") + " " + t("heroLine2")}
                 fill
                 sizes="(min-width: 1152px) 1152px, (min-width: 810px) 80vw, 351px"

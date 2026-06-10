@@ -66,7 +66,7 @@ export function ActivitiesSection() {
                   fill
                   sizes="(min-width: 1200px) 516px, (min-width: 810px) 348px, 100vw"
                   className="object-cover transition-opacity duration-500 ease-out"
-                  style={{ opacity: i <= shown ? 1 : 0 }}
+                  style={{ opacity: i <= shown ? 1 : 0, objectPosition: a.imagePosition }}
                   priority={i === 0}
                 />
               ))}

@@ -275,52 +275,67 @@ export const services: Service[] = [
     title: "Private hire",
     description:
       "Family gatherings, intimate weddings, seminars, photo shoots… book the whole of Le Clos for your events, with or without overnight stays.",
-    image: "/photos/privatisation/meeting.jpg",
+    image: "/photos/privatisation/shooting-photo.webp",
   },
 ];
 
-// Paid add-ons shown on the dedicated /services page (with real prices).
+// "À la carte" services shown on the dedicated /services page. Each entry's
+// detailImages point to the matching page of the printed services menu (EN
+// versions here, FR ones in fr.ts), shown in a "See more" popup.
 export const extraServices: Service[] = [
   {
     number: "05",
-    title: "100% homemade breakfast basket",
-    description:
-      "Prepared by Le Petit Saint Thomas. €12/person for the sweet version, €19/person for the sweet + savoury version. Order before 10am the day before.",
-    image: "/photos/service/breakfast.jpg",
+    title: "Breakfast basket",
+    description: "Homemade by Le Petit Saint Thomas.",
+    image: "/photos/service/petit-dejeuner.webp",
+    detailImages: ["/photos/services/menus/petit-dejeuner-en.webp"],
   },
   {
     number: "06",
-    title: "Aperitifs, takeaway meals & grills",
+    title: "Aperitifs & meals",
     description:
-      "Homemade by the Le Petit Saint Thomas restaurant. Order before 12pm the day before, delivered on site.",
-    image: "/photos/service/table.jpg",
+      "Aperitifs, casseroles to share, organic plancha & BBQ… homemade by Le Petit Saint Thomas.",
+    image: "/photos/service/aperitifs-brunch.webp",
+    detailImages: [
+      "/photos/services/menus/aperitif-en.webp",
+      "/photos/services/menus/cocotte-en.webp",
+      "/photos/services/menus/plancha-en.webp",
+      "/photos/services/menus/sucre-en.webp",
+    ],
   },
   {
     number: "07",
-    title: "Grocery basket delivery",
-    description: "Before you arrive, ordered in advance.",
-    image: "/photos/service/grocery.jpg",
+    title: "Beverages",
+    description: "With or without alcohol.",
+    image: "/photos/service/boissons-jars.webp",
+    detailImages: [
+      "/photos/services/menus/vins-en.webp",
+      "/photos/services/menus/cocktails-en.webp",
+    ],
   },
   {
     number: "08",
     title: "Wine tasting",
     description:
-      "Tailor-made and hosted by a professional. From 2 to 19 guests, from €30/person.",
-    image: "/photos/service/wine.jpg",
+      "Tailor-made and hosted by a professional. From 4 guests.",
+    image: "/photos/service/degustation-sarah.webp",
+    detailImages: ["/photos/services/menus/degustation-en.webp"],
   },
   {
     number: "09",
-    title: "In-home massage",
+    title: "Sports session",
     description:
-      "A one-hour full-body treatment with organic oil, by a professional. €65/hour.",
-    image: "/photos/service/massage.jpg",
+      "Strength training, cross training or pilates, solo or in a group, hosted at home by Layla.",
+    image: "/photos/service/cours-de-sport-layla.webp",
+    detailImages: ["/photos/services/menus/sport-en.webp"],
   },
   {
     number: "10",
-    title: "Sports coaching",
+    title: "At-home massage",
     description:
-      "Strength training, cross training or pilates, solo or in a group. €55/hour for a group of at least 2 people.",
-    image: "/photos/service/sea.jpg", // TODO(content): no dedicated sport photo — placeholder
+      "A one-hour full-body energetic treatment with organic oil, by Laurence.",
+    image: "/photos/service/massage.jpg",
+    detailImages: ["/photos/services/menus/massage-en.webp"],
   },
 ];
 
@@ -334,7 +349,7 @@ export const activities: Activity[] = [
   { slug: "noirmoutier", title: "The islands: Yeu and Noirmoutier", image: "/photos/activities/noirmoutier.jpg" },
   { slug: "marais-breton", title: "The Marais Breton Vendéen", image: "/photos/activities/marais-breton-bourrine.jpg" },
   { slug: "nantes", title: "The city of Nantes", image: "/photos/activities/nantes.jpg" },
-  { slug: "grand-air", title: "The great outdoors", image: "/photos/activities/grand-air.jpg", imagePosition: "right center" },
+  { slug: "grand-air", title: "The great outdoors", image: "/photos/activities/grand-air-plage-la-terriere.webp", imagePosition: "right center" },
 ];
 
 export const activityDetails: ActivityDetail[] = [
@@ -655,15 +670,11 @@ export const faqs = [
   },
   {
     q: "What are the check-in and check-out times?",
-    a: "Check-in is from 3pm and check-out is before 10am. Please let us know if you expect to arrive late.",
+    a: "Check-in is from 3pm and check-out is before 10am. If no one is booked just before or after your stay, we're happy to be flexible on these times — just ask.",
   },
   {
     q: "Are linen and bath products provided?",
     a: "Eco-friendly bath products (shower gel, soap, shampoo) are included. Cotton bedding, towels and tea towels — and having the beds made up — are available at an extra charge.",
-  },
-  {
-    q: "Is there a sauna?",
-    a: "Yes, a four-person sauna is located in La Villa Arty, set in the old wood-fired oven room.",
   },
   {
     q: "Is housekeeping included?",
@@ -683,11 +694,7 @@ export const faqs = [
   },
   {
     q: "Is there parking?",
-    a: "Free parking and a terrace are at your disposal.",
-  },
-  {
-    q: "Do you offer bespoke services?",
-    a: "Yes: homemade breakfast baskets, takeaway meals, wine tasting, sports coaching, in-home massage, private driver… to book before or during your stay.",
+    a: "Two free public car parks are located nearby.",
   },
 ];
 

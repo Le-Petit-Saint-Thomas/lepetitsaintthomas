@@ -58,7 +58,7 @@ export function useScrollLock(): ScrollLockApi {
  */
 function preventLenis(node: HTMLElement): boolean {
   const scroller = node.closest?.(
-    ".BlocSupplement, .OverlayDescription"
+    ".BlocSupplement, .OverlayDescription, .service-menu-scroll"
   ) as HTMLElement | null;
   return !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
 }
