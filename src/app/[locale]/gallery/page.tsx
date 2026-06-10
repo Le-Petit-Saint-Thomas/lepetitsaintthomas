@@ -1,5 +1,4 @@
 import { localeAlternates } from "@/lib/seo";
-import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -29,25 +28,8 @@ export default async function GalleryPage({
     <>
       <Nav />
       <main className="relative w-full bg-cream pt-[120px] md:pt-[200px]">
-        {/* Hero strip — cream, no photo. Decorative leaf-branch parallax on the right. */}
+        {/* Hero strip — cream, no photo. */}
         <section className="relative z-[2] flex w-full flex-col gap-[36px] overflow-hidden bg-cream px-[14px] pb-[70px] md:gap-[48px] md:px-[50px] md:pb-0">
-          {/* Decorative leaf-branch — low-opacity, anchored top-right. The bundle keeps it
-              visible at every breakpoint, only repositioned: phone right:-150/top:0,
-              tablet left:96%/top:25%, desktop right:-120/top:-40. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute right-[-150px] top-0 h-[640px] w-[640px] opacity-[0.4] [mask-image:linear-gradient(270deg,rgba(0,0,0,0)_0%,#000_100%)] [-webkit-mask-image:linear-gradient(270deg,rgba(0,0,0,0)_0%,#000_100%)] md:left-[96%] md:right-auto md:top-[25%] lg:left-auto lg:right-[-120px] lg:top-[-40px]"
-          >
-            <Image
-              src="/images/decor/leaf-branch.png"
-              alt=""
-              fill
-              priority={false}
-              sizes="640px"
-              className="object-contain object-right-top"
-            />
-          </div>
-
           <header className="relative z-[1] flex w-full max-w-[1340px] flex-col gap-[14px] md:gap-[30px]">
             <BlurWords
               as="h1"
@@ -65,33 +47,33 @@ export default async function GalleryPage({
             </AnimatedFadeUp>
           </header>
 
-          {/* Filter tabs — vertical stack, visible on mobile only. At md+ the filters render INSIDE GalleryGrid as a sticky left column. */}
+          {/* Section anchors — vertical stack, visible on mobile only. At md+ they render INSIDE GalleryGrid as a sticky left column. */}
           <AnimatedFadeUp
             as="nav"
             aria-label={t("filterAria")}
             className="relative z-[1] flex w-full flex-col gap-[14px] md:hidden"
           >
-            {content.galleryByHousing.map((hotel) => (
+            {content.galleryByHousing.map((room) => (
               <a
-                key={hotel.slug}
-                href={`#${hotel.anchor}`}
+                key={room.slug}
+                href={`#${room.anchor}`}
                 className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
               >
-                <MxpSlideUnderline>{hotel.label}</MxpSlideUnderline>
+                <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
               </a>
             ))}
           </AnimatedFadeUp>
         </section>
 
-        {/* Three hotel-grouped grids */}
+        {/* Room-grouped grids — reveal on scroll */}
         <div className="relative z-[2] flex w-full flex-col gap-[14px] bg-cream pb-[60px] md:mt-[120px] md:gap-[20px] md:pb-[120px] lg:mt-[200px] lg:gap-[50px] lg:pb-[206px]">
-          {content.galleryByHousing.map((hotel, hi) => (
+          {content.galleryByHousing.map((room, ri) => (
             <GalleryGrid
-              key={hotel.slug}
-              anchor={hotel.anchor}
-              label={hotel.label}
-              images={hotel.images}
-              filterLabels={hi === 0 ? content.galleryByHousing.map(h => ({ label: h.label, anchor: h.anchor })) : undefined}
+              key={room.slug}
+              anchor={room.anchor}
+              label={room.label}
+              images={room.images}
+              filterLabels={ri === 0 ? content.galleryByHousing.map((r) => ({ label: r.label, anchor: r.anchor })) : undefined}
             />
           ))}
         </div>

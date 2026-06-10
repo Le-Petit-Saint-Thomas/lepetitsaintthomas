@@ -25,6 +25,10 @@ export type Activity = {
 export type GalleryImage = {
   src: string;
   alt: string;
+  /** Natural width/height of the photo. When set, the gallery renders the cell at the
+   *  photo's real aspect ratio so nothing is cropped (object-cover with a matching
+   *  ratio = no zoom). Omit to fall back to the layout's designed aspect. */
+  aspect?: number;
 };
 
 export type FooterLink = {
