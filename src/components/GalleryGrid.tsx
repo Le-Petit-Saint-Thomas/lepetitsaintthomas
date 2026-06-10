@@ -9,8 +9,8 @@ type GalleryGridProps = {
   anchor: string;
   label: string;
   images: GalleryImage[];
-  /** When set, render the section anchors INSIDE the left column at md+ (usually only on the FIRST section). */
-  filterLabels?: { label: string; anchor: string }[];
+  /** When set, render the housing-grouped anchors INSIDE the left column at md+ (usually only on the FIRST section). */
+  navGroups?: { axis: string; rooms: { label: string; anchor: string }[] }[];
 };
 
 type GCell = { aspect: number; flex?: number };
@@ -74,7 +74,7 @@ function buildRows(count: number): GRow[] {
   return rows;
 }
 
-export function GalleryGrid({ anchor, label, images, filterLabels }: GalleryGridProps) {
+export function GalleryGrid({ anchor, label, images, navGroups }: GalleryGridProps) {
   const reduce = useReducedMotion();
   const rows = buildRows(images.length);
   let idx = 0;
@@ -83,18 +83,23 @@ export function GalleryGrid({ anchor, label, images, filterLabels }: GalleryGrid
       id={anchor}
       className="flex w-full flex-col gap-[60px] scroll-mt-[120px] md:flex-row md:gap-x-[50px] md:gap-y-0 md:px-[50px] lg:gap-x-[100px]"
     >
-      {/* Left column — sticky section anchors, only on the first section, only at md+ */}
-      {filterLabels ? (
+      {/* Left column — sticky housing-grouped anchors, only on the first section, only at md+ */}
+      {navGroups ? (
         <aside className="hidden md:block md:w-[183px] md:shrink-0 lg:w-[243px]">
-          <div className="sticky top-[120px] flex flex-col gap-[20px]">
-            {filterLabels.map((f) => (
-              <a
-                key={f.anchor}
-                href={`#${f.anchor}`}
-                className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-              >
-                <MxpSlideUnderline>{f.label}</MxpSlideUnderline>
-              </a>
+          <div className="sticky top-[120px] flex flex-col gap-[24px]">
+            {navGroups.map((group) => (
+              <div key={group.axis} className="flex flex-col gap-[12px]">
+                <span className="font-serif text-[18px] font-normal leading-[1] text-ink lg:text-[22px]">{group.axis}</span>
+                {group.rooms.map((room) => (
+                  <a
+                    key={room.anchor}
+                    href={`#${room.anchor}`}
+                    className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+                  >
+                    <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
+                  </a>
+                ))}
+              </div>
             ))}
           </div>
         </aside>

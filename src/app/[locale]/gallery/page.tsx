@@ -24,6 +24,19 @@ export default async function GalleryPage({
   const { locale } = await params;
   const content = getContent(locale as Locale);
   const t = await getTranslations("galleryPage");
+
+  // Group rooms by their main axis (Villa Arty / Atelier d'Artistes / Le Clos),
+  // preserving the content order — drives both the desktop and mobile anchor nav.
+  const navGroups: { axis: string; rooms: { label: string; anchor: string }[] }[] = [];
+  for (const room of content.galleryByHousing) {
+    let group = navGroups.find((g) => g.axis === room.axis);
+    if (!group) {
+      group = { axis: room.axis, rooms: [] };
+      navGroups.push(group);
+    }
+    group.rooms.push({ label: room.label, anchor: room.anchor });
+  }
+
   return (
     <>
       <Nav />
@@ -47,25 +60,30 @@ export default async function GalleryPage({
             </AnimatedFadeUp>
           </header>
 
-          {/* Section anchors — vertical stack, visible on mobile only. At md+ they render INSIDE GalleryGrid as a sticky left column. */}
+          {/* Anchors grouped by housing — vertical stack, visible on mobile only. At md+ they render INSIDE GalleryGrid as a sticky left column. */}
           <AnimatedFadeUp
             as="nav"
             aria-label={t("filterAria")}
-            className="relative z-[1] flex w-full flex-col gap-[14px] md:hidden"
+            className="relative z-[1] flex w-full flex-col gap-[20px] md:hidden"
           >
-            {content.galleryByHousing.map((room) => (
-              <a
-                key={room.slug}
-                href={`#${room.anchor}`}
-                className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
-              >
-                <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
-              </a>
+            {navGroups.map((group) => (
+              <div key={group.axis} className="flex flex-col gap-[10px]">
+                <span className="font-serif text-[18px] font-normal leading-[1] text-ink">{group.axis}</span>
+                {group.rooms.map((room) => (
+                  <a
+                    key={room.anchor}
+                    href={`#${room.anchor}`}
+                    className="inline-block w-fit font-sans text-[12px] font-semibold leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+                  >
+                    <MxpSlideUnderline>{room.label}</MxpSlideUnderline>
+                  </a>
+                ))}
+              </div>
             ))}
           </AnimatedFadeUp>
         </section>
 
-        {/* Room-grouped grids — reveal on scroll */}
+        {/* Rooms grouped by housing — reveal on scroll */}
         <div className="relative z-[2] flex w-full flex-col gap-[14px] bg-cream pb-[60px] md:mt-[120px] md:gap-[20px] md:pb-[120px] lg:mt-[200px] lg:gap-[50px] lg:pb-[206px]">
           {content.galleryByHousing.map((room, ri) => (
             <GalleryGrid
@@ -73,7 +91,7 @@ export default async function GalleryPage({
               anchor={room.anchor}
               label={room.label}
               images={room.images}
-              filterLabels={ri === 0 ? content.galleryByHousing.map((r) => ({ label: r.label, anchor: r.anchor })) : undefined}
+              navGroups={ri === 0 ? navGroups : undefined}
             />
           ))}
         </div>

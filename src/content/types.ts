@@ -33,6 +33,8 @@ export type GalleryGroup = {
   slug: string;
   anchor: string;
   label: string;
+  /** Main axis the room belongs to (groups the gallery + nav into the 3 housings). */
+  axis: string;
   images: GalleryImage[];
 };
 
