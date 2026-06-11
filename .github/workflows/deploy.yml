@@ -5,6 +5,13 @@ on:
     branches:
       - main
 
+# Serialize deploys so two pushes never run `docker compose down/up` on the
+# EC2 box at the same time. Never cancel an in-flight deploy mid-rollout —
+# queue the new one behind it.
+concurrency:
+  group: deploy-ec2-main
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Deploying to AWS EC2
