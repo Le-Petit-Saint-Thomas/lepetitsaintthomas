@@ -1,4 +1,4 @@
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
@@ -14,7 +14,7 @@ import { getTranslations } from "next-intl/server";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "activitiesPage" });
-  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/activities") };
+  return pageMetadata({ locale, path: "/activities", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 export default async function ActivitiesPage({

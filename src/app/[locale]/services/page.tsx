@@ -1,4 +1,4 @@
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -21,7 +21,7 @@ export async function generateMetadata({
 }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "servicesPage" });
-  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/services") };
+  return pageMetadata({ locale, path: "/services", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 // Override images for the services that don't yet have proper bundle assets

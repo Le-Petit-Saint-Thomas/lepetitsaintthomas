@@ -1,4 +1,4 @@
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -13,7 +13,7 @@ import type { Locale } from "@/i18n/routing";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "galleryPage" });
-  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/gallery") };
+  return pageMetadata({ locale, path: "/gallery", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 export default async function GalleryPage({

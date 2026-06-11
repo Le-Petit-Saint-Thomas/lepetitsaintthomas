@@ -1,4 +1,4 @@
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -8,11 +8,7 @@ import type { LegalSection } from "@/components/LegalPage";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "legalPagePrivacy" });
-  return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-    alternates: localeAlternates(locale, "/privacy-policy"),
-  };
+  return pageMetadata({ locale, path: "/privacy-policy", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 export default async function MentionsLegalesPage({ params }: { params: Promise<{ locale: string }> }) {
