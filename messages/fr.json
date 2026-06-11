@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "title": "Le Clos du Petit Saint Thomas",
+    "description": "Deux gîtes de charme classés meublé de tourisme 4★, dans deux bâtisses du XVIIᵉ siècle à La Garnache, en Vendée."
+  },
+  "nav": {
+    "primaryAria": "Navigation principale",
+    "siteNavAria": "Navigation du site",
+    "homeAria": "Accueil — Le Clos du Petit Saint Thomas",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "housings": "Hébergements",
+    "menu": "Menu",
+    "stayConnected": "Restons en contact",
+    "bookNow": "Réserver"
+  },
+  "common": {
+    "book": "Réserver",
+    "bookNow": "Réserver",
+    "learnMore": "En savoir plus",
+    "viewGallery": "Voir la galerie",
+    "viewAllServices": "Tous nos services",
+    "viewAllActivities": "Découvrir les alentours",
+    "moreAboutUs": "À propos",
+    "send": "Envoyer",
+    "sendMessage": "Envoyer le message",
+    "viewMore": "Voir plus",
+    "close": "Fermer"
+  },
+  "footer": {
+    "contact": "CONTACT",
+    "housings": "HÉBERGEMENTS",
+    "sitemap": "PLAN DU SITE",
+    "socials": "RÉSEAUX",
+    "terms": "CGV",
+    "privacy": "Mentions légales",
+    "rights": "© 2026 Le Clos du Petit Saint Thomas. Tous droits réservés."
+  },
+  "housingDetail": {
+    "welcomeTo": "Bienvenue à",
+    "spaces": "Les espaces",
+    "amenities": "Équipements",
+    "design": "Style",
+    "and": "&",
+    "tone": "Atmosphère"
+  },
+  "faq": {
+    "heading": "Bon à savoir",
+    "subheading": "Tout ce qu'on se demande avant (et pendant) un séjour au Clos du Petit Saint Thomas."
+  },
+  "legal": {
+    "lastUpdate": "Dernière mise à jour :"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "La page que vous cherchez n'existe pas ou a été déplacée.",
+    "cta": "Retour à l'accueil"
+  },
+  "error": {
+    "title": "Une erreur est survenue",
+    "body": "Quelque chose s'est mal passé de notre côté. Vous pouvez réessayer.",
+    "retry": "Réessayer",
+    "home": "Retour à l'accueil"
+  },
+  "form": {
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "email": "Votre e-mail",
+    "phone": "Votre téléphone",
+    "selectHousing": "Choisir un hébergement",
+    "selectHousingPlaceholder": "Sélectionnez un hébergement…",
+    "dateOfStay": "Date d'arrivée",
+    "dateOfLeave": "Date de départ",
+    "addons": "Services & expériences en option",
+    "addonsPlaceholder": "Sauna, dégustation de vins, petit-déjeuner…",
+    "message": "Votre message",
+    "messagePlaceholder": "Écrivez votre message ici…",
+    "firstNamePlaceholder": "Jean",
+    "lastNamePlaceholder": "Dupont",
+    "emailPlaceholder": "exemple@email.com",
+    "phonePlaceholder": "+33 6 12 34 56 78",
+    "bookingFormAria": "Formulaire de réservation",
+    "contactFormAria": "Formulaire de contact",
+    "sending": "Envoi…",
+    "successTitle": "Message envoyé",
+    "successBody": "Merci pour votre message. Nous revenons vers vous au plus vite.",
+    "errorBody": "Une erreur est survenue. Réessayez ou écrivez-nous directement par e-mail.",
+    "requiredError": "Merci de remplir tous les champs requis."
+  }
+}

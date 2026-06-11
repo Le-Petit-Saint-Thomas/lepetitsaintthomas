@@ -1,1 +1,0 @@
-export { LCSTReview } from './review';

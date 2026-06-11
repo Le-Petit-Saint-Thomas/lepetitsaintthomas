@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "title": "Le Clos du Petit Saint Thomas",
+    "description": "Two character gîtes rated 4★ tourist accommodation, set in two 17th-century buildings in La Garnache, Vendée, France."
+  },
+  "nav": {
+    "primaryAria": "Primary navigation",
+    "siteNavAria": "Site navigation",
+    "homeAria": "Home — Le Clos du Petit Saint Thomas",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "housings": "Accommodations",
+    "menu": "Menu",
+    "stayConnected": "Stay connected",
+    "bookNow": "Book"
+  },
+  "common": {
+    "book": "Book",
+    "bookNow": "Book",
+    "learnMore": "Learn more",
+    "viewGallery": "View gallery",
+    "viewAllServices": "All our services",
+    "viewAllActivities": "Explore the area",
+    "moreAboutUs": "About us",
+    "send": "Send",
+    "sendMessage": "Send message",
+    "viewMore": "View more",
+    "close": "Close"
+  },
+  "footer": {
+    "contact": "CONTACT",
+    "housings": "ACCOMMODATIONS",
+    "sitemap": "SITEMAP",
+    "socials": "SOCIALS",
+    "terms": "Terms & conditions",
+    "privacy": "Legal notice",
+    "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved."
+  },
+  "housingDetail": {
+    "welcomeTo": "Welcome to",
+    "spaces": "The spaces",
+    "amenities": "Amenities",
+    "design": "Style",
+    "and": "&",
+    "tone": "Atmosphere"
+  },
+  "faq": {
+    "heading": "Good to know",
+    "subheading": "Everything you might wonder before (and during) your stay at Le Clos du Petit Saint Thomas."
+  },
+  "legal": {
+    "lastUpdate": "Last update:"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you're looking for doesn't exist or has moved.",
+    "cta": "Back to home"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "Something went wrong on our end. You can try again.",
+    "retry": "Try again",
+    "home": "Back to home"
+  },
+  "form": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Your email",
+    "phone": "Your phone",
+    "selectHousing": "Choose accommodation",
+    "selectHousingPlaceholder": "Select accommodation…",
+    "dateOfStay": "Arrival date",
+    "dateOfLeave": "Departure date",
+    "addons": "Optional services & experiences",
+    "addonsPlaceholder": "Sauna, wine tasting, breakfast…",
+    "message": "Your message",
+    "messagePlaceholder": "Write your message here…",
+    "firstNamePlaceholder": "John",
+    "lastNamePlaceholder": "Doe",
+    "emailPlaceholder": "example@email.com",
+    "phonePlaceholder": "+33 6 12 34 56 78",
+    "bookingFormAria": "Booking form",
+    "contactFormAria": "Contact form",
+    "sending": "Sending…",
+    "successTitle": "Message sent",
+    "successBody": "Thank you for your message. We'll get back to you shortly.",
+    "errorBody": "Something went wrong. Please try again or email us directly.",
+    "requiredError": "Please fill in all required fields."
+  }
+}

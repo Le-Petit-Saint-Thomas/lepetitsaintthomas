@@ -1,60 +1,59 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Le Petit Saint Thomas — Website
 
-## Getting Started
+Next.js 16 (App Router) hotel website for **Bellevoire**, a collection of three Parisian retreats.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-```
+- **Framework:** Next.js 16 (App Router, React 19, TypeScript strict)
+- **Styling:** Tailwind CSS v4 with custom Framer-style breakpoints (`md: 810px`, `lg: 1200px`)
+- **UI primitives:** shadcn/ui + Radix
+- **Animations:** framer-motion (entrance, scroll-driven, hover, accordion)
+- **Smooth scroll:** Lenis via `SmoothScrollProvider`
+- **Fonts:** Self-hosted Inter (10 woff2 subsets) + Instrument Serif via `next/font/google`
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Routes
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+- `/` — Home (hero, about, hotels, services, banners, activities, gallery marquee, reserve)
+- `/about` — Bellevoire Story (history, press, image-callouts)
+- `/services` — Personalized services (horizontal scroll-driven cards)
+- `/activities` — Curated activities (editorial grid)
+- `/gallery` — Masonry gallery per hotel with sticky filters
+- `/book` — Booking form
+- `/contact` — Contact form + FAQ
+- `/hotels/[slug]` — Three hotel detail pages (Montmartre, Champs-Élysées, Saint-Germain)
+- `/privacy-policy`, `/terms-conditions`
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
-
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Google Cloud
-
-Before running this command, you need to install [Google cloud SDK](https://cloud.google.com/sdk/docs/install-sdk).
-
-1. Install SDK
+## Development
 
 ```bash
-brew install --cask google-cloud-sdk
+npm install
+npm run dev      # http://localhost:3000
+npm run lint     # ESLint
+npm run typecheck
+npm run build    # Production build
 ```
 
-2. Run deployment
+## Deployment
+
+Dockerfiles + `docker-compose.yml` are included for containerized deploys.
 
 ```bash
-npm run deploy
+docker compose up --build
 ```
 
-3. You can stream logs from the command line by running (optional):
+## Project structure
 
-```bash
-gcloud app logs tail -s default
 ```
-
-4. To view your application in the web browser run:
-
-```bash
-gcloud app browse
+src/
+  app/              # App Router pages
+  components/       # React components (Nav, Footer, sections, motion helpers)
+    motion/         # framer-motion wrappers (AnimatedFadeUp, MotionH2, etc.)
+    ui/             # shadcn primitives
+  hooks/            # Custom React hooks
+  lib/              # Content data + utilities
+  types/            # TypeScript interfaces
+public/
+  fonts/inter/      # Self-hosted Inter woff2 subsets
+  images/           # Hotel + section imagery
+  seo/              # Favicons + OG metadata
 ```
-
-## TODO
-
-- Create Github CI / CD for automatic deployment

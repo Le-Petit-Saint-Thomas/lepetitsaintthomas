@@ -1,3 +1,0 @@
-leclosdupetitsaintthomas.com www.leclosdupetitsaintthomas.com {
-        reverse_proxy localhost:3000
-}
