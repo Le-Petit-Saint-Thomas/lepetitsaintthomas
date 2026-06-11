@@ -37,6 +37,8 @@ export function buildApp(dependencies: Dependencies) {
     'https://www.lepetitsaintthomas.com',
     'https://restaurant-petit-st-thomas.com',
     'https://www.restaurant-petit-st-thomas.com',
+    'https://leclosdupetitsaintthomas.com',
+    'https://www.leclosdupetitsaintthomas.com',
   ];
 
   app.use(
@@ -93,6 +95,7 @@ export function buildApp(dependencies: Dependencies) {
     '/newsletterSubscription',
     router.NewsletterSubscription({ dependencies, router: express.Router() }),
   );
+  app.use('/contact', router.Contact({ dependencies, router: express.Router() }));
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
   app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use('/menu', router.Menu({ dependencies, router: express.Router() }));

@@ -77,8 +77,8 @@ export const buildHandleException = ({ logger }: Pick<Dependencies, 'logger'>) =
           error,
         },
       });
-
-      return response.status(exception.status).json(exception);
     }
+
+    return response.status(exception.status).json(exception);
   };
 };

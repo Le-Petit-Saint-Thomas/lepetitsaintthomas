@@ -1,3 +1,8 @@
 export interface IMail {
-  send(parameters: { to: string; subject: string; html: string }): Promise<{ response: string }>;
+  send(parameters: {
+    to: string;
+    subject: string;
+    html: string;
+    replyTo?: string;
+  }): Promise<{ response: string }>;
 }
