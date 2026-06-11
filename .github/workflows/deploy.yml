@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    # Doc/CI-only changes don't affect the built image — skip the deploy.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/**'
 
 # Serialize deploys so two pushes never run `docker compose down/up` on the
 # EC2 box at the same time. Never cancel an in-flight deploy mid-rollout —

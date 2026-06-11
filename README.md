@@ -1,59 +1,99 @@
-# Le Petit Saint Thomas — Website
+# Le Clos du Petit Saint Thomas — Website
 
-Next.js 16 (App Router) hotel website for **Bellevoire**, a collection of three Parisian retreats.
+Bilingual (FR/EN) Next.js 16 site for **Le Clos du Petit Saint Thomas**, a 4★ *meublé de tourisme* (gîte) in La Garnache, Vendée. It comprises two adjoining houses — **La Villa Arty** and **L'Atelier d'Artistes** — rentable separately or together as the full *Clos*. Part of the [lepetitsaintthomas.com](https://lepetitsaintthomas.com) family.
 
 ## Stack
 
-- **Framework:** Next.js 16 (App Router, React 19, TypeScript strict)
-- **Styling:** Tailwind CSS v4 with custom Framer-style breakpoints (`md: 810px`, `lg: 1200px`)
-- **UI primitives:** shadcn/ui + Radix
+- **Framework:** Next.js 16.2 (App Router, React 19, TypeScript strict) — fully static (SSG)
+- **i18n:** next-intl 4 — French (default) at `/`, English at `/en` (`localePrefix: as-needed`)
+- **Styling:** Tailwind CSS v4 with custom breakpoints (`md: 810px`, `lg: 1200px`)
+- **UI primitives:** shadcn/ui + Base UI (`@base-ui/react`)
 - **Animations:** framer-motion (entrance, scroll-driven, hover, accordion)
 - **Smooth scroll:** Lenis via `SmoothScrollProvider`
-- **Fonts:** Self-hosted Inter (10 woff2 subsets) + Instrument Serif via `next/font/google`
+- **Fonts:** self-hosted Inter (10 woff2 subsets) + Instrument Serif via `next/font/google`
+- **Booking:** OpenPro / Alliance-Réseaux reservation widget embedded on `/book`
 
 ## Routes
 
-- `/` — Home (hero, about, hotels, services, banners, activities, gallery marquee, reserve)
-- `/about` — Bellevoire Story (history, press, image-callouts)
-- `/services` — Personalized services (horizontal scroll-driven cards)
-- `/activities` — Curated activities (editorial grid)
-- `/gallery` — Masonry gallery per hotel with sticky filters
-- `/book` — Booking form
+Localized — French at the root, English under `/en` (e.g. `/en/services`).
+
+- `/` — Home (hero, about, accommodations, services, activities, gallery, reserve)
+- `/about` — The story of Le Clos (history, press spotlight)
+- `/services` — Included & optional services (horizontal scroll-driven cards) + FAQ
+- `/activities` — Curated local activities (beaches, Puy du Fou, Marais Breton…)
+- `/gallery` — Photo gallery
+- `/book` — Booking (OpenPro widget)
 - `/contact` — Contact form + FAQ
-- `/hotels/[slug]` — Three hotel detail pages (Montmartre, Champs-Élysées, Saint-Germain)
-- `/privacy-policy`, `/terms-conditions`
+- `/hebergements/[slug]` — Accommodation detail pages: `la-villa-arty`, `l-atelier-d-artistes`, `le-clos-du-petit-saint-thomas` (both houses together)
+- `/contrat` — Rental contract
+- `/privacy-policy`, `/terms-conditions` — Legal pages
+- Unmatched locale paths funnel into a localized `not-found`.
+
+## Content & i18n
+
+- **UI strings:** `messages/{fr,en}/*.json`, split per namespace (one file per page/section).
+- **Page content data** (accommodations, services, copy): per-locale TypeScript modules in `src/content/{fr,en}.ts`, accessed via `getContent(locale)`.
+- `npm run test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity.
+
+## SEO
+
+JSON-LD structured data, per-page `hreflang`/canonical tags, `src/app/sitemap.ts`, `src/app/robots.ts`, and `public/llms.txt`. Canonical site domain: `https://leclosdupetitsaintthomas.com`.
 
 ## Development
 
+Requires **Node ≥ 24**.
+
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm run lint     # ESLint
-npm run typecheck
-npm run build    # Production build
+npm run dev        # http://localhost:3000
+npm run lint       # ESLint
+npm run typecheck  # tsc --noEmit
+npm run test:i18n  # FR/EN message-key parity
+npm run build      # Production build
+npm run check      # lint + typecheck + i18n + build
 ```
+
+The contact form posts to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000` in dev; see `.env.example`). This is a `NEXT_PUBLIC_*` value inlined at build time.
 
 ## Deployment
 
-Dockerfiles + `docker-compose.yml` are included for containerized deploys.
+CI/CD via GitHub Actions:
+
+- **`unit.yml`** — runs `npm ci && npm run build` + `npm run lint` on Node 24 (push / PR to `main`).
+- **`deploy.yml`** — on push to `main`: builds a multi-arch image from `Dockerfile`, pushes it to Docker Hub (`lepetitsaintthomas/web-housing`), copies `docker-compose.prod.yml` to the EC2 host, then pulls and restarts the container behind the Caddy reverse proxy already configured on the box. Deploys are serialized via a concurrency group.
+
+`NEXT_PUBLIC_API_URL` is baked into the production image at build time (default `https://api.lepetitsaintthomas.com`).
+
+Compose files:
+
+- **`docker-compose.yml`** — local dev/build (`app` builds the standalone image locally; `dev` runs hot-reload via `Dockerfile.dev`).
+- **`docker-compose.prod.yml`** — production: pulls the Docker Hub image and serves it on the host's port 3000.
 
 ```bash
-docker compose up --build
+docker compose up app --build   # local production-like container
+docker compose up dev           # hot-reload dev container
 ```
 
 ## Project structure
 
 ```
 src/
-  app/              # App Router pages
-  components/       # React components (Nav, Footer, sections, motion helpers)
-    motion/         # framer-motion wrappers (AnimatedFadeUp, MotionH2, etc.)
-    ui/             # shadcn primitives
-  hooks/            # Custom React hooks
-  lib/              # Content data + utilities
-  types/            # TypeScript interfaces
+  app/[locale]/      # localized App Router pages (FR at /, EN at /en)
+  components/        # Nav, Footer, page sections, motion helpers
+    booking/         # OpenPro / Alliance-Réseaux reservation widget
+    motion/          # framer-motion wrappers (AnimatedFadeUp, MotionH2, …)
+    ui/              # shadcn primitives
+  content/           # per-locale content data (fr.ts, en.ts) + getContent()
+  hooks/             # custom React hooks
+  i18n/              # next-intl routing + request config
+  lib/               # SEO, structured data, utilities
+  types/             # TypeScript interfaces
+messages/{fr,en}/    # per-namespace UI strings (JSON)
 public/
-  fonts/inter/      # Self-hosted Inter woff2 subsets
-  images/           # Hotel + section imagery
-  seo/              # Favicons + OG metadata
+  fonts/inter/       # self-hosted Inter woff2 subsets
+  photos/            # site photography (housing, gallery, services, activities)
+  images/            # press logos (about spotlight)
+  logos/ docs/ seo/  # wordmarks, press PDF, favicons/OG
+scripts/
+  i18n-parity.mjs    # FR/EN message-key parity check
 ```
