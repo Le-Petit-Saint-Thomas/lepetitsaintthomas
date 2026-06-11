@@ -7,7 +7,7 @@ services:
       args:
         # Baked into the client bundle at build time. Override via the
         # NEXT_PUBLIC_API_URL env var when building for another environment.
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.leclosdupetitsaintthomas.com}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.lepetitsaintthomas.com}
     image: website-housing:latest
     container_name: website-housing
     restart: unless-stopped

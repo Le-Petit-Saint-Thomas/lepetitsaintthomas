@@ -51,7 +51,7 @@ ENV NODE_ENV=production
 # Public base URL of the backend API. NEXT_PUBLIC_* vars are inlined into the
 # client bundle at build time, so this must be set during `next build`.
 # Defaults to production; override with --build-arg for other environments.
-ARG NEXT_PUBLIC_API_URL=https://api.leclosdupetitsaintthomas.com
+ARG NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 # Next.js collects completely anonymous telemetry data about general usage.
