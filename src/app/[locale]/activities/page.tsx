@@ -9,7 +9,7 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { getContent } from "@/content";
 import type { ActivityDetail } from "@/content";
 import type { Locale } from "@/i18n/routing";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,6 +23,7 @@ export default async function ActivitiesPage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const content = getContent(locale as Locale);
   const t = await getTranslations("activitiesPage");
   return (

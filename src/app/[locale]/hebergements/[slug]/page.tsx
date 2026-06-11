@@ -12,7 +12,7 @@ import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 import { ProgressiveBlur } from "@/components/ProgressiveBlur";
 import { BlurWordReveal } from "@/components/InnerPageHero";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 import { StructuredData } from "@/components/StructuredData";
@@ -87,6 +87,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
   const { locale, slug } = await params;
+  setRequestLocale(locale);
   const content = getContent(locale as Locale);
   const hotel = content.housingDetails[slug];
   if (!hotel) notFound();
