@@ -11,7 +11,7 @@ import { ReserveSection } from "@/components/ReserveSection";
 import { Footer } from "@/components/Footer";
 import { StructuredData } from "@/components/StructuredData";
 import { faqJsonLd } from "@/lib/structured-data";
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import type { Locale } from "@/i18n/routing";
 import type { Metadata } from "next";
 
@@ -22,11 +22,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "homePage" });
-  return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-    alternates: localeAlternates(locale, ""),
-  };
+  return pageMetadata({ locale, path: "", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 export default async function Home({
@@ -58,7 +54,7 @@ export default async function Home({
           />
           <ActivitiesSection />
           <BannerSection
-            imageSrc="/photos/gallery/optimized/galerie10.webp"
+            imageSrc="/photos/gallery/optimized/12-CHAMBRE 3-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-1.webp"
             imageAlt={t("banner2alt")}
             bigWords={[t("banner2w1"), t("banner2w2"), t("banner2w3")]}
             italicWord={1}

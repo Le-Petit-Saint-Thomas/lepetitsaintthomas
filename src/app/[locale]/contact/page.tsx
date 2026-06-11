@@ -1,4 +1,4 @@
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { InnerPageHero } from "@/components/InnerPageHero";
@@ -7,6 +7,7 @@ import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ReserveCTA } from "@/components/ReserveCTA";
 import { FAQSection } from "@/components/FAQSection";
 import { MxpSlideUnderline } from "@/components/SlideUnderline";
+import { ContactForm } from "@/components/ContactForm";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 import { getTranslations } from "next-intl/server";
@@ -14,28 +15,27 @@ import { getTranslations } from "next-intl/server";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "contactPage" });
-  return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/contact") };
+  return pageMetadata({ locale, path: "/contact", title: t("metaTitle"), description: t("metaDescription") });
 }
 
 export default async function ContactPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const content = getContent(locale as Locale);
   const t = await getTranslations("contactPage");
-  const tc = await getTranslations("common");
-  const tf = await getTranslations("form");
   return (
     <>
       <Nav />
       <main className="relative w-full">
         <InnerPageHero
-          titleLine1={"Le"}
+          titleLine1={t("line1")}
           titleLine2={t("line2")}
           italicLine={2}
           titleVariant="inline-center"
           taglineWidth={450}
           imageBrightness={0.8}
           tagline={t("tagline")}
-          imageSrc="/photos/contact/gallery-1.jpg"
+          imageSrc="/photos/gallery/optimized/contact-hero-2.webp"
+          imageObjectPosition="center 72%"
           imageAlt="Le Clos du Petit Saint Thomas"
         />
 
@@ -95,21 +95,7 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
               </AnimatedFadeUp>
 
               <AnimatedFadeUp delay={0.15} className="order-1 md:order-none">
-                <form className="flex w-full flex-col gap-[10px] md:gap-[30px]" aria-label={tf("contactFormAria")}>
-                  <div className="grid grid-cols-2 gap-[20px]">
-                    <FormField label={tf("firstName")} name="firstName" autoComplete="given-name" />
-                    <FormField label={tf("lastName")} name="lastName" autoComplete="family-name" />
-                  </div>
-                  <FormField label={tf("email")} name="email" type="email" autoComplete="email" />
-                  <FormField label={tf("phone")} name="phone" type="tel" autoComplete="tel" />
-                  <FormField label={tf("message")} name="message" textarea />
-                  <button
-                    type="submit"
-                    className="mt-[20px] self-start font-serif text-[18px] font-normal leading-[19.8px] tracking-[-0.01em] text-ink md:mt-[20px] md:text-[22px] md:leading-[24.2px] lg:mt-[30px] lg:text-[28px] lg:leading-[30.8px]"
-                  >
-                    <MxpSlideUnderline>{tc("sendMessage")}</MxpSlideUnderline>
-                  </button>
-                </form>
+                <ContactForm />
               </AnimatedFadeUp>
             </div>
           </section>
@@ -138,18 +124,5 @@ function ContactItem({ label, children, stack = false }: { label: string; childr
       <p className="font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-cream-4 lg:text-[16px] lg:leading-[22.4px]">{label}:</p>
       <div>{children}</div>
     </div>
-  );
-}
-
-function FormField({ label, name, type = "text", textarea = false, autoComplete }: { label: string; name: string; type?: string; textarea?: boolean; autoComplete?: string }) {
-  return (
-    <label className="flex flex-col gap-2">
-      <span className="sr-only">{label}</span>
-      {textarea ? (
-        <textarea name={name} placeholder={label} rows={5} className="h-[150px] resize-none border-b border-ink/30 bg-transparent py-4 font-sans text-[16px] leading-[19.2px] text-ink outline-none transition-colors focus:border-ink" />
-      ) : (
-        <input name={name} type={type} placeholder={label} autoComplete={autoComplete} className="border-b border-ink/30 bg-transparent py-4 font-sans text-[16px] leading-[19.2px] text-ink outline-none transition-colors focus:border-ink" />
-      )}
-    </label>
   );
 }

@@ -17,7 +17,7 @@ import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
 import { StructuredData } from "@/components/StructuredData";
 import { housingJsonLd } from "@/lib/structured-data";
-import { localeAlternates } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 
 type Params = { locale: string; slug: string };
 
@@ -25,6 +25,12 @@ const heroImageOverrides: Record<string, string> = {
   "la-villa-arty": "/photos/gallery/optimized/galerie9.webp",
   "l-atelier-d-artistes": "/photos/gallery/optimized/galerie2.webp",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio.jpg",
+};
+
+// Per-slug Ken-Burns entrance zoom. Le Clos uses a portrait photo in the wide
+// hero, so a gentler initial scale keeps the load less zoomed-in (default 1.2).
+const heroZoomOverrides: Record<string, number> = {
+  "le-clos-du-petit-saint-thomas": 1.08,
 };
 
 const staggeredGalleryOverrides: Record<string, { src: string; alt: string }[]> = {
@@ -39,21 +45,21 @@ const staggeredGalleryOverrides: Record<string, { src: string; alt: string }[]> 
     { src: "/photos/housing/artiste-gallery3.jpg", alt: "L'Atelier d'Artistes" },
   ],
   "le-clos-du-petit-saint-thomas": [
-    { src: "/photos/housing/patio-gallery1.jpg", alt: "Le patio" },
-    { src: "/photos/housing/patio-gallery2.jpg", alt: "Le patio" },
-    { src: "/photos/housing/patio-gallery3.jpg", alt: "Le patio" },
+    { src: "/photos/gallery/optimized/clos-about-1.webp", alt: "Le salon" },
+    { src: "/photos/gallery/optimized/clos-about-3.webp", alt: "Le salon" },
+    { src: "/photos/gallery/optimized/clos-about-2.webp", alt: "L'entrée" },
   ],
 };
 
 const roomsImageOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/gallery/optimized/galerie3.webp",
-  "l-atelier-d-artistes": "/photos/gallery/optimized/galerie6.webp",
+  "la-villa-arty": "/photos/gallery/optimized/arty-spaces.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/atelier-spaces.webp",
   "le-clos-du-petit-saint-thomas": "/photos/gallery/optimized/galerie9.webp",
 };
 
 const designToneOverrides: Record<string, string> = {
-  "la-villa-arty": "/photos/gallery/optimized/galerie4.webp",
-  "l-atelier-d-artistes": "/photos/housing/artiste-gallery6.jpg",
+  "la-villa-arty": "/photos/gallery/optimized/arty-design-tone.webp",
+  "l-atelier-d-artistes": "/photos/gallery/optimized/atelier-design-tone.webp",
   "le-clos-du-petit-saint-thomas": "/photos/housing/patio-gallery6.jpg",
 };
 
@@ -65,12 +71,18 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { locale, slug } = await params;
   const content = getContent(locale as Locale);
   const hotel = content.housingDetails[slug];
-  if (!hotel) return { title: "Hotel not found — Le Clos du Petit Saint Thomas" };
-  return {
-    title: `${hotel.name} — Le Clos du Petit Saint Thomas`,
+  if (!hotel) return { title: "Hébergement introuvable — Le Clos du Petit Saint Thomas" };
+  // The whole-property housing shares the site name — don't double the brand.
+  const title = hotel.name.includes("Le Clos du Petit Saint Thomas")
+    ? hotel.name
+    : `${hotel.name} — Le Clos du Petit Saint Thomas`;
+  return pageMetadata({
+    locale,
+    path: `/hebergements/${slug}`,
+    title,
     description: hotel.description,
-    alternates: localeAlternates(locale, `/hebergements/${slug}`),
-  };
+    image: heroImageOverrides[slug] ?? hotel.mainImage,
+  });
 }
 
 export default async function HotelDetailPage({ params }: { params: Promise<Params> }) {
@@ -88,6 +100,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
   const roomsImage =
     roomsImageOverrides[slug] ?? hotel.galleryImages[0]?.src ?? hotel.mainImage;
   const designToneImage = designToneOverrides[slug];
+  const heroInitialScale = heroZoomOverrides[slug] ?? 1.2;
 
   return (
     <>
@@ -102,6 +115,7 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
           <KenBurnsImage
             src={heroImage}
             alt={hotel.name}
+            initialScale={heroInitialScale}
             fill
             priority
             sizes="100vw"
@@ -118,10 +132,10 @@ export default async function HotelDetailPage({ params }: { params: Promise<Para
                   delay={0.4}
                   className="block font-sans text-[16px] font-normal leading-[19.2px] tracking-[-0.48px] text-cream md:text-[18px] md:leading-[21.6px] md:tracking-[-0.54px] lg:text-[22px] lg:leading-[26.4px] lg:tracking-[-0.66px]"
                 >
-                  {t("welcomeTo")}
+                  {hotel.heroWelcome ?? t("welcomeTo")}
                 </AnimatedFadeUp>
                 <h1 className="mt-[14px] font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:mt-[20px] md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]">
-                  <BlurWordReveal text={hotel.name} delay={0.1} />
+                  <BlurWordReveal text={hotel.heroName ?? hotel.name} delay={0.1} />
                 </h1>
               </div>
               <Link

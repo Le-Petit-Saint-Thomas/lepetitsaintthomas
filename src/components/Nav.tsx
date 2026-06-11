@@ -6,7 +6,6 @@ import { Link } from "@/i18n/navigation";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { SlideUnderline } from "@/components/SlideUnderline";
-import { ArrowRightIcon } from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
@@ -16,7 +15,6 @@ const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const 
 export function Nav() {
   const content = getContent(useLocale() as Locale);
   const tn = useTranslations("nav");
-  const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -223,7 +221,7 @@ export function Nav() {
                         onClick={() => setOpen(false)}
                         className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
                       >
-                        <SlideUnderline>{h.name}</SlideUnderline>
+                        <SlideUnderline>{h.footerName ?? h.name}</SlideUnderline>
                       </Link>
                     </li>
                   ))}
@@ -251,18 +249,7 @@ export function Nav() {
             </div>
           </div>
 
-          {/*
-            Bottom block — promoted to a clear primary/secondary hierarchy:
-              [Stay Connected label]
-              [email — quiet secondary text link]
-              [BOOK — the ONLY filled CTA in the panel, full width]
-            Previously book was a text link sharing a 50/50 row with the email, so
-            it read as just another menu link (and collided with the email column
-            on desktop). Giving it the sole solid ink-on-cream treatment makes it
-            the obvious primary action on both mobile and desktop. Sharp corners +
-            an arrow nudge keep it consistent with the editorial slide-underline
-            vocabulary used everywhere else.
-          */}
+          {/* Bottom block — Stay Connected label + email as a quiet text link. */}
           <div className="flex w-full flex-col items-stretch gap-[16px] md:gap-[20px]">
             <div className="flex w-full flex-col items-start gap-[10px]">
               <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px]">
@@ -276,16 +263,6 @@ export function Nav() {
                 <SlideUnderline>{content.contact.email}</SlideUnderline>
               </a>
             </div>
-            <Link
-              href="/book"
-              onClick={() => setOpen(false)}
-              className="group flex w-full items-center justify-between gap-[16px] bg-ink px-[24px] py-[18px] text-cream transition-colors duration-300 hover:bg-cream-4"
-            >
-              <span className="font-sans text-[14px] font-semibold uppercase leading-none tracking-[0.04em] lg:text-[16px]">
-                {tc("bookNow")}
-              </span>
-              <ArrowRightIcon className="h-[16px] w-[16px] shrink-0 transition-transform duration-300 group-hover:translate-x-[4px]" />
-            </Link>
           </div>
         </div>
       </aside>

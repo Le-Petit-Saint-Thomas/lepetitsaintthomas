@@ -13,13 +13,14 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 export function KenBurnsImage({
   maskImage,
   alt,
+  initialScale = 1.2,
   ...imgProps
-}: Omit<ImageProps, "ref"> & { maskImage?: string }) {
+}: Omit<ImageProps, "ref"> & { maskImage?: string; initialScale?: number }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
       className="absolute inset-0"
-      initial={reduce ? false : { scale: 1.2 }}
+      initial={reduce ? false : { scale: initialScale }}
       animate={reduce ? undefined : { scale: 1 }}
       transition={{ duration: 2, ease: EASE }}
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}

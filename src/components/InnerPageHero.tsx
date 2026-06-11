@@ -28,6 +28,9 @@ type InnerPageHeroProps = {
   /** Brightness filter on the hero image (some bundle heroes darken a bright photo
    *  for text legibility, e.g. Contact = 0.8; default 1 = none). */
   imageBrightness?: number;
+  /** object-position for the hero image (e.g. "center 70%" to reveal more of the lower
+   *  frame). Defaults to centered. */
+  imageObjectPosition?: string;
 };
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -59,6 +62,7 @@ export function InnerPageHero({
   taglineWidthPhone = 300,
   taglineWidthTablet,
   imageBrightness = 1,
+  imageObjectPosition,
 }: InnerPageHeroProps) {
   const tagTablet = taglineWidthTablet ?? taglineWidth;
   const stacked = titleVariant === "stacked-center";
@@ -108,7 +112,7 @@ export function InnerPageHero({
           ...(reduce ? {} : { opacity: imgOpacity }),
         }}
       >
-        <Image src={imageSrc} alt={imageAlt} fill priority sizes="100vw" className="object-cover" />
+        <Image src={imageSrc} alt={imageAlt} fill priority sizes="100vw" className="object-cover" style={imageObjectPosition ? { objectPosition: imageObjectPosition } : undefined} />
       </motion.div>
 
       <div className="absolute left-0 right-0 top-1/2 z-[1] flex w-full -translate-y-1/2 justify-center px-[14px] md:px-[50px]">
@@ -125,9 +129,11 @@ export function InnerPageHero({
             <span className={`block text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 1 ? " italic" : ""}`}>
               <BlurWordReveal text={titleLine1} delay={0.2} />
             </span>
-            <span className={`block text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
-              <BlurWordReveal text={titleLine2} delay={0.3} />
-            </span>
+            {titleLine2 ? (
+              <span className={`block text-center ${stacked ? "w-full" : ""} ${titleClass}${italicLine === 2 ? " italic" : ""}`}>
+                <BlurWordReveal text={titleLine2} delay={0.3} />
+              </span>
+            ) : null}
           </h1>
         </div>
       </div>
