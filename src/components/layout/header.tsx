@@ -1,7 +1,9 @@
 import { FC } from 'react';
 import { useRouter } from 'next/router';
 import { Col, Layout, Menu, Row } from 'antd';
-import type { ItemType } from 'antd/lib/menu/hooks/useItems';
+import type { MenuProps } from 'antd';
+
+type ItemType = NonNullable<MenuProps['items']>[number];
 import { LPSTButton } from '../button/button';
 import { LPSTImage } from '../image';
 import { MenuOutlined } from '@ant-design/icons';

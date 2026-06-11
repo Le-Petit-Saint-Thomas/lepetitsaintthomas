@@ -1,0 +1,124 @@
+import { FC, useEffect } from 'react';
+import * as CookieConsentLib from 'vanilla-cookieconsent';
+
+const MEASUREMENT_ID = process.env.NEXT_PUBLIC_MEASUREMENT_ID;
+
+// Inject Google Analytics (GA4). Only called from the analytics service's
+// onAccept callback, so gtag never loads before the visitor consents.
+const loadGoogleAnalytics = () => {
+  if (!MEASUREMENT_ID) {
+    return;
+  }
+
+  // Re-enable tracking if it was previously turned off.
+  (window as unknown as Record<string, boolean>)[
+    `ga-disable-${MEASUREMENT_ID}`
+  ] = false;
+
+  if (document.getElementById('ga-gtag')) {
+    return;
+  }
+
+  const lib = document.createElement('script');
+  lib.id = 'ga-gtag';
+  lib.async = true;
+  lib.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
+  document.head.appendChild(lib);
+
+  const init = document.createElement('script');
+  init.id = 'ga-init';
+  init.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${MEASUREMENT_ID}',{anonymize_ip:true});`;
+  document.head.appendChild(init);
+};
+
+// Revoking analytics consent disables any further GA tracking.
+const disableGoogleAnalytics = () => {
+  if (MEASUREMENT_ID) {
+    (window as unknown as Record<string, boolean>)[
+      `ga-disable-${MEASUREMENT_ID}`
+    ] = true;
+  }
+};
+
+/**
+ * Cookie consent banner powered by vanilla-cookieconsent (orestbida).
+ * Styling lives in `src/styles/vendors/_cookieconsent.scss`; Google Analytics
+ * is wired as a service so it only loads once the visitor accepts.
+ */
+export const CookieConsent: FC = () => {
+  useEffect(() => {
+    // Initialise once (guard against React strict-mode double-invocation).
+    if (document.getElementById('cc-main')) {
+      return;
+    }
+
+    CookieConsentLib.run({
+      guiOptions: {
+        consentModal: {
+          layout: 'box',
+          position: 'bottom right',
+          equalWeightButtons: true,
+          flipButtons: false,
+        },
+        preferencesModal: {
+          layout: 'box',
+          equalWeightButtons: true,
+          flipButtons: false,
+        },
+      },
+      categories: {
+        necessary: {
+          enabled: true,
+          readOnly: true,
+        },
+        analytics: {
+          services: {
+            ga: {
+              label: 'Google Analytics (GA4)',
+              onAccept: loadGoogleAnalytics,
+              onReject: disableGoogleAnalytics,
+            },
+          },
+        },
+      },
+      language: {
+        default: 'fr',
+        translations: {
+          fr: {
+            consentModal: {
+              title: 'Bienvenue au Petit Saint Thomas',
+              description:
+                "Nous utilisons quelques cookies pour mesurer l'audience du site et améliorer votre visite. Vous choisissez ce que vous acceptez.",
+              acceptAllBtn: 'Tout accepter',
+              acceptNecessaryBtn: 'Tout refuser',
+              showPreferencesBtn: 'Personnaliser',
+            },
+            preferencesModal: {
+              title: 'Gestion des cookies',
+              acceptAllBtn: 'Tout accepter',
+              acceptNecessaryBtn: 'Tout refuser',
+              savePreferencesBtn: 'Enregistrer mes choix',
+              closeIconLabel: 'Fermer',
+              sections: [
+                {
+                  title: 'Cookies strictement nécessaires',
+                  description:
+                    'Ces cookies sont indispensables au bon fonctionnement du site. Ils sont toujours actifs.',
+                  linkedCategory: 'necessary',
+                },
+                {
+                  title: "Mesure d'audience",
+                  description:
+                    "Ces cookies nous aident à comprendre comment le site est utilisé, afin de l'améliorer (Google Analytics).",
+                  linkedCategory: 'analytics',
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+  }, []);
+
+  return null;
+};

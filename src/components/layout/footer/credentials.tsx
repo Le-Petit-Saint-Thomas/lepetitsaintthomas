@@ -1,6 +1,7 @@
 import { Row } from 'antd';
 import router from 'next/router';
 import { FC } from 'react';
+import * as CookieConsent from 'vanilla-cookieconsent';
 
 export const LPSTFooterCredentials: FC = () => {
   return (
@@ -12,6 +13,13 @@ export const LPSTFooterCredentials: FC = () => {
           onClick={() => router.push('/cgv')}
         >
           Mentions légales et CGV
+        </a>
+        <a
+          className="text-white hover:text-white font-barlow font-light"
+          rel="noreferrer"
+          onClick={() => CookieConsent.showPreferences()}
+        >
+          Gérer les cookies
         </a>
         <a
           className="text-white hover:text-white font-barlow font-light"

@@ -1,4 +1,4 @@
-FROM node:18-alpine AS BUILD_IMAGE
+FROM node:20-alpine AS BUILD_IMAGE
 
 RUN apk add --no-cache libc6-compat
 
@@ -20,7 +20,7 @@ RUN npm run build
 # remove dev dependencies
 RUN npm prune --production
 
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 

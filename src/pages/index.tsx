@@ -91,7 +91,7 @@ export const Home: NextPage = () => {
                     </span>
                   </div>
                 }
-                bordered={false}
+                variant="borderless"
                 onClick={() => item.route !== '/housing' ? router.push(item.route) : window.location.assign('https://www.leclosdupetitsaintthomas.com/')}
                 hoverable
               ></LPSTImageCard>

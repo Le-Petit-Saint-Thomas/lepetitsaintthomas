@@ -1,10 +1,11 @@
 // Enable locale for antd using Next.js
 'use client';
+import '@ant-design/v5-patch-for-react-19';
 import 'dayjs/locale/fr';
 
 import type { AppProps } from 'next/app';
 import { ConfigProvider } from 'antd';
-import { Axeptio, GoogleAnalytics } from '../components';
+import { CookieConsent } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
 import { LPSTLayout } from '../components/layout';
@@ -22,8 +23,7 @@ export default function App({ Component, pageProps }: AppProps) {
       <LPSTLayout>
         <Component {...pageProps} />
       </LPSTLayout>
-      <GoogleAnalytics />
-      <Axeptio />
+      <CookieConsent />
     </ConfigProvider>
   );
 }
