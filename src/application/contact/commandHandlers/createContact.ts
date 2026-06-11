@@ -45,22 +45,32 @@ export const buildCreateContactHandler = ({
     const phone = command.phone?.trim() || '';
     const message = command.message.trim();
 
-    const template = fs.readFileSync(path.join(__dirname, '/contact.html.hbs'), 'utf8');
+    const lcstTemplate = fs.readFileSync(path.join(__dirname, '/contact.html.hbs'), 'utf8');
+    const clientTemplate = fs.readFileSync(path.join(__dirname, '/clientContact.html.hbs'), 'utf8');
+
+    const templateValues = { firstName, lastName, email, phone, message };
 
     // Send to the gîte's contact inbox, with the visitor as reply-to so the
     // owner can answer them directly from their mail client.
     const recipient = process.env.LCST_CONTACT_EMAIL ?? process.env.LPST_RESERVATION_EMAIL!;
 
-    const { response } = await mail.send({
-      to: recipient,
-      replyTo: email,
-      subject: `Le Clos du Petit Saint Thomas - Nouveau message de ${firstName} ${lastName}`,
-      html: compile(template)({ firstName, lastName, email, phone, message }),
-    });
+    const [{ response: client }, { response: leclosdupetitsaintthomas }] = await Promise.all([
+      mail.send({
+        to: email,
+        subject: 'Le Clos du Petit Saint Thomas - Nous avons bien reçu votre message',
+        html: compile(clientTemplate)(templateValues),
+      }),
+      mail.send({
+        to: recipient,
+        replyTo: email,
+        subject: `Le Clos du Petit Saint Thomas - Nouveau message de ${firstName} ${lastName}`,
+        html: compile(lcstTemplate)(templateValues),
+      }),
+    ]);
 
     logger.info({
       message: {
-        contact: { from: email, response },
+        contact: { from: email, client, leclosdupetitsaintthomas },
       },
     });
 
