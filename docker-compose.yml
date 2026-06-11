@@ -4,6 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runner
+      args:
+        # Baked into the client bundle at build time. Override via the
+        # NEXT_PUBLIC_API_URL env var when building for another environment.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.leclosdupetitsaintthomas.com}
     image: website-housing:latest
     container_name: website-housing
     restart: unless-stopped
