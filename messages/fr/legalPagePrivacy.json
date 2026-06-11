@@ -2,55 +2,121 @@
   "metaTitle": "Mentions légales — Le Clos du Petit Saint Thomas",
   "metaDescription": "Mentions légales du site Le Clos du Petit Saint Thomas.",
   "title": "Mentions légales",
-  "lastUpdateDate": "2 juin 2026",
+  "lastUpdateDate": "11 juin 2026",
   "intro": "",
   "sections": [
     {
-      "title": "Éditeur",
+      "title": "Éditeur du site",
       "blocks": [
         {
           "kind": "p",
-          "text": "Le site Le Clos du Petit Saint Thomas est produit par SARL Le Petit Saint Thomas, au capital de 7800,00€, immatriculée sous le numéro B 437744196 RCS La Roche sur Yon, dont le siège est situé au 25 rue de Lattre de Tassigny, 85710 La Garnache France. Tél. : 02 51 49 05 99, restolesaintthomas@gmail.com. N° d’identification TVA : FR40437744196."
-        }
-      ]
-    },
-    {
-      "title": "Hébergement du site",
-      "blocks": [
-        {
-          "kind": "ul",
-          "items": [
-            "Nom entreprise hébergeur : AMAZON WEB SERVICES EMEA SARL",
-            "Adresse : 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
-            "RCS : Nanterre B831001334",
-            "Code NAF : 6203Z"
-          ]
-        },
-        {
-          "kind": "p",
-          "text": "Entreprise en charge de stocker sur ses serveurs les données du site internet :"
+          "text": "Le présent site, accessible à l'adresse www.leclosdupetitsaintthomas.com, est édité par :"
         },
         {
           "kind": "ul",
           "items": [
-            "Nom entreprise hébergeur : AMAZON WEB SERVICES EMEA SARL",
-            "Adresse : 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
-            "RCS : Nanterre B831001334",
-            "Code NAF : 6203Z"
+            "David Bourmaud",
+            "Adresse : 16 Grand Rue, 85710 La Garnache",
+            "Téléphone : 02 51 49 05 99",
+            "E-mail : contact@leclosdupetitsaintthomas.com",
+            "SIRET : 438 011 462 00027",
+            "Directeur de la publication : David Bourmaud"
           ]
         }
       ]
     },
     {
-      "title": "Autorité de délivrance de la licence restaurant",
+      "title": "Hébergement",
       "blocks": [
         {
           "kind": "p",
-          "text": "Préfecture de la Vendée"
+          "text": "Le site est hébergé par :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Amazon Web Services (AWS)",
+            "Amazon Web Services EMEA SARL",
+            "38 Avenue John F. Kennedy",
+            "L-1855 Luxembourg",
+            "Téléphone : +352 2789 0057"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Activité",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Le site a pour objet la présentation et la commercialisation d'un meublé de tourisme situé à La Garnache (Vendée), ainsi que la mise à disposition d'informations relatives à son exploitation et à sa réservation."
         },
         {
           "kind": "p",
-          "text": "29 rue Delille 85000 La Roche Sur Yon"
+          "text": "2 meublés de tourisme classés 4 étoiles par Adéquat Vendée pour 12 et 7 personnes."
+        }
+      ]
+    },
+    {
+      "title": "Propriété intellectuelle",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "L'ensemble des éléments présents sur ce site (textes, photographies, vidéos, graphismes, logos, icônes, etc.) est protégé par les dispositions du Code de la propriété intellectuelle."
+        },
+        {
+          "kind": "p",
+          "text": "Toute reproduction, représentation, modification, publication ou adaptation de tout ou partie des éléments du site, quel que soit le moyen ou le procédé utilisé, est interdite sans autorisation écrite préalable."
+        },
+        {
+          "kind": "p",
+          "text": "Crédits photos : Estelle Gréau, Benjamin Lachenal, Amélie Charrier."
+        }
+      ]
+    },
+    {
+      "title": "Responsabilité",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Les informations diffusées sur le site sont fournies à titre indicatif. Malgré tout le soin apporté à leur mise à jour, l'éditeur ne saurait être tenu responsable des erreurs, omissions ou d'une indisponibilité temporaire du service."
+        }
+      ]
+    },
+    {
+      "title": "Données personnelles",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Les informations recueillies via les formulaires de contact ou de réservation sont destinées uniquement au traitement des demandes des utilisateurs."
+        },
+        {
+          "kind": "p",
+          "text": "Conformément au Règlement Général sur la Protection des Données (RGPD), vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition au traitement de vos données personnelles."
+        },
+        {
+          "kind": "p",
+          "text": "Pour exercer ces droits, vous pouvez contacter :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "David Bourmaud",
+            "E-mail : contact@leclosdupetitsaintthomas.com"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Cookies",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Le site peut utiliser des cookies destinés à améliorer l'expérience utilisateur et à réaliser des statistiques de fréquentation."
+        },
+        {
+          "kind": "p",
+          "text": "L'utilisateur peut à tout moment modifier ses préférences via les paramètres de son navigateur ou le bandeau de gestion des cookies mis à disposition sur le site."
         }
       ]
     }

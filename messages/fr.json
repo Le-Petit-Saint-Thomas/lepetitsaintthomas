@@ -80,6 +80,11 @@
     "emailPlaceholder": "exemple@email.com",
     "phonePlaceholder": "+33 6 12 34 56 78",
     "bookingFormAria": "Formulaire de réservation",
-    "contactFormAria": "Formulaire de contact"
+    "contactFormAria": "Formulaire de contact",
+    "sending": "Envoi…",
+    "successTitle": "Message envoyé",
+    "successBody": "Merci pour votre message. Nous revenons vers vous au plus vite.",
+    "errorBody": "Une erreur est survenue. Réessayez ou écrivez-nous directement par e-mail.",
+    "requiredError": "Merci de remplir tous les champs requis."
   }
 }

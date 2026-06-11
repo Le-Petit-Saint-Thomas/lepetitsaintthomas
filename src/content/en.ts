@@ -24,7 +24,7 @@ export const housings: Housing[] = [
     slug: "l-atelier-d-artistes",
     name: "L'Atelier d'Artistes",
     description:
-      "A renovated former painter's studio, rated 4 stars, for up to 7 guests, with its large glass roof opening onto the courtyard and its own private entrance.",
+      "A renovated former painter's studio, rated 4 stars, for up to 7 guests, with its large glass roof opening onto the courtyard, its Nordic bath and its own private entrance.",
     href: "/hebergements/l-atelier-d-artistes",
     thumbImage: "/photos/housing/entree-artiste.jpg",
     mainImage: "/photos/housing/atelier-main.jpg",
@@ -44,12 +44,12 @@ export const housings: Housing[] = [
 export const housingDetails: Record<string, HousingDetail> = {
   "la-villa-arty": {
     ...housings[0],
-    tagline: "An artists' house, for up to 12 guests",
+    tagline: "A charming villa, for up to 12 guests",
     intro:
-      "La Villa Arty is a two-storey house available to rent all year round and rated 4 stars. It sleeps up to 12 guests and has its own private entrance. The decor is \"Arty\", with artistic touches and a nod to our local artists. The bedrooms are named after Paul Baudry, Henry Simon and Florelle.",
+      "La Villa Arty is a two-storey house available to rent all year round and rated 4 stars. It sleeps up to 12 guests and has its own private entrance. The decor is \"Arty\", with artistic touches and a nod to our local artists. The bedrooms are named after Paul Baudry, Henri Murail, Cécile Sauvage and Florelle.",
     storyHeading: "The Arty spirit",
     storyBody:
-      "The decor draws on local artists, right down to the names of the bedrooms: Paul Baudry, Henry Simon, Florelle. That is the spirit of the house.",
+      "The decor draws on artists from the Vendée, right down to the names of the bedrooms: Paul Baudry, Henri Murail, Cécile Sauvage, Florelle. That is the spirit of the house.",
     designToneSubtitle:
       "An \"Arty\" decor inspired by local artists.",
     rooms: [
@@ -57,13 +57,13 @@ export const housingDetails: Record<string, HousingDetail> = {
         count: "4",
         name: "double bedrooms",
         description:
-          "Spacious and light-filled, each with its own bathroom — including the Paul Baudry, Henry Simon and Florelle bedrooms, reached upstairs by an old wooden staircase overlooking the courtyard.",
+          "Spacious and light-filled, each with its own bathroom, including the Paul Baudry, Henri Murail, Cécile Sauvage and Florelle bedrooms, reached upstairs by an old wooden staircase overlooking the courtyard.",
       },
       {
         count: "1",
         name: "living room & dining room",
         description:
-          "On the ground floor, a cosy living room with two double sofa beds and a welcoming dining room.",
+          "On the ground floor, a cosy living room with two double sofa beds and a welcoming dining room that can seat up to 30 guests.",
       },
       {
         count: "1",
@@ -81,22 +81,23 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeatures: [
       "Eco-friendly shampoo & shower gel",
       "Fully equipped kitchen & appliances",
-      "WiFi",
-      "Four-person sauna",
-      "Free parking & terrace",
+      "WiFi & smart TV",
+      "Free parking",
+      "Garden shared with L'Atelier d'Artistes",
+      "Laundry room",
+      "Bed and bath linen provided at extra charge",
     ],
-    amenitiesSubtitle: "Up to 12 guests — 4 bedrooms, 5 bathrooms",
+    amenitiesSubtitle: "Up to 12 guests, 4 bedrooms, 5 bathrooms",
     amenities: [
-      { title: "Capacity", description: "up to 12 guests (12 beds)" },
-      { title: "Bedrooms", description: "4 double bedrooms + 2 double sofa beds" },
-      { title: "Bathrooms", description: "5 bathrooms" },
-      { title: "Sauna", description: "four-person sauna" },
-      { title: "Outdoors", description: "terrace, courtyard access & free parking" },
-      { title: "Amenities", description: "WiFi, appliances, private entrance" },
+      { title: "Bedrooms", description: "4 double bedrooms + 2 double sofa beds + 1 baby cot" },
+      { title: "Bathrooms", description: "4 shower rooms, 1 bathroom, 3 WCs" },
+      { title: "Sauna", description: "1 four-person sauna" },
+      { title: "Outdoors", description: "garden, tables, chairs, fire pit, professional plancha grill, parasols, deckchairs" },
+      { title: "Amenities", description: "WiFi, smart TV, smart speaker, oven, microwave, coffee machine, kettle, toaster, dishwasher, fridge, freezer, kitchenware, cleaning kit, washing machine, tumble dryer, hairdryer" },
     ],
     locationHeading: "Location",
     locationBody:
-      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance, the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance (bakery, supermarket, restaurant, pharmacy, tobacconist…).",
     galleryHeading: "La Villa Arty in pictures",
     galleryBlurb:
       "The living room, the artists' bedrooms, the sauna and the inner courtyard.",
@@ -112,30 +113,36 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "l-atelier-d-artistes": {
     ...housings[1],
-    tagline: "A painter's studio, for up to 7 guests",
+    tagline: "A former painter's studio, for up to 7 guests",
     intro:
       "L'Atelier d'Artistes is a former painter's studio, now renovated, available to rent all year round and rated 4 stars. It sleeps up to 7 guests and has its own private entrance.",
     storyHeading: "The studio spirit",
     storyBody:
-      "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard. You cook here and gather here, with light coming in all day.",
+      "It was once a painter's studio, and it keeps the large glass roof that opens onto the courtyard, for an unmatched indoor-outdoor feel.",
     designToneSubtitle:
       "The character of a former painter's studio, lit by its glass roof.",
     rooms: [
       {
         count: "1",
         name: "spacious suite",
-        description: "Upstairs, a spacious, light-filled suite.",
+        description: "Upstairs, a double bedroom with a baby cot, with its own bathroom.",
       },
       {
         count: "1",
-        name: "double bedroom",
-        description: "Also upstairs, a double bedroom opening onto the courtyard.",
+        name: "triple bedroom",
+        description: "Also upstairs, a bedroom with 3 single beds, ideal for children for example.",
       },
       {
         count: "1",
         name: "living room & glass roof",
         description:
           "On the ground floor, a cosy living room with a double sofa bed and a large glass roof overlooking the courtyard, for cooking and gathering together.",
+      },
+      {
+        count: "1",
+        name: "outdoor Nordic bath",
+        description:
+          "Under the elder tree, unwind in the wood-fired Nordic bath, seating 4 to 6.",
       },
       {
         count: "1",
@@ -147,21 +154,23 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeatures: [
       "Eco-friendly shampoo & shower gel",
       "Fully equipped kitchen & appliances",
-      "WiFi",
-      "Free parking & terrace",
+      "WiFi & smart TV",
+      "Free parking",
+      "Garden shared with La Villa Arty",
+      "Laundry room",
+      "Bed and bath linen provided at extra charge",
     ],
-    amenitiesSubtitle: "Up to 7 guests — 2 bedrooms, 2 bathrooms",
+    amenitiesSubtitle: "Up to 7 guests, 2 bedrooms, 2 bathrooms",
     amenities: [
-      { title: "Capacity", description: "up to 7 guests (7 beds)" },
-      { title: "Bedrooms", description: "1 suite + 1 double bedroom + 1 double sofa bed" },
-      { title: "Bathrooms", description: "2 bathrooms" },
-      { title: "Glass roof", description: "large glass roof overlooking the courtyard" },
-      { title: "Outdoors", description: "terrace, courtyard access & free parking" },
-      { title: "Amenities", description: "WiFi, appliances, laundry, private entrance" },
+      { title: "Bedrooms", description: "1 double bedroom with baby cot + 1 triple bedroom + 1 double sofa bed" },
+      { title: "Bathrooms", description: "2 shower rooms, 1 WC" },
+      { title: "Nordic bath", description: "1 outdoor Nordic bath, seating 4 to 6" },
+      { title: "Outdoors", description: "garden, tables, chairs, fire pit, professional plancha grill, parasols, deckchairs" },
+      { title: "Amenities", description: "WiFi, smart TV, smart speaker, oven, microwave, coffee machine, kettle, toaster, dishwasher, fridge, freezer, kitchenware, cleaning kit, washing machine, tumble dryer, hairdryer" },
     ],
     locationHeading: "Location",
     locationBody:
-      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance, the nearest beaches are 20 minutes away and Puy du Fou is one hour away.",
+      "In the historic village of La Garnache, on Vendée's near-coastal belt. Every amenity is within walking distance (bakery, supermarket, restaurant, pharmacy, tobacconist…).",
     galleryHeading: "L'Atelier d'Artistes in pictures",
     galleryBlurb:
       "The living room, the glass roof, the bedrooms and the courtyard.",
@@ -177,6 +186,8 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "le-clos-du-petit-saint-thomas": {
     ...housings[2],
+    heroWelcome: "Welcome to the",
+    heroName: "Clos du Petit Saint Thomas",
     tagline: "Both gîtes together, sleeping up to 19",
     // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
     // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
@@ -196,14 +207,20 @@ export const housingDetails: Record<string, HousingDetail> = {
       },
       {
         count: "1",
-        name: "80 m² courtyard",
+        name: "150 m² courtyard",
         description:
-          "A paved, leafy inner courtyard with no overlooking neighbours, linking the two buildings — plancha grill, fire pit and large garden table.",
+          "A paved, leafy inner courtyard with no overlooking neighbours, linking the two buildings: plancha grill, fire pit, Nordic bath and large garden table.",
       },
       {
         count: "1",
         name: "four-person sauna",
         description: "In La Villa Arty, set in the old wood-fired oven room.",
+      },
+      {
+        count: "1",
+        name: "outdoor Nordic bath",
+        description:
+          "Under the elder tree, unwind in the wood-fired Nordic bath, seating 4 to 6.",
       },
       {
         count: "2",
@@ -216,22 +233,24 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeatures: [
       "Eco-friendly shampoo & shower gel",
       "Two fully equipped kitchens & appliances",
-      "WiFi",
-      "Four-person sauna",
-      "80 m² courtyard: plancha grill, fire pit & large garden table",
+      "WiFi & smart TV",
+      "Free parking",
+      "150 m² courtyard: plancha grill, fire pit, Nordic bath & large garden table",
+      "Laundry room",
+      "Bed and bath linen provided at extra charge",
     ],
-    amenitiesSubtitle: "Sleeps up to 19 — fully private outdoor space",
+    amenitiesSubtitle: "Sleeps up to 19, fully private outdoor space",
     amenities: [
-      { title: "Capacity", description: "sleeps up to 19 (12 + 7)" },
-      { title: "Bedrooms", description: "6 bedrooms in total" },
+      { title: "Bedrooms", description: "5 double bedrooms + 1 triple bedroom + 3 double sofa beds + 2 baby cots" },
       { title: "Bathrooms", description: "7 bathrooms (5 + 2)" },
-      { title: "Courtyard", description: "80 m² inner courtyard, no overlooking neighbours" },
-      { title: "Sauna", description: "four-person sauna in La Villa Arty" },
-      { title: "Outdoors", description: "fully private, free parking" },
+      { title: "Sauna", description: "1 four-person sauna in La Villa Arty" },
+      { title: "Nordic bath", description: "1 outdoor Nordic bath, seating 4 to 6" },
+      { title: "Outdoors", description: "tables, chairs, fire pit, professional plancha grill, parasols, deckchairs, free parking" },
+      { title: "Amenities", description: "WiFi, smart TVs, smart speakers, ovens, microwaves, coffee machines, kettles, toasters, dishwashers, fridges, freezers, kitchenware, cleaning kit, washing machine, tumble dryer, hairdryer" },
     ],
     locationHeading: "Location",
     locationBody:
-      "Right in the village of La Garnache, on a quiet street with no overlooking neighbours, between Nantes, Challans and Noirmoutier. Every amenity is within walking distance, and the beaches, Puy du Fou and the Marais Breton Vendéen are all close by.",
+      "Right in the village of La Garnache, on a quiet street with no overlooking neighbours, with two independent entrances. Every amenity is within walking distance (bakery, supermarket, restaurant, pharmacy, tobacconist…).",
     galleryHeading: "Le Clos in pictures",
     galleryBlurb:
       "The courtyard, the two buildings and their living spaces.",
@@ -267,7 +286,7 @@ export const services: Service[] = [
     number: "03",
     title: "Housekeeping",
     description:
-      "End-of-stay cleaning is included with every booking. Cotton bedding, towels and tea towels — plus having the beds made up — are available at an extra charge.",
+      "End-of-stay cleaning is included with every booking. Cotton bedding, towels and tea towels, plus having the beds made up, are available at an extra charge.",
     image: "/photos/service/sink.jpg",
   },
   {
@@ -670,11 +689,11 @@ export const faqs = [
   },
   {
     q: "What are the check-in and check-out times?",
-    a: "Check-in is from 3pm and check-out is before 10am. If no one is booked just before or after your stay, we're happy to be flexible on these times — just ask.",
+    a: "Check-in is from 3pm and check-out is before 10am. If no one is booked just before or after your stay, we're happy to be flexible on these times, just ask.",
   },
   {
     q: "Are linen and bath products provided?",
-    a: "Eco-friendly bath products (shower gel, soap, shampoo) are included. Cotton bedding, towels and tea towels — and having the beds made up — are available at an extra charge.",
+    a: "Eco-friendly bath products (shower gel, soap, shampoo) are included. Cotton bedding, towels and tea towels, plus having the beds made up, are available at an extra charge.",
   },
   {
     q: "Is housekeeping included?",
@@ -695,6 +714,14 @@ export const faqs = [
   {
     q: "Is there parking?",
     a: "Two free public car parks are located nearby.",
+  },
+  {
+    q: "Are there facilities for children?",
+    a: "La Villa Arty and L'Atelier d'Artistes each have a baby cot. We can also provide booster seats and a high chair. A few games are available too.",
+  },
+  {
+    q: "Can we cook on site?",
+    a: "We leave out oil, vinegar, salt, pepper, pasta, rice, sugar, coffee, tea and more… You have the basics you need to cook! There's plenty of crockery — we've thought of everything, so you won't be short of a thing.",
   },
 ];
 

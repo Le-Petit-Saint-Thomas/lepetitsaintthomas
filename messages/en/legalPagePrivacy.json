@@ -2,55 +2,121 @@
   "metaTitle": "Legal Notice — Le Clos du Petit Saint Thomas",
   "metaDescription": "Legal notice for the Le Clos du Petit Saint Thomas website.",
   "title": "Legal Notice",
-  "lastUpdateDate": "2 June 2026",
+  "lastUpdateDate": "11 June 2026",
   "intro": "",
   "sections": [
     {
-      "title": "Publisher",
+      "title": "Site publisher",
       "blocks": [
         {
           "kind": "p",
-          "text": "The Le Clos du Petit Saint Thomas website is produced by SARL Le Petit Saint Thomas, with share capital of 7800,00€, registered under number B 437744196 RCS La Roche sur Yon, whose registered office is located at 25 rue de Lattre de Tassigny, 85710 La Garnache France. Tel.: 02 51 49 05 99, restolesaintthomas@gmail.com. VAT identification number: FR40437744196."
-        }
-      ]
-    },
-    {
-      "title": "Website hosting",
-      "blocks": [
-        {
-          "kind": "ul",
-          "items": [
-            "Host company name: AMAZON WEB SERVICES EMEA SARL",
-            "Address: 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
-            "RCS: Nanterre B831001334",
-            "NAF code: 6203Z"
-          ]
-        },
-        {
-          "kind": "p",
-          "text": "Company responsible for storing the website data on its servers:"
+          "text": "This website, accessible at www.leclosdupetitsaintthomas.com, is published by:"
         },
         {
           "kind": "ul",
           "items": [
-            "Host company name: AMAZON WEB SERVICES EMEA SARL",
-            "Address: 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
-            "RCS: Nanterre B831001334",
-            "NAF code: 6203Z"
+            "David Bourmaud",
+            "Address: 16 Grand Rue, 85710 La Garnache",
+            "Phone: +33 2 51 49 05 99",
+            "Email: contact@leclosdupetitsaintthomas.com",
+            "SIRET: 438 011 462 00027",
+            "Publication director: David Bourmaud"
           ]
         }
       ]
     },
     {
-      "title": "Authority issuing the restaurant licence",
+      "title": "Hosting",
       "blocks": [
         {
           "kind": "p",
-          "text": "Préfecture de la Vendée"
+          "text": "The website is hosted by:"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Amazon Web Services (AWS)",
+            "Amazon Web Services EMEA SARL",
+            "38 Avenue John F. Kennedy",
+            "L-1855 Luxembourg",
+            "Phone: +352 2789 0057"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Activity",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "The purpose of the website is to present and market a furnished tourist accommodation located in La Garnache (Vendée), as well as to provide information relating to its operation and booking."
         },
         {
           "kind": "p",
-          "text": "29 rue Delille 85000 La Roche Sur Yon"
+          "text": "2 furnished tourist accommodations rated 4 stars by Adéquat Vendée, for 12 and 7 people."
+        }
+      ]
+    },
+    {
+      "title": "Intellectual property",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "All the elements on this website (texts, photographs, videos, graphics, logos, icons, etc.) are protected by the provisions of the French Intellectual Property Code."
+        },
+        {
+          "kind": "p",
+          "text": "Any reproduction, representation, modification, publication or adaptation of all or part of the elements of the site, by whatever means or process, is prohibited without prior written authorisation."
+        },
+        {
+          "kind": "p",
+          "text": "Photo credits: Estelle Gréau, Benjamin Lachenal, Amélie Charrier."
+        }
+      ]
+    },
+    {
+      "title": "Liability",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "The information published on the site is provided for guidance only. Despite all the care taken in keeping it up to date, the publisher cannot be held responsible for errors, omissions or a temporary unavailability of the service."
+        }
+      ]
+    },
+    {
+      "title": "Personal data",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "The information collected via the contact or booking forms is used solely to process users' requests."
+        },
+        {
+          "kind": "p",
+          "text": "In accordance with the General Data Protection Regulation (GDPR), you have a right of access, rectification, erasure, restriction and objection to the processing of your personal data."
+        },
+        {
+          "kind": "p",
+          "text": "To exercise these rights, you can contact:"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "David Bourmaud",
+            "Email: contact@leclosdupetitsaintthomas.com"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Cookies",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "The site may use cookies intended to improve the user experience and to compile visitor statistics."
+        },
+        {
+          "kind": "p",
+          "text": "Users can change their preferences at any time via their browser settings or the cookie management banner provided on the site."
         }
       ]
     }

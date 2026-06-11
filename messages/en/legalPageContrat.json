@@ -2,7 +2,7 @@
   "metaTitle": "Rental Agreement — Le Clos du Petit Saint Thomas",
   "metaDescription": "Rental agreement for Le Clos du Petit Saint Thomas, the Villa Arty and the Atelier d'Artistes.",
   "title": "Rental agreement",
-  "lastUpdateDate": "2 June 2026",
+  "lastUpdateDate": "11 June 2026",
   "intro": "The owner undertakes, as far as possible, to welcome the tenants on the scheduled day of their arrival, in order to facilitate their settling in, their stay and their discovery of the region. Failing this, the tenants may arrive independently using a unique code that will be given to them to open the key box of their rental. The relationship between owner and tenant is based on trust. The tenants undertake to respect the rented property and to return it in good condition. The tenant may not, under any circumstances, claim any right to remain on the premises after the expiry of the rental period initially set out in this agreement, unless the owner agrees. No modification, deletion or addition is accepted in the drafting of the agreement without the agreement of both parties.",
   "sections": [
     {
@@ -10,7 +10,7 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "In order to book the Rented Property, the Tenant returns to the Owner this Agreement, initialled on each page and signed (a second copy is to be kept by the Tenant), together with the payment of a deposit determined under the specific conditions."
+          "text": "In order to book the Rented Property, the Tenant returns to the Owner this Agreement, initialled on each page and signed (a second copy is to be kept by the Tenant), together with the payment of the full booking amount."
         },
         {
           "kind": "p",
@@ -22,11 +22,8 @@
       "title": "2. Payment terms:",
       "blocks": [
         {
-          "kind": "ul",
-          "items": [
-            "Deposit of 50% by bank transfer upon signing the agreement.",
-            "Remaining balance at least 30 days before your arrival + tourist tax."
-          ]
+          "kind": "p",
+          "text": "30% of the total booking amount upon signing the agreement, then the remaining balance 21 days before arrival."
         },
         {
           "kind": "p",
@@ -43,7 +40,7 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "The tourist tax is a local tax that the tenant must pay so that it can be remitted to the Public Treasury. It is included in the rental price. The contribution is 0.45 euros per adult per day. Children under 18 are exempt."
+          "text": "The tourist tax is a local tax that the tenant must pay so that it can be remitted to the Public Treasury. It is included in the rental price."
         }
       ]
     },
@@ -52,11 +49,11 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "On the tenant's arrival or beforehand (by post), the Owner or the Owner's Representative will take a cheque for 2000€ per house (i.e. 2 cheques of 2000€ for the full rental of the Clos du Petit St Thomas). No amount will be charged at this stage, and the security deposit will only be drawn upon if the conditions set out are not met."
+          "text": "On the tenant's arrival or beforehand (by post), the Owner or the Owner's Representative will take a cheque for 2000 € for the Villa Arty and a cheque for 2000 € for the Atelier d'Artistes. No amount will be charged at this stage, and the security deposit will only be drawn upon if the conditions set out are not met."
         },
         {
           "kind": "p",
-          "text": "The tenant acknowledges that a Security Deposit (or guarantee) in the amount of 1500€ applies in order to ensure the proper performance of his obligations. This Security Deposit may not be revised nor produce interest. The Security Deposit is intended to cover the expenses that the Owner would have to incur following a breach of the obligations of this agreement by the Tenant, such as damage and/or deterioration of the Rented Property and of the furniture and objects furnishing the Rented Property caused by the Tenant, as well as the loss of keys (which will in all cases require the replacement of the locks and of all the keys) or of objects and, where applicable, additional cleaning costs."
+          "text": "The tenant acknowledges that a Security Deposit (or guarantee) in the amount of 2000 €, or twice 2000 € (if renting the whole Clos), applies in order to ensure the proper performance of his obligations. This Security Deposit may not be revised nor produce interest. The Security Deposit is intended to cover the expenses that the Owner would have to incur following a breach of the obligations of this agreement by the Tenant, such as damage and/or deterioration of the Rented Property and of the furniture and objects furnishing the Rented Property caused by the Tenant, as well as the loss of keys (which will in all cases require the replacement of the locks and of all the keys) or of objects and, where applicable, additional cleaning costs."
         },
         {
           "kind": "p",
@@ -74,8 +71,8 @@
           "kind": "ul",
           "items": [
             "The dishes are washed and put away in the cupboards;",
-            "The fitted sheets, duvet covers and pillowcases have been removed;",
             "The bins are emptied, and the rubbish taken out and thrown into the appropriate containers;",
+            "The bed and bath linen is removed from the bathrooms and the beds and gathered in a single place;",
             "The general condition of the Rented Property is correct"
           ]
         },
@@ -107,7 +104,7 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "The rental ends at 10 a.m. The tenant must return the premises in the condition in which he found them: tidying away of objects, putting back of the furniture, emptied refrigerator, bins emptied, sorted and taken out to the large bins of the storeroom. Beds stripped. The tenant returns the keys."
+          "text": "The rental ends at 10 a.m. The tenant must return the premises in the condition in which he found them: tidying away of objects, putting back of the furniture, emptied refrigerator, bins emptied, sorted and taken out to the large bins located behind the hydrangea in the patio. The bed and bath linen must be removed from the beds and the bathrooms and gathered in one place."
         }
       ]
     },
@@ -183,7 +180,6 @@
             "Pay the rent;",
             "Make peaceful use of the Rented Property and of the furniture and equipment in accordance with the purpose assigned to them by the Agreement. The Tenant must avoid any noise and behaviour likely to disturb the neighbours (music, shouting, parking…);",
             "Refrain in all cases from subletting the Rented Property;",
-            "Refrain from carrying out any commercial, craft or professional activity within the Rented Property;",
             "Maintain the Rented Property and return it in good condition of rental use and upkeep at the end of the Agreement. The Tenant shall be liable for the damage and losses that may occur during the term of the Agreement in the premises of which he has exclusive enjoyment;",
             "Use the furniture and objects furnishing the Rented Property for the purpose for which they are intended and comply with the instructions for use of the appliances made available to him. The Tenant formally refrains from moving the furniture and objects outside the Rented Property. If furniture and objects listed in the inventory are missing, broken or deteriorated, the Owner may claim their replacement value;",
             "Inform the Owner without delay of any loss or damage to any one or all of the elements of the Rented Property, whether attributable to him or not;",
@@ -202,7 +198,7 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "Bed linen, tea towels and bath linen are not included. They are available as a paid extra, on request, together with having the beds made up."
+          "text": "Sheets, tea towels and bath linen are provided AS AN OPTION during your stay. You can add this option when booking or by contacting us by email or phone after your booking."
         }
       ]
     },

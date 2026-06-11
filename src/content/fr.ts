@@ -24,7 +24,7 @@ export const housings: Housing[] = [
     slug: "l-atelier-d-artistes",
     name: "L'Atelier d'Artistes",
     description:
-      "Un ancien atelier de peintre rénové, classé 4 étoiles, jusqu'à 7 personnes, avec sa grande verrière ouverte sur le patio et son entrée privative.",
+      "Un ancien atelier de peintre rénové, classé 4 étoiles, jusqu'à 7 personnes, avec sa grande verrière ouverte sur le patio, son bain nordique et son entrée privative.",
     href: "/hebergements/l-atelier-d-artistes",
     thumbImage: "/photos/housing/entree-artiste.jpg",
     mainImage: "/photos/housing/atelier-main.jpg",
@@ -44,12 +44,12 @@ export const housings: Housing[] = [
 export const housingDetails: Record<string, HousingDetail> = {
   "la-villa-arty": {
     ...housings[0],
-    tagline: "Une maison d'artistes, jusqu'à 12 personnes",
+    tagline: "Une villa de charme, jusqu'à 12 personnes",
     intro:
-      "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration est « Arty », avec des touches artistiques fortes et un clin d'œil à nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle…",
+      "La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration est « Arty », avec des touches artistiques fortes et un clin d'œil à nos artistes locaux. Profitez des chambres Paul Baudry, Henri Murail, Cécile Sauvage, Florelle…",
     storyHeading: "L'esprit Arty",
     storyBody:
-      "La décoration met à l'honneur les artistes locaux, jusque dans le nom des chambres : Paul Baudry, Henry Simon, Florelle. C'est tout l'esprit de la maison.",
+      "La décoration met à l'honneur les artistes vendéens, jusque dans le nom des chambres : Paul Baudry, Henri Murail, Cécile Sauvage, Florelle. C'est tout l'esprit de la maison.",
     designToneSubtitle:
       "Une décoration « Arty », qui fait la part belle aux artistes locaux.",
     rooms: [
@@ -57,13 +57,13 @@ export const housingDetails: Record<string, HousingDetail> = {
         count: "4",
         name: "chambres doubles",
         description:
-          "Spacieuses et lumineuses, chacune avec sa propre salle de bain — dont les chambres Paul Baudry, Henry Simon et Florelle, desservies à l'étage par un vieil escalier en bois donnant sur le patio.",
+          "Spacieuses et lumineuses, chacune avec sa propre salle de bain, dont les chambres Paul Baudry, Henri Murail, Cécile Sauvage et Florelle, desservies à l'étage par un vieil escalier en bois donnant sur le patio.",
       },
       {
         count: "1",
         name: "salon & salle à manger",
         description:
-          "Au rez-de-chaussée, un salon douillet avec deux canapés doubles convertibles et une salle à manger conviviale.",
+          "Au rez-de-chaussée, un salon douillet avec deux canapés doubles convertibles et une salle à manger conviviale pouvant accueillir jusqu'à 30 convives.",
       },
       {
         count: "1",
@@ -80,23 +80,24 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
       "Shampooing & gel douche éco-responsables",
-      "Cuisine entièrement équipée & électroménager",
-      "WiFi",
-      "Sauna quatre places",
-      "Parking gratuit & terrasse",
+      "Cuisine entièrement équipée et électroménager",
+      "WiFi et TV connectée",
+      "Parking gratuit",
+      "Jardin partagé avec l'Atelier d'Artistes",
+      "Local buanderie",
+      "Linge de lit et de toilette fourni en supplément",
     ],
-    amenitiesSubtitle: "Jusqu'à 12 personnes — 4 chambres, 5 salles de bain",
+    amenitiesSubtitle: "Jusqu'à 12 personnes, 4 chambres, 5 salles de bain",
     amenities: [
-      { title: "Capacité", description: "jusqu'à 12 personnes (12 couchages)" },
-      { title: "Chambres", description: "4 chambres doubles + 2 canapés doubles convertibles" },
-      { title: "Salles de bain", description: "5 salles de bain" },
-      { title: "Sauna", description: "sauna quatre places" },
-      { title: "Extérieur", description: "terrasse, accès au patio & parking gratuit" },
-      { title: "Équipements", description: "WiFi, électroménager, entrée privative" },
+      { title: "Chambres", description: "4 chambres doubles + 2 canapés doubles convertibles + 1 lit bébé" },
+      { title: "Salles de bain", description: "4 salles de douche, 1 salle de bain, 3 WC" },
+      { title: "Sauna", description: "1 sauna quatre places" },
+      { title: "Extérieur", description: "jardin, tables, chaises, brasero, plancha professionnelle, parasols, chiliennes" },
+      { title: "Équipements", description: "WiFi, TV connectée, enceinte connectée, four, micro-ondes, machine à café, bouilloire, grille-pain, lave-vaisselle, réfrigérateur, congélateur, nécessaire de cuisine, nécessaire de ménage, machine à laver, sèche-linge, sèche-cheveux" },
     ],
     locationHeading: "Situation",
     locationBody:
-      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied (boulangerie, supermarché, restaurant, pharmacie, tabac…).",
     galleryHeading: "La Villa Arty en images",
     galleryBlurb:
       "Le salon, les chambres d'artistes, le sauna et le patio intérieur.",
@@ -112,30 +113,36 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "l-atelier-d-artistes": {
     ...housings[1],
-    tagline: "Un atelier de peintre, jusqu'à 7 personnes",
+    tagline: "Un ancien atelier de peintre, jusqu'à 7 personnes",
     intro:
       "L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 7 personnes et bénéficie d'une entrée privative.",
     storyHeading: "L'esprit atelier",
     storyBody:
-      "C'était l'atelier d'un peintre ; il en garde la grande verrière ouverte sur le patio. On y cuisine, on s'y retrouve, et la lumière y entre toute la journée.",
+      "C'était l'atelier d'un peintre ; il en garde la grande verrière ouverte sur le patio, pour une sensation dedans-dehors incomparable.",
     designToneSubtitle:
       "Le caractère d'un ancien atelier de peintre, baigné de lumière par sa verrière.",
     rooms: [
       {
         count: "1",
         name: "suite spacieuse",
-        description: "À l'étage, une suite spacieuse et lumineuse.",
+        description: "À l'étage, une chambre double avec un lit bébé, accompagnée de sa salle de bain.",
       },
       {
         count: "1",
-        name: "chambre double",
-        description: "À l'étage également, une chambre double ouverte sur le patio.",
+        name: "chambre triple",
+        description: "À l'étage également, une chambre avec 3 lits simples, idéale par exemple pour les enfants.",
       },
       {
         count: "1",
-        name: "salon & verrière",
+        name: "salon à verrière",
         description:
           "Au rez-de-chaussée, un salon douillet avec un canapé double convertible et une grande verrière donnant sur le patio, pour cuisiner et se réunir.",
+      },
+      {
+        count: "1",
+        name: "bain nordique extérieur",
+        description:
+          "Sous l'arbre à sureau, détendez-vous dans le bain nordique 4 à 6 places, chauffé au feu de bois.",
       },
       {
         count: "1",
@@ -146,22 +153,24 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
       "Shampooing & gel douche éco-responsables",
-      "Cuisine entièrement équipée & électroménager",
-      "WiFi",
-      "Parking gratuit & terrasse",
+      "Cuisine entièrement équipée et électroménager",
+      "WiFi et TV connectée",
+      "Parking gratuit",
+      "Jardin partagé avec la Villa Arty",
+      "Local buanderie",
+      "Linge de lit et de toilette fourni en supplément",
     ],
-    amenitiesSubtitle: "Jusqu'à 7 personnes — 2 chambres, 2 salles de bain",
+    amenitiesSubtitle: "Jusqu'à 7 personnes, 2 chambres, 2 salles de bain",
     amenities: [
-      { title: "Capacité", description: "jusqu'à 7 personnes (7 couchages)" },
-      { title: "Chambres", description: "1 suite + 1 chambre double + 1 canapé double convertible" },
-      { title: "Salles de bain", description: "2 salles de bain" },
-      { title: "Verrière", description: "grande verrière donnant sur le patio" },
-      { title: "Extérieur", description: "terrasse, accès au patio & parking gratuit" },
-      { title: "Équipements", description: "WiFi, électroménager, buanderie, entrée privative" },
+      { title: "Chambres", description: "1 chambre double avec lit bébé + 1 chambre triple + 1 canapé double convertible" },
+      { title: "Salles de bain", description: "2 salles de douche, 1 WC" },
+      { title: "Bain nordique", description: "1 bain nordique extérieur 4 à 6 places" },
+      { title: "Extérieur", description: "jardin, tables, chaises, brasero, plancha professionnelle, parasols, chiliennes" },
+      { title: "Équipements", description: "WiFi, TV connectée, enceinte connectée, four, micro-ondes, machine à café, bouilloire, grille-pain, lave-vaisselle, réfrigérateur, congélateur, nécessaire de cuisine, nécessaire de ménage, machine à laver, sèche-linge, sèche-cheveux" },
     ],
     locationHeading: "Situation",
     locationBody:
-      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied ; les premières plages sont à 20 minutes et le Puy du Fou à une heure.",
+      "Dans le bourg historique de La Garnache, sur la bande rétro-littorale vendéenne. Toutes les commodités sont accessibles à pied (boulangerie, supermarché, restaurant, pharmacie, tabac…).",
     galleryHeading: "L'Atelier d'Artistes en images",
     galleryBlurb:
       "Le salon, la verrière, les chambres et le patio.",
@@ -177,6 +186,8 @@ export const housingDetails: Record<string, HousingDetail> = {
   },
   "le-clos-du-petit-saint-thomas": {
     ...housings[2],
+    heroWelcome: "Bienvenue au",
+    heroName: "Clos du Petit Saint Thomas",
     tagline: "Les deux gîtes réunis, jusqu'à 19 couchages",
     // TODO(content): combined "Le Clos" copy is composed from the two gîtes' real facts
     // (no dedicated source copy existed beyond reciprocal sentences) — review with owner.
@@ -196,14 +207,20 @@ export const housingDetails: Record<string, HousingDetail> = {
       },
       {
         count: "1",
-        name: "patio de 80 m²",
+        name: "patio de 150 m²",
         description:
-          "Une cour intérieure pavée et arborée, sans vis-à-vis, reliant les deux bâtisses — plancha, brasero et grande table de jardin.",
+          "Une cour intérieure pavée et arborée, sans vis-à-vis, reliant les deux bâtisses : plancha, brasero, bain nordique et grande table de jardin.",
       },
       {
         count: "1",
         name: "sauna quatre places",
         description: "Dans la Villa Arty, installé dans l'ancienne pièce du four à bois.",
+      },
+      {
+        count: "1",
+        name: "bain nordique extérieur",
+        description:
+          "Sous l'arbre à sureau, détendez-vous dans le bain nordique 4 à 6 places, chauffé au feu de bois.",
       },
       {
         count: "2",
@@ -215,23 +232,25 @@ export const housingDetails: Record<string, HousingDetail> = {
     roomFeaturesTitle: "À votre disposition :",
     roomFeatures: [
       "Shampooing & gel douche éco-responsables",
-      "Deux cuisines entièrement équipées & électroménager",
-      "WiFi",
-      "Sauna quatre places",
-      "Patio de 80 m² : plancha, brasero & grande table de jardin",
+      "Deux cuisines entièrement équipées et électroménager",
+      "WiFi et TV connectée",
+      "Parking gratuit",
+      "Patio de 150 m² : plancha, brasero, bain nordique & grande table de jardin",
+      "Local buanderie",
+      "Linge de lit et de toilette fourni en supplément",
     ],
-    amenitiesSubtitle: "Jusqu'à 19 couchages — extérieur entièrement privatif",
+    amenitiesSubtitle: "Jusqu'à 19 couchages, extérieur entièrement privatif",
     amenities: [
-      { title: "Capacité", description: "jusqu'à 19 couchages (12 + 7)" },
-      { title: "Chambres", description: "6 chambres au total" },
+      { title: "Chambres", description: "5 chambres doubles + 1 chambre triple + 3 canapés doubles convertibles + 2 lits bébé" },
       { title: "Salles de bain", description: "7 salles de bain (5 + 2)" },
-      { title: "Patio", description: "cour intérieure de 80 m², sans vis-à-vis" },
-      { title: "Sauna", description: "sauna quatre places dans la Villa Arty" },
-      { title: "Extérieur", description: "entièrement privatif, parking gratuit" },
+      { title: "Sauna", description: "1 sauna quatre places dans la Villa Arty" },
+      { title: "Bain nordique", description: "1 bain nordique extérieur 4 à 6 places" },
+      { title: "Extérieur", description: "tables, chaises, brasero, plancha professionnelle, parasols, chiliennes, parking gratuit" },
+      { title: "Équipements", description: "WiFi, TV connectées, enceintes connectées, fours, micro-ondes, machines à café, bouilloires, grille-pains, lave-vaisselles, réfrigérateurs, congélateurs, nécessaire de cuisine, nécessaire de ménage, machine à laver, sèche-linge, sèche-cheveux" },
     ],
     locationHeading: "Situation",
     locationBody:
-      "En plein bourg de La Garnache, dans une rue tranquille et sans vis-à-vis, entre Nantes, Challans et Noirmoutier. Toutes les commodités sont à pied ; plages, Puy du Fou et Marais Breton Vendéen sont à proximité.",
+      "En plein bourg de La Garnache, dans une rue tranquille et sans vis-à-vis, avec deux entrées indépendantes. Toutes les commodités sont accessibles à pied (boulangerie, supermarché, restaurant, pharmacie, tabac…).",
     galleryHeading: "Le Clos en images",
     galleryBlurb:
       "Le patio, les deux bâtisses et leurs espaces de vie.",
@@ -695,6 +714,14 @@ export const faqs = [
   {
     q: "Y a-t-il un parking ?",
     a: "Deux parkings publics gratuits se situent à proximité du lieu.",
+  },
+  {
+    q: "Y a-t-il des équipements pour les enfants ?",
+    a: "La Villa Arty et l'Atelier d'Artistes disposent chacun d'un lit bébé. Nous pouvons également fournir rehausseurs et chaise bébé. Quelques jeux sont également à votre disposition.",
+  },
+  {
+    q: "Y a-t-il de quoi cuisiner sur place ?",
+    a: "Nous laissons à disposition huile, vinaigre, sel, poivre, pâtes, riz, sucre, café, thé et autre… Vous avez le nécessaire de base pour cuisiner ! La vaisselle est présente en grand nombre, nous avons pensé à tout, vous ne manquerez de rien.",
   },
 ];
 

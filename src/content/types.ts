@@ -7,6 +7,9 @@ import type {
 } from "@/types/content";
 
 export type HousingDetail = Housing & {
+  /** Optional hero overrides (e.g. "Bienvenue au" + "Clos du Petit Saint Thomas"). Fall back to the shared welcomeTo label + name. */
+  heroWelcome?: string;
+  heroName?: string;
   tagline: string;
   intro: string;
   storyHeading: string;
