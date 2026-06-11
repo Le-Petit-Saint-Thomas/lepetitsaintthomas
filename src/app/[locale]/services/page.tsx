@@ -12,7 +12,6 @@ import { AnimatedImageReveal } from "@/components/motion/AnimatedImageReveal";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { getContent } from "@/content";
 import type { Locale } from "@/i18n/routing";
-import type { Service } from "@/types/content";
 
 export async function generateMetadata({
   params,
@@ -23,18 +22,6 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "servicesPage" });
   return pageMetadata({ locale, path: "/services", title: t("metaTitle"), description: t("metaDescription") });
 }
-
-// Override images for the services that don't yet have proper bundle assets
-// referenced in lib/content. These map titles → bundle-synced asset paths.
-const serviceImageOverrides: Record<string, string> = {
-  Concierge: "/images/services/concierge.jpeg",
-  "Spa & Wellness": "/images/services/spa-wellness.jpeg",
-  "Petite Café": "/images/services/petite-cafe.jpeg",
-  "Photography Styling": "/images/services/photography-styling.jpeg",
-  "Event Hosting": "/images/services/event-hosting.jpeg",
-};
-
-const imgFor = (s: Service): string => serviceImageOverrides[s.title] ?? s.image;
 
 export default async function ServicesPage({
   params,
@@ -85,7 +72,7 @@ export default async function ServicesPage({
 
           {/* Every Detail, Personally Curated — bundle's horizontal sticky scroller */}
           <ServicesHorizontalScroller
-            services={content.allServices.map((s) => ({ ...s, resolvedImage: imgFor(s) }))}
+            services={content.allServices.map((s) => ({ ...s, resolvedImage: s.image }))}
             headingLine1={t("scrollerLine1")}
             headingLine2={t("scrollerLine2")}
           />
