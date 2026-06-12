@@ -163,8 +163,11 @@ export function SiteFooter() {
         {/* Credentials */}
         <div className="flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left">
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-light text-cream/60">
+            <Link href="/mentions-legales" className={link}>
+              Mentions légales
+            </Link>
             <Link href="/cgv" className={link}>
-              Mentions légales et CGV
+              CGV
             </Link>
             <button
               type="button"
