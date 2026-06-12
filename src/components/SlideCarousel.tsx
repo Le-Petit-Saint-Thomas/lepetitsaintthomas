@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export type CarouselItem = { src: string; title?: string; alt?: string };
 
 /**
- * Lightweight scroll-snap carousel (one slide visible). Native swipe/scroll on
- * touch, arrow buttons + dots on desktop. No external carousel dependency.
+ * Editorial scroll-snap carousel (one slide visible). Native swipe/scroll on
+ * touch; an understated control bar below the image (line markers + bordered
+ * arrows) matches the site's button language. No external carousel dependency.
  */
 export function Carousel({
   items,
@@ -20,29 +22,37 @@ export function Carousel({
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
-  const scrollTo = useCallback((i: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const clamped = Math.max(0, Math.min(items.length - 1, i));
-    track.scrollTo({ left: clamped * track.clientWidth, behavior: "smooth" });
-  }, [items.length]);
+  const scrollTo = useCallback(
+    (i: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      const clamped = Math.max(0, Math.min(items.length - 1, i));
+      track.scrollTo({ left: clamped * track.clientWidth, behavior: "smooth" });
+    },
+    [items.length]
+  );
 
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
     const onScroll = () => {
-      const i = Math.round(track.scrollLeft / track.clientWidth);
-      setActive(i);
+      setActive(Math.round(track.scrollLeft / track.clientWidth));
     };
     track.addEventListener("scroll", onScroll, { passive: true });
     return () => track.removeEventListener("scroll", onScroll);
   }, []);
 
+  const arrow =
+    "flex size-11 items-center justify-center border border-border bg-background text-foreground transition-colors duration-300 hover:border-primary hover:text-primary disabled:cursor-default disabled:border-border disabled:text-foreground/25 disabled:hover:border-border";
+
   return (
-    <div className="relative w-full">
+    <div className="w-full">
       <div
         ref={trackRef}
-        className={`flex w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${aspect}`}
+        className={cn(
+          "flex w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          aspect
+        )}
         data-lenis-prevent
       >
         {items.map((item) => (
@@ -59,7 +69,7 @@ export function Carousel({
             />
             {item.title && (
               <>
-                <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/55 to-transparent" />
                 <span className="absolute bottom-5 left-5 font-serif text-2xl italic text-white md:text-3xl">
                   {item.title}
                 </span>
@@ -69,40 +79,55 @@ export function Carousel({
         ))}
       </div>
 
-      {/* Arrows */}
-      <button
-        type="button"
-        aria-label="Image précédente"
-        onClick={() => scrollTo(active - 1)}
-        className="absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center bg-white/85 text-foreground transition-colors hover:bg-white disabled:opacity-0"
-        disabled={active === 0}
-      >
-        <ChevronLeft className="size-5" />
-      </button>
-      <button
-        type="button"
-        aria-label="Image suivante"
-        onClick={() => scrollTo(active + 1)}
-        className="absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center bg-white/85 text-foreground transition-colors hover:bg-white disabled:opacity-0"
-        disabled={active === items.length - 1}
-      >
-        <ChevronRight className="size-5" />
-      </button>
+      {/* Control bar */}
+      <div className="mt-5 flex items-center justify-between">
+        {/* Line markers + counter */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5">
+            {items.map((item, i) => (
+              <button
+                key={item.src}
+                type="button"
+                aria-label={`Aller à l'image ${i + 1}`}
+                aria-current={i === active}
+                onClick={() => scrollTo(i)}
+                className="py-2"
+              >
+                <span
+                  className={cn(
+                    "block h-px transition-all duration-300",
+                    i === active ? "w-8 bg-primary" : "w-4 bg-foreground/25"
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <span className="font-barlow text-xs uppercase tracking-[0.18em] text-foreground/40">
+            {String(active + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
+          </span>
+        </div>
 
-      {/* Dots */}
-      <div className="mt-4 flex justify-center gap-2">
-        {items.map((item, i) => (
+        {/* Arrows */}
+        <div className="flex items-center gap-2.5">
           <button
-            key={item.src}
             type="button"
-            aria-label={`Aller à l'image ${i + 1}`}
-            aria-current={i === active}
-            onClick={() => scrollTo(i)}
-            className={`h-1.5 rounded-full transition-all duration-300 ${
-              i === active ? "w-6 bg-primary" : "w-1.5 bg-foreground/25"
-            }`}
-          />
-        ))}
+            aria-label="Image précédente"
+            onClick={() => scrollTo(active - 1)}
+            disabled={active === 0}
+            className={arrow}
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Image suivante"
+            onClick={() => scrollTo(active + 1)}
+            disabled={active === items.length - 1}
+            className={arrow}
+          >
+            <ChevronRight className="size-5" />
+          </button>
+        </div>
       </div>
     </div>
   );
