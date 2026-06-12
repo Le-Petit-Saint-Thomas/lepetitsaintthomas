@@ -3,14 +3,17 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
- * Full-bleed hero: Ken-Burns banner, dark bottom scrim, the restaurant name as
- * the (now visible) H1 in Goudy, and the two primary CTAs. Same destinations as
- * the legacy hero buttons ("Réserver une table" / "Offrir une expérience").
+ * Full-bleed hero: a muted, looping video teaser (a 3:42–4:30 excerpt of the
+ * Vimeo film) behind a dark bottom scrim, with the restaurant name as the
+ * (visible) H1 in Goudy and the two primary CTAs ("Réserver une table" /
+ * "Offrir une expérience"). Mirrors the video-background technique used by
+ * {@link VideoHero} on /about: plain HTML5 video (autoPlay/loop/muted/
+ * playsInline), so it costs no client JS beyond the entrance animation. MP4 is
+ * the Safari/iOS fallback for the VP9 WebM; the browser downloads only one.
  */
 export function HomeHero() {
   const t = useTranslations("home");
@@ -26,15 +29,20 @@ export function HomeHero() {
         };
 
   return (
-    <section className="relative flex min-h-svh min-h-dvh w-full items-end overflow-hidden">
-      <KenBurnsImage
-        src="/photos/home/banner.jpg"
-        alt={t("hero.bannerAlt")}
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover"
-      />
+    <section className="relative flex min-h-svh min-h-dvh w-full items-end overflow-hidden bg-black">
+      <video
+        className="absolute inset-0 h-full w-full object-cover object-center"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        poster="/videos/pst-home-poster.jpg"
+        aria-hidden="true"
+      >
+        <source src="/videos/pst-home.webm" type="video/webm" />
+        <source src="/videos/pst-home.mp4" type="video/mp4" />
+      </video>
       {/* Scrim for legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/25" />
 
