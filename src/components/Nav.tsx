@@ -79,10 +79,14 @@ export function Nav() {
         animate={{ y: hidden ? "-100%" : "0%" }}
         transition={BAR_TRANSITION}
         className={cn(
-          "fixed inset-x-0 top-0 z-40 transition-colors duration-500",
-          onLight
-            ? "bg-background/95 text-foreground shadow-[0_1px_0_0_var(--color-border)] backdrop-blur"
-            : "bg-transparent text-white"
+          // z-50 keeps the bar (and its close button) above the open menu panel
+          // (z-40); otherwise the cream panel would cover the X.
+          "fixed inset-x-0 top-0 z-50 transition-colors duration-500",
+          open
+            ? "bg-transparent text-foreground"
+            : onLight
+              ? "bg-background/95 text-foreground shadow-[0_1px_0_0_var(--color-border)] backdrop-blur"
+              : "bg-transparent text-white"
         )}
       >
         <nav
