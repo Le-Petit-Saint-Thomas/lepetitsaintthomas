@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ReservationForm } from "@/components/ReservationForm";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ type FormType = "restaurant" | "catering";
  * reservation forms. The initial form is read from the `?type=` query param.
  */
 export function BookingSection() {
+  const t = useTranslations("booking");
   const params = useSearchParams();
   const initial = params?.get("type") === "catering" ? "catering" : "restaurant";
   const [formType, setFormType] = useState<FormType>(initial);
@@ -29,10 +31,10 @@ export function BookingSection() {
       <section className="bg-primary text-white">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-5 pb-12 pt-28 text-center md:pt-36">
           <h1 className="font-serif text-[44px] italic leading-[1.05] md:text-[64px]">
-            Réservations &amp; Devis
+            {t("section.title")}
           </h1>
           <p className="font-barlow text-sm font-light">
-            Sélectionnez le formulaire de votre choix :
+            {t("section.selectForm")}
           </p>
           <div className="grid w-full gap-3 sm:grid-cols-2">
             <button
@@ -40,24 +42,24 @@ export function BookingSection() {
               onClick={() => setFormType("restaurant")}
               className={toggle(formType === "restaurant")}
             >
-              Réserver
-              <span className="lowercase">une table au restaurant</span>
+              {t("section.tabReserveLine1")}
+              <span className="lowercase">{t("section.tabReserveLine2")}</span>
             </button>
             <button
               type="button"
               onClick={() => setFormType("catering")}
               className={toggle(formType === "catering")}
             >
-              Devis sur-mesure
-              <span className="lowercase">prestations traiteur</span>
+              {t("section.tabQuoteLine1")}
+              <span className="lowercase">{t("section.tabQuoteLine2")}</span>
             </button>
           </div>
           <p className="font-barlow text-sm font-light">
-            Pour toutes autres demandes, contactez-nous au{" "}
+            {t("section.footnotePre")}{" "}
             <a href="tel:+330251490599" className="font-medium underline-offset-2 hover:underline">
               02 51 49 05 99
             </a>{" "}
-            ou par mail{" "}
+            {t("section.footnoteMid")}{" "}
             <a
               href="mailto:reservationssaintthomas@gmail.com"
               className="font-medium underline-offset-2 hover:underline"

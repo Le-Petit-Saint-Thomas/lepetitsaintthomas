@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { usePublicAnnouncement } from "@/hooks/announcement";
@@ -11,6 +12,7 @@ import { usePublicAnnouncement } from "@/hooks/announcement";
  * the rich-text content. Shown once per load when an announcement is active.
  */
 export function AnnouncementModal() {
+  const t = useTranslations("common");
   const { announcement, isLoading } = usePublicAnnouncement();
   // Derive visibility from the (async) announcement + a local dismiss flag —
   // no setState-in-effect needed for opening.
@@ -44,7 +46,7 @@ export function AnnouncementModal() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={announcement.title ?? "Annonce"}
+            aria-label={announcement.title ?? t("announcement")}
             className="relative z-10 w-full max-w-lg bg-cream p-8 shadow-xl md:p-10"
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -53,7 +55,7 @@ export function AnnouncementModal() {
           >
             <button
               type="button"
-              aria-label="Fermer"
+              aria-label={t("close")}
               onClick={() => setDismissed(true)}
               className="absolute right-4 top-4 flex size-8 items-center justify-center text-foreground/60 transition-colors hover:text-foreground"
             >

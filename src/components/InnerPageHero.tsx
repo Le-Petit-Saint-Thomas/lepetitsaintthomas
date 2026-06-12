@@ -32,7 +32,7 @@ export function InnerPageHero({
         };
 
   return (
-    <section className="relative flex min-h-[58svh] w-full items-end overflow-hidden">
+    <section className="relative flex min-h-svh min-h-dvh w-full items-end overflow-hidden">
       <KenBurnsImage
         src={image}
         alt={alt}
@@ -42,6 +42,8 @@ export function InnerPageHero({
         className="object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30" />
+      {/* Slight brand-rust wash at the bottom, over the black scrim. */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#c25e1c]/25 via-transparent to-transparent" />
       <div className="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-14 md:px-10 md:pb-20">
         {eyebrow && (
           <motion.p {...rise(0.1)} className="text-label text-white/85">

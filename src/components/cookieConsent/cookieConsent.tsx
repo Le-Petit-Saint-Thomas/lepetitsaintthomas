@@ -1,4 +1,5 @@
 import { FC, useEffect } from 'react';
+import { useLocale } from 'next-intl';
 import * as CookieConsentLib from 'vanilla-cookieconsent';
 
 const MEASUREMENT_ID = process.env.NEXT_PUBLIC_MEASUREMENT_ID;
@@ -47,6 +48,7 @@ const disableGoogleAnalytics = () => {
  * loads once the visitor accepts.
  */
 export const CookieConsent: FC = () => {
+  const locale = useLocale();
   useEffect(() => {
     // Initialise once (guard against React strict-mode double-invocation).
     if (document.getElementById('cc-main')) {
@@ -83,7 +85,7 @@ export const CookieConsent: FC = () => {
         },
       },
       language: {
-        default: 'fr',
+        default: locale === 'en' ? 'en' : 'fr',
         translations: {
           fr: {
             consentModal: {
@@ -116,10 +118,41 @@ export const CookieConsent: FC = () => {
               ],
             },
           },
+          en: {
+            consentModal: {
+              title: 'Welcome to Le Petit Saint Thomas',
+              description:
+                'We use a few cookies to measure site traffic and improve your visit. You choose what you accept.',
+              acceptAllBtn: 'Accept all',
+              acceptNecessaryBtn: 'Reject all',
+              showPreferencesBtn: 'Customise',
+            },
+            preferencesModal: {
+              title: 'Cookie settings',
+              acceptAllBtn: 'Accept all',
+              acceptNecessaryBtn: 'Reject all',
+              savePreferencesBtn: 'Save my choices',
+              closeIconLabel: 'Close',
+              sections: [
+                {
+                  title: 'Strictly necessary cookies',
+                  description:
+                    'These cookies are essential for the site to work properly. They are always active.',
+                  linkedCategory: 'necessary',
+                },
+                {
+                  title: 'Audience measurement',
+                  description:
+                    'These cookies help us understand how the site is used, so we can improve it (Google Analytics).',
+                  linkedCategory: 'analytics',
+                },
+              ],
+            },
+          },
         },
       },
     });
-  }, []);
+  }, [locale]);
 
   return null;
 };

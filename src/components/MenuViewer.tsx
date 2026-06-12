@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePublicMenus } from "@/hooks/menu";
 import { MenuType } from "@/types/menu";
 import { PdfDocument } from "@/components/PdfDocument";
@@ -21,22 +22,18 @@ function StatusBand({ children }: { children: React.ReactNode }) {
 }
 
 export function MenuViewer() {
+  const t = useTranslations("menu");
   const { menus, isLoading, isError } = usePublicMenus();
 
-  if (isLoading) return <StatusBand>Chargement des menus…</StatusBand>;
-  if (isError)
-    return (
-      <StatusBand>
-        Une erreur est survenue lors du chargement des menus.
-      </StatusBand>
-    );
+  if (isLoading) return <StatusBand>{t("viewer.loading")}</StatusBand>;
+  if (isError) return <StatusBand>{t("viewer.error")}</StatusBand>;
 
   const sortedMenus = MENU_DISPLAY_ORDER.map((type) =>
     menus.find((m) => m.type === type)
   ).filter((m) => m && m.pdfUrl);
 
   if (sortedMenus.length === 0)
-    return <StatusBand>Aucun menu disponible pour le moment.</StatusBand>;
+    return <StatusBand>{t("viewer.empty")}</StatusBand>;
 
   return (
     <>

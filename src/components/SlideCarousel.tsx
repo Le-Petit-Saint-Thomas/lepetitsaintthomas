@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function Carousel({
   items: CarouselItem[];
   aspect?: string;
 }) {
+  const t = useTranslations("common");
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduce = useReducedMotion();
@@ -106,7 +108,7 @@ export function Carousel({
       <div className="absolute bottom-5 right-5 flex gap-1.5">
         <motion.button
           type="button"
-          aria-label="Image précédente"
+          aria-label={t("previousImage")}
           onClick={() => go(active - 1)}
           className="appearance-none border-0 bg-transparent p-1.5 text-white"
           whileHover={{ scale: 1.3 }}
@@ -117,7 +119,7 @@ export function Carousel({
         </motion.button>
         <motion.button
           type="button"
-          aria-label="Image suivante"
+          aria-label={t("nextImage")}
           onClick={() => go(active + 1)}
           className="appearance-none border-0 bg-transparent p-1.5 text-white"
           whileHover={{ scale: 1.3 }}

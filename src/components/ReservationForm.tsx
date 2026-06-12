@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,35 +11,17 @@ import { useCreateBooking } from "@/hooks/booking/booking";
 
 type Variant = "restaurant" | "catering";
 
-// Valid service times (restaurant only) — lunch 12:00–13:30, dinner 19:30–21:00.
-const LUNCH = ["12:00", "12:15", "12:30", "12:45", "13:00", "13:15", "13:30"];
+// Valid service times (restaurant only) — lunch 12:15–13:45, dinner 19:30–21:00.
+const LUNCH = ["12:15", "12:30", "12:45", "13:00", "13:15", "13:30", "13:45"];
 const DINNER = ["19:30", "19:45", "20:00", "20:15", "20:30", "20:45", "21:00"];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const COPY = {
-  restaurant: {
-    bg: "bg-booking-restaurant-form",
-    title: "Réserver une table au restaurant",
-    subtitle:
-      "Votre réservation ne sera confirmée que lorsque vous aurez eu un retour de notre part.",
-    submit: "Réserver",
-    success:
-      "Votre demande de réservation a bien été envoyée. Nous vous recontacterons pour confirmer votre réservation.",
-  },
-  catering: {
-    bg: "bg-booking-catering-form",
-    title: "Demande de devis prestation traiteur",
-    subtitle:
-      "Votre demande de devis ne sera confirmée que lorsque vous aurez eu un retour de notre part.",
-    submit: "Envoyer",
-    success:
-      "Votre demande de devis a bien été envoyée. Nous vous recontacterons prochainement.",
-  },
-} as const;
-
-const ERROR_MSG =
-  "Nous n'avons pas pu enregistrer votre demande. Merci de nous contacter par téléphone ou directement par mail.";
+// Background image utility per variant (text lives in the "booking" messages).
+const BG: Record<Variant, string> = {
+  restaurant: "bg-booking-restaurant-form",
+  catering: "bg-booking-catering-form",
+};
 
 type Errors = Record<string, string>;
 
@@ -57,11 +40,26 @@ function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  // With an `htmlFor` this is a single labelled field. Without one the caption
+  // describes a group of controls (e.g. the time-slot buttons), so we render a
+  // plain caption + role="group" instead of an orphaned <label> — which both
+  // keeps the group accessible and avoids Chrome's "label not associated with a
+  // form field" issue.
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <Label htmlFor={htmlFor} required={required}>
-        {label}
-      </Label>
+    <div
+      className={cn("flex flex-col gap-2", className)}
+      {...(htmlFor ? {} : { role: "group", "aria-label": label })}
+    >
+      {htmlFor ? (
+        <Label htmlFor={htmlFor} required={required}>
+          {label}
+        </Label>
+      ) : (
+        <span className="font-barlow text-xs font-semibold uppercase tracking-[0.12em] text-foreground/70">
+          {label}
+          {required && <span className="ml-0.5 text-primary">*</span>}
+        </span>
+      )}
       {children}
       {error && (
         <span className="font-barlow text-xs text-destructive">{error}</span>
@@ -71,7 +69,8 @@ function Field({
 }
 
 export function ReservationForm({ variant }: { variant: Variant }) {
-  const copy = COPY[variant];
+  const t = useTranslations("booking");
+  const bg = BG[variant];
   const { createBooking, isMutating } = useCreateBooking();
 
   const [firstName, setFirstName] = useState("");
@@ -90,15 +89,15 @@ export function ReservationForm({ variant }: { variant: Variant }) {
 
   const validate = (): Errors => {
     const e: Errors = {};
-    if (!firstName.trim()) e.firstName = "Merci de renseigner votre prénom";
-    if (!lastName.trim()) e.lastName = "Merci de renseigner votre nom de famille";
-    if (!email.trim()) e.email = "Merci de rentrer votre e-mail";
-    else if (!EMAIL_RE.test(email)) e.email = "L'adresse e-mail n'est pas valide";
-    if (!phone.trim()) e.phone = "Merci de rentrer votre numéro de téléphone";
+    if (!firstName.trim()) e.firstName = t("validation.firstName");
+    if (!lastName.trim()) e.lastName = t("validation.lastName");
+    if (!email.trim()) e.email = t("validation.email");
+    else if (!EMAIL_RE.test(email)) e.email = t("validation.emailInvalid");
+    if (!phone.trim()) e.phone = t("validation.phone");
     if (isResto) {
-      if (!seats.trim()) e.seats = "Merci de rentrer le nombre de couverts";
-      if (!date) e.date = "Merci de sélectionner votre date de réservation";
-      if (!slot) e.slot = "Merci de choisir un horaire";
+      if (!seats.trim()) e.seats = t("validation.seats");
+      if (!date) e.date = t("validation.date");
+      if (!slot) e.slot = t("validation.slot");
     }
     return e;
   };
@@ -141,13 +140,13 @@ export function ReservationForm({ variant }: { variant: Variant }) {
 
   if (status === "ok") {
     return (
-      <div className={cn(copy.bg, "bg-cover bg-center px-5 py-16 lg:py-24")}>
+      <div className={cn(bg, "bg-cover bg-center px-5 py-16 lg:py-24")}>
         <div className="mx-auto max-w-3xl bg-white/85 p-10 text-center backdrop-blur">
           <h2 className="font-serif text-2xl italic text-primary md:text-3xl">
-            Merci !
+            {t("thanks")}
           </h2>
           <p className="mt-4 font-barlow text-[15px] font-light leading-relaxed text-foreground/80">
-            {copy.success}
+            {t(`${variant}.success`)}
           </p>
         </div>
       </div>
@@ -155,45 +154,49 @@ export function ReservationForm({ variant }: { variant: Variant }) {
   }
 
   return (
-    <div className={cn(copy.bg, "bg-cover bg-center px-5 py-16 lg:py-24")}>
+    <div className={cn(bg, "bg-cover bg-center px-5 py-16 lg:py-24")}>
       <div className="mx-auto max-w-3xl bg-white/85 p-6 backdrop-blur md:p-10">
         <h2 className="text-center font-serif text-2xl italic text-primary md:text-3xl">
-          {copy.title}
+          {t(`${variant}.title`)}
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-center font-barlow text-sm font-medium text-foreground/80">
-          {copy.subtitle}
+          {t(`${variant}.subtitle`)}
         </p>
 
         <form onSubmit={onSubmit} noValidate className="mt-8 grid gap-5 sm:grid-cols-2">
-          <Field label="Prénom" htmlFor="firstName" required error={errors.firstName}>
+          <Field label={t("fields.firstName")} htmlFor="firstName" required error={errors.firstName}>
             <Input
               id="firstName"
+              autoComplete="given-name"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               aria-invalid={!!errors.firstName}
             />
           </Field>
-          <Field label="Nom de famille" htmlFor="lastName" required error={errors.lastName}>
+          <Field label={t("fields.lastName")} htmlFor="lastName" required error={errors.lastName}>
             <Input
               id="lastName"
+              autoComplete="family-name"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               aria-invalid={!!errors.lastName}
             />
           </Field>
-          <Field label="E-mail" htmlFor="email" required error={errors.email} className="sm:col-span-2">
+          <Field label={t("fields.email")} htmlFor="email" required error={errors.email} className="sm:col-span-2">
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={!!errors.email}
             />
           </Field>
-          <Field label="Numéro de téléphone" htmlFor="phone" required error={errors.phone}>
+          <Field label={t("fields.phone")} htmlFor="phone" required error={errors.phone}>
             <Input
               id="phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               aria-invalid={!!errors.phone}
@@ -201,7 +204,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           </Field>
 
           {isResto ? (
-            <Field label="Nombre de couverts" htmlFor="seats" required error={errors.seats}>
+            <Field label={t("fields.seats")} htmlFor="seats" required error={errors.seats}>
               <Input
                 id="seats"
                 type="number"
@@ -212,7 +215,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               />
             </Field>
           ) : (
-            <Field label="Lieu de l'évènement" htmlFor="eventLocation">
+            <Field label={t("fields.eventLocation")} htmlFor="eventLocation">
               <Input
                 id="eventLocation"
                 value={eventLocation}
@@ -222,7 +225,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           )}
 
           <Field
-            label={isResto ? "Date souhaitée" : "Date de l'évènement"}
+            label={isResto ? t("fields.dateResto") : t("fields.dateCatering")}
             htmlFor="date"
             required={isResto}
             error={errors.date}
@@ -239,7 +242,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           </Field>
 
           {!isResto && (
-            <Field label="Nombre de convives attendus" htmlFor="seatsC">
+            <Field label={t("fields.guests")} htmlFor="seatsC">
               <Input
                 id="seatsC"
                 type="number"
@@ -251,11 +254,11 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           )}
 
           {isResto && (
-            <Field label="Horaire" required error={errors.slot} className="sm:col-span-2">
+            <Field label={t("fields.schedule")} required error={errors.slot} className="sm:col-span-2">
               <div className="flex flex-col gap-3">
                 {[
-                  { name: "Déjeuner", slots: LUNCH },
-                  { name: "Dîner", slots: DINNER },
+                  { name: t("slots.lunch"), slots: LUNCH },
+                  { name: t("slots.dinner"), slots: DINNER },
                 ].map((group) => (
                   <div key={group.name} className="flex flex-col gap-1.5">
                     <span className="font-barlow text-[11px] uppercase tracking-[0.12em] text-foreground/50">
@@ -284,15 +287,15 @@ export function ReservationForm({ variant }: { variant: Variant }) {
             </Field>
           )}
 
-          <Field label="Commentaire" htmlFor="comment" className="sm:col-span-2">
+          <Field label={t("fields.comment")} htmlFor="comment" className="sm:col-span-2">
             <Textarea
               id="comment"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder={
                 isResto
-                  ? "Merci de nous préciser si vous avez des allergies ou des régimes alimentaires spécifiques."
-                  : "Merci de nous donner un maximum d'indications sur la nature de votre évènement et vos souhaits afin que nous puissions cibler au mieux votre demande."
+                  ? t("placeholders.commentResto")
+                  : t("placeholders.commentCatering")
               }
             />
           </Field>
@@ -300,7 +303,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           <div className="flex flex-col items-center gap-3 sm:col-span-2">
             {status === "error" && (
               <p className="font-barlow text-sm text-destructive" role="alert">
-                {ERROR_MSG}
+                {t("error")}
               </p>
             )}
             <button
@@ -308,7 +311,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               disabled={isMutating}
               className="inline-flex items-center justify-center border border-primary bg-primary px-8 py-3.5 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary disabled:opacity-60"
             >
-              {isMutating ? "Envoi…" : copy.submit}
+              {isMutating ? t("submitting") : t(`${variant}.submit`)}
             </button>
           </div>
         </form>

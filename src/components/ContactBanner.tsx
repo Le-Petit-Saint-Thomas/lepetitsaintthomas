@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 
 /**
@@ -22,7 +22,7 @@ export function ContactBanner({
   const isInternal = cta.href.startsWith("/");
   const isHttp = cta.href.startsWith("http");
   return (
-    <section className="relative flex min-h-[42svh] w-full items-center justify-center overflow-hidden">
+    <section className="relative flex min-h-svh min-h-dvh w-full items-center justify-center overflow-hidden">
       <Image
         src={image}
         alt={alt}

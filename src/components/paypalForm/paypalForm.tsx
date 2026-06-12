@@ -1,4 +1,7 @@
+'use client';
+
 import { FC } from 'react';
+import { useTranslations } from 'next-intl';
 
 type LPSTPayPalFormProps = {
   value: string;
@@ -6,7 +9,8 @@ type LPSTPayPalFormProps = {
 };
 
 export const LPSTPayPalForm: FC<LPSTPayPalFormProps> = (props) => {
-  const { value, buttonLabel = 'Offrir ce coffret' } = props;
+  const t = useTranslations('offer');
+  const { value, buttonLabel = t('paypal.button') } = props;
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.currentTarget.submit();
