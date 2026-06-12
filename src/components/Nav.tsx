@@ -93,7 +93,18 @@ export function Nav() {
           aria-label="Navigation principale"
           className="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between px-5 md:h-[88px] md:px-10"
         >
-          <Link href="/" aria-label="Accueil" onClick={() => setOpen(false)}>
+          <Link
+            href="/"
+            aria-label="Accueil"
+            onClick={() => setOpen(false)}
+            className={cn(
+              "transition-opacity duration-300",
+              // Hide the logo while the mobile menu panel is open (the panel is
+              // the navigation; the bar only needs the close button).
+              open &&
+                "pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100"
+            )}
+          >
             {/* Two logo variants cross-faded so the wordmark stays legible on
                 either background without a layout shift. */}
             <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
