@@ -7,11 +7,6 @@ import {
   DEFAULT_DESCRIPTION,
   DEFAULT_OG_IMAGE,
 } from "@/config/site";
-import { Nav } from "@/components/Nav";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { CookieConsentMount } from "@/components/CookieConsentMount";
-import { AnnouncementModal } from "@/components/AnnouncementModal";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -36,6 +31,8 @@ export const metadata: Metadata = {
   },
 };
 
+// Root layout: just the document shell. The public marketing chrome lives in
+// app/(site)/layout.tsx; the admin shell in app/admin/layout.tsx.
 export default function RootLayout({
   children,
 }: {
@@ -43,15 +40,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fr">
-      <body className="app-shell">
-        <SmoothScrollProvider>
-          <Nav />
-          <main>{children}</main>
-          <SiteFooter />
-        </SmoothScrollProvider>
-        <CookieConsentMount />
-        <AnnouncementModal />
-      </body>
+      <body className="app-shell">{children}</body>
     </html>
   );
 }
