@@ -12,7 +12,10 @@
     "housings": "Hébergements",
     "menu": "Menu",
     "stayConnected": "Restons en contact",
-    "bookNow": "Réserver"
+    "bookNow": "Réserver",
+    "restaurant": "Restaurant",
+    "restaurantName": "Le Petit Saint Thomas",
+    "restaurantAria": "Restaurant Le Petit Saint Thomas (ouvre le site du restaurant)"
   },
   "common": {
     "book": "Réserver",

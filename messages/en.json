@@ -12,7 +12,10 @@
     "housings": "Accommodations",
     "menu": "Menu",
     "stayConnected": "Stay connected",
-    "bookNow": "Book"
+    "bookNow": "Book",
+    "restaurant": "Restaurant",
+    "restaurantName": "Le Petit Saint Thomas",
+    "restaurantAria": "Le Petit Saint Thomas restaurant (opens the restaurant website)"
   },
   "common": {
     "book": "Book",

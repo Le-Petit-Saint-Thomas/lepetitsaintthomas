@@ -12,6 +12,11 @@ import type { Locale } from "@/i18n/routing";
 
 const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const };
 
+// Sister-site link: this is the gîte/accommodation site; the restaurant lives on
+// its own domain. The restaurant's navbar links here, so we mirror that with an
+// always-visible link back so guests can hop between the two effortlessly.
+const RESTAURANT_URL = "https://lepetitsaintthomas.com/";
+
 export function Nav() {
   const content = getContent(useLocale() as Locale);
   const tn = useTranslations("nav");
@@ -100,6 +105,30 @@ export function Nav() {
             open ? "text-ink" : ""
           }`}
         >
+          {/*
+            Restaurant link — points at the sister restaurant site, sitting next
+            to the locale switcher so guests can hop between the two sites. A
+            plain <a> because it leaves the Next app entirely; styled as a quiet
+            uppercase text link in the same vocabulary as the book CTA. Desktop
+            only: on phones the top bar is too tight, so it moves into the
+            slide-out menu as its own category (see below).
+          */}
+          <a
+            href={RESTAURANT_URL}
+            aria-label={tn("restaurantAria")}
+            onClick={() => setOpen(false)}
+            className="hidden font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[0.02em] md:flex lg:text-[14px]"
+          >
+            <SlideUnderline>{tn("restaurant")}</SlideUnderline>
+          </a>
+
+          {/* Slim divider echoing the "/" separators in the locale switcher.
+              Pairs with the desktop-only restaurant link, so hidden on phones. */}
+          <span
+            aria-hidden
+            className="hidden h-[14px] w-px bg-current opacity-30 md:block md:h-[16px]"
+          />
+
           <LocaleSwitcher />
 
           {/* Slim divider echoing the "/" separators in the locale switcher. */}
@@ -209,6 +238,30 @@ export function Nav() {
           */}
           <div className="flex w-full flex-col items-start gap-0 md:flex-1 md:flex-row md:items-center md:justify-center">
             <div className="flex w-full flex-col-reverse gap-[30px] md:flex-row md:items-start md:gap-0">
+              {/*
+                Restaurant — sister-site category. Mobile only: desktop reaches it
+                from the top bar. It's the FIRST child here so that, under
+                flex-col-reverse, it renders at the very bottom of the stack —
+                i.e. directly below the Accommodations category.
+              */}
+              <section className="flex w-full flex-col items-start gap-[20px] md:hidden">
+                <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4">
+                  {tn("restaurant")}
+                </p>
+                <ul className="flex flex-col items-start gap-[15px]">
+                  <li>
+                    <a
+                      href={RESTAURANT_URL}
+                      aria-label={tn("restaurantAria")}
+                      onClick={() => setOpen(false)}
+                      className="font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink"
+                    >
+                      <SlideUnderline>{tn("restaurantName")}</SlideUnderline>
+                    </a>
+                  </li>
+                </ul>
+              </section>
+
               <section className="flex w-full flex-col items-start gap-[20px] md:w-1/2">
                 <p className="font-sans text-[12px] font-normal leading-[16.8px] tracking-[-0.04em] text-cream-4 lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]">
                   {tn("housings")}
