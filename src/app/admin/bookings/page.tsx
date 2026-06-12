@@ -1,46 +1,92 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Spin, Button, Table, message, Select, DatePicker } from "antd";
-import { ArrowLeftOutlined, DownloadOutlined } from "@ant-design/icons";
-import Link from "next/link";
-import dayjs, { type Dayjs } from "dayjs";
+import { toast } from "sonner";
+import { Download, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   useBookings,
   exportBookingEmailsCsv,
 } from "@/hooks/booking/bookingAdmin";
 import { Booking, CATEGORY_LABELS } from "@/types/booking";
 import { AdminGuard } from "../AdminGuard";
+import { AdminPage } from "../AdminPage";
+import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { Spinner } from "@/components/ui/spinner";
 
 const PAGE_SIZE = 50;
 type Category = Booking["category"];
 
+const isSameDay = (iso: string, d: Date) => {
+  const a = new Date(iso);
+  return (
+    a.getFullYear() === d.getFullYear() &&
+    a.getMonth() === d.getMonth() &&
+    a.getDate() === d.getDate()
+  );
+};
+
+const dt = (date?: string, withTime = true) =>
+  date
+    ? new Date(date).toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+      })
+    : "—";
+
+/** Click-to-copy table cell. */
+function Cell({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <td
+      onClick={(e) => {
+        const text = (e.currentTarget as HTMLElement).innerText?.trim();
+        if (text && text !== "—") {
+          navigator.clipboard.writeText(text);
+          toast.success("Copié");
+        }
+      }}
+      className={`cursor-pointer whitespace-nowrap px-3 py-3 align-top ${className ?? ""}`}
+    >
+      {children}
+    </td>
+  );
+}
+
 function BookingsContent() {
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<Category | null>(null);
-  const [dateFilter, setDateFilter] = useState<Dayjs | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<Category | "">("");
+  const [dateFilter, setDateFilter] = useState<Date | undefined>();
   const { data, isLoading, isError, mutate } = useBookings(page, PAGE_SIZE);
 
-  const filteredBookings = useMemo(() => {
-    let bookings = data?.bookings || [];
-    if (categoryFilter)
-      bookings = bookings.filter((b) => b.category === categoryFilter);
+  const filtered = useMemo(() => {
+    let rows = data?.bookings || [];
+    if (categoryFilter) rows = rows.filter((b) => b.category === categoryFilter);
     if (dateFilter)
-      bookings = bookings.filter((b) => {
-        if (!b.arrivalDate) return false;
-        return dayjs(b.arrivalDate).isSame(dateFilter, "day");
-      });
-    return bookings;
+      rows = rows.filter(
+        (b) => b.arrivalDate && isSameDay(b.arrivalDate, dateFilter)
+      );
+    return rows;
   }, [data?.bookings, categoryFilter, dateFilter]);
+
+  const total = data?.count || 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const handleExport = async () => {
     setExporting(true);
     try {
       await exportBookingEmailsCsv();
-      message.success("Export CSV téléchargé");
+      toast.success("Export CSV téléchargé");
     } catch (error) {
-      message.error(
+      toast.error(
         error instanceof Error ? error.message : "Erreur lors de l'export"
       );
     } finally {
@@ -48,188 +94,153 @@ function BookingsContent() {
     }
   };
 
-  const copyCell = {
-    onCell: () => ({
-      onClick: (e: React.MouseEvent<HTMLElement>) => {
-        const text = (e.currentTarget as HTMLElement).innerText?.trim();
-        if (text && text !== "—") {
-          navigator.clipboard.writeText(text);
-          message.success("Copié");
-        }
-      },
-      style: { cursor: "pointer" },
-    }),
-  };
-
-  const columns = [
-    {
-      title: "Date d'arrivée",
-      dataIndex: "arrivalDate",
-      key: "arrivalDate",
-      ...copyCell,
-      render: (date: string | undefined) =>
-        date
-          ? new Date(date).toLocaleDateString("fr-FR", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-          : "—",
-    },
-    {
-      title: "Nom",
-      key: "name",
-      ...copyCell,
-      render: (_: unknown, record: Booking) =>
-        `${record.firstName} ${record.lastName}`,
-    },
-    { title: "Email", dataIndex: "email", key: "email", ...copyCell },
-    { title: "Téléphone", dataIndex: "phone", key: "phone", ...copyCell },
-    {
-      title: "Couverts",
-      dataIndex: "seats",
-      key: "seats",
-      align: "center" as const,
-      ...copyCell,
-      render: (seats: number | undefined) => seats ?? "—",
-    },
-    {
-      title: "Catégorie",
-      dataIndex: "category",
-      key: "category",
-      ...copyCell,
-      render: (category: Category) => CATEGORY_LABELS[category] || category,
-    },
-    {
-      title: "Commentaire",
-      dataIndex: "comment",
-      key: "comment",
-      ellipsis: true,
-      ...copyCell,
-      render: (comment: string | undefined) => comment || "—",
-    },
-    {
-      title: "Créée le",
-      dataIndex: "createdAt",
-      key: "createdAt",
-      ...copyCell,
-      render: (date: string) =>
-        new Date(date).toLocaleDateString("fr-FR", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-    },
-  ];
-
   if (isError) {
     return (
-      <div style={{ padding: "40px", textAlign: "center" }}>
-        <p style={{ color: "#ff4d4f" }}>
-          Erreur lors du chargement des réservations
-        </p>
-        <Button onClick={() => mutate()}>Réessayer</Button>
-      </div>
+      <AdminPage title="Réservations">
+        <div className="py-10 text-center">
+          <p className="mb-4 font-barlow text-sm text-destructive">
+            Erreur lors du chargement des réservations
+          </p>
+          <Button variant="outline" size="lg" onClick={() => mutate()}>
+            Réessayer
+          </Button>
+        </div>
+      </AdminPage>
     );
   }
 
   return (
-    <div style={{ padding: "24px", maxWidth: "1200px", margin: "0 auto" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <Link
-          href="/admin"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            color: "#666",
-            textDecoration: "none",
-            marginBottom: "16px",
-          }}
-        >
-          <ArrowLeftOutlined />
-          Retour au tableau de bord
-        </Link>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "16px",
-          }}
-        >
-          <div>
-            <h1 style={{ margin: 0 }}>Réservations</h1>
-            <p style={{ color: "#666", marginTop: "8px" }}>
-              Consultez les réservations et exportez les emails en CSV.
-            </p>
-          </div>
-          <Button
-            type="primary"
-            icon={<DownloadOutlined />}
-            onClick={handleExport}
-            loading={exporting}
-          >
-            Export CSV
-          </Button>
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: "flex",
-          gap: "12px",
-          marginBottom: "16px",
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <Select
-          placeholder="Catégorie"
-          allowClear
-          style={{ minWidth: 160 }}
+    <AdminPage
+      title="Réservations"
+      description="Consultez les réservations et exportez les emails en CSV."
+      maxWidth="max-w-6xl"
+      action={
+        <Button size="lg" onClick={handleExport} disabled={exporting}>
+          <Download className="size-4" />
+          {exporting ? "Export…" : "Export CSV"}
+        </Button>
+      }
+    >
+      {/* Filters */}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <select
           value={categoryFilter}
-          onChange={(value) => setCategoryFilter(value ?? null)}
-          options={Object.entries(CATEGORY_LABELS).map(([value, label]) => ({
-            value,
-            label,
-          }))}
-        />
-        <DatePicker
-          format="DD/MM/YYYY"
-          placeholder="Date d'arrivée"
-          value={dateFilter}
-          onChange={(date) => setDateFilter(date)}
-          allowClear
-        />
+          onChange={(e) => setCategoryFilter(e.target.value as Category | "")}
+          className="h-11 min-w-44 border border-input bg-background px-3 font-barlow text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+        >
+          <option value="">Toutes catégories</option>
+          {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <div className="w-56">
+          <DateField
+            value={dateFilter}
+            onChange={setDateFilter}
+            placeholder="Date d'arrivée"
+            clearable
+          />
+        </div>
       </div>
 
       {isLoading ? (
-        <div style={{ textAlign: "center", padding: "40px" }}>
-          <Spin size="large" />
+        <div className="flex justify-center py-16">
+          <Spinner />
         </div>
       ) : (
-        <Table
-          dataSource={filteredBookings}
-          columns={columns}
-          rowKey="id"
-          pagination={{
-            current: page,
-            pageSize: PAGE_SIZE,
-            total: data?.count || 0,
-            onChange: (p) => setPage(p),
-            showTotal: (total) =>
-              `${total} réservation${total > 1 ? "s" : ""}`,
-          }}
-          scroll={{ x: 900 }}
-        />
+        <>
+          <div className="overflow-x-auto border border-border bg-white">
+            <table className="w-full border-collapse font-barlow text-sm">
+              <thead>
+                <tr className="border-b border-border bg-cream/60 text-left">
+                  {[
+                    "Date d'arrivée",
+                    "Nom",
+                    "Email",
+                    "Téléphone",
+                    "Couverts",
+                    "Catégorie",
+                    "Commentaire",
+                    "Créée le",
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-foreground/50"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="px-3 py-10 text-center text-foreground/50"
+                    >
+                      Aucune réservation
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((b) => (
+                    <tr
+                      key={b.id}
+                      className="border-b border-border/60 last:border-0 hover:bg-cream/40"
+                    >
+                      <Cell>{dt(b.arrivalDate)}</Cell>
+                      <Cell>
+                        {b.firstName} {b.lastName}
+                      </Cell>
+                      <Cell>{b.email}</Cell>
+                      <Cell>{b.phone}</Cell>
+                      <Cell className="text-center">{b.seats ?? "—"}</Cell>
+                      <Cell>{CATEGORY_LABELS[b.category] || b.category}</Cell>
+                      <Cell className="max-w-xs truncate whitespace-normal">
+                        {b.comment || "—"}
+                      </Cell>
+                      <Cell>{dt(b.createdAt)}</Cell>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="mt-5 flex items-center justify-between">
+            <span className="font-barlow text-sm text-foreground/60">
+              {total} réservation{total > 1 ? "s" : ""}
+            </span>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Page précédente"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="font-barlow text-sm text-foreground/60">
+                {page} / {pages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Page suivante"
+                disabled={page >= pages}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </div>
+        </>
       )}
-    </div>
+    </AdminPage>
   );
 }
 

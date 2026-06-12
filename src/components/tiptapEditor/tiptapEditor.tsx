@@ -4,15 +4,15 @@ import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { FC, useEffect, useCallback } from 'react';
 import {
-  BoldOutlined,
-  ItalicOutlined,
-  StrikethroughOutlined,
-  OrderedListOutlined,
-  UnorderedListOutlined,
-  LinkOutlined,
-  UndoOutlined,
-  RedoOutlined,
-} from '@ant-design/icons';
+  Bold,
+  Italic,
+  Strikethrough,
+  ListOrdered,
+  List,
+  Link2,
+  Undo2,
+  Redo2,
+} from 'lucide-react';
 
 interface LPSTTiptapEditorProps {
   value: string;
@@ -88,7 +88,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('bold') ? 'is-active' : ''}
           title="Gras"
         >
-          <BoldOutlined />
+          <Bold className="size-4" />
         </button>
         <button
           type="button"
@@ -96,7 +96,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('italic') ? 'is-active' : ''}
           title="Italique"
         >
-          <ItalicOutlined />
+          <Italic className="size-4" />
         </button>
         <button
           type="button"
@@ -104,7 +104,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('strike') ? 'is-active' : ''}
           title="Barré"
         >
-          <StrikethroughOutlined />
+          <Strikethrough className="size-4" />
         </button>
 
         <div className="toolbar-divider" />
@@ -144,7 +144,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('bulletList') ? 'is-active' : ''}
           title="Liste à puces"
         >
-          <UnorderedListOutlined />
+          <List className="size-4" />
         </button>
         <button
           type="button"
@@ -152,7 +152,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('orderedList') ? 'is-active' : ''}
           title="Liste numérotée"
         >
-          <OrderedListOutlined />
+          <ListOrdered className="size-4" />
         </button>
 
         <div className="toolbar-divider" />
@@ -164,7 +164,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           className={editor.isActive('link') ? 'is-active' : ''}
           title="Lien"
         >
-          <LinkOutlined />
+          <Link2 className="size-4" />
         </button>
 
         <div className="toolbar-divider" />
@@ -176,7 +176,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           disabled={!editor.can().undo()}
           title="Annuler"
         >
-          <UndoOutlined />
+          <Undo2 className="size-4" />
         </button>
         <button
           type="button"
@@ -184,7 +184,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
           disabled={!editor.can().redo()}
           title="Rétablir"
         >
-          <RedoOutlined />
+          <Redo2 className="size-4" />
         </button>
       </div>
 

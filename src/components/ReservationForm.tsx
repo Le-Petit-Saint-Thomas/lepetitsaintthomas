@@ -233,6 +233,8 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               value={date}
               onChange={setDate}
               invalid={!!errors.date}
+              // Closed Monday/Tuesday, and only future dates.
+              disabled={[{ before: new Date() }, { dayOfWeek: [1, 2] }]}
             />
           </Field>
 

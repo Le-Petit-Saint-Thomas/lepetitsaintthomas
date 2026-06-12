@@ -41,9 +41,10 @@ const disableGoogleAnalytics = () => {
 };
 
 /**
- * Cookie consent banner powered by vanilla-cookieconsent (orestbida).
- * Styling lives in `src/styles/vendors/_cookieconsent.scss`; Google Analytics
- * is wired as a service so it only loads once the visitor accepts.
+ * Cookie consent banner powered by vanilla-cookieconsent (orestbida). Styling:
+ * the library base CSS + `src/components/cookie-consent-theme.css` (both loaded
+ * by CookieConsentMount). Google Analytics is wired as a service so it only
+ * loads once the visitor accepts.
  */
 export const CookieConsent: FC = () => {
   useEffect(() => {

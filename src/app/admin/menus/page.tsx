@@ -1,15 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Spin, Switch, Button, message, Modal } from "antd";
-import {
-  UploadOutlined,
-  FileOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  ArrowLeftOutlined,
-} from "@ant-design/icons";
-import Link from "next/link";
+import { toast } from "sonner";
+import { Upload, FileText, Trash2, Eye } from "lucide-react";
 import {
   useMenus,
   uploadMenuPdf,
@@ -18,33 +11,36 @@ import {
 } from "@/hooks/menu";
 import { Menu, MENU_TYPE_LABELS, MenuType } from "@/types/menu";
 import { AdminGuard } from "../AdminGuard";
+import { AdminPage } from "../AdminPage";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Spinner } from "@/components/ui/spinner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-interface MenuCardProps {
-  menu: Menu;
-  onToggle: () => void;
-  onUpload: (file: File) => void;
-  onDelete: () => void;
-  isLoading: boolean;
-}
-
-const MenuCard = ({
+function MenuCard({
   menu,
   onToggle,
   onUpload,
   onDelete,
   isLoading,
-}: MenuCardProps) => {
+}: {
+  menu: Menu;
+  onToggle: () => void;
+  onUpload: (file: File) => void;
+  onDelete: () => void;
+  isLoading: boolean;
+}) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.type !== "application/pdf") {
-        message.error("Seuls les fichiers PDF sont acceptés");
+        toast.error("Seuls les fichiers PDF sont acceptés");
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
-        message.error("Le fichier ne doit pas dépasser 10 Mo");
+        toast.error("Le fichier ne doit pas dépasser 10 Mo");
         return;
       }
       onUpload(file);
@@ -54,93 +50,66 @@ const MenuCard = ({
 
   return (
     <div
-      style={{
-        border: "1px solid #e6ddd3",
-        padding: "20px",
-        marginBottom: "16px",
-        backgroundColor: menu.pdfUrl ? "#fff" : "#faf7f3",
-      }}
+      className={`border border-border p-5 ${menu.pdfUrl ? "bg-white" : "bg-cream/40"}`}
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "16px",
-        }}
-      >
+      <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h3 style={{ margin: 0, fontSize: "18px" }}>
+          <h3 className="font-serif text-xl italic text-foreground">
             {MENU_TYPE_LABELS[menu.type]}
           </h3>
-          <span style={{ color: "#666", fontSize: "12px" }}>{menu.type}</span>
+          <span className="font-barlow text-xs text-foreground/40">
+            {menu.type}
+          </span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ color: "#666", fontSize: "14px" }}>
+        <div className="flex items-center gap-2.5">
+          <span className="font-barlow text-xs text-foreground/50">
             {menu.isActive ? "Actif" : "Inactif"}
           </span>
           <Switch
             checked={menu.isActive}
-            onChange={onToggle}
+            onCheckedChange={onToggle}
             disabled={!menu.pdfUrl || isLoading}
-            loading={isLoading}
           />
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="flex flex-wrap items-center gap-3">
         {menu.pdfUrl ? (
           <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                color: "#52c41a",
-                flex: 1,
-              }}
-            >
-              <FileOutlined />
-              <span>PDF téléchargé</span>
-            </div>
-            <Button
-              icon={<EyeOutlined />}
-              href={menu.pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <span className="flex flex-1 items-center gap-2 font-barlow text-sm text-emerald-700">
+              <FileText className="size-4" />
+              PDF téléchargé
+            </span>
+            <Button variant="outline" size="lg" render={<a href={menu.pdfUrl} target="_blank" rel="noopener noreferrer" />}>
+              <Eye className="size-4" />
               Voir
             </Button>
             <Button
-              icon={<UploadOutlined />}
+              variant="outline"
+              size="lg"
               onClick={() => fileInputRef.current?.click()}
-              loading={isLoading}
+              disabled={isLoading}
             >
+              <Upload className="size-4" />
               Remplacer
             </Button>
             <Button
-              icon={<DeleteOutlined />}
-              danger
+              variant="destructive"
+              size="lg"
               onClick={onDelete}
-              loading={isLoading}
+              disabled={isLoading}
             >
+              <Trash2 className="size-4" />
               Supprimer
             </Button>
           </>
         ) : (
           <Button
-            type="primary"
-            icon={<UploadOutlined />}
+            size="lg"
             onClick={() => fileInputRef.current?.click()}
-            loading={isLoading}
+            disabled={isLoading}
           >
+            <Upload className="size-4" />
             Télécharger un PDF
           </Button>
         )}
@@ -151,11 +120,11 @@ const MenuCard = ({
         type="file"
         accept="application/pdf"
         onChange={handleFileChange}
-        style={{ display: "none" }}
+        className="hidden"
       />
 
       {menu.updatedAt && (
-        <div style={{ marginTop: "12px", fontSize: "12px", color: "#999" }}>
+        <p className="mt-3 font-barlow text-xs text-foreground/40">
           Dernière mise à jour:{" "}
           {new Date(menu.updatedAt).toLocaleDateString("fr-FR", {
             day: "numeric",
@@ -164,24 +133,25 @@ const MenuCard = ({
             hour: "2-digit",
             minute: "2-digit",
           })}
-        </div>
+        </p>
       )}
     </div>
   );
-};
+}
 
 function MenusContent() {
   const { menus, isLoading, isError, mutate } = useMenus();
   const [loadingType, setLoadingType] = useState<MenuType | null>(null);
+  const [confirmType, setConfirmType] = useState<MenuType | null>(null);
 
   const handleToggle = async (type: MenuType) => {
     setLoadingType(type);
     try {
       await toggleMenuActive(type);
       await mutate();
-      message.success("Statut du menu mis à jour");
+      toast.success("Statut du menu mis à jour");
     } catch (error) {
-      message.error(
+      toast.error(
         error instanceof Error ? error.message : "Erreur lors de la mise à jour"
       );
     } finally {
@@ -192,12 +162,12 @@ function MenusContent() {
   const handleUpload = async (type: MenuType, file: File) => {
     setLoadingType(type);
     try {
-      const currentMenu = menus.find((m) => m.type === type);
-      await uploadMenuPdf(type, file, currentMenu?.isActive || false);
+      const current = menus.find((m) => m.type === type);
+      await uploadMenuPdf(type, file, current?.isActive || false);
       await mutate();
-      message.success("PDF téléchargé avec succès");
+      toast.success("PDF téléchargé avec succès");
     } catch (error) {
-      message.error(
+      toast.error(
         error instanceof Error ? error.message : "Erreur lors du téléchargement"
       );
     } finally {
@@ -205,84 +175,79 @@ function MenusContent() {
     }
   };
 
-  const handleDelete = (type: MenuType) => {
-    Modal.confirm({
-      title: "Supprimer le menu",
-      content: `Êtes-vous sûr de vouloir supprimer le menu "${MENU_TYPE_LABELS[type]}" ? Cette action est irréversible.`,
-      okText: "Supprimer",
-      okType: "danger",
-      cancelText: "Annuler",
-      onOk: async () => {
-        setLoadingType(type);
-        try {
-          await deleteMenu(type);
-          await mutate();
-          message.success("Menu supprimé");
-        } catch (error) {
-          message.error(
-            error instanceof Error
-              ? error.message
-              : "Erreur lors de la suppression"
-          );
-        } finally {
-          setLoadingType(null);
-        }
-      },
-    });
+  const handleDelete = async () => {
+    if (!confirmType) return;
+    const type = confirmType;
+    setLoadingType(type);
+    try {
+      await deleteMenu(type);
+      await mutate();
+      toast.success("Menu supprimé");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Erreur lors de la suppression"
+      );
+    } finally {
+      setLoadingType(null);
+      setConfirmType(null);
+    }
   };
 
   if (isError) {
     return (
-      <div style={{ padding: "40px", textAlign: "center" }}>
-        <p style={{ color: "#ff4d4f" }}>Erreur lors du chargement des menus</p>
-        <Button onClick={() => mutate()}>Réessayer</Button>
-      </div>
+      <AdminPage title="Gestion des Menus">
+        <div className="py-10 text-center">
+          <p className="mb-4 font-barlow text-sm text-destructive">
+            Erreur lors du chargement des menus
+          </p>
+          <Button variant="outline" size="lg" onClick={() => mutate()}>
+            Réessayer
+          </Button>
+        </div>
+      </AdminPage>
     );
   }
 
   return (
-    <div style={{ padding: "24px", maxWidth: "800px", margin: "0 auto" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <Link
-          href="/admin"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            color: "#666",
-            textDecoration: "none",
-            marginBottom: "16px",
-          }}
-        >
-          <ArrowLeftOutlined />
-          Retour au tableau de bord
-        </Link>
-        <h1 style={{ margin: 0 }}>Gestion des Menus</h1>
-        <p style={{ color: "#666", marginTop: "8px" }}>
-          Gérez les menus PDF de votre restaurant. Activez ou désactivez les
-          menus selon la saison.
-        </p>
-      </div>
-
+    <AdminPage
+      title="Gestion des Menus"
+      description="Gérez les menus PDF de votre restaurant. Activez ou désactivez les menus selon la saison."
+      maxWidth="max-w-3xl"
+    >
       {isLoading ? (
-        <div style={{ textAlign: "center", padding: "40px" }}>
-          <Spin size="large" />
+        <div className="flex justify-center py-16">
+          <Spinner />
         </div>
       ) : (
-        <div>
+        <div className="flex flex-col gap-4">
           {menus.map((menu) => (
             <MenuCard
               key={menu.type}
               menu={menu}
               onToggle={() => handleToggle(menu.type)}
               onUpload={(file) => handleUpload(menu.type, file)}
-              onDelete={() => handleDelete(menu.type)}
+              onDelete={() => setConfirmType(menu.type)}
               isLoading={loadingType === menu.type}
             />
           ))}
         </div>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={confirmType !== null}
+        title="Supprimer le menu"
+        description={
+          confirmType
+            ? `Êtes-vous sûr de vouloir supprimer le menu « ${MENU_TYPE_LABELS[confirmType]} » ? Cette action est irréversible.`
+            : undefined
+        }
+        confirmLabel="Supprimer"
+        danger
+        loading={loadingType === confirmType}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmType(null)}
+      />
+    </AdminPage>
   );
 }
 

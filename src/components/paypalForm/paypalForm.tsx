@@ -1,5 +1,4 @@
 import { FC } from 'react';
-import { LPSTButton } from '../button';
 
 type LPSTPayPalFormProps = {
   value: string;
@@ -19,12 +18,14 @@ export const LPSTPayPalForm: FC<LPSTPayPalFormProps> = (props) => {
       method="post"
       target="_blank"
       onSubmit={onSubmit}
-      style={{ display: 'inline-grid', justifyItems: 'center', alignContent: 'start', gap: '0.5rem' }}
+      className="inline-grid justify-items-center gap-2"
     >
-      <LPSTButton type="primary" htmlType="submit">
+      <button
+        type="submit"
+        className="inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary"
+      >
         {buttonLabel}
-      </LPSTButton>
-
+      </button>
     </form>
   );
 };

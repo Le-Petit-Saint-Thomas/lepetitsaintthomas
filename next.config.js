@@ -8,22 +8,8 @@ const nextConfig = {
   // local 192.168.1.0/24 subnet (e.g. phones/other devices on the LAN).
   allowedDevOrigins: ['192.168.1.*'],
   sassOptions: {
-    includePaths: [path.join(__dirname, 'styles')],
+    includePaths: [path.join(__dirname, 'src/styles')],
   },
-  /**
-   * @see {@link https://github.com/vercel/next.js/issues/62472}
-   */
-  transpilePackages: [
-    'antd',
-    '@ant-design',
-    'rc-util',
-    'rc-pagination',
-    'rc-picker',
-    'rc-notification',
-    'rc-tooltip',
-    'rc-tree',
-    'rc-table',
-  ],
 };
 
 // Wrap with the bundle analyzer (already a devDependency). Run `npm run analyze`

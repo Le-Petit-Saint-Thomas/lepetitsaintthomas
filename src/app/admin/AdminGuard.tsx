@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Spin } from "antd";
+import { Spinner } from "@/components/ui/spinner";
 import { useAuth } from "@/hooks/auth";
 
 /** Redirects to the admin login (/admin) when the visitor isn't authenticated. */
@@ -17,7 +17,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <Spin size="large" />
+        <Spinner />
       </div>
     );
   }

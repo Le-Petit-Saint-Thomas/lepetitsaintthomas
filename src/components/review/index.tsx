@@ -1,1 +1,0 @@
-export { LPSTReview } from './review';

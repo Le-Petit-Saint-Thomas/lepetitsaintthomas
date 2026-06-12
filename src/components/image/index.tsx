@@ -1,1 +1,0 @@
-export { LPSTImage } from './image';
