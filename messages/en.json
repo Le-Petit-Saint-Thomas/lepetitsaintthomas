@@ -34,7 +34,40 @@
     "socials": "SOCIALS",
     "terms": "Terms & conditions",
     "privacy": "Legal notice",
+    "manageCookies": "Cookies",
     "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved."
+  },
+  "cookieConsent": {
+    "consentModal": {
+      "title": "A word about cookies",
+      "description": "We use cookies to run the site and, with your consent, to measure how it is used. You decide what to accept. To learn more, see our <a href=\"/en/privacy-policy\">legal notice</a>.",
+      "acceptAllBtn": "Accept all",
+      "acceptNecessaryBtn": "Reject all",
+      "showPreferencesBtn": "Customise"
+    },
+    "preferencesModal": {
+      "title": "Cookie preferences",
+      "acceptAllBtn": "Accept all",
+      "acceptNecessaryBtn": "Reject all",
+      "savePreferencesBtn": "Save my choices",
+      "closeIconLabel": "Close",
+      "sections": [
+        {
+          "title": "Strictly necessary cookies",
+          "description": "Essential for the site and the booking module to work. They always stay on.",
+          "linkedCategory": "necessary"
+        },
+        {
+          "title": "Audience measurement",
+          "description": "They help us understand how the site is used, so we can improve it. Nothing is measured without your consent.",
+          "linkedCategory": "analytics"
+        },
+        {
+          "title": "Any questions?",
+          "description": "You can change your choices at any time. Full details are in our <a href=\"/en/privacy-policy\">legal notice</a>."
+        }
+      ]
+    }
   },
   "housingDetail": {
     "welcomeTo": "Welcome to",
