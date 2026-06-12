@@ -102,24 +102,34 @@ export function Carousel({
         </span>
       )}
 
-      {/* Arrows — minimalist white chevrons that nudge on hover */}
-      <div className="absolute bottom-5 right-5 flex gap-1">
-        <button
+      {/* Arrows — bare white chevrons; framer-motion spring nudge on hover */}
+      <div className="absolute bottom-5 right-5 flex gap-1.5">
+        <motion.button
           type="button"
           aria-label="Image précédente"
           onClick={() => go(active - 1)}
-          className="group p-2 text-white/75 transition-colors duration-300 hover:text-white"
+          className="p-1.5 text-white"
+          initial={false}
+          animate={{ opacity: 0.85 }}
+          whileHover={{ opacity: 1, x: -4 }}
+          whileTap={{ scale: 0.8 }}
+          transition={{ type: "spring", stiffness: 400, damping: 18 }}
         >
-          <ChevronLeft className="size-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:-translate-x-1" />
-        </button>
-        <button
+          <ChevronLeft className="size-6" />
+        </motion.button>
+        <motion.button
           type="button"
           aria-label="Image suivante"
           onClick={() => go(active + 1)}
-          className="group p-2 text-white/75 transition-colors duration-300 hover:text-white"
+          className="p-1.5 text-white"
+          initial={false}
+          animate={{ opacity: 0.85 }}
+          whileHover={{ opacity: 1, x: 4 }}
+          whileTap={{ scale: 0.8 }}
+          transition={{ type: "spring", stiffness: 400, damping: 18 }}
         >
-          <ChevronRight className="size-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:translate-x-1" />
-        </button>
+          <ChevronRight className="size-6" />
+        </motion.button>
       </div>
     </div>
   );
