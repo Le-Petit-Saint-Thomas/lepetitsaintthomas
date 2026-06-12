@@ -12,15 +12,14 @@ import { usePublicAnnouncement } from "@/hooks/announcement";
  */
 export function AnnouncementModal() {
   const { announcement, isLoading } = usePublicAnnouncement();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (announcement?.active) setOpen(true);
-  }, [announcement]);
+  // Derive visibility from the (async) announcement + a local dismiss flag —
+  // no setState-in-effect needed for opening.
+  const [dismissed, setDismissed] = useState(false);
+  const open = !!announcement?.active && !dismissed;
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDismissed(true);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
@@ -39,7 +38,7 @@ export function AnnouncementModal() {
         >
           <div
             className="absolute inset-0 bg-black/50"
-            onClick={() => setOpen(false)}
+            onClick={() => setDismissed(true)}
             aria-hidden
           />
           <motion.div
@@ -55,7 +54,7 @@ export function AnnouncementModal() {
             <button
               type="button"
               aria-label="Fermer"
-              onClick={() => setOpen(false)}
+              onClick={() => setDismissed(true)}
               className="absolute right-4 top-4 flex size-8 items-center justify-center text-foreground/60 transition-colors hover:text-foreground"
             >
               <X className="size-5" />

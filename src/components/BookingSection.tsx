@@ -1,27 +1,19 @@
 "use client";
 
-import "@ant-design/v5-patch-for-react-19";
-import "dayjs/locale/fr";
-
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ConfigProvider } from "antd";
-import frFR from "antd/locale/fr_FR";
-import { LPSTRestaurantReservationForm } from "@/components/form/restaurantReservationForm";
-import { LPSTCateringReservationForm } from "@/components/form/cateringReservationForm";
+import { ReservationForm } from "@/components/ReservationForm";
 import { cn } from "@/lib/utils";
 
 type FormType = "restaurant" | "catering";
 
 /**
- * Booking page: terracotta header + form toggle, then the reused Ant
- * reservation forms (restaurant / catering) wrapped in a French ConfigProvider.
- * The initial form is read from the `?type=` query param, as on the legacy page.
+ * Booking page: terracotta header + form toggle, then the modern (Ant-free)
+ * reservation forms. The initial form is read from the `?type=` query param.
  */
 export function BookingSection() {
   const params = useSearchParams();
-  const initial =
-    params?.get("type") === "catering" ? "catering" : "restaurant";
+  const initial = params?.get("type") === "catering" ? "catering" : "restaurant";
   const [formType, setFormType] = useState<FormType>(initial);
 
   const toggle = (active: boolean) =>
@@ -33,7 +25,7 @@ export function BookingSection() {
     );
 
   return (
-    <ConfigProvider locale={frFR} theme={{ token: { colorPrimary: "#cf6429" } }}>
+    <>
       <section className="bg-primary text-white">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-5 pb-12 pt-28 text-center md:pt-36">
           <h1 className="font-serif text-[44px] italic leading-[1.05] md:text-[64px]">
@@ -76,11 +68,7 @@ export function BookingSection() {
         </div>
       </section>
 
-      {formType === "restaurant" ? (
-        <LPSTRestaurantReservationForm />
-      ) : (
-        <LPSTCateringReservationForm />
-      )}
-    </ConfigProvider>
+      <ReservationForm variant={formType} />
+    </>
   );
 }

@@ -4,8 +4,16 @@ import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Spin } from 'antd';
 import useResizeObserver from 'use-resize-observer';
+
+// Lightweight Ant-free loading spinner (terracotta).
+const Spinner = () => (
+  <div
+    className="my-8 size-8 animate-spin rounded-full border-2 border-white/40 border-t-white"
+    role="status"
+    aria-label="Chargement"
+  />
+);
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -42,7 +50,7 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
           <Document
             className="flex flex-col items-center"
             file={pdf}
-            loading={<Spin tip="Loading" />}
+            loading={<Spinner />}
             onLoadSuccess={onDocumentLoadSuccess}
             options={options}
           >
