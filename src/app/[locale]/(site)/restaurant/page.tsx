@@ -63,7 +63,7 @@ export default async function RestaurantPage({
       <InnerPageHero
         eyebrow={t("hero.eyebrow")}
         title={t("hero.title")}
-        image="/photos/restaurant/facade-greau.jpg"
+        image="/photos/restaurant/banner.jpg"
         alt={t("hero.alt")}
       />
 
