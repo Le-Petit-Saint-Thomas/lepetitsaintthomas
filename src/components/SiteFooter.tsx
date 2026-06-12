@@ -74,9 +74,9 @@ export function SiteFooter() {
           <Image
             src="/logos/logo-large-white.svg"
             alt="Le Petit Saint Thomas"
-            width={320}
-            height={110}
-            className="w-[min(260px,68vw)]"
+            width={600}
+            height={156}
+            className="h-auto w-[min(260px,68vw)]"
           />
         </div>
 
@@ -143,10 +143,6 @@ export function SiteFooter() {
                 </a>
               ))}
             </div>
-            <p className="text-sm font-light leading-relaxed text-cream/70">
-              Restaurant gastronomique BIB Michelin &amp; Maître Restaurateur, en
-              Vendée.
-            </p>
           </Column>
 
           {/* Newsletter */}

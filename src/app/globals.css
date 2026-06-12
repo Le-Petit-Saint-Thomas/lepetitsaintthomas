@@ -107,6 +107,7 @@
   /* ── App Router shell — a modern reset scoped so the legacy Ant pages
         (rendered by pages/_document.tsx, which has no .app-shell) are untouched. */
   .app-shell {
+    margin: 0;
     font-family: var(--font-sans);
     font-weight: 300;
     color: var(--color-foreground);

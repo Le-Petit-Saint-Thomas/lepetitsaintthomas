@@ -12,9 +12,9 @@ export function BrandBand() {
         <Image
           src="/logos/logo-large-white.svg"
           alt="Le Petit Saint Thomas"
-          width={576}
-          height={198}
-          className="mx-auto w-[min(420px,80vw)]"
+          width={600}
+          height={156}
+          className="mx-auto h-auto w-[min(420px,80vw)]"
         />
       </AnimatedFadeUp>
     </section>
