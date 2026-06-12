@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { getLocale } from "next-intl/server";
 import "./globals.css";
 import {
@@ -6,8 +6,8 @@ import {
   SITE_NAME,
   DEFAULT_TITLE,
   DEFAULT_DESCRIPTION,
-  DEFAULT_OG_IMAGE,
 } from "@/config/site";
+import { DEFAULT_OG_IMAGE_META } from "@/config/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -16,20 +16,32 @@ export const metadata: Metadata = {
     template: `%s — ${SITE_NAME}`,
   },
   description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+  },
+  formatDetection: { telephone: true, address: true },
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: SITE_NAME,
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
-    images: [{ url: DEFAULT_OG_IMAGE }],
+    images: [DEFAULT_OG_IMAGE_META],
   },
   twitter: {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
-    images: [DEFAULT_OG_IMAGE],
+    images: [DEFAULT_OG_IMAGE_META],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+  colorScheme: "light",
 };
 
 // Root layout: just the document shell. `lang` follows the active locale (set by
