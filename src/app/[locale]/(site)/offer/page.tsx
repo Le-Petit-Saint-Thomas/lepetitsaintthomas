@@ -7,6 +7,8 @@ import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { CoffretRow, type CoffretItem } from "@/components/CoffretRow";
 import { PhotoGallery } from "@/components/PhotoGallery";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -18,6 +20,7 @@ export async function generateMetadata({
   return {
     title: t("meta.title"),
     description: t("meta.description"),
+    alternates: buildAlternates(locale, "/offer"),
   };
 }
 
@@ -50,6 +53,10 @@ export default async function OfferPage({
 
   return (
     <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("meta.title"), path: "/offer" }]}
+      />
       <PageHeader title={t("header.title")}>
         <p>{t("header.p1")}</p>
       </PageHeader>

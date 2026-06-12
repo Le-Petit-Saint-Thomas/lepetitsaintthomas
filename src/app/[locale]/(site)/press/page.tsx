@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/PageHeader";
 import { PdfDocument } from "@/components/PdfDocument";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -13,6 +15,7 @@ export async function generateMetadata({
   return {
     title: t("meta.title"),
     description: t("meta.description"),
+    alternates: buildAlternates(locale, "/press"),
   };
 }
 
@@ -27,6 +30,10 @@ export default async function PressPage({
 
   return (
     <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("meta.title"), path: "/press" }]}
+      />
       <PageHeader title={t("header.title")}>{t("header.subtitle")}</PageHeader>
       <PdfDocument pdf="/pdf/press.pdf" />
     </>

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { BookingSection } from "@/components/BookingSection";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -13,6 +15,7 @@ export async function generateMetadata({
   return {
     title: t("meta.title"),
     description: t("meta.description"),
+    alternates: buildAlternates(locale, "/booking"),
   };
 }
 
@@ -23,9 +26,16 @@ export default async function BookingPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const t = await getTranslations("booking");
   return (
-    <Suspense>
-      <BookingSection />
-    </Suspense>
+    <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("meta.title"), path: "/booking" }]}
+      />
+      <Suspense>
+        <BookingSection />
+      </Suspense>
+    </>
   );
 }

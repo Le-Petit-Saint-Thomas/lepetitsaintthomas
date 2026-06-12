@@ -1,5 +1,7 @@
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { LegalLayout, LegalSection } from "@/components/Legal";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -8,7 +10,11 @@ export async function generateMetadata({
 }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "cgv" });
-  return { title: t("metaTitle"), description: t("metaDescription") };
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    alternates: buildAlternates(locale, "/cgv"),
+  };
 }
 
 export default async function CgvPage({
@@ -22,6 +28,10 @@ export default async function CgvPage({
 
   return (
     <LegalLayout title={t("title")}>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("metaTitle"), path: "/cgv" }]}
+      />
       <LegalSection title={t("restaurant.title")}>
         <p>{t("restaurant.p1")}</p>
         <p>

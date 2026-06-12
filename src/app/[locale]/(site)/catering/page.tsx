@@ -10,6 +10,8 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { Reviews, type Review } from "@/components/Reviews";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -21,6 +23,7 @@ export async function generateMetadata({
   return {
     title: t("meta.title"),
     description: t("meta.description"),
+    alternates: buildAlternates(locale, "/catering"),
   };
 }
 
@@ -57,6 +60,10 @@ export default async function CateringPage({
 
   return (
     <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("meta.title"), path: "/catering" }]}
+      />
       <InnerPageHero
         eyebrow={t("hero.eyebrow")}
         title={t("hero.title")}

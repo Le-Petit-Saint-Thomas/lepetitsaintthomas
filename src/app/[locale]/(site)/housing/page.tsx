@@ -9,6 +9,8 @@ import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -20,6 +22,7 @@ export async function generateMetadata({
   return {
     title: t("meta.title"),
     description: t("meta.description"),
+    alternates: buildAlternates(locale, "/housing"),
   };
 }
 
@@ -60,6 +63,10 @@ export default async function HousingPage({
 
   return (
     <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("meta.title"), path: "/housing" }]}
+      />
       {/* Hero — Clos wordmark over the banner */}
       <section className="relative flex min-h-svh min-h-dvh w-full items-center justify-center overflow-hidden">
         <KenBurnsImage

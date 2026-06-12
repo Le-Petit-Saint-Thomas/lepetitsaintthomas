@@ -8,6 +8,8 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
 import { PressLogoStrip, type PressLogo } from "@/components/PressLogoStrip";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -16,7 +18,11 @@ export async function generateMetadata({
 }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "about" });
-  return { title: t("metaTitle"), description: t("metaDescription") };
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    alternates: buildAlternates(locale, "/about"),
+  };
 }
 
 // Outlets that have covered the restaurant (see /press). Real SVG logos where a
@@ -136,6 +142,10 @@ export default async function AboutPage({
 
   return (
     <>
+      <Breadcrumbs
+        locale={locale}
+        items={[{ name: t("metaTitle"), path: "/about" }]}
+      />
       <VideoHero
         eyebrow={t("hero.eyebrow")}
         title={t("hero.title")}
