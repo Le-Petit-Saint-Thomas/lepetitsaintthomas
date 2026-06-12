@@ -2,35 +2,37 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
-const HAMBURGER_TRANSITION = { duration: 0.5, ease: [0.65, 0, 0.35, 1] as const };
+const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const };
 const BAR_TRANSITION = { duration: 0.45, ease: [0.65, 0, 0.35, 1] as const };
 
-type NavLink = { label: string; href: string; external?: boolean };
+type NavLink = { key: string; href: string; external?: boolean };
 
 const LINKS: NavLink[] = [
-  { label: "À propos", href: "/about" },
-  { label: "Restaurant", href: "/restaurant" },
-  { label: "Traiteur", href: "/catering" },
+  { key: "about", href: "/about" },
+  { key: "restaurant", href: "/restaurant" },
+  { key: "catering", href: "/catering" },
   {
-    label: "Hébergement",
+    key: "housing",
     href: "https://www.leclosdupetitsaintthomas.com/",
     external: true,
   },
-  { label: "Menu", href: "/menu" },
+  { key: "menu", href: "/menu" },
 ];
 
 export function Nav() {
+  const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
 
   const { scrollY } = useScroll();
   useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 40);
     if (open) {
       setHidden(false);
       return;
@@ -55,13 +57,20 @@ export function Nav() {
     };
   }, [open]);
 
-  // Over the hero (top, menu closed): white text on a dark scrim. Once scrolled,
-  // the bar gets a solid cream backing with ink text. The open mobile panel is
-  // always cream, so the bar switches to ink while it's open.
-  const onLight = scrolled || open;
+  // The bar stays transparent at every scroll position — white text on the dark
+  // gradient scrim. The open mobile panel is always cream, so the bar switches
+  // to ink (and the orange logo) only while it's open.
+  const onLight = open;
 
   const linkBase =
     "relative font-barlow text-[13px] font-medium uppercase tracking-[0.16em] after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
+
+  // Slide-out panel menu link — Barlow light with an editorial slide-underline.
+  const panelLink =
+    "relative inline-block w-fit font-barlow text-3xl font-light leading-tight transition-colors duration-300 hover:text-primary after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-primary after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
+  // Small sentence-case category label, muted (matches the Clos slide-out).
+  const panelLabel =
+    "font-barlow text-[13px] font-normal tracking-[-0.01em] text-foreground/45";
 
   return (
     <>
@@ -90,38 +99,36 @@ export function Nav() {
         )}
       >
         <nav
-          aria-label="Navigation principale"
+          aria-label={t("primaryAria")}
           className="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between px-5 md:h-[88px] md:px-10"
         >
-          {/* Bar logo — hidden while the mobile menu is open (it moves into the
-              panel instead, so it doesn't float over the open menu). */}
-          {!open && (
-            <Link href="/" aria-label="Accueil">
-              {/* Two logo variants cross-faded so the wordmark stays legible on
-                  either background without a layout shift. */}
-              <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
-                <Image
-                  src="/logos/logo-blanc.svg"
-                  alt="Le Petit Saint Thomas"
-                  fill
-                  priority
-                  className={cn(
-                    "object-contain object-left transition-opacity duration-500",
-                    onLight ? "opacity-0" : "opacity-100"
-                  )}
-                />
-                <Image
-                  src="/logos/logo-orange.svg"
-                  alt=""
-                  fill
-                  className={cn(
-                    "object-contain object-left transition-opacity duration-500",
-                    onLight ? "opacity-100" : "opacity-0"
-                  )}
-                />
-              </span>
-            </Link>
-          )}
+          {/* Bar logo — stays in the bar when the menu opens (like the Clos
+              nav), cross-fading to the orange variant over the cream panel. */}
+          <Link href="/" aria-label={t("homeAria")} onClick={() => setOpen(false)}>
+            {/* Two logo variants cross-faded so the wordmark stays legible on
+                either background without a layout shift. */}
+            <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
+              <Image
+                src="/logos/logo-blanc.svg"
+                alt="Le Petit Saint Thomas"
+                fill
+                priority
+                className={cn(
+                  "object-contain object-left transition-opacity duration-500",
+                  onLight ? "opacity-0" : "opacity-100"
+                )}
+              />
+              <Image
+                src="/logos/logo-orange.svg"
+                alt=""
+                fill
+                className={cn(
+                  "object-contain object-left transition-opacity duration-500",
+                  onLight ? "opacity-100" : "opacity-0"
+                )}
+              />
+            </span>
+          </Link>
 
           {/* Desktop links */}
           <div className="hidden items-center gap-7 lg:flex">
@@ -133,11 +140,11 @@ export function Nav() {
                   rel="noopener noreferrer"
                   className={linkBase}
                 >
-                  {l.label}
+                  {t(l.key)}
                 </a>
               ) : (
                 <Link key={l.href} href={l.href} className={linkBase}>
-                  {l.label}
+                  {t(l.key)}
                 </Link>
               )
             )}
@@ -150,42 +157,65 @@ export function Nav() {
                   : "border-white text-white hover:bg-white hover:text-foreground"
               )}
             >
-              Offrir
+              {t("offer")}
             </Link>
             <Link
               href="/booking"
               className="border border-primary bg-primary px-4 py-2 font-barlow text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary"
             >
-              Réserver
+              {t("book")}
             </Link>
+            <LocaleSwitcher />
           </div>
 
-          {/* Mobile hamburger */}
+          {/* Mobile: language picker stays in the bar (like the Clos nav) and
+              the hamburger sits beside it. The picker remains visible — same
+              spot — when the menu opens. */}
+          <div className="ml-auto flex items-center gap-4 lg:hidden">
+          <LocaleSwitcher />
+          {/* Hamburger — asymmetric lines (top full-width, bottom shorter and
+              right-aligned) that morph into a centered X. Animating only
+              transform props keeps the whole morph on the compositor at 60fps. */}
           <button
             type="button"
-            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-label={open ? t("closeMenu") : t("openMenu")}
             aria-expanded={open}
             aria-controls="primary-menu"
             onClick={() => setOpen((v) => !v)}
-            className="relative ml-auto h-8 w-10 cursor-pointer lg:hidden"
+            onMouseEnter={() => setHover(true)}
+            onMouseLeave={() => setHover(false)}
+            className="relative h-[30px] w-10 cursor-pointer"
           >
+            {/* Top line — closed: 40w at (0, -5.5) → open: 22w centered + rotate(45°) */}
             <motion.span
               aria-hidden
-              className="absolute left-2 block h-px w-6 origin-center bg-current"
-              style={{ top: 15 }}
+              className="absolute block h-px origin-center bg-current"
+              style={{ left: 9, top: 14.5, width: 22 }}
               initial={false}
-              animate={{ y: open ? 0 : -4, rotate: open ? 45 : 0 }}
+              animate={{
+                x: 0,
+                y: open ? 0 : -5.5,
+                scaleX: open ? 1 : 40 / 22,
+                rotate: open ? 45 : 0,
+              }}
               transition={HAMBURGER_TRANSITION}
             />
+            {/* Bottom line — closed: 30w right-aligned [hover: 15w] → open: 22w centered + rotate(-45°) */}
             <motion.span
               aria-hidden
-              className="absolute left-2 block h-px w-6 origin-center bg-current"
-              style={{ top: 15 }}
+              className="absolute block h-px origin-center bg-current"
+              style={{ left: 9, top: 14.5, width: 22 }}
               initial={false}
-              animate={{ y: open ? 0 : 4, rotate: open ? -45 : 0 }}
+              animate={{
+                x: open ? 0 : hover ? 12.5 : 5,
+                y: open ? 0 : 5.5,
+                scaleX: open ? 1 : hover ? 15 / 22 : 30 / 22,
+                rotate: open ? -45 : 0,
+              }}
               transition={HAMBURGER_TRANSITION}
             />
           </button>
+          </div>
         </nav>
       </motion.header>
 
@@ -200,66 +230,65 @@ export function Nav() {
       />
       <aside
         id="primary-menu"
-        aria-label="Menu du site"
-        aria-hidden={!open}
+        aria-label={t("siteNavAria")}
+        // `inert` (not `aria-hidden`) when closed: it both removes the panel
+        // from the a11y tree and pulls its links out of the tab order, so a
+        // focused link can never sit inside an aria-hidden ancestor.
+        inert={!open}
         className={cn(
-          "fixed inset-y-0 right-0 z-40 flex w-full max-w-[380px] flex-col bg-cream px-8 pb-12 pt-0 text-foreground transition-transform duration-500 lg:hidden",
+          // Full-width cream panel (up to 600), content distributed top→bottom
+          // with the actions pinned at the foot — mirrors the Clos nav.
+          "fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] flex-col justify-between bg-cream px-7 pb-12 pt-24 text-foreground transition-transform duration-500 md:px-10 md:pt-28 lg:hidden",
           open ? "translate-x-0" : "translate-x-full"
         )}
       >
-        {/* Logo lives inside the panel — bar-height row so it lands on the same
-            line as the close button. Slides in with the panel (no fly-in). */}
-        <div className="flex h-[68px] items-center md:h-[88px]">
-          <Link href="/" aria-label="Accueil" onClick={() => setOpen(false)}>
-            <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
-              <Image
-                src="/logos/logo-orange.svg"
-                alt="Le Petit Saint Thomas"
-                fill
-                className="object-contain object-left"
-              />
-            </span>
-          </Link>
-        </div>
-        <ul className="mt-10 flex flex-col gap-6">
-          {LINKS.map((l) => (
-            <li key={l.href}>
-              {l.external ? (
-                <a
-                  href={l.href}
-                  rel="noopener noreferrer"
-                  onClick={() => setOpen(false)}
-                  className="font-serif text-3xl italic"
-                >
-                  {l.label}
-                </a>
-              ) : (
-                <Link
-                  href={l.href}
-                  onClick={() => setOpen(false)}
-                  className="font-serif text-3xl italic"
-                >
-                  {l.label}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-auto flex flex-col gap-3">
-          <Link
-            href="/booking"
-            onClick={() => setOpen(false)}
-            className="border border-primary bg-primary px-5 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white"
-          >
-            Réserver une table
-          </Link>
-          <Link
-            href="/offer"
-            onClick={() => setOpen(false)}
-            className="border border-primary px-5 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary"
-          >
-            Offrir une expérience
-          </Link>
+        {/* Menu — small label + the nav links. */}
+        <nav className="flex flex-col gap-5">
+          <p className={panelLabel}>{t("panelLabel")}</p>
+          <ul className="flex flex-col gap-1.5">
+            {LINKS.map((l) => (
+              <li key={l.href}>
+                {l.external ? (
+                  <a
+                    href={l.href}
+                    rel="noopener noreferrer"
+                    onClick={() => setOpen(false)}
+                    className={panelLink}
+                  >
+                    {t(l.key)}
+                  </a>
+                ) : (
+                  <Link
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className={panelLink}
+                  >
+                    {t(l.key)}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* Foot — primary actions (language picker lives in the bar). */}
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-3">
+            <Link
+              href="/booking"
+              onClick={() => setOpen(false)}
+              className="border border-primary bg-primary px-5 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white"
+            >
+              {t("bookTable")}
+            </Link>
+            <Link
+              href="/offer"
+              onClick={() => setOpen(false)}
+              className="border border-primary px-5 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary"
+            >
+              {t("offerExperience")}
+            </Link>
+          </div>
         </div>
       </aside>
     </>
