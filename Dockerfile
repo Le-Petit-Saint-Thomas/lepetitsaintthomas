@@ -4,7 +4,9 @@ RUN apk add --no-cache libc6-compat
 
 WORKDIR /app
 
-COPY package*.json ./
+# .npmrc carries legacy-peer-deps=true, required for `npm ci` to resolve the
+# React 19 peer deps (e.g. use-resize-observer pins react <=18).
+COPY package*.json .npmrc ./
 
 # install dependencies
 RUN npm ci
