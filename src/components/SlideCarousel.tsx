@@ -108,7 +108,7 @@ export function Carousel({
           type="button"
           aria-label="Image précédente"
           onClick={() => go(active - 1)}
-          className="p-1.5 text-white"
+          className="appearance-none border-0 bg-transparent p-1.5 text-white"
           whileHover={{ scale: 1.3 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: "spring", stiffness: 400, damping: 15 }}
@@ -119,7 +119,7 @@ export function Carousel({
           type="button"
           aria-label="Image suivante"
           onClick={() => go(active + 1)}
-          className="p-1.5 text-white"
+          className="appearance-none border-0 bg-transparent p-1.5 text-white"
           whileHover={{ scale: 1.3 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: "spring", stiffness: 400, damping: 15 }}
