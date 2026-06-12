@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { useCreateNewsletterSubscription } from "@/hooks/newsletterSubscription/newsletterSubscription";
 
 const EMAIL_RE = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
@@ -11,6 +12,7 @@ const EMAIL_RE = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
  * and the backend contract are unchanged.
  */
 export function NewsletterSignup() {
+  const t = useTranslations("newsletter");
   const { createNewsletterSubscription, isMutating } =
     useCreateNewsletterSubscription();
   const [email, setEmail] = useState("");
@@ -35,38 +37,45 @@ export function NewsletterSignup() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-2.5">
+      {/* Visually hidden but present in the DOM so the field has a real <label>
+          (the compact footer has no visible label by design). */}
+      <label htmlFor="newsletter-email" className="sr-only">
+        {t("ariaLabel")}
+      </label>
       <input
+        id="newsletter-email"
+        name="email"
         type="email"
+        autoComplete="email"
         required
         value={email}
         onChange={(e) => {
           setEmail(e.target.value);
           if (status !== "idle") setStatus("idle");
         }}
-        placeholder="Entrez votre email"
-        aria-label="Adresse email"
-        className="w-full border border-white/25 bg-transparent px-4 py-2.5 font-barlow text-sm text-white placeholder:text-white/50 focus:border-primary focus:outline-none"
+        placeholder={t("placeholder")}
+        className="w-full border border-cream/30 bg-transparent px-4 py-2.5 font-barlow text-sm text-cream placeholder:text-cream/50 focus:border-cream focus:outline-none"
       />
       <button
         type="submit"
         disabled={isMutating}
-        className="border border-primary bg-primary px-5 py-2.5 font-barlow text-xs font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary disabled:opacity-60"
+        className="border border-cream bg-cream px-5 py-2.5 font-barlow text-xs font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-transparent hover:text-cream disabled:opacity-60"
       >
-        {isMutating ? "…" : "S'abonner"}
+        {isMutating ? "…" : t("submit")}
       </button>
       {status === "ok" && (
-        <p className="font-barlow text-xs text-white/80" role="status">
-          Votre inscription à notre newsletter a bien été prise en compte.
+        <p className="font-barlow text-xs text-cream/80" role="status">
+          {t("success")}
         </p>
       )}
       {status === "invalid" && (
-        <p className="font-barlow text-xs text-primary" role="alert">
-          Adresse mail non valide.
+        <p className="font-barlow text-xs text-cream" role="alert">
+          {t("invalid")}
         </p>
       )}
       {status === "error" && (
-        <p className="font-barlow text-xs text-primary" role="alert">
-          Une erreur est survenue. Merci de réessayer ultérieurement.
+        <p className="font-barlow text-xs text-cream" role="alert">
+          {t("error")}
         </p>
       )}
     </form>

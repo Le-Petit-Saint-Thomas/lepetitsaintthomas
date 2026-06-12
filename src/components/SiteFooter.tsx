@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { motion } from "framer-motion";
 import * as CookieConsent from "vanilla-cookieconsent";
 import { FacebookIcon, InstagramIcon, TripadvisorIcon } from "@/components/icons";
@@ -36,13 +37,13 @@ const SOCIALS = [
   },
 ];
 
-// Slide-underline link (editorial hover), terracotta on hover.
+// Slide-underline link (editorial hover), cream on hover (sage footer ground).
 const link =
-  "relative inline-block w-fit transition-colors duration-300 hover:text-primary after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-primary after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
+  "relative inline-block w-fit transition-colors duration-300 hover:text-cream after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-cream after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
 
 function ColumnLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="font-barlow text-[11px] font-semibold uppercase tracking-[0.22em] text-cream/45">
+    <h3 className="font-barlow text-[11px] font-semibold uppercase tracking-[0.22em] text-cream/65">
       {children}
     </h3>
   );
@@ -66,9 +67,13 @@ function Column({
 }
 
 export function SiteFooter() {
+  const t = useTranslations("footer");
+  const tn = useTranslations("newsletter");
   return (
-    <footer className="bg-ink font-barlow text-cream">
-      <div className="mx-auto w-full max-w-screen-2xl px-5 md:px-10">
+    <footer className="flex min-h-svh min-h-dvh flex-col bg-sage font-barlow text-cream md:block md:min-h-0">
+      <div className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-5 md:block md:px-10">
+        {/* Main block — vertically centered on mobile, natural flow on desktop */}
+        <div className="flex flex-1 flex-col justify-center md:contents">
         {/* Wordmark */}
         <div className="flex justify-center pb-12 pt-16 md:pb-14 md:pt-20">
           <Image
@@ -80,7 +85,7 @@ export function SiteFooter() {
           />
         </div>
 
-        <div className="h-px w-full bg-cream/12" aria-hidden />
+        <div className="h-px w-full bg-cream/25" aria-hidden />
 
         {/* Columns */}
         <motion.div
@@ -91,13 +96,13 @@ export function SiteFooter() {
           className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12"
         >
           {/* Contact */}
-          <Column label="Nous trouver">
-            <address className="text-sm font-light not-italic leading-relaxed text-cream/80">
-              25 rue de Lattre de Tassigny
+          <Column label={t("findUs")}>
+            <address className="text-sm font-light not-italic leading-relaxed text-cream/90">
+              {t("addressLine1")}
               <br />
-              85710 La Garnache
+              {t("addressLine2")}
             </address>
-            <div className="flex flex-col gap-2 text-sm font-light text-cream/80">
+            <div className="flex flex-col gap-2 text-sm font-light text-cream/90">
               <a href="tel:+330251490599" className={link}>
                 02 51 49 05 99
               </a>
@@ -111,17 +116,17 @@ export function SiteFooter() {
           </Column>
 
           {/* Hours */}
-          <Column label="Horaires">
-            <div className="text-sm font-light leading-relaxed text-cream/80">
-              <p className="font-medium text-cream">Mercredi au samedi</p>
-              <p>12h15 – 13h45 et 19h30 – 21h00</p>
-              <p className="mt-3 font-medium text-cream">Dimanche</p>
-              <p>12h15 – 13h45</p>
+          <Column label={t("hours")}>
+            <div className="text-sm font-light leading-relaxed text-cream/90">
+              <p className="font-medium text-cream">{t("hoursWedSat")}</p>
+              <p>{t("hoursWedSatTime")}</p>
+              <p className="mt-3 font-medium text-cream">{t("hoursSun")}</p>
+              <p>{t("hoursSunTime")}</p>
             </div>
           </Column>
 
           {/* Social */}
-          <Column label="Suivez-nous">
+          <Column label={t("followUs")}>
             <div className="flex items-center gap-3">
               {SOCIALS.map(({ label, href, Icon }) => (
                 <a
@@ -130,7 +135,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className="flex size-10 items-center justify-center border border-cream/20 text-cream transition-colors duration-300 hover:border-primary hover:bg-primary hover:text-white"
+                  className="flex size-10 items-center justify-center border border-cream/20 text-cream transition-colors duration-300 hover:border-cream hover:bg-cream hover:text-sage"
                 >
                   <Icon />
                 </a>
@@ -139,51 +144,50 @@ export function SiteFooter() {
           </Column>
 
           {/* Newsletter */}
-          <Column label="Newsletter">
-            <p className="text-sm font-light leading-relaxed text-cream/70">
-              Inscrivez-vous pour ne rien rater de nos actualités.
+          <Column label={t("newsletter")}>
+            <p className="text-sm font-light leading-relaxed text-cream/85">
+              {tn("blurb")}
             </p>
             <NewsletterSignup />
           </Column>
         </motion.div>
 
-        <div className="h-px w-full bg-cream/12" aria-hidden />
+        </div>
+
+        <div className="h-px w-full bg-cream/25" aria-hidden />
 
         {/* Credentials */}
         <div className="flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-light text-cream/60">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-light text-cream/75">
             <Link href="/mentions-legales" className={link}>
-              Mentions légales
+              {t("legalNotice")}
             </Link>
             <Link href="/cgv" className={link}>
-              CGV
+              {t("cgv")}
             </Link>
             <button
               type="button"
               onClick={() => CookieConsent.showPreferences()}
               className={cn(link, "cursor-pointer border-0 bg-transparent p-0")}
             >
-              Gérer les cookies
+              {t("manageCookies")}
             </button>
-            <Link href="/photos" className={link}>
-              © Photos
-            </Link>
             <a
               href="https://pause-graphique.fr/"
               target="_blank"
               rel="noreferrer"
               className={link}
             >
-              Graphisme
+              {t("design")}
             </a>
           </div>
-          <p className="text-xs font-light text-cream/45">
-            © Création :{" "}
+          <p className="text-xs font-light text-cream/65">
+            {t("credit")}{" "}
             <a
               href="https://sarahmoinard.com/"
               target="_blank"
               rel="noreferrer"
-              className="transition-colors hover:text-primary"
+              className="transition-colors hover:text-cream"
             >
               Sarah Moinard
             </a>
@@ -192,7 +196,7 @@ export function SiteFooter() {
               href="https://github.com/maximebrmd/"
               target="_blank"
               rel="noreferrer"
-              className="transition-colors hover:text-primary"
+              className="transition-colors hover:text-cream"
             >
               Maxime Bourmaud
             </a>
