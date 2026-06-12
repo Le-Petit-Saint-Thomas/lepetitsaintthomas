@@ -8,6 +8,8 @@ services:
         # Baked into the client bundle at build time. Override via the
         # NEXT_PUBLIC_API_URL env var when building for another environment.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.lepetitsaintthomas.com}
+        # GTM container id, baked at build time. GTM loads only after analytics consent.
+        NEXT_PUBLIC_GTM_ID: ${NEXT_PUBLIC_GTM_ID:-GTM-W82G8N2P}
     image: website-housing:latest
     container_name: website-housing
     restart: unless-stopped
