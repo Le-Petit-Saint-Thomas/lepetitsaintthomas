@@ -120,12 +120,17 @@ export function ReservationForm({ variant }: { variant: Variant }) {
       arrivalDate = d.toISOString();
     }
 
+    // The API's phone validator only accepts digits with an optional leading
+    // "+", so strip the spaces/dots/dashes people naturally type ("06 83 95 93
+    // 36" → "0683959336"); otherwise the request comes back 400.
+    const normalizedPhone = phone.replace(/[\s.()-]/g, "");
+
     try {
       await createBooking({
         firstName,
         lastName,
         email,
-        phone,
+        phone: normalizedPhone,
         seats: seats ? Number(seats) : undefined,
         comment: comment || undefined,
         ...(isResto ? {} : { eventLocation: eventLocation || undefined }),
