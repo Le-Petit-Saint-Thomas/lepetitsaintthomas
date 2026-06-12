@@ -17,10 +17,12 @@ jobs:
 
       - uses: 'actions/setup-node@v3'
         with:
-          node-version: '20.x'
+          node-version: '22.x'
 
       - name: 'npm audit'
-        run: npm audit --audit-level=high
+        # Audit production dependencies only — dev-only build tooling (sass,
+        # eslint, etc.) carries advisories that never reach the deployed app.
+        run: npm audit --audit-level=high --omit=dev
 
         env:
           CI: true
