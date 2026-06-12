@@ -56,7 +56,9 @@
     "emailInvalid": "This email address is not valid",
     "phone": "Please enter your phone number",
     "seats": "Please enter the number of guests",
+    "guests": "Please enter the expected number of guests",
     "date": "Please select your booking date",
+    "dateCatering": "Please select your event date",
     "slot": "Please choose a time"
   }
 }

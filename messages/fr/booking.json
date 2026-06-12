@@ -56,7 +56,9 @@
     "emailInvalid": "L'adresse e-mail n'est pas valide",
     "phone": "Merci de rentrer votre numéro de téléphone",
     "seats": "Merci de rentrer le nombre de couverts",
+    "guests": "Merci d'indiquer le nombre de convives attendus",
     "date": "Merci de sélectionner votre date de réservation",
+    "dateCatering": "Merci de sélectionner la date de votre évènement",
     "slot": "Merci de choisir un horaire"
   }
 }

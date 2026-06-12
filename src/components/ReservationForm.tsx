@@ -94,11 +94,12 @@ export function ReservationForm({ variant }: { variant: Variant }) {
     if (!email.trim()) e.email = t("validation.email");
     else if (!EMAIL_RE.test(email)) e.email = t("validation.emailInvalid");
     if (!phone.trim()) e.phone = t("validation.phone");
-    if (isResto) {
-      if (!seats.trim()) e.seats = t("validation.seats");
-      if (!date) e.date = t("validation.date");
-      if (!slot) e.slot = t("validation.slot");
-    }
+    // Seats and a date are required for both variants — the API rejects a
+    // booking that's missing either (400). The time slot is restaurant-only.
+    if (!seats.trim())
+      e.seats = t(isResto ? "validation.seats" : "validation.guests");
+    if (!date) e.date = t(isResto ? "validation.date" : "validation.dateCatering");
+    if (isResto && !slot) e.slot = t("validation.slot");
     return e;
   };
 
@@ -232,7 +233,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           <Field
             label={isResto ? t("fields.dateResto") : t("fields.dateCatering")}
             htmlFor="date"
-            required={isResto}
+            required
             error={errors.date}
             className={isResto ? undefined : "sm:col-span-1"}
           >
@@ -247,13 +248,19 @@ export function ReservationForm({ variant }: { variant: Variant }) {
           </Field>
 
           {!isResto && (
-            <Field label={t("fields.guests")} htmlFor="seatsC">
+            <Field
+              label={t("fields.guests")}
+              htmlFor="seatsC"
+              required
+              error={errors.seats}
+            >
               <Input
                 id="seatsC"
                 type="number"
                 min={1}
                 value={seats}
                 onChange={(e) => setSeats(e.target.value)}
+                aria-invalid={!!errors.seats}
               />
             </Field>
           )}
