@@ -147,6 +147,13 @@ export function Footer() {
             >
               <MxpSlideUnderline>{t("privacy")}</MxpSlideUnderline>
             </Link>
+            <button
+              type="button"
+              data-cc="show-preferencesModal"
+              className="inline-block cursor-pointer font-sans text-[12px] font-semibold uppercase leading-[12px] tracking-[-0.01em] text-ink lg:text-[16px] lg:leading-[16px]"
+            >
+              <MxpSlideUnderline>{t("manageCookies")}</MxpSlideUnderline>
+            </button>
           </div>
         </motion.div>
       </motion.div>

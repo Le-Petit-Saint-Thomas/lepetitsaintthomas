@@ -5,6 +5,7 @@ import { Instrument_Serif } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
+import { CookieConsentBanner } from "@/components/CookieConsent";
 import { StructuredData } from "@/components/StructuredData";
 import { siteLodgingJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { routing, type Locale } from "@/i18n/routing";
@@ -129,6 +130,7 @@ export default async function LocaleLayout({
         />
         <NextIntlClientProvider>
           <SmoothScrollProvider>{children}</SmoothScrollProvider>
+          <CookieConsentBanner />
         </NextIntlClientProvider>
       </body>
     </html>
