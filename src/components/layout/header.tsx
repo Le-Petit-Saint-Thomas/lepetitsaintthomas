@@ -1,7 +1,10 @@
 import { FC } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Col, Layout, Menu, Row } from 'antd';
-import type { ItemType } from 'antd/lib/menu/hooks/useItems';
+import type { MenuProps } from 'antd';
+
+type ItemType = NonNullable<MenuProps['items']>[number];
 import { LPSTButton } from '../button/button';
 import { LPSTImage } from '../image';
 import { MenuOutlined } from '@ant-design/icons';
@@ -11,32 +14,36 @@ const { Header } = Layout;
 export const LPSTHeader: FC = () => {
   const router = useRouter();
 
+  // Internal navigation uses next/link so the links are crawlable (real <a>
+  // hrefs) and prefetched. The two CTAs stay as buttons (router.push) to keep
+  // their styling and avoid nesting a <button> inside an <a>.
   const items: ItemType[] = [
     {
       key: 'about',
-      label: 'À propos',
-      onClick: () => router.push('/about'),
+      label: <Link href="/about">À propos</Link>,
     },
     {
       key: 'restaurant',
-      label: 'Restaurant',
-      onClick: () => router.push('/restaurant'),
+      label: <Link href="/restaurant">Restaurant</Link>,
     },
     {
       key: 'catering',
-      label: 'Traiteur',
-      onClick: () => router.push('/catering'),
+      label: <Link href="/catering">Traiteur</Link>,
     },
     {
       key: 'housing',
-      label: 'Hébergement',
-      onClick: () =>
-        window.location.assign('https://www.leclosdupetitsaintthomas.com/'),
+      label: (
+        <a
+          href="https://www.leclosdupetitsaintthomas.com/"
+          rel="noopener noreferrer"
+        >
+          Hébergement
+        </a>
+      ),
     },
     {
       key: 'menu',
-      label: 'Menu',
-      onClick: () => router.push('/menu'),
+      label: <Link href="/menu">Menu</Link>,
     },
     {
       key: 'booking',
@@ -54,12 +61,14 @@ export const LPSTHeader: FC = () => {
     <Header>
       <Row className="pl-4">
         <Col xl={8} lg={8} md={12} sm={20} xs={21}>
-          <LPSTImage
-            className="mb-2 hover:cursor-pointer"
-            src="/logos/logo-orange.svg"
-            width={300}
-            onClick={() => router.push('/')}
-          ></LPSTImage>
+          <Link href="/" aria-label="Accueil">
+            <LPSTImage
+              className="mb-2 hover:cursor-pointer"
+              src="/logos/logo-orange.svg"
+              width={300}
+              alt=""
+            ></LPSTImage>
+          </Link>
         </Col>
         <Col xl={16} lg={16} md={12} sm={4} xs={3}>
           <Menu

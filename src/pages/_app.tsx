@@ -1,15 +1,18 @@
-// Enable locale for antd using Next.js
-'use client';
+import '@ant-design/v5-patch-for-react-19';
 import 'dayjs/locale/fr';
 
 import type { AppProps } from 'next/app';
+import { useRouter } from 'next/router';
 import { ConfigProvider } from 'antd';
-import { Axeptio, GoogleAnalytics } from '../components';
+import { CookieConsent, Seo, StructuredData } from '../components';
 import frFR from 'antd/locale/fr_FR';
 import '../styles/style.scss';
 import { LPSTLayout } from '../components/layout';
+import { resolveSeo } from '../config/seo';
 
 export default function App({ Component, pageProps }: AppProps) {
+  const router = useRouter();
+
   return (
     <ConfigProvider
       locale={frFR}
@@ -19,11 +22,15 @@ export default function App({ Component, pageProps }: AppProps) {
         },
       }}
     >
+      {/* Site-wide SEO defaults, resolved per route. */}
+      <Seo {...resolveSeo(router.pathname)} />
+      {/* Restaurant JSON-LD on the home page (canonical place for the
+          business's LocalBusiness markup). */}
+      {router.pathname === '/' && <StructuredData />}
       <LPSTLayout>
         <Component {...pageProps} />
       </LPSTLayout>
-      <GoogleAnalytics />
-      <Axeptio />
+      <CookieConsent />
     </ConfigProvider>
   );
 }

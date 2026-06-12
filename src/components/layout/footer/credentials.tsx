@@ -1,25 +1,33 @@
 import { Row } from 'antd';
-import router from 'next/router';
+import Link from 'next/link';
 import { FC } from 'react';
+import * as CookieConsent from 'vanilla-cookieconsent';
 
 export const LPSTFooterCredentials: FC = () => {
   return (
     <section className="bg-black px-12 py-2 lg:px-0">
       <Row className="gap-2 align-middle justify-evenly">
-        <a
+        <Link
           className="text-white hover:text-white font-barlow font-light"
-          rel="noreferrer"
-          onClick={() => router.push('/cgv')}
+          href="/cgv"
         >
           Mentions légales et CGV
-        </a>
-        <a
+        </Link>
+        {/* An action (opens the consent UI), not navigation — use a real
+            keyboard-operable button styled as a link. */}
+        <button
+          type="button"
+          className="text-white hover:text-white font-barlow font-light bg-transparent border-0 p-0 cursor-pointer"
+          onClick={() => CookieConsent.showPreferences()}
+        >
+          Gérer les cookies
+        </button>
+        <Link
           className="text-white hover:text-white font-barlow font-light"
-          rel="noreferrer"
-          onClick={() => router.push('/photos')}
+          href="/photos"
         >
           © Photos
-        </a>
+        </Link>
         <a
           className="text-white hover:text-white font-barlow font-light"
           href="https://pause-graphique.fr/"

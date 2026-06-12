@@ -1,4 +1,5 @@
 import { NextPage } from 'next';
+import Image from 'next/image';
 import {
   LPSTButton,
   LPSTImage,
@@ -56,14 +57,22 @@ export const Catering: NextPage = () => {
 
   return (
     <>
-      <section className="flex items-center justify-center relative bg-catering-banner bg-center bg-cover">
-        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
-        <LPSTImage
+      {/* Mobile h1 (the decorative desktop h1 below is hidden under lg). */}
+      <h1 className="sr-only lg:hidden">
+        Traiteur mariage et événementiel en Vendée — Le Petit Saint Thomas
+      </h1>
+      <section className="flex items-center justify-center relative">
+        {/* Banner = LCP: next/image (priority) replaces the CSS background +
+            the invisible duplicate-fetch spacer. */}
+        <Image
           src="/photos/catering/banner.jpg"
-          alt="Buffet de mariage"
-          preview={false}
-          className="opacity-0"
-        ></LPSTImage>
+          alt="Buffet de mariage préparé par le traiteur Le Petit Saint Thomas"
+          width={1271}
+          height={720}
+          priority
+          sizes="100vw"
+          className="w-full h-auto object-cover"
+        />
         <Row className="flex flex-col text-center gap-2 absolute uppercase text-white [&>*]:font-semibold text-lg">
           <span>traiteur mariage</span>
           <span>évènements pour particuliers</span>

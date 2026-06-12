@@ -59,6 +59,8 @@ export const Offer: NextPage = () => {
     {
       src: '/photos/offer/offer-6.jpg',
       alt: 'Escapade gourmande',
+      width: 3024,
+      height: 4032,
     },
   ];
 
@@ -66,9 +68,9 @@ export const Offer: NextPage = () => {
     <>
       <Row className="text-center items-center justify-center bg-primary p-8 text-white gap-4 lg:px-32">
         <Col span={24}>
-          <h3 className="text-5xl lg:text-7xl mb-0 !font-goudy">
+          <h1 className="text-5xl lg:text-7xl mb-0 !font-goudy">
             Les Bons Cadeaux
-          </h3>
+          </h1>
         </Col>
         <Col span={24}>
           <span>

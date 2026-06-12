@@ -5,6 +5,15 @@
     @apply uppercase font-semibold font-barlow;
   }
 
+  // antd v5 lays out button content as inline-flex, which turns a <br> between
+  // the auto-wrapped text spans into an inert flex item (the label collapses to
+  // a single line). Restore normal inline flow for buttons that contain a <br>
+  // so explicit line breaks render on two lines again.
+  &:has(br) {
+    display: inline-block #{!important};
+    text-align: center;
+  }
+
   &-primary {
     @apply bg-transparent border border-primary;
 

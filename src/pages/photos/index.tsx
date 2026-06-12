@@ -1,8 +1,13 @@
 import { NextPage } from 'next';
 import { LPSTPDFViewer } from '../../components/pdfViewer';
 
-export const Menu: NextPage = () => {
-  return <LPSTPDFViewer pdf={'/pdf/photos.pdf'} />;
+export const Photos: NextPage = () => {
+  return (
+    <>
+      <h1 className="sr-only">Galerie photos du Petit Saint Thomas</h1>
+      <LPSTPDFViewer pdf={'/pdf/photos.pdf'} />
+    </>
+  );
 };
 
-export default Menu;
+export default Photos;

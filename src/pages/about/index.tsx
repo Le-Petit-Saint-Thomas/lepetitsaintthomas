@@ -78,6 +78,10 @@ export const About: NextPage = () => {
 
   return (
     <>
+      {/* Mobile h1 (the decorative desktop h1 below is hidden under lg). */}
+      <h1 className="sr-only lg:hidden">
+        À propos du Petit Saint Thomas, restaurant gastronomique en Vendée
+      </h1>
       <LPSTPlayer url="https://vimeo.com/manage/videos/889809418" />
       <section className="hidden lg:flex items-center bg-primary -mx-[100%] -mt-64 h-96">
         <h1 className="text-7xl -mb-16 ml-[33%] !font-goudy text-white z-50">

@@ -22,7 +22,12 @@ export const Takeaway: NextPage = () => {
     );
   }
 
-  return <LPSTPDFViewer pdf={menu.pdfUrl} />;
+  return (
+    <>
+      <h1 className="sr-only">La vente à emporter du Petit Saint Thomas</h1>
+      <LPSTPDFViewer pdf={menu.pdfUrl} />
+    </>
+  );
 };
 
 export default Takeaway;

@@ -1,8 +1,9 @@
 export * from './layout';
 export * from './button';
 export * from './image';
+export * from './seo';
 export * from './card';
-export * from './axeptio';
+export * from './cookieConsent';
 export * from './icons';
 export * from './carousel';
 export * from './carouselProducer';
@@ -12,5 +13,4 @@ export * from './player';
 export * from './review';
 export * from './modal';
 export * from './form';
-export * from './analytics';
 export * from './auth';

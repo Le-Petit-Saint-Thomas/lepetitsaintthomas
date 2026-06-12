@@ -1,5 +1,6 @@
 import { Row, Col } from 'antd';
 import { NextPage } from 'next';
+import Image from 'next/image';
 import {
   LPSTButton,
   LPSTCarousel,
@@ -75,14 +76,23 @@ export const Restaurant: NextPage = () => {
 
   return (
     <>
-      <section className="flex items-center justify-center relative bg-restaurant-banner bg-center bg-cover">
-        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
-        <LPSTImage
+      {/* Mobile h1 (the decorative desktop h1 below is hidden under lg). */}
+      <h1 className="sr-only lg:hidden">
+        Le restaurant gastronomique du Petit Saint Thomas à La Garnache, en
+        Vendée
+      </h1>
+      <section className="flex items-center justify-center relative">
+        {/* Banner = LCP: next/image (priority) replaces the CSS background +
+            the invisible duplicate-fetch spacer. */}
+        <Image
           src="/photos/restaurant/banner.jpg"
-          alt="Bannière maitre restaurateur"
-          preview={false}
-          className="opacity-0"
-        ></LPSTImage>
+          alt="Façade du restaurant Le Petit Saint Thomas, Maître Restaurateur"
+          width={1271}
+          height={720}
+          priority
+          sizes="100vw"
+          className="w-full h-auto object-cover"
+        />
         <div className="flex flex-row gap-2 absolute">
           <LPSTButton
             type="dashed"
