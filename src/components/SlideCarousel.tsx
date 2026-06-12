@@ -58,11 +58,6 @@ export function Carousel({
     else if (dx > 50) go(active - 1);
   };
 
-  // Match the site's button language: solid terracotta, white glyph,
-  // darker-terracotta on hover.
-  const arrow =
-    "flex size-10 items-center justify-center bg-primary text-white transition-colors duration-300 hover:bg-[#b5551f]";
-
   return (
     <div
       className={cn(
@@ -107,23 +102,23 @@ export function Carousel({
         </span>
       )}
 
-      {/* Arrows */}
-      <div className="absolute bottom-6 right-6 flex gap-2">
+      {/* Arrows — minimalist white chevrons that nudge on hover */}
+      <div className="absolute bottom-5 right-5 flex gap-1">
         <button
           type="button"
           aria-label="Image précédente"
           onClick={() => go(active - 1)}
-          className={arrow}
+          className="group p-2 text-white/75 transition-colors duration-300 hover:text-white"
         >
-          <ChevronLeft className="size-4" />
+          <ChevronLeft className="size-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:-translate-x-1" />
         </button>
         <button
           type="button"
           aria-label="Image suivante"
           onClick={() => go(active + 1)}
-          className={arrow}
+          className="group p-2 text-white/75 transition-colors duration-300 hover:text-white"
         >
-          <ChevronRight className="size-4" />
+          <ChevronRight className="size-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:translate-x-1" />
         </button>
       </div>
     </div>
