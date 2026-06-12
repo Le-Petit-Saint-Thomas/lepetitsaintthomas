@@ -112,11 +112,26 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "Le site peut utiliser des cookies destinés à améliorer l'expérience utilisateur et à réaliser des statistiques de fréquentation."
+          "text": "Lors de votre première visite, un bandeau vous permet d'accepter ou de refuser les cookies non essentiels. Aucun cookie de mesure d'audience n'est déposé tant que vous n'avez pas donné votre accord."
         },
         {
           "kind": "p",
-          "text": "L'utilisateur peut à tout moment modifier ses préférences via les paramètres de son navigateur ou le bandeau de gestion des cookies mis à disposition sur le site."
+          "text": "Le site utilise deux types de cookies :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "les cookies strictement nécessaires, indispensables au fonctionnement du site et au module de réservation ;",
+            "les cookies de mesure d'audience, déposés uniquement avec votre accord, qui nous aident à comprendre comment le site est consulté."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Pour la mesure d'audience, nous utilisons Google Analytics, chargé via Google Tag Manager, un service de Google Ireland Limited. Ces outils déposent des cookies (par exemple _ga) et peuvent transférer certaines données vers Google, y compris en dehors de l'Union européenne. Le détail figure dans la politique de confidentialité de Google, sur policies.google.com/privacy."
+        },
+        {
+          "kind": "p",
+          "text": "Vous pouvez modifier ou retirer votre consentement à tout moment grâce au lien \"Cookies\" en bas de page, ou via les paramètres de votre navigateur."
         }
       ]
     }

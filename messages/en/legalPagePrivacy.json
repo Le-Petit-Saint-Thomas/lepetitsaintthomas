@@ -112,11 +112,26 @@
       "blocks": [
         {
           "kind": "p",
-          "text": "The site may use cookies intended to improve the user experience and to compile visitor statistics."
+          "text": "On your first visit, a banner lets you accept or refuse non-essential cookies. No audience-measurement cookie is set until you have given your consent."
         },
         {
           "kind": "p",
-          "text": "Users can change their preferences at any time via their browser settings or the cookie management banner provided on the site."
+          "text": "The site uses two types of cookies:"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "strictly necessary cookies, essential for the site and the booking module to work;",
+            "audience-measurement cookies, set only with your consent, which help us understand how the site is used."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "For audience measurement we use Google Analytics, loaded through Google Tag Manager, a service provided by Google Ireland Limited. These tools set cookies (for example _ga) and may transfer some data to Google, including outside the European Union. The details are set out in Google's privacy policy, at policies.google.com/privacy."
+        },
+        {
+          "kind": "p",
+          "text": "You can change or withdraw your consent at any time using the \"Cookies\" link in the footer, or via your browser settings."
         }
       ]
     }
