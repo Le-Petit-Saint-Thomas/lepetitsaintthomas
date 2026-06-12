@@ -1,9 +1,8 @@
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
+import { ParallaxImage } from "@/components/motion/ParallaxImage";
 
 export type FeatureCta = {
   label: string;
@@ -39,20 +38,14 @@ function Cta({ cta }: { cta: FeatureCta }) {
     );
   }
   const cls =
-    "group inline-flex items-center gap-2 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary";
-  const inner = (
-    <>
-      {cta.label}
-      <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
-    </>
-  );
+    "relative inline-flex font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
   return cta.external ? (
     <a href={cta.href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {inner}
+      {cta.label}
     </a>
   ) : (
     <Link href={cta.href} className={cls}>
-      {inner}
+      {cta.label}
     </Link>
   );
 }
@@ -76,7 +69,7 @@ export function FeatureRow({
           )}
         >
           <div className="relative aspect-square overflow-hidden">
-            <Image
+            <ParallaxImage
               src={image.src}
               alt={image.alt}
               fill

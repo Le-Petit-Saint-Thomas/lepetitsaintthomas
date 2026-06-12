@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
 
@@ -12,6 +13,8 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * the legacy hero buttons ("Réserver une table" / "Offrir une expérience").
  */
 export function HomeHero() {
+  const t = useTranslations("home");
+  const tc = useTranslations("common");
   const reduce = useReducedMotion();
   const rise = (delay: number) =>
     reduce
@@ -23,10 +26,10 @@ export function HomeHero() {
         };
 
   return (
-    <section className="relative flex min-h-[88svh] w-full items-end overflow-hidden">
+    <section className="relative flex min-h-svh min-h-dvh w-full items-end overflow-hidden">
       <KenBurnsImage
         src="/photos/home/banner.jpg"
-        alt="Salle du restaurant gastronomique Le Petit Saint Thomas"
+        alt={t("hero.bannerAlt")}
         fill
         priority
         sizes="100vw"
@@ -40,7 +43,7 @@ export function HomeHero() {
           {...rise(0.1)}
           className="text-label text-white/85"
         >
-          Restaurant gastronomique · La Garnache, Vendée
+          {t("hero.eyebrow")}
         </motion.p>
         <motion.h1
           {...rise(0.22)}
@@ -56,13 +59,13 @@ export function HomeHero() {
             href={{ pathname: "/booking", query: { type: "restaurant" } }}
             className="border border-primary bg-primary px-7 py-3.5 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-white"
           >
-            Réserver une table
+            {tc("bookTable")}
           </Link>
           <Link
             href="/offer"
             className="border border-white/80 px-7 py-3.5 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-white hover:text-foreground"
           >
-            Offrir une expérience
+            {tc("offerExperience")}
           </Link>
         </motion.div>
       </div>
