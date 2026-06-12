@@ -1,3 +1,2 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+// Tailwind is now loaded once, globally, by src/app/globals.css (Tailwind v4),
+// which pages/_app.tsx imports. This partial is intentionally empty.

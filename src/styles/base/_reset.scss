@@ -1,20 +1,25 @@
+// Tailwind @apply removed (see vendors/_tailwind.scss). Tokens live in
+// src/app/globals.css.
 html {
-  @apply px-0;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 p,
 ul,
 li,
 span {
-  @apply font-barlow font-light;
+  font-family: var(--font-barlow);
+  font-weight: 300;
 }
 
 * {
-  @apply font-goudy;
+  font-family: var(--font-goudy);
 }
 
-@screen xl {
+@media (min-width: 1280px) {
   body {
-    @apply px-24;
+    padding-left: 6rem;
+    padding-right: 6rem;
   }
 }

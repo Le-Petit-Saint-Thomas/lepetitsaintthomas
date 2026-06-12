@@ -1,5 +1,6 @@
+// Tailwind @apply removed (see vendors/_tailwind.scss).
 .ant-notification-notice {
   * {
-    @apply font-barlow;
+    font-family: var(--font-barlow);
   }
 }

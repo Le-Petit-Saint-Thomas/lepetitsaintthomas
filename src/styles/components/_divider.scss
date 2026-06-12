@@ -1,3 +1,4 @@
+// Tailwind @apply removed (see vendors/_tailwind.scss).
 .ant-divider-vertical {
-  @apply border-white;
+  border-color: #fff;
 }

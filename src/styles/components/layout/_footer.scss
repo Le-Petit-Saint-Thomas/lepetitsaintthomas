@@ -1,3 +1,6 @@
+// Tailwind @apply removed (see vendors/_tailwind.scss).
 .ant-layout-footer {
-  @apply bg-transparent text-white p-0;
+  background-color: transparent;
+  color: #fff;
+  padding: 0;
 }

@@ -6,6 +6,9 @@ import { useRouter } from 'next/router';
 import { ConfigProvider } from 'antd';
 import { CookieConsent, Seo, StructuredData } from '../components';
 import frFR from 'antd/locale/fr_FR';
+// Tailwind v4 source + design tokens, shared with the App Router tree. Imported
+// before style.scss so the legacy (unlayered) Ant overrides keep winning.
+import '../app/globals.css';
 import '../styles/style.scss';
 import { LPSTLayout } from '../components/layout';
 import { resolveSeo } from '../config/seo';

@@ -1,8 +1,13 @@
+// Tailwind @apply removed (Tailwind v4 is no longer wired into this SCSS
+// pipeline — see vendors/_tailwind.scss). Equivalent plain CSS uses the design
+// tokens defined in src/app/globals.css.
 .ant-btn {
-  @apply rounded-none;
+  border-radius: 0;
 
   span {
-    @apply uppercase font-semibold font-barlow;
+    text-transform: uppercase;
+    font-weight: 600;
+    font-family: var(--font-barlow);
   }
 
   // antd v5 lays out button content as inline-flex, which turns a <br> between
@@ -15,56 +20,63 @@
   }
 
   &-primary {
-    @apply bg-transparent border border-primary;
+    background-color: transparent;
+    border: 1px solid var(--color-primary);
 
     &:hover {
-      @apply bg-primary border-primary #{!important};
+      background-color: var(--color-primary) #{!important};
+      border-color: var(--color-primary) #{!important};
 
       span {
-        @apply text-white;
+        color: #fff;
       }
     }
 
     span {
-      @apply text-primary;
+      color: var(--color-primary);
     }
   }
 
   &-dashed {
-    @apply bg-primary border border-primary;
+    background-color: var(--color-primary);
+    border: 1px solid var(--color-primary);
 
     &:hover {
-      @apply bg-white border-white #{!important};
+      background-color: #fff #{!important};
+      border-color: #fff #{!important};
 
       span {
-        @apply text-primary;
+        color: var(--color-primary);
       }
     }
 
     span {
-      @apply text-white;
+      color: #fff;
     }
   }
 
   &-link {
     &:hover {
-      @apply text-primary opacity-80 #{!important};
+      color: var(--color-primary) #{!important};
+      opacity: 0.8 #{!important};
 
       span {
-        @apply text-primary;
+        color: var(--color-primary);
       }
     }
 
     span {
-      @apply lowercase text-primary font-semibold;
+      text-transform: lowercase;
+      color: var(--color-primary);
+      font-weight: 600;
     }
 
     span::first-letter {
-      @apply uppercase;
+      text-transform: uppercase;
     }
   }
 
   &.ant-btn-circle {
-    @apply bg-primary;
+    background-color: var(--color-primary);
   }
 }

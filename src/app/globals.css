@@ -1,0 +1,201 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Le Petit Saint Thomas — design tokens & global styles (Tailwind v4).
+
+   Shared by BOTH the App Router tree (app/layout.tsx) and the legacy Pages
+   Router tree (pages/_app.tsx). Two hard constraints flow from that sharing:
+
+   1. PREFLIGHT IS OMITTED. The legacy Ant Design pages were built with
+      Tailwind's `corePlugins.preflight = false`; enabling Tailwind's reset now
+      would restyle every Ant component. We import theme + utilities only and
+      scope a modern reset to `.app-shell` (the App Router body) instead.
+
+   2. NO BREAKPOINT REMAP. The 16 legacy pages use the stock Tailwind
+      breakpoints (md 768 / lg 1024). The housing reference remaps them to
+      810/1200 — porting that would reflow every Ant page. We keep the defaults.
+
+   Brand invariants (must not change): terracotta #cf6429, cream #f4efe9,
+   Sorts Mill Goudy (display, italic 400) + Barlow (body).
+   ───────────────────────────────────────────────────────────────────────── */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "./fonts.css";
+
+/* Scan the whole src tree (app + legacy pages + components) for class usage. */
+@source "../";
+
+@theme {
+  /* Brand palette */
+  --color-primary: #cf6429;        /* terracotta */
+  --color-cream: #f4efe9;          /* warm cream */
+  --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
+  --color-ink: #2b2622;            /* warm near-black text */
+
+  /* shadcn semantic tokens mapped onto the brand */
+  --color-background: #ffffff;
+  --color-foreground: var(--color-ink);
+  --color-card: #ffffff;
+  --color-card-foreground: var(--color-ink);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-ink);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-cream);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-cream);
+  --color-muted-foreground: #7a6f6a;
+  --color-accent: var(--color-cream);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: oklch(0.577 0.245 27.325);
+  --color-border: #e6ddd3;
+  --color-input: #e6ddd3;
+  --color-ring: #cf6429;
+
+  /* Typography — self-hosted (see fonts.css). Goudy ships italic-400 only, so
+     the editorial display style is inherently italic, matching the legacy site. */
+  --font-goudy: "Sorts Mill Goudy", serif;
+  --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-goudy);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-goudy);
+
+  /* Radii — sharp editorial (the legacy site is square-cornered) */
+  --radius: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 2px;
+  --radius-xl: 4px;
+  --radius-2xl: 8px;
+  --radius-3xl: 12px;
+  --radius-4xl: 16px;
+}
+
+/* Legacy background-image utilities (used by booking / footer sections on the
+   Ant pages). Ported from the old tailwind.config.js so those pages keep
+   rendering until they're migrated. */
+@utility bg-booking-restaurant-form { background-image: url("/photos/booking/form-restaurant.jpg"); }
+@utility bg-booking-catering-form { background-image: url("/photos/booking/form-catering.jpg"); }
+@utility bg-about-footer { background-image: url("/photos/about/footer.jpg"); }
+@utility bg-wine-footer { background-image: url("/photos/wine/footer.jpg"); }
+@utility bg-catering-footer { background-image: url("/photos/catering/footer.jpg"); }
+@utility bg-restaurant-footer { background-image: url("/photos/restaurant/footer.jpg"); }
+@utility bg-housing-footer { background-image: url("/photos/housing/footer.png"); }
+
+@layer base {
+  /* ── Lenis smooth-scroll integration ──────────────────────────────────── */
+  html {
+    height: auto;
+    /* framer-motion useScroll needs a non-static scrolling root. */
+    position: relative;
+    overscroll-behavior-x: none;
+  }
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+  .lenis.lenis-stopped {
+    overflow: clip;
+  }
+
+  /* ── App Router shell — a modern reset scoped so the legacy Ant pages
+        (rendered by pages/_document.tsx, which has no .app-shell) are untouched. */
+  .app-shell {
+    font-family: var(--font-sans);
+    font-weight: 300;
+    color: var(--color-foreground);
+    background-color: var(--color-background);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .app-shell *,
+  .app-shell *::before,
+  .app-shell *::after {
+    box-sizing: border-box;
+  }
+  .app-shell :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd) {
+    margin: 0;
+  }
+  .app-shell :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: inherit;
+    font-size: inherit;
+  }
+  .app-shell :where(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .app-shell :where(a) {
+    color: inherit;
+    text-decoration: none;
+  }
+  .app-shell :where(img, picture, video, canvas, svg) {
+    display: block;
+    max-width: 100%;
+  }
+  .app-shell :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+  }
+  .app-shell ::selection {
+    background-color: var(--color-primary);
+    color: #ffffff;
+  }
+}
+
+@layer utilities {
+  /* Giant editorial hero wordmark — fluid clamp, Goudy italic. */
+  .text-hero {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    line-height: 0.95;
+    letter-spacing: -0.01em;
+    font-size: clamp(48px, 12vw, 150px);
+  }
+  /* Big stacked section words. */
+  .text-banner-stack {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(40px, 7vw, 96px);
+    line-height: 1;
+  }
+  /* Spaced italic display line. */
+  .text-spaced {
+    font-family: var(--font-serif);
+    font-style: italic;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+  }
+  /* Small uppercase Barlow label (section eyebrows). */
+  .text-label {
+    font-family: var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+@layer utilities {
+  .animate-fade-up {
+    animation: fade-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-marquee {
+    animation: marquee-x 40s linear infinite;
+  }
+}

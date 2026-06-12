@@ -1,15 +1,19 @@
+// Tailwind @apply removed (see vendors/_tailwind.scss).
 .ant-layout-header {
-  @apply bg-transparent sticky text-white p-0;
+  background-color: transparent;
+  position: sticky;
+  color: #fff;
+  padding: 0;
 }
 
 .ant-menu {
   li > span {
-    @apply font-goudy;
+    font-family: var(--font-goudy);
   }
 }
 
 .ant-menu-submenu {
   li > span {
-    @apply font-goudy;
+    font-family: var(--font-goudy);
   }
 }
