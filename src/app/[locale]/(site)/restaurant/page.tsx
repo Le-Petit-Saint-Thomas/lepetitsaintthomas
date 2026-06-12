@@ -108,7 +108,7 @@ export default async function RestaurantPage({
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
           <AnimatedFadeUp className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
             <ParallaxImage
-              src="/photos/restaurant/menu.png"
+              src="/photos/restaurant/dish.jpg"
               alt={t("gallery.dish")}
               fill
               sizes="(max-width: 1024px) 90vw, 45vw"
