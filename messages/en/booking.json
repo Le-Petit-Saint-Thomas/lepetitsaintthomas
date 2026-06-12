@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "title": "Book a table",
+    "description": "Book your table at the Le Petit Saint Thomas fine-dining restaurant in La Garnache, Vendée."
+  },
+  "section": {
+    "title": "Bookings & Quotes",
+    "selectForm": "Choose the form you need:",
+    "tabReserveLine1": "Book",
+    "tabReserveLine2": "a table at the restaurant",
+    "tabQuoteLine1": "Bespoke quote",
+    "tabQuoteLine2": "catering services",
+    "footnotePre": "For any other request, call us on",
+    "footnoteMid": "or email"
+  },
+  "restaurant": {
+    "title": "Book a table at the restaurant",
+    "subtitle": "Your booking is only confirmed once you have heard back from us.",
+    "submit": "Book",
+    "success": "Your booking request has been sent. We will get back to you to confirm your reservation."
+  },
+  "catering": {
+    "title": "Catering quote request",
+    "subtitle": "Your quote request is only confirmed once you have heard back from us.",
+    "submit": "Send",
+    "success": "Your quote request has been sent. We will get back to you shortly."
+  },
+  "thanks": "Thank you!",
+  "submitting": "Sending…",
+  "error": "We couldn't save your request. Please contact us by phone or email instead.",
+  "fields": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Email",
+    "phone": "Phone number",
+    "seats": "Number of guests",
+    "eventLocation": "Event location",
+    "dateResto": "Preferred date",
+    "dateCatering": "Event date",
+    "guests": "Expected number of guests",
+    "schedule": "Time",
+    "comment": "Comment"
+  },
+  "slots": {
+    "lunch": "Lunch",
+    "dinner": "Dinner"
+  },
+  "placeholders": {
+    "commentResto": "Please let us know if you have any allergies or specific dietary requirements.",
+    "commentCatering": "Please give us as much detail as possible about your event and your wishes so we can best tailor our response."
+  },
+  "validation": {
+    "firstName": "Please enter your first name",
+    "lastName": "Please enter your last name",
+    "email": "Please enter your email",
+    "emailInvalid": "This email address is not valid",
+    "phone": "Please enter your phone number",
+    "seats": "Please enter the number of guests",
+    "date": "Please select your booking date",
+    "slot": "Please choose a time"
+  }
+}

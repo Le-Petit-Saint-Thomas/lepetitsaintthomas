@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "The Restaurant",
+    "description": "Discover Le Petit Saint Thomas, a fine-dining restaurant in the Vendée: homemade, seasonal cuisine awarded a Michelin Bib Gourmand and the Maître Restaurateur distinction."
+  },
+  "hero": {
+    "eyebrow": "Le Petit Saint Thomas",
+    "title": "Fine-dining restaurant",
+    "alt": "Façade of Le Petit Saint Thomas restaurant, Maître Restaurateur"
+  },
+  "rooms": {
+    "room": "The dining room",
+    "veranda": "The veranda",
+    "terrace": "The terrace"
+  },
+  "privatise": {
+    "title": "Book or hire the restaurant",
+    "paragraph": "Discover a reimagined local cuisine, made with regional produce and a respect for nature. Dishes crafted with the seasons and prepared in-house by David Bourmaud and his brigade. In the dining room, Magali and her team welcome you warmly and offer a wide selection of carefully chosen wines. Would you like to hire the restaurant exclusively for an event? Get in touch with us directly.",
+    "book": "Book a table at the restaurant",
+    "request": "Private hire enquiry"
+  },
+  "menu": {
+    "title": "Our menu",
+    "paragraph": "Discover this season’s set menus and à la carte choices. For any specific request, please contact us directly."
+  },
+  "gift": {
+    "title": "Gift vouchers",
+    "paragraph": "For a truly lovely gift idea, treat your loved ones to a voucher for a “gourmet getaway” to be enjoyed at Le Petit Saint Thomas on the date of their choice. Valid for one year from the date of purchase."
+  },
+  "takeaway": {
+    "title": "Takeaway orders",
+    "paragraph": "Le Petit Saint Thomas comes to you... Order our dishes to take away. Available by reservation on 02 51 49 05 99 or reservationssaintthomas@gmail.com",
+    "cta": "Takeaway dishes"
+  },
+  "reviews": {
+    "review1": "The head chef and his team show wonderful creativity. The cellar is delightful, the service is a real pleasure, and Magali guides guests perfectly through the wine selection.",
+    "review2": "The welcome is wonderful. Every dish was a joy of flavours to discover. To my mind, you should see this place not so much as a restaurant but as an art gallery.",
+    "review3": "Quite simply a feast for the palate. The produce is seasonal, the service flawless and the setting magnificent."
+  },
+  "gallery": {
+    "room": "The dining room",
+    "dessert": "A dessert",
+    "secondRoom": "The second dining room",
+    "dish": "A dish",
+    "michelin": "Michelin guide",
+    "exterior": "Exterior view"
+  },
+  "contact": {
+    "alt": "Maître Restaurateur banner",
+    "cta": "Book a table at the restaurant"
+  }
+}
