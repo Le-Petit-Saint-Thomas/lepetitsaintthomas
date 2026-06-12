@@ -34,28 +34,26 @@ export function NewsletterSignup() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
-      <div className="flex">
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            if (status !== "idle") setStatus("idle");
-          }}
-          placeholder="Entrez votre email"
-          aria-label="Adresse email"
-          className="w-full border border-white/30 bg-transparent px-4 py-2.5 font-barlow text-sm text-white placeholder:text-white/60 focus:border-primary focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={isMutating}
-          className="shrink-0 border border-primary bg-primary px-5 py-2.5 font-barlow text-xs font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary disabled:opacity-60"
-        >
-          {isMutating ? "…" : "S'abonner"}
-        </button>
-      </div>
+    <form onSubmit={onSubmit} className="flex flex-col gap-2.5">
+      <input
+        type="email"
+        required
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (status !== "idle") setStatus("idle");
+        }}
+        placeholder="Entrez votre email"
+        aria-label="Adresse email"
+        className="w-full border border-white/25 bg-transparent px-4 py-2.5 font-barlow text-sm text-white placeholder:text-white/50 focus:border-primary focus:outline-none"
+      />
+      <button
+        type="submit"
+        disabled={isMutating}
+        className="border border-primary bg-primary px-5 py-2.5 font-barlow text-xs font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary disabled:opacity-60"
+      >
+        {isMutating ? "…" : "S'abonner"}
+      </button>
       {status === "ok" && (
         <p className="font-barlow text-xs text-white/80" role="status">
           Votre inscription à notre newsletter a bien été prise en compte.
