@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const HAMBURGER_TRANSITION = { duration: 0.5, ease: [0.65, 0, 0.35, 1] as const };
 const BAR_TRANSITION = { duration: 0.45, ease: [0.65, 0, 0.35, 1] as const };
-const LOGO_TRANSITION = { duration: 0.55, ease: [0.16, 1, 0.3, 1] as const };
+const LOGO_TRANSITION = { duration: 0.9, ease: [0.16, 1, 0.3, 1] as const };
 
 type NavLink = { label: string; href: string; external?: boolean };
 
@@ -211,25 +211,26 @@ export function Nav() {
         aria-hidden={!open}
         initial={false}
         animate={{ x: open ? "0%" : "100%" }}
-        transition={{ duration: 0.5, ease: [0.65, 0, 0.35, 1] }}
-        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[380px] flex-col bg-cream px-8 pb-12 pt-8 text-foreground lg:hidden"
+        transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
+        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[380px] flex-col bg-cream px-8 pb-12 pt-0 text-foreground lg:hidden"
       >
+        {/* Logo row mirrors the bar height so the wordmark lands on the same
+            line as the close button (logo left, X right), at the same size. */}
         {open && (
-          <motion.div
-            layoutId="brand-logo"
-            transition={LOGO_TRANSITION}
-            className="mb-12 mt-2"
-          >
-            <Image
-              src="/logos/logo-orange.svg"
-              alt="Le Petit Saint Thomas"
-              width={300}
-              height={43}
-              className="h-auto w-[190px]"
-            />
-          </motion.div>
+          <div className="flex h-[68px] items-center md:h-[88px]">
+            <motion.div layoutId="brand-logo" transition={LOGO_TRANSITION}>
+              <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
+                <Image
+                  src="/logos/logo-orange.svg"
+                  alt="Le Petit Saint Thomas"
+                  fill
+                  className="object-contain object-left"
+                />
+              </span>
+            </motion.div>
+          </div>
         )}
-        <ul className="flex flex-col gap-6">
+        <ul className="mt-10 flex flex-col gap-6">
           {LINKS.map((l) => (
             <li key={l.href}>
               {l.external ? (
