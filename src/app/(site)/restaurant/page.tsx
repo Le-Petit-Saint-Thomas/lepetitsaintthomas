@@ -5,7 +5,7 @@ import { InnerPageHero } from "@/components/InnerPageHero";
 import { Section } from "@/components/Section";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
-import { Carousel } from "@/components/SlideCarousel";
+import { ImageCard } from "@/components/ImageCard";
 import { Reviews, type Review } from "@/components/Reviews";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
@@ -62,38 +62,41 @@ export default function RestaurantPage() {
         alt="Façade du restaurant Le Petit Saint Thomas, Maître Restaurateur"
       />
 
-      {/* Carousel + privatiser */}
+      {/* Réserver / privatiser + the rooms */}
       <Section>
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-          <AnimatedFadeUp className="w-full">
-            <Carousel items={rooms} />
+        <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 text-center">
+          <MotionH2>Réserver ou privatiser le restaurant</MotionH2>
+          <AnimatedFadeUp
+            as="p"
+            className="font-barlow text-[15px] font-light leading-relaxed text-foreground/80"
+          >
+            Découvrez une cuisine locale revisitée, issue de produits locaux et
+            respectueux de la nature. Des mets concoctés au fil des saisons et
+            faits maison par David Bourmaud et sa brigade. Côté salle, c’est
+            Magali et son équipe qui vous accueillent chaleureusement et vous
+            proposent un large choix de vins sélectionnés avec soin. Vous
+            souhaitez privatiser le restaurant pour un événement ? Contactez-nous
+            directement.
           </AnimatedFadeUp>
-          <div className="flex flex-col items-start gap-6">
-            <MotionH2 align="left">Réserver ou privatiser le restaurant</MotionH2>
-            <AnimatedFadeUp
-              as="p"
-              className="max-w-prose font-barlow text-[15px] font-light leading-relaxed text-foreground/80"
+          <AnimatedFadeUp className="flex flex-wrap justify-center gap-3">
+            <Link href="/booking?type=restaurant" className={primaryBtn}>
+              Réserver une table au restaurant
+            </Link>
+            <a
+              href="mailto:reservationssaintthomas@gmail.com"
+              className={primaryBtn}
             >
-              Découvrez une cuisine locale revisitée, issue de produits locaux et
-              respectueux de la nature. Des mets concoctés au fil des saisons et
-              faits maison par David Bourmaud et sa brigade. Côté salle, c’est
-              Magali et son équipe qui vous accueillent chaleureusement et vous
-              proposent un large choix de vins sélectionnés avec soin. Vous
-              souhaitez privatiser le restaurant pour un événement ?
-              Contactez-nous directement.
+              Demande de privatisation
+            </a>
+          </AnimatedFadeUp>
+        </div>
+
+        <div className="mt-14 grid gap-4 md:grid-cols-3 md:gap-6">
+          {rooms.map((room, i) => (
+            <AnimatedFadeUp key={room.src} delay={i * 0.1}>
+              <ImageCard src={room.src} alt={room.title} label={room.title} />
             </AnimatedFadeUp>
-            <AnimatedFadeUp className="flex flex-wrap gap-3">
-              <Link href="/booking?type=restaurant" className={primaryBtn}>
-                Réserver une table au restaurant
-              </Link>
-              <a
-                href="mailto:reservationssaintthomas@gmail.com"
-                className={primaryBtn}
-              >
-                Demande de privatisation
-              </a>
-            </AnimatedFadeUp>
-          </div>
+          ))}
         </div>
       </Section>
 
