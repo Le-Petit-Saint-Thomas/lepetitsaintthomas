@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 const HAMBURGER_TRANSITION = { duration: 0.5, ease: [0.65, 0, 0.35, 1] as const };
 const BAR_TRANSITION = { duration: 0.45, ease: [0.65, 0, 0.35, 1] as const };
-const LOGO_TRANSITION = { duration: 0.9, ease: [0.16, 1, 0.3, 1] as const };
 
 type NavLink = { label: string; href: string; external?: boolean };
 
@@ -94,41 +93,31 @@ export function Nav() {
           aria-label="Navigation principale"
           className="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between px-5 md:h-[88px] md:px-10"
         >
-          {/* Bar logo — shown only when the menu is closed. Shares layoutId with
-              the panel logo, so opening the menu animates the wordmark FROM here
-              INTO the open panel (framer shared-layout transition). */}
-          {!open && (
-            <motion.div
-              layoutId="brand-logo"
-              transition={LOGO_TRANSITION}
-            >
-              <Link href="/" aria-label="Accueil">
-                {/* Two logo variants cross-faded so the wordmark stays legible
-                    on either background without a layout shift. */}
-                <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
-                  <Image
-                    src="/logos/logo-blanc.svg"
-                    alt="Le Petit Saint Thomas"
-                    fill
-                    priority
-                    className={cn(
-                      "object-contain object-left transition-opacity duration-500",
-                      onLight ? "opacity-0" : "opacity-100"
-                    )}
-                  />
-                  <Image
-                    src="/logos/logo-orange.svg"
-                    alt=""
-                    fill
-                    className={cn(
-                      "object-contain object-left transition-opacity duration-500",
-                      onLight ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                </span>
-              </Link>
-            </motion.div>
-          )}
+          <Link href="/" aria-label="Accueil" onClick={() => setOpen(false)}>
+            {/* Two logo variants cross-faded so the wordmark stays legible on
+                either background without a layout shift. */}
+            <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
+              <Image
+                src="/logos/logo-blanc.svg"
+                alt="Le Petit Saint Thomas"
+                fill
+                priority
+                className={cn(
+                  "object-contain object-left transition-opacity duration-500",
+                  onLight ? "opacity-0" : "opacity-100"
+                )}
+              />
+              <Image
+                src="/logos/logo-orange.svg"
+                alt=""
+                fill
+                className={cn(
+                  "object-contain object-left transition-opacity duration-500",
+                  onLight ? "opacity-100" : "opacity-0"
+                )}
+              />
+            </span>
+          </Link>
 
           {/* Desktop links */}
           <div className="hidden items-center gap-7 lg:flex">
@@ -174,7 +163,7 @@ export function Nav() {
             aria-expanded={open}
             aria-controls="primary-menu"
             onClick={() => setOpen((v) => !v)}
-            className="relative ml-auto h-8 w-10 cursor-pointer lg:hidden"
+            className="relative h-8 w-10 cursor-pointer lg:hidden"
           >
             <motion.span
               aria-hidden
@@ -205,32 +194,16 @@ export function Nav() {
           open ? "opacity-100" : "pointer-events-none opacity-0"
         )}
       />
-      <motion.aside
+      <aside
         id="primary-menu"
         aria-label="Menu du site"
         aria-hidden={!open}
-        initial={false}
-        animate={{ x: open ? "0%" : "100%" }}
-        transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
-        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[380px] flex-col bg-cream px-8 pb-12 pt-0 text-foreground lg:hidden"
-      >
-        {/* Logo row mirrors the bar height so the wordmark lands on the same
-            line as the close button (logo left, X right), at the same size. */}
-        {open && (
-          <div className="flex h-[68px] items-center md:h-[88px]">
-            <motion.div layoutId="brand-logo" transition={LOGO_TRANSITION}>
-              <span className="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
-                <Image
-                  src="/logos/logo-orange.svg"
-                  alt="Le Petit Saint Thomas"
-                  fill
-                  className="object-contain object-left"
-                />
-              </span>
-            </motion.div>
-          </div>
+        className={cn(
+          "fixed inset-y-0 right-0 z-40 flex w-full max-w-[380px] flex-col bg-cream px-8 pb-12 pt-28 text-foreground transition-transform duration-500 lg:hidden",
+          open ? "translate-x-0" : "translate-x-full"
         )}
-        <ul className="mt-10 flex flex-col gap-6">
+      >
+        <ul className="flex flex-col gap-6">
           {LINKS.map((l) => (
             <li key={l.href}>
               {l.external ? (
@@ -270,7 +243,7 @@ export function Nav() {
             Offrir une expérience
           </Link>
         </div>
-      </motion.aside>
+      </aside>
     </>
   );
 }
