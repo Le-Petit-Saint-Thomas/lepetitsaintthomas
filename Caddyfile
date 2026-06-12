@@ -1,3 +1,13 @@
 lepetitsaintthomas.com www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
+        # Baseline security headers (HSTS is added automatically by Caddy's
+        # automatic HTTPS). A full CSP is deferred due to PayPal/Maps/GA.
+        header {
+                X-Content-Type-Options nosniff
+                Referrer-Policy strict-origin-when-cross-origin
+                X-Frame-Options SAMEORIGIN
+                Permissions-Policy "camera=(), microphone=(), geolocation=()"
+                # Let Next.js manage caching of its own assets/HTML.
+                -Server
+        }
         reverse_proxy localhost:3000
 }

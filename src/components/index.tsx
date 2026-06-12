@@ -1,6 +1,7 @@
 export * from './layout';
 export * from './button';
 export * from './image';
+export * from './seo';
 export * from './card';
 export * from './cookieConsent';
 export * from './icons';

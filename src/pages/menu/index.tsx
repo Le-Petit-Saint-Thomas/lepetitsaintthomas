@@ -47,6 +47,7 @@ export const Menu: NextPage = () => {
 
   return (
     <>
+      <h1 className="sr-only">La carte du restaurant Le Petit Saint Thomas</h1>
       {sortedMenus.map((menu) => (
         <LPSTPDFViewer key={menu!.type} pdf={menu!.pdfUrl!} />
       ))}

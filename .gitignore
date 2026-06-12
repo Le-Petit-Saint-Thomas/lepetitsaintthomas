@@ -22,6 +22,9 @@
 .DS_Store
 *.pem
 
+# local diagnostics (live-vs-local screenshots)
+/.compare/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

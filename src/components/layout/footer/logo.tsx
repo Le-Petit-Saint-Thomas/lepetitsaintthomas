@@ -7,7 +7,7 @@ export const LPSTFooterLogo: FC = () => {
       <LPSTImage
         className="max-w-xs"
         src="/logos/logo-large-white.svg"
-        alt="logo"
+        alt="Le Petit Saint Thomas"
       ></LPSTImage>
     </section>
   );

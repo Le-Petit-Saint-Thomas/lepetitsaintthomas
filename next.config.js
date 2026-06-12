@@ -26,4 +26,10 @@ const nextConfig = {
   ],
 };
 
-module.exports = nextConfig;
+// Wrap with the bundle analyzer (already a devDependency). Run `npm run analyze`
+// (ANALYZE=true) to open the treemap of client/server bundles.
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
+  enabled: process.env.ANALYZE === 'true',
+});
+
+module.exports = withBundleAnalyzer(nextConfig);

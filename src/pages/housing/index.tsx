@@ -1,4 +1,5 @@
 import { NextPage } from 'next';
+import Image from 'next/image';
 import { LPSTButton, LPSTGallery, LPSTImage } from '../../components';
 import { Card, Col, Row } from 'antd';
 import { CleaningIcon } from '../../components/icons/cleaning';
@@ -38,16 +39,26 @@ export const Housing: NextPage = () => {
 
   return (
     <>
-      <section className="flex items-center justify-center relative bg-housing-banner bg-center bg-cover">
-        {/* Ugly find a work around to set the background image heigth without loading the image and make it transparent */}
-        <LPSTImage
+      <h1 className="sr-only">
+        Les hébergements du Clos du Petit Saint Thomas à La Garnache
+      </h1>
+      <section className="flex items-center justify-center relative">
+        {/* Banner = LCP: next/image (priority) replaces the CSS background +
+            the invisible duplicate-fetch spacer. */}
+        <Image
           src="/photos/housing/banner.jpg"
-          alt="Buffet de mariage"
-          preview={false}
-          className="opacity-0"
-        ></LPSTImage>
+          alt="Le Clos du Petit Saint Thomas, hébergements à La Garnache"
+          width={1271}
+          height={720}
+          priority
+          sizes="100vw"
+          className="w-full h-auto object-cover"
+        />
         <Row className="flex flex-col text-center gap-2 absolute uppercase text-white [&>*]:font-semibold text-lg">
-          <LPSTImage src="/logos/logo-white-clos.svg" alt="logo"></LPSTImage>
+          <LPSTImage
+            src="/logos/logo-white-clos.svg"
+            alt="Le Clos du Petit Saint Thomas"
+          ></LPSTImage>
         </Row>
       </section>
       <section className="hidden lg:flex items-center bg-[#d1c6b9] -mx-[100%] -mt-64 h-96"></section>

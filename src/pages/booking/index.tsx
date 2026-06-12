@@ -28,9 +28,9 @@ export const Booking: NextPage = () => {
       <Row className="flex flex-col gap-4 text-center items-center justify-center bg-primary py-4 text-white">
         <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }}>
           <Col span={24}>
-            <h3 className="text-5xl lg:text-7xl mb-0 !font-goudy">
+            <h1 className="text-5xl lg:text-7xl mb-0 !font-goudy">
               Réservations & Devis
-            </h3>
+            </h1>
           </Col>
           <Col span={24}>
             <span>Sélectionnez le formulaire de votre choix :</span>
