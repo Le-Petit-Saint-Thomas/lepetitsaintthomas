@@ -13,8 +13,12 @@
       breakpoints (md 768 / lg 1024). The housing reference remaps them to
       810/1200 — porting that would reflow every Ant page. We keep the defaults.
 
-   Brand invariants (must not change): terracotta #cf6429, cream #f4efe9,
-   Sorts Mill Goudy (display, italic 400) + Barlow (body).
+   Brand palette — from the official charte graphique (Pause Graphique):
+     • Pantone 2429 C  #c25e1c  rust (primary)
+     • Blanc           #ffffff  white
+     • Pantone 10123 C #c89407  gold (secondary)
+     • Pantone 2263    #778d6c  sage green (secondary — footer ground)
+   Type: Goudy Old Style (display, here Sorts Mill Goudy) + Barlow (body).
    ───────────────────────────────────────────────────────────────────────── */
 
 @layer theme, base, components, utilities;
@@ -27,8 +31,10 @@
 @source "../";
 
 @theme {
-  /* Brand palette */
-  --color-primary: #cf6429;        /* terracotta */
+  /* Brand palette (charte graphique — Pantone references) */
+  --color-primary: #c25e1c;        /* Pantone 2429 C — rust */
+  --color-gold: #c89407;           /* Pantone 10123 C — secondary gold */
+  --color-sage: #778d6c;           /* Pantone 2263 — secondary sage green */
   --color-cream: #f4efe9;          /* warm cream */
   --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
   --color-ink: #2b2622;            /* warm near-black text */
@@ -50,7 +56,7 @@
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-border: #e6ddd3;
   --color-input: #e6ddd3;
-  --color-ring: #cf6429;
+  --color-ring: #c25e1c;
 
   /* Typography — self-hosted (see fonts.css). Goudy ships italic-400 only, so
      the editorial display style is inherently italic, matching the legacy site. */

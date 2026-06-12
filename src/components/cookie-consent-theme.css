@@ -8,14 +8,14 @@
   --cc-bg: #f4efe9;
   --cc-primary-color: #2b2622;
   --cc-secondary-color: #5b524a;
-  --cc-link-color: #cf6429;
+  --cc-link-color: #c25e1c;
 
   --cc-btn-border-radius: 0;
   --cc-modal-border-radius: 0;
 
   /* Accept — solid terracotta. */
-  --cc-btn-primary-bg: #cf6429;
-  --cc-btn-primary-border-color: #cf6429;
+  --cc-btn-primary-bg: #c25e1c;
+  --cc-btn-primary-border-color: #c25e1c;
   --cc-btn-primary-color: #fff;
   --cc-btn-primary-hover-bg: #b5551f;
   --cc-btn-primary-hover-border-color: #b5551f;
@@ -23,13 +23,13 @@
 
   /* Reject / Manage — outlined terracotta. */
   --cc-btn-secondary-bg: transparent;
-  --cc-btn-secondary-border-color: #cf6429;
-  --cc-btn-secondary-color: #cf6429;
-  --cc-btn-secondary-hover-bg: #cf6429;
-  --cc-btn-secondary-hover-border-color: #cf6429;
+  --cc-btn-secondary-border-color: #c25e1c;
+  --cc-btn-secondary-color: #c25e1c;
+  --cc-btn-secondary-hover-bg: #c25e1c;
+  --cc-btn-secondary-hover-border-color: #c25e1c;
   --cc-btn-secondary-hover-color: #fff;
 
-  --cc-toggle-on-bg: #cf6429;
+  --cc-toggle-on-bg: #c25e1c;
   --cc-toggle-off-bg: #b6a899;
   --cc-toggle-readonly-bg: #d8cabb;
   --cc-toggle-on-knob-bg: #fff;
@@ -38,7 +38,7 @@
   --cc-cookie-category-block-bg: #fbf8f4;
   --cc-cookie-category-block-border: #e6ddd2;
   --cc-cookie-category-block-hover-bg: #f3ece2;
-  --cc-cookie-category-block-hover-border: #cf6429;
+  --cc-cookie-category-block-hover-border: #c25e1c;
   --cc-cookie-category-expanded-block-bg: #efe7db;
   --cc-cookie-category-expanded-block-hover-bg: #e7ddce;
 
