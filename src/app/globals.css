@@ -143,6 +143,17 @@
     font: inherit;
     color: inherit;
   }
+  /* Neutralize native button chrome (preflight is omitted for the legacy Ant
+     pages, so bare buttons would otherwise show the OS grey background + outset
+     border). Zero specificity via :where() — explicit utilities still win. */
+  .app-shell :where(button) {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: transparent;
+    background-image: none;
+    border: 0 solid currentcolor;
+    cursor: pointer;
+  }
   .app-shell ::selection {
     background-color: var(--color-primary);
     color: #ffffff;

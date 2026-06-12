@@ -109,11 +109,9 @@ export function Carousel({
           aria-label="Image précédente"
           onClick={() => go(active - 1)}
           className="p-1.5 text-white"
-          initial={false}
-          animate={{ opacity: 0.85 }}
-          whileHover={{ opacity: 1, x: -4 }}
-          whileTap={{ scale: 0.8 }}
-          transition={{ type: "spring", stiffness: 400, damping: 18 }}
+          whileHover={{ scale: 1.3 }}
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: "spring", stiffness: 400, damping: 15 }}
         >
           <ChevronLeft className="size-6" />
         </motion.button>
@@ -122,11 +120,9 @@ export function Carousel({
           aria-label="Image suivante"
           onClick={() => go(active + 1)}
           className="p-1.5 text-white"
-          initial={false}
-          animate={{ opacity: 0.85 }}
-          whileHover={{ opacity: 1, x: 4 }}
-          whileTap={{ scale: 0.8 }}
-          transition={{ type: "spring", stiffness: 400, damping: 18 }}
+          whileHover={{ scale: 1.3 }}
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: "spring", stiffness: 400, damping: 15 }}
         >
           <ChevronRight className="size-6" />
         </motion.button>
