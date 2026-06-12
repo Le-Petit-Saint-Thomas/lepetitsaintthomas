@@ -29,13 +29,6 @@ export const Home: NextPage = () => {
       height: 8192,
     },
     {
-      src: '/photos/home/wine-menu.jpg',
-      title: 'Bar à vin',
-      route: '/wine',
-      width: 1068,
-      height: 1600,
-    },
-    {
       src: '/photos/home/villa-menu.jpg',
       title: 'Hébergements',
       route: '/housing',
@@ -94,11 +87,11 @@ export const Home: NextPage = () => {
         <List
           grid={{
             gutter: 16,
-            column: 4,
+            column: 3,
             xs: 1,
             sm: 2,
-            md: 4,
-            lg: 4,
+            md: 3,
+            lg: 3,
           }}
           dataSource={items}
           renderItem={(item) => {
@@ -241,40 +234,6 @@ export const Home: NextPage = () => {
           <div className="flex items-center justify-center">
             <Image
               className="max-w-xs h-auto"
-              src="/photos/home/sarah.png"
-              alt="Sarah Moinard, consultante en vin"
-              width={496}
-              height={467}
-              sizes="(max-width: 1024px) 100vw, 320px"
-            />
-          </div>
-        </Col>
-        <Col xs={{ span: 24, order: 2 }} lg={12}>
-          <div className="flex flex-col gap-4 text-center items-center justify-center">
-            <h3 className="text-3xl">
-              Bar à Vins et à Manger
-              <br />
-              du Petit Saint Thomas
-            </h3>
-            <p>
-              Découvrez-en plus sur le vin avec notre concept de bar à vins et à
-              tapas, sortes de petits plats travaillés avec soin, à partager.
-            </p>
-            <p>
-              Les soirées bar à vins ont lieu plusieurs fois dans l’année et
-              sont animées par Sarah Moinard, consultante en vin.
-            </p>
-            <LPSTButton type="link" href="/wine">
-              En savoir plus
-            </LPSTButton>
-          </div>
-        </Col>
-      </Row>
-      <Row className="p-12" gutter={[{ xs: 0 }, { xs: 32, md: 32 }]}>
-        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
-          <div className="flex items-center justify-center">
-            <Image
-              className="max-w-xs h-auto"
               src="/photos/home/villa.png"
               alt="Les hébergements du Clos du Petit Saint Thomas"
               width={491}
@@ -283,7 +242,7 @@ export const Home: NextPage = () => {
             />
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 2 }} lg={{ span: 12, order: 1 }}>
+        <Col xs={{ span: 24, order: 2 }} lg={12}>
           <div className="flex flex-col gap-4 text-center items-center justify-center">
             <h3 className="text-3xl">
               Les Hébergements

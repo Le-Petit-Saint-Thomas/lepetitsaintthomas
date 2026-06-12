@@ -24,11 +24,6 @@ export const routeSeo: Record<string, SeoProps> = {
     description:
       'Traiteur mariage et événementiel sur-mesure en Vendée et Loire-Atlantique. Mariages, anniversaires et événements professionnels confiés au Petit Saint Thomas.',
   },
-  '/wine': {
-    title: 'Bar à Vins',
-    description:
-      'Le bar à vins et à manger du Petit Saint Thomas : petits plats à partager et soirées animées par une consultante en vin.',
-  },
   '/menu': {
     title: 'La Carte',
     description:
