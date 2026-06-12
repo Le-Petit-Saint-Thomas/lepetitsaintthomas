@@ -11,6 +11,7 @@ import { Nav } from "@/components/Nav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { CookieConsentMount } from "@/components/CookieConsentMount";
+import { AnnouncementModal } from "@/components/AnnouncementModal";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -49,6 +50,7 @@ export default function RootLayout({
           <SiteFooter />
         </SmoothScrollProvider>
         <CookieConsentMount />
+        <AnnouncementModal />
       </body>
     </html>
   );
