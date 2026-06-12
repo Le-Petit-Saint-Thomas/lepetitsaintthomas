@@ -18,4 +18,7 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
-module.exports = withBundleAnalyzer(nextConfig);
+// next-intl: points at the request config that assembles per-locale messages.
+const withNextIntl = require('next-intl/plugin')('./src/i18n/request.ts');
+
+module.exports = withNextIntl(withBundleAnalyzer(nextConfig));
