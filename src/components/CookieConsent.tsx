@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useLocale, useMessages } from "next-intl";
 import * as CookieConsent from "vanilla-cookieconsent";
+import { enableAnalytics, disableAnalytics } from "@/lib/gtm";
 import "vanilla-cookieconsent/dist/cookieconsent.css";
 import "./cookie-consent.css";
 
@@ -26,7 +27,17 @@ export function CookieConsentBanner() {
   };
 
   useEffect(() => {
+    // Mirror the `analytics` category onto Google Consent Mode + GTM. onConsent
+    // fires on every load once consent exists (re-arms GTM for returning
+    // visitors); onChange fires when the visitor edits their choice.
+    const syncAnalytics = () => {
+      if (CookieConsent.acceptedCategory("analytics")) enableAnalytics();
+      else disableAnalytics();
+    };
+
     CookieConsent.run({
+      onConsent: syncAnalytics,
+      onChange: syncAnalytics,
       guiOptions: {
         consentModal: {
           layout: "box wide",
