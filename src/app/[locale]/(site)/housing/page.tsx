@@ -1,75 +1,70 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Star, Coffee, Wine, Leaf, Sparkles, Truck } from "lucide-react";
 import { Section } from "@/components/Section";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { KenBurnsImage } from "@/components/motion/KenBurnsImage";
+import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
 
-export const metadata: Metadata = {
-  title: "Hébergements",
-  description:
-    "Le Clos du Petit Saint Thomas : un hébergement intimiste et haut de gamme au cœur du bourg de La Garnache, jusqu’à 18 couchages.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "housing" });
+  return {
+    title: t("meta.title"),
+    description: t("meta.description"),
+  };
+}
 
-const villas = [
-  {
-    src: "/photos/housing/arty.jpg",
-    title: "La Villa Arty",
-    specs: ["190m²", "12 couchages", "5 salles de bain", "1 sauna"],
-  },
-  {
-    src: "/photos/housing/artistes.jpg",
-    title: "L'Atelier d'Artistes",
-    specs: ["110m²", "6 couchages", "2 salles de bain", "1 grande verrière"],
-  },
-  {
-    src: "/photos/housing/patio.jpg",
-    title: "Le Patio",
-    specs: ["120m²", "Aucun vis-à-vis", "Terrasse extérieure", "Jardin arboré"],
-  },
+const villaImages = [
+  "/photos/housing/arty.jpg",
+  "/photos/housing/artistes.jpg",
+  "/photos/housing/patio.jpg",
 ];
 
-const services = [
-  {
-    Icon: Star,
-    text: "Parking, wifi, équipement éléctroménager haut de gamme, linge de lit et de toilette",
-  },
-  {
-    Icon: Coffee,
-    text: "Les petits-déjeuners fait-maison par Le Petit Saint Thomas",
-  },
-  {
-    Icon: Wine,
-    text: "Les soirées dégustations de vin sur place et/ou les bons petits plats à emporter du Petit Saint Thomas",
-  },
-  {
-    Icon: Leaf,
-    text: "Les services d'un chauffeur, d'un professeur de yoga, d'une masseuse...",
-  },
-  { Icon: Sparkles, text: "Un ménage supplémentaire sur les séjours longs" },
-  { Icon: Truck, text: "La livraison de vos courses avant votre arrivée" },
-];
+const serviceIcons = [Star, Coffee, Wine, Leaf, Sparkles, Truck];
 
-const galleryImages = [
-  { src: "/photos/housing/gallery-1.jpg", alt: "Salon" },
-  { src: "/photos/housing/gallery-2.jpg", alt: "Papier peint" },
-  { src: "/photos/housing/gallery-3.jpg", alt: "Chambre avec baignoire" },
-  { src: "/photos/housing/gallery-4.jpg", alt: "Feu de cheminée" },
-  { src: "/photos/housing/gallery-5.jpg", alt: "Cuisine" },
-  { src: "/photos/housing/gallery-6.jpg", alt: "Chambre avec lit double" },
-];
+export default async function HousingPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("housing");
 
-export default function HousingPage() {
+  const villas = (
+    t.raw("villas") as { title: string; specs: string[] }[]
+  ).map((villa, i) => ({ ...villa, src: villaImages[i] }));
+
+  const services = (t.raw("services.items") as string[]).map((text, i) => ({
+    Icon: serviceIcons[i],
+    text,
+  }));
+
+  const galleryImages = [
+    { src: "/photos/housing/gallery-1.jpg", alt: t("gallery.salon") },
+    { src: "/photos/housing/gallery-2.jpg", alt: t("gallery.wallpaper") },
+    { src: "/photos/housing/gallery-3.jpg", alt: t("gallery.bedroomBath") },
+    { src: "/photos/housing/gallery-4.jpg", alt: t("gallery.fireplace") },
+    { src: "/photos/housing/gallery-5.jpg", alt: t("gallery.kitchen") },
+    { src: "/photos/housing/gallery-6.jpg", alt: t("gallery.bedroomDouble") },
+  ];
+
   return (
     <>
       {/* Hero — Clos wordmark over the banner */}
-      <section className="relative flex min-h-[58svh] w-full items-center justify-center overflow-hidden">
+      <section className="relative flex min-h-svh min-h-dvh w-full items-center justify-center overflow-hidden">
         <KenBurnsImage
           src="/photos/housing/banner.jpg"
-          alt="Le Clos du Petit Saint Thomas, hébergements à La Garnache"
+          alt={t("hero.alt")}
           fill
           priority
           sizes="100vw"
@@ -91,20 +86,15 @@ export default function HousingPage() {
       {/* Intro */}
       <Section>
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
-          <MotionH2>Location et Privatisation de Villa, à La Garnache en Vendée</MotionH2>
+          <MotionH2>{t("intro.heading")}</MotionH2>
           <AnimatedFadeUp
             as="p"
             className="font-barlow text-[15px] font-light leading-relaxed text-foreground/80"
           >
-            Niché au cœur du bourg historique de la Garnache, sur la bande
-            rétro-littorale vendéenne, le Clos du Petit Saint Thomas vous
-            accueille dans un cadre intimiste et haut de gamme de plus de 400m2.
+            {t("intro.p1")}
             <br />
             <br />
-            Les deux bâtisses et leur patio du XVIIème siècle sans vis-à-vis ont
-            été entièrement refaits par deux architectes locaux pour refléter
-            l’équilibre entre charme d’antan et confort moderne à la décoration
-            artistique. Besoin d&apos;un lieu privé pour se retrouver ?
+            {t("intro.p2")}
           </AnimatedFadeUp>
         </div>
       </Section>
@@ -129,7 +119,7 @@ export default function HousingPage() {
                 className="flex flex-col bg-white"
               >
                 <div className="relative aspect-[4/3] overflow-hidden">
-                  <Image
+                  <ParallaxImage
                     src={villa.src}
                     alt={villa.title}
                     fill
@@ -158,17 +148,14 @@ export default function HousingPage() {
       <Section>
         <div className="flex flex-col items-center gap-12">
           <div className="flex max-w-3xl flex-col items-center gap-6 text-center">
-            <MotionH2>Nos Services</MotionH2>
+            <MotionH2>{t("services.heading")}</MotionH2>
             <AnimatedFadeUp
               as="p"
               className="font-barlow text-[15px] font-light leading-relaxed text-foreground/80"
             >
-              Être comme à l&apos;hôtel tout en se sentant chez soi. Posez vos
-              valises et profitez. La maison est entièrement équipée.
+              {t("services.p1")}
               <br />
-              Nous vous proposons également de nombreux services sur mesure pour
-              que ce moment passé au Clos du Petit Saint Thomas soit une
-              véritable expérience.
+              {t("services.p2")}
             </AnimatedFadeUp>
           </div>
           <div className="grid w-full gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -192,39 +179,37 @@ export default function HousingPage() {
       <Section tinted>
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
           <AnimatedFadeUp className="relative mx-auto aspect-square w-full max-w-md overflow-hidden lg:order-2">
-            <Image
+            <ParallaxImage
               src="/photos/housing/champagne.jpg"
-              alt="Villa"
+              alt={t("contactBanner.alt")}
               fill
               sizes="(max-width: 1024px) 90vw, 45vw"
               className="object-cover"
             />
           </AnimatedFadeUp>
           <div className="flex flex-col items-start gap-6 lg:order-1">
-            <MotionH2 align="left">Privatisation de l&apos;ensemble du Clos</MotionH2>
+            <MotionH2 align="left">{t("privatisation.heading")}</MotionH2>
             <AnimatedFadeUp
               as="p"
               className="max-w-prose font-barlow text-[15px] font-light leading-relaxed text-foreground/80"
             >
-              Besoin d&apos;un lieu privé pour se retrouver ?
+              {t("privatisation.p1")}
               <br />
-              Le Clos, La Villa Arty et l&apos;Atelier d&apos;Artistes se
-              privatisent aussi pour vos évènements, avec ou sans couchage.
-              Réunions de famille, week-end entre amis, marige en petit comité,
-              séminaire d&apos;entreprises, shooting photo; nous serions heureux
-              de vous accueillir pour vos évènements privés ou professionnels.
+              {t("privatisation.p2")}
             </AnimatedFadeUp>
             <AnimatedFadeUp className="font-barlow text-sm font-light leading-relaxed text-foreground/80">
-              <span className="font-semibold text-primary">Sur réservation</span>
+              <span className="font-semibold text-primary">
+                {t("privatisation.onReservation")}
+              </span>
               <br />
-              au{" "}
+              {t("privatisation.phoneIntro")}{" "}
               <a
                 href="tel:+330251490599"
                 className="font-semibold text-foreground hover:text-primary"
               >
                 02 51 49 05 99
               </a>{" "}
-              ou par mail à{" "}
+              {t("privatisation.emailIntro")}{" "}
               <a
                 href="mailto:reservationssaintthomas@gmail.com"
                 className="font-semibold text-foreground hover:text-primary"
@@ -240,9 +225,9 @@ export default function HousingPage() {
 
       <ContactBanner
         image="/photos/housing/footer.png"
-        alt="Le Clos du Petit Saint Thomas"
+        alt={t("contactBanner.alt")}
         cta={{
-          label: "Je réserve en direct",
+          label: t("contactBanner.cta"),
           href: "mailto:contact@lepetitsaintthomas.com",
         }}
       />

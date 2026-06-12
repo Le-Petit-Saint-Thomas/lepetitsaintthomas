@@ -1,5 +1,5 @@
+import { setRequestLocale, getTranslations } from "next-intl/server";
 import { HomeHero } from "@/components/home/HomeHero";
-import { BrandBand } from "@/components/home/BrandBand";
 import { FeatureCards } from "@/components/home/FeatureCards";
 import { FeatureRow, type FeatureRowProps } from "@/components/home/FeatureRow";
 import { ReservationFormSection } from "@/components/ReservationFormSection";
@@ -61,69 +61,71 @@ const restaurantSchema = {
   ],
 };
 
-const ROWS: FeatureRowProps[] = [
-  {
-    title: "Restaurant le Petit Saint Thomas",
-    image: {
-      src: "/photos/home/david-magali.png",
-      alt: "David et Magali, propriétaires du Petit Saint Thomas",
-      width: 496,
-      height: 467,
-    },
-    paragraphs: [
-      "Un restaurant gastronomique en Vendée niché au coeur de la bande rétro-littorale vendéenne, entre Noirmoutier et Nantes.",
-      "Restaurant BIB Michelin et Maître Restaurateur, Le Petit Saint Thomas travaille des produits locaux, de saison et 100% fait-maison.",
-    ],
-    ctas: [
-      { label: "En savoir plus", href: "/about" },
-      {
-        label: "Réserver une table au restaurant",
-        href: "/booking?type=restaurant",
-        primary: true,
-      },
-    ],
-    reverse: false,
-    tinted: true,
-  },
-  {
-    title: "Traiteur le Petit Saint Thomas",
-    image: {
-      src: "/photos/home/catering.png",
-      alt: "Prestation traiteur du Petit Saint Thomas",
-      width: 491,
-      height: 466,
-    },
-    paragraphs: [
-      "A la recherche d’un traiteur mariage sur-mesure ? Découvrez nos prestations traiteur en Vendée et en Loire-Atlantique. Mariages, anniversaires, événements professionnels, événements particuliers… Confiez-nous vos plus beaux moments.",
-    ],
-    ctas: [{ label: "En savoir plus", href: "/catering" }],
-    reverse: true,
-    tinted: false,
-  },
-  {
-    title: "Les Hébergements du Petit Saint Thomas",
-    image: {
-      src: "/photos/home/villa.png",
-      alt: "Les hébergements du Clos du Petit Saint Thomas",
-      width: 491,
-      height: 466,
-    },
-    paragraphs: [
-      "Niché au cœur du bourg historique de la Garnache, le Clos du Petit Saint Thomas vous accueille dans un cadre intimiste et haut de gamme de plus de 400m2. Jusqu’à 18 couchages à louer ou privatiser pour des évènements, retrouvailles, vacances…",
-    ],
-    ctas: [
-      {
-        label: "En savoir plus",
-        href: "https://www.leclosdupetitsaintthomas.com/",
-        external: true,
-      },
-    ],
-    reverse: false,
-    tinted: true,
-  },
-];
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("home");
+  const tc = await getTranslations("common");
 
-export default function HomePage() {
+  const ROWS: FeatureRowProps[] = [
+    {
+      title: t("rows.restaurant.title"),
+      image: {
+        src: "/photos/home/david-magali.jpg",
+        alt: t("rows.restaurant.alt"),
+        width: 496,
+        height: 467,
+      },
+      paragraphs: [t("rows.restaurant.p1"), t("rows.restaurant.p2")],
+      ctas: [
+        { label: tc("learnMore"), href: "/about" },
+        {
+          label: t("rows.restaurant.book"),
+          href: "/booking?type=restaurant",
+          primary: true,
+        },
+      ],
+      reverse: false,
+      tinted: true,
+    },
+    {
+      title: t("rows.catering.title"),
+      image: {
+        src: "/photos/home/catering.jpg",
+        alt: t("rows.catering.alt"),
+        width: 491,
+        height: 466,
+      },
+      paragraphs: [t("rows.catering.p1")],
+      ctas: [{ label: tc("learnMore"), href: "/catering" }],
+      reverse: true,
+      tinted: false,
+    },
+    {
+      title: t("rows.housing.title"),
+      image: {
+        src: "/photos/home/housing-entree.jpg",
+        alt: t("rows.housing.alt"),
+        width: 1000,
+        height: 1000,
+      },
+      paragraphs: [t("rows.housing.p1")],
+      ctas: [
+        {
+          label: tc("learnMore"),
+          href: "https://www.leclosdupetitsaintthomas.com/",
+          external: true,
+        },
+      ],
+      reverse: false,
+      tinted: true,
+    },
+  ];
+
   return (
     <>
       <script
@@ -131,7 +133,6 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantSchema) }}
       />
       <HomeHero />
-      <BrandBand />
       <FeatureCards />
       {ROWS.map((row) => (
         <FeatureRow key={row.title} {...row} />
