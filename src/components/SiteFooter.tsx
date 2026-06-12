@@ -113,7 +113,7 @@ export function SiteFooter() {
           {/* Hours */}
           <Column label="Horaires">
             <div className="text-sm font-light leading-relaxed text-cream/80">
-              <p className="font-medium text-cream">mercredi au samedi</p>
+              <p className="font-medium text-cream">Mercredi au samedi</p>
               <p>12h15 – 13h45 et 19h30 – 21h00</p>
               <p className="mt-3 font-medium text-cream">Dimanche</p>
               <p>12h15 – 13h45</p>
