@@ -11,5 +11,9 @@
     "loading": "Loading menus…",
     "error": "Something went wrong while loading the menus.",
     "empty": "No menu available at the moment."
+  },
+  "takeawayCta": {
+    "text": "Want to enjoy our cooking at home?",
+    "link": "Discover our takeaway"
   }
 }

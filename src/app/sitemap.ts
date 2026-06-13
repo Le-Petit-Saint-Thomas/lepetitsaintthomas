@@ -18,7 +18,9 @@ const ROUTES: {
   { path: "/about", changeFrequency: "monthly", priority: 0.8 },
   { path: "/offer", changeFrequency: "monthly", priority: 0.7 },
   { path: "/takeaway", changeFrequency: "monthly", priority: 0.7 },
-  { path: "/housing", changeFrequency: "monthly", priority: 0.6 },
+  // /housing is intentionally omitted: accommodation lives on the external
+  // leclosdupetitsaintthomas.com site (where the nav/CTA point), and the
+  // internal /housing page is noindex'd to avoid competing with it.
   { path: "/cgv", changeFrequency: "yearly", priority: 0.2 },
   { path: "/mentions-legales", changeFrequency: "yearly", priority: 0.2 },
 ];
