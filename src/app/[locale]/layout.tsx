@@ -48,6 +48,10 @@ export async function generateMetadata({
     metadataBase: new URL("https://leclosdupetitsaintthomas.com"),
     title: t("title"),
     description: t("description"),
+    verification: {
+      // Google Search Console site verification (meta-tag method).
+      google: "chja_ulQW4iDmxVRxYnEyBgqVLm9RvdACEkaCK7bBJM",
+    },
     openGraph: {
       type: "website",
       siteName: "Le Clos du Petit Saint Thomas",
