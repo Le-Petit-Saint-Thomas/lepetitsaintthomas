@@ -50,8 +50,14 @@ const disableGoogleAnalytics = () => {
 export const CookieConsent: FC = () => {
   const locale = useLocale();
   useEffect(() => {
-    // Initialise once (guard against React strict-mode double-invocation).
+    const lang = locale === 'en' ? 'en' : 'fr';
+
+    // Already initialised (e.g. after a client-side locale switch, or React
+    // strict-mode's double-invocation): the library is meant to run() once, so
+    // just swap the displayed language. Re-running is a no-op while #cc-main
+    // exists, which is what left the banner stuck in the first locale (FR on EN).
     if (document.getElementById('cc-main')) {
+      CookieConsentLib.setLanguage(lang, true);
       return;
     }
 
@@ -85,7 +91,7 @@ export const CookieConsent: FC = () => {
         },
       },
       language: {
-        default: locale === 'en' ? 'en' : 'fr',
+        default: lang,
         translations: {
           fr: {
             consentModal: {
