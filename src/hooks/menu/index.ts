@@ -1,7 +1,7 @@
 import useSWR from 'swr';
 import { Menu, MenuType } from '../../types/menu';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import { API_URL } from '@/config/api';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url, { credentials: 'include' });

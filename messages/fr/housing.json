@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "title": "Hébergements",
+    "description": "Le Clos du Petit Saint Thomas : un hébergement intimiste et haut de gamme au cœur du bourg de La Garnache, jusqu'à 18 couchages."
+  },
+  "hero": {
+    "alt": "Le Clos du Petit Saint Thomas, hébergements à La Garnache"
+  },
+  "intro": {
+    "heading": "Location et Privatisation de Villa, à La Garnache en Vendée",
+    "p1": "Niché au cœur du bourg historique de la Garnache, sur la bande rétro-littorale vendéenne, le Clos du Petit Saint Thomas vous accueille dans un cadre intimiste et haut de gamme de plus de 400m2.",
+    "p2": "Les deux bâtisses et leur patio du XVIIème siècle sans vis-à-vis ont été entièrement refaits par deux architectes locaux pour refléter l'équilibre entre charme d'antan et confort moderne à la décoration artistique. Besoin d'un lieu privé pour se retrouver ?"
+  },
+  "villas": [
+    {
+      "title": "La Villa Arty",
+      "specs": ["190m²", "12 couchages", "5 salles de bain", "1 sauna"]
+    },
+    {
+      "title": "L'Atelier d'Artistes",
+      "specs": ["110m²", "6 couchages", "2 salles de bain", "1 grande verrière"]
+    },
+    {
+      "title": "Le Patio",
+      "specs": ["120m²", "Aucun vis-à-vis", "Terrasse extérieure", "Jardin arboré"]
+    }
+  ],
+  "services": {
+    "heading": "Nos Services",
+    "p1": "Être comme à l'hôtel tout en se sentant chez soi. Posez vos valises et profitez. La maison est entièrement équipée.",
+    "p2": "Nous vous proposons également de nombreux services sur mesure pour que ce moment passé au Clos du Petit Saint Thomas soit une véritable expérience.",
+    "items": [
+      "Parking, wifi, équipement éléctroménager haut de gamme, linge de lit et de toilette",
+      "Les petits-déjeuners fait-maison par Le Petit Saint Thomas",
+      "Les soirées dégustations de vin sur place et/ou les bons petits plats à emporter du Petit Saint Thomas",
+      "Les services d'un chauffeur, d'un professeur de yoga, d'une masseuse...",
+      "Un ménage supplémentaire sur les séjours longs",
+      "La livraison de vos courses avant votre arrivée"
+    ]
+  },
+  "privatisation": {
+    "heading": "Privatisation de l'ensemble du Clos",
+    "p1": "Besoin d'un lieu privé pour se retrouver ?",
+    "p2": "Le Clos, La Villa Arty et l'Atelier d'Artistes se privatisent aussi pour vos évènements, avec ou sans couchage. Réunions de famille, week-end entre amis, marige en petit comité, séminaire d'entreprises, shooting photo; nous serions heureux de vous accueillir pour vos évènements privés ou professionnels.",
+    "onReservation": "Sur réservation",
+    "phoneIntro": "au",
+    "emailIntro": "ou par mail à"
+  },
+  "gallery": {
+    "salon": "Salon",
+    "wallpaper": "Papier peint",
+    "bedroomBath": "Chambre avec baignoire",
+    "fireplace": "Feu de cheminée",
+    "kitchen": "Cuisine",
+    "bedroomDouble": "Chambre avec lit double"
+  },
+  "contactBanner": {
+    "alt": "Villa",
+    "cta": "Je réserve en direct"
+  }
+}

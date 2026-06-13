@@ -1,4 +1,5 @@
 import { FC, useEffect } from 'react';
+import { useLocale } from 'next-intl';
 import * as CookieConsentLib from 'vanilla-cookieconsent';
 
 const MEASUREMENT_ID = process.env.NEXT_PUBLIC_MEASUREMENT_ID;
@@ -41,14 +42,22 @@ const disableGoogleAnalytics = () => {
 };
 
 /**
- * Cookie consent banner powered by vanilla-cookieconsent (orestbida).
- * Styling lives in `src/styles/vendors/_cookieconsent.scss`; Google Analytics
- * is wired as a service so it only loads once the visitor accepts.
+ * Cookie consent banner powered by vanilla-cookieconsent (orestbida). Styling:
+ * the library base CSS + `src/components/cookie-consent-theme.css` (both loaded
+ * by CookieConsentMount). Google Analytics is wired as a service so it only
+ * loads once the visitor accepts.
  */
 export const CookieConsent: FC = () => {
+  const locale = useLocale();
   useEffect(() => {
-    // Initialise once (guard against React strict-mode double-invocation).
+    const lang = locale === 'en' ? 'en' : 'fr';
+
+    // Already initialised (e.g. after a client-side locale switch, or React
+    // strict-mode's double-invocation): the library is meant to run() once, so
+    // just swap the displayed language. Re-running is a no-op while #cc-main
+    // exists, which is what left the banner stuck in the first locale (FR on EN).
     if (document.getElementById('cc-main')) {
+      CookieConsentLib.setLanguage(lang, true);
       return;
     }
 
@@ -82,7 +91,7 @@ export const CookieConsent: FC = () => {
         },
       },
       language: {
-        default: 'fr',
+        default: lang,
         translations: {
           fr: {
             consentModal: {
@@ -115,10 +124,41 @@ export const CookieConsent: FC = () => {
               ],
             },
           },
+          en: {
+            consentModal: {
+              title: 'Welcome to Le Petit Saint Thomas',
+              description:
+                'We use a few cookies to measure site traffic and improve your visit. You choose what you accept.',
+              acceptAllBtn: 'Accept all',
+              acceptNecessaryBtn: 'Reject all',
+              showPreferencesBtn: 'Customise',
+            },
+            preferencesModal: {
+              title: 'Cookie settings',
+              acceptAllBtn: 'Accept all',
+              acceptNecessaryBtn: 'Reject all',
+              savePreferencesBtn: 'Save my choices',
+              closeIconLabel: 'Close',
+              sections: [
+                {
+                  title: 'Strictly necessary cookies',
+                  description:
+                    'These cookies are essential for the site to work properly. They are always active.',
+                  linkedCategory: 'necessary',
+                },
+                {
+                  title: 'Audience measurement',
+                  description:
+                    'These cookies help us understand how the site is used, so we can improve it (Google Analytics).',
+                  linkedCategory: 'analytics',
+                },
+              ],
+            },
+          },
         },
       },
     });
-  }, []);
+  }, [locale]);
 
   return null;
 };

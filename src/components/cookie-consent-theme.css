@@ -1,0 +1,68 @@
+/* vanilla-cookieconsent brand theme for the App Router tree. Ported from the
+   legacy src/styles/vendors/_cookieconsent.scss (terracotta + cream, square
+   corners, uppercase Barlow buttons, Goudy display titles). */
+
+#cc-main {
+  --cc-font-family: var(--font-barlow), sans-serif;
+
+  --cc-bg: #f4efe9;
+  --cc-primary-color: #2b2622;
+  --cc-secondary-color: #5b524a;
+  --cc-link-color: #c25e1c;
+
+  --cc-btn-border-radius: 0;
+  --cc-modal-border-radius: 0;
+
+  /* Accept — solid terracotta. */
+  --cc-btn-primary-bg: #c25e1c;
+  --cc-btn-primary-border-color: #c25e1c;
+  --cc-btn-primary-color: #fff;
+  --cc-btn-primary-hover-bg: #b5551f;
+  --cc-btn-primary-hover-border-color: #b5551f;
+  --cc-btn-primary-hover-color: #fff;
+
+  /* Reject / Manage — outlined terracotta. */
+  --cc-btn-secondary-bg: transparent;
+  --cc-btn-secondary-border-color: #c25e1c;
+  --cc-btn-secondary-color: #c25e1c;
+  --cc-btn-secondary-hover-bg: #c25e1c;
+  --cc-btn-secondary-hover-border-color: #c25e1c;
+  --cc-btn-secondary-hover-color: #fff;
+
+  --cc-toggle-on-bg: #c25e1c;
+  --cc-toggle-off-bg: #b6a899;
+  --cc-toggle-readonly-bg: #d8cabb;
+  --cc-toggle-on-knob-bg: #fff;
+  --cc-toggle-off-knob-bg: #fff;
+
+  --cc-cookie-category-block-bg: #fbf8f4;
+  --cc-cookie-category-block-border: #e6ddd2;
+  --cc-cookie-category-block-hover-bg: #f3ece2;
+  --cc-cookie-category-block-hover-border: #c25e1c;
+  --cc-cookie-category-expanded-block-bg: #efe7db;
+  --cc-cookie-category-expanded-block-hover-bg: #e7ddce;
+
+  --cc-separator-border-color: #e3d9cb;
+  --cc-section-category-border: #e6ddd2;
+
+  --cc-footer-bg: #efe7db;
+  --cc-footer-color: #2b2622;
+  --cc-footer-border-color: #e0d6c8;
+
+  --cc-overlay-bg: rgba(43, 38, 34, 0.45);
+}
+
+/* Display serif for the modal titles (Goudy ships italic-only). */
+#cc-main .cm__title,
+#cc-main .pm__title {
+  font-family: var(--font-goudy), serif;
+  font-style: italic;
+}
+
+/* Echo the site's button language: uppercase, tracked, semibold. */
+#cc-main .cm__btn,
+#cc-main .pm__btn {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}

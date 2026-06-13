@@ -1,6 +1,6 @@
 // Shared content styles (used by both editor and display)
 %announcement-base-styles {
-  font-family: 'Barlow', sans-serif;
+  font-family: var(--font-barlow), sans-serif;
   font-size: 14px;
   line-height: 1.7;
   color: #333;
@@ -35,25 +35,25 @@
   }
 
   a {
-    color: #d35400;
+    color: #a44e16;
     text-decoration: none;
     font-weight: 500;
 
     &:hover {
-      color: #cf6429;
+      color: #c25e1c;
     }
   }
 
   strong,
   b {
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 700;
   }
 
   h1, h2, h3, h4 {
     margin-top: 1.25rem;
     margin-bottom: 0.75rem;
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 600;
     color: #222;
   }
@@ -104,9 +104,9 @@
       }
 
       &.is-active {
-        background: #cf6429;
+        background: #c25e1c;
         color: white;
-        border-color: #cf6429;
+        border-color: #c25e1c;
       }
 
       &:disabled {
@@ -128,7 +128,7 @@
     min-height: 300px;
     background: #fafafa;
     border-radius: 0 0 8px 8px;
-    border-left: 4px solid #cf6429;
+    border-left: 4px solid #c25e1c;
 
     .ProseMirror {
       @extend %announcement-base-styles;
@@ -154,14 +154,14 @@
 // Preview container style
 .announcement-preview {
   border: 1px solid #d9d9d9;
-  border-left: 4px solid #cf6429;
+  border-left: 4px solid #c25e1c;
   border-radius: 8px;
   padding: 16px;
   background: #fafafa;
 
   .announcement-preview-title {
-    color: #cf6429;
-    font-family: 'Barlow', sans-serif;
+    color: #c25e1c;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 500;
     font-size: 18px;
     margin-bottom: 12px;

@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "title": "Give an experience",
+    "description": "Give a gift voucher for a gourmet experience at Le Petit Saint Thomas, in the Vendée."
+  },
+  "header": {
+    "title": "Gift Vouchers",
+    "p1": "For a truly wonderful gift idea, treat your loved ones to a voucher to use at Le Petit Saint Thomas restaurant on the date of their choice. Valid for 1 year from the date of purchase."
+  },
+  "escapade": {
+    "title": "Gift a gourmet getaway",
+    "alt": "A “gourmet getaway” gift voucher from Le Petit Saint Thomas, resting on a laid table",
+    "intro": "Treat your loved ones to a gourmet moment at Le Petit Saint Thomas, to enjoy on the date of their choice.",
+    "step1": "I choose the box I'd like.",
+    "step2": "I pay for my order online via PayPal, Apple Pay or by card.",
+    "step3": "I receive an email that I print myself and give to the lucky recipient.",
+    "note": "You can also drop by the restaurant, pay on the spot and leave with a printed gift voucher!"
+  },
+  "coffrets": {
+    "saintThomas": {
+      "name": "Saint Thomas Box",
+      "price": "€107",
+      "alt": "An amuse-bouche from Le Petit Saint Thomas",
+      "items": [
+        { "title": "2 Muscadet kirs" },
+        { "title": "2 Petit Saint Thomas set menus", "detail": "Starter / Main / Dessert" },
+        { "title": "4 glasses of wine" },
+        { "title": "2 hot drinks" }
+      ]
+    },
+    "maraichin": {
+      "name": "Maraîchin Box",
+      "price": "€147",
+      "alt": "A gourmet dish at Le Petit Saint Thomas",
+      "items": [
+        { "title": "2 homemade aperitifs" },
+        { "title": "2 Maraîchin set menus", "detail": "Starter / Main / Dessert" },
+        { "title": "4 glasses of wine" },
+        { "title": "2 hot drinks" }
+      ]
+    },
+    "decouverte": {
+      "name": "Discovery Box",
+      "price": "€167",
+      "alt": "A dessert from Le Petit Saint Thomas",
+      "items": [
+        { "title": "2 glasses of Crémant" },
+        { "title": "2 Discovery set menus", "detail": "Starter / Fish / Meat / Cheese / Dessert" },
+        { "title": "4 glasses of wine" },
+        { "title": "2 hot drinks" }
+      ]
+    },
+    "surMesure": {
+      "name": "Bespoke Box",
+      "price": "The amount of your choice",
+      "alt": "A dish at Le Petit Saint Thomas",
+      "description": "Put together a gift voucher for any amount you like, to spend freely at the restaurant — gourmet freedom at its finest."
+    }
+  },
+  "paypal": {
+    "button": "Give this box"
+  },
+  "gallery": {
+    "room": "The dining room",
+    "dessert": "A dessert",
+    "secondRoom": "The second dining room",
+    "dish": "A dish",
+    "michelin": "Michelin guide",
+    "exterior": "Exterior view"
+  }
+}

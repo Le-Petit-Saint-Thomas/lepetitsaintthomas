@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "title": "Le Petit Saint Thomas — Restaurant gastronomique en Vendée",
+    "description": "Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100% fait-maison, produits locaux et de saison, entre Noirmoutier et Nantes."
+  },
+  "nav": {
+    "primaryAria": "Navigation principale",
+    "homeAria": "Accueil",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "siteNavAria": "Menu du site",
+    "panelLabel": "Menu",
+    "about": "À propos",
+    "restaurant": "Restaurant",
+    "catering": "Traiteur",
+    "housing": "Hébergement",
+    "menu": "Menu",
+    "offer": "Offrir",
+    "book": "Réserver",
+    "bookTable": "Réserver une table",
+    "offerExperience": "Offrir une expérience"
+  },
+  "footer": {
+    "findUs": "Nous trouver",
+    "hours": "Horaires",
+    "followUs": "Suivez-nous",
+    "newsletter": "Newsletter",
+    "addressLine1": "25 rue de Lattre de Tassigny",
+    "addressLine2": "85710 La Garnache",
+    "hoursWedSat": "Mercredi au samedi",
+    "hoursWedSatTime": "12h15 – 13h45 et 19h30 – 21h00",
+    "hoursSun": "Dimanche",
+    "hoursSunTime": "12h15 – 13h45",
+    "legalNotice": "Mentions légales",
+    "cgv": "CGV",
+    "manageCookies": "Gérer les cookies",
+    "design": "Graphisme",
+    "credit": "© Création :"
+  },
+  "newsletter": {
+    "blurb": "Inscrivez-vous pour ne rien rater de nos actualités.",
+    "placeholder": "Entrez votre email",
+    "ariaLabel": "Adresse email",
+    "submit": "S'abonner",
+    "success": "Votre inscription à notre newsletter a bien été prise en compte.",
+    "invalid": "Adresse mail non valide.",
+    "error": "Une erreur est survenue. Merci de réessayer ultérieurement."
+  },
+  "common": {
+    "learnMore": "En savoir plus",
+    "contactUs": "Nous contacter",
+    "bookTable": "Réserver une table",
+    "watchVideo": "Voir la vidéo",
+    "offerExperience": "Offrir une expérience",
+    "viewMenu": "Consulter la carte",
+    "previousImage": "Image précédente",
+    "nextImage": "Image suivante",
+    "close": "Fermer",
+    "announcement": "Annonce"
+  }
+}

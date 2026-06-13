@@ -4,8 +4,16 @@ import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Spin } from 'antd';
 import useResizeObserver from 'use-resize-observer';
+
+// Lightweight Ant-free loading spinner (rust on cream).
+const Spinner = () => (
+  <div
+    className="my-8 size-8 animate-spin rounded-full border-2 border-primary/25 border-t-primary"
+    role="status"
+    aria-label="Chargement"
+  />
+);
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -36,26 +44,24 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
   };
 
   return (
-    <div className="header bg-primary p-5 text-white">
-      <div className="flex flex-col items-center px-4">
-        <div ref={ref} className="w-full max-w-screen-2xl">
-          <Document
-            className="flex flex-col items-center"
-            file={pdf}
-            loading={<Spin tip="Loading" />}
-            onLoadSuccess={onDocumentLoadSuccess}
-            options={options}
-          >
-            {Array.from(new Array(numPages), (el, index) => (
-              <Page
-                className="my-4 shadow-md"
-                key={`page_${index + 1}`}
-                pageNumber={index + 1}
-                width={width}
-              />
-            ))}
-          </Document>
-        </div>
+    <div className="bg-cream px-4 py-12 sm:py-16">
+      <div ref={ref} className="mx-auto w-full max-w-3xl">
+        <Document
+          className="flex flex-col items-center gap-8 sm:gap-10"
+          file={pdf}
+          loading={<Spinner />}
+          onLoadSuccess={onDocumentLoadSuccess}
+          options={options}
+        >
+          {Array.from(new Array(numPages), (el, index) => (
+            <Page
+              className="w-full overflow-hidden border border-border shadow-[0_2px_14px_-6px_rgba(43,38,34,0.1)]"
+              key={`page_${index + 1}`}
+              pageNumber={index + 1}
+              width={width}
+            />
+          ))}
+        </Document>
       </div>
     </div>
   );

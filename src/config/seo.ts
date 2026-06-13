@@ -1,90 +1,78 @@
-import type { SeoProps } from '../components/seo';
+// SEO helpers shared by page metadata and the dynamic sitemap. Centralises the
+// canonical / hreflang logic so every public page advertises its FR ↔ EN pair
+// consistently with the `as-needed` locale prefix (fr at "/", en at "/en").
+import type { Metadata } from "next";
+import { routing } from "@/i18n/routing";
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from "./site";
 
-// Per-route SEO metadata, keyed by `router.pathname`. Centralised here so the
-// metadata for every page lives in one place and `_app` can resolve it without
-// each page having to render its own <Seo>. Routes without an entry fall back
-// to the site-wide defaults defined in `config/site.ts`.
-export const routeSeo: Record<string, SeoProps> = {
-  '/': {
-    description:
-      'Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100% fait-maison, produits locaux et de saison, entre Noirmoutier et Nantes.',
-  },
-  '/about': {
-    title: 'À propos',
-    description:
-      "L'histoire du Petit Saint Thomas, restaurant gastronomique tenu par David et Magali à La Garnache, en Vendée.",
-  },
-  '/restaurant': {
-    title: 'Le Restaurant',
-    description:
-      'Découvrez le restaurant gastronomique Le Petit Saint Thomas en Vendée : une cuisine fait-maison, BIB Michelin et Maître Restaurateur, au gré des saisons.',
-  },
-  '/catering': {
-    title: 'Traiteur',
-    description:
-      'Traiteur mariage et événementiel sur-mesure en Vendée et Loire-Atlantique. Mariages, anniversaires et événements professionnels confiés au Petit Saint Thomas.',
-  },
-  '/menu': {
-    title: 'La Carte',
-    description:
-      'Parcourez la carte du restaurant Le Petit Saint Thomas : une cuisine de saison, 100% fait-maison à partir de produits locaux.',
-  },
-  '/booking': {
-    title: 'Réserver une table',
-    description:
-      'Réservez votre table au restaurant gastronomique Le Petit Saint Thomas à La Garnache, en Vendée.',
-  },
-  '/offer': {
-    title: 'Offrir une expérience',
-    description:
-      'Offrez un bon cadeau pour une expérience gastronomique au Petit Saint Thomas, en Vendée.',
-  },
-  '/housing': {
-    title: 'Hébergements',
-    description:
-      'Le Clos du Petit Saint Thomas : un hébergement intimiste et haut de gamme au cœur du bourg de La Garnache, jusqu’à 18 couchages.',
-  },
-  '/press': {
-    title: 'Presse',
-    description:
-      'Le Petit Saint Thomas dans la presse : articles, récompenses et reconnaissances de notre restaurant gastronomique en Vendée.',
-  },
-  '/photos': {
-    title: 'Galerie photos',
-    description:
-      'Galerie photos du restaurant Le Petit Saint Thomas : nos plats, notre cadre et nos événements en Vendée.',
-  },
-  '/takeaway': {
-    title: 'Vente à emporter',
-    description:
-      'La vente à emporter du Petit Saint Thomas : notre cuisine gastronomique fait-maison à savourer chez vous, en Vendée.',
-  },
-  '/shop': {
-    title: 'Boutique',
-    description:
-      'La boutique du Petit Saint Thomas : retrouvez nos produits et bons cadeaux.',
-    // Placeholder page (no real content yet) — keep it out of search results.
-    noindex: true,
-  },
-  '/video': {
-    title: 'Vidéo',
-    description:
-      'Découvrez le restaurant Le Petit Saint Thomas en vidéo.',
-  },
-  '/cgv': {
-    title: 'Conditions générales de vente',
-    description:
-      'Conditions générales de vente du Petit Saint Thomas.',
-  },
+// next-intl app locale -> BCP-47 hreflang code emitted in <link rel="alternate">.
+export const HREFLANG: Record<string, string> = {
+  fr: "fr-FR",
+  en: "en-GB",
 };
 
 /**
- * Resolve the SEO metadata for a given `router.pathname`. Admin routes are
- * marked `noindex` so they never appear in search results.
+ * hreflang -> absolute URL map for one route, including an x-default pointing at
+ * the default locale. Used by the sitemap so its alternates match the <head>.
  */
-export const resolveSeo = (pathname: string): SeoProps => {
-  if (pathname.startsWith('/admin')) {
-    return { noindex: true };
+export function hreflangUrls(path: string): Record<string, string> {
+  const languages: Record<string, string> = {};
+  for (const loc of routing.locales) {
+    languages[HREFLANG[loc] ?? loc] = localizedUrl(loc, path);
   }
-  return routeSeo[pathname] ?? {};
+  languages["x-default"] = localizedUrl(routing.defaultLocale, path);
+  return languages;
+}
+
+/**
+ * Path for a route in a given locale, honouring the `as-needed` prefix: the
+ * default locale (fr) lives at the bare path, others under `/<locale>`.
+ * `path` is the un-prefixed route ("/" for home, "/about", …).
+ */
+export function localizedPath(locale: string, path: string): string {
+  const clean = path === "/" ? "" : path;
+  // Default locale lives at the bare path; "" for home resolves to the slash-free
+  // root so the canonical and the sitemap <loc> agree exactly.
+  if (locale === routing.defaultLocale) return clean === "" ? "/" : clean;
+  return `/${locale}${clean}` || `/${locale}`;
+}
+
+/** Like localizedPath but with no trailing slash on the root (for absolute URLs). */
+function localizedPathForUrl(locale: string, path: string): string {
+  const p = localizedPath(locale, path);
+  return p === "/" ? "" : p;
+}
+
+/** Absolute URL for a route in a given locale (no trailing slash on the root). */
+export function localizedUrl(locale: string, path: string): string {
+  return `${SITE_URL}${localizedPathForUrl(locale, path)}`;
+}
+
+/**
+ * Canonical + hreflang alternates for one route. Self-referencing canonical per
+ * locale, one <link rel="alternate" hreflang> per locale, plus an x-default
+ * pointing at the default (fr) locale. Paths are relative and resolve against
+ * the `metadataBase` set in the layouts.
+ */
+export function buildAlternates(
+  locale: string,
+  path: string,
+): Metadata["alternates"] {
+  const languages: Record<string, string> = {};
+  for (const loc of routing.locales) {
+    languages[HREFLANG[loc] ?? loc] = localizedPath(loc, path);
+  }
+  languages["x-default"] = localizedPath(routing.defaultLocale, path);
+  return {
+    canonical: localizedPath(locale, path),
+    languages,
+  };
+}
+
+/** Default social-share image with explicit dimensions so crawlers render it. */
+export const DEFAULT_OG_IMAGE_META = {
+  url: DEFAULT_OG_IMAGE,
+  width: 1271,
+  height: 720,
+  alt: SITE_NAME,
 };

@@ -1,1 +1,0 @@
-export { LPSTButton } from './button';
