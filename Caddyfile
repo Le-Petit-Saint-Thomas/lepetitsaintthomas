@@ -1,7 +1,7 @@
 # Canonical host serves the app. Baseline security headers (HSTS is added
 # automatically by Caddy's automatic HTTPS). A full CSP is deferred due to
 # PayPal/Maps/GA.
-www.lepetitsaintthomas.com {
+lepetitsaintthomas.com {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -13,9 +13,9 @@ www.lepetitsaintthomas.com {
 	reverse_proxy localhost:3000
 }
 
-# Non-canonical hosts (non-www apex + the retired restaurant-petit-st-thomas.com
-# domain) 301-redirect to the canonical host, preserving path + query, so Google
+# Non-canonical hosts (www + the retired restaurant-petit-st-thomas.com domain)
+# 301-redirect to the canonical apex host, preserving path + query, so Google
 # consolidates all signals onto a single origin instead of seeing duplicates.
-lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
-	redir https://www.lepetitsaintthomas.com{uri} permanent
+www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
+	redir https://lepetitsaintthomas.com{uri} permanent
 }

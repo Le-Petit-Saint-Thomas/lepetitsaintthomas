@@ -1,7 +1,7 @@
 // Site-wide constants used for SEO metadata (canonical URLs, Open Graph, etc.).
 // The public site URL can be overridden per environment via NEXT_PUBLIC_SITE_URL.
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.lepetitsaintthomas.com';
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lepetitsaintthomas.com';
 
 export const SITE_NAME = 'Le Petit Saint Thomas';
 
