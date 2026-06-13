@@ -82,28 +82,6 @@ export default async function HomePage({
       reverse: true,
       tinted: false,
     },
-    {
-      title: t("rows.housing.title"),
-      image: {
-        src: "/photos/home/housing-entree.jpg",
-        alt: t("rows.housing.alt"),
-        width: 1000,
-        height: 1000,
-      },
-      paragraphs: [t("rows.housing.p1")],
-      ctas: [
-        {
-          label: tc("learnMore"),
-          context: tc("learnMoreContext", {
-            subject: t("rows.housing.title"),
-          }),
-          href: "https://www.leclosdupetitsaintthomas.com/",
-          external: true,
-        },
-      ],
-      reverse: false,
-      tinted: true,
-    },
   ];
 
   return (

@@ -86,7 +86,6 @@
 @utility bg-wine-footer { background-image: url("/photos/wine/footer.jpg"); }
 @utility bg-catering-footer { background-image: url("/photos/catering/footer.jpg"); }
 @utility bg-restaurant-footer { background-image: url("/photos/restaurant/footer.jpg"); }
-@utility bg-housing-footer { background-image: url("/photos/housing/footer.png"); }
 
 @layer base {
   /* ── Lenis smooth-scroll integration ──────────────────────────────────── */
