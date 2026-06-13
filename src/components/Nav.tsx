@@ -113,6 +113,7 @@ export function Nav() {
                 alt="Le Petit Saint Thomas"
                 fill
                 priority
+                sizes="190px"
                 className={cn(
                   "object-contain object-left transition-opacity duration-500",
                   onLight ? "opacity-0" : "opacity-100"
@@ -122,6 +123,7 @@ export function Nav() {
                 src="/logos/logo-orange.svg"
                 alt=""
                 fill
+                sizes="190px"
                 className={cn(
                   "object-contain object-left transition-opacity duration-500",
                   onLight ? "opacity-100" : "opacity-0"
