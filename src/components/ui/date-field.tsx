@@ -1,29 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DayPicker, type Matcher } from "react-day-picker";
 import "react-day-picker/style.css";
 import "./date-field.css";
 import { Calendar as CalendarIcon, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// French formatters via Intl (no date-fns/dayjs dependency).
-const capFmt = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
-const dowFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "narrow" });
-const valueFmt = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+// Built-in strings, keyed by language. `locale` is a BCP-47 tag; the admin tree
+// renders outside next-intl's provider so it relies on the "fr-FR" default,
+// while the public booking form passes the active locale (see ReservationForm).
+const STRINGS = {
+  fr: { placeholder: "Choisir une date", clear: "Effacer la date" },
+  en: { placeholder: "Choose a date", clear: "Clear date" },
+} as const;
 
 export function DateField({
   value,
   onChange,
-  placeholder = "Choisir une date",
+  placeholder,
   id,
   invalid,
   disabled,
   clearable,
+  locale = "fr-FR",
 }: {
   value?: Date;
   onChange: (date?: Date) => void;
@@ -33,9 +33,27 @@ export function DateField({
   /** react-day-picker matcher(s) for non-selectable days. */
   disabled?: Matcher | Matcher[];
   clearable?: boolean;
+  /** BCP-47 tag driving Intl date formatting + the built-in strings. */
+  locale?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  const strings = locale.toLowerCase().startsWith("en") ? STRINGS.en : STRINGS.fr;
+
+  // Intl formatters follow the active locale (no date-fns/dayjs dependency).
+  const { capFmt, dowFmt, valueFmt } = useMemo(
+    () => ({
+      capFmt: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
+      dowFmt: new Intl.DateTimeFormat(locale, { weekday: "narrow" }),
+      valueFmt: new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    }),
+    [locale],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -70,14 +88,14 @@ export function DateField({
           )}
         >
           <span className="truncate">
-            {value ? valueFmt.format(value) : placeholder}
+            {value ? valueFmt.format(value) : (placeholder ?? strings.placeholder)}
           </span>
           <CalendarIcon className="size-4 shrink-0 text-foreground/40" />
         </button>
         {clearable && value && (
           <button
             type="button"
-            aria-label="Effacer la date"
+            aria-label={strings.clear}
             onClick={() => onChange(undefined)}
             className="flex h-full items-center px-2 text-foreground/40 transition-colors hover:text-foreground"
           >

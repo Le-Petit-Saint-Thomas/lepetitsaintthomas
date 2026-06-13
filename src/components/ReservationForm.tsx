@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +70,9 @@ function Field({
 
 export function ReservationForm({ variant }: { variant: Variant }) {
   const t = useTranslations("booking");
+  // Date formatting + the picker's built-in strings follow the active locale
+  // (en uses en-GB to match the site's "12 June 2026" day-month-year order).
+  const dateLocale = useLocale() === "en" ? "en-GB" : "fr-FR";
   const bg = BG[variant];
   const { createBooking, isMutating } = useCreateBooking();
 
@@ -242,6 +245,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               value={date}
               onChange={setDate}
               invalid={!!errors.date}
+              locale={dateLocale}
               // Closed Monday/Tuesday, and only future dates.
               disabled={[{ before: new Date() }, { dayOfWeek: [1, 2] }]}
             />
