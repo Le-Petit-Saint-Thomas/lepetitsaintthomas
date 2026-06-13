@@ -18,6 +18,10 @@ export const metadata: Metadata = {
   },
   description: DEFAULT_DESCRIPTION,
   applicationName: SITE_NAME,
+  verification: {
+    // Google Search Console site verification (meta-tag method).
+    google: "tMoMoIv-9Yo1sw2thaLfsx2xDTpiB5sT8v0CavN6l_8",
+  },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/favicon.ico",
