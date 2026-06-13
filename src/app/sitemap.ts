@@ -26,8 +26,13 @@ const ROUTES: {
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Stamp every entry at build time. Google leans on <lastmod>; priority and
+  // changeFrequency are largely ignored. The build is the freshest signal we
+  // have for these static marketing routes.
+  const lastModified = new Date();
   return ROUTES.map(({ path, changeFrequency, priority }) => ({
     url: localizedUrl(routing.defaultLocale, path),
+    lastModified,
     changeFrequency,
     priority,
     alternates: { languages: hreflangUrls(path) },
