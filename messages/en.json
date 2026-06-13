@@ -48,6 +48,7 @@
   },
   "common": {
     "learnMore": "Learn more",
+    "learnMoreContext": "about {subject}",
     "contactUs": "Contact us",
     "bookTable": "Book a table",
     "watchVideo": "Watch the video",

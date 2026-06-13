@@ -79,9 +79,13 @@ export default async function HousingPage({
         />
         <div className="absolute inset-0 bg-black/40" />
         <AnimatedFadeUp className="relative z-10 px-6">
+          {/* The hero is a visual wordmark; this is the page's only <h1>. Kept
+              sr-only so the design is unchanged, and the logo is marked
+              decorative (alt="") so the name isn't announced twice. */}
+          <h1 className="sr-only">{t("hero.alt")}</h1>
           <Image
             src="/logos/logo-white-clos.svg"
-            alt="Le Clos du Petit Saint Thomas"
+            alt=""
             width={420}
             height={150}
             priority

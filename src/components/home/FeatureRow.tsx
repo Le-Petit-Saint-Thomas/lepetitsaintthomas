@@ -10,6 +10,15 @@ export type FeatureCta = {
   external?: boolean;
   /** Solid terracotta button vs. quiet arrow link. */
   primary?: boolean;
+  /**
+   * Visually-hidden continuation of the link text (e.g. "sur le restaurant").
+   * Several rows reuse the same visible label ("En savoir plus"), which Google
+   * and Lighthouse's `link-text` audit flag as non-descriptive. The audit reads
+   * the anchor's *text content* (not aria-label), so we append an `sr-only`
+   * suffix: the visible design is unchanged but the accessible/crawlable anchor
+   * text becomes unique per destination ("En savoir plus sur …").
+   */
+  context?: string;
 };
 
 export type FeatureRowProps = {
@@ -24,28 +33,27 @@ export type FeatureRowProps = {
 };
 
 function Cta({ cta }: { cta: FeatureCta }) {
-  if (cta.primary) {
-    const cls =
-      "inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary";
-    return cta.external ? (
-      <a href={cta.href} target="_blank" rel="noopener noreferrer" className={cls}>
-        {cta.label}
-      </a>
-    ) : (
-      <Link href={cta.href} className={cls}>
-        {cta.label}
-      </Link>
-    );
-  }
-  const cls =
-    "relative inline-flex font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
+  const cls = cta.primary
+    ? "inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary"
+    : "relative inline-flex font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100";
+
+  // Visible label, optionally followed by a clipped suffix so the anchor's text
+  // content reads "En savoir plus sur …" for crawlers and screen readers while
+  // the layout shows only the short label.
+  const content = (
+    <>
+      {cta.label}
+      {cta.context ? <span className="sr-only"> {cta.context}</span> : null}
+    </>
+  );
+
   return cta.external ? (
     <a href={cta.href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {cta.label}
+      {content}
     </a>
   ) : (
     <Link href={cta.href} className={cls}>
-      {cta.label}
+      {content}
     </Link>
   );
 }

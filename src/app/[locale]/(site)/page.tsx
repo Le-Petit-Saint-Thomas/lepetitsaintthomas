@@ -14,7 +14,14 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return { alternates: buildAlternates(locale, "/") };
+  const t = await getTranslations({ locale, namespace: "meta" });
+  // `meta.title` already carries the brand ("… — Restaurant gastronomique …"),
+  // so emit it as `absolute` to bypass the `%s — SITE_NAME` template the root
+  // layout would otherwise append, which doubled the brand in the home <title>.
+  return {
+    title: { absolute: t("title") },
+    alternates: buildAlternates(locale, "/"),
+  };
 }
 
 export default async function HomePage({
@@ -38,7 +45,13 @@ export default async function HomePage({
       },
       paragraphs: [t("rows.restaurant.p1"), t("rows.restaurant.p2")],
       ctas: [
-        { label: tc("learnMore"), href: "/about" },
+        {
+          label: tc("learnMore"),
+          context: tc("learnMoreContext", {
+            subject: t("rows.restaurant.title"),
+          }),
+          href: "/about",
+        },
         {
           label: t("rows.restaurant.book"),
           href: "/booking?type=restaurant",
@@ -57,7 +70,15 @@ export default async function HomePage({
         height: 466,
       },
       paragraphs: [t("rows.catering.p1")],
-      ctas: [{ label: tc("learnMore"), href: "/catering" }],
+      ctas: [
+        {
+          label: tc("learnMore"),
+          context: tc("learnMoreContext", {
+            subject: t("rows.catering.title"),
+          }),
+          href: "/catering",
+        },
+      ],
       reverse: true,
       tinted: false,
     },
@@ -73,6 +94,9 @@ export default async function HomePage({
       ctas: [
         {
           label: tc("learnMore"),
+          context: tc("learnMoreContext", {
+            subject: t("rows.housing.title"),
+          }),
           href: "https://www.leclosdupetitsaintthomas.com/",
           external: true,
         },

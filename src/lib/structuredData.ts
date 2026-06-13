@@ -36,7 +36,10 @@ export function restaurantSchema(locale: string) {
     priceRange: "€€€",
     currenciesAccepted: "EUR",
     paymentAccepted: "Cash, Credit Card",
-    acceptsReservations: "True",
+    acceptsReservations: true,
+    // Real distinctions (also stated in the prose description) — structuring
+    // them reinforces the entity's credibility/E-E-A-T for Google.
+    award: ["Michelin Bib Gourmand", "Maître Restaurateur"],
     hasMenu: toAbsoluteUrl("/menu"),
     address: {
       "@type": "PostalAddress",
