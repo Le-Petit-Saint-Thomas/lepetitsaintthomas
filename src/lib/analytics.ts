@@ -10,6 +10,8 @@
  * the Dockerfile ARG for production, like NEXT_PUBLIC_API_URL). When the var is
  * absent every function here is a no-op, so local `npm run dev` stays clean.
  */
+import { reportWebVitalsToGA4 } from "@/lib/webVitals";
+
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -29,6 +31,9 @@ export function enableAnalytics() {
   if (!GA_ID) return;
   updateConsent("granted");
   loadGtag();
+  // Report Core Web Vitals (with attribution) to GA4 — the only field-CWV
+  // source for this low-traffic site (no CrUX data).
+  reportWebVitalsToGA4();
 }
 
 /** Revoke analytics consent: tell Consent Mode to stop, then drop GA cookies. */
