@@ -1,7 +1,7 @@
 import axios from 'axios';
 import useSWRMutation from 'swr/mutation';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import { API_URL } from '@/config/api';
 
 const fetcher = async (url: string, { arg }: { arg: object }) => {
   return await axios.post(url, arg).then((res) => res.data);
