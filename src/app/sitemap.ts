@@ -19,8 +19,6 @@ const ROUTES: {
   { path: "/offer", changeFrequency: "monthly", priority: 0.7 },
   { path: "/takeaway", changeFrequency: "monthly", priority: 0.7 },
   { path: "/housing", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/press", changeFrequency: "monthly", priority: 0.5 },
-  { path: "/video", changeFrequency: "monthly", priority: 0.4 },
   { path: "/cgv", changeFrequency: "yearly", priority: 0.2 },
   { path: "/mentions-legales", changeFrequency: "yearly", priority: 0.2 },
 ];
