@@ -41,8 +41,14 @@ jobs:
           context: .
           push: true
           file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64/v8
+          # The EC2 host (35.176.108.254) is x86_64, so only amd64 is needed.
+          # Building arm64 too ran under slow QEMU emulation for no benefit.
+          platforms: linux/amd64
           tags: lepetitsaintthomas/web-housing
+          # Reuse Docker layers across runs (npm install / next build) instead
+          # of rebuilding from scratch every deploy.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Copy Docker Compose config to AWS EC2
         uses: appleboy/scp-action@v0.1.7
