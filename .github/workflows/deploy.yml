@@ -62,3 +62,7 @@ jobs:
             sudo docker-compose up -d
             sudo docker image prune -af
             docker logout
+            # Apply the Caddyfile: Caddy reads /etc/caddy/Caddyfile (systemd),
+            # but the scp step only drops it in ~/app. Validate first so a bad
+            # config never reaches the running server, then install + reload.
+            caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
