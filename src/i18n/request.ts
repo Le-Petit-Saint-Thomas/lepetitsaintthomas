@@ -12,7 +12,6 @@ const NAMESPACES = [
   "housing",
   "menu",
   "offer",
-  "shop",
   "takeaway",
   "booking",
   "cgv",
