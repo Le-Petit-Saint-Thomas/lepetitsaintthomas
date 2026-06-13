@@ -1,12 +1,12 @@
 /**
- * Google Tag Manager — loaded ONLY after the visitor grants the `analytics`
- * cookie category (see CookieConsent.tsx). Until then nothing is requested from
- * Google: the consent-default snippet in the locale layout sets every storage
- * signal to "denied" (Google Consent Mode v2) before GTM could ever run, and we
- * don't inject the container script at all until consent lands. This keeps the
- * analytics toggle in the banner meaningful and the site CNIL-friendly.
+ * Google Analytics 4 (gtag.js) — loaded ONLY after the visitor grants the
+ * `analytics` cookie category (see CookieConsent.tsx). Until then nothing is
+ * requested from Google: the consent-default snippet in the locale layout sets
+ * every storage signal to "denied" (Google Consent Mode v2) before gtag could
+ * ever run, and we don't inject the gtag script at all until consent lands.
+ * This keeps the analytics toggle in the banner meaningful and CNIL-friendly.
  *
- * The container id is inlined from NEXT_PUBLIC_GTM_ID at build time (baked via
+ * The measurement id is inlined from NEXT_PUBLIC_GA_ID at build time (baked via
  * the Dockerfile ARG for production, like NEXT_PUBLIC_API_URL). When the var is
  * absent every function here is a no-op, so local `npm run dev` stays clean.
  */
@@ -14,39 +14,42 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
-    __gtmLoaded?: boolean;
+    __gaLoaded?: boolean;
   }
 }
 
-export const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
+export const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 function updateConsent(analyticsStorage: "granted" | "denied") {
   window.gtag?.("consent", "update", { analytics_storage: analyticsStorage });
 }
 
-/** Grant analytics consent and lazy-load the GTM container (once). */
+/** Grant analytics consent and lazy-load the GA4 gtag script (once). */
 export function enableAnalytics() {
-  if (!GTM_ID) return;
+  if (!GA_ID) return;
   updateConsent("granted");
-  loadGtm();
+  loadGtag();
 }
 
 /** Revoke analytics consent: tell Consent Mode to stop, then drop GA cookies. */
 export function disableAnalytics() {
-  if (!GTM_ID) return;
+  if (!GA_ID) return;
   updateConsent("denied");
   clearGaCookies();
 }
 
-function loadGtm() {
-  if (!GTM_ID || window.__gtmLoaded) return;
-  window.__gtmLoaded = true;
+function loadGtag() {
+  if (!GA_ID || window.__gaLoaded) return;
+  window.__gaLoaded = true;
   window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
   document.head.appendChild(script);
+  // gtag() and the Consent Mode v2 defaults are already defined by the
+  // beforeInteractive snippet in the locale layout.
+  window.gtag?.("js", new Date());
+  window.gtag?.("config", GA_ID);
 }
 
 function clearGaCookies() {
