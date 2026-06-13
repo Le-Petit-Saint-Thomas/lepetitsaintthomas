@@ -3,7 +3,7 @@
    corners, uppercase Barlow buttons, Goudy display titles). */
 
 #cc-main {
-  --cc-font-family: "Barlow", sans-serif;
+  --cc-font-family: var(--font-barlow), sans-serif;
 
   --cc-bg: #f4efe9;
   --cc-primary-color: #2b2622;
@@ -55,7 +55,7 @@
 /* Display serif for the modal titles (Goudy ships italic-only). */
 #cc-main .cm__title,
 #cc-main .pm__title {
-  font-family: "Sorts Mill Goudy", serif;
+  font-family: var(--font-goudy), serif;
   font-style: italic;
 }
 

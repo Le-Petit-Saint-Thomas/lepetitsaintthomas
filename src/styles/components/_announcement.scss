@@ -1,6 +1,6 @@
 // Shared content styles (used by both editor and display)
 %announcement-base-styles {
-  font-family: 'Barlow', sans-serif;
+  font-family: var(--font-barlow), sans-serif;
   font-size: 14px;
   line-height: 1.7;
   color: #333;
@@ -46,14 +46,14 @@
 
   strong,
   b {
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 700;
   }
 
   h1, h2, h3, h4 {
     margin-top: 1.25rem;
     margin-bottom: 0.75rem;
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 600;
     color: #222;
   }
@@ -161,7 +161,7 @@
 
   .announcement-preview-title {
     color: #c25e1c;
-    font-family: 'Barlow', sans-serif;
+    font-family: var(--font-barlow), sans-serif;
     font-weight: 500;
     font-size: 18px;
     margin-bottom: 12px;

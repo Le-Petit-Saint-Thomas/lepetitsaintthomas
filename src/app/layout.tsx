@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getLocale } from "next-intl/server";
+import { goudy, barlow } from "./fonts";
 import "./globals.css";
 import {
   SITE_URL,
@@ -56,7 +57,7 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
   return (
-    <html lang={locale}>
+    <html lang={locale} className={`${goudy.variable} ${barlow.variable}`}>
       {/* Kill the translucent blue tap-highlight mobile browsers paint on tap.
           Set inline + inherited so it covers every button/link; doing it in CSS
           fails because Lightning CSS strips the non-standard property. */}

@@ -25,7 +25,6 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
-@import "./fonts.css";
 
 /* Scan the whole src tree (app + legacy pages + components) for class usage. */
 @source "../";
@@ -58,10 +57,11 @@
   --color-input: #e6ddd3;
   --color-ring: #c25e1c;
 
-  /* Typography — self-hosted (see fonts.css). Goudy ships italic-400 only, so
-     the editorial display style is inherently italic, matching the legacy site. */
-  --font-goudy: "Sorts Mill Goudy", serif;
-  --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  /* Typography — self-hosted via next/font (see app/fonts.ts), which sets the
+     --font-*-loaded vars on <html>. Goudy ships italic-400 only, so the
+     editorial display style is inherently italic, matching the legacy site. */
+  --font-goudy: var(--font-goudy-loaded), serif;
+  --font-barlow: var(--font-barlow-loaded), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-goudy);
   --font-sans: var(--font-barlow);
   --font-display: var(--font-goudy);
