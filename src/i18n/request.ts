@@ -9,7 +9,6 @@ const NAMESPACES = [
   "about",
   "restaurant",
   "catering",
-  "housing",
   "menu",
   "offer",
   "takeaway",
