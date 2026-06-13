@@ -1,13 +1,21 @@
-lepetitsaintthomas.com www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
-        # Baseline security headers (HSTS is added automatically by Caddy's
-        # automatic HTTPS). A full CSP is deferred due to PayPal/Maps/GA.
-        header {
-                X-Content-Type-Options nosniff
-                Referrer-Policy strict-origin-when-cross-origin
-                X-Frame-Options SAMEORIGIN
-                Permissions-Policy "camera=(), microphone=(), geolocation=()"
-                # Let Next.js manage caching of its own assets/HTML.
-                -Server
-        }
-        reverse_proxy localhost:3000
+# Canonical host serves the app. Baseline security headers (HSTS is added
+# automatically by Caddy's automatic HTTPS). A full CSP is deferred due to
+# PayPal/Maps/GA.
+www.lepetitsaintthomas.com {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Let Next.js manage caching of its own assets/HTML.
+		-Server
+	}
+	reverse_proxy localhost:3000
+}
+
+# Non-canonical hosts (non-www apex + the retired restaurant-petit-st-thomas.com
+# domain) 301-redirect to the canonical host, preserving path + query, so Google
+# consolidates all signals onto a single origin instead of seeing duplicates.
+lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
+	redir https://www.lepetitsaintthomas.com{uri} permanent
 }
