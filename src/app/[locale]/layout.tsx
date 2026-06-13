@@ -5,6 +5,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { routing } from "@/i18n/routing";
 import { SITE_URL, SITE_NAME } from "@/config/site";
 import { DEFAULT_OG_IMAGE_META } from "@/config/seo";
+import { HtmlLangSync } from "@/components/HtmlLangSync";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -52,5 +53,10 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  return <NextIntlClientProvider>{children}</NextIntlClientProvider>;
+  return (
+    <NextIntlClientProvider>
+      <HtmlLangSync />
+      {children}
+    </NextIntlClientProvider>
+  );
 }
