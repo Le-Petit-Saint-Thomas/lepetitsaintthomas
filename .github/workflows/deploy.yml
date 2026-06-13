@@ -56,8 +56,9 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
-          # Caddyfile and .env.production already live on the EC2 instance.
-          source: './docker-compose.prod.yml'
+          # .env.production already lives on the EC2 instance; the Caddyfile is
+          # now version-controlled here and installed by the deploy step below.
+          source: './docker-compose.prod.yml,./Caddyfile'
           target: /home/ubuntu/app
 
       - name: Deploy to AWS EC2
@@ -73,3 +74,6 @@ jobs:
             sudo docker compose -f docker-compose.prod.yml up -d
             sudo docker image prune -af
             docker logout
+            # Install the version-controlled Caddyfile. Validate first so a bad
+            # config never reaches the running server, then install + reload.
+            caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
