@@ -11,5 +11,9 @@
     "loading": "Chargement des menus…",
     "error": "Une erreur est survenue lors du chargement des menus.",
     "empty": "Aucun menu disponible pour le moment."
+  },
+  "takeawayCta": {
+    "text": "Envie de savourer notre cuisine chez vous ?",
+    "link": "Découvrez notre vente à emporter"
   }
 }

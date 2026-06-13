@@ -10,7 +10,6 @@ import { ParallaxImage } from "@/components/motion/ParallaxImage";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { ContactBanner } from "@/components/ContactBanner";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { buildAlternates } from "@/config/seo";
 
 export async function generateMetadata({
   params,
@@ -19,10 +18,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "housing" });
+  // Accommodation is owned by the external leclosdupetitsaintthomas.com site
+  // (the nav + home CTA link there). This internal page is kept for direct
+  // visits but noindex'd so it doesn't compete — hence no hreflang alternates
+  // and no sitemap entry either (see src/app/sitemap.ts).
   return {
     title: t("meta.title"),
     description: t("meta.description"),
-    alternates: buildAlternates(locale, "/housing"),
+    robots: { index: false, follow: true },
   };
 }
 
