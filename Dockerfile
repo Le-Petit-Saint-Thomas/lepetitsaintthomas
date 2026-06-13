@@ -54,10 +54,9 @@ ENV NODE_ENV=production
 ARG NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
-# Google Tag Manager container id, inlined into the client bundle at build time.
-# GTM only loads after the visitor accepts the "analytics" cookie category.
-ARG NEXT_PUBLIC_GTM_ID=GTM-W82G8N2P
-ENV NEXT_PUBLIC_GTM_ID=$NEXT_PUBLIC_GTM_ID
+# GA4 measurement id (public; inlined at build time, consent-gated at runtime).
+ARG NEXT_PUBLIC_GA_ID=G-34LL2DT8L9
+ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 
 # Next.js collects completely anonymous telemetry data about general usage.
 # Learn more here: https://nextjs.org/telemetry
