@@ -1,6 +1,7 @@
 import { FC, useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import * as CookieConsentLib from 'vanilla-cookieconsent';
+import { reportWebVitalsToGA4 } from '@/lib/webVitals';
 
 const MEASUREMENT_ID = process.env.NEXT_PUBLIC_MEASUREMENT_ID;
 
@@ -30,6 +31,10 @@ const loadGoogleAnalytics = () => {
   init.id = 'ga-init';
   init.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${MEASUREMENT_ID}',{anonymize_ip:true});`;
   document.head.appendChild(init);
+
+  // Now that gtag exists (and the visitor consented), report Core Web Vitals
+  // with attribution to GA4 — used to pin down the poor field CLS.
+  reportWebVitalsToGA4();
 };
 
 // Revoking analytics consent disables any further GA tracking.
