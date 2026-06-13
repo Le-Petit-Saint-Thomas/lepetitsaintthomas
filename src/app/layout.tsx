@@ -40,7 +40,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  // Brand rust (matches the PWA manifest theme_color and the brand charter).
+  themeColor: "#c25e1c",
   colorScheme: "light",
 };
 
