@@ -139,6 +139,7 @@ export function Nav() {
                 <a
                   key={l.href}
                   href={l.href}
+                  target="_blank"
                   rel="noopener noreferrer"
                   className={linkBase}
                 >
@@ -253,6 +254,7 @@ export function Nav() {
                 {l.external ? (
                   <a
                     href={l.href}
+                    target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setOpen(false)}
                     className={panelLink}
