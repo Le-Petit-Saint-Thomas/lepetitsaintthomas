@@ -56,7 +56,7 @@ export function BookingSection() {
           </div>
           <p className="font-barlow text-sm font-light">
             {t("section.footnotePre")}{" "}
-            <a href="tel:+330251490599" className="font-medium underline-offset-2 hover:underline">
+            <a href="tel:+33251490599" className="font-medium underline-offset-2 hover:underline">
               02 51 49 05 99
             </a>{" "}
             {t("section.footnoteMid")}{" "}

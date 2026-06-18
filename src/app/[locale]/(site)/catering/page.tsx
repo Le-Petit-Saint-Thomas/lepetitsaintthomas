@@ -155,7 +155,7 @@ export default async function CateringPage({
               <br />
               {t("takeaway.byPhone")}{" "}
               <a
-                href="tel:+330251490599"
+                href="tel:+33251490599"
                 className="font-medium text-foreground hover:text-primary"
               >
                 02 51 49 05 99
