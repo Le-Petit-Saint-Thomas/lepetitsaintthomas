@@ -5,8 +5,8 @@ import { Section } from "@/components/Section";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";
-import { CoffretRow, type CoffretItem } from "@/components/CoffretRow";
-import { PhotoGallery } from "@/components/PhotoGallery";
+import { CoffretCard, type CoffretItem } from "@/components/CoffretCard";
+import { ContactBanner } from "@/components/ContactBanner";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { buildAlternates } from "@/config/seo";
 
@@ -25,12 +25,16 @@ export async function generateMetadata({
 }
 
 // The four gift boxes — PayPal "ncp" product ids + the photo paired with each
-// (the descriptive content lives in messages/<locale>/offer.json).
+// (the descriptive content lives in messages/<locale>/offer.json). They render
+// as a 2×2 grid of image-top cards; the bespoke box carries a blurb instead of
+// a "what's inside" list.
+// The source photos are portrait, so each carries an object-position that keeps
+// the plate centered in the card's 4:3 crop (the plates sit low in frame).
 const COFFRETS = [
-  { key: "saintThomas", value: "62RYDU9TLSXHJ", img: "/photos/about/gallery-2.jpg" },
-  { key: "maraichin", value: "HMVMTBH6SXNY2", img: "/photos/catering/dish.jpg" },
-  { key: "decouverte", value: "76693HM3279P8", img: "/photos/about/gallery-6.jpg" },
-  { key: "surMesure", value: "Z2LFBGE6LR7XL", img: "/photos/restaurant/menu.png" },
+  { key: "saintThomas", value: "62RYDU9TLSXHJ", img: "/photos/offer/coffret-1.jpg", pos: "50% 80%" },
+  { key: "maraichin", value: "HMVMTBH6SXNY2", img: "/photos/offer/coffret-2.jpg", pos: "50% 62%" },
+  { key: "decouverte", value: "76693HM3279P8", img: "/photos/offer/coffret-3.jpg", pos: "50% 80%" },
+  { key: "surMesure", value: "Z2LFBGE6LR7XL", img: "/photos/offer/coffret-4.jpg", pos: "50% 85%" },
 ] as const;
 
 export default async function OfferPage({
@@ -41,15 +45,7 @@ export default async function OfferPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("offer");
-
-  const galleryImages = [
-    { src: "/photos/restaurant/gallery-1.jpg", alt: t("gallery.room") },
-    { src: "/photos/restaurant/gallery-2.jpg", alt: t("gallery.dessert") },
-    { src: "/photos/restaurant/gallery-3.jpg", alt: t("gallery.secondRoom") },
-    { src: "/photos/restaurant/gallery-4.jpg", alt: t("gallery.dish") },
-    { src: "/photos/restaurant/gallery-5.jpg", alt: t("gallery.michelin") },
-    { src: "/photos/restaurant/gallery-6.jpg", alt: t("gallery.exterior") },
-  ];
+  const tc = await getTranslations("common");
 
   return (
     <>
@@ -108,32 +104,43 @@ export default async function OfferPage({
         </div>
       </Section>
 
-      {/* The four gift boxes — alternating editorial rows */}
-      {COFFRETS.map((c, i) => {
-        const isSurMesure = c.key === "surMesure";
-        return (
-          <CoffretRow
-            key={c.key}
-            name={t(`coffrets.${c.key}.name`)}
-            price={t(`coffrets.${c.key}.price`)}
-            items={
-              isSurMesure
-                ? undefined
-                : (t.raw(`coffrets.${c.key}.items`) as CoffretItem[])
-            }
-            description={
-              isSurMesure ? t("coffrets.surMesure.description") : undefined
-            }
-            buttonLabel={t("paypal.button")}
-            paypalValue={c.value}
-            image={{ src: c.img, alt: t(`coffrets.${c.key}.alt`) }}
-            reverse={i % 2 === 1}
-            tinted={i % 2 === 0}
-          />
-        );
-      })}
+      {/* The four gift boxes — image-top cards in a two-per-row grid */}
+      <Section>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {COFFRETS.map((c, i) => {
+            const isSurMesure = c.key === "surMesure";
+            return (
+              <CoffretCard
+                key={c.key}
+                name={t(`coffrets.${c.key}.name`)}
+                price={t(`coffrets.${c.key}.price`)}
+                items={
+                  isSurMesure
+                    ? undefined
+                    : (t.raw(`coffrets.${c.key}.items`) as CoffretItem[])
+                }
+                description={
+                  isSurMesure ? t("coffrets.surMesure.description") : undefined
+                }
+                buttonLabel={t("paypal.button")}
+                paypalValue={c.value}
+                image={{ src: c.img, alt: t(`coffrets.${c.key}.alt`) }}
+                imagePosition={c.pos}
+                index={i}
+              />
+            );
+          })}
+        </div>
+      </Section>
 
-      <PhotoGallery images={galleryImages} />
+      <ContactBanner
+        image="/photos/offer/footer.jpg"
+        alt={t("contact.alt")}
+        cta={{
+          label: tc("contactUs"),
+          href: "mailto:contact@lepetitsaintthomas.com",
+        }}
+      />
     </>
   );
 }

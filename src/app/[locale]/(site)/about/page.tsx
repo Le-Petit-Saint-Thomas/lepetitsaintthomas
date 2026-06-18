@@ -72,10 +72,16 @@ const pressLogos: PressLogo[] = [
     href: "https://www.francebleu.fr/emissions/la-vie-en-bleu-l-invite-e-cuisine/loire-ocean/l-invite-e-cuisine-restauration-5",
   },
   {
+    src: "/photos/press/sud-radio.svg",
+    alt: "Sud Radio",
+    h: "h-10 md:h-12",
+    href: "https://www.youtube.com/watch?v=95-_mlLPZwk",
+  },
+  {
     src: "/photos/press/m6.svg",
     alt: "M6",
     h: "h-8 md:h-10",
-    href: "https://www.youtube.com/watch?v=ZvXl6EB6Iic",
+    href: "https://actu.m6.fr/divertissement/le-combat-des-regions-semaine-4-j5-resume-et-replay-de-lemission-du-5-aout-2022",
   },
   {
     src: "/photos/press/france-3.svg",
@@ -105,7 +111,18 @@ const pressLogos: PressLogo[] = [
     src: "/photos/press/courrier-vendeen.png",
     alt: "Le Courrier Vendéen",
     h: "h-8 md:h-9",
-    href: "https://actu.fr/societe/vendee-des-repas-de-fetes-concotes-par-des-cuisiniers-en-direct-sur-internet-en-decembre_37723350.html",
+    links: [
+      {
+        label:
+          "Qui est David Bourmaud, le représentant de la Vendée dans le combat des régions sur M6",
+        href: "https://actu.fr/pays-de-la-loire/la-garnache_85096/qui-est-david-bourmaud-le-representant-de-la-vendee-dans-le-combat-des-regions-sur-m6_52804543.html",
+      },
+      {
+        label:
+          "Des repas de fêtes concoctés par des cuisiniers en direct sur internet",
+        href: "https://actu.fr/societe/vendee-des-repas-de-fetes-concotes-par-des-cuisiniers-en-direct-sur-internet-en-decembre_37723350.html",
+      },
+    ],
   },
   {
     src: "/photos/press/tv-vendee.png",
@@ -117,7 +134,7 @@ const pressLogos: PressLogo[] = [
     src: "/photos/press/nov-fm.png",
     alt: "Nov FM",
     h: "h-9 md:h-11",
-    href: "https://www.facebook.com/novfm/posts/10157177985630108/",
+    href: "https://novmaradio.fr/podcasts/les-reportages-138/le-petit-saint-thomas-fete-ses-25-ans-781",
   },
 ];
 

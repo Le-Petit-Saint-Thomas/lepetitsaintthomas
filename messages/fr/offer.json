@@ -60,12 +60,7 @@
   "paypal": {
     "button": "Offrir ce coffret"
   },
-  "gallery": {
-    "room": "La salle",
-    "dessert": "Un dessert",
-    "secondRoom": "La deuxième salle",
-    "dish": "Un plat",
-    "michelin": "Guide michelin",
-    "exterior": "Vu extérieur"
+  "contact": {
+    "alt": "Le bar du Petit Saint Thomas et sa cave à vins"
   }
 }
