@@ -40,10 +40,10 @@
   "gallery": {
     "room": "The dining room",
     "dessert": "A dessert",
-    "secondRoom": "The second dining room",
+    "wine": "Wine by the glass and wine list",
     "dish": "A dish",
-    "michelin": "Michelin guide",
-    "exterior": "Exterior view"
+    "spirits": "Our spirits selection",
+    "asparagus": "Asparagus, sabayon and edible flower"
   },
   "contact": {
     "alt": "Maître Restaurateur banner",

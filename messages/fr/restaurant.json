@@ -40,10 +40,10 @@
   "gallery": {
     "room": "La salle",
     "dessert": "Un dessert",
-    "secondRoom": "La deuxième salle",
+    "wine": "Vins au verre et carte des vins",
     "dish": "Un plat",
-    "michelin": "Guide michelin",
-    "exterior": "Vu extérieur"
+    "spirits": "Notre cave à spiritueux",
+    "asparagus": "Asperges, sabayon et fleur comestible"
   },
   "contact": {
     "alt": "Bannière maître restaurateur",

@@ -49,10 +49,10 @@ export default async function RestaurantPage({
   const galleryImages = [
     { src: "/photos/restaurant/gallery-1.jpg", alt: t("gallery.room") },
     { src: "/photos/restaurant/gallery-2.jpg", alt: t("gallery.dessert") },
-    { src: "/photos/restaurant/gallery-3.jpg", alt: t("gallery.secondRoom") },
+    { src: "/photos/restaurant/gallery-3.jpg", alt: t("gallery.wine") },
     { src: "/photos/restaurant/gallery-4.jpg", alt: t("gallery.dish") },
-    { src: "/photos/restaurant/gallery-5.jpg", alt: t("gallery.michelin") },
-    { src: "/photos/restaurant/gallery-6.jpg", alt: t("gallery.exterior") },
+    { src: "/photos/restaurant/gallery-5.jpg", alt: t("gallery.spirits") },
+    { src: "/photos/restaurant/gallery-6.jpg", alt: t("gallery.asparagus") },
   ];
 
   const reviews: Review[] = [
