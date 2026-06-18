@@ -103,7 +103,7 @@ export function SiteFooter() {
               {t("addressLine2")}
             </address>
             <div className="flex flex-col gap-2 text-sm font-light text-cream/90">
-              <a href="tel:+330251490599" className={link}>
+              <a href="tel:+33251490599" className={link}>
                 02 51 49 05 99
               </a>
               <a href="mailto:contact@lepetitsaintthomas.com" className={link}>

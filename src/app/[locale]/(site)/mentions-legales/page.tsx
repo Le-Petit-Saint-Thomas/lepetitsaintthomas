@@ -35,7 +35,7 @@ export default async function MentionsLegalesPage({
       <LegalSection title={t("publisher.title")}>
         <p>
           {t("publisher.p1Before")}
-          <a href="tel:+330251490599">{t("publisher.phone")}</a>
+          <a href="tel:+33251490599">{t("publisher.phone")}</a>
           {t("publisher.p1Mid")}
           <a href="mailto:restolesaintthomas@gmail.com">
             restolesaintthomas@gmail.com
