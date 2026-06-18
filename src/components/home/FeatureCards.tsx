@@ -26,8 +26,8 @@ const CARDS: Card[] = [
     key: "catering",
     href: "/catering",
     src: "/photos/home/catering-menu.jpg",
-    width: 5464,
-    height: 8192,
+    width: 1366,
+    height: 2048,
   },
   {
     key: "housing",

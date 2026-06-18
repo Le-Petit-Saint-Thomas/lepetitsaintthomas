@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local SEO audit workspace (reports, venv, image backups)
+seo-audit/
