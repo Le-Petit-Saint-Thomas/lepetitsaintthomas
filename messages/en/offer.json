@@ -60,12 +60,7 @@
   "paypal": {
     "button": "Give this box"
   },
-  "gallery": {
-    "room": "The dining room",
-    "dessert": "A dessert",
-    "secondRoom": "The second dining room",
-    "dish": "A dish",
-    "michelin": "Michelin guide",
-    "exterior": "Exterior view"
+  "contact": {
+    "alt": "The Petit Saint Thomas bar and wine cellar"
   }
 }
