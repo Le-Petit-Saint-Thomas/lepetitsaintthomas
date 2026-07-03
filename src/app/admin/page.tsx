@@ -34,6 +34,11 @@ const CARDS = [
   { href: "/admin/menus", title: "Menus", desc: "Gérer les menus" },
   { href: "/admin/announcement", title: "Popup", desc: "Gérer la popup" },
   { href: "/admin/bookings", title: "Réservations", desc: "Voir les réservations" },
+  {
+    href: "/admin/availability",
+    title: "Disponibilités",
+    desc: "Bloquer des dates",
+  },
 ];
 
 function AdminHome() {

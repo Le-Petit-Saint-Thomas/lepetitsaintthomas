@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { DateField } from "@/components/ui/date-field";
 import { useCreateBooking } from "@/hooks/booking/booking";
+import { usePublicBlockedDates, fromIsoDay } from "@/hooks/blockedDates";
 
 type Variant = "restaurant" | "catering";
 
@@ -75,6 +76,14 @@ export function ReservationForm({ variant }: { variant: Variant }) {
   const dateLocale = useLocale() === "en" ? "en-GB" : "fr-FR";
   const bg = BG[variant];
   const { createBooking, isMutating } = useCreateBooking();
+
+  // Admin-blocked days (holidays / exceptional closures) are hidden on top of the
+  // default weekly closures below. The API's `date` strings are `YYYY-MM-DD`.
+  const { blockedDates } = usePublicBlockedDates();
+  const blockedDays = useMemo(
+    () => blockedDates.map((b) => fromIsoDay(b.date)),
+    [blockedDates],
+  );
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -246,8 +255,12 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               onChange={setDate}
               invalid={!!errors.date}
               locale={dateLocale}
-              // Closed Monday/Tuesday, and only future dates.
-              disabled={[{ before: new Date() }, { dayOfWeek: [1, 2] }]}
+              // Closed Monday/Tuesday, only future dates, plus admin-blocked days.
+              disabled={[
+                { before: new Date() },
+                { dayOfWeek: [1, 2] },
+                ...blockedDays,
+              ]}
             />
           </Field>
 
