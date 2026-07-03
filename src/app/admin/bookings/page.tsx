@@ -65,6 +65,7 @@ function BookingsContent() {
   const [exporting, setExporting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<Category | "">("");
   const [dateFilter, setDateFilter] = useState<Date | undefined>();
+  const [createdDateFilter, setCreatedDateFilter] = useState<Date | undefined>();
   const { data, isLoading, isError, mutate } = useBookings(page, PAGE_SIZE);
 
   const filtered = useMemo(() => {
@@ -74,8 +75,12 @@ function BookingsContent() {
       rows = rows.filter(
         (b) => b.arrivalDate && isSameDay(b.arrivalDate, dateFilter)
       );
+    if (createdDateFilter)
+      rows = rows.filter(
+        (b) => b.createdAt && isSameDay(b.createdAt, createdDateFilter)
+      );
     return rows;
-  }, [data?.bookings, categoryFilter, dateFilter]);
+  }, [data?.bookings, categoryFilter, dateFilter, createdDateFilter]);
 
   const total = data?.count || 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -143,6 +148,14 @@ function BookingsContent() {
             clearable
           />
         </div>
+        <div className="w-56">
+          <DateField
+            value={createdDateFilter}
+            onChange={setCreatedDateFilter}
+            placeholder="Date de création"
+            clearable
+          />
+        </div>
       </div>
 
       {isLoading ? (
@@ -198,8 +211,10 @@ function BookingsContent() {
                       <Cell>{b.phone}</Cell>
                       <Cell className="text-center">{b.seats ?? "—"}</Cell>
                       <Cell>{CATEGORY_LABELS[b.category] || b.category}</Cell>
-                      <Cell className="max-w-xs truncate whitespace-normal">
-                        {b.comment || "—"}
+                      <Cell>
+                        <span className="block max-w-xs whitespace-normal break-words">
+                          {b.comment || "—"}
+                        </span>
                       </Cell>
                       <Cell>{dt(b.createdAt)}</Cell>
                     </tr>
