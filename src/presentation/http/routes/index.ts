@@ -6,3 +6,4 @@ export * from './giftCard';
 export * from './auth';
 export * from './menu';
 export * from './announcement';
+export * from './blockedDates';

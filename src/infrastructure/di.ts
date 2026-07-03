@@ -17,6 +17,7 @@ export type Dependencies = {
   menuRepository: Interfaces.IMenuRepository;
   storageService: Interfaces.IStorageService;
   announcementRepository: Interfaces.IAnnouncementRepository;
+  blockedDateRepository: Interfaces.IBlockedDateRepository;
 };
 
 export const buildInfrastructure = (): {
@@ -45,5 +46,6 @@ export const buildInfrastructure = (): {
     menuRepository: asFunction(repositories.buildMenuRepository).singleton(),
     storageService: asFunction(buildStorageService).singleton(),
     announcementRepository: asFunction(repositories.buildAnnouncementRepository).singleton(),
+    blockedDateRepository: asFunction(repositories.buildBlockedDateRepository).singleton(),
   };
 };

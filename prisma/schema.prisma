@@ -76,6 +76,16 @@ model Announcement {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+model BlockedDate {
+  id        String   @id @default(uuid())
+  date      DateTime @unique @db.Date
+  reason    String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([date])
+}
+
 enum MenuType {
   takeaway
   menu

@@ -100,6 +100,7 @@ export function buildApp(dependencies: Dependencies) {
   app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use('/menu', router.Menu({ dependencies, router: express.Router() }));
   app.use('/announcement', router.Announcement({ dependencies, router: express.Router() }));
+  app.use('/blocked-dates', router.BlockedDates({ dependencies, router: express.Router() }));
 
   app.use('*', buildHandleNotFound());
   app.use(buildHandleException(dependencies));
