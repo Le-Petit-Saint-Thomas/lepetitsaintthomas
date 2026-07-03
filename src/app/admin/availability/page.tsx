@@ -10,6 +10,7 @@ import {
   toIsoDay,
   fromIsoDay,
 } from "@/hooks/blockedDates";
+import type { BlockedDate } from "@/types/blockedDate";
 import { AdminGuard } from "../AdminGuard";
 import { AdminPage } from "../AdminPage";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,40 @@ const fmtLong = (iso: string) =>
     year: "numeric",
   });
 
+/** A maximal run of consecutive blocked days that share the same reason. */
+interface BlockedPeriod {
+  from: string;
+  to: string;
+  dates: string[];
+  reason: string | null;
+}
+
+/** True when `nextIso` is exactly the calendar day after `prevIso`. */
+const isNextDay = (prevIso: string, nextIso: string) => {
+  const d = fromIsoDay(prevIso);
+  d.setDate(d.getDate() + 1);
+  return toIsoDay(d) === nextIso;
+};
+
+/**
+ * Fold a date-sorted list of blocked days into periods: consecutive calendar
+ * days sharing the same reason merge into one entry (a lone day is a period of
+ * one). Days with different reasons stay separate even when adjacent.
+ */
+function groupIntoPeriods(sorted: BlockedDate[]): BlockedPeriod[] {
+  const periods: BlockedPeriod[] = [];
+  for (const b of sorted) {
+    const last = periods[periods.length - 1];
+    if (last && last.reason === b.reason && isNextDay(last.to, b.date)) {
+      last.to = b.date;
+      last.dates.push(b.date);
+    } else {
+      periods.push({ from: b.date, to: b.date, dates: [b.date], reason: b.reason });
+    }
+  }
+  return periods;
+}
+
 function AvailabilityContent() {
   const today = useMemo(() => startOfToday(), []);
 
@@ -56,14 +91,16 @@ function AvailabilityContent() {
   const [rangeReason, setRangeReason] = useState("");
   const [blockingRange, setBlockingRange] = useState(false);
 
-  // Unblock confirmation.
-  const [toUnblock, setToUnblock] = useState<string | null>(null);
+  // Unblock confirmation — a single day is just a one-day period.
+  const [toUnblock, setToUnblock] = useState<BlockedPeriod | null>(null);
   const [unblocking, setUnblocking] = useState(false);
 
   const sorted = useMemo(
     () => [...blockedDates].sort((a, b) => a.date.localeCompare(b.date)),
     [blockedDates],
   );
+
+  const periods = useMemo(() => groupIntoPeriods(sorted), [sorted]);
 
   const handleBlockSingle = async () => {
     if (!singleDate) {
@@ -124,17 +161,21 @@ function AvailabilityContent() {
 
   const handleUnblock = async () => {
     if (!toUnblock) return;
+    const isPeriod = toUnblock.dates.length > 1;
     setUnblocking(true);
     try {
-      await unblockDate(toUnblock);
-      await mutate();
-      toast.success("Date débloquée");
+      // No range-delete endpoint — issue one DELETE per day in the run.
+      await Promise.all(toUnblock.dates.map((iso) => unblockDate(iso)));
+      toast.success(isPeriod ? "Période débloquée" : "Date débloquée");
       setToUnblock(null);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erreur lors du déblocage",
       );
     } finally {
+      // Refresh so the list reflects whatever actually got removed, even on
+      // partial failure.
+      await mutate();
       setUnblocking(false);
     }
   };
@@ -279,31 +320,38 @@ function AvailabilityContent() {
             </p>
           ) : (
             <ul className="border border-border bg-white">
-              {sorted.map((b) => (
-                <li
-                  key={b.date}
-                  className="flex items-center justify-between gap-4 border-b border-border/60 px-4 py-3 last:border-0"
-                >
-                  <div className="min-w-0">
-                    <p className="font-barlow text-sm capitalize text-foreground">
-                      {fmtLong(b.date)}
-                    </p>
-                    {b.reason && (
-                      <p className="truncate font-barlow text-xs text-foreground/50">
-                        {b.reason}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    variant="destructive"
-                    size="lg"
-                    onClick={() => setToUnblock(b.date)}
+              {periods.map((p) => {
+                const isPeriod = p.dates.length > 1;
+                return (
+                  <li
+                    key={p.from}
+                    className="flex items-center justify-between gap-4 border-b border-border/60 px-4 py-3 last:border-0"
                   >
-                    <Trash2 className="size-4" />
-                    Débloquer
-                  </Button>
-                </li>
-              ))}
+                    <div className="min-w-0">
+                      <p className="font-barlow text-sm capitalize text-foreground">
+                        {isPeriod
+                          ? `Du ${fmtLong(p.from)} au ${fmtLong(p.to)}`
+                          : fmtLong(p.from)}
+                      </p>
+                      {(isPeriod || p.reason) && (
+                        <p className="truncate font-barlow text-xs text-foreground/50">
+                          {isPeriod && `${p.dates.length} jours`}
+                          {isPeriod && p.reason && " · "}
+                          {p.reason}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="lg"
+                      onClick={() => setToUnblock(p)}
+                    >
+                      <Trash2 className="size-4" />
+                      {isPeriod ? "Débloquer la période" : "Débloquer"}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -311,13 +359,23 @@ function AvailabilityContent() {
 
       <ConfirmDialog
         open={toUnblock !== null}
-        title="Débloquer cette date ?"
+        title={
+          toUnblock && toUnblock.dates.length > 1
+            ? "Débloquer la période ?"
+            : "Débloquer cette date ?"
+        }
         description={
           toUnblock
-            ? `Le ${fmtLong(toUnblock)} redeviendra réservable sur le site.`
+            ? toUnblock.dates.length > 1
+              ? `La période du ${fmtLong(toUnblock.from)} au ${fmtLong(toUnblock.to)} (${toUnblock.dates.length} jours) redeviendra réservable sur le site.`
+              : `Le ${fmtLong(toUnblock.from)} redeviendra réservable sur le site.`
             : undefined
         }
-        confirmLabel="Débloquer"
+        confirmLabel={
+          toUnblock && toUnblock.dates.length > 1
+            ? "Débloquer la période"
+            : "Débloquer"
+        }
         danger
         loading={unblocking}
         onConfirm={handleUnblock}
