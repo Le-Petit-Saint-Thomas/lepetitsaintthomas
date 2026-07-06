@@ -1,60 +1,87 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Le Petit Saint Thomas — Website
 
-## Getting Started
+Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a BIB Michelin / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée — plus its `/admin` backoffice. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `apps/website-housing`.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-```
+- **Framework:** Next.js 16.2 (App Router, React 19, TypeScript)
+- **i18n:** next-intl 4 — French (default) at `/`, English at `/en` (`localePrefix: as-needed`)
+- **Styling:** Tailwind CSS v4 + SCSS; shadcn/ui + Base UI (`@base-ui/react`) primitives
+- **Animations:** framer-motion; smooth scroll via Lenis
+- **Data:** SWR + axios against the backend API (`apps/backend`)
+- **Menus:** PDF rendering via react-pdf / pdfjs-dist (see `AGENTS.md` for the `pdfjs-dist` sharp edge)
+- **Analytics:** GA4 (gtag.js), consent-gated via vanilla-cookieconsent; Core Web Vitals reported with attribution (`src/lib/webVitals.ts`)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Routes
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+Localized — French at the root, English under `/en`.
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+- `/` — Home
+- `/restaurant` — The restaurant
+- `/menu` — Menus (PDF viewer, regular/takeaway toggle)
+- `/takeaway` — Takeaway menu
+- `/booking` — Table reservation (localized date picker; admin-blocked dates hidden)
+- `/catering` — Catering (traiteur)
+- `/offer` — Gift boxes & gift cards
+- `/about` — About
+- `/cgv`, `/mentions-legales` — Legal pages
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+### Admin (`/admin`)
 
-## Learn More
+Backoffice gated by Google OAuth through the backend (only `@lepetitsaintthomas.com` accounts; see `apps/backend/docs/GOOGLE_OAUTH_SETUP.md`): bookings, menus, announcement banner, and availability (blocked calendar dates). The admin tree renders outside next-intl and uses hardcoded French strings.
 
-To learn more about Next.js, take a look at the following resources:
+## Content & i18n
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **UI strings:** `messages/{fr,en}/*.json`, one file per page namespace.
+- `pnpm test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity (also wired as `pnpm test`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+## SEO
 
-## Deploy on Google Cloud
+JSON-LD structured data (`src/lib/structuredData.ts`), `src/app/sitemap.ts` (entries stamped with `lastModified`), `src/app/robots.ts`. Site-wide constants live in `src/config/{site,seo}.ts`. The committed `Caddyfile` serves the canonical apex host with security headers and 301s `www` to apex.
 
-Before running this command, you need to install [Google cloud SDK](https://cloud.google.com/sdk/docs/install-sdk).
+## Development
 
-1. Install SDK
-
-```bash
-brew install --cask google-cloud-sdk
-```
-
-2. Run deployment
-
-```bash
-npm run deploy
-```
-
-3. You can stream logs from the command line by running (optional):
+Requires **Node ≥ 22**. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
 
 ```bash
-gcloud app logs tail -s default
+pnpm install       # from the repo root
+pnpm dev           # from this directory — http://localhost:3000
+pnpm lint          # ESLint
+pnpm test:i18n     # FR/EN message-key parity
+pnpm build         # Production build
+pnpm analyze       # Build with the bundle analyzer
 ```
 
-4. To view your application in the web browser run:
+Environment is committed: `.env.development` / `.env.production` set `NEXT_PUBLIC_API_URL` (backend base URL — the build fails if unset, see `src/config/api.ts`) and `NEXT_PUBLIC_MEASUREMENT_ID` (GA4). Booking and admin features need the backend running locally (`pnpm nx run backend:start:dev`).
+
+## Deployment
+
+The per-app GitHub workflows were removed in the monorepo import (originals preserved in git history); unified CI/deploy for the monorepo is a follow-up. Production runs the Docker image (`lepetitsaintthomas/web-restaurant`) behind the Caddy reverse proxy (`Caddyfile`).
+
+The image builds from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml` (`docker-compose.yml` already points its build context there):
 
 ```bash
-gcloud app browse
+docker compose up app --build   # local production-like container
 ```
 
-## TODO
+`NEXT_PUBLIC_API_URL` is baked into the image at build time (compose arg, default `https://api.lepetitsaintthomas.com`).
 
-- Create Github CI / CD for automatic deployment
+## Project structure
+
+```
+src/
+  app/[locale]/(site)/  # public localized pages
+  app/admin/            # backoffice (Google OAuth via the backend)
+  components/           # nav, footer, page sections, ui primitives, pdfViewer
+  config/               # api.ts (API base URL), site.ts, seo.ts
+  hooks/                # SWR data hooks (booking, menu, announcement, blocked dates, auth…)
+  i18n/                 # next-intl routing + request config
+  lib/                  # structured data, web vitals, utilities
+  styles/               # SCSS
+  types/                # TypeScript interfaces
+messages/{fr,en}/       # per-namespace UI strings (JSON)
+make/                   # Make.com scenario blueprint (PayPal gift-card flow)
+docs/superpowers/       # historical plans/specs
+scripts/
+  i18n-parity.mjs       # FR/EN message-key parity check
+```

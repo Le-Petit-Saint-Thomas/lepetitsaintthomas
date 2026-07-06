@@ -99,8 +99,8 @@ NEXT_PUBLIC_API_URL=http://localhost:4000  # or https://api.lepetitsaintthomas.c
 Run the migration to create the User table:
 
 ```bash
-npm run prisma:deploy  # for localhost
-npm run prisma:deploy:prod  # for production
+pnpm run prisma:deploy  # for localhost
+pnpm run prisma:deploy:prod  # for production
 ```
 
 ## Security Features
@@ -131,9 +131,9 @@ Only specific origins are allowed:
 ## Testing Locally
 
 1. Set up environment variables in `.env.localhost`
-2. Run database migration: `npm run prisma:deploy`
-3. Start the server: `npm run start:dev`
-4. In another terminal, start the frontend: `npm run dev`
+2. Run database migration: `pnpm run prisma:deploy`
+3. Start the server: `pnpm run start:dev`
+4. In another terminal, start the frontend: `pnpm run dev` (in `apps/website-restaurant`)
 5. Navigate to `http://localhost:3000/admin`
 6. Click "Login with Google"
 7. Authenticate with a `@lepetitsaintthomas.com` email
@@ -142,7 +142,7 @@ Only specific origins are allowed:
 
 1. Set environment variables for production
 2. Ensure `NODE_ENV=production`
-3. Run migration: `npm run prisma:deploy:prod`
+3. Run migration: `pnpm run prisma:deploy:prod`
 4. Deploy the application
 
 ## Troubleshooting

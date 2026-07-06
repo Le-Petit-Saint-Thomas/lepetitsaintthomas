@@ -1,7 +1,8 @@
-# Production compose used by the EC2 deploy (.github/workflows/deploy.yml).
-# CI builds and pushes the image to Docker Hub; the EC2 host pulls it and runs
-# it behind the Caddy reverse proxy already configured on the box. The Caddyfile
-# and .env.production live on the EC2 instance, not in the repo.
+# Production compose used by the EC2 deploy. The image is built and pushed to
+# Docker Hub (the per-app deploy workflow was removed in the monorepo import;
+# unified CI is a follow-up); the EC2 host pulls it and runs it behind the
+# Caddy reverse proxy already configured on the box. The Caddyfile and
+# .env.production live on the EC2 instance, not in the repo.
 services:
   app:
     image: lepetitsaintthomas/web-housing
