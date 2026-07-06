@@ -6,5 +6,5 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Sharp edges
 
-- **Install with `npm ci`, not pnpm.** The lockfile is `package-lock.json` and CI runs `npm ci && npm run build` (`.github/workflows/deploy.yml`). `react-pdf` pulls in `pdfjs-dist` transitively, and `src/components/pdfViewer/pdfViewer.tsx` imports `pdfjs-dist/build/pdf.worker.min.mjs` directly — npm's flat hoisting makes that resolvable, but a pnpm install leaves `pdfjs-dist` unhoisted and the build fails with "Can't resolve 'pdfjs-dist/…'".
+- **`pdfjs-dist` must stay a direct dependency.** `src/components/pdfViewer/pdfViewer.tsx` imports `pdfjs-dist/build/pdf.worker.min.mjs` directly; under the monorepo's pnpm workspace that deep import only resolves because `pdfjs-dist` is declared in this app's `package.json` (pinned to the exact version `react-pdf` depends on). Don't remove it when pruning deps. (Pre-monorepo this worked via npm's flat hoisting and the advice here was "install with `npm ci`" — obsolete; install from the repo root with `pnpm install`.)
 - **The `/admin` tree renders outside next-intl's provider.** Admin pages use hardcoded French strings (see `admin/menus`, `admin/announcement`, `admin/availability`), not `useTranslations`. The `messages/<locale>/*.json` catalogs are for the public `[locale]/(site)` pages only.

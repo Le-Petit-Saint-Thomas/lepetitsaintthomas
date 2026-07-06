@@ -1,0 +1,33 @@
+# Project agent memory
+
+This file is the project's committed home for project-intrinsic agent knowledge: build, test, release, architecture, and sharp-edge notes that should travel with the code.
+
+- Add durable project-specific notes here as they are discovered through real work.
+
+## Monorepo shape
+
+- Nx 23 + pnpm workspace; the three apps under `apps/` were imported from the
+  standalone org repos with full git history (`git log --follow` on any
+  imported file walks back to the original repos — all three share a common
+  2022 root commit; website-housing was forked from website-restaurant, which
+  is why their histories interleave). Per-app `.github/workflows/` were deleted
+  post-import; unified CI is a follow-up.
+- Nx project names (`backend`, `website-restaurant`, `website-housing`) are set
+  via each app's `package.json` `nx.name` and differ from the npm package
+  names. Targets are inferred from package scripts; backend's
+  build/test/lint depend on `prisma:generate` (declared under its `nx` key).
+
+## Sharp edges
+
+- **pnpm overrides in `pnpm-workspace.yaml` are load-bearing.** They pin
+  `pg-protocol`, `logform`, `@types/pg`, and (scoped to housing's
+  eslint-config-next 16.2.1) `eslint-plugin-react-hooks` to what the original
+  npm lockfiles resolved. Backend is on TypeScript 4.8 + @types/node 18 —
+  newer pg-protocol/logform type declarations break its `tsc`; react-hooks
+  7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
+  only when upgrading that app's toolchain.
+- **backend `test` runs `jest --passWithNoTests`** (no test files exist yet);
+  the original watch-mode script lives on as `test:watch`. The old `prepare:
+  husky install` was dropped — husky can't install hooks from a subdirectory.
+- **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
+  `--no-overwrite` (the flag made every second build fail with EEXIST).
