@@ -1,0 +1,21 @@
+# Caddy config for the EC2 host. Installed + reloaded by .github/workflows/deploy.yml.
+#
+# Canonical host is the apex (the app canonicalises to https://leclosdupetitsaintthomas.com).
+# It serves the app + baseline security headers; www 301-redirects to it.
+leclosdupetitsaintthomas.com {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Let Next.js manage caching of its own assets/HTML.
+		-Server
+	}
+	reverse_proxy localhost:3000
+}
+
+# www 301-redirects to the canonical apex (path + query preserved) so Google
+# consolidates signals onto one origin instead of seeing duplicate content.
+www.leclosdupetitsaintthomas.com {
+	redir https://leclosdupetitsaintthomas.com{uri} permanent
+}
