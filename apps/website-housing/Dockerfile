@@ -1,4 +1,9 @@
 # SRC https://github.com/vercel/next.js/blob/canary/examples/with-docker/Dockerfile
+#
+# Build context is the monorepo root (see docker-compose.yml):
+#   docker build -f apps/website-housing/Dockerfile --target runner ../..
+# Dependencies resolve through the workspace's single pnpm-lock.yaml, keeping
+# the load-bearing overrides/allowBuilds from pnpm-workspace.yaml.
 
 # ============================================
 # Stage 1: Dependencies Installation Stage
@@ -12,24 +17,20 @@ ARG NODE_VERSION=24.14.1-slim
 FROM node:${NODE_VERSION} AS dependencies
 
 # Set working directory
-WORKDIR /app
+WORKDIR /repo
 
-# Copy package-related files first to leverage Docker's caching mechanism
-COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* .npmrc* ./
+# Copy the workspace manifests first to leverage Docker's caching mechanism.
+# Every app's package.json is needed for the frozen-lockfile check, even
+# though only this app's dependencies are installed.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/backend/package.json apps/backend/
+COPY apps/website-restaurant/package.json apps/website-restaurant/
+COPY apps/website-housing/package.json apps/website-housing/
 
-# Install project dependencies with frozen lockfile for reproducible builds
-RUN --mount=type=cache,target=/root/.npm \
-  --mount=type=cache,target=/usr/local/share/.cache/yarn \
-  --mount=type=cache,target=/root/.local/share/pnpm/store \
-  if [ -f package-lock.json ]; then \
-  npm ci --no-audit --no-fund; \
-  elif [ -f yarn.lock ]; then \
-  corepack enable yarn && yarn install --frozen-lockfile --production=false; \
-  elif [ -f pnpm-lock.yaml ]; then \
-  corepack enable pnpm && pnpm install --frozen-lockfile; \
-  else \
-  echo "No lockfile found." && exit 1; \
-  fi
+# Install this app's dependencies with frozen lockfile for reproducible builds
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+  corepack enable pnpm && \
+  pnpm install --frozen-lockfile --filter ./apps/website-housing
 
 # ============================================
 # Stage 2: Build Next.js application in standalone mode
@@ -38,13 +39,13 @@ RUN --mount=type=cache,target=/root/.npm \
 FROM node:${NODE_VERSION} AS builder
 
 # Set working directory
-WORKDIR /app
+WORKDIR /repo
 
-# Copy project dependencies from dependencies stage
-COPY --from=dependencies /app/node_modules ./node_modules
+# Copy workspace manifests and project dependencies from dependencies stage
+COPY --from=dependencies /repo ./
 
 # Copy application source code
-COPY . .
+COPY apps/website-housing apps/website-housing
 
 ENV NODE_ENV=production
 
@@ -65,19 +66,11 @@ ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 
 # Build Next.js application
 # If you want to speed up Docker rebuilds, you can cache the build artifacts
-# by adding: --mount=type=cache,target=/app/.next/cache
+# by adding: --mount=type=cache,target=/repo/apps/website-housing/.next/cache
 # This caches the .next/cache directory across builds, but it also prevents
 # .next/cache/fetch-cache from being included in the final image, meaning
 # cached fetch responses from the build won't be available at runtime.
-RUN if [ -f package-lock.json ]; then \
-  npm run build; \
-  elif [ -f yarn.lock ]; then \
-  corepack enable yarn && yarn build; \
-  elif [ -f pnpm-lock.yaml ]; then \
-  corepack enable pnpm && pnpm build; \
-  else \
-  echo "No lockfile found." && exit 1; \
-  fi
+RUN corepack enable pnpm && pnpm --filter ./apps/website-housing build
 
 # ============================================
 # Stage 3: Run Next.js application
@@ -99,20 +92,22 @@ ENV HOSTNAME="0.0.0.0"
 # ENV NEXT_TELEMETRY_DISABLED=1
 
 # Copy production assets
-COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /repo/apps/website-housing/public ./apps/website-housing/public
 
 # Set the correct permission for prerender cache
-RUN mkdir .next
-RUN chown node:node .next
+RUN mkdir -p apps/website-housing/.next
+RUN chown node:node apps/website-housing/.next
 
 # Automatically leverage output traces to reduce image size
 # https://nextjs.org/docs/advanced-features/output-file-tracing
-COPY --from=builder --chown=node:node /app/.next/standalone ./
-COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+# The standalone output mirrors the monorepo layout: the server entrypoint
+# lives at apps/website-housing/server.js next to a trimmed root node_modules.
+COPY --from=builder --chown=node:node /repo/apps/website-housing/.next/standalone ./
+COPY --from=builder --chown=node:node /repo/apps/website-housing/.next/static ./apps/website-housing/.next/static
 
 # If you want to persist the fetch cache generated during the build so that
 # cached responses are available immediately on startup, uncomment this line:
-# COPY --from=builder --chown=node:node /app/.next/cache ./.next/cache
+# COPY --from=builder --chown=node:node /repo/apps/website-housing/.next/cache ./apps/website-housing/.next/cache
 
 # Switch to non-root user for security best practices
 USER node
@@ -121,4 +116,4 @@ USER node
 EXPOSE 3000
 
 # Start Next.js standalone server
-CMD ["node", "server.js"]
+CMD ["node", "apps/website-housing/server.js"]

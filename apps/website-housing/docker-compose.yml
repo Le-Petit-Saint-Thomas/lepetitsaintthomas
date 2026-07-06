@@ -1,8 +1,9 @@
 services:
   app:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # Monorepo root: the image installs through the workspace's pnpm-lock.yaml
+      context: ../..
+      dockerfile: apps/website-housing/Dockerfile
       target: runner
       args:
         # Baked into the client bundle at build time. Override via the
@@ -32,8 +33,8 @@ services:
 
   dev:
     build:
-      context: .
-      dockerfile: Dockerfile.dev
+      context: ../..
+      dockerfile: apps/website-housing/Dockerfile.dev
     image: website-housing:dev
     container_name: website-housing-dev
     restart: unless-stopped
@@ -48,9 +49,9 @@ services:
       - path: .env
         required: false
     volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/.next
+      - .:/repo/apps/website-housing
+      - /repo/apps/website-housing/node_modules
+      - /repo/apps/website-housing/.next
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ || exit 1"]
       interval: 30s

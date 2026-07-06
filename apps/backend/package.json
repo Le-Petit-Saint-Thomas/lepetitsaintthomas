@@ -17,7 +17,8 @@
     "prisma:status": "prisma migrate status",
     "prisma:deploy": "dotenv -e .env.localhost -- prisma migrate deploy",
     "prisma:deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
-    "lint": "tsc --noEmit && eslint --fix ."
+    "lint": "tsc --noEmit && eslint .",
+    "lint:fix": "tsc --noEmit && eslint --fix ."
   },
   "nx": {
     "name": "backend",

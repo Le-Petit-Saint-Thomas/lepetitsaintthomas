@@ -1,36 +1,51 @@
+# Build context is the monorepo root (see docker-compose.yml):
+#   docker build -f apps/website-restaurant/Dockerfile ../..
+# Dependencies resolve through the workspace's single pnpm-lock.yaml, keeping
+# the load-bearing overrides/allowBuilds from pnpm-workspace.yaml.
 FROM node:22-alpine AS BUILD_IMAGE
 
 RUN apk add --no-cache libc6-compat
+RUN corepack enable pnpm
 
-WORKDIR /app
+WORKDIR /repo
 
-# .npmrc carries legacy-peer-deps=true, required for `npm ci` to resolve the
-# React 19 peer deps (e.g. use-resize-observer pins react <=18).
-COPY package*.json .npmrc ./
+# Copy the workspace manifests first to leverage Docker's caching mechanism.
+# Every app's package.json is needed for the frozen-lockfile check, even
+# though only this app's dependencies are installed.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/backend/package.json apps/backend/
+COPY apps/website-housing/package.json apps/website-housing/
+COPY apps/website-restaurant/package.json apps/website-restaurant/
 
 # install dependencies
-RUN npm ci
-COPY . .
+RUN pnpm install --frozen-lockfile --filter ./apps/website-restaurant
+
+COPY apps/website-restaurant apps/website-restaurant
 
 # Accept build argument and set as env var for build
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 # build
-RUN npm run build
+RUN pnpm --filter ./apps/website-restaurant build
 
-# remove dev dependencies
-RUN npm prune --production
+# remove dev dependencies (CI=true lets pnpm purge node_modules without a TTY prompt)
+RUN CI=true pnpm install --prod --frozen-lockfile --filter ./apps/website-restaurant
 
 FROM node:22-alpine
 
-WORKDIR /app
+WORKDIR /repo
 
-# copy from build image
-COPY --from=BUILD_IMAGE /app/package.json ./package.json
-COPY --from=BUILD_IMAGE /app/node_modules ./node_modules
-COPY --from=BUILD_IMAGE /app/.next ./.next
-COPY --from=BUILD_IMAGE /app/public ./public
+# copy from build image — the root node_modules must come along because the
+# app-level node_modules is pnpm symlinks into the root .pnpm store
+COPY --from=BUILD_IMAGE /repo/package.json ./package.json
+COPY --from=BUILD_IMAGE /repo/node_modules ./node_modules
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/package.json ./apps/website-restaurant/package.json
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/node_modules ./apps/website-restaurant/node_modules
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/.next ./apps/website-restaurant/.next
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/public ./apps/website-restaurant/public
+
+WORKDIR /repo/apps/website-restaurant
 
 EXPOSE 80
 

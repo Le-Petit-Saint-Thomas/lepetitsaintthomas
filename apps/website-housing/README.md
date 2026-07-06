@@ -33,7 +33,7 @@ Localized — French at the root, English under `/en` (e.g. `/en/services`).
 
 - **UI strings:** `messages/{fr,en}/*.json`, split per namespace (one file per page/section).
 - **Page content data** (accommodations, services, copy): per-locale TypeScript modules in `src/content/{fr,en}.ts`, accessed via `getContent(locale)`.
-- `npm run test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity.
+- `pnpm test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity.
 
 ## SEO
 
@@ -41,32 +41,29 @@ JSON-LD structured data, per-page `hreflang`/canonical tags, `src/app/sitemap.ts
 
 ## Development
 
-Requires **Node ≥ 24**.
+Requires **Node ≥ 24**. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
 
 ```bash
-npm install
-npm run dev        # http://localhost:3000
-npm run lint       # ESLint
-npm run typecheck  # tsc --noEmit
-npm run test:i18n  # FR/EN message-key parity
-npm run build      # Production build
-npm run check      # lint + typecheck + i18n + build
+pnpm install       # from the repo root
+pnpm dev           # from this directory — http://localhost:3000
+pnpm lint          # ESLint
+pnpm typecheck     # tsc --noEmit
+pnpm test:i18n     # FR/EN message-key parity
+pnpm build         # Production build
+pnpm check         # lint + typecheck + i18n + build
 ```
 
 The contact form posts to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000` in dev; see `.env.example`). This is a `NEXT_PUBLIC_*` value inlined at build time.
 
 ## Deployment
 
-CI/CD via GitHub Actions:
-
-- **`unit.yml`** — runs `npm ci && npm run build` + `npm run lint` on Node 24 (push / PR to `main`).
-- **`deploy.yml`** — on push to `main`: builds a multi-arch image from `Dockerfile`, pushes it to Docker Hub (`lepetitsaintthomas/web-housing`), copies `docker-compose.prod.yml` to the EC2 host, then pulls and restarts the container behind the Caddy reverse proxy already configured on the box. Deploys are serialized via a concurrency group.
+The per-app GitHub workflows (`unit.yml`, `deploy.yml`) were removed in the monorepo import (originals preserved in git history); unified CI/deploy for the monorepo is a follow-up. Production still runs the Docker Hub image (`lepetitsaintthomas/web-housing`), pulled onto the EC2 host via `docker-compose.prod.yml` behind the Caddy reverse proxy configured on the box.
 
 `NEXT_PUBLIC_API_URL` is baked into the production image at build time (default `https://api.lepetitsaintthomas.com`).
 
 Compose files:
 
-- **`docker-compose.yml`** — local dev/build (`app` builds the standalone image locally; `dev` runs hot-reload via `Dockerfile.dev`).
+- **`docker-compose.yml`** — local dev/build (`app` builds the standalone image locally; `dev` runs hot-reload via `Dockerfile.dev`). Images build from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml`.
 - **`docker-compose.prod.yml`** — production: pulls the Docker Hub image and serves it on the host's port 3000.
 
 ```bash

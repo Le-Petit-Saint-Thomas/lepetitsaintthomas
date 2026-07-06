@@ -44,3 +44,5 @@ A few transitive dependencies are pinned to what the original per-repo npm lockf
 ## CI / deploy
 
 Per-app GitHub workflows were removed during the import (they only ran from the standalone repos; originals are preserved in git history). Unified CI/deploy for the monorepo is a planned follow-up.
+
+The app Dockerfiles build from the repo root context so dependencies install through the workspace's `pnpm-lock.yaml` (e.g. `docker build -f apps/website-housing/Dockerfile --target runner .`); each app's `docker-compose.yml` already points its build context here.

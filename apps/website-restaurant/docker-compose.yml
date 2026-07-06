@@ -3,7 +3,9 @@ services:
   app:
     image: lepetitsaintthomas/web-restaurant
     build:
-      context: .
+      # Monorepo root: the image installs through the workspace's pnpm-lock.yaml
+      context: ../..
+      dockerfile: apps/website-restaurant/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: https://api.lepetitsaintthomas.com
     container_name: app
