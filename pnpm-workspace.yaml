@@ -1,0 +1,25 @@
+packages:
+  - apps/*
+overrides:
+  # pg-protocol >=1.11 ships Buffer<T> generics that need @types/node >=22;
+  # backend is on TS 4.8 / @types/node 18 — pin to the version its original
+  # npm lockfile resolved.
+  pg-protocol: 1.10.3
+  # newer logform types TransformableInfo fields as unknown, breaking
+  # backend's logger under its TS 4.8 — pin to the original resolution
+  logform: 2.6.0
+  # dedupe @types/pg (direct dep vs @types/connect-pg-simple's ^8 range)
+  '@types/pg': 8.16.0
+  # react-hooks 7.1.x turns set-state-in-effect into an error under
+  # website-housing's config; keep the version its original lockfile had
+  # (scoped so website-restaurant keeps its own 7.1.1 resolution)
+  'eslint-config-next@16.2.1>eslint-plugin-react-hooks': 7.0.1
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@swc/core': true
+  canvas: false
+  nx: true
+  prisma: true
+  sharp: true

@@ -2,6 +2,9 @@
   "name": "lepetitsaitthomas-website",
   "version": "1.0.0",
   "private": true,
+  "nx": {
+    "name": "website-restaurant"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,6 +12,7 @@
     "analyze": "ANALYZE=true next build",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "test": "node scripts/i18n-parity.mjs",
     "test:i18n": "node scripts/i18n-parity.mjs"
   },
   "dependencies": {
@@ -28,6 +32,7 @@
     "lucide-react": "^1.17.0",
     "next": "16.2.9",
     "next-intl": "^4.13.0",
+    "pdfjs-dist": "4.8.69",
     "react": "19.2.7",
     "react-day-picker": "^9.14.0",
     "react-dom": "19.2.7",

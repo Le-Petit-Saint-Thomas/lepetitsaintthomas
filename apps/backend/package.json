@@ -4,11 +4,12 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc && tsc-alias",
-    "postbuild": "cpy 'src/**/*' '!**/*.ts' dist --no-overwrite --parents",
+    "postbuild": "cpy 'src/**/*' '!**/*.ts' dist --parents",
     "start:dev": "tsnd --respawn --exit-child -r dotenv/config -r tsconfig-paths/register src/server.ts dotenv_config_path=.env.localhost",
     "start:prod": "node dist/server.js dotenv_config_path=.env.production",
     "start:migrate:prod": "npm run prisma:deploy:prod && npm run start:prod",
-    "test": "jest --watchAll --collectCoverage",
+    "test": "jest --passWithNoTests --collectCoverage",
+    "test:watch": "jest --watchAll --collectCoverage",
     "format": "prettier --write . && prisma format",
     "prisma:generate": "prisma generate",
     "prisma:create": "prisma migrate dev --name",
@@ -16,8 +17,21 @@
     "prisma:status": "prisma migrate status",
     "prisma:deploy": "dotenv -e .env.localhost -- prisma migrate deploy",
     "prisma:deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
-    "lint": "tsc --noEmit && eslint --fix .",
-    "prepare": "husky install"
+    "lint": "tsc --noEmit && eslint --fix ."
+  },
+  "nx": {
+    "name": "backend",
+    "targets": {
+      "build": {
+        "dependsOn": ["prisma:generate"]
+      },
+      "test": {
+        "dependsOn": ["prisma:generate"]
+      },
+      "lint": {
+        "dependsOn": ["prisma:generate"]
+      }
+    }
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.965.0",
@@ -40,10 +54,10 @@
     "nodemailer-express-handlebars": "^6.1.0",
     "passport": "^0.6.0",
     "passport-google-oauth20": "^2.0.0",
-    "pg": "^8.16.3",
+    "pg": "8.16.3",
     "ts-node-dev": "^2.0.0",
     "validator": "^13.9.0",
-    "winston": "^3.8.2",
+    "winston": "3.12.0",
     "zod": "^3.21.4"
   },
   "devDependencies": {
@@ -60,6 +74,7 @@
     "@types/nodemailer": "^6.4.8",
     "@types/passport": "^1.0.11",
     "@types/passport-google-oauth20": "^2.0.11",
+    "@types/pg": "8.16.0",
     "@types/validator": "^13.7.16",
     "@typescript-eslint/eslint-plugin": "^5.54.1",
     "@typescript-eslint/parser": "^5.54.1",

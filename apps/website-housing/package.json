@@ -2,6 +2,9 @@
   "name": "le-clos-du-petit-saint-thomas",
   "version": "0.1.0",
   "private": true,
+  "nx": {
+    "name": "website-housing"
+  },
   "description": "Website for Le Clos du Petit Saint Thomas — gîte rental in La Garnache, Vendée",
   "author": "Maxime Bourmaud",
   "license": "MIT",
@@ -29,6 +32,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/i18n-parity.mjs",
     "test:i18n": "node scripts/i18n-parity.mjs",
     "check": "npm run lint && npm run typecheck && npm run test:i18n && npm run build"
   },
