@@ -1,0 +1,101 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Booking {
+  id            String    @id @default(uuid())
+  firstName     String    @db.VarChar(255)
+  lastName      String    @db.VarChar(255)
+  email         String
+  phone         String    @db.VarChar(15)
+  seats         Int?      @db.SmallInt
+  arrivalDate   DateTime? @db.Timestamptz(3)
+  eventLocation String?
+  comment       String?
+  category      Category
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+model NewsletterSubscription {
+  id        String   @id @default(uuid())
+  email     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model GiftCard {
+  id            String   @id @default(uuid())
+  giftId        String   @unique
+  paymentDate   DateTime @db.Timestamptz(3)
+  customerName  String   @db.VarChar(255)
+  dailySequence Int      @db.SmallInt
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([paymentDate])
+}
+
+model User {
+  id          String   @id @default(uuid())
+  googleId    String   @unique
+  email       String   @unique
+  displayName String   @db.VarChar(255)
+  firstName   String   @db.VarChar(255)
+  lastName    String   @db.VarChar(255)
+  picture     String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([email])
+  @@index([googleId])
+}
+
+model Menu {
+  id        String   @id @default(uuid())
+  type      MenuType @unique
+  name      String   @db.VarChar(255)
+  isActive  Boolean  @default(false)
+  pdfUrl    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  title     String   @db.VarChar(255)
+  content   String   @db.Text
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model BlockedDate {
+  id        String   @id @default(uuid())
+  date      DateTime @unique @db.Date
+  reason    String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([date])
+}
+
+enum MenuType {
+  takeaway
+  menu
+  valentine_day
+  christmas
+  new_year_eve
+}
+
+enum Category {
+  RESTAURANT
+  WINEBAR
+  CATERING
+}

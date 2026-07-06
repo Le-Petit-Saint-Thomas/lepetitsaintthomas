@@ -1,0 +1,17 @@
+## IDE
+.idea/
+
+## Commons
+
+node_modules/
+dist/
+data/
+.env.production
+.env.development
+.eslintcache
+
+## UT
+coverage/
+
+## Lint
+commitlint.config.js

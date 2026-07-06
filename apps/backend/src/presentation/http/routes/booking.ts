@@ -1,0 +1,59 @@
+import { IRouter } from 'express';
+import { Dependencies } from '@presentation/container';
+import { isAuthenticated } from './auth';
+
+export const Booking = ({
+  dependencies,
+  router,
+}: {
+  dependencies: Dependencies;
+  router: IRouter;
+}): IRouter => {
+  router.post('/', async function createBooking(request, response, next) {
+    const { body } = request;
+
+    try {
+      const result = await dependencies.booking.commands.createBooking(body);
+
+      return response.status(201).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // Admin: list bookings with pagination
+  router.get('/', isAuthenticated, async function listBooking({ query }, response, next) {
+    const { pageNumber, pageSize } = query;
+
+    try {
+      const result = await dependencies.booking.queries.listBooking({
+        pageNumber: Number(pageNumber ?? 1),
+        pageSize: Number(pageSize ?? 10),
+      });
+
+      return response.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // Admin: export booking emails as CSV (for Brevo import)
+  router.get(
+    '/export/emails',
+    isAuthenticated,
+    async function exportBookingEmails(_request, response, next) {
+      try {
+        const csv = await dependencies.booking.queries.exportBookingEmails();
+
+        response.setHeader('Content-Type', 'text/csv');
+        response.setHeader('Content-Disposition', 'attachment; filename="booking-emails.csv"');
+
+        return response.status(200).send(csv);
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
+
+  return router;
+};
