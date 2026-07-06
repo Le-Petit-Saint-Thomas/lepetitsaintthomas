@@ -1,0 +1,95 @@
+/* Editorial restyle of react-day-picker, scoped to .lpst-rdp. The base
+   react-day-picker/style.css provides layout; this overrides the look to match
+   the brand (Barlow, square terracotta selection, cream hover). */
+.lpst-rdp {
+  --rdp-accent-color: #c25e1c;
+  --rdp-accent-background-color: #f4efe9;
+  --rdp-day-width: 38px;
+  --rdp-day-height: 38px;
+  --rdp-day_button-width: 38px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-border-radius: 0;
+  --rdp-selected-border: none;
+  --rdp-disabled-opacity: 0.3;
+  --rdp-outside-opacity: 0.4;
+  --rdp-today-color: #c25e1c;
+  --rdp-weekday-opacity: 1;
+  --rdp-nav-height: 32px;
+  font-family: var(--font-barlow);
+  color: #2b2622;
+  margin: 0;
+}
+
+.lpst-rdp .rdp-months {
+  max-width: none;
+}
+
+/* Caption: month + year, a touch larger, Goudy italic for an editorial accent. */
+.lpst-rdp .rdp-month_caption {
+  height: 32px;
+  padding: 0 4px;
+}
+.lpst-rdp .rdp-caption_label {
+  font-family: var(--font-goudy);
+  font-style: italic;
+  font-size: 18px;
+  font-weight: 400;
+  text-transform: capitalize;
+  color: #2b2622;
+}
+
+/* Nav arrows: minimal, square, hover cream. */
+.lpst-rdp .rdp-nav {
+  gap: 2px;
+}
+.lpst-rdp .rdp-button_previous,
+.lpst-rdp .rdp-button_next {
+  width: 30px;
+  height: 30px;
+  border-radius: 0;
+  color: #2b2622;
+  transition: background-color 0.15s ease;
+}
+.lpst-rdp .rdp-button_previous:hover,
+.lpst-rdp .rdp-button_next:hover {
+  background-color: #f4efe9;
+}
+.lpst-rdp .rdp-chevron {
+  fill: currentColor;
+}
+
+/* Weekday headers: small, uppercase, muted, tracked. */
+.lpst-rdp .rdp-weekday {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a8f88;
+  padding-bottom: 6px;
+}
+
+/* Day cells: square, cream hover, terracotta selection. */
+.lpst-rdp .rdp-day_button {
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  color: #2b2622;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.lpst-rdp .rdp-day:not(.rdp-disabled):not(.rdp-selected) .rdp-day_button:hover {
+  background-color: #f4efe9;
+}
+.lpst-rdp .rdp-today:not(.rdp-selected) .rdp-day_button {
+  font-weight: 700;
+  color: #c25e1c;
+}
+.lpst-rdp .rdp-selected .rdp-day_button {
+  background-color: #c25e1c;
+  color: #fff;
+  font-weight: 600;
+}
+.lpst-rdp .rdp-disabled .rdp-day_button {
+  color: #b9b0a9;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}

@@ -1,0 +1,21 @@
+{
+  "metaTitle": "Terms and conditions of sale",
+  "metaDescription": "Terms and conditions of sale of Le Petit Saint Thomas.",
+  "title": "Terms and conditions of sale",
+  "restaurant": {
+    "title": "Sales at the restaurant (for private customers)",
+    "p1": "Services offered by SARL Le Petit Saint Thomas: dine-in service, takeaway, catering, wine bar. The prices displayed on the website are inclusive of all taxes and service. The price of the menus does not include drinks.",
+    "paymentLabel": "Accepted payment methods:",
+    "paymentValue": "cheque, cash, bank transfer, bank card, meal vouchers, holiday vouchers."
+  },
+  "catering": {
+    "title": "Catering sales",
+    "p1": "The terms and conditions of sale applicable to catering services are provided with each personalised quote."
+  },
+  "disputes": {
+    "title": "Dispute resolution",
+    "p1Before": "In accordance with the applicable regulations, you may use the European online dispute resolution (ODR) platform: ",
+    "linkLabel": "ec.europa.eu/consumers/odr",
+    "p1After": "."
+  }
+}

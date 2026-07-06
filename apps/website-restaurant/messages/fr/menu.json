@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "title": "La Carte",
+    "description": "Parcourez la carte du restaurant Le Petit Saint Thomas : une cuisine de saison, 100% fait-maison à partir de produits locaux."
+  },
+  "section": {
+    "title": "Notre carte",
+    "selectMenu": "Sélectionnez la carte de votre choix :",
+    "tabMenuLine1": "La carte",
+    "tabMenuLine2": "menus & à la carte",
+    "tabTakeawayLine1": "À emporter",
+    "tabTakeawayLine2": "à savourer chez vous"
+  },
+  "viewer": {
+    "loading": "Chargement des menus…",
+    "error": "Une erreur est survenue lors du chargement des menus.",
+    "empty": "Aucun menu disponible pour le moment."
+  }
+}

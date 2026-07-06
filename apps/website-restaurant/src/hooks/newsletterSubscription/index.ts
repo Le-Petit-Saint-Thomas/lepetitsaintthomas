@@ -1,0 +1,1 @@
+export { useCreateNewsletterSubscription } from './newsletterSubscription';

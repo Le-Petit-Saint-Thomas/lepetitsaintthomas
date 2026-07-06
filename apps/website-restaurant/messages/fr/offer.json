@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "title": "Offrir une expérience",
+    "description": "Offrez un bon cadeau pour une expérience gastronomique au Petit Saint Thomas, en Vendée."
+  },
+  "header": {
+    "title": "Les Bons Cadeaux",
+    "p1": "Pour une très bonne idée cadeau, régalez vos proches d’un bon à valoir au restaurant Le Petit Saint Thomas à la date de leur choix. Valable 1 an à partir de la date d’achat."
+  },
+  "escapade": {
+    "title": "Offrir une escapade gourmande",
+    "alt": "Un bon cadeau « escapade gourmande » du Petit Saint Thomas, posé sur une table dressée",
+    "intro": "Offrez à vos proches un moment gourmand au Petit Saint Thomas, à savourer à la date de leur choix.",
+    "step1": "Je sélectionne le coffret de mon choix.",
+    "step2": "Je paie ma commande en ligne via PayPal, Apple Pay ou par Carte Bancaire.",
+    "step3": "Je reçois un mail que j’imprime moi-même et que j’offre au destinataire du bon cadeau.",
+    "note": "Vous pouvez aussi passer directement au restaurant, payer sur place et repartir avec un bon cadeau papier !"
+  },
+  "coffrets": {
+    "saintThomas": {
+      "name": "Coffret Saint Thomas",
+      "price": "107 €",
+      "alt": "Une amuse-bouche du Petit Saint Thomas",
+      "items": [
+        { "title": "2 kirs au Muscadet" },
+        { "title": "2 menus Petit Saint Thomas", "detail": "Entrée / Plat / Dessert" },
+        { "title": "4 verres de vin" },
+        { "title": "2 boissons chaudes" }
+      ]
+    },
+    "maraichin": {
+      "name": "Coffret Maraîchin",
+      "price": "147 €",
+      "alt": "Un plat gastronomique du Petit Saint Thomas",
+      "items": [
+        { "title": "2 apéritifs Maison" },
+        { "title": "2 menus Maraîchin", "detail": "Entrée / Plat / Dessert" },
+        { "title": "4 verres de vin" },
+        { "title": "2 boissons chaudes" }
+      ]
+    },
+    "decouverte": {
+      "name": "Coffret Découverte",
+      "price": "167 €",
+      "alt": "Un dessert du Petit Saint Thomas",
+      "items": [
+        { "title": "2 coupes de Crémant" },
+        { "title": "2 menus Découverte", "detail": "Entrée / Poisson / Viande / Fromage / Dessert" },
+        { "title": "4 verres de vin" },
+        { "title": "2 boissons chaudes" }
+      ]
+    },
+    "surMesure": {
+      "name": "Coffret Sur Mesure",
+      "price": "Du montant de votre choix",
+      "alt": "Un plat du Petit Saint Thomas",
+      "description": "Composez un bon cadeau du montant de votre choix, à dépenser librement au restaurant — la plus belle des libertés gourmandes."
+    }
+  },
+  "paypal": {
+    "button": "Offrir ce coffret"
+  },
+  "contact": {
+    "alt": "Le bar du Petit Saint Thomas et sa cave à vins"
+  }
+}

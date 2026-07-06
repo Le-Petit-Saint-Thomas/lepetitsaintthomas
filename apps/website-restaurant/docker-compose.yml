@@ -1,0 +1,13 @@
+version: '3'
+services:
+  app:
+    image: lepetitsaintthomas/web-restaurant
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: https://api.lepetitsaintthomas.com
+    container_name: app
+    ports:
+      - 3000:80
+    env_file:
+      - .env.production

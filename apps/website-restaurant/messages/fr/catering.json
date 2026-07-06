@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "title": "Traiteur",
+    "description": "Traiteur mariage et événementiel sur-mesure en Vendée et Loire-Atlantique. Mariages, anniversaires et événements professionnels confiés au Petit Saint Thomas."
+  },
+  "hero": {
+    "eyebrow": "Mariage · Particuliers · Entreprises · À emporter",
+    "title": "Prestations traiteur",
+    "alt": "Buffet de mariage préparé par le traiteur Le Petit Saint Thomas"
+  },
+  "wedding": {
+    "title": "Un traiteur sur mesure pour votre mariage",
+    "p1": "Vin d’honneur, repas, cocktail, soirée, retour de noces, boissons, conseils, organisation et coordination… Nous nous occupons de tout pour faire de votre journée un moment inoubliable. Notre offre 100% sur mesure est unique à votre mariage et composée pour vous, avec vous.",
+    "alt": "Une coupe de champagne",
+    "cta": "Demande d'information"
+  },
+  "private": {
+    "title": "Évènements pour particuliers",
+    "p1": "Anniversaire, baptême, évènement… Nous vous accompagnons dans votre projet en déterminant le réceptif qui répond le mieux à vos attentes, selon le budget et sur le lieu de votre choix.",
+    "alt": "Une table de mariage",
+    "cta": "Demande d'informations"
+  },
+  "business": {
+    "title": "Réceptions d'entreprise pour professionnels",
+    "p1": "Nous vous accompagnons du petit déjeuner à la soirée en fonction de vos besoins et envies. Nous vous apportons une solution globale pour garantir une réception de qualité.",
+    "alt": "Des amuses bouches",
+    "cta": "Demande d'informations"
+  },
+  "takeaway": {
+    "title": "Plats à emporter",
+    "p1": "Le Petit Saint Thomas propose également des plats à emporter élaborés sous forme de cocottes individuelles déjà dressées. Faciles à réchauffer au four et à déguster où que vous soyez !",
+    "onlyBooking": "Disponible uniquement sur réservation",
+    "byPhone": "par téléphone au",
+    "byMail": "ou par mail",
+    "cta": "Consulter la carte plats à emporter",
+    "alt": "Des plats à emporter"
+  },
+  "reviews": {
+    "r1": "Merci à toute l’équipe du Petit Saint-Thomas d’avoir contribué à rendre ce moment exceptionnel ! Les invités ont TOUS fait les louanges de votre travail, aussi bien pour la qualité de ce qu’il y avait dans l’assiette que pour celle de votre service, humain et sincère.",
+    "r2": "Depuis plusieurs années j’ai un immense plaisir à proposer les services du petit saint thomas à mes clients. Chaque collaboration se scelle par un franc succès et une pleine satisfaction de mes clients qui tombent complètement sous le charme de la cuisine de David et des précieux conseils de Magali. Choisir le Petit St Thomas pour votre évènement est la garantie d'offrir à vos invités un moment unique.",
+    "r3": "Un immense merci pour avoir si bien régalé nos papilles ! Nous avons eu que de bons retours et c’était un vrai plaisir pour nous. Merci pour la qualité de vos mets et un grand merci pour votre gentillesse. On s’est senti entre de bonnes mains, nous avions totalement confiance."
+  },
+  "gallery": {
+    "alt1": "Une table de mariage dressée",
+    "alt2": "Un mur de coupes de champagne",
+    "alt3": "Un plat dressé à l'assiette",
+    "alt4": "Un buffet de fromages",
+    "alt5": "Un atelier de découpe de jambon",
+    "alt6": "Le service lors d'une réception en extérieur"
+  },
+  "contact": {
+    "alt": "Salle de mariage"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "title": "The Menu",
+    "description": "Browse the menu at Le Petit Saint Thomas restaurant: seasonal cuisine, 100% homemade from local produce."
+  },
+  "section": {
+    "title": "Our menu",
+    "selectMenu": "Select the menu you'd like to see:",
+    "tabMenuLine1": "The menu",
+    "tabMenuLine2": "set menus & à la carte",
+    "tabTakeawayLine1": "Takeaway",
+    "tabTakeawayLine2": "to enjoy at home"
+  },
+  "viewer": {
+    "loading": "Loading menus…",
+    "error": "Something went wrong while loading the menus.",
+    "empty": "No menu available at the moment."
+  }
+}
