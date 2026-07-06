@@ -9,6 +9,7 @@ The authentication system uses Google OAuth2 with the authorization code flow (s
 ## Architecture
 
 ### Backend Flow
+
 1. User clicks "Login with Google" on the frontend
 2. Frontend redirects to `/auth/google` on the backend
 3. Backend redirects to Google's OAuth consent screen
@@ -21,17 +22,18 @@ The authentication system uses Google OAuth2 with the authorization code flow (s
 
 ### Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/auth/google` | GET | Initiates Google OAuth flow |
-| `/auth/google/callback` | GET | Handles OAuth callback from Google |
-| `/auth/status` | GET | Returns current authentication status |
-| `/auth/me` | GET | Returns current user info (protected) |
-| `/auth/logout` | POST/GET | Logs out the user |
+| Endpoint                | Method   | Description                           |
+| ----------------------- | -------- | ------------------------------------- |
+| `/auth/google`          | GET      | Initiates Google OAuth flow           |
+| `/auth/google/callback` | GET      | Handles OAuth callback from Google    |
+| `/auth/status`          | GET      | Returns current authentication status |
+| `/auth/me`              | GET      | Returns current user info (protected) |
+| `/auth/logout`          | POST/GET | Logs out the user                     |
 
 ## Google Cloud Console Configuration
 
 ### 1. Prerequisites
+
 - Access to Google Cloud Console
 - A Google Cloud project
 
@@ -52,6 +54,7 @@ The authentication system uses Google OAuth2 with the authorization code flow (s
 2. Click **Create Credentials** > **OAuth client ID**
 3. Select **Web application**
 4. Configure:
+
    - **Name**: Le Petit Saint Thomas
    - **Authorized JavaScript origins**:
      - `http://localhost:4000` (development)
@@ -106,6 +109,7 @@ pnpm run prisma:deploy:prod  # for production
 ## Security Features
 
 ### Domain Restriction
+
 Only email addresses ending with `@lepetitsaintthomas.com` are allowed to authenticate. This is enforced in the Passport strategy:
 
 ```typescript
@@ -116,13 +120,16 @@ if (emailDomain !== 'lepetitsaintthomas.com') {
 ```
 
 ### Session Security
+
 - Sessions are HTTP-only cookies (not accessible via JavaScript)
 - In production, cookies are secure (HTTPS only)
 - SameSite policy prevents CSRF attacks
 - 24-hour session expiration
 
 ### CORS Configuration
+
 Only specific origins are allowed:
+
 - `http://localhost:3000` (development)
 - `https://localhost:3000` (development)
 - `https://lepetitsaintthomas.com` (production)
@@ -148,18 +155,23 @@ Only specific origins are allowed:
 ## Troubleshooting
 
 ### "redirect_uri_mismatch" Error
+
 Ensure the redirect URI in Google Console exactly matches:
+
 - Dev: `http://localhost:4000/auth/google/callback`
 - Prod: `https://api.lepetitsaintthomas.com/auth/google/callback`
 
 ### "Only @lepetitsaintthomas.com emails allowed" Error
+
 The user is trying to authenticate with an email from a different domain.
 
 ### Session Not Persisting
+
 - Check `SESSION_KEY` is set
 - In production, ensure you're using HTTPS
 - Verify CORS credentials are enabled
 
 ### CORS Errors
+
 - Ensure `withCredentials: true` in frontend requests
 - Verify the origin is in the allowed origins list

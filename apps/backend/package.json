@@ -24,13 +24,19 @@
     "name": "backend",
     "targets": {
       "build": {
-        "dependsOn": ["prisma:generate"]
+        "dependsOn": [
+          "prisma:generate"
+        ]
       },
       "test": {
-        "dependsOn": ["prisma:generate"]
+        "dependsOn": [
+          "prisma:generate"
+        ]
       },
       "lint": {
-        "dependsOn": ["prisma:generate"]
+        "dependsOn": [
+          "prisma:generate"
+        ]
       }
     }
   },
