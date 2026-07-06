@@ -1,0 +1,94 @@
+# Deploy apps/backend to AWS EC2 — successor of the original backend repo's
+# deploy.yml (recover with
+# `git show bec900f^:apps/backend/.github/workflows/deploy.yml`).
+# Same pipeline: build + push lepetitsaintthomas/backend to Docker Hub, copy
+# the compose file to the box, then docker-compose pull + up over SSH.
+#
+# Monorepo changes vs the original:
+# - Runs only on pushes to main that touch backend or shared workspace files
+#   (the original deployed on every push — and on PRs, which is dropped).
+# - Docker build context is the repo root with apps/backend/Dockerfile
+#   (workspace-aware image; single pnpm-lock.yaml).
+# - .env.production is no longer scp'd: it was never committed to the backend
+#   repo (the old scp step skipped it) — the copy already on the EC2 box at
+#   /home/ubuntu/backend/.env.production is the source of truth.
+# - Deploys queue instead of racing (concurrency group, no cancel mid-rollout).
+#
+# Secrets resolve environment -> repo -> org. EC2_* belong in the `backend`
+# GitHub environment (each original repo had its own values); DOCKER_* fall
+# back to the org-level secrets. See README "CI and deploys".
+name: Deploy backend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/backend/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.dockerignore'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploying to AWS EC2
+    runs-on: ubuntu-latest
+    environment: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          file: apps/backend/Dockerfile
+          # The original backend image shipped both architectures; kept as-is.
+          platforms: linux/amd64,linux/arm64/v8
+          tags: lepetitsaintthomas/backend
+          # Reuse Docker layers across runs instead of rebuilding from scratch.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Copy Docker Compose config to AWS EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          source: 'apps/backend/docker-compose.yml'
+          # Flatten apps/backend/ so the file lands at ~/backend/docker-compose.yml.
+          strip_components: 2
+          target: /home/ubuntu/backend
+
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          script: |
+            cd ~/backend
+            sudo docker-compose down
+            echo ${{ secrets.DOCKER_PASSWORD }} | docker login --username ${{ secrets.DOCKER_USERNAME }} --password-stdin && docker pull lepetitsaintthomas/backend
+            sudo docker-compose up -d
+            sudo docker image prune -af
+            docker logout

@@ -43,6 +43,12 @@ A few transitive dependencies are pinned to what the original per-repo npm lockf
 
 ## CI / deploy
 
-Per-app GitHub workflows were removed during the import (they only ran from the standalone repos; originals are preserved in git history). Unified CI/deploy for the monorepo is a planned follow-up.
+Root `.github/workflows/` replaces the per-app workflows the standalone repos had (removed in the import; recover any original with `git show bec900f^:apps/<app>/.github/workflows/<file>`).
+
+- **`ci.yml`** — on PRs and pushes to main: `nx affected -t build,test,lint` with base/head SHAs from `nrwl/nx-set-shas`, so only projects touched by the change run (a root docs-only change runs nothing; `pnpm-lock.yaml` / `pnpm-workspace.yaml` / `nx.json` / root `package.json` affect everything). This is the PR gate.
+- **`audit.yml`** — on pushes to main: `pnpm audit --audit-level=high --prod` over the workspace lockfile. Successor of the old backend/restaurant Audit workflows, which were already red at migration time — this stays red until dependencies are upgraded, and gates nothing.
+- **`deploy-backend.yml`, `deploy-website-restaurant.yml`, `deploy-website-housing.yml`** — on pushes to main, path-filtered to the app's directory plus shared workspace files, so only apps affected by the push deploy (plus `workflow_dispatch` for manual redeploys). Each replicates its original repo's pipeline: build the app image from the repo-root Docker context, push to Docker Hub (`lepetitsaintthomas/backend|web-restaurant|web-housing`), scp compose/Caddy config to the EC2 box, then pull + `docker compose up` (and a validated Caddy reload for the websites) over SSH.
+
+Deploy secrets resolve environment → repo → org. `DOCKER_USERNAME` / `DOCKER_PASSWORD` / `EC2_HOST` / `EC2_USERNAME` / `EC2_PRIVATE_KEY` exist at org level, but the three original repos each carried their own repo-level values (different hosts/keys per app). Each deploy job therefore runs in a GitHub environment named after its app (`backend`, `website-restaurant`, `website-housing`); put the per-app `EC2_*` values there — an environment with no secrets falls back to the org-level ones.
 
 The app Dockerfiles build from the repo root context so dependencies install through the workspace's `pnpm-lock.yaml` (e.g. `docker build -f apps/website-housing/Dockerfile --target runner .`); each app's `docker-compose.yml` already points its build context here.

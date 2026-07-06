@@ -1,0 +1,58 @@
+# Unified CI for the Nx monorepo — successor of the per-app unit.yml
+# workflows from the original repos (removed in bec900f; recover with
+# `git show bec900f^:apps/<app>/.github/workflows/unit.yml`).
+#
+# Nx affected-detection scopes the run: only projects whose files changed
+# between base and head are built/tested/linted. Shared workspace files
+# (pnpm-lock.yaml, pnpm-workspace.yaml, nx.json, root package.json) affect
+# every project; a root docs-only change runs nothing. backend's
+# build/test/lint depend on prisma:generate (declared under its package.json
+# `nx` key), so Nx runs it automatically first.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.head_ref || github.ref }}'
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Full history so Nx can diff NX_BASE..NX_HEAD for affected detection.
+          fetch-depth: 0
+
+      # Installs the pnpm version pinned by `packageManager` in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          # Highest app baseline (website-housing's .nvmrc / Dockerfile run on
+          # node 24); backend and website-restaurant build on node >=22.
+          node-version: '24'
+          cache: pnpm
+
+      # Sets NX_BASE / NX_HEAD: the PR base commit on pull_request events, the
+      # last successful CI run on main for push events. fallback-sha anchors
+      # the very first main run (no prior successful CI run to diff against).
+      - uses: nrwl/nx-set-shas@v4
+        with:
+          main-branch-name: main
+          fallback-sha: 889c3fd9a11c193f447a29edd7c98f7f97797369
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build, test, lint affected projects
+        run: pnpm nx affected -t build,test,lint --base="$NX_BASE" --head="$NX_HEAD"
+        env:
+          CI: true

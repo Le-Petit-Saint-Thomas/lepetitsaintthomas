@@ -1,0 +1,41 @@
+# Dependency audit on pushes to main — successor of the old backend and
+# website-restaurant audit.yml workflows (npm audit --audit-level=high).
+#
+# pnpm audit always covers the whole workspace lockfile (it cannot be scoped
+# to one app), so this runs once with website-restaurant's semantics:
+# production dependencies only, fail on high or critical advisories.
+#
+# NOTE: both original Audit workflows were already failing at migration time
+# (known high advisories in the dependency trees), so this job stays red until
+# those dependencies are upgraded — faithful to the status quo. It gates
+# nothing: PR CI and the deploy workflows do not depend on it.
+name: Audit
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: pnpm audit (production deps, high+)
+        # No install needed: pnpm audit reads the lockfile and queries the
+        # registry's advisory database.
+        run: pnpm audit --audit-level=high --prod
+        env:
+          CI: true
