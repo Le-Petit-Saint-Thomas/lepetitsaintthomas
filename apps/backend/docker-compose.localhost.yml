@@ -26,8 +26,9 @@ services:
       - 8025:8025 # Web UI — open http://localhost:8025 to read captured mail
   backend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # Monorepo root: the image installs through the workspace's pnpm-lock.yaml
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
     container_name: backend
     restart: always
     ports:

@@ -1,7 +1,8 @@
 # SRC https://github.com/vercel/next.js/blob/canary/examples/with-docker/Dockerfile
 #
-# Build context is the monorepo root (see docker-compose.yml):
-#   docker build -f apps/website-housing/Dockerfile --target runner ../..
+# Build context is the monorepo root (run from the repo root; docker-compose.yml
+# already points its build context there):
+#   docker build -f apps/website-housing/Dockerfile --target runner .
 # Dependencies resolve through the workspace's single pnpm-lock.yaml, keeping
 # the load-bearing overrides/allowBuilds from pnpm-workspace.yaml.
 

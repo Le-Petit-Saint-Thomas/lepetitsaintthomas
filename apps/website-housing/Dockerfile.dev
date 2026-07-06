@@ -1,5 +1,6 @@
-# Build context is the monorepo root (see docker-compose.yml):
-#   docker build -f apps/website-housing/Dockerfile.dev ../..
+# Build context is the monorepo root (run from the repo root; docker-compose.yml
+# already points its build context there):
+#   docker build -f apps/website-housing/Dockerfile.dev .
 FROM node:24-alpine
 
 RUN corepack enable pnpm

@@ -1,5 +1,6 @@
-# Build context is the monorepo root (see docker-compose.yml):
-#   docker build -f apps/website-restaurant/Dockerfile ../..
+# Build context is the monorepo root (run from the repo root; docker-compose.yml
+# already points its build context there):
+#   docker build -f apps/website-restaurant/Dockerfile .
 # Dependencies resolve through the workspace's single pnpm-lock.yaml, keeping
 # the load-bearing overrides/allowBuilds from pnpm-workspace.yaml.
 FROM node:22-alpine AS BUILD_IMAGE
