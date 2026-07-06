@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "title": "Le Restaurant",
+    "description": "Découvrez le restaurant gastronomique Le Petit Saint Thomas en Vendée : une cuisine fait-maison, BIB Michelin et Maître Restaurateur, au gré des saisons."
+  },
+  "hero": {
+    "eyebrow": "Le Petit Saint Thomas",
+    "title": "Restaurant gastronomique",
+    "alt": "Salle du restaurant gastronomique Le Petit Saint Thomas, Maître Restaurateur"
+  },
+  "rooms": {
+    "room": "La salle",
+    "veranda": "La véranda",
+    "terrace": "La terrasse"
+  },
+  "privatise": {
+    "title": "Réserver ou privatiser le restaurant",
+    "paragraph": "Découvrez une cuisine locale revisitée, issue de produits locaux et respectueux de la nature. Des mets concoctés au fil des saisons et faits maison par David Bourmaud et sa brigade. Côté salle, c’est Magali et son équipe qui vous accueillent chaleureusement et vous proposent un large choix de vins sélectionnés avec soin. Vous souhaitez privatiser le restaurant pour un événement ? Contactez-nous directement.",
+    "book": "Réserver une table au restaurant",
+    "request": "Demande de privatisation"
+  },
+  "menu": {
+    "title": "Notre carte",
+    "paragraph": "Découvrez les menus et choix à la carte de cette saison. Pour toute demande spécifique, merci de nous contacter directement."
+  },
+  "gift": {
+    "title": "Bons Cadeaux à offrir",
+    "paragraph": "Pour une très bonne idée cadeau, régalez vos proches d’un bon pour une « escapade gourmande » à valoir au restaurant Le Petit Saint Thomas à la date de leur choix. Valable 1 an à partir de la date d’achat."
+  },
+  "takeaway": {
+    "title": "Commande à emporter",
+    "paragraph": "Le Petit Saint Thomas s’invite chez vous... Commandez nos plats à emporter. Disponible sur réservation au 02 51 49 05 99 ou reservationssaintthomas@gmail.com",
+    "cta": "Plats à emporter"
+  },
+  "reviews": {
+    "review1": "Le chef de cuisine et son équipe font preuve d’une grande créativité. La cave est fort sympathique, le service très agréable et Magali guide parfaitement la clientèle dans le choix des vins.",
+    "review2": "L'accueil est très agréable. Les saveurs étaient magnifiques à découvrir à chaque plat. Il faut, selon moi, voir ce lieu pas vraiment comme un restaurant mais comme un lieu d'exposition d'art.",
+    "review3": "Tout bonnement un régal pour les papilles. Les produits cuisinés sont de saison, le service irréprochable et le cadre magnifique."
+  },
+  "gallery": {
+    "room": "La salle",
+    "dessert": "Un dessert",
+    "wine": "Vins au verre et carte des vins",
+    "dish": "Un plat",
+    "spirits": "Notre cave à spiritueux",
+    "asparagus": "Asperges, sabayon et fleur comestible"
+  },
+  "contact": {
+    "alt": "Bannière maître restaurateur",
+    "cta": "Réserver une table au restaurant"
+  }
+}

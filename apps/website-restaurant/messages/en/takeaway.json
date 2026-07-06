@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "title": "Takeaway",
+    "description": "Takeaway from Le Petit Saint Thomas: our homemade gourmet cuisine to enjoy at home, in the Vendée."
+  },
+  "header": {
+    "title": "Takeaway dishes",
+    "intro": "Our homemade cuisine to enjoy at home. Available on reservation at 02 51 49 05 99."
+  },
+  "viewer": {
+    "loading": "Loading…",
+    "unavailable": "The takeaway menu is not available at the moment."
+  }
+}

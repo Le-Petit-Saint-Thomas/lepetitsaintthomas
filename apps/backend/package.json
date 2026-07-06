@@ -1,0 +1,118 @@
+{
+  "name": "le-petit-saint-thomas",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc && tsc-alias",
+    "postbuild": "cpy 'src/**/*' '!**/*.ts' dist --parents",
+    "start:dev": "tsnd --respawn --exit-child -r dotenv/config -r tsconfig-paths/register src/server.ts dotenv_config_path=.env.localhost",
+    "start:prod": "node dist/server.js dotenv_config_path=.env.production",
+    "start:migrate:prod": "npm run prisma:deploy:prod && npm run start:prod",
+    "test": "jest --passWithNoTests --collectCoverage",
+    "test:watch": "jest --watchAll --collectCoverage",
+    "format": "prettier --write . && prisma format",
+    "prisma:generate": "prisma generate",
+    "prisma:create": "prisma migrate dev --name",
+    "prisma:reset": "prisma migrate reset",
+    "prisma:status": "prisma migrate status",
+    "prisma:deploy": "dotenv -e .env.localhost -- prisma migrate deploy",
+    "prisma:deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
+    "lint": "tsc --noEmit && eslint .",
+    "lint:fix": "tsc --noEmit && eslint --fix ."
+  },
+  "nx": {
+    "name": "backend",
+    "targets": {
+      "build": {
+        "dependsOn": [
+          "prisma:generate"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "prisma:generate"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "prisma:generate"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.965.0",
+    "@aws-sdk/s3-request-presigner": "^3.965.0",
+    "@dotenvx/dotenvx": "^0.24.0",
+    "@prisma/client": "5.10.2",
+    "@types/html-to-text": "^9.0.4",
+    "awilix": "^8.0.1",
+    "connect-pg-simple": "^10.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "express": "^4.18.2",
+    "express-session": "^1.18.2",
+    "handlebars": "^4.7.7",
+    "helmet": "^7.0.0",
+    "html-to-text": "^9.0.5",
+    "moment-timezone": "^0.5.45",
+    "multer": "^2.0.2",
+    "nodemailer": "^6.9.1",
+    "nodemailer-express-handlebars": "^6.1.0",
+    "passport": "^0.6.0",
+    "passport-google-oauth20": "^2.0.0",
+    "pg": "8.16.3",
+    "ts-node-dev": "^2.0.0",
+    "validator": "^13.9.0",
+    "winston": "3.12.0",
+    "zod": "^3.21.4"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^17.2.0",
+    "@commitlint/config-conventional": "^17.2.0",
+    "@types/connect-pg-simple": "^7.0.3",
+    "@types/cookie-session": "^2.0.48",
+    "@types/cors": "^2.8.12",
+    "@types/express": "^4.17.14",
+    "@types/express-session": "^1.18.2",
+    "@types/jest": "^29.5.1",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^18.15.0",
+    "@types/nodemailer": "^6.4.8",
+    "@types/passport": "^1.0.11",
+    "@types/passport-google-oauth20": "^2.0.11",
+    "@types/pg": "8.16.0",
+    "@types/validator": "^13.7.16",
+    "@typescript-eslint/eslint-plugin": "^5.54.1",
+    "@typescript-eslint/parser": "^5.54.1",
+    "cpy-cli": "5.0.0",
+    "dotenv-cli": "^7.4.1",
+    "eslint": "^8.26.0",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-config-airbnb-typescript": "^17.0.0",
+    "eslint-config-prettier": "^8.5.0",
+    "eslint-plugin-prettier": "^4.2.1",
+    "husky": "^8.0.1",
+    "jest": "^29.2.2",
+    "lint-staged": "^13.0.3",
+    "prettier": "^2.7.1",
+    "prisma": "5.10.2",
+    "ts-jest": "^29.1.0",
+    "ts-node": "^10.9.1",
+    "tsc-alias": "1.8.8",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^4.8.4"
+  },
+  "private": true,
+  "lint-staged": {
+    "*.{ts,tsx,js}": [
+      "prettier --write",
+      "eslint --cache --fix",
+      "jest --bail --findRelatedTests --passWithNoTests"
+    ]
+  },
+  "volta": {
+    "node": "20.6.0",
+    "npm": "10.4.0"
+  }
+}

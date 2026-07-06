@@ -1,0 +1,139 @@
+{
+  "metaTitle": "Mentions légales — Le Clos du Petit Saint Thomas",
+  "metaDescription": "Mentions légales du site Le Clos du Petit Saint Thomas.",
+  "title": "Mentions légales",
+  "lastUpdateDate": "11 juin 2026",
+  "intro": "",
+  "sections": [
+    {
+      "title": "Éditeur du site",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Le présent site, accessible à l'adresse www.leclosdupetitsaintthomas.com, est édité par :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "David Bourmaud",
+            "Adresse : 16 Grand Rue, 85710 La Garnache",
+            "Téléphone : 02 51 49 05 99",
+            "E-mail : contact@leclosdupetitsaintthomas.com",
+            "SIRET : 438 011 462 00027",
+            "Directeur de la publication : David Bourmaud"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Hébergement",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Le site est hébergé par :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "Amazon Web Services (AWS)",
+            "Amazon Web Services EMEA SARL",
+            "38 Avenue John F. Kennedy",
+            "L-1855 Luxembourg",
+            "Téléphone : +352 2789 0057"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Activité",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Le site a pour objet la présentation et la commercialisation d'un meublé de tourisme situé à La Garnache (Vendée), ainsi que la mise à disposition d'informations relatives à son exploitation et à sa réservation."
+        },
+        {
+          "kind": "p",
+          "text": "2 meublés de tourisme classés 4 étoiles par Adéquat Vendée pour 12 et 7 personnes."
+        }
+      ]
+    },
+    {
+      "title": "Propriété intellectuelle",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "L'ensemble des éléments présents sur ce site (textes, photographies, vidéos, graphismes, logos, icônes, etc.) est protégé par les dispositions du Code de la propriété intellectuelle."
+        },
+        {
+          "kind": "p",
+          "text": "Toute reproduction, représentation, modification, publication ou adaptation de tout ou partie des éléments du site, quel que soit le moyen ou le procédé utilisé, est interdite sans autorisation écrite préalable."
+        },
+        {
+          "kind": "p",
+          "text": "Crédits photos : Estelle Gréau, Benjamin Lachenal, Amélie Charrier."
+        }
+      ]
+    },
+    {
+      "title": "Responsabilité",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Les informations diffusées sur le site sont fournies à titre indicatif. Malgré tout le soin apporté à leur mise à jour, l'éditeur ne saurait être tenu responsable des erreurs, omissions ou d'une indisponibilité temporaire du service."
+        }
+      ]
+    },
+    {
+      "title": "Données personnelles",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Les informations recueillies via les formulaires de contact ou de réservation sont destinées uniquement au traitement des demandes des utilisateurs."
+        },
+        {
+          "kind": "p",
+          "text": "Conformément au Règlement Général sur la Protection des Données (RGPD), vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition au traitement de vos données personnelles."
+        },
+        {
+          "kind": "p",
+          "text": "Pour exercer ces droits, vous pouvez contacter :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "David Bourmaud",
+            "E-mail : contact@leclosdupetitsaintthomas.com"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Cookies",
+      "blocks": [
+        {
+          "kind": "p",
+          "text": "Lors de votre première visite, un bandeau vous permet d'accepter ou de refuser les cookies non essentiels. Aucun cookie de mesure d'audience n'est déposé tant que vous n'avez pas donné votre accord."
+        },
+        {
+          "kind": "p",
+          "text": "Le site utilise deux types de cookies :"
+        },
+        {
+          "kind": "ul",
+          "items": [
+            "les cookies strictement nécessaires, indispensables au fonctionnement du site et au module de réservation ;",
+            "les cookies de mesure d'audience, déposés uniquement avec votre accord, qui nous aident à comprendre comment le site est consulté."
+          ]
+        },
+        {
+          "kind": "p",
+          "text": "Pour la mesure d'audience, nous utilisons Google Analytics, chargé via Google Tag Manager, un service de Google Ireland Limited. Ces outils déposent des cookies (par exemple _ga) et peuvent transférer certaines données vers Google, y compris en dehors de l'Union européenne. Le détail figure dans la politique de confidentialité de Google, sur policies.google.com/privacy."
+        },
+        {
+          "kind": "p",
+          "text": "Vous pouvez modifier ou retirer votre consentement à tout moment grâce au lien \"Cookies\" en bas de page, ou via les paramètres de votre navigateur."
+        }
+      ]
+    }
+  ]
+}

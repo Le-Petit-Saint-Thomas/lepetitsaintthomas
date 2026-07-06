@@ -1,0 +1,81 @@
+{
+  "metaTitle": "Mentions légales",
+  "metaDescription": "Mentions légales du Petit Saint Thomas et politique de traitement des données personnelles et des cookies.",
+  "title": "Mentions légales",
+  "publisher": {
+    "title": "Éditeur du site",
+    "p1Before": "Le site Le Petit Saint Thomas est produit par SARL Le Petit Saint Thomas, au capital de 7 800,00 €, immatriculée sous le numéro B 437744196 RCS La Roche sur Yon, dont le siège est situé au 25 rue de Lattre de Tassigny, 85710 La Garnache, France. Tél. : ",
+    "phone": "02 51 49 05 99",
+    "p1Mid": ", ",
+    "p1After": ". N° d’identification TVA : FR40437744196."
+  },
+  "hosting": {
+    "title": "Hébergement du site",
+    "p1Line1": "Nom de l’entreprise hébergeur : AMAZON WEB SERVICES EMEA SARL",
+    "p1Line2": "Adresse : 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
+    "p1Line3": "RCS : Nanterre B831001334",
+    "p1Line4": "Code NAF : 6203Z",
+    "p2Line1": "Entreprise en charge de stocker sur ses serveurs les données du site internet : AMAZON WEB SERVICES EMEA SARL",
+    "p2Line2": "Adresse : 38 AV JOHN F KENNEDY L 1855 99137 LUXEMBOURG",
+    "p2Line3": "RCS : Nanterre B831001334",
+    "p2Line4": "Code NAF : 6203Z"
+  },
+  "license": {
+    "title": "Licence restaurant",
+    "p1": "Autorité de délivrance de la licence restaurant : Préfecture de la Vendée, 29 rue Delille, 85000 La Roche Sur Yon."
+  },
+  "data": {
+    "title": "Traitement des données personnelles et utilisation des cookies",
+    "controllerLabel": "Organisme responsable du traitement informatique des données personnelles :",
+    "controllerBefore": " SARL Le Petit Saint Thomas, 25 rue de Lattre de Tassigny, 85710 La Garnache, 02 51 49 05 99. Le Petit Saint Thomas a désigné un Délégué à la Protection des Données Personnelles (DPO) qui sera votre contact pour toute question relative au traitement de vos Données. Il sera joignable à ",
+    "controllerEmail": "restolesaintthomas@gmail.com",
+    "controllerAfter": " ou par courrier à l’adresse suivante : 25 rue de Lattre de Tassigny, 85710 La Garnache.",
+    "purpose": "Les données personnelles collectées ont pour finalité de constituer un fichier client pour SARL Le Petit Saint Thomas dans l’objectif de faire parvenir des campagnes de communication liées à l’activité de Le Petit Saint Thomas.",
+    "legalBasis": "Conformément à la réglementation applicable en matière de protection des données personnelles, nous ne collectons des Données Personnelles que lorsque nous disposons d’un fondement légal à cet effet.",
+    "collectedIntro": "Les Données Personnelles sont collectées soit :",
+    "collectedItems": [
+      "sur la base de votre consentement ;",
+      "afin de remplir nos obligations légales."
+    ],
+    "consentBefore": "1. Nous collectons des Données Personnelles ",
+    "consentBold": "sur la base de votre consentement",
+    "consentMid": " pour les finalités suivantes : ",
+    "consentBoldEnd": "gérer vos demandes de réservations et questions et vous adresser nos campagnes de communication.",
+    "legalObligationBefore": "2. Nous pouvons également être amenés à conserver vos Données Personnelles lorsque ",
+    "legalObligationBold": "la loi Nous y oblige ou afin de faire valoir les droits dont Nous disposons en vertu de la loi.",
+    "mandatory": "Pour toute réservation (restaurant, traiteur ou bar à vins), il Nous est obligatoire de recueillir vos données personnelles afin de procéder à la réservation. En cas de non-fourniture des données, votre réservation peut ne pas être prise en compte.",
+    "access": "Seul SARL Le Petit Saint Thomas va recevoir et accéder aux données personnelles. Vos Données sont conservées pendant toute la durée nécessaire à la finalité pour laquelle elles ont été collectées et, en tout état de cause, seront détruites à l’issue de cette durée.",
+    "rights": "Conformément à la réglementation en vigueur, Vous disposez d’un droit d’accès à vos Données. Vous avez également la possibilité de demander la correction de Vos Données Personnelles si celles-ci sont inexactes. Vous avez également le droit, selon la finalité du traitement, de demander que les Données Personnelles incomplètes soient complétées.",
+    "portability": "Vous pouvez, dans les limites prévues par la loi, exercer votre droit à la portabilité des Données Vous permettant de récupérer, dans un format interopérable, les Données Personnelles que Vous Nous avez communiquées.",
+    "erasureIntro": "Vous pouvez demander l’effacement de vos Données Personnelles dans les cas suivants :",
+    "erasureItems": [
+      "Vous estimez que le traitement de vos Données Personnelles auquel Nous procédons n’est plus nécessaire à la réalisation des finalités visées dans la présente Politique relative à la Protection des Données ;",
+      "Vous considérez que le traitement est illicite ou contestez l’exactitude des Données que Nous traitons Vous concernant ;",
+      "Vous avez retiré votre consentement au traitement de vos Données."
+    ],
+    "limitation": "Il Vous est également possible, dans les limites prévues par la loi, de demander la limitation du traitement de vos Données.",
+    "retention": "Veuillez noter que malgré l’exercice de votre droit à l’effacement des Données ou à la limitation du traitement, Nous conserverons certaines de vos Données Personnelles lorsque la loi Nous l’imposera ou afin d’exercer ou d’assurer la défense de nos droits.",
+    "cnilBefore": "En cas de réclamation sur la manière dont Nous traitons vos Données, Vous disposez également du droit de contacter la Commission Nationale de l’Informatique et des Libertés (CNIL), 3 Place de Fontenoy – TSA 80715 – 75334 PARIS CEDEX 07, Tél. : ",
+    "cnilPhone": "01 53 73 22 22",
+    "cnilMid": ", ",
+    "cnilLink": "www.cnil.fr",
+    "cnilAfter": "."
+  },
+  "credits": {
+    "title": "Crédits photos",
+    "intro": "Crédits photographiques du site :",
+    "items": [
+      "Gréau Photographie",
+      "InBloomStudio",
+      "Dorothée Buteau",
+      "l’Atelier Photo Challans (Patrick Barbereau)",
+      "Manon Bougeard",
+      "Sophie Masiewicz",
+      "Alice Villarroel",
+      "Sarah Moinard",
+      "Romain Jacques",
+      "Emilie Guyet",
+      "Fanny Paris"
+    ]
+  }
+}

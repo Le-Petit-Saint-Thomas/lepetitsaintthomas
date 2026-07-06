@@ -1,0 +1,25 @@
+# Build context is the monorepo root (run from the repo root; docker-compose.yml
+# already points its build context there):
+#   docker build -f apps/website-housing/Dockerfile.dev .
+FROM node:24-alpine
+
+RUN corepack enable pnpm
+
+WORKDIR /repo
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/backend/package.json apps/backend/
+COPY apps/website-restaurant/package.json apps/website-restaurant/
+COPY apps/website-housing/package.json apps/website-housing/
+RUN pnpm install --frozen-lockfile --filter ./apps/website-housing
+
+WORKDIR /repo/apps/website-housing
+
+# Source files are mounted as a volume at runtime for hot reload
+
+EXPOSE 3000
+
+ENV NODE_ENV=development
+ENV NEXT_TELEMETRY_DISABLED=1
+
+CMD ["pnpm", "dev"]

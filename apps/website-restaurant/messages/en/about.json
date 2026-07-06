@@ -1,0 +1,36 @@
+{
+  "metaTitle": "About",
+  "metaDescription": "The story of Le Petit Saint Thomas, a fine-dining restaurant run by David and Magali in La Garnache, in the Vendée.",
+  "hero": {
+    "eyebrow": "Le Petit Saint Thomas",
+    "title": "About us"
+  },
+  "founders": {
+    "title": "Magali & David Bourmaud",
+    "imageAlt": "David and Magali",
+    "bio": "These two kindred spirits met on the benches of catering school and have been inseparable ever since. After honing their craft from Normandy to the Côte d’Azur, they returned to the region where they grew up and took over Le Petit Saint Thomas in 2001. Devoted to their trade, they share the values closest to their hearts: working with fine, beautiful produce, brought to life through a warm and attentive welcome.",
+    "associationAlt": "Maîtres Restaurateurs association"
+  },
+  "commitments": {
+    "title": "Commitments you can taste!",
+    "imageAlt": "Chef David Bourmaud weighing tomatoes at a local producer",
+    "leadLabel": "Our commitments:",
+    "leadValue": "made to measure, made in-house, and fine local produce in season.",
+    "p1": "The quality-driven, eco-responsible choices we have made lead us to source as much produce as possible from nearby growers, most of it organically farmed. Our guiding principle: work with raw ingredients and craft everything in-house. We are, in fact, certified Maître Restaurateur de Vendée.",
+    "p2": "To honour these commitments, we rely on a network of passionate local producers working in short supply chains: organic market gardeners, wild foragers, regional farmers and fishermen, and many more."
+  },
+  "press": {
+    "title": "Our press and media coverage"
+  },
+  "gallery": {
+    "alt1": "Exterior view of Le Petit Saint Thomas restaurant",
+    "alt2": "A market gardener with chef David Bourmaud",
+    "alt3": "Chef David Bourmaud in the kitchen",
+    "alt4": "Picking fresh figs",
+    "alt5": "A table set at the restaurant",
+    "alt6": "A gourmet dessert"
+  },
+  "contact": {
+    "alt": "Maître Restaurateur banner"
+  }
+}

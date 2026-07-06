@@ -1,0 +1,18 @@
+# Applies to all app images — they build from this repo-root context so the
+# pnpm workspace manifests are available (see apps/*/Dockerfile*).
+.git
+**/node_modules
+**/.next
+**/dist
+**/out
+**/*.tsbuildinfo
+.nx
+apps/backend/data
+
+# website-housing environment files (pass via docker-compose env_file or
+# runtime env vars) and content not needed in its image
+apps/website-housing/.env
+apps/website-housing/.env.local
+apps/website-housing/.env.*.local
+apps/website-housing/docs
+apps/website-housing/scripts

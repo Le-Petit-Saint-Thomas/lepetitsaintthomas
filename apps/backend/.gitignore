@@ -1,0 +1,14 @@
+## IDE
+.idea/
+
+## Commons
+
+node_modules/
+dist/
+data/
+.env.production
+.env.localhost
+.eslintcache
+
+## UT
+coverage/

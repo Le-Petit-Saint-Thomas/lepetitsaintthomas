@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "title": "Le Petit Saint Thomas — Fine-dining restaurant in the Vendée",
+    "description": "Michelin Bib Gourmand and Maître Restaurateur fine-dining restaurant in La Garnache, Vendée. 100% homemade cooking with local, seasonal produce, between Noirmoutier and Nantes."
+  },
+  "nav": {
+    "primaryAria": "Main navigation",
+    "homeAria": "Home",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "siteNavAria": "Site menu",
+    "panelLabel": "Menu",
+    "about": "About",
+    "restaurant": "Restaurant",
+    "catering": "Catering",
+    "housing": "Accommodation",
+    "menu": "Menu",
+    "offer": "Gift",
+    "book": "Book",
+    "bookTable": "Book a table",
+    "offerExperience": "Gift an experience"
+  },
+  "footer": {
+    "findUs": "Find us",
+    "hours": "Opening hours",
+    "followUs": "Follow us",
+    "newsletter": "Newsletter",
+    "addressLine1": "25 rue de Lattre de Tassigny",
+    "addressLine2": "85710 La Garnache",
+    "hoursWedSat": "Wednesday to Saturday",
+    "hoursWedSatTime": "12:15–1:45pm and 7:30–9:00pm",
+    "hoursSun": "Sunday",
+    "hoursSunTime": "12:15–1:45pm",
+    "legalNotice": "Legal notice",
+    "cgv": "Terms of sale",
+    "manageCookies": "Manage cookies",
+    "design": "Design",
+    "credit": "© Built by:"
+  },
+  "newsletter": {
+    "blurb": "Sign up so you don't miss any of our news.",
+    "placeholder": "Enter your email",
+    "ariaLabel": "Email address",
+    "submit": "Subscribe",
+    "success": "Your newsletter subscription has been registered.",
+    "invalid": "Invalid email address.",
+    "error": "Something went wrong. Please try again later."
+  },
+  "common": {
+    "learnMore": "Learn more",
+    "learnMoreContext": "about {subject}",
+    "contactUs": "Contact us",
+    "bookTable": "Book a table",
+    "watchVideo": "Watch the video",
+    "offerExperience": "Gift an experience",
+    "viewMenu": "View the menu",
+    "previousImage": "Previous image",
+    "nextImage": "Next image",
+    "close": "Close",
+    "announcement": "Announcement"
+  }
+}

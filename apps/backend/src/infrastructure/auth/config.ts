@@ -1,0 +1,30 @@
+export interface GoogleOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  callbackURL: string;
+  allowedDomain: string;
+  clientURL: string;
+}
+
+export const getGoogleOAuthConfig = (): GoogleOAuthConfig => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientURL = process.env.CLIENT_URL || 'http://localhost:3000';
+
+  // Use SERVER_URL env variable, fallback to localhost
+  const serverURL = process.env.SERVER_URL || `http://localhost:${process.env.PORT || 4000}`;
+
+  if (!clientId || !clientSecret) {
+    throw new Error('Missing Google OAuth credentials in environment variables');
+  }
+
+  console.log('serverURL', serverURL);
+
+  return {
+    clientId,
+    clientSecret,
+    callbackURL: `${serverURL}/auth/google/callback`,
+    allowedDomain: 'lepetitsaintthomas.com',
+    clientURL,
+  };
+};

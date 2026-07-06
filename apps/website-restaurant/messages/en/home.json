@@ -1,0 +1,25 @@
+{
+  "hero": {
+    "eyebrow": "Fine-dining restaurant · La Garnache, Vendée",
+    "bannerAlt": "Dining room of the Le Petit Saint Thomas fine-dining restaurant"
+  },
+  "cards": {
+    "restaurant": "Restaurant",
+    "catering": "Catering",
+    "housing": "Accommodation"
+  },
+  "rows": {
+    "restaurant": {
+      "title": "Le Petit Saint Thomas restaurant",
+      "alt": "David and Magali, owners of Le Petit Saint Thomas",
+      "p1": "A fine-dining restaurant in the Vendée, tucked into the heart of the region’s coastal hinterland, between Noirmoutier and Nantes.",
+      "p2": "A Michelin Bib Gourmand and Maître Restaurateur, Le Petit Saint Thomas cooks with local, seasonal and 100% homemade produce.",
+      "book": "Book a table at the restaurant"
+    },
+    "catering": {
+      "title": "Le Petit Saint Thomas catering",
+      "alt": "Catering by Le Petit Saint Thomas",
+      "p1": "Looking for a bespoke wedding caterer? Discover our catering services across the Vendée and Loire-Atlantique. Weddings, birthdays, corporate and private events… Trust us with your most memorable moments."
+    }
+  }
+}
