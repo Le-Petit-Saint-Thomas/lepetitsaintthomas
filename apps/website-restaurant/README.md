@@ -56,7 +56,7 @@ Environment is committed: `.env.development` / `.env.production` set `NEXT_PUBLI
 
 ## Deployment
 
-The per-app GitHub workflows were removed in the monorepo import (originals preserved in git history); unified CI/deploy for the monorepo is a follow-up. Production runs the Docker image (`lepetitsaintthomas/web-restaurant`) behind the Caddy reverse proxy (`Caddyfile`).
+CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-website-restaurant.yml`, path-filtered to this app — see the root README "CI / deploy". Production runs the Docker image (`lepetitsaintthomas/web-restaurant`) behind the Caddy reverse proxy (`Caddyfile`, installed on the EC2 box by the deploy).
 
 The image builds from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml` (`docker-compose.yml` already points its build context there):
 

@@ -1,0 +1,110 @@
+# Deploy apps/website-housing to AWS EC2 — successor of the original
+# website-housing repo's deploy.yml (recover with
+# `git show bec900f^:apps/website-housing/.github/workflows/deploy.yml`).
+# Same pipeline: build + push lepetitsaintthomas/web-housing to Docker Hub,
+# copy the prod compose file + Caddyfile to the box, then docker compose pull
+# + up and a validated Caddy reload over SSH.
+#
+# Monorepo changes vs the original:
+# - Path scoping moves from repo-wide paths-ignore ('**.md', 'docs/**',
+#   '.github/**') to app-scoped paths with the same doc exclusions.
+# - Docker build context is the repo root with the app's Dockerfile
+#   (workspace-aware image; single pnpm-lock.yaml).
+#
+# Secrets resolve environment -> repo -> org. EC2_* belong in the
+# `website-housing` GitHub environment (each original repo had its own
+# values); DOCKER_* fall back to the org-level secrets. See README
+# "CI / deploy".
+name: Deploy website-housing
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/website-housing/**'
+      # Doc-only changes don't affect the built image — skip the deploy
+      # (carried over from the original workflow's paths-ignore).
+      - '!apps/website-housing/**.md'
+      - '!apps/website-housing/docs/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.dockerignore'
+      - '.github/workflows/deploy-website-housing.yml'
+  workflow_dispatch:
+
+# Serialize deploys so two pushes never run `docker compose down/up` on the
+# EC2 box at the same time. Never cancel an in-flight deploy mid-rollout —
+# queue the new one behind it.
+concurrency:
+  group: deploy-website-housing-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploying to AWS EC2
+    runs-on: ubuntu-latest
+    environment: website-housing
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          file: apps/website-housing/Dockerfile
+          # The EC2 host is x86_64, so only amd64 is needed. Building arm64
+          # too ran under slow QEMU emulation for no benefit.
+          platforms: linux/amd64
+          tags: lepetitsaintthomas/web-housing
+          # Reuse Docker layers across runs (pnpm install / next build)
+          # instead of rebuilding from scratch every deploy.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Copy Docker Compose config to AWS EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          # .env.production already lives on the EC2 instance; the Caddyfile
+          # is version-controlled here and installed by the deploy step below.
+          source: 'apps/website-housing/docker-compose.prod.yml,apps/website-housing/Caddyfile'
+          # Flatten apps/website-housing/ so files land directly in ~/app.
+          strip_components: 2
+          target: /home/ubuntu/app
+
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD
+          script: |
+            cd ~/app
+            sudo docker compose -f docker-compose.prod.yml down
+            printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin && docker pull lepetitsaintthomas/web-housing
+            sudo docker compose -f docker-compose.prod.yml up -d
+            sudo docker image prune -af
+            docker logout
+            # Install the version-controlled Caddyfile. Validate first so a bad
+            # config never reaches the running server, then install + reload.
+            caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy

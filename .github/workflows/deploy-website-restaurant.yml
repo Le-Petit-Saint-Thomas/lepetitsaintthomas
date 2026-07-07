@@ -1,0 +1,103 @@
+# Deploy apps/website-restaurant to AWS EC2 — successor of the original
+# website-restaurant repo's deploy.yml (recover with
+# `git show bec900f^:apps/website-restaurant/.github/workflows/deploy.yml`).
+# Same pipeline: build + push lepetitsaintthomas/web-restaurant to Docker Hub,
+# copy the Caddyfile + compose config to the box, then docker-compose pull +
+# up and a validated Caddy reload over SSH.
+#
+# Monorepo changes vs the original:
+# - Runs only on pushes to main that touch the app or shared workspace files.
+# - Docker build context is the repo root with the app's Dockerfile
+#   (workspace-aware image; single pnpm-lock.yaml).
+# - Deploys queue instead of being cancelled mid-rollout (the original had
+#   cancel-in-progress: true; website-housing's later deploy fixed that and
+#   the fix is adopted here).
+#
+# Secrets resolve environment -> repo -> org. EC2_* belong in the
+# `website-restaurant` GitHub environment (each original repo had its own
+# values); DOCKER_* fall back to the org-level secrets. See README
+# "CI / deploy".
+name: Deploy website-restaurant
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/website-restaurant/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.dockerignore'
+      - '.github/workflows/deploy-website-restaurant.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-website-restaurant-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploying to AWS EC2
+    runs-on: ubuntu-latest
+    environment: website-restaurant
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          file: apps/website-restaurant/Dockerfile
+          # The EC2 host is x86_64; amd64 only (see the housing deploy note).
+          platforms: linux/amd64
+          tags: lepetitsaintthomas/web-restaurant
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
+
+      - name: Copy Caddy and Docker Compose config to AWS EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          source: 'apps/website-restaurant/Caddyfile,apps/website-restaurant/docker-compose.yml,apps/website-restaurant/.env.production'
+          # Flatten apps/website-restaurant/ so files land directly in ~/app.
+          strip_components: 2
+          target: /home/ubuntu/app
+
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD
+          script: |
+            cd ~/app
+            sudo docker-compose down
+            printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin && docker pull lepetitsaintthomas/web-restaurant
+            sudo docker-compose up -d
+            sudo docker image prune -af
+            docker logout
+            # Apply the Caddyfile: Caddy reads /etc/caddy/Caddyfile (systemd),
+            # but the scp step only drops it in ~/app. Validate first so a bad
+            # config never reaches the running server, then install + reload.
+            caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy

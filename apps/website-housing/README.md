@@ -57,7 +57,7 @@ The contact form posts to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`
 
 ## Deployment
 
-The per-app GitHub workflows (`unit.yml`, `deploy.yml`) were removed in the monorepo import (originals preserved in git history); unified CI/deploy for the monorepo is a follow-up. Production still runs the Docker Hub image (`lepetitsaintthomas/web-housing`), pulled onto the EC2 host via `docker-compose.prod.yml` behind the Caddy reverse proxy configured on the box.
+CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-website-housing.yml`, path-filtered to this app — see the root README "CI / deploy". Production runs the Docker Hub image (`lepetitsaintthomas/web-housing`), pulled onto the EC2 host via `docker-compose.prod.yml` behind the Caddy reverse proxy (`Caddyfile`, installed on the box by the deploy).
 
 `NEXT_PUBLIC_API_URL` is baked into the production image at build time (default `https://api.lepetitsaintthomas.com`).
 

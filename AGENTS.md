@@ -11,7 +11,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   imported file walks back to the original repos — all three share a common
   2022 root commit; website-housing was forked from website-restaurant, which
   is why their histories interleave). Per-app `.github/workflows/` were deleted
-  post-import; unified CI is a follow-up.
+  post-import; root `.github/workflows/` now holds unified CI (`ci.yml`,
+  `audit.yml`) and per-app path-filtered deploys (see README "CI / deploy").
+  Recover any original workflow with
+  `git show bec900f^:apps/<app>/.github/workflows/<file>`.
 - Nx project names (`backend`, `website-restaurant`, `website-housing`) are set
   via each app's `package.json` `nx.name` and differ from the npm package
   names. Targets are inferred from package scripts; backend's
@@ -31,3 +34,22 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   husky install` was dropped — husky can't install hooks from a subdirectory.
 - **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
   `--no-overwrite` (the flag made every second build fail with EEXIST).
+- **Deploy secrets are three-layered.** The five names (`DOCKER_USERNAME`,
+  `DOCKER_PASSWORD`, `EC2_HOST`, `EC2_USERNAME`, `EC2_PRIVATE_KEY`) exist at
+  org level, but each original repo carried repo-level values of the SAME
+  names (updated on different dates — per-app hosts/keys). The monorepo deploy
+  jobs run in per-app GitHub environments (`backend`, `website-restaurant`,
+  `website-housing`) whose secrets must hold those per-app values; an empty
+  environment silently falls back to the org secrets, which may point at the
+  wrong box. Restaurant and housing both deploy to `/home/ubuntu/app`,
+  `container_name: app`, port 3000, and install `/etc/caddy/Caddyfile` — they
+  can only coexist on DIFFERENT hosts.
+- **`pnpm audit` is workspace-wide** (identical output from any app dir), so
+  per-app audit scoping is impossible; `audit.yml` runs one workspace-level
+  `--prod --audit-level=high` pass. Both original Audit workflows were
+  already failing (high advisories) when the monorepo CI was created.
+- **backend's old deploy scp'd `./.env.production`, which never existed in
+  its git history** — the box's `/home/ubuntu/backend/.env.production` is the
+  real source of truth and the monorepo workflow no longer pretends to copy
+  it. The websites' `.env.production` handling differs per app: restaurant's
+  is committed and scp'd; housing's lives only on the EC2 box.
