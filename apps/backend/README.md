@@ -20,6 +20,10 @@ Express + Prisma (PostgreSQL) REST API, TypeScript clean architecture (domain / 
 
 - Make: helper endpoints for the Make.com automation (PayPal gift-card flow).
 
+## Tests
+
+`pnpm nx run backend:test` runs the jest suite in `tests/` (`jest.config.js`): the booking, contact and newsletter mail flows exercised end-to-end against an in-process SMTP server, asserting on the actual messages delivered. These are the real guard on nodemailer runtime behaviour — `@types/nodemailer` is pinned to v6 for the TS 4.8 toolchain while nodemailer itself is v9 (see the root `AGENTS.md` "Sharp edges"). Watch mode: `test:watch`.
+
 ## Deployment
 
 CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-backend.yml`, path-filtered to this app — see the root README "CI / deploy". Production runs the Docker Hub image (`lepetitsaintthomas/backend`) alongside Postgres via `docker-compose.yml`, copied to `~/backend` on the EC2 host by the deploy. `.env.production` is not copied — it was never committed; the box's `/home/ubuntu/backend/.env.production` is the source of truth.
