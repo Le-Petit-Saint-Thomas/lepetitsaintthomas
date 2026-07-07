@@ -6,8 +6,8 @@
 # production dependencies only, fail on high or critical advisories.
 #
 # NOTE: both original Audit workflows were already failing at migration time
-# (known high advisories in the dependency trees), so this job stays red until
-# those dependencies are upgraded — faithful to the status quo. It gates
+# (known high advisories in the dependency trees); that backlog was cleared in
+# July 2026 (see AGENTS.md "Sharp edges"), so this job is green. It gates
 # nothing: PR CI and the deploy workflows do not depend on it.
 name: Audit
 
