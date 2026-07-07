@@ -50,6 +50,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   already failing (high advisories) when the monorepo CI was created; the
   backlog was cleared in July 2026 (next 16.2.9 in housing, nodemailer ^9 in
   backend — nodemailer <9.0.1 has an unfixable high, GHSA-p6gq-j5cr-w38f).
+- **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
+  the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
+  code against the v6 API surface and will not surface v9-only API/option
+  changes to future callers. The jest mail-flow tests in `apps/backend/tests/`
+  (real SMTP round-trip against an in-process server) are what actually
+  verifies runtime behaviour; bump the types together with backend TypeScript.
 - **backend's `@dotenvx/dotenvx` dependency is unused** — no import, script,
   or Dockerfile references it (env loading uses `dotenv`/`dotenv-cli`). It was
   kept (bumped to ^2.1.4 to silence its transitive undici/tmp advisories) but

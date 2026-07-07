@@ -8,7 +8,7 @@
     "start:dev": "tsnd --respawn --exit-child -r dotenv/config -r tsconfig-paths/register src/server.ts dotenv_config_path=.env.localhost",
     "start:prod": "node dist/server.js dotenv_config_path=.env.production",
     "start:migrate:prod": "npm run prisma:deploy:prod && npm run start:prod",
-    "test": "jest --passWithNoTests --collectCoverage",
+    "test": "jest --collectCoverage",
     "test:watch": "jest --watchAll --collectCoverage",
     "format": "prettier --write . && prisma format",
     "prisma:generate": "prisma generate",
