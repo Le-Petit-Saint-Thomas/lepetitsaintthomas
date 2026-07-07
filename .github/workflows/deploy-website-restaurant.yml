@@ -16,7 +16,7 @@
 # Secrets resolve environment -> repo -> org. EC2_* belong in the
 # `website-restaurant` GitHub environment (each original repo had its own
 # values); DOCKER_* fall back to the org-level secrets. See README
-# "CI and deploys".
+# "CI / deploy".
 name: Deploy website-restaurant
 
 on:
