@@ -53,7 +53,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - **backend's `@dotenvx/dotenvx` dependency is unused** — no import, script,
   or Dockerfile references it (env loading uses `dotenv`/`dotenv-cli`). It was
   kept (bumped to ^2.1.4 to silence its transitive undici/tmp advisories) but
-  is a safe candidate for removal.
+  is a safe candidate for removal. Same for `nodemailer-express-handlebars`
+  (^6.1.0): no import/require anywhere in backend — mail templates are
+  compiled with plain `handlebars` from `.hbs` files via `fs.readFileSync` —
+  and it is the only package placing a peer constraint on `nodemailer`.
 - **backend's old deploy scp'd `./.env.production`, which never existed in
   its git history** — the box's `/home/ubuntu/backend/.env.production` is the
   real source of truth and the monorepo workflow no longer pretends to copy
