@@ -29,9 +29,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   newer pg-protocol/logform type declarations break its `tsc`; react-hooks
   7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
   only when upgrading that app's toolchain.
-- **backend `test` runs `jest --passWithNoTests`** (no test files exist yet);
-  the original watch-mode script lives on as `test:watch`. The old `prepare:
-  husky install` was dropped — husky can't install hooks from a subdirectory.
+- **backend `test` runs `jest --collectCoverage`** against the real suite in
+  `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
+  server), configured via `apps/backend/jest.config.js`, typechecked by
+  ts-jest, and eslint-ignored; the original watch-mode script lives on as
+  `test:watch`. The old `prepare: husky install` was dropped — husky can't
+  install hooks from a subdirectory.
 - **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
   `--no-overwrite` (the flag made every second build fail with EEXIST).
 - **Deploy secrets are three-layered.** The five names (`DOCKER_USERNAME`,
