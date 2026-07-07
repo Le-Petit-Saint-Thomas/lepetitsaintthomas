@@ -19,3 +19,13 @@ Express + Prisma (PostgreSQL) REST API, TypeScript clean architecture (domain / 
 - Newsletter subscription.
 
 - Make: helper endpoints for the Make.com automation (PayPal gift-card flow).
+
+## Deployment
+
+CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-backend.yml`, path-filtered to this app — see the root README "CI / deploy". Production runs the Docker Hub image (`lepetitsaintthomas/backend`) alongside Postgres via `docker-compose.yml`, copied to `~/backend` on the EC2 host by the deploy. `.env.production` is not copied — it was never committed; the box's `/home/ubuntu/backend/.env.production` is the source of truth.
+
+The image builds from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml` (`docker-compose.localhost.yml` already points its build context there):
+
+```bash
+docker build -f apps/backend/Dockerfile .   # from the repo root
+```
