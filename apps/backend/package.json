@@ -43,7 +43,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.965.0",
     "@aws-sdk/s3-request-presigner": "^3.965.0",
-    "@dotenvx/dotenvx": "^0.24.0",
+    "@dotenvx/dotenvx": "^2.1.4",
     "@prisma/client": "5.10.2",
     "@types/html-to-text": "^9.0.4",
     "awilix": "^8.0.1",
@@ -57,7 +57,7 @@
     "html-to-text": "^9.0.5",
     "moment-timezone": "^0.5.45",
     "multer": "^2.0.2",
-    "nodemailer": "^6.9.1",
+    "nodemailer": "^9.0.3",
     "nodemailer-express-handlebars": "^6.1.0",
     "passport": "^0.6.0",
     "passport-google-oauth20": "^2.0.0",

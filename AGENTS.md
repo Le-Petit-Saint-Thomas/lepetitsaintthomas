@@ -47,7 +47,13 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - **`pnpm audit` is workspace-wide** (identical output from any app dir), so
   per-app audit scoping is impossible; `audit.yml` runs one workspace-level
   `--prod --audit-level=high` pass. Both original Audit workflows were
-  already failing (high advisories) when the monorepo CI was created.
+  already failing (high advisories) when the monorepo CI was created; the
+  backlog was cleared in July 2026 (next 16.2.9 in housing, nodemailer ^9 in
+  backend — nodemailer <9.0.1 has an unfixable high, GHSA-p6gq-j5cr-w38f).
+- **backend's `@dotenvx/dotenvx` dependency is unused** — no import, script,
+  or Dockerfile references it (env loading uses `dotenv`/`dotenv-cli`). It was
+  kept (bumped to ^2.1.4 to silence its transitive undici/tmp advisories) but
+  is a safe candidate for removal.
 - **backend's old deploy scp'd `./.env.production`, which never existed in
   its git history** — the box's `/home/ubuntu/backend/.env.production` is the
   real source of truth and the monorepo workflow no longer pretends to copy
