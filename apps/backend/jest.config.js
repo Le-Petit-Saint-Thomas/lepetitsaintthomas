@@ -10,10 +10,7 @@ module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
   transform: {
-    '^.+\\.ts$': [
-      'ts-jest',
-      { tsconfig: { module: 'commonjs', moduleResolution: 'node' } },
-    ],
+    '^.+\\.ts$': ['ts-jest', { tsconfig: { module: 'commonjs', moduleResolution: 'node' } }],
   },
   moduleNameMapper: {
     '^@application/(.*)$': '<rootDir>/src/application/$1',

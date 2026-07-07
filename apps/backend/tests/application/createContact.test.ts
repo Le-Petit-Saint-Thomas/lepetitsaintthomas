@@ -61,9 +61,7 @@ describe('createContact mail flow', () => {
 
     const ownerMessage = findByRecipient(server.messages, OWNER_EMAIL);
     expect(ownerMessage).toBeDefined();
-    expect(getHeader(ownerMessage!.data, 'Subject')).toContain(
-      'Nouveau message de Amélie Dupont',
-    );
+    expect(getHeader(ownerMessage!.data, 'Subject')).toContain('Nouveau message de Amélie Dupont');
     // Reply-to is the visitor so the owner can answer directly.
     expect(getHeader(ownerMessage!.data, 'Reply-To')).toContain('amelie.dupont@example.com');
     const ownerBody = decodeBody(ownerMessage!.data);

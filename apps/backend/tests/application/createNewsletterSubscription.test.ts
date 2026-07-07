@@ -48,9 +48,7 @@ describe('createNewsletterSubscription mail flow', () => {
 
     const message = server.messages[0];
     expect(message.rcptTo).toEqual([RESERVATION_EMAIL]);
-    expect(getHeader(message.data, 'Subject')).toContain(
-      'Nouvelle inscription à notre newsletter',
-    );
+    expect(getHeader(message.data, 'Subject')).toContain('Nouvelle inscription à notre newsletter');
     const body = decodeBody(message.data);
     expect(body).toContain('lecteur@example.com');
     expect(body).toContain('inscription à la newsletter');
