@@ -19,7 +19,11 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   path filtering, and with ci.yml's `cancel-in-progress: true` a rapid
   follow-up push cancels the prior commit's CI, whose app changes would then
   silently never deploy — the poll job fails loudly instead.
-  `workflow_dispatch` bypasses the gate by design.
+  `workflow_dispatch` bypasses the gate by design. Each deploy also closes
+  with a post-deploy health check: after the SSH deploy step it polls the
+  app's public URL from the runner (up to ~2 minutes, 5s apart) and fails the
+  run on anything but a 2xx/3xx, since `docker compose up -d` returning says
+  nothing about the container staying up.
   Recover any original workflow with
   `git show bec900f^:apps/<app>/.github/workflows/<file>`.
 - Nx project names (`backend`, `website-restaurant`, `website-admin`,
