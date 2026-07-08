@@ -53,6 +53,8 @@ jobs:
     name: Wait for CI success
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - name: Poll the CI run for this commit
         env:
