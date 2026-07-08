@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { usePublicMenu } from "@/hooks/menu";
+import { usePublicMenu } from "@lpst/api-hooks/menu";
 import { PdfDocument } from "@/components/PdfDocument";
 
 export function TakeawayViewer() {

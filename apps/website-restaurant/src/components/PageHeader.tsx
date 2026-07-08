@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 /**
  * Terracotta page header band for utility pages (PDF viewers, booking, offer).

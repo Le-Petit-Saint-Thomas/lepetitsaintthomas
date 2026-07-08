@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 type SectionProps = React.HTMLAttributes<HTMLElement> & {
   as?: "section" | "div";

@@ -22,3 +22,15 @@ consumes these to hide unavailable dates. Follows the standard DDD layering
   - `DELETE /blocked-dates/:date` — **admin only**; unblock one day.
 - Dates are `YYYY-MM-DD` (UTC); ranges are capped at 366 days. "Default closed" weekdays
   are still handled on the frontend — this API only stores explicit admin-blocked days.
+
+## Admin auth flow (admin.lepetitsaintthomas.com)
+
+The admin UI lives in `apps/website-admin` on its own subdomain. Cookies are
+same-site across `*.lepetitsaintthomas.com` (session cookie stays
+`sameSite: 'lax'`), but CORS is per-origin — `https://admin.lepetitsaintthomas.com`
+and `http://localhost:3001` (admin dev) are in the hardcoded `allowedOrigins`
+list in `src/presentation/app.ts`. OAuth login/logout redirects go to
+`ADMIN_CLIENT_URL` (see `src/infrastructure/auth/config.ts`), falling back to
+`${CLIENT_URL}/admin`, which the restaurant site permanently redirects to the
+admin host with query strings preserved — so the flow works before and after
+the box gets the new env var.

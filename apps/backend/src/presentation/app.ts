@@ -33,8 +33,12 @@ export function buildApp(dependencies: Dependencies) {
   const allowedOrigins = [
     'http://localhost:3000',
     'https://localhost:3000',
+    // Admin backoffice dev server (apps/website-admin, `next dev --port 3001`)
+    'http://localhost:3001',
     'https://lepetitsaintthomas.com',
     'https://www.lepetitsaintthomas.com',
+    // Admin backoffice (apps/website-admin)
+    'https://admin.lepetitsaintthomas.com',
     'https://restaurant-petit-st-thomas.com',
     'https://www.restaurant-petit-st-thomas.com',
     'https://leclosdupetitsaintthomas.com',

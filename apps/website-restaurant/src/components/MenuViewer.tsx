@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { usePublicMenus } from "@/hooks/menu";
-import { MenuType } from "@/types/menu";
+import { usePublicMenus } from "@lpst/api-hooks/menu";
+import { MenuType } from "@lpst/api-hooks/types";
 import { PdfDocument } from "@/components/PdfDocument";
 
 // Special menus first, then the regular menu. Takeaway has its own page.

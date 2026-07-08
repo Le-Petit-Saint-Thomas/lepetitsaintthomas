@@ -26,8 +26,10 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 
-/* Scan the whole src tree (app + legacy pages + components) for class usage. */
+/* Scan the whole src tree (app + legacy pages + components) for class usage,
+   plus the shared UI lib the app imports components from. */
 @source "../";
+@source "../../../../libs/shared-ui/src";
 
 @theme {
   /* Brand palette (charte graphique — Pantone references) */

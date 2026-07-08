@@ -7,10 +7,13 @@ Le Petit Saint Thomas — Nx + pnpm monorepo consolidating the three former org 
 | Path | App | Stack |
 | --- | --- | --- |
 | `apps/backend` | REST API (bookings, contact, gift cards, blocked dates, admin auth) | Express + Prisma (PostgreSQL), TypeScript clean architecture |
-| `apps/website-restaurant` | Restaurant site + `/admin` backoffice — lepetitsaintthomas.com | Next.js App Router + next-intl |
+| `apps/website-restaurant` | Restaurant site — lepetitsaintthomas.com | Next.js App Router + next-intl |
+| `apps/website-admin` | Admin backoffice — admin.lepetitsaintthomas.com | Next.js App Router (French only, no next-intl) |
 | `apps/website-housing` | Gîte site (Le Clos du Petit Saint Thomas) | Next.js App Router + next-intl |
+| `libs/api-hooks` | Backend-API SWR hooks + types + `API_URL` config (`@lpst/api-hooks`) | Raw-TS workspace lib |
+| `libs/shared-ui` | Brand UI components + `cn` util (`@lpst/shared-ui`) | Raw-TS workspace lib |
 
-Each app keeps its own `package.json`; dependencies install once at the root through the pnpm workspace (single `pnpm-lock.yaml`).
+Each app keeps its own `package.json`; dependencies install once at the root through the pnpm workspace (single `pnpm-lock.yaml`). The admin backoffice was extracted from website-restaurant's former `/admin` tree; the code both sites share lives in `libs/` and is consumed as raw TypeScript via `transpilePackages` (the restaurant site permanently redirects `/admin` to the admin host).
 
 ## Common commands
 
@@ -21,20 +24,21 @@ pnpm nx run-many -t build,test,lint   # full matrix, all apps
 pnpm build / pnpm test / pnpm lint    # same, via root scripts
 
 pnpm nx run backend:build             # one app, one target
-pnpm nx run website-restaurant:dev    # dev server (restaurant)
+pnpm nx run website-restaurant:dev    # dev server (restaurant, :3000)
+pnpm nx run website-admin:dev         # dev server (admin backoffice, :3001)
 pnpm nx run website-housing:dev       # dev server (housing)
 pnpm nx run backend:start:dev         # backend dev server (needs local DB)
 
 pnpm nx show projects                 # list projects
 ```
 
-Nx infers targets from each app's `package.json` scripts and caches build/test/lint. Backend targets depend on `prisma:generate`, so the Prisma client is generated automatically.
+Nx infers targets from each project's `package.json` scripts and caches build/test/lint. Backend targets depend on `prisma:generate`, so the Prisma client is generated automatically. The libs' `build` target is a standalone typecheck (`tsc --noEmit`); their real compilation happens inside the consuming Next builds.
 
-Nx project names are `backend`, `website-restaurant`, `website-housing` (set via the `nx.name` field, independent of the package names).
+Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui` (set via the `nx.name` field, independent of the package names).
 
 ## Environment
 
-- Builds need no secrets. `apps/website-restaurant` reads its committed `.env.development` / `.env.production`; `apps/website-housing` documents its `NEXT_PUBLIC_*` vars in `.env.example` (unset values just disable GA / point at the default API).
+- Builds need no secrets. `apps/website-restaurant` and `apps/website-admin` read their committed `.env.development` / `.env.production`; `apps/website-housing` documents its `NEXT_PUBLIC_*` vars in `.env.example` (unset values just disable GA / point at the default API).
 - `apps/backend` needs a real database only at runtime and for migrations — see its `.env.example`.
 
 ## Version pins (`pnpm-workspace.yaml` overrides)
@@ -47,8 +51,8 @@ Root `.github/workflows/` replaces the per-app workflows the standalone repos ha
 
 - **`ci.yml`** — on PRs and pushes to main: `nx affected -t build,test,lint` with base/head SHAs from `nrwl/nx-set-shas`, so only projects touched by the change run (a root docs-only change runs nothing; `pnpm-lock.yaml` / `pnpm-workspace.yaml` / `nx.json` / root `package.json` affect everything). This is the PR gate, and on pushes to main it is also what the deploy workflows' `wait-for-ci` job waits on.
 - **`audit.yml`** — on pushes to main: `pnpm audit --audit-level=high --prod` over the workspace lockfile. Successor of the old backend/restaurant Audit workflows, which were already red at migration time; the inherited high advisories were cleared in July 2026 (see `AGENTS.md`), so this is green — but it gates nothing.
-- **`deploy-backend.yml`, `deploy-website-restaurant.yml`, `deploy-website-housing.yml`** — on pushes to main, path-filtered to the app's directory plus shared workspace files, so only apps affected by the push deploy (plus `workflow_dispatch` for manual redeploys). Each run is gated on CI: a first `wait-for-ci` job polls the `ci.yml` run for the same commit and fails unless it succeeded, so a push whose affected build/test/lint is red (or whose CI run was cancelled by a follow-up push) fails the deploy visibly instead of shipping — re-run CI for that commit and then the deploy's failed jobs, or use `workflow_dispatch`, which deliberately bypasses the gate. Each workflow replicates its original repo's pipeline: build the app image from the repo-root Docker context, push to Docker Hub (`lepetitsaintthomas/backend|web-restaurant|web-housing`), scp compose/Caddy config to the EC2 box, then pull + `docker compose up` (and a validated Caddy reload for the websites) over SSH.
+- **`deploy-backend.yml`, `deploy-website-restaurant.yml`, `deploy-website-admin.yml`, `deploy-website-housing.yml`** — on pushes to main, path-filtered to the app's directory plus shared workspace files (the two website workflows that consume `libs/` also watch `libs/**`), so only apps affected by the push deploy (plus `workflow_dispatch` for manual redeploys). Each run is gated on CI: a first `wait-for-ci` job polls the `ci.yml` run for the same commit and fails unless it succeeded, so a push whose affected build/test/lint is red (or whose CI run was cancelled by a follow-up push) fails the deploy visibly instead of shipping — re-run CI for that commit and then the deploy's failed jobs, or use `workflow_dispatch`, which deliberately bypasses the gate. Each workflow replicates the same pipeline: build the app image from the repo-root Docker context, push to Docker Hub (`lepetitsaintthomas/backend|web-restaurant|web-admin|web-housing`), scp compose/Caddy config to the EC2 box, then pull + `docker compose up` (and a validated Caddy reload for the websites) over SSH.
 
-Deploy secrets resolve environment → repo → org. `DOCKER_USERNAME` / `DOCKER_PASSWORD` / `EC2_HOST` / `EC2_USERNAME` / `EC2_PRIVATE_KEY` exist at org level, but the three original repos each carried their own repo-level values (different hosts/keys per app). Each deploy job therefore runs in a GitHub environment named after its app (`backend`, `website-restaurant`, `website-housing`); put the per-app `EC2_*` values there — an environment with no secrets falls back to the org-level ones.
+Deploy secrets resolve environment → repo → org. `DOCKER_USERNAME` / `DOCKER_PASSWORD` / `EC2_HOST` / `EC2_USERNAME` / `EC2_PRIVATE_KEY` exist at org level, but org-level secrets don't resolve on the current GitHub plan, so `DOCKER_*` need repo-level values and each deploy job runs in a GitHub environment named after its app (`backend`, `website-restaurant`, `website-admin`, `website-housing`) holding that app's `EC2_*` values (different hosts/keys per app). The three website boxes cannot be shared: each deploy assumes `/home/ubuntu/app`, `container_name: app`, port 3000 and `/etc/caddy/Caddyfile`.
 
 The app Dockerfiles build from the repo root context so dependencies install through the workspace's `pnpm-lock.yaml` (e.g. `docker build -f apps/website-housing/Dockerfile --target runner .`); each app's `docker-compose.yml` already points its build context here.

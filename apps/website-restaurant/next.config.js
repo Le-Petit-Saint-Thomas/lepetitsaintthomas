@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const path = require('path');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -7,6 +6,8 @@ const nextConfig = {
   // Allow dev resources (HMR, etc.) to be requested from any host on the
   // local 192.168.1.0/24 subnet (e.g. phones/other devices on the LAN).
   allowedDevOrigins: ['192.168.1.*'],
+  // Workspace libs ship raw TypeScript; Next transpiles them into the build.
+  transpilePackages: ['@lpst/api-hooks', '@lpst/shared-ui'],
   images: {
     // Serve modern formats first; AVIF is ~30% smaller than WebP and both
     // fall back to the source for unsupported browsers.
@@ -15,8 +16,23 @@ const nextConfig = {
     // the optimizer would otherwise generate and reference in srcset.
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
   },
-  sassOptions: {
-    includePaths: [path.join(__dirname, 'src/styles')],
+  // The admin backoffice moved to apps/website-admin, served on its own
+  // subdomain. Redirects run before the next-intl middleware (proxy.ts), so
+  // /admin never gets locale-prefixed. Query strings are preserved, which the
+  // backend's OAuth callback redirect (…/admin?error=…) relies on.
+  async redirects() {
+    return [
+      {
+        source: '/admin',
+        destination: 'https://admin.lepetitsaintthomas.com/',
+        permanent: true,
+      },
+      {
+        source: '/admin/:path*',
+        destination: 'https://admin.lepetitsaintthomas.com/:path*',
+        permanent: true,
+      },
+    ];
   },
 };
 

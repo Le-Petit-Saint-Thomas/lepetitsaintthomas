@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ReservationForm } from "@/components/ReservationForm";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 type FormType = "restaurant" | "catering";
 

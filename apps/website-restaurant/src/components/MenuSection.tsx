@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { MenuViewer } from "@/components/MenuViewer";
 import { TakeawayViewer } from "@/components/TakeawayViewer";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 type MenuTab = "menu" | "takeaway";
 

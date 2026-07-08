@@ -4,7 +4,7 @@ This document explains how to configure Google OAuth2 authentication for the bac
 
 ## Overview
 
-The authentication system uses Google OAuth2 with the authorization code flow (server-side). Only users with `@lepetitsaintthomas.com` email addresses are allowed to access the admin panel.
+The authentication system uses Google OAuth2 with the authorization code flow (server-side). Only users with `@lepetitsaintthomas.com` email addresses are allowed to access the admin panel (`apps/website-admin` — admin.lepetitsaintthomas.com in production, `http://localhost:3001` in dev).
 
 ## Architecture
 
@@ -18,7 +18,7 @@ The authentication system uses Google OAuth2 with the authorization code flow (s
 6. Backend exchanges the code for tokens
 7. Backend validates the email domain (`@lepetitsaintthomas.com`)
 8. If valid, creates/updates user in database and sets session
-9. Backend redirects to frontend admin page
+9. Backend redirects to the admin app: `ADMIN_CLIENT_URL`, falling back to `${CLIENT_URL}/admin`, which the restaurant site permanently redirects to the admin host (query strings preserved)
 
 ### Endpoints
 
@@ -76,8 +76,12 @@ The authentication system uses Google OAuth2 with the authorization code flow (s
 PORT=4000
 NODE_ENV=development  # or 'production'
 
-# Client URL (for redirects after auth)
+# Client URL (fallback base for redirects after auth)
 CLIENT_URL=http://localhost:3000  # or https://lepetitsaintthomas.com
+
+# Where OAuth login/logout flows land the admin user. Optional — defaults to
+# ${CLIENT_URL}/admin, which the restaurant site redirects to the admin host.
+ADMIN_CLIENT_URL=http://localhost:3001  # or https://admin.lepetitsaintthomas.com
 
 # Session configuration
 SESSION_KEY=your-secure-random-session-key-at-least-32-chars
@@ -90,7 +94,9 @@ GOOGLE_CLIENT_SECRET=your-google-client-secret
 DATABASE_URL=postgresql://user:password@host:5432/database
 ```
 
-### Frontend (.env.local)
+### Admin frontend (`apps/website-admin`)
+
+The admin app's committed `.env.development` / `.env.production` already set:
 
 ```bash
 # API URL
@@ -132,16 +138,18 @@ Only specific origins are allowed:
 
 - `http://localhost:3000` (development)
 - `https://localhost:3000` (development)
+- `http://localhost:3001` (admin app development)
 - `https://lepetitsaintthomas.com` (production)
 - `https://www.lepetitsaintthomas.com` (production)
+- `https://admin.lepetitsaintthomas.com` (admin app production)
 
 ## Testing Locally
 
-1. Set up environment variables in `.env.localhost`
+1. Set up environment variables in `.env.localhost` (include `ADMIN_CLIENT_URL=http://localhost:3001` so the flow lands back on the local admin app)
 2. Run database migration: `pnpm run prisma:deploy`
 3. Start the server: `pnpm run start:dev`
-4. In another terminal, start the frontend: `pnpm run dev` (in `apps/website-restaurant`)
-5. Navigate to `http://localhost:3000/admin`
+4. In another terminal, start the admin app: `pnpm run dev` (in `apps/website-admin`)
+5. Navigate to `http://localhost:3001`
 6. Click "Login with Google"
 7. Authenticate with a `@lepetitsaintthomas.com` email
 

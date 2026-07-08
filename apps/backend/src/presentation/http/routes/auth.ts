@@ -46,19 +46,19 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
     passport.authenticate('google', (err: Error | null, user: User | undefined) => {
       if (err) {
         logger.error({ message: 'OAuth authentication error', error: err.message });
-        return res.redirect(`${config.clientURL}/admin?error=auth_error`);
+        return res.redirect(`${config.adminClientURL}?error=auth_error`);
       }
 
       if (!user) {
-        return res.redirect(`${config.clientURL}/admin?error=auth_failed`);
+        return res.redirect(`${config.adminClientURL}?error=auth_failed`);
       }
 
       req.logIn(user, (loginErr) => {
         if (loginErr) {
           logger.error({ message: 'Error during login', error: loginErr.message });
-          return res.redirect(`${config.clientURL}/admin?error=login_error`);
+          return res.redirect(`${config.adminClientURL}?error=login_error`);
         }
-        return res.redirect(`${config.clientURL}/admin`);
+        return res.redirect(`${config.adminClientURL}`);
       });
     })(req, res, next);
   });
@@ -117,14 +117,14 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
     req.logout((err) => {
       if (err) {
         logger.error({ message: 'Error during logout', error: err.message });
-        return res.redirect(`${config.clientURL}/admin?error=logout_failed`);
+        return res.redirect(`${config.adminClientURL}?error=logout_failed`);
       }
       req.session.destroy((destroyErr) => {
         if (destroyErr) {
           logger.error({ message: 'Error destroying session', error: destroyErr.message });
         }
         res.clearCookie('connect.sid');
-        return res.redirect(`${config.clientURL}/admin`);
+        return res.redirect(`${config.adminClientURL}`);
       });
     });
   });

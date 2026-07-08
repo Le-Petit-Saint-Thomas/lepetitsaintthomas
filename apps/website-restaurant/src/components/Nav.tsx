@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
 const HAMBURGER_TRANSITION = { duration: 0.6, ease: [0.65, 0, 0.35, 1] as const };

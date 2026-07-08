@@ -21,12 +21,15 @@ FROM node:${NODE_VERSION} AS dependencies
 WORKDIR /repo
 
 # Copy the workspace manifests first to leverage Docker's caching mechanism.
-# Every app's package.json is needed for the frozen-lockfile check, even
-# though only this app's dependencies are installed.
+# Every workspace package's package.json is needed for the frozen-lockfile
+# check, even though only this app's dependencies are installed.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/backend/package.json apps/backend/
+COPY apps/website-admin/package.json apps/website-admin/
 COPY apps/website-restaurant/package.json apps/website-restaurant/
 COPY apps/website-housing/package.json apps/website-housing/
+COPY libs/api-hooks/package.json libs/api-hooks/
+COPY libs/shared-ui/package.json libs/shared-ui/
 
 # Install this app's dependencies with frozen lockfile for reproducible builds
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \

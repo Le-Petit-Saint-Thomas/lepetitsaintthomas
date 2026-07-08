@@ -28,6 +28,7 @@ on:
       - main
     paths:
       - 'apps/website-restaurant/**'
+      - 'libs/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'

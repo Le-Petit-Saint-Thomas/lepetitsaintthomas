@@ -1,0 +1,149 @@
+# Deploy apps/website-admin (admin.lepetitsaintthomas.com) to AWS EC2 —
+# same pipeline as deploy-website-restaurant.yml: build + push
+# lepetitsaintthomas/web-admin to Docker Hub, copy the Caddyfile + compose
+# config to the box, then docker-compose pull + up and a validated Caddy
+# reload over SSH.
+#
+# - Runs only on pushes to main that touch the app, the shared workspace libs
+#   it builds from, or shared workspace files.
+# - Docker build context is the repo root with the app's Dockerfile
+#   (workspace-aware image; single pnpm-lock.yaml).
+# - Deploys queue instead of being cancelled mid-rollout.
+# - Gated on CI: the deploy job runs only after ci.yml has succeeded for the
+#   same commit (wait-for-ci job below). Manual workflow_dispatch bypasses
+#   the gate on purpose — it is the emergency/redeploy escape hatch.
+#
+# Secrets resolve environment -> repo -> org. EC2_* belong in the
+# `website-admin` GitHub environment (this app's own EC2 instance);
+# DOCKER_* need repo-level values (org-level secrets don't resolve on the
+# current GitHub plan). See README "CI / deploy".
+name: Deploy website-admin
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/website-admin/**'
+      - 'libs/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.dockerignore'
+      - '.github/workflows/deploy-website-admin.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-website-admin-main
+  cancel-in-progress: false
+
+jobs:
+  # Block until the CI workflow (nx affected build/test/lint) has completed
+  # for this exact commit, and fail unless it succeeded. CI runs on every push
+  # to main (ci.yml has no paths filter), so a run for this sha always exists;
+  # a push that skips Actions entirely ([skip ci]) also skips this workflow,
+  # so the gate cannot hang on that. Fail-closed: a missing, failed, or
+  # cancelled CI run (e.g. superseded by a rapid follow-up push — ci.yml
+  # cancels in-progress runs) fails this job loudly and nothing deploys.
+  # Recover by re-running CI for the commit and then this run's failed jobs,
+  # or with a manual workflow_dispatch (which skips the gate).
+  wait-for-ci:
+    name: Wait for CI success
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Poll the CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Up to 30 minutes: 90 polls, 20s apart.
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+              --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
+              || echo "pending api-error")
+            status=${state% *}
+            conclusion=${state#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "CI succeeded for ${{ github.sha }}."
+                exit 0
+              fi
+              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              exit 1
+            fi
+            echo "CI not finished (status: $status); retrying in 20s..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          exit 1
+
+  deploy:
+    name: Deploying to AWS EC2
+    needs: wait-for-ci
+    # Deploy behind a green CI gate; manual dispatch skips the gate (its
+    # purpose), so accept the gate job being skipped on workflow_dispatch.
+    if: ${{ !cancelled() && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    environment: website-admin
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          file: apps/website-admin/Dockerfile
+          # The EC2 host is x86_64; amd64 only (see the housing deploy note).
+          platforms: linux/amd64
+          tags: lepetitsaintthomas/web-admin
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
+
+      - name: Copy Caddy and Docker Compose config to AWS EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          source: 'apps/website-admin/Caddyfile,apps/website-admin/docker-compose.yml,apps/website-admin/.env.production'
+          # Flatten apps/website-admin/ so files land directly in ~/app.
+          strip_components: 2
+          target: /home/ubuntu/app
+
+      - name: Deploy to AWS EC2
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD
+          script: |
+            cd ~/app
+            sudo docker-compose down
+            printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin && docker pull lepetitsaintthomas/web-admin
+            sudo docker-compose up -d
+            sudo docker image prune -af
+            docker logout
+            # Apply the Caddyfile: Caddy reads /etc/caddy/Caddyfile (systemd),
+            # but the scp step only drops it in ~/app. Validate first so a bad
+            # config never reaches the running server, then install + reload.
+            caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy

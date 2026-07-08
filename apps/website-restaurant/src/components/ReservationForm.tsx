@@ -2,13 +2,13 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { DateField } from "@/components/ui/date-field";
-import { useCreateBooking } from "@/hooks/booking/booking";
-import { usePublicBlockedDates, fromIsoDay } from "@/hooks/blockedDates";
+import { cn } from "@lpst/shared-ui/utils";
+import { Input } from "@lpst/shared-ui/input";
+import { Textarea } from "@lpst/shared-ui/textarea";
+import { Label } from "@lpst/shared-ui/label";
+import { DateField } from "@lpst/shared-ui/date-field";
+import { useCreateBooking } from "@lpst/api-hooks/booking";
+import { usePublicBlockedDates, fromIsoDay } from "@lpst/api-hooks/blocked-dates";
 
 type Variant = "restaurant" | "catering";
 
