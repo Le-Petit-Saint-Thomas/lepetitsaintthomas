@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 type VideoTeaserProps = {
   /** WebM source (served to browsers that support VP9). */

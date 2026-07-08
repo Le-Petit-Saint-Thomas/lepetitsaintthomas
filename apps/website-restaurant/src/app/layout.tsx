@@ -50,10 +50,10 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-// Root layout: just the document shell. `lang` follows the active locale (set by
-// the next-intl middleware; falls back to the default locale for /admin). The
-// public marketing chrome lives in app/[locale]/(site)/layout.tsx; the admin
-// shell in app/admin/layout.tsx.
+// Root layout: just the document shell. `lang` follows the active locale (set
+// by the next-intl middleware). The public marketing chrome lives in
+// app/[locale]/(site)/layout.tsx; the admin backoffice moved to
+// apps/website-admin (admin.lepetitsaintthomas.com).
 export default async function RootLayout({
   children,
 }: {

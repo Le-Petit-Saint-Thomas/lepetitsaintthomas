@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { LPSTPayPalForm } from "@/components/paypalForm";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 export type CoffretItem = { title: string; detail?: string };
 

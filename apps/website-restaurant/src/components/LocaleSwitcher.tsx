@@ -3,7 +3,7 @@
 import { useLocale } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 /**
  * Language picker — renders "FR / EN" and swaps the locale in place, preserving

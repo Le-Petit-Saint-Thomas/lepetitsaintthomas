@@ -1,5 +1,5 @@
 import { Link } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 import { MotionH2 } from "@/components/motion/MotionH2";
 import { AnimatedFadeUp } from "@/components/motion/AnimatedFadeUp";
 import { ParallaxImage } from "@/components/motion/ParallaxImage";

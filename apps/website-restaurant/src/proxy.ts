@@ -4,7 +4,9 @@ import { routing } from "./i18n/routing";
 export default createMiddleware(routing);
 
 export const config = {
-  // Run on every path EXCEPT the admin tree, API routes, Next internals and any
-  // file with an extension (images, fonts, etc.). Admin stays un-localized.
-  matcher: ["/((?!admin|api|_next|_vercel|.*\\..*).*)"],
+  // Run on every path EXCEPT API routes, Next internals and any file with an
+  // extension (images, fonts, etc.). /admin needs no exclusion anymore: the
+  // permanent redirect to admin.lepetitsaintthomas.com in next.config.js is
+  // applied before this middleware runs.
+  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
 };

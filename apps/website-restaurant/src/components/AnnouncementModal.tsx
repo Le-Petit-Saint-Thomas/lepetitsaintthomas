@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { usePublicAnnouncement } from "@/hooks/announcement";
+import { usePublicAnnouncement } from "@lpst/api-hooks/announcement";
 
 /**
  * Site-wide announcement modal (App Router). Modern, Ant-free replacement for

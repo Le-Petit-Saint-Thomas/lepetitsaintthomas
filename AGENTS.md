@@ -22,10 +22,25 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `workflow_dispatch` bypasses the gate by design.
   Recover any original workflow with
   `git show bec900f^:apps/<app>/.github/workflows/<file>`.
-- Nx project names (`backend`, `website-restaurant`, `website-housing`) are set
-  via each app's `package.json` `nx.name` and differ from the npm package
-  names. Targets are inferred from package scripts; backend's
-  build/test/lint depend on `prisma:generate` (declared under its `nx` key).
+- Nx project names (`backend`, `website-restaurant`, `website-admin`,
+  `website-housing`, `api-hooks`, `shared-ui`) are set via each package's
+  `package.json` `nx.name` and differ from the npm package names. Targets are
+  inferred from package scripts; backend's build/test/lint depend on
+  `prisma:generate` (declared under its `nx` key).
+- `apps/website-admin` (admin.lepetitsaintthomas.com) was extracted from
+  website-restaurant's `/admin` tree; the restaurant app 308-redirects
+  `/admin(/:path*)` to the admin host (query strings preserved — the
+  backend's OAuth callbacks rely on that until `ADMIN_CLIENT_URL` is set on
+  the backend box). Shared code lives in `libs/api-hooks` (SWR hooks + API
+  types + `API_URL`) and `libs/shared-ui` (brand UI + `cn`), both raw-TS
+  workspace packages: consumed via `transpilePackages` in each website's
+  next.config.js, subpath `exports` maps pointing at `.ts(x)` sources, and an
+  extra Tailwind `@source "../../../../libs/shared-ui/src"` line in each
+  app's globals.css (Tailwind v4 doesn't scan outside the app dir by itself).
+  Lib `build` = `tsc --noEmit` (typecheck only). The website Dockerfiles
+  install with `pnpm install --filter "{./apps/<app>}..."` — the `{dir}...`
+  form pulls in the libs' own dependencies; a plain `./apps/<app>` filter
+  would leave axios/swr etc. uninstalled.
 
 ## Sharp edges
 
@@ -49,11 +64,11 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   org level, but each original repo carried repo-level values of the SAME
   names (updated on different dates — per-app hosts/keys). The monorepo deploy
   jobs run in per-app GitHub environments (`backend`, `website-restaurant`,
-  `website-housing`) whose secrets must hold those per-app values; an empty
-  environment silently falls back to the org secrets, which may point at the
-  wrong box. Restaurant and housing both deploy to `/home/ubuntu/app`,
-  `container_name: app`, port 3000, and install `/etc/caddy/Caddyfile` — they
-  can only coexist on DIFFERENT hosts.
+  `website-admin`, `website-housing`) whose secrets must hold those per-app
+  values; org-level secrets don't resolve on the current GitHub plan, so
+  `DOCKER_*` need repo-level values. The websites all deploy to
+  `/home/ubuntu/app`, `container_name: app`, port 3000, and install
+  `/etc/caddy/Caddyfile` — they can only coexist on DIFFERENT hosts.
 - **`pnpm audit` is workspace-wide** (identical output from any app dir), so
   per-app audit scoping is impossible; `audit.yml` runs one workspace-level
   `--prod --audit-level=high` pass. Both original Audit workflows were
@@ -77,4 +92,4 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   its git history** — the box's `/home/ubuntu/backend/.env.production` is the
   real source of truth and the monorepo workflow no longer pretends to copy
   it. The websites' `.env.production` handling differs per app: restaurant's
-  is committed and scp'd; housing's lives only on the EC2 box.
+  and admin's are committed and scp'd; housing's lives only on the EC2 box.

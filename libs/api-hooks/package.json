@@ -1,0 +1,37 @@
+{
+  "name": "@lpst/api-hooks",
+  "version": "0.0.0",
+  "private": true,
+  "nx": {
+    "name": "api-hooks"
+  },
+  "exports": {
+    "./config": "./src/config/api.ts",
+    "./types": "./src/types/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./booking": "./src/booking/index.ts",
+    "./menu": "./src/menu/index.ts",
+    "./announcement": "./src/announcement/index.ts",
+    "./blocked-dates": "./src/blockedDates/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "axios": "1.17.0",
+    "swr": "2.4.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.11.25",
+    "@types/react": "19.2.17",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.2.9",
+    "eslint-config-prettier": "10.1.8",
+    "react": "19.2.7",
+    "typescript": "5.4.2"
+  }
+}

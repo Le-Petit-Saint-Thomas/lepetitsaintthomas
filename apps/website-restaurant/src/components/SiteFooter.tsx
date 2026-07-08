@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import * as CookieConsent from "vanilla-cookieconsent";
 import { FacebookIcon, InstagramIcon, TripadvisorIcon } from "@/components/icons";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
-import { cn } from "@/lib/utils";
+import { cn } from "@lpst/shared-ui/utils";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const container = {

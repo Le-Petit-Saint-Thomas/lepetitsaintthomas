@@ -1,0 +1,50 @@
+{
+  "name": "lpst-website-admin",
+  "version": "1.0.0",
+  "private": true,
+  "nx": {
+    "name": "website-admin"
+  },
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@lpst/api-hooks": "workspace:*",
+    "@lpst/shared-ui": "workspace:*",
+    "@tiptap/extension-link": "^3.15.3",
+    "@tiptap/extension-placeholder": "^3.15.3",
+    "@tiptap/pm": "^3.15.3",
+    "@tiptap/react": "^3.15.3",
+    "@tiptap/starter-kit": "^3.15.3",
+    "lucide-react": "^1.17.0",
+    "next": "16.2.9",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "sonner": "^2.0.7",
+    "typescript": "5.4.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/node": "20.11.25",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.2.9",
+    "eslint-config-prettier": "10.1.8",
+    "postcss": "8.4.35",
+    "prettier": "3.2.5",
+    "sass": "1.71.1",
+    "tailwindcss": "^4.3.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "volta": {
+    "node": "22.11.0",
+    "npm": "10.9.0"
+  }
+}
