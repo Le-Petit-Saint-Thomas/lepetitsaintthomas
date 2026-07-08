@@ -1,14 +1,14 @@
 # Le Petit Saint Thomas — Website
 
-Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a BIB Michelin / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée — plus its `/admin` backoffice. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `apps/website-housing`.
+Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a BIB Michelin / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `apps/website-housing`; its former `/admin` backoffice now lives in `apps/website-admin` (admin.lepetitsaintthomas.com).
 
 ## Stack
 
 - **Framework:** Next.js 16.2 (App Router, React 19, TypeScript)
 - **i18n:** next-intl 4 — French (default) at `/`, English at `/en` (`localePrefix: as-needed`)
-- **Styling:** Tailwind CSS v4 + SCSS; shadcn/ui + Base UI (`@base-ui/react`) primitives
+- **Styling:** Tailwind CSS v4; shared brand UI primitives from `@lpst/shared-ui` (`libs/shared-ui`)
 - **Animations:** framer-motion; smooth scroll via Lenis
-- **Data:** SWR + axios against the backend API (`apps/backend`)
+- **Data:** SWR + axios via `@lpst/api-hooks` (`libs/api-hooks`) against the backend API (`apps/backend`)
 - **Menus:** PDF rendering via react-pdf / pdfjs-dist (see `AGENTS.md` for the `pdfjs-dist` sharp edge)
 - **Analytics:** GA4 (gtag.js), consent-gated via vanilla-cookieconsent; Core Web Vitals reported with attribution (`src/lib/webVitals.ts`)
 
@@ -26,9 +26,9 @@ Localized — French at the root, English under `/en`.
 - `/about` — About
 - `/cgv`, `/mentions-legales` — Legal pages
 
-### Admin (`/admin`)
+### Admin
 
-Backoffice gated by Google OAuth through the backend (only `@lepetitsaintthomas.com` accounts; see `apps/backend/docs/GOOGLE_OAUTH_SETUP.md`): bookings, menus, announcement banner, and availability (blocked calendar dates). The admin tree renders outside next-intl and uses hardcoded French strings.
+The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.com). This app's `next.config.js` permanently redirects `/admin` and `/admin/:path*` there, query strings preserved — the backend's OAuth callback relies on that until `ADMIN_CLIENT_URL` is set on the backend box.
 
 ## Content & i18n
 
@@ -52,7 +52,7 @@ pnpm build         # Production build
 pnpm analyze       # Build with the bundle analyzer
 ```
 
-Environment is committed: `.env.development` / `.env.production` set `NEXT_PUBLIC_API_URL` (backend base URL — the build fails if unset, see `src/config/api.ts`) and `NEXT_PUBLIC_MEASUREMENT_ID` (GA4). Booking and admin features need the backend running locally (`pnpm nx run backend:start:dev`).
+Environment is committed: `.env.development` / `.env.production` set `NEXT_PUBLIC_API_URL` (backend base URL — the build fails if unset, see `libs/api-hooks/src/config/api.ts`) and `NEXT_PUBLIC_MEASUREMENT_ID` (GA4). Booking features need the backend running locally (`pnpm nx run backend:start:dev`).
 
 ## Deployment
 
@@ -71,14 +71,11 @@ docker compose up app --build   # local production-like container
 ```
 src/
   app/[locale]/(site)/  # public localized pages
-  app/admin/            # backoffice (Google OAuth via the backend)
-  components/           # nav, footer, page sections, ui primitives, pdfViewer
-  config/               # api.ts (API base URL), site.ts, seo.ts
-  hooks/                # SWR data hooks (booking, menu, announcement, blocked dates, auth…)
+  components/           # nav, footer, page sections, pdfViewer (shared ui primitives live in libs/shared-ui)
+  config/               # site.ts, seo.ts (API base URL comes from @lpst/api-hooks)
+  hooks/                # newsletter subscription + window hooks (shared SWR data hooks live in libs/api-hooks)
   i18n/                 # next-intl routing + request config
   lib/                  # structured data, web vitals, utilities
-  styles/               # SCSS
-  types/                # TypeScript interfaces
 messages/{fr,en}/       # per-namespace UI strings (JSON)
 make/                   # Make.com scenario blueprint (PayPal gift-card flow)
 docs/superpowers/       # historical plans/specs
