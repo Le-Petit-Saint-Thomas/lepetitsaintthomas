@@ -156,3 +156,24 @@ jobs:
             # Install the version-controlled Caddyfile. Validate first so a bad
             # config never reaches the running server, then install + reload.
             caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+      # The SSH script above succeeds as soon as `docker compose up -d`
+      # returns, even if the container then crash-loops (real incident:
+      # 2026-07-08 backend 502 from a missing prisma binary target). Poll the
+      # public URL from the runner and fail the run if the app never comes up.
+      # The container swap causes a brief 502 window, hence the retries.
+      - name: Verify deployment health
+        run: |
+          url="https://leclosdupetitsaintthomas.com/"
+          # Up to ~2 minutes: 24 polls, 5s apart.
+          for _ in $(seq 1 24); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$url" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Healthy: $url returned 200."
+              exit 0
+            fi
+            echo "Not healthy yet (HTTP $code); retrying in 5s..."
+            sleep 5
+          done
+          echo "Deploy verification failed: $url never returned 200."
+          exit 1
