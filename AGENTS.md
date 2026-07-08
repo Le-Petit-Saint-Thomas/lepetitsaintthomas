@@ -12,7 +12,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   2022 root commit; website-housing was forked from website-restaurant, which
   is why their histories interleave). Per-app `.github/workflows/` were deleted
   post-import; root `.github/workflows/` now holds unified CI (`ci.yml`,
-  `audit.yml`) and per-app path-filtered deploys (see README "CI / deploy").
+  `audit.yml`) and per-app path-filtered deploys, each gated on a green
+  `ci.yml` run for the same commit via an in-workflow `wait-for-ci` poll job
+  (see README "CI / deploy"). The gate deliberately keeps the `push` +
+  `paths:` triggers instead of `workflow_run`: `workflow_run` loses native
+  path filtering, and with ci.yml's `cancel-in-progress: true` a rapid
+  follow-up push cancels the prior commit's CI, whose app changes would then
+  silently never deploy — the poll job fails loudly instead.
+  `workflow_dispatch` bypasses the gate by design.
   Recover any original workflow with
   `git show bec900f^:apps/<app>/.github/workflows/<file>`.
 - Nx project names (`backend`, `website-restaurant`, `website-housing`) are set

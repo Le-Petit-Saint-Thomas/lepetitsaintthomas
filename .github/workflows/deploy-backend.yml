@@ -13,6 +13,9 @@
 #   repo (the old scp step skipped it) — the copy already on the EC2 box at
 #   /home/ubuntu/backend/.env.production is the source of truth.
 # - Deploys queue instead of racing (concurrency group, no cancel mid-rollout).
+# - Gated on CI: the deploy job runs only after ci.yml has succeeded for the
+#   same commit (wait-for-ci job below). Manual workflow_dispatch bypasses
+#   the gate on purpose — it is the emergency/redeploy escape hatch.
 #
 # Secrets resolve environment -> repo -> org. EC2_* belong in the `backend`
 # GitHub environment (each original repo had its own values); DOCKER_* fall
@@ -37,8 +40,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Block until the CI workflow (nx affected build/test/lint) has completed
+  # for this exact commit, and fail unless it succeeded. CI runs on every push
+  # to main (ci.yml has no paths filter), so a run for this sha always exists;
+  # a push that skips Actions entirely ([skip ci]) also skips this workflow,
+  # so the gate cannot hang on that. Fail-closed: a missing, failed, or
+  # cancelled CI run (e.g. superseded by a rapid follow-up push — ci.yml
+  # cancels in-progress runs) fails this job loudly and nothing deploys.
+  # Recover by re-running CI for the commit and then this run's failed jobs,
+  # or with a manual workflow_dispatch (which skips the gate).
+  wait-for-ci:
+    name: Wait for CI success
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poll the CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Up to 30 minutes: 90 polls, 20s apart.
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+              --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
+              || echo "pending api-error")
+            status=${state% *}
+            conclusion=${state#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "CI succeeded for ${{ github.sha }}."
+                exit 0
+              fi
+              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              exit 1
+            fi
+            echo "CI not finished (status: $status); retrying in 20s..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          exit 1
+
   deploy:
     name: Deploying to AWS EC2
+    needs: wait-for-ci
+    # Deploy behind a green CI gate; manual dispatch skips the gate (its
+    # purpose), so accept the gate job being skipped on workflow_dispatch.
+    if: ${{ !cancelled() && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     environment: backend
 
