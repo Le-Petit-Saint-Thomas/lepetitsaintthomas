@@ -29,9 +29,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   newer pg-protocol/logform type declarations break its `tsc`; react-hooks
   7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
   only when upgrading that app's toolchain.
-- **backend `test` runs `jest --passWithNoTests`** (no test files exist yet);
-  the original watch-mode script lives on as `test:watch`. The old `prepare:
-  husky install` was dropped — husky can't install hooks from a subdirectory.
+- **backend `test` runs `jest --collectCoverage`** against the real suite in
+  `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
+  server), configured via `apps/backend/jest.config.js`, typechecked by
+  ts-jest, and eslint-ignored; the original watch-mode script lives on as
+  `test:watch`. The old `prepare: husky install` was dropped — husky can't
+  install hooks from a subdirectory.
 - **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
   `--no-overwrite` (the flag made every second build fail with EEXIST).
 - **Deploy secrets are three-layered.** The five names (`DOCKER_USERNAME`,
@@ -47,7 +50,22 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - **`pnpm audit` is workspace-wide** (identical output from any app dir), so
   per-app audit scoping is impossible; `audit.yml` runs one workspace-level
   `--prod --audit-level=high` pass. Both original Audit workflows were
-  already failing (high advisories) when the monorepo CI was created.
+  already failing (high advisories) when the monorepo CI was created; the
+  backlog was cleared in July 2026 (next 16.2.9 in housing, nodemailer ^9 in
+  backend — nodemailer <9.0.1 has an unfixable high, GHSA-p6gq-j5cr-w38f).
+- **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
+  the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
+  code against the v6 API surface and will not surface v9-only API/option
+  changes to future callers. The jest mail-flow tests in `apps/backend/tests/`
+  (real SMTP round-trip against an in-process server) are what actually
+  verifies runtime behaviour; bump the types together with backend TypeScript.
+- **backend's `@dotenvx/dotenvx` dependency is unused** — no import, script,
+  or Dockerfile references it (env loading uses `dotenv`/`dotenv-cli`). It was
+  kept (bumped to ^2.1.4 to silence its transitive undici/tmp advisories) but
+  is a safe candidate for removal. Same for `nodemailer-express-handlebars`
+  (^6.1.0): no import/require anywhere in backend — mail templates are
+  compiled with plain `handlebars` from `.hbs` files via `fs.readFileSync` —
+  and it is the only package placing a peer constraint on `nodemailer`.
 - **backend's old deploy scp'd `./.env.production`, which never existed in
   its git history** — the box's `/home/ubuntu/backend/.env.production` is the
   real source of truth and the monorepo workflow no longer pretends to copy

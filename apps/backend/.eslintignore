@@ -15,3 +15,8 @@ coverage/
 
 ## Lint
 commitlint.config.js
+
+## Tests (outside tsconfig "include", so the project-based parser can't see
+## them; ts-jest typechecks them strictly at test time instead)
+tests/
+jest.config.js
