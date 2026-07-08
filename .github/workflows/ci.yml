@@ -8,6 +8,13 @@
 # every project; a root docs-only change runs nothing. backend's
 # build/test/lint depend on prisma:generate (declared under its package.json
 # `nx` key), so Nx runs it automatically first.
+#
+# The deploy-*.yml workflows gate on this workflow: their wait-for-ci job
+# polls `actions/workflows/ci.yml/runs?head_sha=<sha>&event=push` and deploys
+# only on success. That gate relies on this file keeping its name (ci.yml)
+# and its unfiltered push-to-main trigger (a run exists for every push), and
+# on cancel-in-progress below: a run superseded by a follow-up push concludes
+# `cancelled`, which fails the gate loudly instead of deploying untested code.
 name: CI
 
 on:
