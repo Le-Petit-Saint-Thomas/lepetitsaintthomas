@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@lpst/api-hooks/auth";
 import { usePropertyContext } from "./PropertyProvider";
+import { PropertySwitcher } from "./PropertySwitcher";
 
 interface NavEntry {
   href: string;
@@ -106,14 +107,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="border-b border-border px-3 py-3">
-        <div className="border border-border bg-white px-3 py-2">
-          <p className="font-barlow text-[10px] font-semibold uppercase tracking-[0.16em] text-foreground/40">
-            Propriété
-          </p>
-          <p className="mt-0.5 font-serif text-base italic leading-tight text-foreground">
-            {property.shortName}
-          </p>
-        </div>
+        <PropertySwitcher />
       </div>
 
       <nav className="flex flex-col py-3">

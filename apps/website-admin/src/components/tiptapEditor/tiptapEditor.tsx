@@ -32,6 +32,10 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
         heading: {
           levels: [1, 2, 3],
         },
+        // StarterKit v3 bundles its own Link; disable it so the explicit
+        // Link.configure below (openOnClick:false + tiptap-link class) is the
+        // single link extension — avoids a duplicate-extension warning.
+        link: false,
       }),
       Link.configure({
         openOnClick: false,

@@ -62,11 +62,14 @@
   --font-sans: var(--font-barlow);
   --font-display: var(--font-goudy);
 
-  /* Radii — sharp editorial (the legacy site is square-cornered) */
+  /* Radii — sharp editorial (the legacy site is square-cornered). --radius-lg
+     is the shared-ui Button's corner (rounded-lg); pinned to 0 here so the
+     Button matches the app's bespoke square buttons (login CTA, logout,
+     confirm-dialog) per the brand charter (--radius:0). */
   --radius: 0px;
   --radius-sm: 0px;
   --radius-md: 0px;
-  --radius-lg: 2px;
+  --radius-lg: 0px;
   --radius-xl: 4px;
   --radius-2xl: 8px;
   --radius-3xl: 12px;

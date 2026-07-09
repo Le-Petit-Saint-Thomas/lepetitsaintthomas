@@ -6,8 +6,9 @@ import Image from "next/image";
 import { Menu as MenuIcon, X } from "lucide-react";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@lpst/api-hooks/auth";
-import { PropertyProvider } from "./PropertyProvider";
+import { PropertyProvider, usePropertyContext } from "./PropertyProvider";
 import { AdminSidebar } from "./AdminSidebar";
+import { ComingSoon } from "./ComingSoon";
 
 /**
  * Auth-aware chrome. Authenticated → persistent left sidebar (desktop) or a top
@@ -16,7 +17,12 @@ import { AdminSidebar } from "./AdminSidebar";
  */
 function Chrome({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
+  const { property } = usePropertyContext();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // A "coming_soon" property (Le Clos) has no backend yet: render the calm
+  // placeholder INSTEAD of the section content so its data hooks never mount
+  // and no network request fires.
+  const comingSoon = property.status !== "live";
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -84,7 +90,9 @@ function Chrome({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main className="min-w-0 flex-1">{children}</main>
+      <main className="min-w-0 flex-1">
+        {comingSoon ? <ComingSoon /> : children}
+      </main>
     </div>
   );
 }

@@ -34,8 +34,13 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
   const [propertyId, setPropertyId] = useState(DEFAULT_PROPERTY_ID);
 
   useEffect(() => {
+    // Read the persisted choice AFTER mount: rendering the default on both the
+    // server and the first client render avoids a hydration mismatch, so this
+    // setState-in-effect is intentional (not the cascading-render smell the
+    // rule targets).
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored && PROPERTIES.some((p) => p.id === stored)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPropertyId(stored);
     }
   }, []);
