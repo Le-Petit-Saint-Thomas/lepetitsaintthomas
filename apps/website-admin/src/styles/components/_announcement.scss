@@ -3,7 +3,7 @@
   font-family: var(--font-barlow), sans-serif;
   font-size: 14px;
   line-height: 1.7;
-  color: #333;
+  color: var(--color-foreground);
 
   // Ensure all child elements inherit font-family
   * {
@@ -16,7 +16,7 @@
 
   p {
     margin-bottom: 1rem;
-    
+
     &:last-child {
       margin-bottom: 0;
     }
@@ -40,7 +40,7 @@
     font-weight: 500;
 
     &:hover {
-      color: #c25e1c;
+      color: var(--color-primary);
     }
   }
 
@@ -50,17 +50,26 @@
     font-weight: 700;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     margin-top: 1.25rem;
     margin-bottom: 0.75rem;
     font-family: var(--font-barlow), sans-serif;
     font-weight: 600;
-    color: #222;
+    color: var(--color-foreground);
   }
 
-  h1 { font-size: 1.5rem; }
-  h2 { font-size: 1.25rem; }
-  h3 { font-size: 1.1rem; }
+  h1 {
+    font-size: 1.5rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  h3 {
+    font-size: 1.1rem;
+  }
 }
 
 // Announcement content display (modal, preview)
@@ -68,10 +77,11 @@
   @extend %announcement-base-styles;
 }
 
-// Tiptap Editor styles
+// Tiptap Editor styles — reconciled to the Tailwind brand: square corners,
+// brand borders, white/cream fills (no more rounded gray "other app" look).
 .tiptap-editor {
-  border: 1px solid #d9d9d9;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
   overflow: hidden;
 
   .tiptap-toolbar {
@@ -79,8 +89,8 @@
     flex-wrap: wrap;
     gap: 4px;
     padding: 8px 12px;
-    border-bottom: 1px solid #d9d9d9;
-    background: #fafafa;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-cream);
 
     button {
       display: inline-flex;
@@ -90,23 +100,23 @@
       height: 32px;
       padding: 0;
       border: 1px solid transparent;
-      border-radius: 4px;
+      border-radius: 0;
       background: transparent;
       cursor: pointer;
-      color: #666;
+      color: var(--color-muted-foreground);
       font-size: 14px;
       font-weight: 500;
       transition: all 0.2s;
 
       &:hover {
-        background: #e6e6e6;
-        color: #333;
+        background: var(--color-cream-2);
+        color: var(--color-foreground);
       }
 
       &.is-active {
-        background: #c25e1c;
-        color: white;
-        border-color: #c25e1c;
+        background: var(--color-primary);
+        color: #fff;
+        border-color: var(--color-primary);
       }
 
       &:disabled {
@@ -118,7 +128,7 @@
     .toolbar-divider {
       width: 1px;
       height: 24px;
-      background: #d9d9d9;
+      background: var(--color-border);
       margin: 4px 8px;
     }
   }
@@ -126,9 +136,7 @@
   .tiptap-content {
     padding: 16px;
     min-height: 300px;
-    background: #fafafa;
-    border-radius: 0 0 8px 8px;
-    border-left: 4px solid #c25e1c;
+    background: #fff;
 
     .ProseMirror {
       @extend %announcement-base-styles;
@@ -143,7 +151,8 @@
       p.is-editor-empty:first-child::before {
         content: attr(data-placeholder);
         float: left;
-        color: #adb5bd;
+        color: var(--color-muted-foreground);
+        opacity: 0.7;
         pointer-events: none;
         height: 0;
       }
@@ -153,14 +162,13 @@
 
 // Preview container style
 .announcement-preview {
-  border: 1px solid #d9d9d9;
-  border-left: 4px solid #c25e1c;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
   padding: 16px;
-  background: #fafafa;
+  background: var(--color-cream);
 
   .announcement-preview-title {
-    color: #c25e1c;
+    color: var(--color-primary);
     font-family: var(--font-barlow), sans-serif;
     font-weight: 500;
     font-size: 18px;

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Local SEO audit workspace (reports, venv, image backups)
 seo-audit/
+
+# modernization QA screenshots (not committed)
+/.screenshots/

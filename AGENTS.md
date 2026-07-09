@@ -45,6 +45,20 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   install with `pnpm install --filter "{./apps/<app>}..."` — the `{dir}...`
   form pulls in the libs' own dependencies; a plain `./apps/<app>` filter
   would leave axios/swr etc. uninstalled.
+- **website-admin is a persistent-sidebar backoffice with a two-property
+  seam.** `AdminShell` is an auth-aware layout (`AuthProvider` →
+  `PropertyProvider` → sidebar + `<main>`; login/loading stays full-bleed).
+  `src/lib/property.ts` (`PROPERTIES`, each `status: "live" | "coming_soon"`)
+  + `PropertyProvider` (localStorage-persisted, defaults LPST) are the seam
+  where per-property data scoping plugs in later — today every api-hook is
+  still single-tenant. A `coming_soon` property (Le Clos) is short-circuited
+  to `<ComingSoon>` in `AdminShell`'s `<main>` **before** `children` render,
+  so its section hooks never mount and it fires zero data requests (only
+  `/auth/status`); the sidebar nav greys out. When Le Clos goes live, flip its
+  `status` and thread `property.id` into the api-hooks — the shell doesn't
+  change. `@base-ui/react` is a **direct** dep of website-admin (for the
+  switcher Menu): pnpm's strict linking means the app can't import it
+  transitively through shared-ui even though shared-ui pulls the same 1.6.0.
 
 ## Sharp edges
 
@@ -97,3 +111,23 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   real source of truth and the monorepo workflow no longer pretends to copy
   it. The websites' `.env.production` handling differs per app: restaurant's
   and admin's are committed and scp'd; housing's lives only on the EC2 box.
+- **website-admin's `.env.development` is committed** pointing at the real
+  backend (`http://localhost:4000`). To run the authenticated UI against a
+  throwaway mock (the real backend needs Google auth and doesn't CORS-allow
+  the dev origin), override with a `.env.development.local` (gitignored via
+  `.env*.local`) — never edit the committed `.env.development`.
+- **website-admin square-button + Tiptap brand notes.** The shared-ui `Button`
+  ships `rounded-lg` (`var(--radius-lg)`); admin pins `--radius-lg: 0` in its
+  `globals.css @theme` so the Button matches the app's bespoke square buttons
+  (charter `--radius:0`) — don't restore 2px without a brand decision. The
+  Tiptap chrome is styled by `src/styles/components/_announcement.scss`
+  (reconciled to brand tokens — square, cream/white fills, `--color-border`).
+  `libs/shared-ui/src/switch.tsx` uses `bg-cream-3`, and admin's avatar
+  fallback uses `bg-cream-2`; both `--color-cream-2/-3` are defined **only** in
+  admin's `globals.css @theme` — restaurant/housing still lack them, so the
+  shared switch's off-track is invisible there until they add the same tokens.
+- **Tiptap StarterKit v3 bundles its own `Link`.** `tiptapEditor.tsx`
+  configures a separate `Link.configure({...})`, so StarterKit must be given
+  `link: false` or the editor logs a duplicate-extension warning. Separately, a
+  shared-ui `Button` rendered as an anchor (`render={<a>}`) needs
+  `nativeButton={false}` under base-ui 1.6 or it logs an a11y console error.

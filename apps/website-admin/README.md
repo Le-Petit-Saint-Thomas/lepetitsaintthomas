@@ -8,6 +8,13 @@ Next.js (App Router) app extracted from `apps/website-restaurant`'s former
 (`apps/backend`) with cookie-based Google OAuth sessions. French only — no
 next-intl (the admin UI is hardcoded French).
 
+The authenticated UI is a persistent-sidebar backoffice (`AdminShell`):
+one-click section navigation plus a two-property switcher (`src/lib/property.ts`)
+whose selection persists to localStorage. Every api-hook is still single-tenant
+(LPST); the second property (Le Clos) is `coming_soon`, so it short-circuits to a
+`<ComingSoon>` placeholder and fires no data requests until its `status` flips to
+`live`. See `AGENTS.md` for the seam details.
+
 Shared code lives in the workspace libs:
 
 - `libs/api-hooks` (`@lpst/api-hooks`) — auth/booking/menu/announcement/

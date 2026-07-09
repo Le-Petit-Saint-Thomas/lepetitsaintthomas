@@ -1,12 +1,10 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-
-/** Shared admin sub-page frame: back link + title + optional action slot. */
+/** Shared admin sub-page frame: title + optional description + action slot.
+ *  Section-to-section navigation lives in the sidebar (no back-link here). */
 export function AdminPage({
   title,
   description,
   action,
-  maxWidth = "max-w-5xl",
+  maxWidth = 'max-w-5xl',
   children,
 }: {
   title: string;
@@ -17,14 +15,7 @@ export function AdminPage({
 }) {
   return (
     <div className={`mx-auto w-full ${maxWidth} px-5 py-10 md:px-8`}>
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-foreground/50 transition-colors hover:text-primary"
-      >
-        <ArrowLeft className="size-4" />
-        Retour au tableau de bord
-      </Link>
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
           <h1 className="font-serif text-3xl italic text-foreground md:text-4xl">
             {title}

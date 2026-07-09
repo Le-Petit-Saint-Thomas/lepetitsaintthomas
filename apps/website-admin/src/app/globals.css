@@ -16,8 +16,8 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 @layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
 
 /* Scan this app's src tree plus the shared UI lib for class usage. */
 @source "../";
@@ -25,12 +25,14 @@
 
 @theme {
   /* Brand palette (charte graphique — Pantone references) */
-  --color-primary: #c25e1c;        /* Pantone 2429 C — rust */
-  --color-gold: #c89407;           /* Pantone 10123 C — secondary gold */
-  --color-sage: #778d6c;           /* Pantone 2263 — secondary sage green */
-  --color-cream: #f4efe9;          /* warm cream */
-  --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
-  --color-ink: #2b2622;            /* warm near-black text */
+  --color-primary: #c25e1c; /* Pantone 2429 C — rust */
+  --color-gold: #c89407; /* Pantone 10123 C — secondary gold */
+  --color-sage: #778d6c; /* Pantone 2263 — secondary sage green */
+  --color-cream: #f4efe9; /* warm cream */
+  --color-cream-2: #eae2d8; /* one step deeper — avatar/placeholder fills */
+  --color-cream-3: #ddd2c4; /* deepest cream — switch off-track (shared-ui/switch) */
+  --color-neutral-grey: #f4efe9; /* legacy utility alias (bg-neutral-grey) */
+  --color-ink: #2b2622; /* warm near-black text */
 
   /* shadcn semantic tokens mapped onto the brand */
   --color-background: #ffffff;
@@ -60,11 +62,14 @@
   --font-sans: var(--font-barlow);
   --font-display: var(--font-goudy);
 
-  /* Radii — sharp editorial (the legacy site is square-cornered) */
+  /* Radii — sharp editorial (the legacy site is square-cornered). --radius-lg
+     is the shared-ui Button's corner (rounded-lg); pinned to 0 here so the
+     Button matches the app's bespoke square buttons (login CTA, logout,
+     confirm-dialog) per the brand charter (--radius:0). */
   --radius: 0px;
   --radius-sm: 0px;
   --radius-md: 0px;
-  --radius-lg: 2px;
+  --radius-lg: 0px;
   --radius-xl: 4px;
   --radius-2xl: 8px;
   --radius-3xl: 12px;
