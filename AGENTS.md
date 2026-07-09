@@ -133,8 +133,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   while a direct browser fetch with no Referer returns 200. Keep both flags on
   that one `<Image>` if you touch it. The "Voir le site" footer link was moved
   under the `PropertySwitcher` and is now driven off the selected
-  `Property.siteUrl` (unset for Le Clos → link hidden), so it scopes to the
-  active property rather than being globally hardcoded.
+  `Property.siteUrl` (each property points at its own marketing site), so it
+  scopes to the active property rather than being globally hardcoded. `siteUrl`
+  stays optional and the link hides when it is unset — a safety fallback for a
+  future property that has no public site.
 - **Tiptap StarterKit v3 bundles its own `Link`.** `tiptapEditor.tsx`
   configures a separate `Link.configure({...})`, so StarterKit must be given
   `link: false` or the editor logs a duplicate-extension warning. Separately, a

@@ -32,6 +32,7 @@ export const PROPERTIES: Property[] = [
     name: 'Le Clos du Petit Saint Thomas',
     shortName: 'Le Clos',
     status: 'coming_soon',
+    siteUrl: 'https://leclosdupetitsaintthomas.com',
   },
 ];
 
