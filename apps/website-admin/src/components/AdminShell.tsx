@@ -44,8 +44,10 @@ function Chrome({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="flex items-center justify-between border-b border-border bg-white px-4 py-3 md:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
+      <header className="grid grid-cols-[2.25rem_1fr_2.25rem] items-center border-b border-border bg-white px-4 py-3 md:hidden">
+        {/* Spacer mirroring the hamburger so the logo centres in the row. */}
+        <span aria-hidden className="size-9" />
+        <Link href="/" className="flex items-center justify-center">
           <Image
             src="/logos/logo-orange.svg"
             alt="Le Petit Saint Thomas"
@@ -54,15 +56,12 @@ function Chrome({ children }: { children: React.ReactNode }) {
             priority
             className="h-6 w-auto"
           />
-          <span className="font-barlow text-[10px] font-semibold uppercase tracking-[0.18em] text-foreground/45">
-            Admin
-          </span>
         </Link>
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Ouvrir le menu"
-          className="inline-flex size-9 items-center justify-center text-foreground/70 transition-colors hover:text-primary"
+          className="inline-flex size-9 items-center justify-center justify-self-end text-foreground/70 transition-colors hover:text-primary"
         >
           <MenuIcon className="size-6" />
         </button>

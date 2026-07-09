@@ -126,6 +126,15 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   fallback uses `bg-cream-2`; both `--color-cream-2/-3` are defined **only** in
   admin's `globals.css @theme` — restaurant/housing still lack them, so the
   shared switch's off-track is invisible there until they add the same tokens.
+- **website-admin renders the Google avatar with `unoptimized` +
+  `referrerPolicy="no-referrer"`** (`AdminSidebar.tsx`, `user.picture` from
+  `lh3.googleusercontent.com`). Google hotlink-protects per-user avatars: the
+  next/image server-side optimizer proxy and referred browser loads can 403,
+  while a direct browser fetch with no Referer returns 200. Keep both flags on
+  that one `<Image>` if you touch it. The "Voir le site" footer link was moved
+  under the `PropertySwitcher` and is now driven off the selected
+  `Property.siteUrl` (unset for Le Clos → link hidden), so it scopes to the
+  active property rather than being globally hardcoded.
 - **Tiptap StarterKit v3 bundles its own `Link`.** `tiptapEditor.tsx`
   configures a separate `Link.configure({...})`, so StarterKit must be given
   `link: false` or the editor logs a duplicate-extension warning. Separately, a

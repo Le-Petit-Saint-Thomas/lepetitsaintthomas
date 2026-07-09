@@ -90,7 +90,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           href="/"
           onClick={onNavigate}
-          className="flex items-center gap-2.5"
+          className="flex items-center justify-center"
         >
           <Image
             src="/logos/logo-orange.svg"
@@ -100,14 +100,22 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
             priority
             className="h-6 w-auto"
           />
-          <span className="font-barlow text-[10px] font-semibold uppercase tracking-[0.18em] text-foreground/45">
-            Admin
-          </span>
         </Link>
       </div>
 
       <div className="border-b border-border px-3 py-3">
         <PropertySwitcher />
+        {property.siteUrl && (
+          <a
+            href={property.siteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 flex items-center gap-2 px-1 py-1.5 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-primary transition-opacity hover:opacity-70"
+          >
+            <ExternalLink className="size-3.5" />
+            Voir le site
+          </a>
+        )}
       </div>
 
       <nav className="flex flex-col py-3">
@@ -125,11 +133,16 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-auto border-t border-border px-4 py-4">
         <div className="mb-3 flex items-center gap-3">
           {user?.picture ? (
+            // Google avatar (lh3.googleusercontent.com): load it directly in
+            // the browser with no Referer — Google's hotlink protection 403s
+            // referred/optimizer-proxied requests for per-user avatars.
             <Image
               src={user.picture}
               alt=""
               width={36}
               height={36}
+              unoptimized
+              referrerPolicy="no-referrer"
               className="size-9 rounded-full object-cover"
             />
           ) : (
@@ -147,20 +160,11 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={logout}
-          className="mb-2 flex w-full items-center gap-2 border border-border px-3 py-2 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-foreground/70 transition-colors hover:border-primary hover:text-primary"
+          className="flex w-full items-center gap-2 border border-border px-3 py-2 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-foreground/70 transition-colors hover:border-primary hover:text-primary"
         >
           <LogOut className="size-4" />
           Déconnexion
         </button>
-        <a
-          href="https://lepetitsaintthomas.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 px-3 py-1.5 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-primary transition-opacity hover:opacity-70"
-        >
-          <ExternalLink className="size-3.5" />
-          Voir le site
-        </a>
       </div>
     </div>
   );

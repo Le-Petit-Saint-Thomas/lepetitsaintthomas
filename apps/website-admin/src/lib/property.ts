@@ -15,6 +15,8 @@ export interface Property {
   /** Compact label for the sidebar switcher trigger. */
   shortName: string;
   status: PropertyStatus;
+  /** Public marketing site for this property (omitted while none exists). */
+  siteUrl?: string;
 }
 
 export const PROPERTIES: Property[] = [
@@ -23,6 +25,7 @@ export const PROPERTIES: Property[] = [
     name: 'Le Petit Saint Thomas',
     shortName: 'Le Petit Saint Thomas',
     status: 'live',
+    siteUrl: 'https://lepetitsaintthomas.com',
   },
   {
     id: 'leclos',
