@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
+import Link from 'next/link';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import {
   FileText,
   Megaphone,
@@ -11,10 +11,10 @@ import {
   LogOut,
   ExternalLink,
   type LucideIcon,
-} from "lucide-react";
-import { useAuth } from "@lpst/api-hooks/auth";
-import { usePropertyContext } from "./PropertyProvider";
-import { PropertySwitcher } from "./PropertySwitcher";
+} from 'lucide-react';
+import { useAuth } from '@lpst/api-hooks/auth';
+import { usePropertyContext } from './PropertyProvider';
+import { PropertySwitcher } from './PropertySwitcher';
 
 interface NavEntry {
   href: string;
@@ -23,10 +23,10 @@ interface NavEntry {
 }
 
 const NAV: NavEntry[] = [
-  { href: "/menus", label: "Menus", icon: FileText },
-  { href: "/announcement", label: "Popup", icon: Megaphone },
-  { href: "/bookings", label: "Réservations", icon: ClipboardList },
-  { href: "/availability", label: "Disponibilités", icon: CalendarOff },
+  { href: '/menus', label: 'Menus', icon: FileText },
+  { href: '/announcement', label: 'Popup', icon: Megaphone },
+  { href: '/bookings', label: 'Réservations', icon: ClipboardList },
+  { href: '/availability', label: 'Disponibilités', icon: CalendarOff },
 ];
 
 function NavItem({
@@ -42,7 +42,7 @@ function NavItem({
 }) {
   const Icon = entry.icon;
   const base =
-    "flex items-center gap-3 border-l-2 px-4 py-2.5 font-barlow text-sm transition-colors";
+    'flex items-center gap-3 border-l-2 px-4 py-2.5 font-barlow text-sm transition-colors';
 
   if (disabled) {
     return (
@@ -60,11 +60,11 @@ function NavItem({
     <Link
       href={entry.href}
       onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
+      aria-current={active ? 'page' : undefined}
       className={`${base} ${
         active
-          ? "border-primary bg-white font-medium text-primary"
-          : "border-transparent text-foreground/70 hover:bg-white/60 hover:text-foreground"
+          ? 'border-primary bg-white font-medium text-primary'
+          : 'border-transparent text-foreground/70 hover:bg-white/60 hover:text-foreground'
       }`}
     >
       <Icon className="size-4" />
@@ -82,7 +82,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { property } = usePropertyContext();
-  const navDisabled = property.status !== "live";
+  const navDisabled = property.status !== 'live';
 
   return (
     <div className="flex h-full flex-col bg-cream">
@@ -137,7 +137,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
           )}
           <div className="min-w-0">
             <p className="truncate font-barlow text-sm font-medium text-foreground">
-              {user?.displayName ?? "—"}
+              {user?.displayName ?? '—'}
             </p>
             <p className="truncate font-barlow text-xs text-foreground/50">
               {user?.email}

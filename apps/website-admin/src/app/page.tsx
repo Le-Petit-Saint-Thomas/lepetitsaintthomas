@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { useGoogleAuth } from "@lpst/api-hooks/auth";
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useGoogleAuth } from '@lpst/api-hooks/auth';
 
 function GoogleMark() {
   return (
@@ -30,7 +30,7 @@ function GoogleMark() {
 function AdminHome() {
   const { user, isAuthenticated, isLoading, login } = useGoogleAuth();
   const params = useSearchParams();
-  const authFailed = params?.get("error") === "auth_failed";
+  const authFailed = params?.get('error') === 'auth_failed';
 
   if (isLoading) {
     return (
@@ -46,7 +46,7 @@ function AdminHome() {
 
   if (isAuthenticated && user) {
     const firstName =
-      user.firstName || user.displayName?.split(" ")[0] || user.displayName;
+      user.firstName || user.displayName?.split(' ')[0] || user.displayName;
     return (
       <div className="mx-auto w-full max-w-3xl px-5 py-16 md:px-8 md:py-24">
         <p className="font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary">

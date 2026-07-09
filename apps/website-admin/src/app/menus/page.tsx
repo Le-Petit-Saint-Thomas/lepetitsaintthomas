@@ -1,21 +1,21 @@
-"use client";
+'use client';
 
-import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Upload, FileText, Trash2, Eye } from "lucide-react";
+import { useState, useRef } from 'react';
+import { toast } from 'sonner';
+import { Upload, FileText, Trash2, Eye } from 'lucide-react';
 import {
   useMenus,
   uploadMenuPdf,
   toggleMenuActive,
   deleteMenu,
-} from "@lpst/api-hooks/menu";
-import { Menu, MENU_TYPE_LABELS, MenuType } from "@lpst/api-hooks/types";
-import { AdminGuard } from "@/components/AdminGuard";
-import { AdminPage } from "@/components/AdminPage";
-import { Button } from "@lpst/shared-ui/button";
-import { Switch } from "@lpst/shared-ui/switch";
-import { Spinner } from "@lpst/shared-ui/spinner";
-import { ConfirmDialog } from "@lpst/shared-ui/confirm-dialog";
+} from '@lpst/api-hooks/menu';
+import { Menu, MENU_TYPE_LABELS, MenuType } from '@lpst/api-hooks/types';
+import { AdminGuard } from '@/components/AdminGuard';
+import { AdminPage } from '@/components/AdminPage';
+import { Button } from '@lpst/shared-ui/button';
+import { Switch } from '@lpst/shared-ui/switch';
+import { Spinner } from '@lpst/shared-ui/spinner';
+import { ConfirmDialog } from '@lpst/shared-ui/confirm-dialog';
 
 function MenuCard({
   menu,
@@ -35,22 +35,22 @@ function MenuCard({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.type !== "application/pdf") {
-        toast.error("Seuls les fichiers PDF sont acceptés");
+      if (file.type !== 'application/pdf') {
+        toast.error('Seuls les fichiers PDF sont acceptés');
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
-        toast.error("Le fichier ne doit pas dépasser 10 Mo");
+        toast.error('Le fichier ne doit pas dépasser 10 Mo');
         return;
       }
       onUpload(file);
     }
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   return (
     <div
-      className={`border border-border p-5 ${menu.pdfUrl ? "bg-white" : "bg-cream/40"}`}
+      className={`border border-border p-5 ${menu.pdfUrl ? 'bg-white' : 'bg-cream/40'}`}
     >
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
@@ -63,7 +63,7 @@ function MenuCard({
         </div>
         <div className="flex items-center gap-2.5">
           <span className="font-barlow text-xs text-foreground/50">
-            {menu.isActive ? "Actif" : "Inactif"}
+            {menu.isActive ? 'Actif' : 'Inactif'}
           </span>
           <Switch
             checked={menu.isActive}
@@ -80,7 +80,18 @@ function MenuCard({
               <FileText className="size-4" />
               PDF téléchargé
             </span>
-            <Button variant="outline" size="lg" nativeButton={false} render={<a href={menu.pdfUrl} target="_blank" rel="noopener noreferrer" />}>
+            <Button
+              variant="outline"
+              size="lg"
+              nativeButton={false}
+              render={
+                <a
+                  href={menu.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
               <Eye className="size-4" />
               Voir
             </Button>
@@ -125,13 +136,13 @@ function MenuCard({
 
       {menu.updatedAt && (
         <p className="mt-3 font-barlow text-xs text-foreground/40">
-          Dernière mise à jour:{" "}
-          {new Date(menu.updatedAt).toLocaleDateString("fr-FR", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
+          Dernière mise à jour:{' '}
+          {new Date(menu.updatedAt).toLocaleDateString('fr-FR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
           })}
         </p>
       )}
@@ -149,10 +160,12 @@ function MenusContent() {
     try {
       await toggleMenuActive(type);
       await mutate();
-      toast.success("Statut du menu mis à jour");
+      toast.success('Statut du menu mis à jour');
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erreur lors de la mise à jour"
+        error instanceof Error
+          ? error.message
+          : 'Erreur lors de la mise à jour',
       );
     } finally {
       setLoadingType(null);
@@ -165,10 +178,12 @@ function MenusContent() {
       const current = menus.find((m) => m.type === type);
       await uploadMenuPdf(type, file, current?.isActive || false);
       await mutate();
-      toast.success("PDF téléchargé avec succès");
+      toast.success('PDF téléchargé avec succès');
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erreur lors du téléchargement"
+        error instanceof Error
+          ? error.message
+          : 'Erreur lors du téléchargement',
       );
     } finally {
       setLoadingType(null);
@@ -182,10 +197,12 @@ function MenusContent() {
     try {
       await deleteMenu(type);
       await mutate();
-      toast.success("Menu supprimé");
+      toast.success('Menu supprimé');
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erreur lors de la suppression"
+        error instanceof Error
+          ? error.message
+          : 'Erreur lors de la suppression',
       );
     } finally {
       setLoadingType(null);

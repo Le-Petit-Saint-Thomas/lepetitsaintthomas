@@ -4,7 +4,7 @@ export function AdminPage({
   title,
   description,
   action,
-  maxWidth = "max-w-5xl",
+  maxWidth = 'max-w-5xl',
   children,
 }: {
   title: string;

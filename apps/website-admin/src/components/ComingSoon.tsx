@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { PROPERTIES } from "@/lib/property";
-import { usePropertyContext } from "./PropertyProvider";
+import { PROPERTIES } from '@/lib/property';
+import { usePropertyContext } from './PropertyProvider';
 
 /**
  * Calm placeholder shown when a "coming_soon" property (Le Clos) is selected.
@@ -10,7 +10,7 @@ import { usePropertyContext } from "./PropertyProvider";
  */
 export function ComingSoon() {
   const { property, setProperty } = usePropertyContext();
-  const lpst = PROPERTIES.find((p) => p.status === "live");
+  const lpst = PROPERTIES.find((p) => p.status === 'live');
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-5 py-16 text-center">

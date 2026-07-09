@@ -16,7 +16,7 @@
 
   p {
     margin-bottom: 1rem;
-    
+
     &:last-child {
       margin-bottom: 0;
     }
@@ -50,7 +50,10 @@
     font-weight: 700;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     margin-top: 1.25rem;
     margin-bottom: 0.75rem;
     font-family: var(--font-barlow), sans-serif;
@@ -58,9 +61,15 @@
     color: var(--color-foreground);
   }
 
-  h1 { font-size: 1.5rem; }
-  h2 { font-size: 1.25rem; }
-  h3 { font-size: 1.1rem; }
+  h1 {
+    font-size: 1.5rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  h3 {
+    font-size: 1.1rem;
+  }
 }
 
 // Announcement content display (modal, preview)

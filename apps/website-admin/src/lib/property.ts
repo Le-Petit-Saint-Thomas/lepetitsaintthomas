@@ -6,7 +6,7 @@
  * to "live" and thread `property.id` into the api-hooks — nothing else in the
  * shell/sidebar/switcher needs to change.
  */
-export type PropertyStatus = "live" | "coming_soon";
+export type PropertyStatus = 'live' | 'coming_soon';
 
 export interface Property {
   id: string;
@@ -19,17 +19,17 @@ export interface Property {
 
 export const PROPERTIES: Property[] = [
   {
-    id: "lpst",
-    name: "Le Petit Saint Thomas",
-    shortName: "Le Petit Saint Thomas",
-    status: "live",
+    id: 'lpst',
+    name: 'Le Petit Saint Thomas',
+    shortName: 'Le Petit Saint Thomas',
+    status: 'live',
   },
   {
-    id: "leclos",
-    name: "Le Clos du Petit Saint Thomas",
-    shortName: "Le Clos",
-    status: "coming_soon",
+    id: 'leclos',
+    name: 'Le Clos du Petit Saint Thomas',
+    shortName: 'Le Clos',
+    status: 'coming_soon',
   },
 ];
 
-export const DEFAULT_PROPERTY_ID = "lpst";
+export const DEFAULT_PROPERTY_ID = 'lpst';

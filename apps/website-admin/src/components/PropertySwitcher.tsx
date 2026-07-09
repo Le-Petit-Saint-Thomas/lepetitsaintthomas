@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { Menu } from "@base-ui/react/menu";
-import { Check, ChevronDown } from "lucide-react";
-import { PROPERTIES } from "@/lib/property";
-import { usePropertyContext } from "./PropertyProvider";
+import { Menu } from '@base-ui/react/menu';
+import { Check, ChevronDown } from 'lucide-react';
+import { PROPERTIES } from '@/lib/property';
+import { usePropertyContext } from './PropertyProvider';
 
 /**
  * Sidebar property switcher — a base-ui Menu over the two properties (the same
@@ -47,12 +47,12 @@ export function PropertySwitcher() {
                   <span className="flex min-w-0 items-center gap-2">
                     <Check
                       className={`size-4 shrink-0 ${
-                        selected ? "text-primary" : "invisible"
+                        selected ? 'text-primary' : 'invisible'
                       }`}
                     />
                     <span className="truncate text-foreground">{p.name}</span>
                   </span>
-                  {p.status === "coming_soon" && (
+                  {p.status === 'coming_soon' && (
                     <span className="shrink-0 border border-primary/30 bg-primary/5 px-1.5 py-0.5 font-barlow text-[10px] font-semibold uppercase tracking-[0.1em] text-primary">
                       Bientôt
                     </span>

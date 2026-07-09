@@ -16,8 +16,8 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 @layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
 
 /* Scan this app's src tree plus the shared UI lib for class usage. */
 @source "../";
@@ -25,14 +25,14 @@
 
 @theme {
   /* Brand palette (charte graphique — Pantone references) */
-  --color-primary: #c25e1c;        /* Pantone 2429 C — rust */
-  --color-gold: #c89407;           /* Pantone 10123 C — secondary gold */
-  --color-sage: #778d6c;           /* Pantone 2263 — secondary sage green */
-  --color-cream: #f4efe9;          /* warm cream */
-  --color-cream-2: #eae2d8;        /* one step deeper — avatar/placeholder fills */
-  --color-cream-3: #ddd2c4;        /* deepest cream — switch off-track (shared-ui/switch) */
-  --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
-  --color-ink: #2b2622;            /* warm near-black text */
+  --color-primary: #c25e1c; /* Pantone 2429 C — rust */
+  --color-gold: #c89407; /* Pantone 10123 C — secondary gold */
+  --color-sage: #778d6c; /* Pantone 2263 — secondary sage green */
+  --color-cream: #f4efe9; /* warm cream */
+  --color-cream-2: #eae2d8; /* one step deeper — avatar/placeholder fills */
+  --color-cream-3: #ddd2c4; /* deepest cream — switch off-track (shared-ui/switch) */
+  --color-neutral-grey: #f4efe9; /* legacy utility alias (bg-neutral-grey) */
+  --color-ink: #2b2622; /* warm near-black text */
 
   /* shadcn semantic tokens mapped onto the brand */
   --color-background: #ffffff;

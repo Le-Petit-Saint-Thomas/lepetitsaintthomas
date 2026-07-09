@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   createContext,
@@ -6,14 +6,10 @@ import {
   useContext,
   useEffect,
   useState,
-} from "react";
-import {
-  DEFAULT_PROPERTY_ID,
-  PROPERTIES,
-  type Property,
-} from "@/lib/property";
+} from 'react';
+import { DEFAULT_PROPERTY_ID, PROPERTIES, type Property } from '@/lib/property';
 
-const STORAGE_KEY = "lpst-admin:property";
+const STORAGE_KEY = 'lpst-admin:property';
 
 interface PropertyContextValue {
   property: Property;
@@ -21,7 +17,7 @@ interface PropertyContextValue {
 }
 
 const PropertyContext = createContext<PropertyContextValue | undefined>(
-  undefined
+  undefined,
 );
 
 /**
@@ -50,8 +46,7 @@ export function PropertyProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(STORAGE_KEY, id);
   }, []);
 
-  const property =
-    PROPERTIES.find((p) => p.id === propertyId) ?? PROPERTIES[0];
+  const property = PROPERTIES.find((p) => p.id === propertyId) ?? PROPERTIES[0];
 
   return (
     <PropertyContext.Provider value={{ property, setProperty }}>
@@ -64,7 +59,7 @@ export function usePropertyContext(): PropertyContextValue {
   const ctx = useContext(PropertyContext);
   if (!ctx) {
     throw new Error(
-      "usePropertyContext must be used within a PropertyProvider"
+      'usePropertyContext must be used within a PropertyProvider',
     );
   }
   return ctx;

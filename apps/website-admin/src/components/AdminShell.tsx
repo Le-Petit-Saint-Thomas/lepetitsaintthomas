@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { Menu as MenuIcon, X } from "lucide-react";
-import { Toaster } from "sonner";
-import { AuthProvider, useAuth } from "@lpst/api-hooks/auth";
-import { PropertyProvider, usePropertyContext } from "./PropertyProvider";
-import { AdminSidebar } from "./AdminSidebar";
-import { ComingSoon } from "./ComingSoon";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { Menu as MenuIcon, X } from 'lucide-react';
+import { Toaster } from 'sonner';
+import { AuthProvider, useAuth } from '@lpst/api-hooks/auth';
+import { PropertyProvider, usePropertyContext } from './PropertyProvider';
+import { AdminSidebar } from './AdminSidebar';
+import { ComingSoon } from './ComingSoon';
 
 /**
  * Auth-aware chrome. Authenticated → persistent left sidebar (desktop) or a top
@@ -22,14 +22,14 @@ function Chrome({ children }: { children: React.ReactNode }) {
   // A "coming_soon" property (Le Clos) has no backend yet: render the calm
   // placeholder INSTEAD of the section content so its data hooks never mount
   // and no network request fires.
-  const comingSoon = property.status !== "live";
+  const comingSoon = property.status !== 'live';
 
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) =>
-      e.key === "Escape" && setDrawerOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+      e.key === 'Escape' && setDrawerOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
 
   if (!isAuthenticated) {
@@ -112,7 +112,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           toastOptions={{
             style: {
               borderRadius: 0,
-              fontFamily: "var(--font-barlow)",
+              fontFamily: 'var(--font-barlow)',
             },
           }}
         />
