@@ -29,6 +29,8 @@
   --color-gold: #c89407;           /* Pantone 10123 C — secondary gold */
   --color-sage: #778d6c;           /* Pantone 2263 — secondary sage green */
   --color-cream: #f4efe9;          /* warm cream */
+  --color-cream-2: #eae2d8;        /* one step deeper — avatar/placeholder fills */
+  --color-cream-3: #ddd2c4;        /* deepest cream — switch off-track (shared-ui/switch) */
   --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
   --color-ink: #2b2622;            /* warm near-black text */
 

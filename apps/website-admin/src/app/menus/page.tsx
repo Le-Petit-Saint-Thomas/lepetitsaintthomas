@@ -80,7 +80,7 @@ function MenuCard({
               <FileText className="size-4" />
               PDF téléchargé
             </span>
-            <Button variant="outline" size="lg" render={<a href={menu.pdfUrl} target="_blank" rel="noopener noreferrer" />}>
+            <Button variant="outline" size="lg" nativeButton={false} render={<a href={menu.pdfUrl} target="_blank" rel="noopener noreferrer" />}>
               <Eye className="size-4" />
               Voir
             </Button>

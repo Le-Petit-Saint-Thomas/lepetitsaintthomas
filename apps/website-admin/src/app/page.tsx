@@ -1,10 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { LogOut } from "lucide-react";
 import { useGoogleAuth } from "@lpst/api-hooks/auth";
 
 function GoogleMark() {
@@ -30,19 +27,8 @@ function GoogleMark() {
   );
 }
 
-const CARDS = [
-  { href: "/menus", title: "Menus", desc: "Gérer les menus" },
-  { href: "/announcement", title: "Popup", desc: "Gérer la popup" },
-  { href: "/bookings", title: "Réservations", desc: "Voir les réservations" },
-  {
-    href: "/availability",
-    title: "Disponibilités",
-    desc: "Bloquer des dates",
-  },
-];
-
 function AdminHome() {
-  const { user, isAuthenticated, isLoading, login, logout } = useGoogleAuth();
+  const { user, isAuthenticated, isLoading, login } = useGoogleAuth();
   const params = useSearchParams();
   const authFailed = params?.get("error") === "auth_failed";
 
@@ -59,60 +45,21 @@ function AdminHome() {
   }
 
   if (isAuthenticated && user) {
+    const firstName =
+      user.firstName || user.displayName?.split(" ")[0] || user.displayName;
     return (
-      <div className="mx-auto w-full max-w-5xl px-5 py-10 md:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
-          <div className="flex items-center gap-4">
-            {user.picture ? (
-              <Image
-                src={user.picture}
-                alt=""
-                width={56}
-                height={56}
-                className="size-14 rounded-full object-cover"
-              />
-            ) : (
-              <div className="size-14 rounded-full bg-cream-2" />
-            )}
-            <div>
-              <p className="font-serif text-xl italic text-foreground">
-                {user.displayName}
-              </p>
-              <p className="font-barlow text-sm text-foreground/60">
-                {user.email}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="inline-flex items-center gap-2 border border-border px-4 py-2 font-barlow text-xs font-semibold uppercase tracking-[0.14em] text-foreground/70 transition-colors hover:border-primary hover:text-primary"
-          >
-            <LogOut className="size-4" />
-            Déconnexion
-          </button>
-        </div>
-
-        <h1 className="mt-10 font-serif text-3xl italic text-foreground md:text-4xl">
-          Tableau de bord
+      <div className="mx-auto w-full max-w-3xl px-5 py-16 md:px-8 md:py-24">
+        <p className="font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Administration
+        </p>
+        <h1 className="mt-3 font-serif text-4xl italic text-foreground md:text-5xl">
+          Bonjour {firstName}
         </h1>
-
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {CARDS.map((card) => (
-            <Link
-              key={card.href}
-              href={card.href}
-              className="group flex flex-col gap-2 border border-border bg-white p-6 transition-colors hover:border-primary"
-            >
-              <span className="font-serif text-2xl italic text-foreground group-hover:text-primary">
-                {card.title}
-              </span>
-              <span className="font-barlow text-sm text-foreground/60">
-                {card.desc}
-              </span>
-            </Link>
-          ))}
-        </div>
+        <p className="mt-5 max-w-xl font-barlow text-sm font-light leading-relaxed text-foreground/60">
+          Bienvenue sur le panneau d&apos;administration du Petit Saint Thomas.
+          Utilisez le menu de navigation pour gérer les menus, la popup, les
+          réservations et les disponibilités.
+        </p>
       </div>
     );
   }
