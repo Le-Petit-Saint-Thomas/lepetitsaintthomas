@@ -13,8 +13,11 @@ import { usePublicBlockedDates, fromIsoDay } from "@lpst/api-hooks/blocked-dates
 type Variant = "restaurant" | "catering";
 
 // Valid service times (restaurant only) — lunch 12:15–13:45, dinner 19:30–21:00.
+// Sunday is lunch service only, so the dinner group is hidden for that day.
 const LUNCH = ["12:15", "12:30", "12:45", "13:00", "13:15", "13:30", "13:45"];
 const DINNER = ["19:30", "19:45", "20:00", "20:15", "20:30", "20:45", "21:00"];
+
+const SUNDAY = 0;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -98,6 +101,14 @@ export function ReservationForm({ variant }: { variant: Variant }) {
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
 
   const isResto = variant === "restaurant";
+  const isSunday = !!date && date.getDay() === SUNDAY;
+
+  // Picking a Sunday after a dinner slot would otherwise submit a slot that is
+  // no longer offered, so the stale selection is dropped with the date.
+  const onDateChange = (d?: Date) => {
+    setDate(d);
+    if (d && d.getDay() === SUNDAY && DINNER.includes(slot)) setSlot("");
+  };
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -252,7 +263,7 @@ export function ReservationForm({ variant }: { variant: Variant }) {
             <DateField
               id="date"
               value={date}
-              onChange={setDate}
+              onChange={onDateChange}
               invalid={!!errors.date}
               locale={dateLocale}
               // Closed Monday/Tuesday, only future dates, plus admin-blocked days.
@@ -287,7 +298,8 @@ export function ReservationForm({ variant }: { variant: Variant }) {
               <div className="flex flex-col gap-3">
                 {[
                   { name: t("slots.lunch"), slots: LUNCH },
-                  { name: t("slots.dinner"), slots: DINNER },
+                  // Sunday: lunch service only.
+                  ...(isSunday ? [] : [{ name: t("slots.dinner"), slots: DINNER }]),
                 ].map((group) => (
                   <div key={group.name} className="flex flex-col gap-1.5">
                     <span className="font-barlow text-[11px] uppercase tracking-[0.12em] text-foreground/50">

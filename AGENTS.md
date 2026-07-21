@@ -142,3 +142,21 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `link: false` or the editor logs a duplicate-extension warning. Separately, a
   shared-ui `Button` rendered as an anchor (`render={<a>}`) needs
   `nativeButton={false}` under base-ui 1.6 or it logs an a11y console error.
+
+- **Restaurant service hours live in two enforcement points that must agree**
+  with the advertised hours (`apps/website-restaurant/messages/{fr,en}.json` and
+  `src/lib/structuredData.ts`): the slot groups in
+  `apps/website-restaurant/src/components/ReservationForm.tsx` and
+  `SERVICE_WINDOWS` in
+  `apps/backend/src/application/booking/commandHandlers/createBooking.ts`
+  (evaluated in `Europe/Paris`, enforced through the zod schema so rejections
+  surface as the usual 400). Sunday is lunch service only. There is no shared
+  lib between the Next app and the backend, so changing the hours means editing
+  all of them.
+
+## Maintaining this file
+
+Keep this file for knowledge useful to almost every future agent session in this project.
+Do not repeat what the codebase already shows; point to the authoritative file or command instead.
+Prefer rewriting or pruning existing entries over appending new ones.
+When updating this file, preserve this bar for all agents and keep entries concise.
