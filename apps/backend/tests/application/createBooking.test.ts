@@ -1,6 +1,9 @@
 import { Category } from '@prisma/client';
 
-import { buildCreateBookingHandler, validate } from '@application/booking/commandHandlers/createBooking';
+import {
+  buildCreateBookingHandler,
+  validate,
+} from '@application/booking/commandHandlers/createBooking';
 import { ValidationException } from '@application/exceptions';
 import { IBookingRepository, ILogger, IMail } from '@application/interfaces';
 import { buildMailSender } from '@infrastructure/mail';
