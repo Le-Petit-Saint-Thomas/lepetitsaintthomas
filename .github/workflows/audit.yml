@@ -5,10 +5,13 @@
 # to one app), so this runs once with website-restaurant's semantics:
 # production dependencies only, fail on high or critical advisories.
 #
-# NOTE: both original Audit workflows were already failing at migration time
-# (known high advisories in the dependency trees); that backlog was cleared in
-# July 2026 (see AGENTS.md "Sharp edges"), so this job is green. It gates
-# nothing: PR CI and the deploy workflows do not depend on it.
+# NOTE: this job is EXPECTED TO BE RED on exactly one known high advisory —
+# GHSA-f88m-g3jw-g9cj (sharp <0.35.0), reached only through next 16.2.9's
+# optional dependency. Leaving it open is a deliberate, approved decision, not
+# an oversight: it clears when the separate Next.js upgrade task lands. Any
+# ADDITIONAL finding in the output is the actionable signal — see AGENTS.md
+# "Sharp edges" for the full context. It gates nothing: PR CI and the deploy
+# workflows do not depend on it.
 name: Audit
 
 on:

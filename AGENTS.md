@@ -68,7 +68,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   npm lockfiles resolved. Backend is on TypeScript 4.8 + @types/node 18 —
   newer pg-protocol/logform type declarations break its `tsc`; react-hooks
   7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
-  only when upgrading that app's toolchain.
+  only when upgrading that app's toolchain. A second, separately-commented
+  block of overrides (`brace-expansion@1`/`@5`, `fast-uri@3`) exists
+  for the opposite reason: it *lifts* transitive deps out of high advisories
+  their parents haven't fixed. Each carries its GHSA id and should be deleted
+  once the parent's own range resolves patched versions — don't treat those as
+  toolchain pins.
 - **backend `test` runs `jest --collectCoverage`** against the real suite in
   `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
   server), configured via `apps/backend/jest.config.js`, typechecked by
@@ -93,6 +98,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   already failing (high advisories) when the monorepo CI was created; the
   backlog was cleared in July 2026 (next 16.2.9 in housing, nodemailer ^9 in
   backend — nodemailer <9.0.1 has an unfixable high, GHSA-p6gq-j5cr-w38f).
+  It failed again on 2026-07-22 on five newly-published highs against
+  unchanged deps (axios, sharp, brace-expansion ×2, fast-uri); four were
+  cleared by an axios bump plus the security-override block above. The fifth,
+  `sharp` (GHSA-f88m-g3jw-g9cj), is deliberately still open: lifting it would
+  force next 16.2.9's optional `^0.34.5` onto an untested version on the
+  `/_next/image` request path, so it is being fixed at source by a separate
+  Next.js upgrade task. The Audit workflow stays red on that one advisory by
+  decision, not oversight — don't "fix" it with an override.
 - **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
   the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
   code against the v6 API surface and will not surface v9-only API/option
