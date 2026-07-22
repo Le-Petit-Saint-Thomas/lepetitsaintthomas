@@ -20,8 +20,29 @@ consumes these to hide unavailable dates. Follows the standard DDD layering
   - `POST /blocked-dates` — **admin only** (`isAuthenticated`); body `{ date }` /
     `{ from, to }` / `{ dates: [...] }` plus optional `reason`. Idempotent.
   - `DELETE /blocked-dates/:date` — **admin only**; unblock one day.
-- Dates are `YYYY-MM-DD` (UTC); ranges are capped at 366 days. "Default closed" weekdays
-  are still handled on the frontend — this API only stores explicit admin-blocked days.
+- Dates are `YYYY-MM-DD` (UTC); ranges are capped at 366 days. This API only stores
+  explicit admin-blocked days; the recurring weekly closures are not rows here but
+  `SERVICE_WINDOWS` in `createBooking` (below), with the calendar mirroring them.
+
+## Restaurant service hours (booking validation)
+
+`src/application/booking/commandHandlers/createBooking.ts` holds `SERVICE_WINDOWS`, the
+weekday-keyed table of open services in **Europe/Paris**: closed Monday and Tuesday,
+Wednesday–Saturday lunch 12:15–13:45 + dinner 19:30–21:00, Sunday lunch only. It mirrors
+the site's published hours (`apps/website-restaurant/messages/{fr,en}.json` and its
+`src/lib/structuredData.ts`) — there is no shared lib, so an hours change has to touch
+the table, the form's slot groups and the advertised copy together (see the root
+`AGENTS.md`).
+
+- Wired as a zod `.refine` on the RESTAURANT schema's `arrivalDate`, so an out-of-service
+  instant rejects through the usual zod → `ValidationException` path and the API answers
+  **400**, not 500. Closed weekdays are simply absent from the table.
+- Evaluated with the already-imported `moment-timezone` in `Europe/Paris`, so the
+  submitted instant is judged as Paris wall-clock time — clients must build it that way
+  (the restaurant site uses `src/lib/arrivalDate.ts` for exactly this).
+- The CATERING schema is deliberately unrestricted: traiteur events are off-site, so no
+  `arrivalDate` is required and no day/time limit applies.
+- Covered by the `service hours` block in `tests/application/createBooking.test.ts`.
 
 ## Admin auth flow (admin.lepetitsaintthomas.com)
 

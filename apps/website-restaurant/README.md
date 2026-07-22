@@ -20,7 +20,7 @@ Localized — French at the root, English under `/en`.
 - `/restaurant` — The restaurant
 - `/menu` — Menus (PDF viewer, regular/takeaway toggle)
 - `/takeaway` — Takeaway menu
-- `/booking` — Table reservation (localized date picker; admin-blocked dates hidden)
+- `/booking` — Table reservation (localized date picker; Monday/Tuesday, past and admin-blocked dates hidden). Slots follow the published service hours — lunch 12:15–13:45 and dinner 19:30–21:00, except Sunday which is lunch only, so the dinner slots render disabled for a Sunday. Slots are Europe/Paris wall-clock times (`src/lib/arrivalDate.ts`), which is also how the API validates them.
 - `/catering` — Catering (traiteur)
 - `/offer` — Gift boxes & gift cards
 - `/about` — About
@@ -33,7 +33,14 @@ The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.
 ## Content & i18n
 
 - **UI strings:** `messages/{fr,en}/*.json`, one file per page namespace.
-- `pnpm test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity (also wired as `pnpm test`).
+- FR/EN message-key parity is checked by `pnpm test:i18n` (see "Tests").
+
+## Tests
+
+The app has no component test framework — `pnpm test` is just the node scripts in `scripts/`, run in order:
+
+- `pnpm test:i18n` — `scripts/i18n-parity.mjs`, FR/EN message-key parity.
+- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrivalDate.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. It imports the app's `.ts` source directly, via `--experimental-strip-types` — hence the Node floor below.
 
 ## SEO
 
@@ -41,12 +48,13 @@ JSON-LD structured data (`src/lib/structuredData.ts`), `src/app/sitemap.ts` (ent
 
 ## Development
 
-Requires **Node ≥ 22**. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
+Requires **Node ≥ 22.6** (`engines.node`) — `pnpm test` strips TypeScript at runtime. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
 
 ```bash
 pnpm install       # from the repo root
 pnpm dev           # from this directory — http://localhost:3000
 pnpm lint          # ESLint
+pnpm test          # test:i18n + test:arrival-date
 pnpm test:i18n     # FR/EN message-key parity
 pnpm build         # Production build
 pnpm analyze       # Build with the bundle analyzer
@@ -81,4 +89,5 @@ make/                   # Make.com scenario blueprint (PayPal gift-card flow)
 docs/superpowers/       # historical plans/specs
 scripts/
   i18n-parity.mjs       # FR/EN message-key parity check
+  arrival-date.test.mjs # Paris wall-clock slot → ISO instant (node --test)
 ```

@@ -23,6 +23,30 @@ export type CreateBookingCommand = Readonly<{
   category: Category;
 }>;
 
+// Restaurant service windows, in Europe/Paris local time, mirroring the
+// published opening hours (website messages + `openingHoursSpecification`):
+// closed Monday and Tuesday, Wednesday–Saturday lunch and dinner, Sunday lunch
+// only. Bounds are inclusive and are the single source of the hours below.
+const LUNCH = { from: '12:15', to: '13:45' };
+const DINNER = { from: '19:30', to: '21:00' };
+
+const SERVICE_WINDOWS: Readonly<Record<number, ReadonlyArray<typeof LUNCH>>> = {
+  0: [LUNCH], // Sunday — lunch service only
+  3: [LUNCH, DINNER], // Wednesday
+  4: [LUNCH, DINNER], // Thursday
+  5: [LUNCH, DINNER], // Friday
+  6: [LUNCH, DINNER], // Saturday
+};
+
+// Zero-padded HH:mm compares lexicographically, so plain string bounds are enough.
+const isWithinServiceHours = (arrivalDate: string): boolean => {
+  const local = moment.tz(arrivalDate, 'Europe/Paris');
+  if (!local.isValid()) return false;
+
+  const time = local.format('HH:mm');
+  return (SERVICE_WINDOWS[local.day()] ?? []).some(({ from, to }) => time >= from && time <= to);
+};
+
 export const validate = async (command: CreateBookingCommand) => {
   try {
     const baseSchema = z.object({
@@ -37,6 +61,10 @@ export const validate = async (command: CreateBookingCommand) => {
     });
 
     const restaurantSchema = baseSchema.extend({
+      // The dining room only takes bookings during an actual service.
+      arrivalDate: z.string().datetime().refine(isWithinServiceHours, {
+        message: 'arrivalDate is outside the restaurant service hours',
+      }),
       category: z.enum([CategoryEnum.RESTAURANT]),
     });
 

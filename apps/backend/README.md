@@ -6,7 +6,7 @@ Express + Prisma (PostgreSQL) REST API, TypeScript clean architecture (domain / 
 
 - Auth: login with Google OAuth2 (passport-google-oauth20), restricted to `@lepetitsaintthomas.com` accounts — see `docs/GOOGLE_OAUTH_SETUP.md`.
 
-- Booking: store and retrieve booking data and sending an email to the customer when they perform a booking at the restaurant or wine bar.
+- Booking: store and retrieve booking data and sending an email to the customer when they perform a booking at the restaurant or wine bar. A `RESTAURANT` booking is rejected with a 400 unless its `arrivalDate` falls inside a service window (evaluated in `Europe/Paris`); `CATERING` is unrestricted — see `AGENTS.md`.
 
 - Blocked dates: admin-managed calendar availability, consumed by the booking frontend (see `AGENTS.md`).
 
