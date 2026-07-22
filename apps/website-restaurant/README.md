@@ -40,7 +40,7 @@ The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.
 The app has no component test framework — `pnpm test` is just the node scripts in `scripts/`, run in order:
 
 - `pnpm test:i18n` — `scripts/i18n-parity.mjs`, FR/EN message-key parity.
-- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrivalDate.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. Needs Node ≥ 22.6 (`--experimental-strip-types`, since the test imports the app's `.ts` source directly).
+- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrivalDate.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. It imports the app's `.ts` source directly, via `--experimental-strip-types` — hence the Node floor below.
 
 ## SEO
 
@@ -48,7 +48,7 @@ JSON-LD structured data (`src/lib/structuredData.ts`), `src/app/sitemap.ts` (ent
 
 ## Development
 
-Requires **Node ≥ 22**. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
+Requires **Node ≥ 22.6** (`engines.node`) — `pnpm test` strips TypeScript at runtime. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
 
 ```bash
 pnpm install       # from the repo root
