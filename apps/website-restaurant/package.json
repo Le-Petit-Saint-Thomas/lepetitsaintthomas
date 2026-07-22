@@ -12,8 +12,9 @@
     "analyze": "ANALYZE=true next build",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node scripts/i18n-parity.mjs",
-    "test:i18n": "node scripts/i18n-parity.mjs"
+    "test": "pnpm run test:i18n && pnpm run test:arrival-date",
+    "test:i18n": "node scripts/i18n-parity.mjs",
+    "test:arrival-date": "TZ=America/New_York node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/arrival-date.test.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^7.24.0",

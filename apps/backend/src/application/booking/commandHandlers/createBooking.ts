@@ -39,7 +39,7 @@ const SERVICE_WINDOWS: Readonly<Record<number, ReadonlyArray<typeof LUNCH>>> = {
 };
 
 // Zero-padded HH:mm compares lexicographically, so plain string bounds are enough.
-export const isWithinServiceHours = (arrivalDate: string): boolean => {
+const isWithinServiceHours = (arrivalDate: string): boolean => {
   const local = moment.tz(arrivalDate, 'Europe/Paris');
   if (!local.isValid()) return false;
 

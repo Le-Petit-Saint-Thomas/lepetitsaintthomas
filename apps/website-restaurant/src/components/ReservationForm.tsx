@@ -9,6 +9,7 @@ import { Label } from "@lpst/shared-ui/label";
 import { DateField } from "@lpst/shared-ui/date-field";
 import { useCreateBooking } from "@lpst/api-hooks/booking";
 import { usePublicBlockedDates, fromIsoDay } from "@lpst/api-hooks/blocked-dates";
+import { toParisIso } from "@/lib/arrivalDate";
 
 type Variant = "restaurant" | "catering";
 
@@ -133,15 +134,14 @@ export function ReservationForm({ variant }: { variant: Variant }) {
     setErrors(e);
     if (Object.keys(e).length > 0) return;
 
-    // Combine date + time slot for the restaurant; date-only for catering.
+    // Combine date + time slot for the restaurant; date-only for catering. The
+    // slot is a Paris wall-clock time, so it's resolved against Europe/Paris and
+    // not against the device's timezone (a London or New York visitor picking
+    // 12:15 must still book the 12:15 Paris service).
     let arrivalDate: string | undefined;
     if (date) {
-      const d = new Date(date);
-      if (isResto && slot) {
-        const [h, m] = slot.split(":").map(Number);
-        d.setHours(h, m, 0, 0);
-      }
-      arrivalDate = d.toISOString();
+      arrivalDate =
+        isResto && slot ? toParisIso(date, slot) : new Date(date).toISOString();
     }
 
     // The API's phone validator only accepts digits with an optional leading

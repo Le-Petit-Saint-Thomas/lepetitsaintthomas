@@ -152,7 +152,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   (evaluated in `Europe/Paris`, enforced through the zod schema so rejections
   surface as the usual 400). Sunday is lunch service only. There is no shared
   lib between the Next app and the backend, so changing the hours means editing
-  all of them.
+  all of them. Because the backend judges the instant in Paris, a booking slot is
+  a **Paris wall-clock time on every device**: the form converts the picked civil
+  day + slot with `src/lib/arrivalDate.ts` (`toParisIso`, Intl-derived offset so
+  CET/CEST both work) rather than the browser's zone — otherwise a non-Paris
+  visitor's 12:15 arrives as some other hour and gets a bare 400. Catering is
+  deliberately date-only and still submits local midnight. The helper is covered
+  by `scripts/arrival-date.test.mjs`, run under a non-Paris `TZ` by
+  `pnpm test` — the app has no component test framework, only these node scripts.
 
 ## Maintaining this file
 
