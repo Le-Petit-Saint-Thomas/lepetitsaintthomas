@@ -14,7 +14,7 @@ import { toParisIso } from "@/lib/arrivalDate";
 type Variant = "restaurant" | "catering";
 
 // Valid service times (restaurant only) — lunch 12:15–13:45, dinner 19:30–21:00.
-// Sunday is lunch service only, so the dinner group is hidden for that day.
+// Sunday is lunch service only, so the dinner group is disabled for that day.
 const LUNCH = ["12:15", "12:30", "12:45", "13:00", "13:15", "13:30", "13:45"];
 const DINNER = ["19:30", "19:45", "20:00", "20:15", "20:30", "20:45", "21:00"];
 
@@ -297,9 +297,10 @@ export function ReservationForm({ variant }: { variant: Variant }) {
             <Field label={t("fields.schedule")} required error={errors.slot} className="sm:col-span-2">
               <div className="flex flex-col gap-3">
                 {[
-                  { name: t("slots.lunch"), slots: LUNCH },
-                  // Sunday: lunch service only.
-                  ...(isSunday ? [] : [{ name: t("slots.dinner"), slots: DINNER }]),
+                  { name: t("slots.lunch"), slots: LUNCH, closed: false },
+                  // Sunday: lunch service only, so the dinner slots stay on
+                  // screen but are rendered unavailable rather than vanishing.
+                  { name: t("slots.dinner"), slots: DINNER, closed: isSunday },
                 ].map((group) => (
                   <div key={group.name} className="flex flex-col gap-1.5">
                     <span className="font-barlow text-[11px] uppercase tracking-[0.12em] text-foreground/50">
@@ -310,9 +311,12 @@ export function ReservationForm({ variant }: { variant: Variant }) {
                         <button
                           key={s}
                           type="button"
+                          disabled={group.closed}
+                          aria-disabled={group.closed}
                           onClick={() => setSlot(s)}
                           className={cn(
                             "border px-3 py-1.5 font-barlow text-sm transition-colors",
+                            "disabled:pointer-events-none disabled:opacity-50",
                             slot === s
                               ? "border-primary bg-primary text-white"
                               : "border-input bg-background text-foreground hover:border-primary"
