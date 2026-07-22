@@ -15,6 +15,17 @@ overrides:
   # website-housing's config; keep the version its original lockfile had
   # (scoped so website-restaurant keeps its own 7.1.1 resolution)
   'eslint-config-next@16.2.1>eslint-plugin-react-hooks': 7.0.1
+  # --- security overrides: each lifts a transitive dep out of a high advisory
+  # the parent package has not yet released a fix for. Drop the entry once the
+  # parent's own range only resolves patched versions.
+  # GHSA-3jxr-9vmj-r5cp — brace-expansion DoS. Two majors are in the tree:
+  # 1.x via ts-node-dev/express-handlebars > glob > minimatch, 5.x via
+  # shadcn > ts-morph > minimatch. Each is pinned inside its own major.
+  'brace-expansion@1': 1.1.16
+  'brace-expansion@5': 5.0.7
+  # GHSA-v2hh-gcrm-f6hx — fast-uri host confusion; ajv's ^3.0.1 range still
+  # resolves to a vulnerable 3.1.x.
+  'fast-uri@3': 3.1.4
 allowBuilds:
   '@parcel/watcher': true
   '@prisma/client': true
