@@ -918,3 +918,73 @@ describe("whole invoice currency metadata", () => {
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
   });
 });
+
+describe("whole neutral invoice metadata panels", () => {
+  const metadata = ["FACTURE SYN-2026-001", "Document parent : BL-2026-003", "Date : 01/09/2026", "Devise : EUR"];
+  function withMetadata(location: "issuer" | "unselected", fields = metadata) {
+    const invoice = fixture(); invoice.sourceContext!.nativePages = [];
+    if (location === "issuer") review(invoice).panels[1]!.lines.unshift(...panel("metadata", fields).lines);
+    else review(invoice).panels.push(panel("metadata", fields));
+    return invoice;
+  }
+  it.each(["issuer", "unselected"] as const)("accounts for complete matching metadata in an image-only %s panel", location => {
+    const invoice = withMetadata(location); const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+    expect(invoice.sourceContext!.nativePages).toEqual([]);
+  });
+  it.each(["En date du : 01.09.2026", "Date : 2026-09-01", "Date : 01-09-2026", "Currency: EUR", "Invoice : SYN-2026-001"])("consumes the entire supported metadata field %s", field => {
+    expect(visualBillingCorroboration(withMetadata("unselected", [field]), identity).supported).toBe(true);
+  });
+  it.each(["issuer", "unselected"] as const)("does not turn a parent reference into legal proof or a conflict in %s", location => {
+    const invoice = withMetadata(location, ["Document parent : SIREN123456789"]);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    invoice.seller.taxId = printed("000000000", "Document parent : SIREN000000000");
+    if (location === "issuer") review(invoice).panels[1]!.lines[0]!.text = "Document parent : SIREN000000000";
+    else review(invoice).panels.at(-1)!.lines[0]!.text = "Document parent : SIREN000000000";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each([
+    "FACTURE OTHER-2026-001", "FACTURE SYN-2026-001 Camille Autre", "FACTURE SYN-2026-001 | Client : Camille Autre",
+    "FACTURE", "Invoice OTHER", "Date : 02/09/2026", "Date : 31/02/2026", "Date : 01/09-2026",
+    "Date : 01/09/2026 Camille Autre", "Date : 01/09/2026 | Contact : Camille Autre", "Date : 01/09/2026 ; SIREN : 987654321",
+    "Devise : USD", "Devise : EUR Camille Autre", "Currency : EUR | Buyer : Camille Autre",
+    "Document parent : BL-2026-003 Camille Autre", "Document parent : BL-2026-003 | Client : Camille Autre",
+    "Document parent :", "Document parent : Camille", "Document parent : BL(2026)", "Document parent : BL-2026-003 ; TVA FR00000000000", "Date : 01/09/2026 | TVA FR00000000000", "Document parent : BL-2026-003;SIREN123456789",
+    "Camille Autre", "Code interne : 1234",
+  ].flatMap(field => (["issuer", "unselected"] as const).map(location => ({ field, location }))))(
+    "withholds the full $location panel containing $field", ({ field, location }) => {
+      const invoice = withMetadata(location, [...metadata, field]);
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
+  it.each(["Document parent : SIREN123456789", "Document parent : TVA-FR99123456789"])("keeps source metadata %s separate from complete actual legal contradictions", reference => {
+    const invoice = withMetadata("issuer", [reference]);
+    review(invoice).panels[2]!.lines.push({ text: "TVA FR11111111111 | IBAN FR761234", tag: "other" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not interpret a labelled parent VAT-like token as an actual issuer VAT", () => {
+    expect(visualBillingCorroboration(withMetadata("issuer", ["Document parent : VATFR99123456789"]), identity).supported).toBe(true);
+  });
+  it.each(["Date : 02/09/2026", "Date : 31/02/2026", "Date : 01/09/2026 Camille Autre", "Devise : USD"])("retains contradictory or suffixed native metadata %s", field => {
+    const invoice = fixture();
+    native(invoice).text = native(invoice).text.replace("France\n\nDescription", "France\nDate : 01/09/2026\nDevise : EUR\nDescription");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    native(invoice).text = native(invoice).text.replace("Devise : EUR", `Devise : EUR\n${field}`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not use metadata to excuse an incomplete buyer", () => {
+    const invoice = withMetadata("unselected"); buyer(invoice).lines.pop(); buyer(invoice).lines.pop();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not expand neutral panels to production-site fields", () => {
+    expect(visualBillingCorroboration(withMetadata("unselected", ["Site de production : ATELIER"]), identity).supported).toBe(false);
+  });
+  it("still needs a full issuer name independently of the invoice heading", () => {
+    const invoice = withMetadata("issuer"); review(invoice).panels[1]!.lines.pop();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("still needs complete postal proof independently of metadata", () => {
+    const invoice = withMetadata("issuer"); review(invoice).panels[2]!.lines.splice(0, 2);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});

@@ -106,6 +106,25 @@ const legalClause = (text: string) => {
     || /^rcs (?:de )?[\p{L} '-]+(?: \d{9})?$/u.test(value);
 };
 const businessParts = (lines: string[]) => lines.flatMap(line => line.split(/\s+[|/;]\s+|\s*;\s*/));
+const metadataHeading = /^(?:facture|invoice|document parent|en date du|date|devise|currency)(?:\s|:|$)/i;
+
+/** Whole invoice fields have no party, postal or legal-ID authority. The frame
+ * reader still decides reference agreement; this grammar only bounds the row. */
+function neutralInvoiceMetadata(line: string, invoice: ExtractedInvoice): boolean {
+  const text = line.normalize("NFKC").trim();
+  const reference = text.match(/^(facture|invoice|document parent)\s*:?\s+([\p{L}\d][\p{L}\d/_.-]{0,127})$/iu);
+  if (reference) return /\d/.test(reference[2]!) && (reference[1]!.toLowerCase() === "document parent"
+    || !!invoice.number && invoiceFramesAgree(text, invoice.number.value, true));
+  const currency = text.match(/^(?:devise|currency)\s*:\s*([A-Z]{3})$/i);
+  if (currency) return currency[1]!.toUpperCase() === invoice.currency;
+  const date = text.match(/^(?:en date du|date)\s*:?\s*(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2\d{4})$/i);
+  if (!date || !invoice.date) return false;
+  const value = date[1]!;
+  const iso = /^\d{4}-/.test(value) ? value : `${value.slice(6)}-${value.slice(3, 5)}-${value.slice(0, 2)}`;
+  const instant = new Date(`${iso}T00:00:00.000Z`);
+  return Number.isFinite(instant.valueOf()) && instant.toISOString().slice(0, 10) === iso && iso === invoice.date.value;
+}
+
 function issuerName(line: string, name: string): boolean {
   const value = label(line);
   if (value === name) return true;
@@ -229,12 +248,16 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   const name = label(invoice.seller.name!.value);
   const named = (line: string) => issuerName(line, name);
   const lines = panels.flatMap(panel => panel.lines.map(line => line.text));
-  if (!lines.some(line => named(line) && !payment(line))) return false;
+  const metadata = (line: string) => neutralInvoiceMetadata(line, invoice);
+  if (!lines.some(line => named(line) && !payment(line) && !metadata(line))) return false;
+  // A mixed row must not gain acceptance by splitting a metadata field from
+  // an appended name, role or even a compatible actual legal field.
+  if (lines.some(line => businessParts([line]).some(part => metadataHeading.test(part.trim())) && !metadata(line))) return false;
   const currentPostal = invoice.seller.address ? issuerPostalRows(rows(invoice.seller.address.value)) : [];
   const addressLine = (line: string) => (street(line) || locality(line)) && (!currentPostal.length
     || issuerPostalRows([line]).every(part => currentPostal.some(expected => postalValue(part) === postalValue(expected))));
   const businessLine = (line: string) => named(line) || addressLine(line)
-    || contactLine(line) || legalClause(line) || /^(?:france|www\.[a-z0-9.-]+|https?:\/\/\S+)$/.test(label(line));
+    || contactLine(line) || legalClause(line) || metadata(line) || /^(?:france|www\.[a-z0-9.-]+|https?:\/\/\S+)$/.test(label(line));
   const postal = issuerPostalRows(businessParts(lines));
   // A legal identity plus repeated full postal context can bind its abbreviated
   // brand header. Only one sentence-case caption is permitted before its address;
@@ -259,7 +282,7 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   const context = [...postal, ...issuerPostalRows(businessParts(nativeBusiness))];
   if (!context.some(street) || !context.some(locality)) return false;
   if (!currentPostal.every(line => context.some(source => postalValue(source) === postalValue(line)))) return false;
-  const ids = legalIds([...lines, ...nativeNamedBlocks.flat()].join("\n"));
+  const ids = legalIds([...lines, ...nativeNamedBlocks.flat()].filter(line => !metadata(line)).join("\n"));
   if (["vat", "siret", "siren"].some(kind => new Set(ids.filter(id => id.kind === kind).map(id => id.value)).size > 1)) return false;
   const tax = taxValue(invoice.seller.taxId?.value ?? "");
   // Untyped current taxId must first match a complete labelled observation.
@@ -288,9 +311,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     && !record.buyerNames.some(name => label(line) === label(name))
     && !record.addressLines.some(part => sameBuyerPostalLine(line, part))
     && !record.countryNames.some(country => label(line) === label(country));
-  const metadata = (line: string) => /^(?:facture|invoice|document parent) [a-z0-9/_-]+$/.test(headingText(line))
-    || /^(?:en date du|date) \d{2}[/.-]\d{2}[/.-]\d{4}$/.test(label(line))
-    || /^(?:devise|currency)\s*:\s*([A-Z]{3})$/i.exec(line.trim())?.[1]?.toUpperCase() === invoice.currency
+  const metadata = (line: string) => neutralInvoiceMetadata(line, invoice)
     || /^site de production [\p{L}\d '-]+$/u.test(label(line));
   const pages = invoice.sourceContext!.nativePages;
   const allEvidence = [...invoice.evidence, ...pages, ...pages.flatMap(page => page.text.split(/\n\s*\n/).filter(Boolean)
@@ -409,9 +430,10 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
     const text = lines.join("\n");
     if (payment(text) && lines.some(line => normalized(line).includes(normalized(invoice.buyer.name!.value)))) return no("visual_billing_payment_conflict");
     if (selected.includes(panel.id)) continue;
-    // An unselected panel is still evidence. Only a whole identical recipient,
-    // explicitly marked contact, or independently supported issuer can be ignored.
+    // An unselected panel is still evidence. Require a whole known party,
+    // explicitly marked contact/payment field, or complete matching metadata.
     if (wholeBuyer(lines, record, true) || shippingAddress(lines, record) || neutralPayment(lines)
+      || lines.length > 0 && lines.every(line => neutralInvoiceMetadata(line, invoice))
       || lines.every(line => attention(line) || contactLine(line)) || issuerSupported([panel], invoice, identity.buyerNames)) continue;
     return no("visual_billing_competing_panel");
   }
