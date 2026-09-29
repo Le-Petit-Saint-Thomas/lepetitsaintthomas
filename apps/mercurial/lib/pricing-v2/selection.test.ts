@@ -78,7 +78,7 @@ describe("latest eligible purchases with extraction uncertainty", () => {
     const input = syntheticInvoice({ id: "newer-invoice", documentId: "newer-document", date: { value: "2026-09-02", evidence: [{ page: 1, text: "2026-09-02" }] }, issues: [issue] });
     const newer = assessInvoice(input, identity);
     expect(newer).toMatchObject({ status: "accepted", lines: [{ status: "incomplete", unitPrice: null }] });
-    expect(newer.extracted).toEqual(input);
+    expect(newer.extracted).toEqual({ ...input, reviewFindings: expect.any(Array) });
     const rows = selectMercuriale([...assessmentToRows(older), ...assessmentToRows(newer)], "2026-09-30");
     expect(rows).toMatchObject([{ invoiceDate: "2026-09-02", status: "incomplete", unitPrice: null }]);
     expect(getMercurialeHistory([...assessmentToRows(older), ...assessmentToRows(newer)], rows[0].variantKey)).toHaveLength(2);

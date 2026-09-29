@@ -13,9 +13,11 @@ describe("merchandise-only purchase admission", () => {
     const input = syntheticInvoice({ lines: [], charges: [], [placement]: [service()], totals: { net: printed("60"), tax: null, gross: null } });
     const original = structuredClone(input);
     const assessed = assessInvoice(input, identity);
-    expect(assessed).toMatchObject({ status: "excluded", reasons: ["no_merchandise_lines"], reconciliation: "matched",
+    expect(assessed).toMatchObject({ status: "excluded", reasons: placement === "lines" ? ["no_merchandise_lines"] :
+      ["no_merchandise_lines", "review_invoice_financial_issues", "invoice_reconciliation_incomplete"],
+      reconciliation: placement === "lines" ? "matched" : "incomplete",
       lines: [{ status: "excluded", unitPrice: null }] });
-    expect(assessed.extracted).toEqual(original); expect(input).toEqual(original);
+    expect(assessed.extracted).toEqual({ ...original, reviewFindings: expect.any(Array) }); expect(input).toEqual(original);
     expect(benchmarkFromAssessments("synthetic", "a".repeat(64), [assessed]).invoices[0]).toMatchObject({ classification: "excluded", lines: [] });
   });
 
@@ -25,7 +27,7 @@ describe("merchandise-only purchase admission", () => {
       { ...service(), id: "tax", kind: "tax", netAmount: printed("10") }],
       totals: { net: printed("50"), tax: printed("10"), gross: printed("60") } });
     const result = assessInvoice(input, identity);
-    expect(result).toMatchObject({ status: "excluded", reasons: ["no_merchandise_lines"], reconciliation: "matched" });
+    expect(result).toMatchObject({ status: "excluded", reasons: ["no_merchandise_lines", "review_invoice_financial_issues", "invoice_reconciliation_incomplete"], reconciliation: "incomplete" });
     expect(result.lines.every(row => row.status === "excluded" && row.unitPrice === null)).toBe(true);
     expect(result.extracted.charges).toEqual(input.charges);
   });
@@ -47,7 +49,7 @@ describe("merchandise-only purchase admission", () => {
 
   it("retains an empty extraction as indeterminate instead of asserting no merchandise exists", () => {
     const result = assessInvoice(syntheticInvoice({ lines: [], charges: [], totals: { net: printed("0"), tax: null, gross: null } }), identity);
-    expect(result).toMatchObject({ status: "indeterminate", reasons: ["merchandise_unestablished"], lines: [] });
+    expect(result).toMatchObject({ status: "indeterminate", reasons: ["merchandise_unestablished", "review_invoice_financial_issues", "invoice_reconciliation_incomplete"], lines: [] });
   });
 
   it.each([false, true])("preserves mixed goods and service reconciliation (unpriced goods: %s)", unpriced => {
@@ -56,7 +58,7 @@ describe("merchandise-only purchase admission", () => {
     const result = assessInvoice(input, identity);
     expect(result).toMatchObject({ status: "accepted", reconciliation: "matched",
       lines: [{ status: unpriced ? "incomplete" : "ready", unitPrice: unpriced ? null : "24.42000000" }, { status: "excluded", unitPrice: null }] });
-    expect(result.reasons).not.toContain("no_merchandise_lines"); expect(result.extracted).toEqual(input);
+    expect(result.reasons).not.toContain("no_merchandise_lines"); expect(result.extracted).toEqual({ ...input, reviewFindings: expect.any(Array) });
   });
 
   it("preserves unresolved buyer ownership even when no merchandise is observed", () => {

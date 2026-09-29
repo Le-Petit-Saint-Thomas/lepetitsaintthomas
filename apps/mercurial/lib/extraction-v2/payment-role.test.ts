@@ -25,12 +25,12 @@ describe("source-backed payment role review", () => {
   ])("retains a buyer/payment-recipient contradiction as indeterminate: %s", (text) => {
     const input = invoice({ evidence: [{ page: 2, text }] });
     expect(reviewFindings(input, identity)).toContainEqual({ code: "buyer_payment_role",
-      message: "buyer is named as transfer recipient; issuer role needs source review", blocksInvoice: true,
+      message: "buyer is named as transfer recipient; issuer role needs source review", blocksInvoice: true, scope: "eligibility",
       evidence: [{ page: 2, text }] });
     const actual = assessInvoice(input, identity);
     expect(actual).toMatchObject({ status: "indeterminate", lines: [{ unitPrice: null }] });
     expect(actual.reasons).toContain("buyer_payment_role_conflict");
-    expect(actual.extracted).toEqual(input);
+    expect(actual.extracted).toEqual({ ...input, reviewFindings: reviewFindings(input, identity) });
   });
 
   it.each([

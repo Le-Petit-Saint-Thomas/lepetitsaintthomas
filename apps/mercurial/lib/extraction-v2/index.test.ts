@@ -240,7 +240,7 @@ describe("extractInvoices", () => {
       infer: async () => ({ complete: true, processedPages: [1], invoices: [reversed] }),
     });
     expect(result.invoices[0]?.seller).toEqual(reversed.seller);
-    expect(result.invoices[0]?.issues).toContain("party role contradicts printed billing label");
+    expect(result.invoices[0]?.reviewFindings).toContainEqual(expect.objectContaining({ code: "party_role", scope: "eligibility" }));
   });
 
   it("does not treat an empty normalized tax id as a trusted restaurant match", async () => {
@@ -361,7 +361,7 @@ describe("extractInvoices", () => {
       infer: async () => ({ complete: true, processedPages: [1], invoices: [conflicting] }) });
     expect(result.invoices[0]?.totals.net).toEqual(observed(1, "99.00"));
     expect(result.invoices[0]?.lines[0]?.netAmount).toEqual(observed(1, "15.00"));
-    expect(result.invoices[0]?.issues).toContain("net total does not reconcile");
+    expect(result.invoices[0]?.reviewFindings).toContainEqual(expect.objectContaining({ code: "net_reconciliation", scope: "financial" }));
   });
 
   it("rechecks a provider-reported field uncertainty even when totals reconcile", async () => {
@@ -474,7 +474,7 @@ describe("extractInvoices", () => {
       infer: async () => ({ complete: true, processedPages: [1], invoices: [wrong] }),
     });
     expect(result.invoices[0]?.lines[0]?.netAmount).toEqual(wrong.lines[0]!.netAmount);
-    expect(result.invoices[0]?.issues).toContain("net amount cites tax-inclusive column");
+    expect(result.invoices[0]?.reviewFindings).toContainEqual(expect.objectContaining({ code: "net_tax_column", scope: "financial" }));
   });
 
   it("recovers shared product context when a row description contains only its year", async () => {
@@ -561,7 +561,7 @@ describe("extractInvoices", () => {
       renderPage: async () => "data:image/png;base64,AA==",
       infer: async () => ({ complete: true, processedPages: [1], invoices: [empty] }) });
     expect(result.invoices[0]?.lines).toEqual([]);
-    expect(result.invoices[0]?.issues).toContain("purchase body absent");
+    expect(result.invoices[0]?.reviewFindings).toContainEqual(expect.objectContaining({ code: "body_missing", scope: "financial" }));
   });
 
   it("visually retries a purchase line missing its printed unit", async () => {

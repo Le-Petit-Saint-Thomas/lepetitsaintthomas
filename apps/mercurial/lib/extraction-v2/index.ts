@@ -158,9 +158,8 @@ function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]
   });
 }
 
-function markUnresolved(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ExtractedInvoice {
-  const reasons = reviewFindings(invoice, identity).filter((finding) => finding.blocksInvoice).map((finding) => finding.message);
-  return reasons.length ? { ...invoice, issues: [...new Set([...invoice.issues, ...reasons])] } : invoice;
+function attachReviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ExtractedInvoice {
+  return { ...invoice, reviewFindings: reviewFindings(invoice, identity) };
 }
 
 function imageBytes(image: string): number {
@@ -325,7 +324,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           && invoice.sourceContext && invoice.pages.every((page) => invoice.sourceContext!.exclusivePages.includes(page)
             && invoice.sourceContext!.nativePages.some((native) => native.page === page && native.text.trim())));
       const identities = priorIdentities(before).map((identity, index) => ({
-        ...identity, review: reviewFindings(before[index]!, dependencies.trustedIdentity),
+        ...identity, review: reviewFindings(before[index]!, dependencies.trustedIdentity).map(({ scope: _scope, ...finding }) => finding),
       }));
       const identityText = boundedIdentityContext(identities);
       const numbers = new Set(needsRetry.flatMap((invoice) => invoice.pages));
@@ -401,7 +400,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       } else invoices = await readReviewed();
       preserveIdentities(identities, invoices);
     }
-    const result = { documentId: source.id, invoices: invoices.map((invoice) => markUnresolved(invoice, dependencies.trustedIdentity)), pageCount: pages.length, complete: true as const, issues: [] };
+    const result = { documentId: source.id, invoices: invoices.map((invoice) => attachReviewFindings(invoice, dependencies.trustedIdentity)), pageCount: pages.length, complete: true as const, issues: [] };
     assertBudget();
     return result;
   } finally {

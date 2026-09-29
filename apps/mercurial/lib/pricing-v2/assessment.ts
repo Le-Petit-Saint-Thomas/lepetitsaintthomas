@@ -10,6 +10,7 @@ import { hasSupportedPriceBasis, hasSupportedQuantityEvidence } from "./unit-evi
 import { hasSupportedNetAmountEvidence } from "./net-amount-evidence";
 import { hasSupportedInvoiceBilling } from "../extraction-v2/billing-support";
 import { sourceRoleConflicts } from "../extraction-v2/source-role";
+import { reviewFindings } from "../extraction-v2/review";
 
 // Private settings avoid depending on another module's Decimal.set().
 const D = Decimal.clone({ precision: 120, rounding: Decimal.ROUND_HALF_UP });
@@ -108,7 +109,7 @@ function arithmeticConsistent(line: ExtractedLine, base: { amount: Decimal; unit
   return withinCent(discountedTotal, net) || withinCent(discountedUnit.toDecimalPlaces(2).mul(units), net);
 }
 
-function reconcile(invoice: ExtractedInvoice): AssessedInvoice["reconciliation"] {
+function reconcile(invoice: ExtractedInvoice, hasBlockingFinancialFinding: boolean): AssessedInvoice["reconciliation"] {
   if (!invoice.totals.net || invoice.issues.length) return "incomplete";
   let sum = new D(0);
   for (const line of [...invoice.lines, ...invoice.charges]) {
@@ -121,7 +122,7 @@ function reconcile(invoice: ExtractedInvoice): AssessedInvoice["reconciliation"]
   if (net.lt(0) || sum.minus(net).abs().gt("0.02")) return "mismatch";
   const { tax, gross } = invoice.totals;
   if (tax && gross && net.plus(tax.value).minus(gross.value).abs().gt("0.02")) return "mismatch";
-  return "matched";
+  return hasBlockingFinancialFinding ? "incomplete" : "matched";
 }
 
 function hasPrintedDeliveryChargeLabel(line: ExtractedLine): boolean {
@@ -197,6 +198,8 @@ function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pi
 export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: AssessmentIdentity): AssessedInvoice {
   const invoice = extractedInvoiceSchema.parse(input);
   const identity = trustedIdentity ? assessmentIdentitySchema.parse(trustedIdentity) : undefined;
+  const findings = reviewFindings(invoice, identity);
+  const hasBlockingFinancialFinding = findings.some((finding) => finding.scope === "financial" && finding.blocksInvoice);
   const reasons: string[] = [];
   let status: AssessedInvoice["status"] = "accepted";
   const sourceConflicts = sourceRoleConflicts(invoice, identity);
@@ -235,7 +238,8 @@ export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: Assessm
   if (invoice.issues.length) reasons.push("extraction_invoice_issues");
   const supplierName = invoice.seller.name?.value ?? null;
   const supplierKey = supplierName ? key("supplier", invoice.seller.taxId && taxId(invoice.seller.taxId.value) ? ["tax", taxId(invoice.seller.taxId.value)] : ["name", canonical(supplierName), canonical(invoice.seller.address?.value ?? "")]) : null;
-  const reconciliation = reconcile(invoice);
+  const reconciliation = reconcile(invoice, hasBlockingFinancialFinding);
+  if (hasBlockingFinancialFinding) reasons.push("review_invoice_financial_issues");
   if (reconciliation !== "matched") reasons.push(`invoice_reconciliation_${reconciliation}`);
   return assessedInvoiceSchema.parse({
     id: invoice.id, documentId: invoice.documentId, status, reasons, supplierKey, supplierName,
@@ -244,6 +248,6 @@ export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: Assessm
     // Missing printed currency is vetoed above and retained in extracted.
     currency: "EUR",
     lines: [...invoice.lines, ...invoice.charges].map((line) => assessLine(line, supplierKey, { status, reconciliation })),
-    reconciliation, extracted: invoice,
+    reconciliation, extracted: { ...invoice, reviewFindings: findings },
   });
 }

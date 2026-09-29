@@ -258,7 +258,7 @@ describe("bounded visual party stage in canonical extraction", () => {
     const observation = makeObservation(); change(observation);
     const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [observation] }));
     expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
-    expect(result.invoices[0]!.issues).toContain("buyer billing identity lacks complete source support");
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
   });
 
   it("does not attach duplicate or incomplete invoice batches", async () => {
@@ -272,14 +272,14 @@ describe("bounded visual party stage in canonical extraction", () => {
     const observation = { ...makeObservation(), complete: false, issues: ["Unclear recipient panel"] };
     const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [observation] }));
     expect(result.invoices[0]!.visualPartyObservation).toEqual(observation);
-    expect(result.invoices[0]!.issues).toContain("buyer billing identity lacks complete source support");
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
   });
 
   it.each(["invalid_response", "incomplete", "limit"] as const)("withholds a %s panel reply while preserving the financial observation", async code => {
     const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => { throw new ExtractionError(code, "Synthetic review failure"); } }));
     expect(result.invoices[0]!.lines).toEqual(makeInvoice().lines);
     expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
-    expect(result.invoices[0]!.issues).toContain("buyer billing identity lacks complete source support");
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
   });
 
   it.each(["suspended", "network", "timeout"] as const)("propagates %s and cancels the other visual request", async code => {

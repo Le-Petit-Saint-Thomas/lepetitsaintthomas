@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { AssessmentIdentity, Evidence, ExtractedInvoice, ExtractedLine, QuantityUnit } from "../contracts";
+import type { AssessmentIdentity, ExtractedInvoice, ExtractedLine, QuantityUnit, ReviewFinding } from "../contracts";
 import { hasSupportedPriceBasis, hasSupportedQuantityEvidence } from "../pricing-v2/unit-evidence";
 import { hasSupportedNetAmountEvidence } from "../pricing-v2/net-amount-evidence";
 import { hasSupportedInvoiceBilling } from "./billing-support";
@@ -45,19 +45,18 @@ function hasNetPriceColumn(line: ExtractedLine): boolean {
     && !/\b(?:brut|gross)\b|avant\s+remise|before\s+discount/.test(column);
 }
 
-export interface ReviewFinding { code: string; message: string; lineId?: string; blocksInvoice: boolean; evidence?: Evidence[]; }
-
 export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ReviewFinding[] {
   const reasons: ReviewFinding[] = [];
-  const add = (code: string, message: string, lineId?: string, blocksInvoice = true) =>
-    reasons.push({ code, message, ...(lineId ? { lineId } : {}), blocksInvoice });
-  if (invoice.kind === "unknown") add("document_role", "document role uncertain");
-  for (const conflict of sourceRoleConflicts(invoice, identity)) reasons.push({ ...conflict, blocksInvoice: true });
+  const add = (code: string, message: string, lineId?: string, blocksInvoice = true,
+    scope: ReviewFinding["scope"] = "financial") =>
+    reasons.push({ code, message, ...(lineId ? { lineId } : {}), blocksInvoice, scope });
+  if (invoice.kind === "unknown") add("document_role", "document role uncertain", undefined, true, "eligibility");
+  for (const conflict of sourceRoleConflicts(invoice, identity)) reasons.push({ ...conflict, blocksInvoice: true, scope: "eligibility" });
   if (invoice.kind !== "purchase_invoice") return reasons;
-  if (!hasSupportedInvoiceBilling(invoice, identity)) add("billing_role", "buyer billing identity lacks complete source support");
+  if (!hasSupportedInvoiceBilling(invoice, identity)) add("billing_role", "buyer billing identity lacks complete source support", undefined, true, "eligibility");
   if (invoice.issues.length || [...invoice.lines, ...invoice.charges].some((line) => line.issues.length))
     add("provider_issues", "provider reported unresolved fields");
-  if (!invoice.seller.name || !invoice.buyer.name || !invoice.number || !invoice.date) add("identity_missing", "identity field absent");
+  if (!invoice.seller.name || !invoice.buyer.name || !invoice.number || !invoice.date) add("identity_missing", "identity field absent", undefined, true, "eligibility");
   if (!invoice.lines.length) add("body_missing", "purchase body absent");
   if (!invoice.totals.net) add("net_total_missing", "net total absent");
   for (const line of invoice.lines) {

@@ -316,7 +316,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       where: { establishmentId: context.establishmentId, invoiceId: stored.id },
       orderBy: { position: "asc" },
     });
-    expect(stored.extracted).toEqual(invoice);
+    expect(stored.extracted).toEqual({ ...invoice, reviewFindings: expect.any(Array) });
     expect(lines.map((line) => line.printed)).toEqual([invoice.lines[0], invoice.charges[0]]);
     expect(lines.map((line) => line.position)).toEqual([1, 2]);
     expect(lines.map((line) => line.status)).toEqual(["ready", "excluded"]);
@@ -361,7 +361,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       where: { establishmentId: context.establishmentId, invoiceId: stored.id },
       orderBy: { position: "asc" },
     });
-    expect(stored.extracted).toEqual(invoice);
+    expect(stored.extracted).toEqual({ ...invoice, reviewFindings: expect.any(Array) });
     expect(lines.map((line) => line.printed)).toEqual(storedIds.map((id) => invoice.lines.find((line) => line.id === id)));
     expect(new Set(lines.map((line) => line.position)).size).toBe(3);
     const latest = await getMercuriale(context, "2026-09-30", db);

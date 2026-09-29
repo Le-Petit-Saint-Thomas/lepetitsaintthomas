@@ -136,6 +136,15 @@ export const visualPartyObservationSchema = z.strictObject({
 });
 export type VisualPartyReview = z.infer<typeof visualPartyReviewSchema>;
 export type VisualPartyObservation = z.infer<typeof visualPartyObservationSchema>;
+export const reviewFindingSchema = z.strictObject({
+  code: z.string(),
+  message: z.string(),
+  lineId: id.optional(),
+  blocksInvoice: z.boolean(),
+  evidence: z.array(evidenceSchema).optional(),
+  scope: z.enum(["eligibility", "financial"]),
+});
+export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export const extractedInvoiceSchema = z.strictObject({
   id,
   documentId: id,
@@ -162,6 +171,9 @@ export const extractedInvoiceSchema = z.strictObject({
   // Server-owned inspection obligation, retained even when no usable panel
   // response attaches. It never grants admission or comes from the provider.
   visualPartyReviewRequested: z.literal(true).optional(),
+  // Server-computed audit snapshot. Assessment recomputes it from current
+  // observations and trusted identity; provider responses cannot supply it.
+  reviewFindings: z.array(reviewFindingSchema).optional(),
   kind: invoiceKindSchema,
   seller: partySchema,
   buyer: partySchema,
