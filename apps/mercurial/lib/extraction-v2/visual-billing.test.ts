@@ -3,6 +3,7 @@ import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "..
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
 import { visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
+import { hasVisualSourceOwnership } from "./visual-source";
 
 const rectangle = { x0: 0.1, y0: 0.2, x1: 0.7, y1: 0.5 };
 const buyerLines = ["Facturé à :", "Restaurant synthétique", "À l’attention de Camille Exemple", "12 rue des Tests", "75001 Ville Exemple", "France"];
@@ -986,5 +987,146 @@ describe("whole neutral invoice metadata panels", () => {
   it("still needs complete postal proof independently of metadata", () => {
     const invoice = withMetadata("issuer"); review(invoice).panels[2]!.lines.splice(0, 2);
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+
+
+describe("invoice-date frame entrypoints", () => {
+  it.each(["Date facture 01/09/26", "Date facture\n01/09/26"])("keeps ownership with a complete matching visual field %s", field => {
+    const invoice = fixture(); review(invoice).panels.push(panel("invoice-date", [field]));
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(true);
+    review(invoice).frameEvidence.push({ page: 1, quote: field, rectangle: { ...rectangle } });
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(true);
+  });
+  it("does not turn a date-only frame into a page anchor", () => {
+    const invoice = fixture(); review(invoice).frameEvidence[0]!.quote = "Date facture 01/09/26";
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+  });
+  it.each(["Date facture 02/09/26", "Date facture 01/09/26 Camille Autre", "Date facture 01/09/26 | Facture OTHER-123"])("retains contradictory or mixed visual date evidence %s", field => {
+    const invoice = fixture(); review(invoice).panels.push(panel("invoice-date", [field]));
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+  });
+  it("validates a native standalone date field without rewriting native source", () => {
+    const invoice = fixture(); native(invoice).text = native(invoice).text.replace("Facture SYN-2026-001", "Facture SYN-2026-001\nDate facture 01/09/26");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+    native(invoice).text = native(invoice).text.replace("Date facture 01/09/26", "Date facture 02/09/26");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+it("does not make a date-shaped invoice number into ownership through a date-only frame", () => {
+  const invoice = fixture(); invoice.number = printed("01/09/26"); review(invoice).invoiceNumber = "01/09/26";
+  review(invoice).frameEvidence[0]!.quote = "Date facture 01/09/26";
+  expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+});
+
+describe("whole glued invoice-number marker anchors", () => {
+  const numbered = (quote = "FACTURE N°915007 du : 01/09/26") => {
+    const invoice = fixture(); invoice.number = printed("915007", quote); review(invoice).invoiceNumber = "915007";
+    review(invoice).frameEvidence[0]!.quote = quote;
+    native(invoice).text = native(invoice).text.replace("Facture SYN-2026-001", quote);
+    return invoice;
+  };
+  it.each(["FACTURE N°915007 du : 01/09/26", "Facture N°915007", "Invoice #915007", "Facture n°915007 du 2026-09-01"])("binds a complete matching %s frame without rewriting native or visual text", quote => {
+    const invoice = numbered(quote); const before = JSON.stringify(invoice);
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(true);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "FACTURE N°915008 du : 01/09/26", "FACTURE N°9150079 du : 01/09/26", "FACTURE N°915007 du : 02/09/26",
+    "FACTURE N°915007 du : 31/02/26", "FACTURE N° 915007 du : 02/09/26", "FACTURE N° 915007 | Client : Camille Autre", "FACTURE N°915007 du : 01/09/26 Camille Autre",
+    "FACTURE N°915007 | Client : Camille Autre", "FACTURE N°915007 du : 01/09/26 ; Facture OTHER-123",
+    "FACTURE N°915007\nFacture OTHER-123", "FACTURE N°915007 Client : Camille Autre", "FACTURE N°915007 du :",
+  ])("does not expand a glued marker into unconsumed or contradictory %s", quote => {
+    const invoice = numbered(quote);
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+  });
+  it.each([
+    "FACTURE N°915007 du : 02/09/26", "FACTURE N°915007 du : 31/02/26", "FACTURE N°915007 du : 01/09/26 Camille Autre",
+    "FACTURE N°915007\ndu : 02/09/26", "FACTURE N°915007\ndu : 31/02/26", "FACTURE N°915007\ndu : 01/09/26 | Client : Camille Autre",
+  ])("keeps a matching visual frame from hiding a contradictory whole native field %s", nativeFrame => {
+    const invoice = numbered();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    native(invoice).text = native(invoice).text.replace("FACTURE N°915007 du : 01/09/26", nativeFrame);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "FACTURE N° 915007 du : 02/09/26\nPage 1/1",
+    "FACTURE N° 915007 du : 02/09/26\nDate facture 01/09/26",
+    "FACTURE N° 915007 du : 31/02/26\nPage 1/1",
+    "FACTURE N° 915007\nClient : Camille Autre",
+    "FACTURE N° 915007 du : 01/09/26\nClient : Camille Autre",
+  ])("rejects every unconsumed line of a labelled visual frame %s", frame => {
+    const invoice = numbered();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    review(invoice).frameEvidence[0]!.quote = frame;
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each([
+    "Original FACTURE N° 915007 du : 02/09/26", "Copie FACTURE N° 915007 du : 01/09/26", "Fournisseur | FACTURE N° 915007 du : 02/09/26",
+    "Fournisseur | FACTURE N° 915007 du : 31/02/26", "Fournisseur | FACTURE N° 915007 du : 01/09/26 Camille Autre",
+    "FACTURE\nN° 915007 du : 02/09/26", "FACTURE :\nN° 915007 du : 02/09/26", "FACTURE\n\nN° 915007 du : 02/09/26",
+    "FACTURE N°\n915007 du : 02/09/26", "FACTURE\nN° 915007 du : 02/09/26\nDate facture 01/09/26",
+    "Original FACTURE N° 915007 du : 02/09/26\nDate facture 01/09/26", "Facture 915007 | FACTURE N° 915007 du : 02/09/26",
+  ].flatMap(frame => (["native", "visual"] as const).map(surface => ({ frame, surface }))))(
+    "does not lose recognized numbered headings through $surface prefix or linebreak: $frame", ({ frame, surface }) => {
+      const invoice = numbered();
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+      if (surface === "native") native(invoice).text = native(invoice).text.replace("FACTURE N°915007 du : 01/09/26", frame);
+      else review(invoice).frameEvidence[0]!.quote = frame;
+      const before = JSON.stringify(invoice);
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+      expect(JSON.stringify(invoice)).toBe(before);
+    });
+  it.each(["FACTURE\nN° 915007 du : 01/09/26", "FACTURE :\nN° 915007", "FACTURE N°\n915007 du : 01/09/26"])("keeps the complete prefix-free split heading %s bound to its full field", frame => {
+    const invoice = numbered(frame);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+  it.each([
+    "N°Facture 915007 du : 02/09/26", "N°Facture 915007 du : 31/02/26", "N°Facture 915007 Camille Autre",
+    "Client C123 N°Facture 915007 A PAYER TTC 144,79 €", "N°Facture 915008",
+    "Facture 915007 — Page 1 / 1 Camille Autre", "Facture 915007 — Page 1 / 1 du : 02/09/26",
+    "Facture 915007 — Page 1 / 1 | Client : Camille Autre", "Facture 915007 — Page 1 / 1 ; Facture OTHER-123",
+    "Facture 915007 du : 02/09/26", "Facture 915007 du : 31/02/26", "Facture 915007 du : 01/09/26 Camille Autre",
+    "Facture 915007 du : 02/09/26\nDate facture 01/09/26", "Facture 915007 | Client : Camille Autre",
+    "Facture\n915007 du : 02/09/26", "Original Facture 915007 du : 02/09/26", "Facture 915008 du : 01/09/26",
+  ].flatMap(frame => (["native", "visual"] as const).map(surface => ({ frame, surface }))))(
+    "validates the full unmarked numeric reference on $surface: $frame", ({ frame, surface }) => {
+      const invoice = numbered();
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+      if (surface === "native") native(invoice).text = native(invoice).text.replace("FACTURE N°915007 du : 01/09/26", frame);
+      else review(invoice).frameEvidence[0]!.quote = frame;
+      const before = JSON.stringify(invoice);
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+      expect(JSON.stringify(invoice)).toBe(before);
+    });
+  it.each(["N°Facture 915007", "N°Facture 915007 du : 01/09/26", "N° facture 915007 du : 01/09/26", "Facture 915007 — Page 1 / 1", "Facture 915007", "Facture 915007 du : 01/09/26", "Invoice 915007 du 2026-09-01", "Facture\n915007 du : 01/09/26"])("retains a complete unmarked matching reference %s", frame => {
+    const invoice = numbered(frame);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+  it.each(["N°Facture", "NºFacture", "NoFacture", "ＮｏＦａｃｔｕｒｅ", "ＮºＦａｃｔｕｒｅ"].flatMap(heading => [
+    "915007 du : 02/09/26", "915007 du : 31/02/26", "915007 Camille Autre", "915007 du : 02/09/26\nDate facture 01/09/26",
+  ].flatMap(tail => (["native", "visual"] as const).map(surface => ({ frame: `${heading} ${tail}`, surface })))))(
+    "retains normalized heading recognition on $surface: $frame", ({ frame, surface }) => {
+      const invoice = numbered();
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+      if (surface === "native") native(invoice).text = native(invoice).text.replace("FACTURE N°915007 du : 01/09/26", frame);
+      else review(invoice).frameEvidence[0]!.quote = frame;
+      const before = JSON.stringify(invoice);
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+      expect(JSON.stringify(invoice)).toBe(before);
+    });
+  it.each(["N°Facture", "NºFacture", "NoFacture", "ＮｏＦａｃｔｕｒｅ", "ＮºＦａｃｔｕｒｅ"])("validates the whole normalized leading marker %s", heading => {
+    const invoice = numbered(`${heading} 915007 du : 01/09/26`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+  it("requires the current invoice date for a dated glued-marker frame", () => {
+    const invoice = numbered(); invoice.date = null;
+    expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
   });
 });

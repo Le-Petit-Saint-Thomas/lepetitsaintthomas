@@ -330,7 +330,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
       && !record.countryNames.some(country => normalized(country) === normalized(line)))) return false;
   }
   for (const page of pages) {
-    if (!invoiceFramesAgree(page.text, invoice.number!.value)) return false;
+    if (!invoiceFramesAgree(page.text, invoice.number!.value, false, invoice.date?.value)) return false;
     // Literal printed scope boundaries work even when a PDF has no blank
     // paragraphs. Table rows are never used as party proof, but every later
     // buyer/shipping scope is still inspected, including its trailing names.
