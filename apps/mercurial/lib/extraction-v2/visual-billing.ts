@@ -205,6 +205,26 @@ function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean 
   return wholeBuyer([record.buyerNames[0]!, ...content], record);
 }
 
+/** A standalone billing heading can end an issuer paragraph without a blank
+ * line. Nested contact/shipping scopes and mixed rows cannot establish that
+ * boundary. Keep the entire remaining block: a repeated unmarked seller name
+ * inside it must not reopen a clean issuer scope or hide any legal conflict. */
+function splitNativeBillingScope(block: string[]): string[][] {
+  const boundary = block.findIndex(line => {
+    const text = headingText(line);
+    const heading = text.match(billingHeading);
+    return heading?.[0] === text;
+  });
+  if (boundary <= 0) return [block];
+  const prefix = block.slice(0, boundary);
+  // Inspect every supported separator cell, retaining the prior unspaced pipe
+  // guard. These cells only veto partitioning; original rows still own all IDs.
+  if (prefix.flatMap(line => businessParts(line.split("|"))).some(cell => shippingHeading.test(headingText(cell))
+    || billingHeading.test(headingText(cell))
+    || /^(?:contact|votre contact|attention|a l'attention|attn)(?:\b|:)/.test(headingText(cell)))) return [block];
+  return [prefix, block.slice(boundary)];
+}
+
 function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames: readonly string[]): boolean {
   const name = label(invoice.seller.name!.value);
   const named = (line: string) => issuerName(line, name);
@@ -233,7 +253,7 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   };
   if (!panels.every(panel => businessParts(panel.lines.map(line => line.text)).every(businessLine) || branded(panel))) return false;
   const nativeNamedBlocks = (invoice.sourceContext?.nativePages ?? []).flatMap(page => page.text.split(/\n\s*\n/)
-    .map(rows).filter(block => block.some(named)));
+    .flatMap(text => splitNativeBillingScope(rows(text))).filter(block => block.some(named)));
   // Positive native support is narrower than source contradiction checking.
   const nativeBusiness = nativeNamedBlocks.filter(block => businessParts(block).every(businessLine) && !block.some(payment)).flat();
   const context = [...postal, ...issuerPostalRows(businessParts(nativeBusiness))];
@@ -270,6 +290,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     && !record.countryNames.some(country => label(line) === label(country));
   const metadata = (line: string) => /^(?:facture|invoice|document parent) [a-z0-9/_-]+$/.test(headingText(line))
     || /^(?:en date du|date) \d{2}[/.-]\d{2}[/.-]\d{4}$/.test(label(line))
+    || /^(?:devise|currency)\s*:\s*([A-Z]{3})$/i.exec(line.trim())?.[1]?.toUpperCase() === invoice.currency
     || /^site de production [\p{L}\d '-]+$/u.test(label(line));
   const pages = invoice.sourceContext!.nativePages;
   const allEvidence = [...invoice.evidence, ...pages, ...pages.flatMap(page => page.text.split(/\n\s*\n/).filter(Boolean)

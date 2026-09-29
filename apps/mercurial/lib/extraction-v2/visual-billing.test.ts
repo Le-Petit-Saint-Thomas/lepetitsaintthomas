@@ -825,3 +825,96 @@ it.each(["Contact : Camille Exemple | Email : not-an-email", "À l’attention d
   const invoice = fixture(); buyer(invoice).lines[2]!.text = text;
   expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
 });
+
+describe("explicit native issuer and buyer legal scopes", () => {
+  const configured = (): AssessmentIdentity => ({ ...structuredClone(identity), buyerPostalIdentities: [{
+    ...structuredClone(identity.buyerPostalIdentities![0]!), legalIds: [{ kind: "siren", value: "123456789" }],
+  }] });
+  const scoped = () => {
+    const invoice = fixture();
+    const billing = [...buyerLines, "SIREN : 123456789"];
+    buyer(invoice).lines = panel("buyer", billing).lines;
+    invoice.buyer.taxId = printed("123456789", "SIREN : 123456789");
+    native(invoice).text = ["Facture SYN-2026-001", ...sellerLines, "TVA FR00000000000", ...billing,
+      "Description", "Café synthétique 8 kg 195.36"].join("\n");
+    return invoice;
+  };
+  it("keeps complete buyer legal IDs out of an explicitly preceding issuer scope without blank paragraphs", () => {
+    const invoice = scoped(); const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("retains independent issuer name and postal proof when only the buyer has a labelled legal ID", () => {
+    const invoice = scoped(); invoice.seller.taxId = null;
+    review(invoice).panels[2]!.lines.pop();
+    native(invoice).text = native(invoice).text.replace("TVA FR00000000000\n", "");
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+  });
+  it.each(["IBAN FR761234", "Grossiste alimentaire", "Contact : Camille Exemple"])("retains conflicting seller IDs across %s before the buyer boundary", row => {
+    const invoice = scoped(); native(invoice).text = native(invoice).text.replace("Facturé à :", `${row}\nSIREN : 987654321\nFacturé à :`);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it.each(["Contact client :", "Adresse de livraison :", "À l’attention de Camille Exemple"])("does not promote nested %s to an independent billing boundary", row => {
+    const invoice = scoped(); native(invoice).text = native(invoice).text.replace("Facturé à :", `${row}\nFacturé à :`);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it.each(["Client :", "Buyer :"])("does not detach a generic %s nested in a contact or shipping scope", heading => {
+    for (const scope of ["Contact client :", "Adresse de livraison :"]) {
+      const invoice = scoped(); native(invoice).text = native(invoice).text.replace("Facturé à :", `${scope}\n${heading}`);
+      expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+    }
+  });
+  it.each([
+    "Contact client : Camille Autre", "Votre contact : Camille Autre", "Attention : Camille Autre",
+    "À l’attention de Camille Autre", "Attn: Camille Autre", "Contact client : Camille Autre | Contact livraison : Autre Personne",
+  ].flatMap(scope => ["Facturé à :", "Client :", "Buyer :"].map(heading => ({ scope, heading }))))(
+    "retains the whole mixed $scope cell before $heading", ({ scope, heading }) => {
+      const invoice = scoped();
+      native(invoice).text = native(invoice).text.replace("Facturé à :", `${sellerLines[0]}\n${heading}`);
+      expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+      native(invoice).text = native(invoice).text.replace(`${sellerLines[0]}\n${heading}`, `${sellerLines[0]} | ${scope}\n${heading}`);
+      const before = JSON.stringify(invoice);
+      expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+      expect(JSON.stringify(invoice)).toBe(before);
+    });
+  it.each([" | ", "|", "; ", " / "].flatMap(separator => [
+    "Contact client : Camille Autre", "À l’attention de Camille Autre", "Attn: Camille Autre",
+    "Client : Camille Autre", "Buyer : Camille Autre", "Adresse de livraison : Camille Autre",
+  ].map(scope => ({ separator, scope }))))("retains a preceding $scope scope after $separator", ({ separator, scope }) => {
+    const invoice = scoped();
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+    native(invoice).text = native(invoice).text.replace("Facturé à :", `${sellerLines[0]}${separator}${scope}\nFacturé à :`);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("does not restart a clean issuer scope at an unmarked seller name within the buyer block", () => {
+    const invoice = scoped(); native(invoice).text = native(invoice).text.replace("SIREN : 123456789", "SIREN : 123456789\nFournisseur synthétique\nTVA FR00000000000");
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it.each(["Fournisseur | Facturé à :", "Facturé à : | Fournisseur", "Facturé à : Camille Autre"])("does not partition a mixed or incomplete billing row %s", row => {
+    const invoice = scoped(); native(invoice).text = native(invoice).text.replace("Facturé à :", row);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it.each(["SIREN : 987654321", "SIREN : 123456789 Camille Autre", "SIREN : 123456789\nCamille Autre"])("still validates the entire native buyer scope: %s", row => {
+    const invoice = scoped(); native(invoice).text = native(invoice).text.replace("SIREN : 123456789", row);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it("retains an actual issuer contradiction repeated after a later complete issuer heading", () => {
+    const invoice = scoped(); native(invoice).text += "\nFournisseur synthétique\nTVA FR11111111111";
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+});
+
+describe("whole invoice currency metadata", () => {
+  it.each(["Devise : EUR", "Currency: EUR"])("accounts for matching complete native metadata %s without changing observations", currency => {
+    const invoice = fixture(); native(invoice).text = native(invoice).text.replace("France\n\nDescription", `France\n${currency}\nDescription`);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["EUR", "Devise : USD", "Devise : EU", "Devise : EURO", "Devise : EUR Camille Autre", "Devise : EUR | Client : Camille Autre", "Devise : EUR ; SIREN : 123456789", "Devise :"])("retains malformed, mismatching or additional currency content %s", currency => {
+    const invoice = fixture(); native(invoice).text = native(invoice).text.replace("France\n\nDescription", `France\n${currency}\nDescription`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
