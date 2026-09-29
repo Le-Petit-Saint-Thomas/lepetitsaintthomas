@@ -555,3 +555,154 @@ describe("layout review country-specific complete IBANs", () => {
     expect(JSON.stringify(invoice)).toBe(before);
   });
 });
+
+describe("issuer postal representation", () => {
+  it.each(["VILLE.FICTIVE", "Ville–Fictive", "Ville (Fictive)", "VILLE\u00a0FICTIVE"])("matches the complete combined address with locality formatting %s", city => {
+    const invoice = fixture(); invoice.sourceContext!.nativePages = [];
+    review(invoice).panels[2]!.lines = panel("postal", [`8 avenue des Nuages, 69001 ${city}`, "TVA FR00000000000"]).lines;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "8 avenue des Nuages, 69002 VILLE.FICTIVE", "9 avenue des Nuages, 69001 VILLE.FICTIVE",
+    "8 avenue des Nuages, 69001 VILLE.FICTIVE Camille Autre", "8 avenue des Nuages Autre Entreprise, 69001 VILLE.FICTIVE",
+    "8 avenue des Nuages", "69001 VILLE.FICTIVE",
+  ])("withholds changed, extended or incomplete issuer address %s", address => {
+    const invoice = fixture(); invoice.sourceContext!.nativePages = [];
+    review(invoice).panels[2]!.lines = panel("postal", [address, "TVA FR00000000000"]).lines;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+
+describe("source-typed issuer identifiers", () => {
+  const sourceIds = "TVA FR00123456789 / SIREN 123456789 / SIRET 12345678900012";
+  function typedFixture(current: string): ExtractedInvoice {
+    const invoice = fixture(); invoice.sourceContext!.nativePages = [];
+    invoice.seller.taxId = printed(current);
+    review(invoice).panels[2]!.lines[2]!.text = sourceIds;
+    return invoice;
+  }
+  it.each(["FR00123456789", "123456789", "12345678900012", "123 456 789"])("accepts current %s only through its complete labelled kind", current => {
+    const invoice = typedFixture(current); const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["FR00123456788", "123456788", "12345678900013", "12345", "UNKNOWN"])("withholds unmatched current identifier %s", current => {
+    expect(visualBillingCorroboration(typedFixture(current), identity).supported).toBe(false);
+  });
+  it.each(["TVA FR01123456789", "SIREN 123456788", "SIRET 12345678900013"])("retains same-kind contradictory complete %s", contradictory => {
+    const invoice = typedFixture("123456789");
+    review(invoice).panels[2]!.lines.push({ text: contradictory, tag: "legal_id" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each([
+    ["123456789", "SIREN 123456789 / TVA FR00987654321"],
+    ["12345678900012", "SIRET 12345678900012 / SIREN 987654321"],
+    ["FR00123456789", "TVA FR00123456789 / SIRET 98765432100012"],
+  ])("retains cross-kind conflict for current %s", (current, source) => {
+    const invoice = typedFixture(current!); review(invoice).panels[2]!.lines[2]!.text = source!;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not treat a plausible business-number relation as a matching labelled current ID", () => {
+    const invoice = typedFixture("123456789"); review(invoice).panels[2]!.lines[2]!.text = "TVA FR00123456789";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("retains contradictory identifiers in a native issuer block rejected for positive support", () => {
+    const invoice = typedFixture("123456789");
+    invoice.sourceContext!.nativePages = [{ page: 1, text: "Fournisseur synthétique\nSIREN 987654321\nIBAN FR761234\nGrossiste alimentaire" }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+
+describe("whole labelled ancillary fields", () => {
+  const fields = [
+    ["Tel. fixe", "01 23 45 67 89"], ["Tel. mobile", "06 12 34 56 78"], ["Email", "service@example.test"],
+    ["Moyen de règlement", "virement bancaire, prélèvement"], ["Délai de règlement", "à 30 jours"],
+    ["Date limite de règlement", "30/09/2026"], ["Numéro de suivi", "SYN123456"], ["Url de suivi", "https://tracking.example.test/suivi/123456"],
+  ];
+  it.each([false, true])("supports a complete standalone contact panel (split: %s)", split => {
+    const invoice = completeLayout();
+    review(invoice).panels.push(panel("contact", fields.slice(0, 3).flatMap(([key, value]) => split ? [`${key} :`, value!] : [`${key} : ${value}`])));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([false, true])("supports full contact, terms and tracking alongside accounts (split: %s)", split => {
+    const invoice = completeLayout();
+    review(invoice).panels[5]!.lines = panel("terms", [...fields.flatMap(([key, value]) => split ? [`${key} :`, value!] : [`${key} : ${value}`]), "Banque : Banque Synthétique", "BIC : SYNHFRPP", "IBAN : FR76 1234 5987 6501 2345 6789 014"]).lines;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    ["Tel. fixe :"], ["Tel. fixe :", "Camille Autre"], ["Tel. fixe :", "01 23 45 67 89 Camille Autre"],
+    ["Tel. fixe : 01 23 45 67 89", "Camille Autre"], ["Tel. fixe : 01 23 45 67 89", "Client : Camille Autre"],
+    ["Tel. fixe : 01 23 45 67 89", "Bénéficiaire : Autre Entreprise"], ["Tel. fixe :", "....--"],
+    ["Email : service@example.test Camille Autre"], ["Moyen de règlement : virement bancaire Camille Autre"],
+    ["Délai de règlement : à 30 jours Autre Entreprise"], ["Date limite de règlement : 30/09/2026 Camille Autre"],
+    ["Numéro de suivi : SYN123456 Camille Autre"], ["Numéro de suivi : Camille"], ["Numéro de suivi :"],
+    ["Url de suivi : https://tracking.example.test/123456 Camille Autre"], ["Url de suivi : javascript:alert(1)"],
+    ["Url de suivi :", "https://tracking.example.test/123456", "Titulaire : Camille Autre"],
+    ["Url de suivi :", "https://tracking.example.test/123456", "Texte inexpliqué"],
+    ["SYN123456"], ["https://tracking.example.test/123456"], ["01 23 45 67 89"],
+    ["Tel. fixe : 01 23 45 67 89", "IBAN : FR76 CAMI LLEA UTRE"],
+    ["Tel. fixe : 01 23 45 67 89", "IBAN : ES91 2100 0418 4502 0005 1332 JOHN DOE"],
+    ["Tel. fixe : 01 23 45 67 89", "BIC : SYNHFRPP JOHN DOE"],
+  ])("withholds incomplete or unexplained ancillary fields %j", (...lines) => {
+    const invoice = completeLayout(); review(invoice).panels.push(panel("fields", lines));
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each([
+    ["Moyen de règlement :", "30/09/2026"], ["Délai de règlement :", "virement bancaire"],
+    ["Date limite de règlement :", "01 23 45 67 89"], ["Tel. fixe :", "à 30 jours"],
+    ["Banque :", "Camille Autre"], ["Moyen de règlement :"],
+  ])("keeps every payment label paired with its own complete value %j", (...lines) => {
+    const invoice = completeLayout(); review(invoice).panels[5]!.lines = panel("terms", ["IBAN : FR7612345987650123456789014", ...lines]).lines;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+
+it.each(["Tel. fixe : ....--", "Tel. fixe : service@example.test", "Email : 01 23 45 67 89"])("does not bypass field validation through the inline contact alternative: %s", text => {
+  const invoice = completeLayout(); review(invoice).panels.push(panel("contact", [text]));
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it.each([false, true])("keeps a whole labelled contact email containing a role word (split: %s)", split => {
+  const invoice = completeLayout();
+  review(invoice).panels.push(panel("contact", split ? ["Email :", "service.client@example.test"] : ["Email : service.client@example.test"]));
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+});
+
+describe("contact field boundaries", () => {
+  it.each([
+    ["Contact :", "Email : not-an-email"],
+    ["Contact :", "Numéro de suivi : Camille Autre"],
+    ["Contact : Camille Exemple | Email : not-an-email"],
+    ["Contact : Camille Exemple; Email : not-an-email"],
+    ["Contact : Camille Exemple Email : not-an-email"],
+    ["Contact : Camille Exemple", "Email : not-an-email"],
+    ["Contact :", "Email", "service@example.test"],
+    ["Contact :", "Numéro de suivi", "SYN123456"],
+    ["Contact :", "Champ inconnu : Camille Autre"],
+    ["Votre contact : Camille Exemple | Client : Autre Entreprise"],
+  ])("does not consume another labelled field as a contact value: %j", (...lines) => {
+    const invoice = completeLayout(); review(invoice).panels.push(panel("contact-boundary", lines));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([false, true])("retains whole named contacts followed by complete separate fields (split: %s)", split => {
+    const invoice = completeLayout();
+    review(invoice).panels.push(panel("contact-boundary", split
+      ? ["Contact :", "Camille Exemple", "Email :", "service@example.test", "Numéro de suivi :", "SYN123456"]
+      : ["Contact : Camille Exemple", "Email : service@example.test", "Numéro de suivi : SYN123456"]));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+
+it.each(["Contact : Camille Exemple | Email : not-an-email", "À l’attention de Camille Exemple; Numéro de suivi : Camille Autre"])("does not hide a second labelled field in the buyer contact: %s", text => {
+  const invoice = fixture(); buyer(invoice).lines[2]!.text = text;
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});

@@ -2,6 +2,7 @@ import { assessmentIdentitySchema, visualPartyObservationSchema,
   type AssessmentIdentity, type BuyerPostalIdentity, type ExtractedInvoice, type VisualPartyReview } from "../contracts";
 import { billingIdentityEvidence } from "./billing";
 import { sourceRoleConflicts } from "./source-role";
+import { hasVisualSourceOwnership, invoiceFramesAgree } from "./visual-source";
 
 type Panel = VisualPartyReview["panels"][number];
 type Result = { supported: boolean; identityVersion?: string; reasons: string[] };
@@ -11,8 +12,6 @@ const label = (text: string) => normalized(text).normalize("NFKD").replace(/\p{M
 const exactName = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const rows = (text: string) => text.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length;
-const samePages = (left: readonly number[], right: readonly number[]) => unique(left) && unique(right)
-  && left.length === right.length && left.every(page => right.includes(page));
 const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
 const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
 const billingRoles = "adresse (?:de )?facturation|facture a|facturation|bill(?:ed)? to|billing (?:address|recipient)|client|acheteur|buyer|customer";
@@ -22,12 +21,13 @@ const shippingHeading = new RegExp(`^(?:${shippingRoles})(?:\\s*:\\s*|\\s*$)`, "
 const nestedRole = new RegExp(`\\b(?:${billingRoles}|${shippingRoles}|fournisseur|vendeur|supplier|seller|issuer|emetteur|beneficiaire|titulaire|payee|account holder)\\b`, "i");
 const headingText = (text: string) => text.normalize("NFKC").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'").trim();
 const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|banque|reglement|payee|account holder)\b/.test(label(text));
+// Named contacts/attention values cannot contain another labelled field.
+const contactValue = (text: string) => !!text.trim() && !/[:|;]/.test(text) && !nestedRole.test(headingText(text));
 const attention = (text: string) => {
   const plain = headingText(text);
   const match = plain.match(/^(?:a l'attention (?:de\s+)?|attention\s+(?:de\s+)?|attn\.?\s*:?\s*|contact\s*:\s*)(.+)$/);
-  return !!match?.[1]?.trim() && !nestedRole.test(match[1]) && !payment(match[1]);
+  return !!match && contactValue(match[1]!) && !payment(match[1]!);
 };
-const rectValid = (rectangle: Panel["rectangle"]) => rectangle.x0 < rectangle.x1 && rectangle.y0 < rectangle.y1;
 
 /** Match every literal line; model tags and cropped rectangles do not partition names. */
 function wholeBuyer(lines: string[], record: BuyerPostalIdentity, allowShipping = false): boolean {
@@ -53,12 +53,6 @@ function wholeBuyer(lines: string[], record: BuyerPostalIdentity, allowShipping 
   return postal.length === record.addressLines.length && postal.every((line, index) => normalized(line) === normalized(record.addressLines[index]!));
 }
 
-function invoiceFramesAgree(text: string, number: string): boolean {
-  // Literal numbered frame labels, not arbitrary occurrences of "facture" in terms.
-  const frames = [...text.matchAll(/\b(?:facture|invoice)\s*:?\s+(?:(?:n[°o]|no\.?|number)\s*:?\s*)?([\p{L}\d][\p{L}\d/_-]*)/giu)];
-  return frames.filter(frame => /\d/.test(frame[1]!)).every(frame => normalized(frame[1]!) === normalized(number));
-}
-
 function legalIds(text: string): Array<{ kind: string; value: string }> {
   return rows(text).flatMap(line => {
     const plain = line.toUpperCase();
@@ -77,21 +71,25 @@ const taxValue = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
  * This is issuer address formatting, never a way to discard buyer panel text. */
 function issuerPostalRows(lines: string[]): string[] {
   return lines.flatMap(line => {
-    const postal = line.match(/\s+(\d{5}\s+\p{L}[\p{L}\s'-]*)$/u);
+    const formatted = label(line);
+    const postal = formatted.match(/\s+(\d{5}\s+\p{L}[\p{L}\s'-]*)$/u);
     if (!postal || !street(line)) return [line];
-    const address = line.slice(0, postal.index).trim();
+    const address = formatted.slice(0, postal.index).trim();
     return street(address) ? [address, postal[1]!] : [line];
   });
 }
 
 const postalValue = (text: string) => label(text).replace(/[^\p{L}\d]/gu, "");
 const email = (text: string) => /^[^\s@<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text);
-const phone = (text: string) => /^\+?[\d ().-]{6,}$/.test(text);
+const phone = (text: string) => /^\+?[\d ().-]{6,}$/.test(text) && (text.match(/\d/g)?.length ?? 0) >= 6;
 const contactLine = (text: string) => {
   if (email(text)) return true;
   const match = headingText(text).match(/^(votre contact|contact|sav|commande|tel(?:ephone)?\.?(?: fixe| mobile)?|e-?mail)\s*:\s*(.*)$/);
   if (!match) return false;
-  return /contact/.test(match[1]!) ? !!match[2] && !nestedRole.test(match[2]!) : email(match[2]!) || phone(match[2]!);
+  if (/contact/.test(match[1]!)) return contactValue(match[2]!);
+  if (/^tel/.test(match[1]!)) return phone(match[2]!);
+  if (/^e-?mail$/.test(match[1]!)) return email(match[2]!);
+  return email(match[2]!) || phone(match[2]!);
 };
 const legalClause = (text: string) => {
   const value = label(text).replace(/^(?:sarl|sas|sasu|eurl|sa)(?:\s+|$)/, "");
@@ -130,20 +128,56 @@ function bankIdentifier(text: string): boolean {
   return ibanStructures[compact.slice(0, 2)]?.test(compact) ?? false;
 }
 
-/** Payment syntax accounts for every row. A bank's printed name is not a payee;
- * explicit recipient/holder labels and unexplained names are never consumed. */
+const bankName = (text: string) => /^(?:banque|bank|caisse(?: d'| de )|credit)\b[\p{L} ' -]*(?:compte courant)?$/u.test(label(text));
+function trackingUrl(text: string): boolean {
+  if (!/^https?:\/\/[^\s<>]+$/i.test(text)) return false;
+  try {
+    const url = new URL(text);
+    return !!url.hostname && !url.username && !url.password;
+  } catch { return false; }
+}
+
+/** A recognised label owns one complete value, inline or on the next row. */
+function fieldValidator(name: string): ((value: string) => boolean) | undefined {
+  if (/^(?:tel(?:ephone)?(?: fixe| mobile)?)$/.test(name)) return phone;
+  if (/^(?:e ?mail|email)$/.test(name)) return email;
+  if (/^(?:votre contact|contact|sav|commande)$/.test(name)) return value => contactLine(`${name} : ${value}`);
+  if (name === "moyen de reglement") return value => /^(?:virement bancaire(?: prelevement)?|prelevement)$/.test(label(value));
+  if (name === "delai de reglement") return value => /^a \d+ jours$/.test(label(value));
+  if (name === "date limite de reglement") return value => /^\d{2}[/.-]\d{2}[/.-]\d{4}$/.test(value);
+  if (name === "numero de suivi") return value => /^(?=[A-Z0-9-]*\d)[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(value);
+  if (name === "url de suivi") return trackingUrl;
+  if (/^(?:banque|bank)$/.test(name)) return value => !nestedRole.test(headingText(value)) && bankName(value);
+  if (/^(?:iban|bic|swift)$/.test(name)) return value => bankIdentifier(`${name} : ${value}`);
+  return undefined;
+}
+function consumeFields(lines: string[]): { rest: string[]; count: number } | null {
+  const rest: string[] = [];
+  let count = 0;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    const colon = line.indexOf(":");
+    const validate = fieldValidator(label(colon < 0 ? line : line.slice(0, colon)));
+    if (!validate) { rest.push(line); continue; }
+    const inline = colon < 0 ? "" : line.slice(colon + 1).trim();
+    const value = inline || lines[++index];
+    if (!value || (!inline && fieldValidator(label(value.split(":")[0]!))) || !validate(value)) return null;
+    count++;
+  }
+  return { rest, count };
+}
+
+/** Every field and remaining literal row must be accounted for. Explicit
+ * contacts need no bank context; unexplained names and roles still veto. */
 function neutralPayment(lines: string[]): boolean {
-  if (!lines.some(line => /\b(?:banque|bank|iban|bic|reglement)\b/.test(label(line)))) return false;
-  const text = lines.join(" ");
-  if (nestedRole.test(headingText(text))) return false;
-  return lines.every(line => {
+  const fields = consumeFields(lines);
+  if (!fields || (!fields.count && !lines.some(line => /\b(?:banque|bank|iban|bic|reglement)\b/.test(label(line))))) return false;
+  return fields.rest.every(line => {
+    if (nestedRole.test(headingText(line)) && !contactLine(line)) return false;
     const value = label(line);
-    return /^(?:notes|banque|bank|moyen de reglement|delai de reglement|date limite de reglement|tel fixe|tel mobile)$/.test(value)
-      || bankIdentifier(line)
-      || /^(?:banque|bank|caisse(?: d'| de )|credit)\b[\p{L} ' -]*(?:compte courant)?$/u.test(value)
+    return value === "notes" || bankIdentifier(line) || bankName(line)
       || /^(?:(?:objet si vous n'etes pas en mandat sepa )?attention changement de banque pour les virements|pour les prelevements vous n'avez rien a faire)$/.test(value)
-      || /^(?:virement bancaire(?: prelevement)?|prelevement|a \d+ jours)$/.test(value)
-      || /^\d{2}[/.-]\d{2}[/.-]\d{4}$/.test(line) || phone(line) || contactLine(line);
+      || contactLine(line);
   });
 }
 
@@ -192,8 +226,15 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   const ids = legalIds([...lines, ...nativeNamedBlocks.flat()].join("\n"));
   if (["vat", "siret", "siren"].some(kind => new Set(ids.filter(id => id.kind === kind).map(id => id.value)).size > 1)) return false;
   const tax = taxValue(invoice.seller.taxId?.value ?? "");
-  if (tax && ids.some(id => id.kind === "vat" ? id.value !== tax
-    : /^FR[A-Z0-9]{2}\d{9}$/.test(tax) && id.value.slice(0, 9) !== tax.slice(-9))) return false;
+  // Untyped current taxId must first match a complete labelled observation.
+  // With no complete IDs, the independent full name/postal fallback still applies.
+  if (ids.length && !ids.some(id => id.value === tax)) return false;
+  if (new Set(ids.map(id => id.kind)).size > 1) {
+    const businessNumbers = ids.map(id => id.kind === "vat"
+      ? (/^FR[A-Z0-9]{2}\d{9}$/.test(id.value) ? id.value.slice(-9) : null)
+      : id.value.slice(0, 9));
+    if (businessNumbers.includes(null) || new Set(businessNumbers).size > 1) return false;
+  }
   return true;
 }
 
@@ -281,19 +322,9 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const review = observation.review;
   if (observation.model !== "deepseek-v4.1-flash" || !observation.complete || observation.issues.length
     || review.issues.length || review.panels.some(panel => panel.issues.length)) return no("visual_billing_uncertain");
-  const source = invoice.sourceContext;
-  if (!source || !samePages(invoice.pages, source.exclusivePages) || !samePages(invoice.pages, review.pages)
-    || !samePages(invoice.pages, observation.images.map(image => image.page))
-    || !unique(source.nativePages.map(page => page.page)) || source.nativePages.some(page => !invoice.pages.includes(page.page))
-    || review.invoiceId !== invoice.id || review.documentId !== invoice.documentId
-    || !invoice.number || normalized(review.invoiceNumber ?? "") !== normalized(invoice.number.value)
-    || !samePages(invoice.pages, review.frameEvidence.map(frame => frame.page))
-    || review.frameEvidence.some(frame => !rectValid(frame.rectangle) || !invoiceFramesAgree(frame.quote, invoice.number!.value)
-      || !` ${normalized(frame.quote)} `.includes(` ${normalized(invoice.number!.value)} `))
-    || review.panels.some(panel => !invoice.pages.includes(panel.page) || !rectValid(panel.rectangle)
-      || !invoiceFramesAgree(panel.lines.map(line => line.text).join("\n"), invoice.number!.value))) return no("visual_billing_source_ownership");
+  if (!hasVisualSourceOwnership(invoice, observation)) return no("visual_billing_source_ownership");
   const selected = [...review.selectedBillingPanelIds, ...review.selectedIssuerPanelIds];
-  if (review.selectedBillingPanelIds.length !== 1 || !review.selectedIssuerPanelIds.length || !unique(selected)
+  if (!review.selectedBillingPanelIds.length || !review.selectedIssuerPanelIds.length || !unique(selected)
     || !unique(review.panels.map(panel => panel.id)) || selected.some(id => !review.panels.some(panel => panel.id === id))) return no("visual_billing_panel_selection");
   const buyerName = exactName(invoice.buyer.name?.value ?? "");
   const sellerName = exactName(invoice.seller.name?.value ?? "");
@@ -305,8 +336,8 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const records = configured.data.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => exactName(name) === buyerName)) ?? [];
   if (records.length !== 1 || !records[0]!.addressLines.some(street) || !records[0]!.addressLines.some(locality)) return no("visual_billing_postal_configuration");
   const record = records[0]!;
-  const billing = review.panels.find(panel => panel.id === review.selectedBillingPanelIds[0])!;
-  if (!wholeBuyer(billing.lines.map(line => line.text), record)) return no("visual_billing_whole_recipient");
+  const billing = review.panels.filter(panel => review.selectedBillingPanelIds.includes(panel.id));
+  if (!billing.every(panel => wholeBuyer(panel.lines.map(line => line.text), record))) return no("visual_billing_whole_recipient");
   const issuers = review.panels.filter(panel => review.selectedIssuerPanelIds.includes(panel.id));
   if (!issuerSupported(issuers, invoice, identity.buyerNames)) return no("visual_billing_issuer_unproven");
   if (!nativeRecipientsAgree(invoice, record, issuers, review.panels.filter(panel => !selected.includes(panel.id)))) return no("visual_billing_native_conflict");

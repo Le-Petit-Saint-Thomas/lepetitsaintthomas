@@ -71,6 +71,88 @@ describe("visual corroboration through extraction and assessment", () => {
     expect(assessInvoice(JSON.parse(JSON.stringify(invoice)), identity)).toEqual(assessed);
   });
 
+  it.each([
+    ["document kind", "FACTURE"],
+    ["page counter", "Page 1 / 1"],
+    ["date", "En date du 01/09/2026"],
+    ["parent delivery reference", "Document parent BL-2026-042"],
+    ["repeated numbered frame", "Facture SYN-2026-001"],
+  ])("uses the numbered frame alongside a separate %s fragment", async (_kind, quote) => {
+    const candidate = observation();
+    candidate.review.frameEvidence.push({ page: 1, rectangle, quote });
+    const original = structuredClone(candidate);
+    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+    const assessed = assessInvoice(result.invoices[0]!, identity);
+    expect(assessed.status).toBe("accepted");
+    expect(assessed.lines[0]!.unitPrice).toBe("24.42000000");
+    expect(candidate).toEqual(original);
+    expect(result.invoices[0]!.visualPartyObservation!.review.frameEvidence).toHaveLength(2);
+  });
+
+  it.each(["same recipient", "extra personal name", "different recipient", "different address", "missing numbered continuation", "conflicting numbered continuation"])(
+    "checks every repeated whole recipient occurrence: %s", async mode => {
+      const candidate = observation();
+      const invoice = uncorroborated();
+      invoice.pages = [1, 2];
+      candidate.images.push({ page: 2, sha256: sha(imageBytes) });
+      candidate.review.pages = [1, 2];
+      candidate.review.frameEvidence.push({ page: 2, rectangle, quote: mode === "missing numbered continuation"
+        ? "Page 2 / 2" : mode === "conflicting numbered continuation" ? "Facture OTHER-2026-004" : "Facture SYN-2026-001 — Page 2 / 2" });
+      const repeated = { ...structuredClone(candidate.review.panels[0]!), id: "buyer-repeat", page: 2 };
+      if (mode === "extra personal name") repeated.lines.splice(1, 0, { text: "Dominique Exemple", tag: "name" });
+      if (mode === "different recipient") repeated.lines[0]!.text = "Autre Entreprise";
+      if (mode === "different address") repeated.lines[2]!.text = "24 rue des Tests";
+      candidate.review.panels.push(repeated);
+      candidate.review.selectedBillingPanelIds.push(repeated.id);
+      const result = await extractInvoices(source, dependencies({
+        readPdf: async () => [{ page: 1, text: "", image }, { page: 2, text: "", image }],
+        infer: async () => ({ complete: true, processedPages: [1, 2], invoices: [structuredClone(invoice)] }),
+        inferPartyPanels: async () => [candidate],
+      }));
+      const assessed = assessInvoice(result.invoices[0]!, identity);
+      expect(assessed.status).toBe(mode === "same recipient" ? "accepted" : "indeterminate");
+      expect(assessed.lines[0]!.unitPrice).toBe(mode === "same recipient" ? "24.42000000" : null);
+      expect(result.invoices[0]!.visualPartyObservation!.review.selectedBillingPanelIds).toEqual(["buyer", "buyer-repeat"]);
+    },
+  );
+
+  it.each(["conflicting same-page invoice", "foreign page", "metadata without numbered frame"])("withholds invalid grouped frames: %s", async mode => {
+    const candidate = observation();
+    candidate.review.frameEvidence.push({ page: mode === "foreign page" ? 2 : 1, rectangle,
+      quote: mode === "conflicting same-page invoice" ? "Facture OTHER-2026-004" : "Page 1 / 1" });
+    if (mode === "metadata without numbered frame") candidate.review.frameEvidence.shift();
+    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+    const assessed = assessInvoice(result.invoices[0]!, identity);
+    expect(assessed.status).toBe("indeterminate");
+    expect(assessed.lines[0]!.unitPrice).toBeNull();
+  });
+
+  it.each(["Facture Numéro", "Invoice #", "Facture n°", "Facture N°:", "Invoice No.", "Invoice number", "Facture référence", "Facture réf.", "Facture №", "Invoice ID:"])(
+    "compares each explicitly labelled invoice reference: %s", async label => {
+      for (const reference of ["SYN-2026-001", "OTHER-2026-004"]) {
+        const candidate = observation();
+        candidate.review.frameEvidence.push({ page: 1, rectangle, quote: `${label} ${reference}` });
+        const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+        const assessed = assessInvoice(result.invoices[0]!, identity);
+        expect(assessed.status).toBe(reference === "SYN-2026-001" ? "accepted" : "indeterminate");
+        expect(assessed.lines[0]!.unitPrice).toBe(reference === "SYN-2026-001" ? "24.42000000" : null);
+      }
+    },
+  );
+
+  it.each(["Facture Numéro", "Invoice # ???", "Invoice number OTHER", "Facture N°\nOTHER-2026-004",
+    "Facture identifiant OTHER-2026-004", "Invoice document code OTHER-2026-004", "Facture identifiant SYN-2026-001",
+    "Autre référence OTHER-2026-004", "Camille Exemple"])(
+    "withholds incomplete or conflicting explicitly numbered fragments: %s", async quote => {
+      const candidate = observation();
+      candidate.review.frameEvidence.push({ page: 1, rectangle, quote });
+      const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+      const assessed = assessInvoice(result.invoices[0]!, identity);
+      expect(assessed.status).toBe("indeterminate");
+      expect(assessed.lines[0]!.unitPrice).toBeNull();
+    },
+  );
+
   it.each(["absent", "invalid", "incomplete", "foreign"])("withholds after %s visual inspection even when the financial reread looks positively billed", async mode => {
     let calls = 0;
     const candidate = observation();
