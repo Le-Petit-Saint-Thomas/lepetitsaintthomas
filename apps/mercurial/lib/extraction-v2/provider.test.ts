@@ -47,13 +47,31 @@ describe("DeepSeek adapter", () => {
       expect(await outcome).toBe("timeout");
     } finally { vi.useRealTimers(); }
   });
-  it("gives long PDFs a bounded 120-second response window", async () => {
+  it("accepts a short PDF response that needs more than 90 seconds for maximum effort", async () => {
+    vi.useFakeTimers();
+    try {
+      const delayed: typeof fetch = async (_input, init) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(response(200, '{"complete":true}')), 95_000);
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new DOMException("aborted", "AbortError"));
+        }, { once: true });
+      });
+      const outcome = inferWithDeepSeek(pages, "hash", { apiKey: "test", fetch: delayed })
+        .then((value) => ({ value }), (error: { code: string }) => ({ error: error.code }));
+      await vi.advanceTimersByTimeAsync(95_000);
+      expect(await outcome).toEqual({ value: { complete: true } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it.each([1, 6])("bounds a stalled %i-page PDF request to 120 seconds", async (pageCount) => {
     vi.useFakeTimers();
     try {
       const never: typeof fetch = async (_input, init) => new Promise((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });
-      const pending = inferWithDeepSeek(Array.from({ length: 6 }, (_, index) => ({ page: index + 1, text: "", image: null })),
+      const pending = inferWithDeepSeek(Array.from({ length: pageCount }, (_, index) => ({ page: index + 1, text: "", image: null })),
         "hash", { apiKey: "test", fetch: never });
       const rejected = vi.fn();
       void pending.catch(rejected);

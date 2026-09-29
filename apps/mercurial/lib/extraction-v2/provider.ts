@@ -35,8 +35,8 @@ The optional nonContentMeasurements array records source-supported object attrib
 Lines are product rows only; put separately priced delivery, deposits and global discounts in charges. A free-shipping or delivery note without a financial row is not an extra unknown charge. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
 export interface ProviderOptions { apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
-export function defaultProviderTimeoutMs(pageCount: number): number {
-  return pageCount >= 5 ? 120_000 : 90_000;
+export function defaultProviderTimeoutMs(_pageCount: number): number {
+  return 120_000;
 }
 
 export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
