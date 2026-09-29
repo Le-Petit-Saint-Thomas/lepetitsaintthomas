@@ -13,7 +13,7 @@ const rows = (text: string) => text.split(/\r?\n/).map(text => text.trim()).filt
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length;
 const samePages = (left: readonly number[], right: readonly number[]) => unique(left) && unique(right)
   && left.length === right.length && left.every(page => right.includes(page));
-const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
+const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
 const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
 const billingRoles = "adresse (?:de )?facturation|facture a|facturation|bill(?:ed)? to|billing (?:address|recipient)|client|acheteur|buyer|customer";
 const shippingRoles = "adresse (?:de )?livraison|livraison|livre a|ship(?:ped)? to|delivery address";
@@ -21,7 +21,7 @@ const billingHeading = new RegExp(`^(?:${billingRoles})(?:\\s*:\\s*|\\s*$)`, "i"
 const shippingHeading = new RegExp(`^(?:${shippingRoles})(?:\\s*:\\s*|\\s*$)`, "i");
 const nestedRole = new RegExp(`\\b(?:${billingRoles}|${shippingRoles}|fournisseur|vendeur|supplier|seller|issuer|emetteur|beneficiaire|titulaire|payee|account holder)\\b`, "i");
 const headingText = (text: string) => text.normalize("NFKC").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'").trim();
-const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|payee|account holder)\b/.test(label(text));
+const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|banque|reglement|payee|account holder)\b/.test(label(text));
 const attention = (text: string) => {
   const plain = headingText(text);
   const match = plain.match(/^(?:a l'attention (?:de\s+)?|attention\s+(?:de\s+)?|attn\.?\s*:?\s*|contact\s*:\s*)(.+)$/);
@@ -64,7 +64,7 @@ function legalIds(text: string): Array<{ kind: string; value: string }> {
     const plain = line.toUpperCase();
     // Keep delimiters: compacting the entire row would join one ID to the next
     // label and let a later compatible ID hide the earlier contradiction.
-    const vat = [...plain.matchAll(/\b(?:TVA|VAT)(?:\s+INTRACOMMUNAUTAIRE)?\s*:?\s*([A-Z]{2}[ .-]*[A-Z0-9]{2}[ .-]*\d(?:[ .-]*\d){8})(?![A-Z0-9])/g)];
+    const vat = [...plain.matchAll(/\b(?:TVA|VAT)(?:\s+INTRACOM(?:MUNAUTAIRE)?)?\s*:?\s*([A-Z]{2}[ .-]*[A-Z0-9]{2}[ .-]*\d(?:[ .-]*\d){8})(?![A-Z0-9])/g)];
     const registration = [...plain.matchAll(/\b(SIRET|SIREN)\s*:?\s*(\d(?:[ .-]*\d){8}(?:(?:[ .-]*\d){5})?)(?![A-Z0-9])/g)];
     return [...vat.map(match => ({ kind: "vat", value: taxValue(match[1]!) })),
       ...registration.filter(match => taxValue(match[2]!).length === (match[1] === "SIRET" ? 14 : 9))
@@ -84,41 +84,111 @@ function issuerPostalRows(lines: string[]): string[] {
   });
 }
 
-function issuerSupported(panels: Panel[], invoice: ExtractedInvoice): boolean {
-  const name = normalized(invoice.seller.name!.value);
-  const named = (line: string) => {
-    const value = normalized(line);
-    if (value === name) return true;
-    const business = value.replace(/^(?:sarl|sas|sasu|eurl|sa|societe|fournisseur|vendeur|supplier|seller)\s+/, "");
-    if (business === name) return true;
-    if (!business.startsWith(`${name} `)) return false;
-    // Consume complete legal clauses. A recognized first word does not excuse
-    // an arbitrary trailing company name ("SAS / Other Company").
-    return label(business.slice(name.length)).split(/\s*[|/;]\s*/).every(clause => {
-      const remainder = clause.replace(/^(?:sarl|sas|sasu|eurl|sa)(?:\s+|$)/, "");
-      return !remainder || /^(?:au )?capital (?:de )?\d[\d ]*(?: eur| euros?| €)$/.test(remainder)
-        || /^(?:tva|vat) [a-z]{2}[a-z0-9]{2}\d{9}$/.test(remainder)
-        || /^siren \d{9}$/.test(remainder) || /^siret \d{14}$/.test(remainder)
-        || /^rcs [\p{L} '-]+ \d{9}$/u.test(remainder);
-    });
-  };
+const postalValue = (text: string) => label(text).replace(/[^\p{L}\d]/gu, "");
+const email = (text: string) => /^[^\s@<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text);
+const phone = (text: string) => /^\+?[\d ().-]{6,}$/.test(text);
+const contactLine = (text: string) => {
+  if (email(text)) return true;
+  const match = headingText(text).match(/^(votre contact|contact|sav|commande|tel(?:ephone)?\.?(?: fixe| mobile)?|e-?mail)\s*:\s*(.*)$/);
+  if (!match) return false;
+  return /contact/.test(match[1]!) ? !!match[2] && !nestedRole.test(match[2]!) : email(match[2]!) || phone(match[2]!);
+};
+const legalClause = (text: string) => {
+  const value = label(text).replace(/^(?:sarl|sas|sasu|eurl|sa)(?:\s+|$)/, "");
+  return !value || /^(?:au )?capital (?:de )?\d[\d ]*\s*(?:eur|euros?|€)(?: enregistre au rcs (?:de )?[\p{L} '-]+)?$/u.test(value)
+    || /^(?:tva|vat)(?: intracom(?:munautaire)?)? (?:[a-z]{2}\s*)?[a-z0-9]{0,2}[\d ]+$/.test(value)
+    || /^(?:siren|siret) [\d ]+$/.test(value)
+    || /^rcs (?:de )?[\p{L} '-]+(?: \d{9})?$/u.test(value);
+};
+const businessParts = (lines: string[]) => lines.flatMap(line => line.split(/\s+[|/;]\s+|\s*;\s*/));
+function issuerName(line: string, name: string): boolean {
+  const value = label(line);
+  if (value === name) return true;
+  const business = value.replace(/^(?:sarl|sas|sasu|eurl|sa|societe|fournisseur|vendeur|supplier|seller)\s+/, "");
+  return business === name || (business.startsWith(`${name} `)
+    && business.slice(name.length).trim().split(/\s*[|/;]\s*/).every(legalClause));
+}
+
+// Supported formats from SWIFT IBAN Registry release 103 (Sep 2026), §2.23/2.27:
+// https://www.swift.com/fr/swift-resource/9606/download
+// ES: 24 characters, numeric BBAN; FR: 27, BBAN 5!n5!n11!c2!n.
+// Other country formats withhold until their full structure is supported.
+const ibanStructures: Readonly<Record<string, RegExp>> = {
+  ES: /^ES\d{22}$/,
+  FR: /^FR\d{12}[A-Z0-9]{11}\d{2}$/,
+};
+
+/** Consume the entire printed bank identifier, including ordinary IBAN groups.
+ * This checks syntax only; it neither verifies an account nor supplies party proof. */
+function bankIdentifier(text: string): boolean {
+  const field = text.trim().match(/^(iban|bic|swift)\s*:?\s+(.+)$/i);
+  if (!field) return false;
+  const value = field[2]!;
+  if (field[1]!.toLowerCase() !== "iban") return /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(value);
+  if (!/^(?:[A-Z]{2}\d{2}[A-Z0-9]+|[A-Z]{2}\d{2}(?: [A-Z0-9]{4})+(?: [A-Z0-9]{1,4})?)$/.test(value)) return false;
+  const compact = value.replaceAll(" ", "");
+  return ibanStructures[compact.slice(0, 2)]?.test(compact) ?? false;
+}
+
+/** Payment syntax accounts for every row. A bank's printed name is not a payee;
+ * explicit recipient/holder labels and unexplained names are never consumed. */
+function neutralPayment(lines: string[]): boolean {
+  if (!lines.some(line => /\b(?:banque|bank|iban|bic|reglement)\b/.test(label(line)))) return false;
+  const text = lines.join(" ");
+  if (nestedRole.test(headingText(text))) return false;
+  return lines.every(line => {
+    const value = label(line);
+    return /^(?:notes|banque|bank|moyen de reglement|delai de reglement|date limite de reglement|tel fixe|tel mobile)$/.test(value)
+      || bankIdentifier(line)
+      || /^(?:banque|bank|caisse(?: d'| de )|credit)\b[\p{L} ' -]*(?:compte courant)?$/u.test(value)
+      || /^(?:(?:objet si vous n'etes pas en mandat sepa )?attention changement de banque pour les virements|pour les prelevements vous n'avez rien a faire)$/.test(value)
+      || /^(?:virement bancaire(?: prelevement)?|prelevement|a \d+ jours)$/.test(value)
+      || /^\d{2}[/.-]\d{2}[/.-]\d{4}$/.test(line) || phone(line) || contactLine(line);
+  });
+}
+
+function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean {
+  if (!shippingHeading.test(headingText(lines[0] ?? ""))) return false;
+  const content = [...lines];
+  content[0] = content[0]!.slice(headingText(content[0]!).match(shippingHeading)![0].length).trim();
+  if (!content[0]) content.shift();
+  return wholeBuyer([record.buyerNames[0]!, ...content], record);
+}
+
+function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames: readonly string[]): boolean {
+  const name = label(invoice.seller.name!.value);
+  const named = (line: string) => issuerName(line, name);
   const lines = panels.flatMap(panel => panel.lines.map(line => line.text));
   if (!lines.some(line => named(line) && !payment(line))) return false;
-  // Every issuer line needs business context; a role hypothesis cannot disguise another name.
-  const businessLine = (line: string) => named(line) || street(line) || locality(line)
-    || /^[^\s@<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(line)
-    || /^(?:france|tva\b|vat\b|siret\b|siren\b|rcs\b|capital\b|tel\b|telephone\b|e mail\b|email\b|www\b|https?\b|siege social\b|fournisseur$|vendeur$)/.test(label(line));
-  if (!lines.every(businessLine)) return false;
+  const currentPostal = invoice.seller.address ? issuerPostalRows(rows(invoice.seller.address.value)) : [];
+  const addressLine = (line: string) => (street(line) || locality(line)) && (!currentPostal.length
+    || issuerPostalRows([line]).every(part => currentPostal.some(expected => postalValue(part) === postalValue(expected))));
+  const businessLine = (line: string) => named(line) || addressLine(line)
+    || contactLine(line) || legalClause(line) || /^(?:france|www\.[a-z0-9.-]+|https?:\/\/\S+)$/.test(label(line));
+  const postal = issuerPostalRows(businessParts(lines));
+  // A legal identity plus repeated full postal context can bind its abbreviated
+  // brand header. Only one sentence-case caption is permitted before its address;
+  // known buyer names and printed competing roles remain vetoes.
+  const branded = (panel: Panel) => {
+    const content = panel.lines.map(line => line.text);
+    const brand = label(content[0] ?? "");
+    if (!brand || !name.startsWith(`${brand} `) || content.some(line =>
+      buyerNames.some(buyerName => label(line) === label(buyerName)) || (nestedRole.test(headingText(line)) && !contactLine(line)))) return false;
+    if (!currentPostal.length || !currentPostal.every(part => issuerPostalRows(content).some(line => postalValue(part) === postalValue(line)))) return false;
+    return content.slice(1).every((line, index) => {
+      if (businessParts([line]).every(businessLine)) return true;
+      if (index !== 0 || !/^(?:Le|La|Les|Un|Une|Votre) [\p{Ll} '’-]+$/u.test(line)) return false;
+      return true;
+    });
+  };
+  if (!panels.every(panel => businessParts(panel.lines.map(line => line.text)).every(businessLine) || branded(panel))) return false;
   const nativeNamedBlocks = (invoice.sourceContext?.nativePages ?? []).flatMap(page => page.text.split(/\n\s*\n/)
     .map(rows).filter(block => block.some(named)));
-  // A name inside a bank/contact/delivery block does not establish positive
-  // issuer scope. Keep that block separately: its conflicting legal IDs still veto.
-  const nativeBusiness = nativeNamedBlocks.filter(block => block.every(businessLine) && !block.some(payment)).flat();
-  const context = [...lines, ...nativeBusiness];
-  const postal = issuerPostalRows(context);
-  if (!postal.some(street) || !postal.some(locality)) return false;
-  if (invoice.seller.address && !issuerPostalRows(rows(invoice.seller.address.value))
-    .every(line => postal.some(source => normalized(source) === normalized(line)))) return false;
+  // Positive native support is narrower than source contradiction checking.
+  const nativeBusiness = nativeNamedBlocks.filter(block => businessParts(block).every(businessLine) && !block.some(payment)).flat();
+  const context = [...postal, ...issuerPostalRows(businessParts(nativeBusiness))];
+  if (!context.some(street) || !context.some(locality)) return false;
+  if (!currentPostal.every(line => context.some(source => postalValue(source) === postalValue(line)))) return false;
   const ids = legalIds([...lines, ...nativeNamedBlocks.flat()].join("\n"));
   if (["vat", "siret", "siren"].some(kind => new Set(ids.filter(id => id.kind === kind).map(id => id.value)).size > 1)) return false;
   const tax = taxValue(invoice.seller.taxId?.value ?? "");
@@ -127,7 +197,17 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice): boolean {
   return true;
 }
 
-function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
+function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIdentity, issuers: Panel[], ancillary: Panel[]): boolean {
+  const issuerLines = issuers.flatMap(panel => panel.lines.map(line => line.text));
+  const ancillaryLines = ancillary.filter(panel => neutralPayment(panel.lines.map(line => line.text)))
+    .flatMap(panel => panel.lines.map(line => line.text));
+  const accounted = (line: string) => [...issuerLines, ...ancillaryLines].some(known => label(line) === label(known))
+    && !record.buyerNames.some(name => label(line) === label(name))
+    && !record.addressLines.some(part => label(line) === label(part))
+    && !record.countryNames.some(country => label(line) === label(country));
+  const metadata = (line: string) => /^(?:facture|invoice|document parent) [a-z0-9/_-]+$/.test(headingText(line))
+    || /^(?:en date du|date) \d{2}[/.-]\d{2}[/.-]\d{4}$/.test(label(line))
+    || /^site de production [\p{L}\d '-]+$/u.test(label(line));
   const pages = invoice.sourceContext!.nativePages;
   const allEvidence = [...invoice.evidence, ...pages, ...pages.flatMap(page => page.text.split(/\n\s*\n/).filter(Boolean)
     .map(text => ({ page: page.page, text })))];
@@ -139,25 +219,47 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     // matters: a nested Client line or an extra unmarked person must not disappear.
     const lines = rows(block.text);
     if (lines.some(line => billingHeading.test(headingText(line)))) return false;
-    if (lines.some(line => !attention(line) && !street(line) && !locality(line)
+    if (lines.some(line => !accounted(line) && !attention(line) && !street(line) && !locality(line)
       && !shippingHeading.test(headingText(line))
       && !record.buyerNames.some(name => normalized(name) === normalized(line))
       && !record.countryNames.some(country => normalized(country) === normalized(line)))) return false;
   }
   for (const page of pages) {
     if (!invoiceFramesAgree(page.text, invoice.number!.value)) return false;
-    // Account for native neighbours around a recipient even when the native parser
-    // did not establish a billing heading. Blank lines/section labels bound this scan.
-    const sections = page.text.split(/\n\s*\n/);
-    for (const section of sections) {
-      const lines = rows(section);
-      const hasName = lines.some(line => record.buyerNames.some(name => normalized(line) === normalized(name)));
-      const hasAddress = record.addressLines.every(address => lines.some(line => normalized(line) === normalized(address)));
-      if (!hasName && !hasAddress) continue;
-      // Finishing the expected address is not a source boundary: keep adjacent
-      // names until an actual printed goods/total section (or the blank section end).
-      const end = lines.findIndex(line => /^(?:description|designation|reference|quantite|qte|montant|total ht|net a payer)(?:\s|$)/.test(label(line)));
-      if (!wholeBuyer(end < 0 ? lines : lines.slice(0, end), record, true)) return false;
+    // Literal printed scope boundaries work even when a PDF has no blank
+    // paragraphs. Table rows are never used as party proof, but every later
+    // buyer/shipping scope is still inspected, including its trailing names.
+    const goods = (line: string) => /^(?:description|designation|reference|quantite|qte)(?:\s|$)/.test(label(line))
+      || /^montant$/.test(label(line))
+      || line.split("|").some(cell => /^(?:description|designation)$/.test(label(cell)));
+    const sections: string[][] = [];
+    let section: string[] = [];
+    for (const line of page.text.split(/\r?\n/)) {
+      const boundary = !line.trim() || goods(line) || shippingHeading.test(headingText(line)) || billingHeading.test(headingText(line))
+        || issuerName(line, label(invoice.seller.name!.value))
+        || /^(?:notes|objet|moyen de reglement|banque)\s*:/.test(headingText(line));
+      if (boundary && section.length) { sections.push(section); section = []; }
+      if (line.trim()) section.push(line.trim());
+    }
+    if (section.length) sections.push(section);
+    const total = (line: string) => /^(?:tva \d+(?:[.,]\d+)?\s*%|(?:montant )?total(?: net| a regler)?(?: ht| ttc)?|net a payer)\s*[|:]\s*[-\d .,]+\s*€?$/i.test(headingText(line));
+    for (const lines of sections) {
+      const postalCells = lines.flatMap(line => line.split("|").map(cell => cell.trim()));
+      const hasName = postalCells.some(line => record.buyerNames.some(name => normalized(line) === normalized(name)));
+      const hasAddress = record.addressLines.every(address => postalCells.some(line => normalized(line) === normalized(address)));
+      const explicitBilling = lines.some(line => billingHeading.test(headingText(line)));
+      if (!explicitBilling && !hasName && !hasAddress) continue;
+      const recipient = lines.flatMap(line => {
+        // An address cell can share its baseline with a separately labelled VAT
+        // total. Consume that whole total, never an arbitrary neighbouring cell.
+        const parts = line.split("|").map(cell => cell.trim());
+        if (parts.length === 3 && total(parts.slice(1).join(" | "))) return [parts[0]!];
+        return [line];
+      }).filter(line => !accounted(line) && !metadata(line) && !total(line));
+      const countries = recipient.filter(line => record.countryNames.some(country => label(line) === label(country)));
+      if (countries.length === 2 && issuerLines.some(line => label(line) === label(countries[0]!)))
+        recipient.splice(recipient.indexOf(countries[0]!), 1);
+      if (!wholeBuyer(recipient, record, true) && !shippingAddress(recipient, record)) return false;
     }
   }
   return !sourceRoleConflicts(inspected, { buyerNames: record.buyerNames, buyerTaxIds: [] }).length
@@ -205,9 +307,9 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const record = records[0]!;
   const billing = review.panels.find(panel => panel.id === review.selectedBillingPanelIds[0])!;
   if (!wholeBuyer(billing.lines.map(line => line.text), record)) return no("visual_billing_whole_recipient");
-  if (!nativeRecipientsAgree(invoice, record)) return no("visual_billing_native_conflict");
   const issuers = review.panels.filter(panel => review.selectedIssuerPanelIds.includes(panel.id));
-  if (!issuerSupported(issuers, invoice)) return no("visual_billing_issuer_unproven");
+  if (!issuerSupported(issuers, invoice, identity.buyerNames)) return no("visual_billing_issuer_unproven");
+  if (!nativeRecipientsAgree(invoice, record, issuers, review.panels.filter(panel => !selected.includes(panel.id)))) return no("visual_billing_native_conflict");
   for (const panel of review.panels) {
     const lines = panel.lines.map(line => line.text);
     const text = lines.join("\n");
@@ -215,7 +317,8 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
     if (selected.includes(panel.id)) continue;
     // An unselected panel is still evidence. Only a whole identical recipient,
     // explicitly marked contact, or independently supported issuer can be ignored.
-    if (wholeBuyer(lines, record, true) || lines.every(attention) || issuerSupported([panel], invoice)) continue;
+    if (wholeBuyer(lines, record, true) || shippingAddress(lines, record) || neutralPayment(lines)
+      || lines.every(line => attention(line) || contactLine(line)) || issuerSupported([panel], invoice, identity.buyerNames)) continue;
     return no("visual_billing_competing_panel");
   }
   return { supported: true, identityVersion: record.version, reasons: [] };

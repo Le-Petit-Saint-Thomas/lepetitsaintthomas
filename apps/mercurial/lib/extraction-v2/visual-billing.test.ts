@@ -353,3 +353,205 @@ describe("round-two native legal contradiction preservation", () => {
     expect(JSON.stringify(invoice)).toBe(before);
   });
 });
+
+/** Entirely synthetic baseline-ordered PDF text and literal visual panels. */
+function completeLayout(): ExtractedInvoice {
+  const invoice = fixture();
+  invoice.seller.name = printed("MAISON DISTRIBUTION");
+  const letterhead = ["MAISON", "Le partenaire local", ...sellerLines.slice(1), "France", "Votre contact : Alex Exemple", "Tel : 01 23 45 67 89", "Email : alex@maison.example"];
+  const footer = ["MAISON DISTRIBUTION, SAS au capital de 1000€ enregistré au RCS de Ville Fictive", "8 avenue des Nuages, 69001 VILLE FICTIVE / Siren : 000000000 / TVA Intracom : FR00 000 000 000", "SAV : service@maison.example", "COMMANDE : commande@maison.example"];
+  const bank = ["Notes :", "ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS", "BANQUE SYNTHETIQUE", "BIC : SYNHFRPP", "IBAN : FR7612345987650123456789014", "POUR LES PRÉLÈVEMENTS, VOUS N'AVEZ RIEN À FAIRE"];
+  review(invoice).panels = [panel("buyer", buyerLines), panel("header", letterhead), panel("footer", footer), panel("shipping", ["Adresse de livraison :", ...buyerLines.slice(3)]), panel("bank", bank), panel("terms", ["Moyen de règlement :", "virement bancaire, prélèvement", "Délai de règlement :", "à 30 jours", "Date limite de règlement :", "30/09/2026", "Banque :", "Banque Synthétique - COMPTE COURANT", "BIC : SYNHFRPP", "IBAN : FR7612345987650123456789014", "Tel. fixe :", "01 23 45 67 89"])];
+  native(invoice).text = ["Facture SYN-2026-001", "Document parent BL-2026-001", "En date du : 01/09/2026", "Site de production : ATELIER", buyerLines[1], sellerLines[1], buyerLines[2], sellerLines[2], buyerLines[3], "France", buyerLines[4], ...letterhead.slice(5), "France", "Nom / Code | Description | Qte | PU HT | TVA | Total HT", "ART-1 | Café synthétique | 8 kg | 24.42 | 195.36", "Total net HT | 195.36", ...footer].join("\n");
+  return invoice;
+}
+
+describe("complete ordinary invoice layouts", () => {
+  it.each([false, true])("corroborates full issuer, shipping and payment panels (image only: %s)", imageOnly => {
+    const invoice = completeLayout();
+    if (imageOnly) invoice.sourceContext!.nativePages = [];
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-postal-v1", reasons: [] });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["Restaurant synthétique", "12 rue des Tests", "75001 Ville Exemple", "France"])("retains an omitted native unmarked recipient beside %s", anchor => {
+    const invoice = completeLayout(); native(invoice).text = native(invoice).text.replace(anchor, `${anchor}\nCamille Autre`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each([
+    ["second billed party", (i: ExtractedInvoice) => { native(i).text += "\nBill to : Other Company\n98 rue des Tests\n75001 Ville Exemple"; }],
+    ["other legal issuer", (i: ExtractedInvoice) => { review(i).panels[2]!.lines[0]!.text += " / Autre Entreprise"; }],
+    ["contradictory VAT beside IBAN", (i: ExtractedInvoice) => { native(i).text += "\nTVA FR11111111111\nIBAN FR761234"; }],
+    ["contradictory VAT beside descriptor", (i: ExtractedInvoice) => { native(i).text += "\nTVA FR11111111111\nGrossiste alimentaire"; }],
+    ["bank-only seller", (i: ExtractedInvoice) => { review(i).panels.splice(1, 2, panel("header", ["Bénéficiaire : MAISON DISTRIBUTION", ...sellerLines.slice(1), "IBAN FR761234"])); review(i).selectedIssuerPanelIds = ["header"]; i.sourceContext!.nativePages = []; }],
+    ["nested English billing", (i: ExtractedInvoice) => { buyer(i).lines[2]!.text = "Contact : Bill to : Other Company"; }],
+    ["nested French billing", (i: ExtractedInvoice) => { buyer(i).lines[2]!.text = "Contact : Facturé à : Autre Entreprise"; }],
+    ["other letterhead business", (i: ExtractedInvoice) => { review(i).panels[1]!.lines[1]!.text = "Autre Entreprise"; }],
+    ["payment competing recipient", (i: ExtractedInvoice) => { review(i).panels[4]!.lines.push({ text: "Bénéficiaire : Other Company", tag: "other" }); }],
+    ["unmarked payment coaddressee", (i: ExtractedInvoice) => { review(i).panels[4]!.lines.push({ text: "Camille Autre", tag: "other" }); }],
+    ["address-only billing", (i: ExtractedInvoice) => { buyer(i).lines = review(i).panels[3]!.lines; }],
+    ["shipping coaddressee", (i: ExtractedInvoice) => { review(i).panels[3]!.lines.push({ text: "Camille Autre", tag: "other" }); }],
+    ["foreign invoice", (i: ExtractedInvoice) => { native(i).text += "\nFacture OTHER-123"; }],
+  ] as const)("withholds %s on a complete layout", (_, change) => {
+    const invoice = completeLayout(); change(invoice);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+it("keeps a literal role word inside a whole supplier email value as contact data", () => {
+  const invoice = completeLayout();
+  review(invoice).panels[2]!.lines[2]!.text = "SAV : service.client@maison.example";
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+});
+describe("complete-layout native scope boundaries", () => {
+  it("accepts a native shipping-only address with interleaved printed totals", () => {
+    const invoice = completeLayout(); native(invoice).text += "\nAdresse de livraison :\n12 rue des Tests | TVA 5,50% | 10,00 €\n75001 Ville Exemple\nMontant total TTC | 205,36 €\nFrance\nTotal à régler | 205,36 €";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+  it.each(["Camille Autre\n75001 Ville Exemple\nFrance", "75001 Ville Exemple\nCamille Autre\nFrance", "75001 Ville Exemple\nFrance\nCamille Autre"])("retains omitted coaddressees in a later native shipping scope: %s", postal => {
+    const invoice = completeLayout(); native(invoice).text += `\nAdresse de livraison :\n12 rue des Tests\n${postal}`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("retains an unmarked native recipient section after the goods table", () => {
+    const invoice = completeLayout(); native(invoice).text += "\nRestaurant synthétique\nCamille Autre\n12 rue des Tests\n75001 Ville Exemple\nFrance";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not ignore a supplier address row with an appended second company", () => {
+    const invoice = completeLayout(); review(invoice).panels[2]!.lines.push({ text: "8 avenue des Nuages Autre Entreprise", tag: "address" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not turn a second unmarked name after the issuer postal address into a caption", () => {
+    const invoice = completeLayout(); review(invoice).panels[1]!.lines.splice(1, 1); review(invoice).panels[1]!.lines.push({ text: "La maison autre", tag: "other" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
+it("withholds a restaurant named inside a bank-labelled panel even without an IBAN", () => {
+  const invoice = completeLayout(); review(invoice).panels.push(panel("other-bank", ["Banque Restaurant synthétique"]));
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it.each(["TVA Intracom : FR11 111 111 111", "TVA Intracom : FR11 111 111 111 / TVA Intracom : FR00 000 000 000"])("retains complete repeated abbreviated VAT labels: %s", legal => {
+  const invoice = completeLayout(); review(invoice).panels[2]!.lines.push({ text: legal, tag: "legal_id" });
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it("does not let a contact token inside a labelled service value authorize unexplained text", () => {
+  const invoice = completeLayout(); review(invoice).panels[2]!.lines[2]!.text = "SAV : contact Autre Entreprise";
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it("does not interpret the current buyer's name as a supplier brand caption", () => {
+  const invoice = completeLayout();
+  const name = "Le restaurant synthétique";
+  invoice.buyer.name = printed(name);
+  buyer(invoice).lines[1]!.text = name;
+  native(invoice).text = native(invoice).text.replaceAll("Restaurant synthétique", name);
+  review(invoice).panels[1]!.lines[1]!.text = name;
+  const configured = structuredClone(identity);
+  configured.buyerNames = [name]; configured.buyerPostalIdentities![0]!.buyerNames = [name];
+  expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+});
+
+describe("layout review native explicit scope regressions", () => {
+  it.each(["Buyer", "Customer", "Bill to", "Billing recipient", "Client", "Facturé à"])("checks a competing %s section even at a different address", role => {
+    const invoice = completeLayout();
+    native(invoice).text += `\n${role} : Other Company\n98 rue des Tests\n75002 Ville Exemple`;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["Buyer", "Customer"])("withholds an incomplete explicit %s section", role => {
+    const invoice = completeLayout(); native(invoice).text += `\n${role} : Other Company`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["Buyer", "Customer"])("retains a whole same-recipient %s copy", role => {
+    const invoice = completeLayout(); native(invoice).text += `\n${role} :\n${buyerLines.slice(1).join("\n")}`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+});
+
+describe("layout review whole bank identifier regressions", () => {
+  it.each([
+    ["IBAN : FR7612345987650123456789014 Camille Autre", 4],
+    ["IBAN : FR76 1234 5987 6501 2345 6789 014 Camille Autre", 4],
+    ["IBAN : Camille Autre", 4],
+    ["IBAN : FR761234", 4],
+    ["BIC : Camille Autre", 3],
+    ["BIC : SYNHFRPP Camille Autre", 3],
+    ["SWIFT : SYNHFRPPXXX Camille Autre", 3],
+    ["BIC : SYNTHFRPP", 3],
+  ] as const)("withholds unexplained or malformed whole bank content: %s", (text, index) => {
+    const invoice = completeLayout(); review(invoice).panels[4]!.lines[index]!.text = text;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["FR7612345987650123456789014", "FR76 1234 5987 6501 2345 6789 014"])("retains a complete neutral IBAN observation %s", iban => {
+    const invoice = completeLayout(); review(invoice).panels[4]!.lines[3]!.text = "BIC : SYNHFRPP";
+    review(invoice).panels[4]!.lines[4]!.text = `IBAN : ${iban}`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+});
+
+describe("layout review configured branding identities", () => {
+  it.each([[false, "La table voisine"], [true, "La table voisine"], [true, " LA TABLÉ  VOISINE "]] as const)("withholds another configured buyer in a caption (postal record: %s, alias: %s)", (withRecord, name) => {
+    const invoice = completeLayout();
+    const configured = structuredClone(identity);
+    configured.buyerNames.push(name);
+    if (withRecord) configured.buyerPostalIdentities!.push({ version: "other-record-v1", sourceUrl: "https://example.org/registry/other",
+      buyerNames: [name], addressLines: ["42 rue des Archives", "75003 Ville Exemple"], countryNames: ["France"] });
+    review(invoice).panels[1]!.lines[1]!.text = "La table voisine";
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+
+it("does not need the optional issuer caption for positive legal and postal support", () => {
+  const invoice = completeLayout(); review(invoice).panels[1]!.lines.splice(1, 1);
+  const before = JSON.stringify(invoice);
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  expect(JSON.stringify(invoice)).toBe(before);
+});
+it("does not use a caption and abbreviated brand in place of the full legal seller", () => {
+  const invoice = completeLayout(); invoice.sourceContext!.nativePages = [];
+  review(invoice).panels.splice(2, 1); review(invoice).selectedIssuerPanelIds = ["header"];
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it("does not use a caption in place of full matching issuer postal support", () => {
+  const invoice = completeLayout(); invoice.sourceContext!.nativePages = [];
+  review(invoice).panels[1]!.lines.splice(2, 2);
+  review(invoice).panels[2]!.lines.splice(1, 1);
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+});
+it("retains an otherwise unknown bounded caption as non-authoritative context under the root ruling", () => {
+  const invoice = completeLayout(); review(invoice).panels[1]!.lines[1]!.text = "La maison autre";
+  const before = JSON.stringify(invoice);
+  expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  expect(JSON.stringify(invoice)).toBe(before);
+});
+
+describe("layout review country-specific complete IBANs", () => {
+  it.each([
+    "ES91 2100 0418 4502 0005 1332 JOHN DOE",
+    "ES9121000418450200051332JOHNDOE",
+    "FR76 CAMI LLEA UTRE",
+    "FR76 CAMI LLEA UTRE CAMI LLEA 014",
+    "ES91 2100 0418 4502 0005 JOHN",
+    "FR76 1234 5987 6501 2345 6789 0AB",
+    "FR76 1234 5987 6501 2345 6789 014 JOHN",
+    "ZZ91 2100 0418 4502 0005 1332",
+  ])("withholds incomplete, structurally incompatible, extended or unsupported IBAN %s", value => {
+    const invoice = completeLayout(); review(invoice).panels[4]!.lines[4]!.text = `IBAN : ${value}`;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "ES9121000418450200051332", "ES91 2100 0418 4502 0005 1332",
+    "FR1420041010050500013M02606", "FR14 2004 1010 0505 0001 3M02 606",
+  ])("retains a complete supported compact or grouped IBAN %s", value => {
+    const invoice = completeLayout(); review(invoice).panels[4]!.lines[4]!.text = `IBAN : ${value}`;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
