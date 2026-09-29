@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
+import { hasVisibleInk } from "../testing/rendered-text";
 import { layoutText, readPdf, renderPdfPage } from "./pdf";
 
 function hybridPdf(): Buffer {
@@ -48,11 +49,19 @@ describe("V2 PDF reader", () => {
     expect(pages).toHaveLength(1);
     expect(pages[0]!.text).toContain("Farine");
   });
+  it("keeps French billing labels intact in generated qualification PDFs", async () => {
+    const pages = await readPdf(syntheticPdf(["Facturé à : Restaurant Démonstration", "Quantité : 2 kg"]));
+    expect(pages[0]!.text).toContain("Facturé à : Restaurant Démonstration");
+    expect(pages[0]!.text).toContain("Quantité : 2 kg");
+  });
   it("renders an image-only scan to PNG for visual extraction", async () => {
     const pages = await readPdf(syntheticPdf([], true));
     expect(pages[0]!.image).toMatch(/^data:image\/png;base64,/);
     expect(Buffer.from(pages[0]!.image!.split(",")[1]!, "base64").subarray(0, 8).toString("hex"))
       .toBe("89504e470d0a1a0a");
+  });
+  it("renders visible glyphs from a PDF using an unembedded standard font", async () => {
+    expect(await hasVisibleInk(await renderPdfPage(syntheticInvoice(), 1))).toBe(true);
   });
   it("renders raster and vector body with a long native header", async () => {
     const pages = await readPdf(hybridPdf());

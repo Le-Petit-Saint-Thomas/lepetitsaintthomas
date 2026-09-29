@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { syntheticInvoice, syntheticPdf } from "../lib/testing/synthetic-pdf";
+import { hasVisibleInk } from "../lib/testing/rendered-text";
 import { PDF_WORKER_SOURCE } from "../lib/extraction-v2/worker-source";
 import { verifyRuntimeLogging } from "./verify-runtime-logging";
 
@@ -39,7 +40,7 @@ async function main() {
       }
     }
     for (const file of required) if (!included.has(`unpdf/${file}`)) throw new Error(`${route}: missing traced unpdf/${file}`);
-    for (const file of ["package.json", "legacy/build/pdf.mjs"])
+    for (const file of ["package.json", "legacy/build/pdf.mjs", "standard_fonts/LiberationSans-Regular.ttf"])
       if (!included.has(`pdfjs-dist/${file}`)) throw new Error(`${route}: missing traced pdfjs-dist/${file}`);
     for (const file of ["package.json", "index.js"])
       if (!included.has(`@napi-rs/canvas/${file}`)) throw new Error(`${route}: missing traced @napi-rs/canvas/${file}`);
@@ -76,23 +77,29 @@ process.stdout.write("ok");`;
     if (result.stdout !== "ok") throw new Error("Unexpected packaged PDF reader output");
     const anchoredRequire = createRequire(pathToFileURL(path.join(runtimeApp, ".next/server/chunks/entry.cjs")));
     const dependencyPaths = ["unpdf", "pdfjs-dist/legacy/build/pdf.mjs", "@napi-rs/canvas"].map((name) => anchoredRequire.resolve(name));
-    const child = spawn(process.execPath, ["--max-old-space-size=256", "--input-type=module", "-e", PDF_WORKER_SOURCE, "read", "0", ...dependencyPaths], {
-      cwd: runtime, stdio: ["pipe", "pipe", "pipe"], env: { PATH: "", NODE_OPTIONS: "", NODE_ENV: "production" },
-    });
-    const output: Buffer[] = [];
-    const errors: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => errors.push(chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
-    const finished = new Promise<number | null>((resolve, reject) => { child.on("close", resolve); child.on("error", reject); });
-    child.stdin.end(syntheticPdf([], true));
-    const status = await finished.finally(() => clearTimeout(timer));
-    if (status !== 0) throw new Error(`Packaged scan worker failed: ${Buffer.concat(output).toString("utf8").slice(0, 500)} ${Buffer.concat(errors).toString("utf8").slice(0, 500)}`);
-    const scan = JSON.parse(Buffer.concat(output).toString("utf8")) as { pages?: Array<{ image?: string }> };
+    async function runWorker(input: Buffer, mode: "read" | "render") {
+      const child = spawn(process.execPath, ["--max-old-space-size=256", "--input-type=module", "-e", PDF_WORKER_SOURCE, mode, "1", ...dependencyPaths], {
+        cwd: runtime, stdio: ["pipe", "pipe", "pipe"],
+        env: { PATH: "", NODE_OPTIONS: "", NODE_ENV: "production", DISABLE_SYSTEM_FONTS_LOAD: "1" },
+      });
+      const output: Buffer[] = [];
+      const errors: Buffer[] = [];
+      child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
+      child.stderr.on("data", (chunk: Buffer) => errors.push(chunk));
+      const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
+      const finished = new Promise<number | null>((resolve, reject) => { child.on("close", resolve); child.on("error", reject); });
+      child.stdin.end(input);
+      const status = await finished.finally(() => clearTimeout(timer));
+      if (status !== 0) throw new Error(`Packaged PDF worker failed: ${Buffer.concat(output).toString("utf8").slice(0, 500)} ${Buffer.concat(errors).toString("utf8").slice(0, 500)}`);
+      return JSON.parse(Buffer.concat(output).toString("utf8")) as { pages?: Array<{ image?: string }>; image?: string };
+    }
+    const scan = await runWorker(syntheticPdf([], true), "read");
     const png = scan.pages?.[0]?.image;
     if (!png?.startsWith("data:image/png;base64,") || Buffer.from(png.split(",")[1]!, "base64").subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
       throw new Error("Packaged scan renderer failed");
-    console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction and scan rendering; Node ${process.versions.node}.`);
+    const text = await runWorker(syntheticInvoice(), "render");
+    if (!text.image || !await hasVisibleInk(text.image)) throw new Error("Packaged PDF text rendered blank");
+    console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction, scan and visible text rendering; Node ${process.versions.node}.`);
   } finally { await rm(runtime, { recursive: true, force: true }); }
   await verifyRuntimeLogging();
 }

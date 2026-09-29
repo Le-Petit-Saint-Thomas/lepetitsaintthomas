@@ -9,6 +9,7 @@ import { withNativeBillingEvidence } from "./billing";
 import { withNativePaymentEvidence } from "./payment-role";
 import { sourceRoleConflicts } from "./source-role";
 import { mergeProvenRole, parseRoleResponses } from "./role-recovery";
+import { nativeOutgoingRoleCandidate } from "./outgoing-role";
 import { inferRolesWithDeepSeek } from "./role-provider";
 import { inferVisualPartyPanels } from "./visual-party-provider";
 
@@ -285,6 +286,26 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           controller.signal)), source, pages);
       }
     }
+    // Server-native sales proof precedes model role recovery. Keep proof state
+    // local to this extraction; priorPartyObservations alone is never authority.
+    const nativeSales = new Map<string, { pages: number[]; audit: NonNullable<ExtractedInvoice["priorPartyObservations"]>; issues: string[] }>();
+    const applyNativeSales = (current: ExtractedInvoice[]): ExtractedInvoice[] => current.map(invoice => {
+      const previous = nativeSales.get(invoice.id);
+      if (previous && !samePages(previous.pages, invoice.pages))
+        throw new ExtractionError("invalid_response", "Financial recovery reassigned a natively proved invoice");
+      const candidate = nativeOutgoingRoleCandidate(invoice, dependencies.trustedIdentity);
+      if (candidate && sha256(bytes) !== source.hash)
+        throw new ExtractionError("invalid_response", "PDF source hash does not match its bytes");
+      const merged = candidate ? mergeProvenRole(invoice, candidate, dependencies.trustedIdentity) : invoice;
+      if (merged === invoice || merged.kind !== "sales_invoice") {
+        if (previous) throw new ExtractionError("invalid_response", "Financial recovery invalidated native sales proof");
+        return invoice;
+      }
+      const proof = previous ?? { pages: [...invoice.pages], audit: merged.priorPartyObservations!, issues: [...invoice.issues] };
+      nativeSales.set(invoice.id, proof);
+      return { ...merged, priorPartyObservations: proof.audit, issues: [...new Set([...proof.issues, ...merged.issues])] };
+    });
+    invoices = applyNativeSales(invoices);
     const needsRetry = invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
     if (needsRetry.length) {
       const before = invoices;
@@ -320,7 +341,8 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
         `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
         controller.signal)), source, pages);
-        return partyInvoices.length ? preservePartyConflicts(before, financial, dependencies.trustedIdentity) : financial;
+        preserveIdentities(priorIdentities(before), financial);
+        return applyNativeSales(partyInvoices.length ? preservePartyConflicts(before, financial, dependencies.trustedIdentity) : financial);
       };
       const readRoles = async () => {
         const locators = needsRetry.map((invoice) => ({ id: invoice.id, pages: invoice.pages }));

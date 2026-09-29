@@ -1,5 +1,5 @@
 export const PDF_WORKER_SOURCE = String.raw`
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // This subprocess owns the official PDF.js and native canvas instances. The
 // application's older unpdf reader can use its bundled worker independently.
@@ -22,7 +22,7 @@ async function render(pdf, number) {
   const page = await pdf.getPage(number);
   const viewport = page.getViewport({ scale: 1.5 });
   if (viewport.width * viewport.height > MAX_PIXELS) throw { code: "limit", message: "PDF page exceeds pixel limit" };
-  const png = await renderPageAsImage(Uint8Array.from(original), number, {
+  const png = await renderPageAsImage(pdf, number, {
     canvasImport: () => Promise.resolve(canvasModule), scale: 1.5,
   });
   if (png.byteLength > MAX_IMAGE_BYTES) throw { code: "limit", message: "Rendered page exceeds image limit" };
@@ -82,7 +82,17 @@ try {
   for await (const chunk of process.stdin) chunks.push(chunk);
   original = Buffer.concat(chunks);
   bytes = Uint8Array.from(original);
-  const pdf = await getDocumentProxy(bytes);
+  // Serverless hosts may have no system fonts. Use the bundled PDF standard
+  // fonts and retain this configured document when rendering its pages.
+  // The resolved unpdf CommonJS entry cannot resolve import.meta font defaults.
+  // PDF.js' Node data factory reads filesystem paths, not file: URL strings.
+  const pdf = await getDocumentProxy(bytes, {
+    useSystemFonts: false,
+    disableFontFace: true,
+    standardFontDataUrl: fileURLToPath(new URL("../../standard_fonts/", pathToFileURL(pdfjsPath))),
+    cMapUrl: fileURLToPath(new URL("../../cmaps/", pathToFileURL(pdfjsPath))),
+    cMapPacked: true,
+  });
   try {
     if (pdf.numPages < 1 || pdf.numPages > MAX_PAGES) throw { code: "limit", message: "PDF exceeds page limit" };
     const pageNumber = Number(pageArgument);

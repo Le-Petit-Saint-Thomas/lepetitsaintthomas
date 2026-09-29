@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExtractedInvoice } from "../contracts";
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { nativeOutgoingRoleCandidate } from "./outgoing-role";
 import { mergeProvenRole, type RoleReview } from "./role-recovery";
 
 const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] };
@@ -174,4 +175,96 @@ describe("outgoing contact scope and registry consistency", () => {
   it.each(["RCS : Ville-sur-Rive B 123 456 789", "RCS : Paris 123456789"])("retains a complete consistent registry: %s", row => {
     expect(merge(replace(fixture(), "RCS : Paris B 123 456 789", row)).kind).toBe("sales_invoice");
   });
+});
+
+
+describe("server-native outgoing candidate enumeration", () => {
+  it.each([false, true])("builds all proof legs from untouched literal source (after legal: %s)", after => {
+    const { invoice } = fixture(after), before = JSON.stringify(invoice);
+    const candidate = nativeOutgoingRoleCandidate(invoice, identity);
+    expect(candidate).not.toBeNull();
+    const result = mergeProvenRole(invoice, candidate!, identity);
+    expect(result.kind).toBe("sales_invoice");
+    expect(result.seller.name?.value).toBe(name);
+    expect(result.buyer.name).toBeNull();
+    expect(result.lines).toEqual(invoice.lines);
+    expect(result.issues).toEqual(invoice.issues);
+    expect(result.priorPartyObservations).toEqual({ kind: invoice.kind, seller: invoice.seller, buyer: invoice.buyer });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    ["missing contact", contact, "Autre champ"],
+    ["scoped contact", contact, `Contact client :\n${contact}`],
+    ["shipping contact", contact, `Contact livraison :\n${contact}`],
+    ["attention contact", contact, `Attention :\n${contact}`],
+    ["registry contradiction", "RCS : Paris B 123 456 789", "RCS : Paris B 987 654 321"],
+    ["missing address", address, "12 rue des Fleurs"],
+    ["wrong address column", `${address} | bob@example.test`, `bob@example.test | ${address}`],
+    ["third party legal cell", "Mme Bob Exemple", "Société Autre"],
+    ["partial phone", "/ 0123456789", "/ 123456789"],
+    ["missing remittance", "virement bancaire.", "Mode indéterminé"],
+    ["qualified remittance", "virement bancaire.", "virement bancaire.\nCompte du débiteur"],
+    ["untrusted name", name, "Fournisseur indépendant"],
+  ])("does not manufacture source proof for %s", (_, from, to) => {
+    const { invoice } = fixture();
+    for (const page of invoice.sourceContext!.nativePages) page.text = page.text.replaceAll(from!, to!);
+    const before = JSON.stringify(invoice);
+    expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["missing", "shared", "duplicate"])("refuses %s native page ownership", mode => {
+    const { invoice } = fixture();
+    if (mode === "missing") invoice.sourceContext!.nativePages.pop();
+    if (mode === "shared") invoice.sourceContext!.exclusivePages.pop();
+    if (mode === "duplicate") invoice.sourceContext!.nativePages.push(invoice.sourceContext!.nativePages[0]!);
+    expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
+  });
+  it("does not choose one of several configured native names", () => {
+    const { invoice } = fixture();
+    invoice.sourceContext!.nativePages[0]!.text += "\nAutre restaurant configuré";
+    expect(nativeOutgoingRoleCandidate(invoice, { ...identity, buyerNames: [...identity.buyerNames, "Autre restaurant configuré"] })).toBeNull();
+  });
+  it("does not let an explicit legacy issuer cue bypass a missing phone leg", () => {
+    const { invoice } = fixture();
+    invoice.sourceContext!.nativePages[0]!.text = invoice.sourceContext!.nativePages[0]!.text.replace(contact, `Fournisseur : ${name}`);
+    expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
+  });
+});
+
+
+describe("native candidate complete proof boundaries", () => {
+  it.each([
+    ["malformed primary ID", "N° SIRET : 12345678900012", "N° SIRET : 12345"],
+    ["foreign primary ID", "N° SIRET : 12345678900012", "N° SIRET : 98765432100010"],
+    ["foreign VAT", "N° TVA : FR00123456789", "N° TVA : FR00987654321"],
+    ["extra primary-ID name", "N° SIRET : 12345678900012", "N° SIRET : 12345678900012 Camille Autre"],
+    ["third phone occurrence", "Description |", "Téléphone : 01 23 45 67 89\nDescription |"],
+    ["competing billing cell", "Description |", `Autre champ | Client : ${name}\nDescription |`],
+    ["competing issuer cell", "Description |", "Autre champ | Fournisseur : Autre entreprise\nDescription |"],
+    ["competing invoice cell", "Description |", "Autre champ | Facture n° OTHER\nDescription |"],
+    ["competing credit cell", "Description |", "Autre champ | Avoir n° OTHER\nDescription |"],
+    ["second identical issuer", "Description |", `${name}\nDescription |`],
+  ])("retains %s", (_, from, to) => {
+    const { invoice } = fixture();
+    for (const page of invoice.sourceContext!.nativePages) page.text = page.text.replaceAll(from!, to!);
+    expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
+  });
+  it("does not treat a registry-only block as primary identity", () => {
+    const { invoice } = fixture();
+    invoice.sourceContext!.nativePages[0]!.text = invoice.sourceContext!.nativePages[0]!.text.split("\n").filter(row => !/^N° (SIRET|TVA)/.test(row)).join("\n");
+    expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
+  });
+  it("preserves the printed spaced primary ID in its source evidence", () => {
+    const { invoice } = fixture();
+    invoice.sourceContext!.nativePages[0]!.text = invoice.sourceContext!.nativePages[0]!.text.replace("N° SIRET : 12345678900012", "N° SIRET : 123 456 789 00012");
+    const candidate = nativeOutgoingRoleCandidate(invoice, identity);
+    expect(candidate?.issuer?.taxId?.value).toBe("123 456 789 00012");
+    expect(candidate?.issuer?.taxId?.evidence).toEqual([{ page: 1, text: "N° SIRET : 123 456 789 00012" }]);
+  });
+});
+
+it.each(["Avoir n° CR-1", "Devis n° Q-1", "Bon de livraison n° BL-1"])("retains a later competing native frame cell: %s", frame => {
+  const { invoice } = fixture();
+  invoice.sourceContext!.nativePages[0]!.text += `\nAutre cellule | ${frame}`;
+  expect(nativeOutgoingRoleCandidate(invoice, identity)).toBeNull();
 });

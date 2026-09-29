@@ -1,4 +1,4 @@
-import type { Evidence, ExtractedInvoice } from "../contracts";
+import type { AssessmentIdentity, Evidence, ExtractedInvoice } from "../contracts";
 import type { RoleReview } from "./role-recovery";
 
 type Cell = { page: number; row: number; column: number; start: number; end: number; text: string };
@@ -67,6 +67,23 @@ const sideContact = (text: string) => !text || email(text)
   || /^(?:mme|madame|m\.?|mr|monsieur)\s+[\p{L}][\p{L} '-]*$/u.test(plain(text));
 const addressComplete = (text: string) => /^\d+[a-z]?\s+(?:rue|avenue|route|boulevard|place|chemin|allee|quai|grand[' ]rue)\b.+\b\d{5}\s+[\p{L}][\p{L} '-]*$/u.test(plain(text));
 
+function legalWindow(rows: Row[], name: Cell): Cell[] {
+  const pageRows = rows.filter(row => row.page === name.page);
+  const block = [name];
+  for (let index = name.row + 1; index < pageRows.length && index <= name.row + 12; index++) {
+    const row = pageRows[index]!, cell = row.cells[name.column];
+    if (!row.text.trim() || !cell || /^(?:description|designation|votre contact|reglement|virement|facture a|client|livraison)\b/.test(plain(cell.text))) break;
+    block.push(cell);
+  }
+  return block;
+}
+function remittanceWindow(rows: Row[], payee: Cell): Row[] {
+  const pageRows = rows.filter(row => row.page === payee.page);
+  let begin = payee.row, end = payee.row;
+  while (begin > 0 && pageRows[begin - 1]!.text.trim()) begin--;
+  while (end + 1 < pageRows.length && pageRows[end + 1]!.text.trim()) end++;
+  return pageRows.slice(begin, end + 1);
+}
 /** Resolve a complete legal column from its name/address cells. Every parent
  * row remains inspected; only independently typed contact cells may sit beside it. */
 function legalBlock(invoice: ExtractedInvoice, review: RoleReview, rows: Row[], name: Cell): { phone: Cell; end: number } | null {
@@ -75,12 +92,7 @@ function legalBlock(invoice: ExtractedInvoice, review: RoleReview, rows: Row[], 
   const address = pageRows[name.row + 1]?.cells[name.column];
   if (!address || address.text !== issuer.address?.value || !addressComplete(address.text)) return null;
   if (!covered(invoice, issuer.name!.evidence, name) || !covered(invoice, issuer.address.evidence, address)) return null;
-  const block: Cell[] = [name, address];
-  for (let index = name.row + 2; index < pageRows.length && index <= name.row + 12; index++) {
-    const row = pageRows[index]!, cell = row.cells[name.column];
-    if (!row.text.trim() || !cell || /^(?:description|designation|votre contact|reglement|virement|facture a|client|livraison)\b/.test(plain(cell.text))) break;
-    block.push(cell);
-  }
+  const block = legalWindow(rows, name);
   if (block.some(cell => !pageRows[cell.row]!.cells.every(side => side.column === name.column || sideContact(side.text)))) return null;
   const ids = block.slice(2).map(cell => ({ cell, id: legalId(cell.text) })).filter(entry => entry.id !== null);
   if (!issuer.taxId || !ids.some(({ cell, id }) => id!.kind !== "rcs" && id!.value === tax(issuer.taxId!.value)
@@ -104,6 +116,7 @@ function twoOccurrences(rows: Row[], number: string, expected: Cell[]): boolean 
 function sourceRolesAgree(rows: Row[], issuer: string, number: string): boolean {
   return rows.flatMap(row => row.cells).every(cell => {
     const text = plain(cell.text);
+    if (/^(?:avoir|note de credit|credit note|devis|bon de livraison|delivery note)\s*(?:n[°o.]|numero|number|no\.?)?\s*[:#-]?\s*\S/.test(text)) return false;
     if (recipient.test(text)) {
       const value = text.slice(text.indexOf(":") + 1).trim();
       const next = rows.find(row => row.page === cell.page && row.row === cell.row + 1)?.cells[cell.column]?.text ?? "";
@@ -128,11 +141,8 @@ function remittance(invoice: ExtractedInvoice, review: RoleReview, rows: Row[]):
   if (review.paymentContext.role !== "issuer_receives") return false;
   const holders = rows.flatMap(row => row.cells).filter(cell => holder.test(plain(cell.text)));
   if (holders.length !== 1 || holder.exec(plain(holders[0]!.text))![1] !== plain(review.issuer!.name!.value)) return false;
-  const payee = holders[0]!, pageRows = rows.filter(row => row.page === payee.page);
-  let begin = payee.row, end = payee.row;
-  while (begin > 0 && pageRows[begin - 1]!.text.trim()) begin--;
-  while (end + 1 < pageRows.length && pageRows[end + 1]!.text.trim()) end++;
-  const cells = pageRows.slice(begin, end + 1).flatMap(row => row.cells).filter(cell => cell.text);
+  const payee = holders[0]!;
+  const cells = remittanceWindow(rows, payee).flatMap(row => row.cells).filter(cell => cell.text);
   const instructions = cells.filter(cell => transfer.test(plain(cell.text)));
   return instructions.length === 1 && cells.every(cell => cell === payee || transfer.test(plain(cell.text)) || bankDetail(cell.text))
     && review.paymentContext.evidence.some(quote => covered(invoice, [quote], payee) && covered(invoice, [quote], instructions[0]!));
@@ -166,4 +176,34 @@ export function outgoingRoleProven(invoice: ExtractedInvoice, review: RoleReview
     if (twoOccurrences(rows, number, [legal.phone, cue])) return true;
   }
   return false;
+}
+
+/** Enumerate only literal trusted name cells. No model party/support hypothesis
+ * selects the candidate; the complete three-leg source proof must pass first. */
+export function nativeOutgoingRoleCandidate(invoice: ExtractedInvoice, identity?: AssessmentIdentity): RoleReview | null {
+  if (!identity?.buyerNames.length) return null;
+  const rows = sourceRows(invoice), cells = rows.flatMap(row => row.cells);
+  const names = cells.filter(cell => identity.buyerNames.some(name => plain(name) === plain(cell.text)));
+  if (names.length !== 1) return null;
+  const name = names[0]!, block = legalWindow(rows, name), address = block[1];
+  const primary = block.slice(2).find(cell => {
+    const id = legalId(cell.text);
+    return id && id.kind !== "rcs";
+  });
+  const contacts = cells.filter(cell => cell.page === name.page && invoiceContact(cell.text));
+  const holders = cells.filter(cell => holder.test(plain(cell.text)));
+  if (!address || !primary || contacts.length !== 1 || holders.length !== 1) return null;
+  const legalQuote = { page: name.page, text: rows.filter(row => row.page === name.page
+    && row.row >= name.row && row.row <= block.at(-1)!.row).map(row => row.text).join("\n") };
+  const paymentQuote = { page: holders[0]!.page, text: remittanceWindow(rows, holders[0]!).map(row => row.text).join("\n") };
+  // Keep the same evidence-size bounds as role responses, without truncation.
+  if (legalQuote.text.length > 2000 || paymentQuote.text.length > 2000 || contacts[0]!.text.length > 2000) return null;
+  const observed = (cell: Cell, value = cell.text) => ({ value, evidence: [{ page: cell.page, text: cell.text }] });
+  const candidate: RoleReview = { invoiceId: invoice.id, pages: [...invoice.pages], decision: "issuer_established",
+    issuer: { name: observed(name), address: observed(address), taxId: observed(primary,
+      primary.text.replace(/^(?:n[°o]\s*)?(?:siret|siren|tva(?: intracommunautaire)?)\s*:?\s*/i, "")) },
+    billedRecipient: null, issuerSupport: [legalQuote, { page: name.page, text: name.text },
+      { page: contacts[0]!.page, text: contacts[0]!.text }], recipientSupport: [],
+    paymentContext: { role: "issuer_receives", evidence: [paymentQuote] }, contradictions: [], unresolvedReasons: [] };
+  return outgoingRoleProven(invoice, candidate) ? candidate : null;
 }
