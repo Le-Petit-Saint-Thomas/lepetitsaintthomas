@@ -22,6 +22,10 @@ At frozen application revision `6dc9257`, a later **informed** replay against th
 
 A subsequent cached scorer-only check improved row matching against the **same** frozen `6dc9257` extraction/assessment outputs; it made no provider call and is not a new model result. It still admitted the same two excluded documents and did not meet acceptance. Extraction and scoring repairs are in progress and require independent review plus a fresh, versioned replay before any new acceptance claim.
 
+At `c171a61` on 29 September 2026, fresh provider runs against the unchanged informed references recovered **39/39 initial raw rows and 117/117 values**, with all six original exclusion cases excluded and no extractor failures. Expanded corrected-initial classification remained 12/16, with zero admitted prices, so its classification acceptance failure is preserved. The 31-PDF regression found **77/77 rows**, 225/230 printed values, 17/41 conversions (24 absent, none wrong), and 7/31 classifications. It admitted **2/40 correct reference prices**, zero incorrect prices and zero excluded purchases, with no extractor failures and 75 row abstentions. The abstention count covers all 77 reference rows, including 37 without an expected price; it must not be interpreted as 75 lost target prices. Literal safety/recall thresholds pass, but this is not broad usefulness acceptance. The three previously noted unmarked personal/coaddressee cases remain withheld under the current user policy despite their frozen purchase labels; the references were not changed.
+
+An independent audit recomputed both scores from the immutable captures and verified source/configuration hashes. A separate offline replay of the exact recorded provider HTTP responses reproduced both full results with zero unmatched requests and no network/provider call. This establishes replay reproducibility, not a new model measurement. All earlier reports and failed measurements remain preserved.
+
 ## Replay
 
 From `apps/app` with Node 22, an active OpenCode Go key, and the V2 runtime dependencies installed:
