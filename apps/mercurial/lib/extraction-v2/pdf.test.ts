@@ -24,6 +24,29 @@ function hybridPdf(): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
+/** A real PDF.js text path: the font's ToUnicode map, not a mocked worker. */
+function unicodeMappedPdf(encodedText: string, mappings: Record<string, string>): Buffer {
+  const content = `BT /F1 11 Tf 40 760 Td (${encodedText}) Tj ET`;
+  const cmap = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n${Object.keys(mappings).length} beginbfchar\n${Object.entries(mappings).map(([from, to]) => `<${from}> <${to}>`).join("\n")}\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
+    `<< /Length ${Buffer.byteLength(cmap, "latin1")} >>\nstream\n${cmap}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const startxref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 7\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer << /Size 7 /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
 describe("V2 PDF reader", () => {
   it("kills a PDF worker when the caller aborts reading", async () => {
     const caller = new AbortController();
@@ -67,6 +90,20 @@ describe("V2 PDF reader", () => {
     const pages = await readPdf(hybridPdf());
     expect(pages[0]?.text.length).toBeGreaterThan(60);
     expect(pages[0]?.image).toMatch(/^data:image\/png;base64,/);
+  });
+  it("uses a rendered page without native provenance when PDF Unicode maps text to NUL", async () => {
+    const pages = await readPdf(unicodeMappedPdf("B".repeat(40) + "A" + "B".repeat(40), { "41": "0000", "42": "0042" }));
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toBe("");
+    expect(pages[0]!.image).toMatch(/^data:image\/png;base64,/);
+    expect(await hasVisibleInk(pages[0]!.image!)).toBe(true);
+  });
+  it("preserves valid accented and surrogate-pair native text exactly", async () => {
+    const pages = await readPdf(unicodeMappedPdf("B".repeat(32) + "C" + "D".repeat(35),
+      { "42": "00E9", "43": "D83DDE00", "44": "0044" }));
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toBe("é".repeat(32) + "😀" + "D".repeat(35));
+    expect(pages[0]!.image).toBeNull();
   });
   it("classifies invalid PDF bytes as permanent corruption", async () => {
     await expect(readPdf(new Uint8Array([1, 2, 3]))).rejects.toMatchObject({ code: "corrupt_pdf", retry: "never" });

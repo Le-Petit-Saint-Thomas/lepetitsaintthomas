@@ -9,9 +9,10 @@ import {
   vi,
 } from "vitest";
 import { createDatabase } from "../../../../packages/database/client";
-import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { ExtractionError } from "../extraction-v2/errors";
 import type { AssessedInvoice, PdfSource } from "../contracts";
+import { getMercuriale, getMercurialeHistory } from "../inventory-v2";
 import {
   enqueuePdf,
   drainImports,
@@ -253,13 +254,105 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       retryDocument(context, r.documentId, deps),
     ).rejects.toMatchObject({ status: 409 });
   });
-  it("rolls back invoice writes when a later line violates the unique position constraint", async () => {
+  it("persists products and charges with shared printed positions without losing evidence", async () => {
+    const receipt = await enqueuePdf(input(), deps);
+    const invoice = syntheticInvoice({
+      documentId: receipt.documentId,
+      charges: [syntheticLine({
+        id: "synthetic-delivery",
+        kind: "fee",
+        description: printed("Livraison"),
+        supplierReference: null,
+        quantity: null,
+        quantityUnit: null,
+        unitPrice: null,
+        unitPriceColumn: null,
+        priceBasis: null,
+        discounts: [],
+        netAmount: printed("5"),
+        rawText: "Livraison 5",
+      })],
+      totals: { net: printed("200.36"), tax: null, gross: null },
+    });
+    expect(await processNextImport(context, {
+      ...deps,
+      identity: { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] },
+      assess: undefined,
+      extract: async (source) => ({ ...(await extract(source)), invoices: [invoice] }),
+    })).toMatchObject({ status: "completed" });
+    const stored = await db!.v2Invoice.findFirstOrThrow({
+      where: { establishmentId: context.establishmentId, documentId: receipt.documentId },
+    });
+    const lines = await db!.v2InvoiceLine.findMany({
+      where: { establishmentId: context.establishmentId, invoiceId: stored.id },
+      orderBy: { position: "asc" },
+    });
+    expect(stored.extracted).toEqual(invoice);
+    expect(lines.map((line) => line.printed)).toEqual([invoice.lines[0], invoice.charges[0]]);
+    expect(lines.map((line) => line.position)).toEqual([1, 2]);
+    expect(lines.map((line) => line.status)).toEqual(["ready", "excluded"]);
+    expect(await getMercuriale(context, "2026-09-30", db)).toMatchObject([
+      { description: "Café synthétique", unitPrice: "24.42" },
+    ]);
+    expect((await listDocuments(context, deps))[0].task).toMatchObject({
+      status: "completed", attempts: 1, lastErrorCode: null,
+    });
+  });
+  it.each([
+    { name: "sparse out-of-order positions", positions: [9, 2, 5], prices: ["9", "2", "5"], net: "16", storedIds: ["row-2", "row-3", "row-1"], latestId: "row-1", latestPrice: "9", incomplete: false },
+    { name: "equal product positions", positions: [8, 2, 8], prices: ["2", "1", "3"], net: "6", storedIds: ["row-2", "row-1", "row-3"], latestId: "row-3", latestPrice: "3", incomplete: false },
+    { name: "an incomplete final product at an equal position", positions: [8, 2, 8], prices: ["2", "1", "3"], net: "6", storedIds: ["row-2", "row-1", "row-3"], latestId: "row-3", latestPrice: null, incomplete: true },
+  ])("preserves latest-price precedence with $name", async ({ positions, prices, net, storedIds, latestId, latestPrice, incomplete }) => {
+    const receipt = await enqueuePdf(input(), deps);
+    const invoice = syntheticInvoice({
+      documentId: receipt.documentId,
+      lines: positions.map((position, index) => syntheticLine({
+        id: `row-${index + 1}`,
+        position,
+        quantity: incomplete && index === 2 ? null : printed("1", "1 kg"),
+        quantityUnit: printed("kg"),
+        discounts: [],
+        unitPrice: printed(prices[index]),
+        unitPriceColumn: printed("PU HT net"),
+        netAmount: printed(prices[index]),
+        rawText: `COF-01 Café synthétique 1 kg ${prices[index]} net`,
+      })),
+      totals: { net: printed(net), tax: null, gross: null },
+    });
+    expect(await processNextImport(context, {
+      ...deps,
+      identity: { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] },
+      assess: undefined,
+      extract: async (source) => ({ ...(await extract(source)), invoices: [invoice] }),
+    })).toMatchObject({ status: "completed" });
+    const stored = await db!.v2Invoice.findFirstOrThrow({
+      where: { establishmentId: context.establishmentId, documentId: receipt.documentId },
+    });
+    const lines = await db!.v2InvoiceLine.findMany({
+      where: { establishmentId: context.establishmentId, invoiceId: stored.id },
+      orderBy: { position: "asc" },
+    });
+    expect(stored.extracted).toEqual(invoice);
+    expect(lines.map((line) => line.printed)).toEqual(storedIds.map((id) => invoice.lines.find((line) => line.id === id)));
+    expect(new Set(lines.map((line) => line.position)).size).toBe(3);
+    const latest = await getMercuriale(context, "2026-09-30", db);
+    expect(latest).toHaveLength(1);
+    expect(latest[0]).toMatchObject({
+      lineId: lines[2].id,
+      unitPrice: latestPrice,
+      status: incomplete ? "incomplete" : "ready",
+    });
+    expect(lines[2].printed).toMatchObject({ id: latestId });
+    expect(await getMercurialeHistory(context, latest[0].variantKey, "2026-09-30", db)).toHaveLength(3);
+  });
+  it("rolls back invoice writes when a later line cannot be stored", async () => {
     await enqueuePdf(input(), deps);
     await processNextImport(context, {
       ...deps,
       assess: (invoice) => {
         const result = assess(invoice);
-        result.lines.push({ ...result.lines[0], id: "another" });
+        // PostgreSQL text rejects NUL; the first row must roll back with this write.
+        result.lines.push({ ...result.lines[0], id: "another", position: 2, description: "invalid\u0000text" });
         return result;
       },
     });
@@ -268,6 +361,9 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         where: { establishmentId: context.establishmentId },
       }),
     ).toBe(0);
+    expect(await db!.v2InvoiceLine.count({
+      where: { establishmentId: context.establishmentId },
+    })).toBe(0);
     expect((await listDocuments(context, deps))[0].task?.status).toBe("failed");
   });
   it("bounds transient retries and suspends quota errors without leaking payloads", async () => {

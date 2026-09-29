@@ -386,13 +386,17 @@ export async function processNextImport(
               extracted: json(invoice.extracted),
             },
           });
-          for (const line of invoice.lines)
+          // Printed positions can repeat across product/charge sections or pages.
+          // Rank a stable copy so later observed positions still win price ties;
+          // equal positions retain assessment order. Raw evidence stays untouched.
+          const orderedLines = [...invoice.lines].sort((a, b) => a.position - b.position);
+          for (const [index, line] of orderedLines.entries())
             await tx.v2InvoiceLine.create({
               data: {
                 id: randomUUID(),
                 establishmentId: context.establishmentId,
                 invoiceId: id,
-                position: line.position,
+                position: index + 1,
                 variantKey: line.variantKey,
                 description: line.description,
                 supplierReference: line.supplierReference,

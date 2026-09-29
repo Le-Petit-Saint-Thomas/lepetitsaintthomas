@@ -51,6 +51,18 @@ function layoutText(items) {
   }).join("\n");
 }
 
+function usableNativeText(text) {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code === 0) return false;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(++index);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+    } else if (code >= 0xdc00 && code <= 0xdfff) return false;
+  }
+  return true;
+}
+
 try {
   if (![unpdfPath, pdfjsPath, canvasPath].every((value) => typeof value === "string" && value.startsWith("/")))
     throw { code: "infrastructure" };
@@ -108,11 +120,14 @@ try {
         const page = await pdf.getPage(number);
         const content = await page.getTextContent();
         if (content.items.length > MAX_TEXT_ITEMS) throw { code: "limit", message: "PDF exceeds text item limit" };
-        const text = layoutText(content.items.filter((item) => "str" in item).map((item) => ({
+        const nativeText = layoutText(content.items.filter((item) => "str" in item).map((item) => ({
           str: item.str, x: item.transform[4] ?? 0, y: item.transform[5] ?? 0, width: item.width, height: item.height,
         })));
-        totalText += text.length;
+        totalText += nativeText.length;
         if (totalText > 120_000) throw { code: "limit", message: "PDF text exceeds limit" };
+        // Invalid PDF Unicode is not provenance. Keep the original PDF and
+        // render this whole page; never invent clean text by deleting code units.
+        const text = usableNativeText(nativeText) ? nativeText : "";
         const operators = await page.getOperatorList();
         const hasRaster = operators.fnArray.some((operation) => imageOperations.has(operation));
         const image = text.trim().length < 60 || hasRaster ? await render(pdf, number) : null;
