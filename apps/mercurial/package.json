@@ -1,0 +1,52 @@
+{
+  "name": "app",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start",
+    "test": "NODE_ENV=test vitest run",
+    "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+    "ledger:migrate": "node --conditions=react-server --import tsx scripts/migrate-ledger.ts",
+    "verify:deployment": "node --import tsx scripts/verify-deployment.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1136.0",
+    "@napi-rs/canvas": "1.0.9",
+    "@repo/auth": "workspace:*",
+    "@repo/database": "workspace:*",
+    "@repo/design-system": "workspace:*",
+    "@typesafe-ai/sdk": "0.6.0",
+    "@vercel/blob": "2.8.0",
+    "better-auth": "1.7.5",
+    "decimal.js": "^10.6.0",
+    "geist": "^1.7.2",
+    "lucide-react": "^0.577.0",
+    "mailparser": "^3.9.0",
+    "next": "16.1.6",
+    "pdfjs-dist": "^6.3.289",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "unpdf": "^1.8.1",
+    "xlsx": "^0.18.5",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.1",
+    "@types/node": "25.3.5",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "^5.1.4",
+    "tailwindcss": "^4.2.1",
+    "tsx": "4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas-darwin-arm64": "1.0.9",
+    "@napi-rs/canvas-linux-x64-gnu": "1.0.9"
+  }
+}

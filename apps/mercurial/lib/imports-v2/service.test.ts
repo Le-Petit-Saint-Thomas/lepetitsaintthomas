@@ -1,0 +1,419 @@
+import { randomUUID } from "node:crypto";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { createDatabase } from "../../../../packages/database/client";
+import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { ExtractionError } from "../extraction-v2/errors";
+import type { AssessedInvoice, PdfSource } from "../contracts";
+import {
+  enqueuePdf,
+  drainImports,
+  processNextImport,
+  listDocuments,
+  readOriginal,
+  retryDocument,
+  type ImportDependencies,
+} from "./index";
+vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
+const db = process.env.V2_TEST_DATABASE_URL
+  ? createDatabase(process.env.V2_TEST_DATABASE_URL)
+  : undefined;
+const suite = db ? describe : describe.skip;
+suite("durable PDF imports (real PostgreSQL)", () => {
+  let context: { userId: string; establishmentId: string };
+  let deps: ImportDependencies;
+  let bytes: Map<string, Uint8Array>;
+  const input = (suffix = "") => ({
+    context,
+    bytes: Buffer.from(`%PDF-1.7\nsynthetic${suffix}`),
+    filename: "synthetic.pdf",
+    origin: { kind: "upload" as const, externalId: null, connectionId: null },
+  });
+  const extract = async (source: PdfSource) => ({
+    documentId: source.id,
+    invoices: [syntheticInvoice({ documentId: source.id })],
+    pageCount: 1,
+    complete: true,
+    issues: [],
+  });
+  const assess = (
+    invoice: ReturnType<typeof syntheticInvoice>,
+  ): AssessedInvoice => ({
+    id: invoice.id,
+    documentId: invoice.documentId,
+    status: "accepted",
+    reasons: [],
+    supplierKey: "synthetic",
+    supplierName: "Synthetic",
+    invoiceNumber: "SYN-1",
+    invoiceDate: "2026-09-01",
+    currency: "EUR",
+    reconciliation: "matched",
+    extracted: invoice,
+    lines: invoice.lines.map((l) => ({
+      id: l.id,
+      position: l.position,
+      description: l.description.value,
+      supplierReference: null,
+      variantKey: "coffee",
+      unit: "kg",
+      baseQuantity: "8",
+      netAmount: "195.36",
+      unitPrice: "24.42",
+      status: "ready",
+      reasons: [],
+      printed: l,
+    })),
+  });
+  beforeEach(async () => {
+    const id = randomUUID();
+    context = { userId: id, establishmentId: id };
+    await db!.user.create({
+      data: { id, name: "Test", email: `${id}@example.test` },
+    });
+    await db!.establishment.create({ data: { id, name: "Test" } });
+    await db!.establishmentMember.create({
+      data: { id, userId: id, establishmentId: id },
+    });
+    bytes = new Map();
+    deps = {
+      db,
+      store: async (data, hash) => {
+        bytes.set(hash, data);
+        return `r2:${hash}`;
+      },
+      read: async (locator) => bytes.get(locator.slice(3))!,
+      extract,
+      assess,
+    };
+  });
+  afterAll(async () => db!.$disconnect());
+  afterEach(() => vi.unstubAllEnvs());
+  it("gives extraction and assessment the same server-configured buyer identity", async () => {
+    const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: ["FR-SYNTHETIC"] };
+    const extractor = vi.fn(extract);
+    const assessor = vi.fn(assess);
+    const receipt = await enqueuePdf(input(), deps);
+    await processNextImport(context, { ...deps, identity, extract: extractor, assess: assessor });
+    expect(extractor).toHaveBeenCalledWith(
+      expect.objectContaining({ id: receipt.documentId }),
+      expect.objectContaining({ trustedIdentity: identity, signal: expect.any(AbortSignal), timeBudgetMs: expect.any(Number) }),
+    );
+    expect(assessor).toHaveBeenCalledWith(expect.any(Object), identity);
+  });
+
+  it.each([
+    ["Le Petit Saint Thomas", "accepted"],
+    ["SARL Le Petit Saint Thomas", "accepted"],
+    ["Alice Exemple", "indeterminate"],
+    ["SARL Exemple", "indeterminate"],
+    ["LE PETIT ST THOMAS RESTAURANT E ALICE EXEMPLE", "indeterminate"],
+    ["Le Petit St Thomas", "indeterminate"],
+  ])(
+    "uses only verified restaurant buyer defaults for %s",
+    async (name, status) => {
+      vi.stubEnv("V2_BUYER_NAMES", "");
+      vi.stubEnv("V2_BUYER_TAX_IDS", "");
+      await db!.establishment.update({
+        where: { id: context.establishmentId },
+        data: { name },
+      });
+      const receipt = await enqueuePdf(input(), deps);
+      await processNextImport(context, {
+        ...deps,
+        assess: undefined,
+        extract: async (source) => ({
+          ...(await extract(source)),
+          invoices: [
+            syntheticInvoice({
+              documentId: source.id,
+              buyer: { name: printed(name, `Facturé à : ${name}`), taxId: null, address: null },
+            }),
+          ],
+        }),
+      });
+      const invoice = await db!.v2Invoice.findFirstOrThrow({
+        where: {
+          establishmentId: context.establishmentId,
+          documentId: receipt.documentId,
+        },
+      });
+      expect(invoice.status).toBe(status);
+      if (status !== "accepted")
+        expect(invoice.reasons).toContain("buyer_identity_unestablished");
+    },
+  );
+  it("atomically deduplicates concurrent PDFs and records each origin", async () => {
+    const receipts = await Promise.all(
+      [1, 2].map((n) =>
+        enqueuePdf(
+          {
+            ...input(),
+            origin: {
+              kind: "archive",
+              externalId: `a-${n}`,
+              connectionId: null,
+            },
+          },
+          deps,
+        ),
+      ),
+    );
+    expect(new Set(receipts.map((r) => r.documentId)).size).toBe(1);
+    expect(
+      await db!.v2ImportTask.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(1);
+    expect(
+      await db!.v2DocumentOrigin.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(2);
+  });
+  it("only one concurrent worker extracts and commits a document", async () => {
+    await enqueuePdf(input(), deps);
+    let calls = 0;
+    deps.extract = async (source) => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 70));
+      return extract(source);
+    };
+    const outcomes = await Promise.all([
+      processNextImport(context, deps),
+      processNextImport(context, deps),
+    ]);
+    expect(calls).toBe(1);
+    expect(outcomes.filter(Boolean)).toHaveLength(1);
+    expect(
+      await db!.v2InvoiceLine.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(1);
+    expect((await listDocuments(context, deps))[0].task?.status).toBe(
+      "completed",
+    );
+  });
+  it("does not commit a stale worker after lease expiry and replacement", async () => {
+    const receipt = await enqueuePdf(input(), deps);
+    let release!: () => void;
+    let entered!: () => void;
+    const pending = new Promise<void>((r) => (entered = r));
+    const blocked = new Promise<void>((r) => (release = r));
+    const old = processNextImport(context, {
+      ...deps,
+      extract: async (source) => {
+        entered();
+        await blocked;
+        return extract(source);
+      },
+    });
+    await pending;
+    await db!
+      .$executeRaw`UPDATE v2_import_task SET "leaseUntil" = NOW() - INTERVAL '1 second' WHERE id=${receipt.taskId}`;
+    await processNextImport(context, deps);
+    release();
+    await old;
+    expect(
+      await db!.v2Invoice.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(1);
+    expect((await listDocuments(context, deps))[0].task?.attempts).toBe(2);
+  });
+  it("keeps original and fails closed for partial extraction", async () => {
+    const r = await enqueuePdf(input(), deps);
+    await processNextImport(context, {
+      ...deps,
+      extract: async (source) => ({
+        ...(await extract(source)),
+        complete: false,
+      }),
+    });
+    expect(
+      await db!.v2Invoice.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(0);
+    expect((await listDocuments(context, deps))[0]).toMatchObject({
+      status: "failed",
+      task: { lastErrorCode: "incomplete" },
+    });
+    expect((await readOriginal(context, r.documentId, deps)).bytes).toEqual(
+      input().bytes,
+    );
+    await expect(
+      retryDocument(context, r.documentId, deps),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+  it("rolls back invoice writes when a later line violates the unique position constraint", async () => {
+    await enqueuePdf(input(), deps);
+    await processNextImport(context, {
+      ...deps,
+      assess: (invoice) => {
+        const result = assess(invoice);
+        result.lines.push({ ...result.lines[0], id: "another" });
+        return result;
+      },
+    });
+    expect(
+      await db!.v2Invoice.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(0);
+    expect((await listDocuments(context, deps))[0].task?.status).toBe("failed");
+  });
+  it("bounds transient retries and suspends quota errors without leaking payloads", async () => {
+    const r = await enqueuePdf(input(), deps);
+    const fail = {
+      ...deps,
+      extract: async () => {
+        throw new ExtractionError("network", "SECRET");
+      },
+    };
+    for (let i = 0; i < 3; i++) {
+      await processNextImport(context, fail);
+      await db!
+        .$executeRaw`UPDATE v2_import_task SET "nextAttemptAt"=NOW() WHERE id=${r.taskId}`;
+    }
+    expect((await listDocuments(context, deps))[0].task).toMatchObject({
+      status: "failed",
+      attempts: 3,
+      lastErrorCode: "network",
+    });
+    expect(await processNextImport(context, fail)).toBeNull();
+    await enqueuePdf(input("two"), deps);
+    await processNextImport(context, {
+      ...deps,
+      extract: async () => {
+        throw new ExtractionError("suspended", "SECRET");
+      },
+    });
+    expect(JSON.stringify(await listDocuments(context, deps))).not.toContain(
+      "SECRET",
+    );
+    expect(
+      (await listDocuments(context, deps)).some(
+        (d) => d.status === "suspended",
+      ),
+    ).toBe(true);
+  });
+  it("preserves the untouched queue after a provider suspension until explicit retry", async () => {
+    await enqueuePdf(input("first"), deps);
+    await enqueuePdf(input("second"), deps);
+    const denied = {
+      ...deps,
+      extract: async () => { throw new ExtractionError("suspended", "PRIVATE_DENIAL"); },
+    };
+    expect(await drainImports(context, denied)).toMatchObject({ processed: 1, pending: 1, suspended: true });
+    const suspended = await db!.v2ImportTask.findFirstOrThrow({
+      where: { establishmentId: context.establishmentId, status: "suspended" },
+    });
+    expect(await db!.v2ImportTask.count({
+      where: { establishmentId: context.establishmentId, status: "queued", attempts: 0 },
+    })).toBe(1);
+    expect(await drainImports(context, deps)).toMatchObject({ processed: 0, pending: 1, suspended: true });
+    expect(await db!.v2Invoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+    await retryDocument(context, suspended.documentId, deps);
+    expect(await drainImports(context, deps)).toMatchObject({ processed: 2, pending: 0, suspended: false });
+    expect(await db!.v2ImportTask.count({
+      where: { establishmentId: context.establishmentId, status: "completed" },
+    })).toBe(2);
+  });
+  it("does not let another establishment's suspension stop this queue", async () => {
+    const foreignId = randomUUID();
+    await db!.user.create({ data: { id: foreignId, name: "Other", email: `${foreignId}@example.test` } });
+    await db!.establishment.create({ data: { id: foreignId, name: "Other" } });
+    await db!.establishmentMember.create({ data: { id: foreignId, userId: foreignId, establishmentId: foreignId } });
+    const foreignContext = { userId: foreignId, establishmentId: foreignId };
+    await enqueuePdf({ ...input("foreign"), context: foreignContext }, deps);
+    await processNextImport(foreignContext, { ...deps, extract: async () => { throw new ExtractionError("suspended", "PRIVATE_DENIAL"); } });
+    await enqueuePdf(input("own"), deps);
+    expect(await drainImports(context, deps)).toMatchObject({ processed: 1, pending: 0, suspended: false });
+    expect(await db!.v2ImportTask.count({ where: { establishmentId: context.establishmentId, status: "completed" } })).toBe(1);
+    expect(await db!.v2ImportTask.count({ where: { establishmentId: foreignId, status: "suspended" } })).toBe(1);
+  });
+  it("marks identical invoice identities duplicate and conflicting versions indeterminate", async () => {
+    for (const suffix of ["a", "b", "c"]) {
+      await enqueuePdf(input(suffix), deps);
+      await processNextImport(
+        context,
+        suffix === "c"
+          ? {
+              ...deps,
+              extract: async (source) => {
+                const result = await extract(source);
+                result.invoices[0].lines[0].netAmount!.value = "200";
+                return result;
+              },
+            }
+          : deps,
+      );
+    }
+    const invoices = await db!.v2Invoice.findMany({
+      where: { establishmentId: context.establishmentId },
+    });
+    expect(invoices.filter((i) => i.status === "accepted")).toHaveLength(1);
+    expect(invoices.some((i) => i.status === "duplicate")).toBe(true);
+    expect(invoices.some((i) => i.status === "conflict")).toBe(true);
+  });
+  it("expires an abandoned final attempt to a visible failure", async () => {
+    const r = await enqueuePdf(input(), deps);
+    await db!
+      .$executeRaw`UPDATE v2_import_task SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${r.taskId}`;
+    expect(await processNextImport(context, deps)).toBeNull();
+    expect((await listDocuments(context, deps))[0]).toMatchObject({
+      status: "failed",
+      task: { lastErrorCode: "timeout" },
+    });
+  });
+  it("bounds the extraction deadline and does not commit a late result", async () => {
+    await enqueuePdf(input(), deps);
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    let extractionSignal: AbortSignal | undefined;
+    let extractionBudget: number | undefined;
+    const result = await processNextImport(context, {
+      ...deps,
+      timeLimitMs: 20,
+      extract: async (source, options) => {
+        extractionSignal = options?.signal;
+        extractionBudget = options?.timeBudgetMs;
+        await gate;
+        return extract(source);
+      },
+    });
+    expect(result?.status).toBe("queued");
+    expect(extractionSignal?.aborted).toBe(true);
+    expect(extractionBudget).toBeGreaterThan(0);
+    expect(extractionBudget).toBeLessThan(20);
+    finish();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(
+      await db!.v2Invoice.count({
+        where: { establishmentId: context.establishmentId },
+      }),
+    ).toBe(0);
+    expect((await listDocuments(context, deps))[0].task?.lastErrorCode).toBe(
+      "timeout",
+    );
+  });
+  it("rejects cross tenant reads and redacts internal originals and extraction", async () => {
+    const r = await enqueuePdf(input(), deps);
+    await processNextImport(context, deps);
+    expect(JSON.stringify(await listDocuments(context, deps))).not.toMatch(
+      /storageLocator|contentHash|rawText|r2:/,
+    );
+    const foreign = { ...context, establishmentId: randomUUID() };
+    await expect(
+      readOriginal(foreign, r.documentId, deps),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});

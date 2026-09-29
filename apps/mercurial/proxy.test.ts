@@ -1,0 +1,49 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ session: vi.fn() }));
+vi.mock("@repo/auth/server", () => ({ getSession: mocks.session }));
+import { proxy } from "./proxy";
+
+let records: Record<string, any>[];
+beforeEach(() => {
+  records = [];
+  mocks.session.mockResolvedValue(null);
+  for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation((line) => records.push(JSON.parse(line)));
+});
+afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
+
+test("proxy denials have a support reference before the API route executes", async () => {
+  const response = await proxy(new NextRequest("https://example.test/api/ledger?token=PRIVATE_QUERY"));
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const body = await response.json();
+  expect(body.requestId).toBe(response.headers.get("X-Request-Id"));
+  expect(records).toContainEqual(expect.objectContaining({ event: "authorization.denied", route: "auth.guard", requestId: body.requestId, outcome: "denied", status: 401, durationMs: expect.any(Number) }));
+  expect(JSON.stringify(records)).not.toContain("PRIVATE_QUERY");
+});
+
+test("page redirects preserve their callback without placing it in logs", async () => {
+  const response = await proxy(new NextRequest("https://example.test/?view=PRIVATE_VIEW"));
+  expect(response.status).toBe(307);
+  expect(new URL(response.headers.get("location")!).searchParams.get("callbackURL")).toBe("/?view=PRIVATE_VIEW");
+  expect(response.headers.get("X-Request-Id")).toBeTruthy();
+  expect(JSON.stringify(records)).not.toContain("PRIVATE_VIEW");
+});
+
+test("authorized requests reach the route without an overriding support reference", async () => {
+  mocks.session.mockResolvedValueOnce({ user: { id: "private-user" } });
+  const response = await proxy(new NextRequest("https://example.test/api/ledger"));
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.has("X-Request-Id")).toBe(false);
+  expect(records).toEqual([]);
+});
+
+test("session failures retain safe causal diagnostics and still fail closed", async () => {
+  mocks.session.mockImplementationOnce(async (_headers, report) => {
+    report(new Error("PRIVATE_PROVIDER_PAYLOAD", { cause: Object.assign(new Error("PRIVATE_DATABASE_CREDENTIAL"), { code: "P1001" }) }));
+    return null;
+  });
+  expect((await proxy(new NextRequest("https://example.test/api/ledger"))).status).toBe(401);
+  expect(records).toContainEqual(expect.objectContaining({ event: "authorization.denied", outcome: "failed", error: expect.objectContaining({ cause: expect.objectContaining({ code: "P1001" }) }) }));
+  expect(JSON.stringify(records)).not.toContain("PRIVATE_");
+});

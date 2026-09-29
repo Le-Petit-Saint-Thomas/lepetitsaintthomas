@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
+import { layoutText, readPdf, renderPdfPage } from "./pdf";
+
+function hybridPdf(): Buffer {
+  const stream = "BT /F1 11 Tf 40 760 Td (FACTURE FOURNISSEUR REFERENCE ABC-123 DU 18 SEPTEMBRE 2026 DESTINATAIRE RESTAURANT TEST) Tj ET\n40 400 200 200 re f\nq 300 0 0 300 60 400 cm /Im1 Do Q";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 6 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 4 >>\nstream\n\x00\xff\xff\x00\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const startxref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 7\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer << /Size 7 /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
+describe("V2 PDF reader", () => {
+  it("kills a PDF worker when the caller aborts reading", async () => {
+    const caller = new AbortController();
+    const work = readPdf(syntheticInvoice(), caller.signal);
+    caller.abort();
+    await expect(work).rejects.toMatchObject({ code: "timeout" });
+  });
+  it("kills a PDF worker when the caller aborts rendering", async () => {
+    const caller = new AbortController();
+    const work = renderPdfPage(syntheticPdf([], true), 1, caller.signal);
+    caller.abort();
+    await expect(work).rejects.toMatchObject({ code: "timeout" });
+  });
+  it("preserves printed column separation independently of PDF text item order", () => {
+    expect(layoutText([
+      { str: "15,00", x: 480, y: 700, width: 25, height: 10 },
+      { str: "Thé vert", x: 40, y: 700, width: 40, height: 10 },
+      { str: "2", x: 320, y: 700, width: 5, height: 10 },
+    ])).toBe("Thé vert | 2 | 15,00");
+  });
+  it("extracts native text with the official PDF.js module", async () => {
+    const pages = await readPdf(syntheticInvoice());
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toContain("Farine");
+  });
+  it("renders an image-only scan to PNG for visual extraction", async () => {
+    const pages = await readPdf(syntheticPdf([], true));
+    expect(pages[0]!.image).toMatch(/^data:image\/png;base64,/);
+    expect(Buffer.from(pages[0]!.image!.split(",")[1]!, "base64").subarray(0, 8).toString("hex"))
+      .toBe("89504e470d0a1a0a");
+  });
+  it("renders raster and vector body with a long native header", async () => {
+    const pages = await readPdf(hybridPdf());
+    expect(pages[0]?.text.length).toBeGreaterThan(60);
+    expect(pages[0]?.image).toMatch(/^data:image\/png;base64,/);
+  });
+  it("classifies invalid PDF bytes as permanent corruption", async () => {
+    await expect(readPdf(new Uint8Array([1, 2, 3]))).rejects.toMatchObject({ code: "corrupt_pdf", retry: "never" });
+  });
+  it("reads PDF after the process changes to the repository root", async () => {
+    const current = process.cwd();
+    try {
+      process.chdir("../..");
+      const pages = await readPdf(syntheticInvoice());
+      expect(pages[0]?.text).toContain("Farine");
+    } finally { process.chdir(current); }
+  });
+});

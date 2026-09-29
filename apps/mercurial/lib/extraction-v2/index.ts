@@ -1,0 +1,386 @@
+import { createHash } from "node:crypto";
+import { pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type PdfSource } from "../contracts";
+import { ExtractionError } from "./errors";
+import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
+import { PDF_LIMITS, readPdf, renderPdfPage, type PdfPage } from "./pdf";
+import { responseSchema } from "./response-schema";
+import { reviewFindings, reviewReasons } from "./review";
+import { withNativeBillingEvidence } from "./billing";
+import { withNativePaymentEvidence } from "./payment-role";
+import { sourceRoleConflicts } from "./source-role";
+import { mergeProvenRole, parseRoleResponses } from "./role-recovery";
+import { inferRolesWithDeepSeek } from "./role-provider";
+import { inferVisualPartyPanels } from "./visual-party-provider";
+
+type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
+
+export interface ExtractionDependencies {
+  timeBudgetMs?: number;
+  signal?: AbortSignal;
+  trustedIdentity?: AssessmentIdentity;
+  readPdf?: (bytes: Uint8Array, signal?: AbortSignal) => Promise<PdfPage[]>;
+  renderPage?: (bytes: Uint8Array, page: number, signal?: AbortSignal) => Promise<string>;
+  infer?: (pages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => Promise<unknown>;
+  inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
+  inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal) => Promise<unknown>;
+}
+
+type PriorIdentity = { invoice: string; lines: string[]; charges: string[] };
+const priorIdentities = (invoices: ExtractedInvoice[]): PriorIdentity[] => invoices.map((invoice) => ({
+  invoice: invoice.id, lines: invoice.lines.map((line) => line.id), charges: invoice.charges.map((line) => line.id),
+}));
+
+function preserveIdentities(before: PriorIdentity[], after: ExtractedInvoice[]): void {
+  for (const original of before) {
+    const revised = after.find((candidate) => candidate.id === original.invoice);
+    const rowIds = new Set(revised ? [...revised.lines, ...revised.charges].map((line) => line.id) : []);
+    if (!revised || [...original.lines, ...original.charges].some((id) => !rowIds.has(id)))
+      throw new ExtractionError("incomplete", "Recovery omitted an invoice or printed row");
+  }
+}
+
+function boundedIdentityContext(identities: PriorIdentity[]): string {
+  const context = JSON.stringify(identities);
+  if (context.length > 12_000) throw new ExtractionError("limit", "Recovery identities exceed limit");
+  return context;
+}
+
+/** Only a fully inspected response with an assignment gap gets this repair path.
+ * No amounts, names or other document text are carried on the error. */
+class UnassignedPageError extends ExtractionError {
+  constructor(readonly identities: PriorIdentity[], readonly unassignedPages: number[]) {
+    super("incomplete", "A PDF page is not assigned to a document");
+  }
+}
+
+/** Array placement is redundant with the observed row kind. Repair only that
+ * placement; strict validation still checks every field and identity below. */
+function normalizeRowPlacement(invoice: Record<string, unknown>): void {
+  const { lines, charges } = invoice;
+  if (!Array.isArray(lines) || !Array.isArray(charges)) return;
+  const hasKind = (row: unknown, kinds: string[]) => Boolean(row && typeof row === "object"
+    && "kind" in row && typeof row.kind === "string" && kinds.includes(row.kind));
+  const misplacedCharges = lines.filter((row) => hasKind(row, ["fee", "tax", "discount"]));
+  const misplacedProducts = charges.filter((row) => hasKind(row, ["product"]));
+  if (!misplacedCharges.length && !misplacedProducts.length) return;
+  const position = (row: unknown) => row && typeof row === "object" && "position" in row
+    && typeof row.position === "number" && Number.isFinite(row.position) ? row.position : 0;
+  // Stable sort keeps destination-array order for ties; invalid positions are
+  // left invalid and cannot survive the schema check.
+  const byPosition = (a: unknown, b: unknown) => position(a) - position(b);
+  invoice.lines = [...lines.filter((row) => !misplacedCharges.includes(row)), ...misplacedProducts].sort(byPosition);
+  invoice.charges = [...charges.filter((row) => !misplacedProducts.includes(row)), ...misplacedCharges].sort(byPosition);
+}
+
+function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]): ExtractedInvoice[] {
+  // These two syntax repairs do not invent an observation: EUR is the only
+  // supported currency, and rawText is a copy of the line's own evidence.
+  if (raw && typeof raw === "object" && "invoices" in raw && Array.isArray(raw.invoices)) {
+    for (const candidate of raw.invoices) {
+      if (!candidate || typeof candidate !== "object") continue;
+      const invoice = candidate as Record<string, unknown>;
+      normalizeRowPlacement(invoice);
+      const currency = invoice.currency;
+      if (currency === "€" || currency === "EURO" ||
+        (currency && typeof currency === "object" && "value" in currency &&
+          (currency.value === "EUR" || currency.value === "€"))) invoice.currency = "EUR";
+      for (const key of ["lines", "charges"]) {
+        if (!Array.isArray(invoice[key])) continue;
+        for (const item of invoice[key]) {
+          if (!item || typeof item !== "object") continue;
+          const line = item as Record<string, unknown>;
+          if (typeof line.rawText === "string") continue;
+          const description = line.description as { evidence?: Array<{ text?: string }> } | undefined;
+          const quote = description?.evidence?.[0]?.text;
+          if (typeof quote === "string") line.rawText = quote;
+        }
+      }
+    }
+  }
+  const parsed = responseSchema.safeParse(raw);
+  if (!parsed.success) {
+    const paths = [...new Set(parsed.error.issues.map((issue) =>
+      `${issue.path.map((part) => typeof part === "number" ? "[]" : part).join(".").replaceAll(".[]", "[]")}: ${issue.code}`,
+    ))].slice(0, 16);
+    throw new ExtractionError("invalid_response", `Extraction JSON does not match the contract: ${paths.join("; ")}`);
+  }
+  const value = parsed.data;
+  if (!value.complete) throw new ExtractionError("incomplete", "Provider reported incomplete extraction");
+  const expected = pages.map((page) => page.page).sort((a, b) => a - b);
+  const reported = [...value.processedPages].sort((a, b) => a - b);
+  if (JSON.stringify(expected) !== JSON.stringify(reported)) throw new ExtractionError("incomplete", "Provider omitted or duplicated a page");
+  if (!value.invoices.length) throw new ExtractionError("incomplete", "No document classified");
+  const seen = new Set<string>();
+  const covered = new Set<number>();
+  const pageOwners = new Map<number, number>();
+  for (const invoice of value.invoices) {
+    if (invoice.documentId !== source.id || seen.has(invoice.id)) throw new ExtractionError("invalid_response", "Invoice identity is inconsistent");
+    seen.add(invoice.id);
+    const ownPages = new Set(invoice.pages);
+    if (ownPages.size !== invoice.pages.length)
+      throw new ExtractionError("invalid_response", "Invoice repeats a page assignment");
+    for (const page of ownPages) {
+      if (!expected.includes(page)) throw new ExtractionError("invalid_response", "Invoice references a nonexistent page");
+      covered.add(page);
+      pageOwners.set(page, (pageOwners.get(page) ?? 0) + 1);
+    }
+    if (invoice.issues.includes("classification_only_non_invoice")
+      && ((invoice.kind !== "price_list" && invoice.kind !== "non_invoice")
+        || invoice.lines.length > 0 || invoice.charges.length > 0
+        || [...ownPages].some((page) => !invoice.evidence.some((quote) => quote.page === page))))
+      throw new ExtractionError("invalid_response", "Classification-only output requires a known non-invoice, no financial rows, and evidence for every assigned page");
+    const lineIds = new Set<string>();
+    for (const line of [...invoice.lines, ...invoice.charges]) {
+      if (lineIds.has(line.id)) throw new ExtractionError("invalid_response", "Duplicate line identity");
+      lineIds.add(line.id);
+    }
+    const checkEvidence = (node: unknown): void => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) { node.forEach(checkEvidence); return; }
+      const record = node as Record<string, unknown>;
+      if ("page" in record && "text" in record && typeof record.page === "number" && !ownPages.has(record.page))
+        throw new ExtractionError("invalid_response", "Evidence references another invoice page");
+      for (const child of Object.values(record)) checkEvidence(child);
+    };
+    checkEvidence(invoice);
+  }
+  if (covered.size !== expected.length)
+    throw new UnassignedPageError(priorIdentities(value.invoices), expected.filter((page) => !covered.has(page)));
+  return value.invoices.map((invoice) => {
+    const exclusivePages = [...new Set(invoice.pages)].filter((page) => pageOwners.get(page) === 1);
+    const sourceContext = { exclusivePages,
+      nativePages: pages.filter((page) => exclusivePages.includes(page.page) && page.text.trim().length > 0
+        && page.text.length <= 8192).map(({ page, text }) => ({ page, text })),
+    };
+    return withNativePaymentEvidence(withNativeBillingEvidence({ ...invoice, sourceContext }, pages), pages);
+  });
+}
+
+function markUnresolved(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ExtractedInvoice {
+  const reasons = reviewFindings(invoice, identity).filter((finding) => finding.blocksInvoice).map((finding) => finding.message);
+  return reasons.length ? { ...invoice, issues: [...new Set([...invoice.issues, ...reasons])] } : invoice;
+}
+
+function imageBytes(image: string): number {
+  if (!image.startsWith("data:image/png;base64,")) throw new ExtractionError("invalid_response", "Rendered page is not PNG");
+  const encoded = image.slice("data:image/png;base64,".length);
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new ExtractionError("invalid_response", "Rendered page is not base64");
+  return Math.floor(encoded.length * 3 / 4) - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+}
+
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const samePages = (left: number[], right: number[]) => left.length === right.length
+  && new Set(left).size === left.length && new Set(right).size === right.length
+  && left.every(page => right.includes(page));
+
+/** Bind only a whole server observation batch to the actual source images and
+ * the final financial assignment. Visual text never becomes native evidence. */
+function attachPartyObservations(invoices: ExtractedInvoice[], observations: unknown, locators: PartyLocator[],
+  source: PdfSource, imageHashes: ReadonlyMap<number, string>): ExtractedInvoice[] {
+  // A failed inspection still applies to its original invoice and to any final
+  // invoice assigned one of the inspected pages after financial recovery.
+  const requestedPages = new Set(locators.flatMap(locator => locator.pages));
+  const requestedIds = new Set(locators.map(locator => locator.id));
+  invoices = invoices.map(invoice => requestedIds.has(invoice.id) || invoice.pages.some(page => requestedPages.has(page))
+    ? { ...invoice, visualPartyReviewRequested: true } : invoice);
+  const parsed = visualPartyObservationSchema.array().max(PDF_LIMITS.pages).safeParse(observations);
+  if (!parsed.success || parsed.data.length !== locators.length
+    || new Set(parsed.data.map(item => item.review.invoiceId)).size !== locators.length) return invoices;
+  for (const observation of parsed.data) {
+    const review = observation.review;
+    const locator = locators.find(item => item.id === review.invoiceId);
+    const current = invoices.find(invoice => invoice.id === review.invoiceId);
+    if (!locator || !current || observation.sourceHash !== source.hash || observation.model !== "deepseek-v4.1-flash"
+      || review.documentId !== source.id || current.documentId !== source.id
+      || !samePages(review.pages, locator.pages) || !samePages(review.pages, current.pages)
+      || !samePages(observation.images.map(image => image.page), review.pages)
+      || observation.images.some(image => image.sha256 !== imageHashes.get(image.page))) return invoices;
+  }
+  return invoices.map(invoice => {
+    const observation = parsed.data.find(item => item.review.invoiceId === invoice.id);
+    return observation ? { ...invoice, visualPartyObservation: observation } : invoice;
+  });
+}
+
+/** Financial transcription cannot settle an already observed party conflict.
+ * Keep those roles and their evidence active until guarded role recovery does. */
+function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvoice[], identity?: AssessmentIdentity): ExtractedInvoice[] {
+  return after.map(invoice => {
+    const original = before.find(previous => previous.id === invoice.id);
+    if (!original) return invoice;
+    const conflicts = sourceRoleConflicts(original, identity);
+    if (!conflicts.length) return invoice;
+    if (!samePages(original.pages, invoice.pages))
+      throw new ExtractionError("invalid_response", "Financial recovery reassigned a conflicted invoice's evidence pages");
+    const evidence = [...invoice.evidence];
+    for (const quote of original.evidence)
+      if (!evidence.some(current => current.page === quote.page && current.text === quote.text)) evidence.push(quote);
+    return { ...invoice, kind: original.kind, buyer: original.buyer, seller: original.seller, evidence,
+      issues: [...new Set([...invoice.issues, ...conflicts.map(conflict => conflict.message)])] };
+  });
+}
+
+/** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
+export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
+  const requestedBudget = dependencies.timeBudgetMs ?? 200_000;
+  if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
+    throw new ExtractionError("timeout", "Extraction time budget exhausted");
+  const deadline = Date.now() + Math.min(requestedBudget, 200_000);
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (dependencies.signal?.aborted) controller.abort();
+  else dependencies.signal?.addEventListener("abort", onExternalAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), Math.max(1, deadline - Date.now()));
+  const assertBudget = () => {
+    if (controller.signal.aborted || Date.now() >= deadline) {
+      controller.abort();
+      throw new ExtractionError("timeout", "Extraction time budget exhausted");
+    }
+  };
+  const withinBudget = async <T>(work: () => Promise<T>): Promise<T> => {
+    assertBudget();
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(new ExtractionError("timeout", "Extraction time budget exhausted"));
+      controller.signal.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      const result = await Promise.race([Promise.resolve().then(() => {
+        assertBudget();
+        return work();
+      }), aborted]);
+      assertBudget();
+      return result;
+    } finally {
+      if (onAbort) controller.signal.removeEventListener("abort", onAbort);
+    }
+  };
+  try {
+    if (!pdfSourceSchema.safeParse(source).success) throw new ExtractionError("invalid_response", "Invalid PDF source");
+    const bytes = await withinBudget(() => source.readBytes());
+    const pdf = dependencies.readPdf ?? readPdf;
+    const pages = await withinBudget(() => pdf(bytes, controller.signal));
+    if (!pages.length || pages.some((page, index) => page.page !== index + 1)) throw new ExtractionError("incomplete", "PDF pages are missing");
+    const infer = dependencies.infer ?? ((inputPages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
+      return inferWithDeepSeek(inputPages, hash, {
+        documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
+        timeoutMs: Math.min(defaultProviderTimeoutMs(inputPages.length), remaining),
+      });
+    });
+    let invoices: ExtractedInvoice[];
+    try { invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages); }
+    catch (error) {
+      if (error instanceof UnassignedPageError) {
+        const identities = boundedIdentityContext(error.identities);
+        invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
+          `Every page was reported processed, but pages ${error.unassignedPages.join(", ")} were not assigned to a document. Inspect those pages and return a complete response assigning every page, including continuations and excluded or unknown documents. Preserve every previous document and row ID exactly. Prior identities: ${identities}`,
+          controller.signal)), source, pages);
+        preserveIdentities(error.identities, invoices);
+      } else {
+        if (!(error instanceof ExtractionError) || error.code !== "invalid_response") throw error;
+        invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
+          `Your previous JSON violated the exact schema. Correct these validation paths without omitting documents or rows: ${error.message.slice(0, 2000)}. Return all required keys on every line and charge, with evidence and no shorthand.`,
+          controller.signal)), source, pages);
+      }
+    }
+    const needsRetry = invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
+    if (needsRetry.length) {
+      const before = invoices;
+      const partyEnabled = Boolean(dependencies.inferPartyPanels)
+        || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
+      const partyInvoices = partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
+        .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
+      if (partyInvoices.length && sha256(bytes) !== source.hash)
+        throw new ExtractionError("invalid_response", "PDF source hash does not match its bytes");
+      const roleOnly = (Boolean(dependencies.inferRoles) || !dependencies.infer)
+        && needsRetry.every((invoice) => sourceRoleConflicts(invoice, dependencies.trustedIdentity).length > 0
+          && invoice.sourceContext && invoice.pages.every((page) => invoice.sourceContext!.exclusivePages.includes(page)
+            && invoice.sourceContext!.nativePages.some((native) => native.page === page && native.text.trim())));
+      const identities = priorIdentities(before).map((identity, index) => ({
+        ...identity, review: reviewFindings(before[index]!, dependencies.trustedIdentity),
+      }));
+      const identityText = boundedIdentityContext(identities);
+      const numbers = new Set(needsRetry.flatMap((invoice) => invoice.pages));
+      const render = dependencies.renderPage ?? renderPdfPage;
+      const visual: PdfPage[] = [];
+      let totalImages = 0;
+      for (const page of pages) {
+        const image = numbers.has(page.page) ? page.image ?? await withinBudget(() => render(bytes, page.page, controller.signal)) : page.image;
+        if (image) {
+          const size = imageBytes(image);
+          if (size > PDF_LIMITS.imageBytes) throw new ExtractionError("limit", "Rendered page exceeds image limit");
+          totalImages += size;
+          if (totalImages > PDF_LIMITS.totalImageBytes) throw new ExtractionError("limit", "Rendered PDF exceeds image limit");
+        }
+        visual.push({ ...page, image });
+      }
+      const readFinancial = async () => {
+        const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
+        `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
+        controller.signal)), source, pages);
+        return partyInvoices.length ? preservePartyConflicts(before, financial, dependencies.trustedIdentity) : financial;
+      };
+      const readRoles = async () => {
+        const locators = needsRetry.map((invoice) => ({ id: invoice.id, pages: invoice.pages }));
+        const selected = visual.filter((page) => numbers.has(page.page));
+        const roleInfer = dependencies.inferRoles ?? ((rolePages: PdfPage[], hash: string,
+          selectedInvoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => {
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
+          return inferRolesWithDeepSeek(rolePages, hash, { documentId: source.id, invoices: selectedInvoices,
+            signal, timeoutMs: Math.min(60_000, remaining) });
+        });
+        let candidate: unknown = null;
+        try { candidate = await withinBudget(() => roleInfer(selected, source.hash, locators, controller.signal)); }
+        catch (error) {
+          // A malformed/truncated compact answer is an unresolved role result.
+          // Provider refusal, transport and cancellation remain real failures.
+          if (!(error instanceof ExtractionError) || !["invalid_response", "incomplete", "limit"].includes(error.code)) throw error;
+        }
+        const reviews = parseRoleResponses(candidate, needsRetry);
+        return reviews ? before.map((invoice) => {
+          const review = reviews.find((entry) => entry.invoiceId === invoice.id);
+          return review ? mergeProvenRole(invoice, review, dependencies.trustedIdentity) : invoice;
+        }) : before;
+      };
+      const readReviewed = roleOnly ? readRoles : readFinancial;
+      if (partyInvoices.length) {
+        const locators = partyInvoices.map(invoice => ({ id: invoice.id, pages: [...invoice.pages],
+          ...(invoice.number ? { observedNumber: invoice.number.value } : {}) }));
+        const selected = visual.filter(page => locators.some(locator => locator.pages.includes(page.page)))
+          .map(page => ({ page: page.page, image: page.image, text: "" }));
+        const imageHashes = new Map(selected.filter(page => page.image)
+          .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
+        const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
+          selectedInvoices: PartyLocator[], signal?: AbortSignal) => inferVisualPartyPanels(inputPages, hash, {
+          documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(60_000, deadline - Date.now()),
+        }));
+        const readParties = async () => {
+          try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal)); }
+          catch (error) {
+            if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return [];
+            throw error;
+          }
+        };
+        try {
+          const [financial, observations] = await Promise.all([readReviewed(), readParties()]);
+          invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
+        } catch (error) {
+          controller.abort();
+          throw error;
+        }
+      } else invoices = await readReviewed();
+      preserveIdentities(identities, invoices);
+    }
+    const result = { documentId: source.id, invoices: invoices.map((invoice) => markUnresolved(invoice, dependencies.trustedIdentity)), pageCount: pages.length, complete: true as const, issues: [] };
+    assertBudget();
+    return result;
+  } finally {
+    clearTimeout(timer);
+    dependencies.signal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
+export { ExtractionError } from "./errors";
