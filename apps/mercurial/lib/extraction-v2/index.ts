@@ -12,6 +12,7 @@ import { mergeProvenRole, parseRoleResponses } from "./role-recovery";
 import { nativeOutgoingRoleCandidate } from "./outgoing-role";
 import { inferRolesWithDeepSeek } from "./role-provider";
 import { inferVisualPartyPanels } from "./visual-party-provider";
+import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
@@ -223,10 +224,10 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 
 /** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
-  const requestedBudget = dependencies.timeBudgetMs ?? 200_000;
+  const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
-  const deadline = Date.now() + Math.min(requestedBudget, 200_000);
+  const deadline = Date.now() + Math.min(requestedBudget, EXTRACTION_TIMEOUT_MS);
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort();
   if (dependencies.signal?.aborted) controller.abort();

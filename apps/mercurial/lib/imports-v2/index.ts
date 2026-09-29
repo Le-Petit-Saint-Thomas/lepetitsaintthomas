@@ -17,11 +17,12 @@ import { withV2Transaction, type V2Transaction } from "../v2/data";
 import { V2HttpError } from "../v2/http";
 import { ExtractionError } from "../extraction-v2/errors";
 import { configuredAssessmentIdentity } from "../extraction-v2/identity";
+import { EXTRACTION_TIMEOUT_MS } from "../extraction-v2/timeouts";
 import type { ExtractionDependencies } from "../extraction-v2";
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
-const LEASE_MS = 240_000;
+const LEASE_MS = EXTRACTION_TIMEOUT_MS + 40_000;
 export interface DocumentSummary {
   id: string;
   filename: string;
@@ -286,7 +287,7 @@ export async function processNextImport(
     const identity = await identityFor(deps);
     const extract =
       deps.extract ?? (await import("../extraction-v2")).extractInvoices;
-    const timeLimitMs = Math.min(200_000, Math.max(1, deps.timeLimitMs ?? 200_000));
+    const timeLimitMs = Math.min(EXTRACTION_TIMEOUT_MS, Math.max(1, deps.timeLimitMs ?? EXTRACTION_TIMEOUT_MS));
     const extractionAbort = new AbortController();
     let result: ExtractionResult;
     try {
@@ -497,7 +498,8 @@ export async function drainImports(
   context: AccessContext,
   options: ImportDependencies & { budgetMs?: number; maxTasks?: number } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
-  const deadline = Date.now() + (options.budgetMs ?? 240_000);
+  // The upload route allows 300 seconds; leave room for request setup and exit.
+  const deadline = Date.now() + (options.budgetMs ?? LEASE_MS);
   let processed = 0;
   const queueState = () => withV2Transaction(context, async (tx) => {
     const counts = await tx.v2ImportTask.groupBy({
@@ -521,7 +523,7 @@ export async function drainImports(
   ) {
     const result = await processNextImport(context, {
       ...options,
-      timeLimitMs: Math.min(200_000, deadline - Date.now() - 35_000),
+      timeLimitMs: Math.min(EXTRACTION_TIMEOUT_MS, deadline - Date.now() - 35_000),
     });
     if (result) processed++;
     // Check durable suspension after each attempt and on every invocation.

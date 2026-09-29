@@ -501,6 +501,31 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       "timeout",
     );
   });
+  it("lets a slow MAX extraction finish through the default drain and worker budgets", async () => {
+    const receipt = await enqueuePdf(input("slow-max"), deps);
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const work = drainImports(context, { ...deps, maxTasks: 1, extract: async (source) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      entered();
+      await gate;
+      return extract(source);
+    } });
+    try {
+      await started;
+      // Advance only the worker timer, then restore real timers before any
+      // completion/failure transaction starts. PostgreSQL keeps its own clock.
+      vi.advanceTimersByTime(210_000);
+      vi.useRealTimers();
+      release();
+      const result = await work;
+      expect(result).toMatchObject({ processed: 1, pending: 0, suspended: false });
+      expect((await listDocuments(context, deps)).find(document => document.id === receipt.documentId)?.status).toBe("completed");
+    } finally { release(); vi.useRealTimers(); }
+  });
+
   it("rejects cross tenant reads and redacts internal originals and extraction", async () => {
     const r = await enqueuePdf(input(), deps);
     await processNextImport(context, deps);

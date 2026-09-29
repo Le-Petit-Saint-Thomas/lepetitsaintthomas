@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ExtractedInvoice, PdfSource, VisualPartyObservation } from "../contracts";
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
 import { assessInvoice } from "../pricing-v2/assessment";
@@ -49,6 +49,27 @@ function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoi
 }
 
 describe("bounded visual party stage in canonical extraction", () => {
+  it("allows a slow financial read followed by a complete visual inspection within the total budget", async () => {
+    vi.useFakeTimers();
+    try {
+      const result = extractInvoices(source, dependencies({
+        infer: async () => {
+          await new Promise(resolve => setTimeout(resolve, 150_000));
+          return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+        },
+        inferPartyPanels: async () => {
+          await new Promise(resolve => setTimeout(resolve, 55_000));
+          return [makeObservation()];
+        },
+      })).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+      await vi.advanceTimersByTimeAsync(205_000);
+      const settled = await result;
+      expect(settled.error).toBeUndefined();
+      expect(settled.value?.complete).toBe(true);
+      expect(settled.value?.invoices[0]?.visualPartyObservation).toEqual(makeObservation());
+    } finally { vi.useRealTimers(); }
+  });
+
   it("does not repeat a valid scan transcription when only billing evidence needs visual review", async () => {
     const original = makeInvoice();
     let financialCalls = 0;

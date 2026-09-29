@@ -47,11 +47,11 @@ describe("DeepSeek adapter", () => {
       expect(await outcome).toBe("timeout");
     } finally { vi.useRealTimers(); }
   });
-  it("accepts a short PDF response that needs more than 90 seconds for maximum effort", async () => {
+  it("accepts a short PDF response that needs more than two minutes for maximum effort", async () => {
     vi.useFakeTimers();
     try {
       const delayed: typeof fetch = async (_input, init) => new Promise((resolve, reject) => {
-        const timer = setTimeout(() => resolve(response(200, '{"complete":true}')), 95_000);
+        const timer = setTimeout(() => resolve(response(200, '{"complete":true}')), 150_000);
         init?.signal?.addEventListener("abort", () => {
           clearTimeout(timer);
           reject(new DOMException("aborted", "AbortError"));
@@ -59,13 +59,13 @@ describe("DeepSeek adapter", () => {
       });
       const outcome = inferWithDeepSeek(pages, "hash", { apiKey: "test", fetch: delayed })
         .then((value) => ({ value }), (error: { code: string }) => ({ error: error.code }));
-      await vi.advanceTimersByTimeAsync(95_000);
+      await vi.advanceTimersByTimeAsync(150_000);
       expect(await outcome).toEqual({ value: { complete: true } });
     } finally {
       vi.useRealTimers();
     }
   });
-  it.each([1, 6])("bounds a stalled %i-page PDF request to 120 seconds", async (pageCount) => {
+  it.each([1, 6])("bounds a stalled %i-page PDF request to three minutes", async (pageCount) => {
     vi.useFakeTimers();
     try {
       const never: typeof fetch = async (_input, init) => new Promise((_resolve, reject) => {
@@ -75,7 +75,7 @@ describe("DeepSeek adapter", () => {
         "hash", { apiKey: "test", fetch: never });
       const rejected = vi.fn();
       void pending.catch(rejected);
-      await vi.advanceTimersByTimeAsync(90_000);
+      await vi.advanceTimersByTimeAsync(150_000);
       expect(rejected).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(30_000);
       await expect(pending).rejects.toMatchObject({ code: "timeout" });

@@ -2,6 +2,7 @@ import type { PdfPage } from "./pdf";
 import type { AssessmentIdentity } from "../contracts";
 import { ExtractionError } from "./errors";
 import { responseJsonSchema } from "./response-schema";
+import { FINANCIAL_TIMEOUT_MS } from "./timeouts";
 
 const ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions";
 const SYSTEM = `Transcribe French supplier PDFs into a single JSON object. Return JSON only, matching this exact output schema; every required key must be present, no extra keys, and nullable fields must use null when absent or unreadable. The schema is authoritative for field types, enum tokens, and nested evidence objects.
@@ -36,7 +37,7 @@ Lines are product rows only; put separately priced delivery, deposits and global
 
 export interface ProviderOptions { apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 export function defaultProviderTimeoutMs(_pageCount: number): number {
-  return 120_000;
+  return FINANCIAL_TIMEOUT_MS;
 }
 
 export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
