@@ -155,11 +155,13 @@ describe("visual corroboration through extraction and assessment", () => {
 
   it.each(["absent", "invalid", "incomplete", "foreign"])("withholds after %s visual inspection even when the financial reread looks positively billed", async mode => {
     let calls = 0;
+    const initial = uncorroborated();
+    initial.lines[0]!.quantity = null;
     const candidate = observation();
     if (mode === "incomplete") candidate.complete = false;
     if (mode === "foreign") candidate.sourceHash = "e".repeat(64);
     const result = await extractInvoices(source, dependencies({
-      infer: async () => ({ complete: true, processedPages: [1], invoices: [++calls === 1 ? uncorroborated() : syntheticInvoice()] }),
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [++calls === 1 ? initial : syntheticInvoice()] }),
       inferPartyPanels: async () => mode === "absent" ? [] : mode === "invalid" ? [{ broken: true }] : [candidate],
     }));
     const invoice = result.invoices[0]!;
@@ -204,6 +206,7 @@ describe("visual corroboration through extraction and assessment", () => {
 
   it.each(["swap", "additional"])("keeps inspection obligations on affected pages after %s invoice assignment", async mode => {
     const first = uncorroborated();
+    first.lines[0]!.quantity = null;
     const second = assigned(syntheticInvoice({ id: "invoice-b", number: printed("SYN-2026-002") }), 2);
     const cleanFirst = syntheticInvoice();
     const final = mode === "swap" ? [assigned(cleanFirst, 2), assigned(second, 1)]

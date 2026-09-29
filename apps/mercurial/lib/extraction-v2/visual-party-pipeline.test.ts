@@ -49,6 +49,37 @@ function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoi
 }
 
 describe("bounded visual party stage in canonical extraction", () => {
+  it("does not repeat a valid scan transcription when only billing evidence needs visual review", async () => {
+    const original = makeInvoice();
+    let financialCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      readPdf: async () => [{ page: 1, text: "", image }],
+      infer: async () => {
+        if (++financialCalls > 1) throw new ExtractionError("timeout", "Unnecessary financial reread");
+        return { complete: true, processedPages: [1], invoices: [original] };
+      },
+      inferPartyPanels: async () => [],
+    }));
+    expect(financialCalls).toBe(1);
+    expect(result.invoices[0]!.lines).toEqual(original.lines);
+    expect(result.invoices[0]!.buyer).toEqual(original.buyer);
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBe(true);
+    expect(assessInvoice(result.invoices[0]!, identity).status).toBe("indeterminate");
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it("retains financial recovery for unsupported billing when no panel reader is available", async () => {
+    let financialCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      infer: async () => {
+        financialCalls++;
+        return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+      },
+    }));
+    expect(financialCalls).toBe(2);
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBeUndefined();
+  });
+
   it("preserves protected role recovery when the additional panel request abstains", async () => {
     const initial = makeInvoice();
     initial.buyer.name = printed("Restaurant synthétique", "Emetteur : Restaurant synthétique");
@@ -125,7 +156,7 @@ describe("bounded visual party stage in canonical extraction", () => {
     expect(result.invoices[0]!.seller).toEqual(original.seller);
     expect(result.invoices[0]!.lines).toEqual(original.lines);
     expect(original).toEqual(before);
-    expect([financialCalls, partyCalls]).toEqual([2, 1]);
+    expect([financialCalls, partyCalls]).toEqual([1, 1]);
   });
 
   it("starts independent financial and panel readings in the same visual stage", async () => {
@@ -137,7 +168,9 @@ describe("bounded visual party stage in canonical extraction", () => {
     const result = await extractInvoices(source, dependencies({ timeBudgetMs: 3000,
       infer: async () => {
         if (++calls > 1) { startFinancial(); await panelsStarted; }
-        return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+        const invoice = makeInvoice();
+        if (calls === 1) invoice.lines[0]!.quantity = null;
+        return { complete: true, processedPages: [1], invoices: [invoice] };
       },
       inferPartyPanels: async () => { startPanels(); await financialStarted; return [makeObservation()]; },
     }));
@@ -190,7 +223,9 @@ describe("bounded visual party stage in canonical extraction", () => {
           financialSignal = signal;
           await new Promise<void>(resolve => signal!.addEventListener("abort", () => resolve(), { once: true }));
         }
-        return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+        const invoice = makeInvoice();
+        if (financialCalls === 1) invoice.lines[0]!.quantity = null;
+        return { complete: true, processedPages: [1], invoices: [invoice] };
       },
       inferPartyPanels: async () => { throw new ExtractionError(code, "Synthetic provider failure"); },
     }))).rejects.toMatchObject({ code });

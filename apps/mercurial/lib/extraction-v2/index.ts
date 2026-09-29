@@ -313,6 +313,10 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
       const partyInvoices = partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
         .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
+      // Billing evidence alone is handled by the bound panel inspection; it
+      // does not require retranscribing otherwise unchanged financial fields.
+      const billingOnly = partyInvoices.length > 0 && needsRetry.every(invoice =>
+        reviewFindings(invoice, dependencies.trustedIdentity).every(finding => finding.code === "billing_role"));
       if (partyInvoices.length && sha256(bytes) !== source.hash)
         throw new ExtractionError("invalid_response", "PDF source hash does not match its bytes");
       const roleOnly = (Boolean(dependencies.inferRoles) || !dependencies.infer)
@@ -367,7 +371,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           return review ? mergeProvenRole(invoice, review, dependencies.trustedIdentity) : invoice;
         }) : before;
       };
-      const readReviewed = roleOnly ? readRoles : readFinancial;
+      const readReviewed = billingOnly ? async () => before : roleOnly ? readRoles : readFinancial;
       if (partyInvoices.length) {
         const locators = partyInvoices.map(invoice => ({ id: invoice.id, pages: [...invoice.pages],
           ...(invoice.number ? { observedNumber: invoice.number.value } : {}) }));
