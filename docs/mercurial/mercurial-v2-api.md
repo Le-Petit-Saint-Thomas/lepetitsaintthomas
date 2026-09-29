@@ -25,4 +25,6 @@ The existing `/api/mailboxes` connection, Google connect/callback, and disconnec
 
 Services are grouped under `lib/pricing-v2` (pure assessment/selection), `lib/imports-v2` (durable collection/processing), and `lib/inventory-v2` (tenant-scoped mercuriale, inventory, immutable export). `lib/extraction-v2/index.ts` exports `extractInvoices`. `assessInvoice(invoice, identity?)` accepts a trusted server identity as its second argument; absent identity means indeterminate.
 
+Stored `ExtractedInvoice` values may include server-owned `reviewFindings` (`code`, `message`, optional `lineId` and `evidence`, `blocksInvoice`, and `scope: "eligibility" | "financial"`). `issues` retains provider observations verbatim. Assessment refreshes the finding snapshot from the current invoice and trusted identity; older invoices without this field remain valid. The provider response contract excludes `reviewFindings`.
+
 UI mutations run through a serialized save queue. A conflict leaves the unsaved user edit visible and requires an explicit reload/reapplication; it must not overwrite a newer revision automatically. Exports are requested only after pending saves settle.
