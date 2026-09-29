@@ -62,7 +62,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     const result = await (options.fetch ?? fetch)(ENDPOINT, {
       method: "POST", signal: controller.signal,
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` },
-      body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "disabled" }, temperature: 0,
+      body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
         response_format: { type: "json_object" }, max_tokens: 48_000,
         messages: [{ role: "system", content: SYSTEM }, { role: "user", content }] }),
     });

@@ -43,7 +43,7 @@ describe("visual party observation adapter", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("projects only invoice locators and page images to the fixed endpoint", async () => {
+  it("projects only invoice locators and page images with maximum thinking effort to the fixed endpoint", async () => {
     let request: Request | undefined; let redirect: RequestRedirect | undefined;
     const fetch: typeof globalThis.fetch = async (input, init) => { request = new Request(input, init); redirect = init?.redirect; return new Response(envelope()); };
     const extra = { ...options, trustedIdentity: { buyerNames: ["DO_NOT_LEAK_TRUSTED"] }, gold: "DO_NOT_LEAK_GOLD", invoices: [{ ...options.invoices[0]!, buyer: "DO_NOT_LEAK_OLD_ROLE" }] };
@@ -51,7 +51,8 @@ describe("visual party observation adapter", () => {
     await inferVisualPartyPanels(pages, SOURCE, { ...extra, fetch });
     const body = await request!.json();
     expect(request!.url).toBe("https://opencode.ai/zen/go/v1/chat/completions");
-    expect(body).toMatchObject({ model: MODEL, thinking: { type: "disabled" }, temperature: 0, response_format: { type: "json_object" } });
+    expect(body).toMatchObject({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" } });
+    expect(body).not.toHaveProperty("temperature");
     expect(body.max_tokens).toBeLessThanOrEqual(12_000);
     expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK");
     expect(JSON.stringify(body)).not.toContain("synthetic-test-key");

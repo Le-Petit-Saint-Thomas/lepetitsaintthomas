@@ -75,7 +75,7 @@ export async function inferVisualPartyPanels(
     { type: "text", text: `Document ID: ${JSON.stringify(input.documentId)}. Invoice locators: ${JSON.stringify(input.invoices)}` },
   ];
   for (const page of sourcePages) content.push({ type: "text", text: `ORIGINAL PAGE ${page.page}` }, { type: "image_url", image_url: { url: page.image! } });
-  const body = JSON.stringify({ model: MODEL, thinking: { type: "disabled" }, temperature: 0,
+  const body = JSON.stringify({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max",
     response_format: { type: "json_object" }, max_tokens: 12_000,
     messages: [{ role: "system", content: SYSTEM }, { role: "user", content }] });
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Visual party request exceeds limit");

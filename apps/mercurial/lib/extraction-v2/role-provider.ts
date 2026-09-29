@@ -40,7 +40,7 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     const result = await (options.fetch ?? fetch)(ENDPOINT, { method: "POST", signal: controller.signal,
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` },
-      body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "disabled" }, temperature: 0,
+      body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
         response_format: { type: "json_object" }, max_tokens: 8000,
         messages: [{ role: "system", content: SYSTEM }, { role: "user", content }] }),
     });

@@ -77,14 +77,16 @@ describe("DeepSeek adapter", () => {
     expect(cancelled).toBe(true);
     expect(emitted).toBeLessThan(40);
   });
-  it("sends image content with disabled thinking and an application identity", async () => {
+  it("sends image content with maximum thinking effort and an application identity", async () => {
     let request: Request | undefined;
     await inferWithDeepSeek([{ page: 1, text: "", image: "data:image/png;base64,AA==" }], "hash", {
       apiKey: "test", fetch: async (input, init) => { request = new Request(input, init); return response(200, '{"complete":true,"processedPages":[1],"invoices":[]}'); },
     });
     const body = await request!.json();
     expect(body.model).toBe("deepseek-v4.1-flash");
-    expect(body.thinking).toEqual({ type: "disabled" });
+    expect(body.thinking).toEqual({ type: "enabled" });
+    expect(body.reasoning_effort).toBe("max");
+    expect(body).not.toHaveProperty("temperature");
     expect(body.max_tokens).toBe(48_000);
     expect(body.messages[1].content[2].type).toBe("image_url");
     expect(request!.headers.get("user-agent")).toBe("mercurial-invoice-app/2.0-development");
