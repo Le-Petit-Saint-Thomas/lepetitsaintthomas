@@ -382,7 +382,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
           selectedInvoices: PartyLocator[], signal?: AbortSignal) => inferVisualPartyPanels(inputPages, hash, {
-          documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(60_000, deadline - Date.now()),
+          documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
         const readParties = async () => {
           try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal)); }

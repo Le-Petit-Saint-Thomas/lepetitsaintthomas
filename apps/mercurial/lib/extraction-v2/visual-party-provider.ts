@@ -46,9 +46,9 @@ export interface VisualPartyProviderOptions {
 export async function inferVisualPartyPanels(
   pages: PdfPage[], sourceHash: string, options: VisualPartyProviderOptions,
 ): Promise<VisualPartyObservation[]> {
-  const budget = options.timeoutMs ?? 60_000;
+  const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
-  const deadline = Date.now() + Math.min(budget, 60_000);
+  const deadline = Date.now() + Math.min(budget, 120_000);
   if (!visualPartyObservationSchema.shape.sourceHash.safeParse(sourceHash).success) invalid("Visual party source hash is invalid");
   // Project locators explicitly: runtime extra fields must not leak old roles or trusted identities.
   const parsedInput = inputSchema.safeParse({ documentId: options.documentId, invoices: Array.isArray(options.invoices)
@@ -77,7 +77,7 @@ export async function inferVisualPartyPanels(
   ];
   for (const page of sourcePages) content.push({ type: "text", text: `ORIGINAL PAGE ${page.page}` }, { type: "image_url", image_url: { url: page.image! } });
   const body = JSON.stringify({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max",
-    response_format: { type: "json_object" }, max_tokens: 12_000,
+    response_format: { type: "json_object" }, max_tokens: 24_000,
     messages: [{ role: "system", content: SYSTEM }, { role: "user", content }] });
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Visual party request exceeds limit");
   const requestHash = digest(body);

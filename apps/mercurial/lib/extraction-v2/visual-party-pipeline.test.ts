@@ -49,6 +49,53 @@ function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoi
 }
 
 describe("bounded visual party stage in canonical extraction", () => {
+  it.each([
+    { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
+    { label: "120-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 120_000, completes: false },
+    { label: "70 seconds remaining of the global budget", timeBudgetMs: undefined, financialMs: 170_000, visualMs: 70_000, completes: false },
+    { label: "40 seconds remaining of a shorter caller budget", timeBudgetMs: 150_000, financialMs: 110_000, visualMs: 40_000, completes: false },
+  ])("uses the canonical adapters for $label", async ({ timeBudgetMs, financialMs, visualMs, completes }) => {
+    vi.useFakeTimers(); vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-test-key");
+    let calls = 0; let settled = false; let cancelled = false;
+    let panelSignal: AbortSignal | null | undefined;
+    let bodyController!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { bodyController = controller; }, cancel() { cancelled = true; } });
+    const envelope = (content: unknown) => JSON.stringify({ model: "deepseek-v4.1-flash",
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] });
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      if (++calls === 1) {
+        await new Promise(resolve => setTimeout(resolve, financialMs));
+        return new Response(envelope({ complete: true, processedPages: [1], invoices: [makeInvoice()] }));
+      }
+      if (calls !== 2) throw new Error("Unexpected provider request");
+      panelSignal = init?.signal;
+      return new Response(body);
+    };
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
+      const outcome = extractInvoices(source, {
+        timeBudgetMs, readPdf: async () => [{ page: 1, text: "", image: png }],
+        trustedIdentity: { ...identity, buyerPostalIdentities: [{ version: "synthetic-v1", sourceUrl: "https://example.org/registry",
+          buyerNames: identity.buyerNames, addressLines: ["12 rue des Tests", "75001 Ville Exemple"], countryNames: ["France"] }] },
+      }).then(value => ({ value, error: undefined }), error => ({ value: undefined, error })).finally(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(financialMs + visualMs - 1);
+      expect(calls).toBe(2); expect(settled).toBe(false); expect(panelSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      if (completes) {
+        bodyController.enqueue(new TextEncoder().encode(envelope({ complete: true, inspectedPages: [1], invoices: [makeObservation().review], issues: [] })));
+        bodyController.close();
+        const result = await outcome;
+        expect(result.error).toBeUndefined();
+        expect(result.value?.invoices[0]?.visualPartyObservation?.review).toEqual(makeObservation().review);
+      } else {
+        expect((await outcome).error).toMatchObject({ code: "timeout" });
+        expect(cancelled).toBe(true); expect(panelSignal?.aborted).toBe(true);
+      }
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); }
+  });
+
   it("allows a slow financial read followed by a complete visual inspection within the total budget", async () => {
     vi.useFakeTimers();
     try {

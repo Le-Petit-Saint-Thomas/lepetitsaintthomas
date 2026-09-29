@@ -106,6 +106,23 @@ function ancillaryFrame(text: string, date?: string | null): boolean {
     || /^document parent\s*:?\s*[\p{L}\d][\p{L}\d/_.-]*$/iu.test(value);
 }
 
+/** A rectangle may group several complete metadata fields. Consume each field
+ * without dropping unknown tails; grouped dates must agree with the invoice.
+ * These fields still cannot establish an invoice anchor. */
+function groupedAncillaryFrame(text: string, number: string, date?: string | null): boolean {
+  const lines = text.normalize("NFKC").replace(/\r\n/g, "\n").split("\n").map(line => line.trim()).filter(Boolean);
+  let fields = 0;
+  for (let index = 0; index < lines.length; index++) {
+    let field = lines[index]!;
+    if (/^date[ \t]+facture[ \t]*:?[ \t]*$/iu.test(field)) field += `\n${lines[++index] ?? ""}`;
+    if (!ancillaryFrame(field, date) || !invoiceFramesAgree(field, number, true, date)) return false;
+    const genericDate = field.match(/^(?:en date du|date)\s*:?\s*(\d.*)$/iu);
+    if (genericDate && !invoiceDateField(`Date facture ${genericDate[1]}`, date)) return false;
+    fields++;
+  }
+  return fields > 1;
+}
+
 /** Ownership is independent of the buyer policy. Adapters bind hashes to actual
  * source bytes; this validates invoice/page/frame relationships without treating
  * model roles, rectangles or completeness flags as independent identity proof. */
@@ -125,7 +142,10 @@ export function hasVisualSourceOwnership(invoice: ExtractedInvoice, observation:
   const anchors = (quote: string) => {
     const labelled = labelledReferenceAnchor(quote, invoice.number!.value, invoice.date?.value);
     if (labelled !== null) return labelled;
-    const lines = quote.normalize("NFKC").replace(/\r\n/g, "\n").split("\n");
+    const lines = quote.normalize("NFKC").replace(/\r\n/g, "\n").trim().split("\n");
+    // A metadata-led group needs its own separate reference frame. A parent
+    // number or unknown trailing row containing this number cannot supply it.
+    if (lines.length > 1 && ancillaryFrame(lines[0]!, invoice.date?.value)) return false;
     const referenceLines: string[] = [];
     for (let index = 0; index < lines.length; index++) {
       if (invoiceDateField(lines[index]!, invoice.date?.value)) continue;
@@ -136,8 +156,10 @@ export function hasVisualSourceOwnership(invoice: ExtractedInvoice, observation:
     return ` ${normalized(referenceLines.join("\n"))} `.includes(` ${normalized(invoice.number!.value)} `);
   };
   if (!samePages(invoice.pages, [...new Set(frames.map(frame => frame.page))])
-    || frames.some(frame => !rectValid(frame.rectangle) || !invoiceFramesAgree(frame.quote, invoice.number!.value, true, invoice.date?.value)
-      || (!anchors(frame.quote) && !ancillaryFrame(frame.quote, invoice.date?.value)))
+    || frames.some(frame => !rectValid(frame.rectangle)
+      || (!groupedAncillaryFrame(frame.quote, invoice.number!.value, invoice.date?.value)
+        && (!invoiceFramesAgree(frame.quote, invoice.number!.value, true, invoice.date?.value)
+          || (!anchors(frame.quote) && !ancillaryFrame(frame.quote, invoice.date?.value)))))
     || !invoice.pages.every(page => frames.some(frame => frame.page === page
       && anchors(frame.quote)))) return false;
 

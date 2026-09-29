@@ -53,7 +53,7 @@ describe("visual party observation adapter", () => {
     expect(request!.url).toBe("https://opencode.ai/zen/go/v1/chat/completions");
     expect(body).toMatchObject({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" } });
     expect(body).not.toHaveProperty("temperature");
-    expect(body.max_tokens).toBeLessThanOrEqual(12_000);
+    expect(body.max_tokens).toBe(24_000);
     expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK");
     expect(JSON.stringify(body)).not.toContain("synthetic-test-key");
     expect(body.messages[1].content.filter((c: { type: string }) => c.type === "image_url")).toEqual([{ type: "image_url", image_url: { url: pages[0]!.image } }]);
@@ -203,16 +203,51 @@ describe("visual party observation adapter", () => {
     expect(cancelled).toBe(true); expect(emitted).toBeLessThan(25);
   });
 
-  it.each([5, 60_000, 200_000])("ends a stalled fetch within the smaller of caller budget %i and 60 seconds", async budget => {
+  it.each([undefined, 5, 60_000, 200_000])("ends a stalled fetch within the smaller of caller budget %s and 120 seconds", async budget => {
     vi.useFakeTimers();
     let requestSignal: AbortSignal | null | undefined;
     const fetch: typeof globalThis.fetch = async (_input, init) => new Promise((_resolve, reject) => {
       requestSignal = init?.signal; requestSignal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     });
     const work = inferVisualPartyPanels(pages, SOURCE, { ...options, fetch, timeoutMs: budget });
-    const outcome = work.then(() => "resolved", (error: { code: string }) => error.code);
-    await vi.advanceTimersByTimeAsync(Math.min(budget, 60_000));
+    let settled = false;
+    const outcome = work.then(() => "resolved", (error: { code: string }) => error.code).finally(() => { settled = true; });
+    const deadline = Math.min(budget ?? 120_000, 120_000);
+    await vi.advanceTimersByTimeAsync(deadline - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect(await outcome).toBe("timeout"); expect(requestSignal?.aborted).toBe(true); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([undefined, 120_000])("accepts a complete response body at 90 seconds with caller budget %s", async timeoutMs => {
+    vi.useFakeTimers();
+    let requestSignal: AbortSignal | null | undefined;
+    let bodyController!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { bodyController = controller; } });
+    const fetch: typeof globalThis.fetch = async (_input, init) => { requestSignal = init?.signal; return new Response(body); };
+    const outcome = inferVisualPartyPanels(pages, SOURCE, { ...options, timeoutMs, fetch })
+      .then(value => ({ value }), (error: { code: string }) => ({ error }));
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(requestSignal?.aborted).toBe(false);
+    bodyController.enqueue(new TextEncoder().encode(envelope())); bodyController.close();
+    expect(await outcome).toMatchObject({ value: [{ responseHash: digest(envelope()), review: review() }] });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([undefined, 45_000, 200_000])("cancels a stalled response body at the smaller of caller budget %s and 120 seconds", async timeoutMs => {
+    vi.useFakeTimers();
+    let cancelled = false; let settled = false;
+    let requestSignal: AbortSignal | null | undefined;
+    const body = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
+    const fetch: typeof globalThis.fetch = async (_input, init) => { requestSignal = init?.signal; return new Response(body); };
+    const outcome = inferVisualPartyPanels(pages, SOURCE, { ...options, timeoutMs, fetch })
+      .then(() => "resolved", (error: { code: string }) => error.code).finally(() => { settled = true; });
+    const deadline = Math.min(timeoutMs ?? 120_000, 120_000);
+    await vi.advanceTimersByTimeAsync(deadline - 1);
+    expect(settled).toBe(false); expect(cancelled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBe("timeout"); expect(cancelled).toBe(true);
+    expect(requestSignal?.aborted).toBe(true); expect(vi.getTimerCount()).toBe(0);
   });
 
   it("does not start transport for an already cancelled caller", async () => {

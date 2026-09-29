@@ -133,10 +133,13 @@ function hasPrintedDeliveryChargeLabel(line: ExtractedLine): boolean {
     .some((cell) => canonical(cell) === designation));
 }
 
+function isNonProductLine(line: ExtractedLine): boolean {
+  return ["fee", "tax", "discount"].includes(line.kind) || hasPrintedDeliveryChargeLabel(line);
+}
+
 function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pick<AssessedInvoice, "status" | "reconciliation">): AssessedLine {
   const reasons: string[] = [];
-  const excluded = invoice.status === "excluded" || ["fee", "tax", "discount"].includes(line.kind)
-    || hasPrintedDeliveryChargeLabel(line);
+  const excluded = invoice.status === "excluded" || isNonProductLine(line);
   if (excluded) reasons.push(invoice.status === "excluded" ? "invoice_excluded" : "non_product_line");
   if (invoice.status === "indeterminate") reasons.push("invoice_indeterminate");
   if (invoice.reconciliation !== "matched") reasons.push(`invoice_reconciliation_${invoice.reconciliation}`);
@@ -216,6 +219,16 @@ export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: Assessm
     if (!invoice.currency) reasons.push("invoice_currency_missing");
     if (!invoice.seller.name?.value.trim()) reasons.push("supplier_identity_missing");
     if (reasons.length) status = "indeterminate";
+  }
+  if (status === "accepted") {
+    const rows = [...invoice.lines, ...invoice.charges];
+    if (!rows.some(line => line.kind === "product" && !isNonProductLine(line))) {
+      // Known charges alone are not a merchandise purchase. Missing or unknown
+      // contents remain unresolved, rather than proving that goods are absent.
+      const onlyNonProducts = rows.length > 0 && rows.every(isNonProductLine);
+      status = onlyNonProducts ? "excluded" : "indeterminate";
+      reasons.push(onlyNonProducts ? "no_merchandise_lines" : "merchandise_unestablished");
+    }
   }
   // Eligibility and price certainty are separate. A known purchase with financial
   // issues must remain an incomplete observation that supersedes its older price.
