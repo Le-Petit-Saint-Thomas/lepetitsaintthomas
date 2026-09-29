@@ -1,11 +1,11 @@
 import { after } from "next/server";
 import { authenticatedV2, V2HttpError } from "@/lib/v2/http";
 import {
-  drainImports,
   enqueuePdf,
   listDocumentPage,
   listImportIssues,
 } from "@/lib/imports-v2";
+import { drainImportsBefore, importRequestDeadline } from "@/lib/imports-v2/route-budget";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 const UPLOAD_LIMIT = 4 * 1024 * 1024;
@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   });
 }
 export async function POST(request: Request) {
+  const deadline = importRequestDeadline(maxDuration);
   return authenticatedV2(request, async (context) => {
     const maxBody = UPLOAD_LIMIT + 64 * 1024;
     const tooLarge = () =>
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
       filename: file.name,
       origin: { kind: "upload", externalId: null, connectionId: null },
     });
-    after(() => drainImports(context).then(() => undefined));
+    after(() => drainImportsBefore(context, deadline));
     return Response.json(receipt, { status: 202 });
   });
 }

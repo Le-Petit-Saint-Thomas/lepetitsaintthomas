@@ -22,6 +22,7 @@ import type { ExtractionDependencies } from "../extraction-v2";
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
+export const IMPORT_DRAIN_RESERVE_MS = 35_000;
 const LEASE_MS = EXTRACTION_TIMEOUT_MS + 40_000;
 export interface DocumentSummary {
   id: string;
@@ -234,6 +235,8 @@ export async function processNextImport(
   context: AccessContext,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt | null> {
+  // Claiming and loading extraction dependencies consume the caller's budget.
+  const deadline = Date.now() + Math.min(EXTRACTION_TIMEOUT_MS, Math.max(1, deps.timeLimitMs ?? EXTRACTION_TIMEOUT_MS));
   const token = randomUUID();
   const claim = await withV2Transaction(
     context,
@@ -287,7 +290,8 @@ export async function processNextImport(
     const identity = await identityFor(deps);
     const extract =
       deps.extract ?? (await import("../extraction-v2")).extractInvoices;
-    const timeLimitMs = Math.min(EXTRACTION_TIMEOUT_MS, Math.max(1, deps.timeLimitMs ?? EXTRACTION_TIMEOUT_MS));
+    const timeLimitMs = deadline - Date.now();
+    if (timeLimitMs <= 0) throw new ExtractionError("timeout", "Import deadline exceeded before extraction");
     const extractionAbort = new AbortController();
     let result: ExtractionResult;
     try {
@@ -498,7 +502,7 @@ export async function drainImports(
   context: AccessContext,
   options: ImportDependencies & { budgetMs?: number; maxTasks?: number } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
-  // The upload route allows 300 seconds; leave room for request setup and exit.
+  // HTTP callers supply the remaining request budget; operators use this default.
   const deadline = Date.now() + (options.budgetMs ?? LEASE_MS);
   let processed = 0;
   const queueState = () => withV2Transaction(context, async (tx) => {
@@ -519,11 +523,11 @@ export async function drainImports(
   while (
     !state.suspended &&
     processed < (options.maxTasks ?? 25) &&
-    Date.now() < deadline - 35_000
+    Date.now() < deadline - IMPORT_DRAIN_RESERVE_MS
   ) {
     const result = await processNextImport(context, {
       ...options,
-      timeLimitMs: Math.min(EXTRACTION_TIMEOUT_MS, deadline - Date.now() - 35_000),
+      timeLimitMs: Math.min(EXTRACTION_TIMEOUT_MS, deadline - Date.now() - IMPORT_DRAIN_RESERVE_MS),
     });
     if (result) processed++;
     // Check durable suspension after each attempt and on every invocation.

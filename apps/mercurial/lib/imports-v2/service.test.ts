@@ -11,6 +11,8 @@ import {
 import { createDatabase } from "../../../../packages/database/client";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { ExtractionError } from "../extraction-v2/errors";
+import * as buyerIdentity from "../extraction-v2/identity";
+import * as data from "../v2/data";
 import type { AssessedInvoice, PdfSource } from "../contracts";
 import { getMercuriale, getMercurialeHistory } from "../inventory-v2";
 import {
@@ -97,6 +99,33 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   });
   afterAll(async () => db!.$disconnect());
   afterEach(() => vi.unstubAllEnvs());
+
+  function elapsedAfterClaim(milliseconds: number) {
+    let observedNow = Date.now();
+    let clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
+    const originalTransaction = data.withV2Transaction;
+    let claimed = false;
+    const transaction = vi.spyOn(data, "withV2Transaction").mockImplementation(async (...args) => {
+      // Prisma and PostgreSQL must see real time for every transaction. Only
+      // worker code between the completed claim and persistence sees the delay.
+      clock.mockRestore();
+      const result = await originalTransaction(...args);
+      if (!claimed) {
+        claimed = true;
+        observedNow += milliseconds;
+        clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
+      }
+      return result;
+    });
+    return {
+      advance(milliseconds: number) {
+        observedNow += milliseconds;
+        clock.mockReturnValue(observedNow);
+      },
+      restore() { clock.mockRestore(); transaction.mockRestore(); },
+    };
+  }
+
   it("gives extraction and assessment the same server-configured buyer identity", async () => {
     const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: ["FR-SYNTHETIC"] };
     const extractor = vi.fn(extract);
@@ -470,12 +499,15 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       task: { lastErrorCode: "timeout" },
     });
   });
-  it("bounds the extraction deadline and does not commit a late result", async () => {
+  it("aborts a started extraction at its deadline and does not commit a late result", async () => {
     await enqueuePdf(input(), deps);
     let finish!: () => void;
     const gate = new Promise<void>((r) => (finish = r));
     let extractionSignal: AbortSignal | undefined;
     let extractionBudget: number | undefined;
+    // Isolate the real extraction timer from claim latency; setup exhaustion
+    // is covered separately below. Prisma transactions retain real clocks.
+    const clock = elapsedAfterClaim(0);
     const result = await processNextImport(context, {
       ...deps,
       timeLimitMs: 20,
@@ -485,7 +517,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         await gate;
         return extract(source);
       },
-    });
+    }).finally(() => clock.restore());
     expect(result?.status).toBe("queued");
     expect(extractionSignal?.aborted).toBe(true);
     expect(extractionBudget).toBeGreaterThan(0);
@@ -501,6 +533,57 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       "timeout",
     );
   });
+  it.each([
+    { timeLimitMs: 212_000, expectedBudget: 161_000 },
+    { timeLimitMs: undefined, expectedBudget: 189_000 },
+    { timeLimitMs: 300_000, expectedBudget: 189_000 },
+  ])("deducts claim and setup time from the worker budget $timeLimitMs", async ({ timeLimitMs, expectedBudget }) => {
+    const receipt = await enqueuePdf(input("claim-budget"), deps);
+    const clock = elapsedAfterClaim(38_000);
+    const identity = vi.spyOn(buyerIdentity, "configuredAssessmentIdentity").mockImplementationOnce(() => {
+      clock.advance(5_000);
+      return { buyerNames: ["Synthetic restaurant"], buyerTaxIds: [] };
+    });
+    const extractor = vi.fn(extract);
+    try {
+      const result = await processNextImport(context, {
+        ...deps,
+        timeLimitMs,
+        get extract() { clock.advance(7_000); return extractor; },
+      });
+      expect(result?.status).toBe("completed");
+      expect(extractor).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: receipt.documentId }),
+        expect.objectContaining({ timeBudgetMs: expectedBudget }),
+      );
+      expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
+    } finally { identity.mockRestore(); clock.restore(); }
+  });
+
+  it.each([
+    { elapsed: 212_000, priorAttempts: 0, status: "queued" },
+    { elapsed: 213_000, priorAttempts: 2, status: "failed" },
+  ])("records timeout without starting extraction after a $elapsed ms claim", async ({ elapsed, priorAttempts, status }) => {
+    const receipt = await enqueuePdf(input("expired-claim"), deps);
+    if (priorAttempts) await db!.v2ImportTask.update({
+      where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
+      data: { attempts: priorAttempts },
+    });
+    const clock = elapsedAfterClaim(elapsed);
+    const extractor = vi.fn(extract);
+    try {
+      const result = await processNextImport(context, { ...deps, timeLimitMs: 212_000, extract: extractor });
+      expect(result?.status).toBe(status);
+      expect(extractor).not.toHaveBeenCalled();
+      const task = await db!.v2ImportTask.findUniqueOrThrow({
+        where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
+      });
+      expect(task).toMatchObject({ status, attempts: priorAttempts + 1, lastErrorCode: "timeout", leaseToken: null, leaseUntil: null });
+      expect((await listDocuments(context, deps))[0]?.status).toBe(status);
+      expect(await db!.v2Invoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+    } finally { clock.restore(); }
+  });
+
   it("lets a slow MAX extraction finish through the default drain and worker budgets", async () => {
     const receipt = await enqueuePdf(input("slow-max"), deps);
     let entered!: () => void;

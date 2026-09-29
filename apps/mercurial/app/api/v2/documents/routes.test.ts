@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   context: vi.fn(),
@@ -15,7 +15,8 @@ vi.mock("@/lib/v2/data", async (original) => ({
   ...(await original<typeof import("@/lib/v2/data")>()),
   accessContextForUser: mocks.context,
 }));
-vi.mock("@/lib/imports-v2", () => ({
+vi.mock("@/lib/imports-v2", async (original) => ({
+  ...(await original<typeof import("@/lib/imports-v2")>()),
   enqueuePdf: mocks.enqueue,
   listDocumentPage: mocks.list,
   listImportIssues: mocks.issues,
@@ -58,6 +59,7 @@ beforeEach(() => {
     taskId: "t",
     status: "queued",
   });
+  mocks.drain.mockResolvedValue({ processed: 0, pending: 1, suspended: false });
 });
 it("accepts one bounded PDF and schedules the durable worker after persistence", async () => {
   const form = new FormData();
@@ -148,5 +150,62 @@ it("passes independent cursors within the authenticated context and returns page
     documents: [],
     pagination: { total: 0, start: 0, nextCursor: null },
     importIssues: { items: [], total: 0, start: 0, nextCursor: null },
+  });
+});
+
+describe.each(["upload", "retry"] as const)("%s request drain budget", (route) => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-01T12:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function submit() {
+    if (route === "retry") return retry(
+      new Request("https://test/api/v2/documents/d/retry", { method: "POST" }),
+      { params: Promise.resolve({ id: "d" }) },
+    );
+    const form = new FormData();
+    form.append("files", new File(["%PDF-1.7"], "synthetic.pdf", { type: "application/pdf" }));
+    return POST(new Request("https://test/api/v2/documents", { method: "POST", body: form }));
+  }
+
+  it.each([
+    { callbackDelay: 0, remaining: 247_000 },
+    { callbackDelay: 10_000, remaining: 237_000 },
+  ])("deducts authentication, persistence and $callbackDelay ms callback delay", async ({ callbackDelay, remaining }) => {
+    mocks.auth.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 7_000);
+      return { session: { user: { id: "session" } } };
+    });
+    (route === "upload" ? mocks.enqueue : mocks.retry).mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 26_000);
+      return { documentId: "d", taskId: "t", status: "queued" };
+    });
+    expect((await submit()).status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledOnce();
+    expect(mocks.drain).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + callbackDelay);
+    await mocks.after.mock.calls[0]![0]();
+    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: remaining });
+  });
+
+  it("starts draining just before the persistence reserve is all that remains", async () => {
+    expect((await submit()).status).toBe(202);
+    vi.setSystemTime(Date.now() + 244_999);
+    await mocks.after.mock.calls[0]![0]();
+    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 35_001 });
+  });
+
+  it.each([245_000, 260_000, 300_000])("leaves the persisted task queued without starting drain at %i ms", async (callbackDelay) => {
+    const response = await submit();
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ documentId: "d", taskId: "t", status: "queued" });
+    expect(mocks.after).toHaveBeenCalledOnce();
+    vi.setSystemTime(Date.now() + callbackDelay);
+    await mocks.after.mock.calls[0]![0]();
+    // drainImports starts with a database queue read, so even calling it with
+    // an exhausted budget would start unnecessary work after the response.
+    expect(mocks.drain).not.toHaveBeenCalled();
   });
 });
