@@ -23,6 +23,24 @@ describe("independent buyer postal configuration", () => {
     expect(assessmentIdentitySchema.parse(prior)).toEqual(prior);
   });
 
+  it("retains independently configured typed legal identifiers separately from untyped IDs", () => {
+    const legalIds = [{ kind: "siren", value: "123456789" }, { kind: "fr_vat", value: "FR00123456789" }];
+    const configured = { ...identity, buyerPostalIdentities: [{ ...postalIdentity, legalIds }] };
+    expect(assessmentIdentitySchema.parse(configured)).toEqual(configured);
+  });
+  it.each([
+    [{ kind: "siren", value: "12345678900001" }],
+    [{ kind: "siret", value: "123456789" }],
+    [{ kind: "fr_vat", value: "ES00123456789" }],
+    [{ kind: "siren", value: "123456789 Camille" }],
+    [{ kind: "siren", value: "123456789" }, { kind: "siren", value: "987654321" }],
+    [{ kind: "siren", value: "123456789" }, { kind: "siret", value: "98765432100001" }],
+    [{ kind: "siret", value: "12345678900001" }, { kind: "siret", value: "12345678900002" }],
+    [{ kind: "fr_vat", value: "FR00123456789" }, { kind: "fr_vat", value: "FR01123456789" }],
+  ])("rejects malformed or contradictory independently configured legal identifiers %j", (...legalIds) => {
+    expect(assessmentIdentitySchema.safeParse({ ...identity, buyerPostalIdentities: [{ ...postalIdentity, legalIds }] }).success).toBe(false);
+  });
+
   it.each([
     { version: "" }, { sourceUrl: "not a URL" }, { buyerNames: [] },
     { addressLines: [] }, { addressLines: [" "] },
@@ -37,7 +55,8 @@ describe("independent buyer postal configuration", () => {
   it("does not disclose independent postal verification data to the financial model", async () => {
     let body: Record<string, unknown> | undefined;
     await inferWithDeepSeek([{ page: 1, text: "Synthetic invoice", image: null }], "source-hash", {
-      apiKey: "synthetic-key", trustedIdentity: identity,
+      apiKey: "synthetic-key", trustedIdentity: { ...identity, buyerPostalIdentities: [{ ...postalIdentity,
+        legalIds: [{ kind: "siren", value: "123456789" }] }] },
       fetch: async (_input, init) => {
         body = JSON.parse(String(init?.body));
         return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [
@@ -50,5 +69,7 @@ describe("independent buyer postal configuration", () => {
     expect(JSON.parse(context.split("\n")[1]!)).toEqual({ buyerNames: identity.buyerNames, buyerTaxIds: [] });
     expect(JSON.stringify(body)).not.toContain(postalIdentity.sourceUrl);
     expect(JSON.stringify(body)).not.toContain(postalIdentity.addressLines[0]);
+    expect(JSON.stringify(body)).not.toContain("123456789");
+    expect(JSON.stringify(body)).not.toContain("legalIds");
   });
 });

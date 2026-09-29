@@ -219,3 +219,8 @@ describe("bounded source-role proof", () => {
     expect(mergeProvenRole(reused, parseRoleResponse(proposed, reused)!, identity)).toEqual(reused);
   });
 });
+
+it.each(["Client : Restaurant synthétique", "Fournisseur : Autre société"])("retains an explicit role conflict in another native cell: %s", conflict => {
+  const before = original(`${native}\nAutre cellule | ${conflict}`);
+  expect(mergeProvenRole(before, parseRoleResponse(response(), before)!, identity)).toEqual(before);
+});

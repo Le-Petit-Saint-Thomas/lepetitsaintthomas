@@ -356,6 +356,12 @@ export interface ImportInput {
 }
 
 /** Trusted server configuration, never model-produced evidence. */
+export const buyerLegalIdentifierSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("siren"), value: z.string().regex(/^\d{9}$/) }),
+  z.strictObject({ kind: z.literal("siret"), value: z.string().regex(/^\d{14}$/) }),
+  z.strictObject({ kind: z.literal("fr_vat"), value: z.string().regex(/^FR[A-Z0-9]{2}\d{9}$/) }),
+]);
+export type BuyerLegalIdentifier = z.infer<typeof buyerLegalIdentifierSchema>;
 /** Independently verified server configuration, never supplied to an extractor. */
 export const buyerPostalIdentitySchema = z.strictObject({
   version: z.string().trim().min(1).max(120),
@@ -363,6 +369,12 @@ export const buyerPostalIdentitySchema = z.strictObject({
   buyerNames: z.array(z.string().trim().min(1).max(300)).min(1).max(16),
   addressLines: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
   countryNames: z.array(z.string().trim().min(1).max(120)).max(16),
+  legalIds: z.array(buyerLegalIdentifierSchema).min(1).max(8).optional(),
+}).superRefine((record, context) => {
+  const ids = record.legalIds ?? [];
+  const entities = ids.map(id => id.kind === "fr_vat" ? id.value.slice(-9) : id.value.slice(0, 9));
+  if (new Set(entities).size > 1 || ids.some(id => new Set(ids.filter(other => other.kind === id.kind).map(other => other.value)).size > 1))
+    context.addIssue({ code: "custom", path: ["legalIds"], message: "Legal identifiers must describe one compatible entity" });
 });
 export type BuyerPostalIdentity = z.infer<typeof buyerPostalIdentitySchema>;
 export const assessmentIdentitySchema = z.strictObject({

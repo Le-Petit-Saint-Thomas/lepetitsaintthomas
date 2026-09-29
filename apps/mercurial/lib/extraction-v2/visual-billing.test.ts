@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
 import { visualBillingCorroboration } from "./visual-billing";
+import { hasSupportedInvoiceBilling } from "./billing-support";
 
 const rectangle = { x0: 0.1, y0: 0.2, x1: 0.7, y1: 0.5 };
 const buyerLines = ["Facturé à :", "Restaurant synthétique", "À l’attention de Camille Exemple", "12 rue des Tests", "75001 Ville Exemple", "France"];
@@ -38,6 +39,92 @@ describe("visual billing corroboration", () => {
     expect(JSON.stringify(invoice)).toBe(before);
     expect(invoice.sourceContext!.nativePages[0]!.text).not.toContain("Facturé à");
     expect(invoice.visualPartyObservation!.provenance).toBe("visual-model");
+  });
+});
+
+describe("whole buyer legal and postal fields", () => {
+  const configured = (): AssessmentIdentity => ({ ...structuredClone(identity), buyerPostalIdentities: [{
+    ...structuredClone(identity.buyerPostalIdentities![0]!), addressLines: ["12 rue des Tests", "75001 La Ville Exemple"],
+    legalIds: [{ kind: "siren", value: "123456789" }, { kind: "fr_vat", value: "FR00123456789" }],
+  }] });
+  const legalFixture = () => {
+    const invoice = fixture();
+    const lines = [...buyerLines.slice(0, 4), "75001 Ville Exemple (LA)", "France", "SIRET : 12345678900001"];
+    buyer(invoice).lines = panel("buyer", lines).lines;
+    invoice.buyer.taxId = printed("12345678900001", "SIRET : 12345678900001");
+    native(invoice).text = `Facture SYN-2026-001\n\n${sellerLines.join("\n")}\n\n${lines.join("\n")}\n\nDescription\nCafé synthétique 8 kg 195.36`;
+    return invoice;
+  };
+  it("corroborates a whole buyer with an article-form locality and a complete SIRET belonging to its independently known SIREN", () => {
+    const invoice = legalFixture();
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("uses the same legal-field proof for a native-only billing decision", () => {
+    const invoice = legalFixture(); delete invoice.visualPartyObservation;
+    invoice.evidence.push(...invoice.sourceContext!.nativePages);
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(true);
+    invoice.buyer.taxId = printed("98765432100001", "SIRET : 98765432100001");
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(false);
+  });
+  it("retains a complete buyer without printed legal identifiers", () => {
+    const invoice = legalFixture();
+    buyer(invoice).lines.pop(); native(invoice).text = native(invoice).text.replace("\nSIRET : 12345678900001", "");
+    invoice.buyer.taxId = null;
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+  });
+  it.each([
+    ["foreign registration", "SIRET : 98765432100001"],
+    ["wrong kind length", "SIREN : 12345678900001"],
+    ["unknown field", "N° UTI : EXAMPLE/123"],
+    ["partial identifier", "SIRET : 123456789"],
+    ["appended person", "SIRET : 12345678900001 Camille Autre"],
+    ["appended role", "SIRET : 12345678900001 | Client : Camille Autre"],
+    ["second identifier", "SIRET : 12345678900001 ; SIRET : 98765432100001"],
+  ])("withholds %s in any whole recipient observation", (_name, value) => {
+    const invoice = legalFixture(); buyer(invoice).lines.at(-1)!.text = value;
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it.each(["75002 Ville Exemple (LA)", "75001 Ville Exemple (NORD)", "75001 Ville Exemple (LA) Autre", "75001 La Ville Exemple (LA)"])("does not discard locality content %s", value => {
+    const invoice = legalFixture(); buyer(invoice).lines[4]!.text = value;
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it("requires an observed source kind for the current extracted buyer identifier", () => {
+    const invoice = legalFixture(); invoice.buyer.taxId = printed("FR00123456789", "TVA FR00123456789");
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it("does not erase a contradictory repeated establishment identifier sharing the trusted SIREN", () => {
+    const invoice = legalFixture();
+    review(invoice).panels.push(panel("repeat", buyer(invoice).lines.map(line => line.text.replace("12345678900001", "12345678900002"))));
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it("retains conflicting legal metadata in the native buyer scope", () => {
+    const invoice = legalFixture(); native(invoice).text = native(invoice).text.replace("SIRET : 12345678900001", "SIRET : 98765432100001");
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
+  });
+  it("does not turn issuer-footer metadata into a native buyer identifier", () => {
+    const invoice = legalFixture(); delete invoice.visualPartyObservation;
+    native(invoice).text = native(invoice).text.replace("\nSIRET : 12345678900001", "");
+    native(invoice).text += "\n\nFournisseur synthétique\nSIRET : 12345678900001";
+    invoice.evidence.push(...invoice.sourceContext!.nativePages);
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(false);
+  });
+  it.each(["absent", "shipping"])("requires an actual native billing occurrence when old model evidence claims an %s buyer", mode => {
+    const invoice = legalFixture(); delete invoice.visualPartyObservation;
+    invoice.buyer.taxId = null;
+    invoice.evidence = [{ ...native(invoice) }];
+    native(invoice).text = mode === "absent"
+      ? `Facture SYN-2026-001\n\n${sellerLines.join("\n")}`
+      : native(invoice).text.replace("Facturé à :", "Adresse de livraison :");
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(false);
+  });
+  it.each(["SIRET : 98765432100001", "SIREN : 98765432100001"])("does not erase buyer-scope legal metadata duplicated in an issuer panel: %s", legal => {
+    const invoice = legalFixture();
+    invoice.seller.taxId = printed("98765432100001", legal);
+    review(invoice).panels[2]!.lines = panel("footer", [...sellerLines.slice(1), legal]).lines;
+    native(invoice).text = native(invoice).text.replace("SIRET : 12345678900001", `SIRET : 12345678900001\n${legal}`);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(false);
   });
 });
 
@@ -553,6 +640,38 @@ describe("layout review country-specific complete IBANs", () => {
     const before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
     expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+
+describe("opaque numeric bank metadata", () => {
+  it.each([13, 24, 26, 32])("accounts for a labelled FR numeric field with %i digits without validating or correcting it", digits => {
+    const invoice = completeLayout();
+    const value = `FR${"0".repeat(digits)}`;
+    review(invoice).panels[4]!.lines[4]!.text = `IBAN : ${value}`;
+    review(invoice).panels[5]!.lines = panel("terms", ["IBAN :", value]).lines;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    `FR${"0".repeat(12)}`, `FR${"0".repeat(33)}`, `FR${"0".repeat(26)} Camille Autre`,
+    `FR${"0".repeat(26)}CAMILLE`, `FR${"0".repeat(26)} | Client : Camille Autre`,
+    `FR${"0".repeat(26)}; Camille Autre`, `Camille Autre FR${"0".repeat(26)}`,
+  ])("retains unexplained content and field bounds for %s", value => {
+    const invoice = completeLayout();
+    review(invoice).panels[4]!.lines[4]!.text = `IBAN : ${value}`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not turn a numeric account into buyer or issuer proof", () => {
+    const invoice = completeLayout();
+    review(invoice).panels = [panel("buyer", buyerLines), panel("bank", ["IBAN : FR00000000000000000000000000"])];
+    review(invoice).selectedIssuerPanelIds = ["bank"];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("retains an explicit buyer account-holder conflict beside opaque numeric metadata", () => {
+    const invoice = completeLayout();
+    review(invoice).panels[4]!.lines = panel("bank", ["IBAN : FR00000000000000000000000000", "Bénéficiaire : Restaurant synthétique"]).lines;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { evidenceSchema, partySchema, type AssessmentIdentity, type Evidence, type ExtractedInvoice } from "../contracts";
 import { hasSupportedBillingIdentity } from "./billing";
 import { buyerPaymentRoleEvidence } from "./payment-role";
+import { outgoingRoleProven } from "./outgoing-role";
 import { matchesTrustedParty, sourceRoleConflicts } from "./source-role";
 
 const id = z.string().min(1).max(200);
@@ -118,7 +119,7 @@ function issuerProven(invoice: ExtractedInvoice, review: RoleReview): boolean {
   const unlabelledName = review.issuerSupport.some((entry) => entry.text.split(/\r?\n/).some((row) => plain(row) === name));
   const businessContact = legal && unlabelledName && contactCueProven(invoice, review);
   if (!((explicit && legal) || (legal && unlabelledName && independentCue) || businessContact)) return false;
-  const rows = invoice.pages.flatMap((page) => pageText(invoice, page)!.split(/\r?\n/).map(plain));
+  const rows = invoice.pages.flatMap((page) => pageText(invoice, page)!.split(/\r?\n/).flatMap(row => row.split("|")).map(plain));
   const issuerLabels = rows.filter((line) => /^(?:emetteur|fournisseur|vendeur|issuer|supplier|seller)\s*:/i.test(line));
   if (issuerLabels.some((line) => !new RegExp(`^(?:emetteur|fournisseur|vendeur|issuer|supplier|seller)\\s*:\\s*${escapes(name)}$`).test(line))) return false;
   const issuerBilled = rows.some((line) => new RegExp(`^(?:facture a|client|acheteur|billed? to)\\s*:\\s*${escapes(name)}$`).test(line));
@@ -225,7 +226,8 @@ function paymentProven(invoice: ExtractedInvoice, review: RoleReview): boolean {
 export function mergeProvenRole(invoice: ExtractedInvoice, review: RoleReview, identity?: AssessmentIdentity): ExtractedInvoice {
   if (!completeSource(invoice) || !invoiceLocal(invoice) || review.decision === "unresolved" || review.contradictions.length
     || review.unresolvedReasons.length || !allExact(invoice, [...review.issuerSupport, ...review.recipientSupport, ...review.contradictions])
-    || !issuerProven(invoice, review) || !paymentProven(invoice, review)) return invoice;
+    || !(issuerProven(invoice, review) || (review.issuer && matchesTrustedParty(review.issuer, identity)
+      && outgoingRoleProven(invoice, review))) || !paymentProven(invoice, review)) return invoice;
   const issuer = review.issuer!;
   let buyer = invoice.buyer;
   let kind: ExtractedInvoice["kind"];
