@@ -437,16 +437,24 @@ describe("native party extraction and price admission", () => {
 
   it.each([
     ["shipping-only buyer", (choice: NativePartySelection) => { choice.judgments.recipientRole = "shipping"; }],
+    ["different legal issuer", (choice: NativePartySelection) => { choice.judgments.legalIssuerRelation = "different_party"; }],
+    ["unknown legal issuer", (choice: NativePartySelection) => { choice.judgments.legalIssuerRelation = "unknown"; }],
+    ["conflicting legal issuer", (choice: NativePartySelection) => { choice.judgments.legalIssuerRelation = "conflicting"; }],
     ["unknown image agreement", (choice: NativePartySelection) => { choice.judgments.imageNativeAgreement = "unknown"; }],
     ["relevant non-native content", (choice: NativePartySelection) => { choice.judgments.nonNativeContent = "relevant_text"; }],
     ["unresolved content", (choice: NativePartySelection) => { choice.issues.push("Unknown source content"); }],
+    ["provider issue about an allowed contact", (choice: NativePartySelection) => { choice.issues.push("Explicitly labelled attention contact present"); }],
+    ["competing recipient conflict", (choice: NativePartySelection) => { choice.conflicts.push("Competing billed recipients"); }],
     ["unknown role", (choice: NativePartySelection) => { choice.assignments.find(item => item.role === "totals")!.role = "unknown"; }],
     ["payment beneficiary as legal issuer", (choice: NativePartySelection) => { choice.assignments.find(item => item.role === "legal_issuer")!.role = "payment"; }],
     ["duplicate legal selection", (choice: NativePartySelection) => { choice.issuerLegalRegionIds.push(choice.issuerLegalRegionIds[0]!); }],
   ] as const)("withholds prices for %s despite model assignment", async (_name, edit) => {
     const { invoice, nativeCalls } = await runFixture(fixtureLines, edit);
     expect(nativeCalls).toBe(1);
-    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+    const observation = structuredClone(invoice.nativePartyObservation);
+    const assessed = assessInvoice(invoice, identity);
+    expect(assessed.lines[0]!.unitPrice).toBeNull();
+    expect(assessed.extracted.nativePartyObservation).toEqual(observation);
   });
 
   it("preserves the native inspection obligation after a malformed answer and serialization", async () => {

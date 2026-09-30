@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { NativePartyCatalog, NativePartySelection } from "../contracts";
+import { z } from "zod";
+import { nativePartySelectionSchema, type NativePartyCatalog, type NativePartySelection } from "../contracts";
 import { syntheticPdf } from "../testing/synthetic-pdf";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { inferNativePartySelection } from "./native-party-provider";
@@ -31,7 +32,42 @@ beforeAll(async () => {
   catalog = buildNativePartyCatalog(page, sourceHash)!;
 });
 
+async function sentResponseContract() {
+  let body = "";
+  await inferNativePartySelection(page, catalog, { ...options, fetch: async (_input, init) => {
+    body = String(init?.body);
+    return new Response(envelope());
+  } });
+  const system = JSON.parse(body).messages[0].content as string;
+  const contract = system.match(/<OUTPUT_JSON_SCHEMA>([^]*?)<\/OUTPUT_JSON_SCHEMA>/);
+  expect(contract).not.toBeNull();
+  return JSON.parse(contract![1]!);
+}
+
 describe("native party provider", () => {
+  it("defines the issuer-relation referent in the emitted contract without changing accepted JSON shape", async () => {
+    const contract = await sentResponseContract();
+    const relation = contract.properties.selection.properties.judgments.properties.legalIssuerRelation;
+    expect(relation.enum).toEqual(["same_issuer", "different_party", "unknown", "conflicting"]);
+    expect(relation.description).toEqual(expect.stringMatching(/same invoice seller/i));
+    expect(relation.description).toMatch(/not.*seller.*billed buyer/i);
+    expect(relation.description).toMatch(/sole unambiguous complete legal footer.*same_issuer/i);
+    const withoutDescriptions = JSON.parse(JSON.stringify(contract, (key, value) => key === "description" ? undefined : value));
+    expect(withoutDescriptions).toEqual(z.toJSONSchema(z.strictObject({ complete: z.boolean(), selection: nativePartySelectionSchema }), { target: "draft-7" }));
+  });
+
+  it("defines unresolved role problems and the labelled-contact exception on the emitted conflict and issue fields", async () => {
+    const fields = (await sentResponseContract()).properties.selection.properties;
+    for (const field of [fields.conflicts, fields.issues]) {
+      expect(field.description).toEqual(expect.stringMatching(/unresolved actual role\/source/i));
+      expect(field.description).toMatch(/explicitly labelled attention\/contact line is allowed/i);
+      expect(field.description).toMatch(/unmarked coaddressees.*competing recipients/i);
+    }
+    expect(fields.conflicts.description).toMatch(/presence alone is not a conflict/i);
+    expect(fields.issues.description).toMatch(/not by itself an issue/i);
+    expect(fields.issues.description).toMatch(/empty array when no unresolved problem remains/i);
+  });
+
   it("sends the entire compact catalog and full image with Max thinking, then binds server hashes", async () => {
     let body = ""; let url = "";
     const raw = envelope();
