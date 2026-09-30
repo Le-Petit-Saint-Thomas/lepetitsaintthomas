@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
@@ -8,7 +9,70 @@ function response(status: number, content: string, finish = "stop") {
   return new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: finish }] }), { status });
 }
 
+// Resolve only local draft-7 refs. Do not overlook dangling/cyclic refs or
+// siblings that draft-7 would ignore instead of treating as extra constraints.
+function expandSchema(schema: Record<string, unknown>): unknown {
+  const definitions = (schema.definitions ?? {}) as Record<string, unknown>;
+  const expand = (value: unknown, ancestors: string[] = []): unknown => {
+    if (Array.isArray(value)) return value.map((entry) => expand(entry, ancestors));
+    if (!value || typeof value !== "object") return value;
+    const object = value as Record<string, unknown>;
+    if ("$ref" in object) {
+      expect(Object.keys(object)).toEqual(["$ref"]);
+      expect(object.$ref).toMatch(/^#\/definitions\/[^/]+$/);
+      const name = (object.$ref as string).slice("#/definitions/".length);
+      expect(Object.hasOwn(definitions, name)).toBe(true);
+      expect(ancestors).not.toContain(name);
+      return expand(definitions[name], [...ancestors, name]);
+    }
+    return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, expand(entry, ancestors)]));
+  };
+  return expand(Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "definitions")));
+}
+
+// A singleton conjunction and an identical repeated constraint do not change
+// validation. Keep every other keyword intact so weakened constraints fail.
+function normalizeConjunctions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeConjunctions);
+  if (!value || typeof value !== "object") return value;
+  const object = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, normalizeConjunctions(entry)]));
+  if (Array.isArray(object.allOf) && object.allOf.length === 1) {
+    const clause = object.allOf[0] as Record<string, unknown>;
+    if (Object.keys(object).length === 1) return clause;
+    const siblings = Object.fromEntries(Object.entries(object).filter(([key]) => key !== "allOf"));
+    if (clause && typeof clause === "object" && !Array.isArray(clause)
+      && Object.entries(clause).every(([key, entry]) => Object.hasOwn(siblings, key) && isDeepStrictEqual(siblings[key], entry))) return siblings;
+  }
+  return object;
+}
+
 describe("DeepSeek adapter", () => {
+  it("sends a compact shared schema using the Flash Max request profile", async () => {
+    let request: Request | undefined;
+    await inferWithDeepSeek(pages, "synthetic-source", {
+      apiKey: "test", documentId: "synthetic-document",
+      fetch: async (input, init) => {
+        request = new Request(input, init);
+        return response(200, '{"complete":true,"processedPages":[1],"invoices":[]}');
+      },
+    });
+    const body = await request!.json();
+    const prompt = body.messages[0].content as string;
+    const match = prompt.match(/<OUTPUT_JSON_SCHEMA>\n([^]*?)\n<\/OUTPUT_JSON_SCHEMA>/);
+    expect(match).not.toBeNull();
+    const machine = JSON.parse(match![1]!);
+    expect(machine.definitions).toBeDefined();
+    expect(Buffer.byteLength(match![1]!)).toBeLessThanOrEqual(8_500);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(22_500);
+    expect(body).toEqual({
+      model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
+      response_format: { type: "json_object" }, max_tokens: 48_000,
+      messages: [{ role: "system", content: prompt }, { role: "user", content: [
+        { type: "text", text: 'Use documentId "synthetic-document" for every invoice. ' },
+        { type: "text", text: "PAGE 1\nFacture A" },
+      ] }],
+    });
+  });
   it("rejects truncated completion instead of parsing a plausible partial JSON", async () => {
     await expect(inferWithDeepSeek(pages, "hash", { apiKey: "test", fetch: async () => response(200, '{"complete":true}', "length") }))
       .rejects.toMatchObject({ code: "incomplete" });
@@ -142,7 +206,7 @@ describe("DeepSeek adapter", () => {
     const canonical = z.toJSONSchema(z.strictObject({
       complete: z.boolean(), processedPages: z.array(z.number().int().positive()), invoices: z.array(outputInvoice),
     }), { target: "draft-7" });
-    expect(machine).toEqual(canonical);
+    expect(normalizeConjunctions(expandSchema(machine))).toEqual(normalizeConjunctions(canonical));
     expect(prompt).toContain("Unsupported printed unit aliases");
     expect(prompt).toContain("A separate attention/contact line is not part of buyer.name");
     expect(prompt).toContain("assign every page to at least one document in invoice.pages");

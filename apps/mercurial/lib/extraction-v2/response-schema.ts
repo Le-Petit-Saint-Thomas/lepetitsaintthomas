@@ -13,4 +13,4 @@ export const responseSchema = z.strictObject({
   invoices: z.array(providerInvoiceSchema),
 });
 
-export const responseJsonSchema = z.toJSONSchema(responseSchema, { target: "draft-7" });
+export const responseJsonSchema = z.toJSONSchema(responseSchema, { target: "draft-7", reused: "ref" });

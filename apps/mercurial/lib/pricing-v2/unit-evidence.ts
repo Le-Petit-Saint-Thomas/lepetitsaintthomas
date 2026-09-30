@@ -225,7 +225,7 @@ function dimension(unit: QuantityUnit): string | null {
   return ["kg", "g", "mg"].includes(unit) ? "kg" : "L";
 }
 
-function supportsConversion(start: QuantityUnit, evidence: Evidence, line: ExtractedLine): boolean {
+function supportsConversion(start: QuantityUnit, evidence: Evidence, line: ExtractedLine, countedPieceBasis = false): boolean {
   const roles = supportedNonContents(line);
   if (!roles) return false;
   let current = start;
@@ -241,7 +241,7 @@ function supportsConversion(start: QuantityUnit, evidence: Evidence, line: Extra
       applied.push(factor);
     } else if (converted) return false;
   }
-  if (!supportsUnit(start, evidence, converted) || current === "pack") return false;
+  if ((!supportsUnit(start, evidence, converted) && !(start === "piece" && !converted && countedPieceBasis)) || current === "pack") return false;
   if (!completeCountNotations(applied)) return false;
   if (!converted && line.packFactors.length && dimension(current) !== dimension(line.packFactors.at(-1)!.toUnit)) return false;
   // Counts do not resolve metric contents. A separately evidenced non-content
@@ -274,12 +274,40 @@ export function hasSupportedQuantityEvidence(line: ExtractedLine): boolean {
     [...quantityEvidence(line.quantityUnit.evidence), ...ownEvidence], line);
 }
 
+function supportsCountedPieceBasis(line: ExtractedLine, count: string): boolean {
+  if (line.quantityUnit?.value !== "pack") return false;
+  let unit: QuantityUnit = "pack";
+  let amount = new D(1);
+  const applied: PackFactor[] = [];
+  for (const factor of line.packFactors) {
+    if (unit === "piece") break;
+    if (factor.fromUnit !== unit || !supportsFactor(factor)) return false;
+    amount = amount.mul(factor.factor);
+    unit = factor.toUnit;
+    applied.push(factor);
+  }
+  return unit === "piece" && completeCountNotations(applied) && amount.eq(count);
+}
+
 export function hasSupportedPriceBasis(line: ExtractedLine): boolean {
   const basis = line.priceBasis;
-  if (!basis || usesNonContent(basis.quantity, basis.unit, line.nonContentMeasurements ?? []) || usesPrintedNonContent(basis.quantity, basis.unit, line)
-    || !supportsConversion(basis.unit, basis.evidence, line)) return false;
-  // A plain /kg denotes one kg; a per-hundred basis requires that printed count.
-  return new D(basis.quantity).eq(1) || supportsFactor({
+  if (!basis) return false;
+  const basisFactor: PackFactor = {
     factor: basis.quantity, fromUnit: basis.unit, toUnit: basis.unit, evidence: basis.evidence,
-  });
+  };
+  const count = basis.unit === "piece" ? countNotation(basisFactor) : null;
+  const completeCount = count !== null
+    && count.reduce((value, part) => value.mul(part), new D(1)).eq(basis.quantity);
+  // Conversion chains may record individual count terms; a price denominator
+  // must own their whole product. That same printed count establishes pieces
+  // without requiring an extra noun absent from a contextual container cell.
+  if (count && !completeCount) return false;
+  const countedPieceBasis = completeCount && supportsCountedPieceBasis(line, basis.quantity);
+  // An explicit piece noun cannot make conflicting package contents coherent.
+  // Ordinary price-per-piece evidence has no contextual pack notation here.
+  if (count && line.quantityUnit?.value === "pack" && !countedPieceBasis) return false;
+  if (usesNonContent(basis.quantity, basis.unit, line.nonContentMeasurements ?? []) || usesPrintedNonContent(basis.quantity, basis.unit, line)
+    || !supportsConversion(basis.unit, basis.evidence, line, countedPieceBasis)) return false;
+  // A plain /kg denotes one kg; a per-hundred basis requires that printed count.
+  return new D(basis.quantity).eq(1) || supportsFactor(basisFactor);
 }
