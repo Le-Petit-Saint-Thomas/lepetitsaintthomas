@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type PdfSource } from "../contracts";
+import { nativePartyObservationSchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
 import { ExtractionError } from "./errors";
 import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
 import { PDF_LIMITS, readPdf, renderPdfPage, type PdfPage } from "./pdf";
@@ -12,6 +12,9 @@ import { mergeProvenRole, parseRoleResponses } from "./role-recovery";
 import { nativeOutgoingRoleCandidate } from "./outgoing-role";
 import { inferRolesWithDeepSeek } from "./role-provider";
 import { inferVisualPartyPanels } from "./visual-party-provider";
+import { buildNativePartyCatalog } from "./native-party-catalog";
+import { canInspectNativePartyCatalog } from "./native-party-billing";
+import { inferNativePartySelection } from "./native-party-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
@@ -25,6 +28,8 @@ export interface ExtractionDependencies {
   infer?: (pages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => Promise<unknown>;
   inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
   inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal) => Promise<unknown>;
+  inferNativeParties?: (page: PdfPage, catalog: NativePartyCatalog,
+    locator: { documentId: string; invoiceId: string; observedNumber?: string }, signal?: AbortSignal) => Promise<unknown>;
 }
 
 type PriorIdentity = { invoice: string; lines: string[]; charges: string[] };
@@ -216,8 +221,7 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
     const evidence = [...invoice.evidence];
     for (const quote of original.evidence)
       if (!evidence.some(current => current.page === quote.page && current.text === quote.text)) evidence.push(quote);
-    return { ...invoice, kind: original.kind, buyer: original.buyer, seller: original.seller, evidence,
-      issues: [...new Set([...invoice.issues, ...conflicts.map(conflict => conflict.message)])] };
+    return { ...invoice, kind: original.kind, buyer: original.buyer, seller: original.seller, evidence };
   });
 }
 
@@ -309,7 +313,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
     const needsRetry = invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
     if (needsRetry.length) {
       const before = invoices;
-      const partyEnabled = Boolean(dependencies.inferPartyPanels)
+      const partyEnabled = Boolean(dependencies.inferPartyPanels || dependencies.inferNativeParties)
         || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
       const partyInvoices = partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
         .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
@@ -341,6 +345,12 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         }
         visual.push({ ...page, image });
       }
+      const nativeCandidate = billingOnly && needsRetry.length === 1 && invoices.length === 1 && pages.length === 1
+        && partyInvoices.length === 1 && partyInvoices[0]!.kind === "purchase_invoice"
+        && partyInvoices[0]!.pages.length === 1 && partyInvoices[0]!.sourceContext?.exclusivePages[0] === pages[0]!.page
+        && partyInvoices[0]!.sourceContext?.nativePages[0]?.text === pages[0]!.text
+        ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
+      const nativeCatalog = nativeCandidate && canInspectNativePartyCatalog(nativeCandidate) ? nativeCandidate : null;
       const readFinancial = async () => {
         const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
         `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
@@ -372,7 +382,31 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         }) : before;
       };
       const readReviewed = billingOnly ? async () => before : roleOnly ? readRoles : readFinancial;
-      if (partyInvoices.length) {
+      if (nativeCatalog) {
+        const original = partyInvoices[0]!;
+        const page = visual[0]!;
+        const locator = { documentId: source.id, invoiceId: original.id,
+          ...(original.number ? { observedNumber: original.number.value } : {}) };
+        const imageHash = sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"));
+        const requested = before.map(invoice => invoice.id === original.id
+          ? { ...invoice, nativePartySource: nativeCatalog, nativePartyReviewRequested: true as const } : invoice);
+        const inferNative = dependencies.inferNativeParties ?? ((inputPage: PdfPage, catalog: NativePartyCatalog,
+          inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartySelection(inputPage, catalog, {
+          ...inputLocator, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
+        }));
+        let candidate: unknown;
+        try { candidate = await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
+        catch (error) {
+          if (!(error instanceof ExtractionError) || !["invalid_response", "incomplete", "limit"].includes(error.code)) throw error;
+        }
+        const observation = nativePartyObservationSchema.safeParse(candidate);
+        invoices = observation.success && observation.data.sourceHash === source.hash
+          && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
+          && observation.data.documentId === source.id && observation.data.invoiceId === original.id
+          && observation.data.page === page.page && observation.data.model === "deepseek-v4.1-flash"
+          ? requested.map(invoice => invoice.id === original.id ? { ...invoice, nativePartyObservation: observation.data } : invoice)
+          : requested;
+      } else if (partyInvoices.length) {
         const locators = partyInvoices.map(invoice => ({ id: invoice.id, pages: [...invoice.pages],
           ...(invoice.number ? { observedNumber: invoice.number.value } : {}) }));
         const selected = visual.filter(page => locators.some(locator => locator.pages.includes(page.page)))

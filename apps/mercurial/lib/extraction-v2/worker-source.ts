@@ -1,5 +1,6 @@
 export const PDF_WORKER_SOURCE = String.raw`
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 // This subprocess owns the official PDF.js and native canvas instances. The
 // application's older unpdf reader can use its bundled worker independently.
@@ -15,6 +16,9 @@ const MAX_PIXELS = 10_000_000;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_ITEMS = 100_000;
+const MAX_LAYOUT_ITEMS_PER_PAGE = 2_000;
+const MAX_LAYOUT_ITEMS_PER_DOCUMENT = 10_000;
+const MAX_LAYOUT_BYTES = 2 * 1024 * 1024;
 let original;
 let bytes;
 
@@ -116,6 +120,9 @@ try {
       const pages = [];
       let totalImages = 0;
       let totalText = 0;
+      let layoutItems = 0;
+      let layoutBytes = 0;
+      const sourceHash = createHash("sha256").update(original).digest("hex");
       for (let number = 1; number <= pdf.numPages; number++) {
         const page = await pdf.getPage(number);
         const content = await page.getTextContent();
@@ -135,7 +142,37 @@ try {
           totalImages += Math.floor(image.length * 0.75);
           if (totalImages > MAX_TOTAL_IMAGE_BYTES) throw { code: "limit", message: "Rendered PDF exceeds image limit" };
         }
-        pages.push({ page: number, text, image });
+        let nativeLayout;
+        if (text.trim() && content.items.length <= MAX_LAYOUT_ITEMS_PER_PAGE) {
+          const rawItems = content.items.flatMap((item, index) => "str" in item ? [{
+            id: sourceHash + ":" + number + ":" + index, index, str: item.str, transform: item.transform,
+            width: item.width, height: item.height, dir: item.dir, hasEOL: item.hasEOL, fontName: item.fontName,
+          }] : []);
+          const fontNames = [...new Set(rawItems.map(item => item.fontName))].sort();
+          const fonts = fontNames.map(name => ({ name, ascent: content.styles[name]?.ascent,
+            descent: content.styles[name]?.descent, vertical: content.styles[name]?.vertical }));
+          const viewport = page.getViewport({ scale: 1 });
+          const valid = rawItems.length === content.items.length && rawItems.length > 0
+            && rawItems.every(item => typeof item.str === "string" && usableNativeText(item.str)
+              && typeof item.fontName === "string" && item.fontName.length > 0 && item.fontName.length <= 200
+              && item.transform.length === 6 && item.transform.every(Number.isFinite)
+              && Number.isFinite(item.width) && item.width >= 0 && Number.isFinite(item.height) && item.height >= 0
+              && ["ltr", "rtl", "ttb"].includes(item.dir) && typeof item.hasEOL === "boolean")
+            && fonts.length <= 256 && fonts.every(font => Number.isFinite(font.ascent) && Number.isFinite(font.descent)
+              && typeof font.vertical === "boolean")
+            && page.view.length === 4 && page.view.every(Number.isFinite)
+            && page.view[2] > page.view[0] && page.view[3] > page.view[1] && Number.isFinite(page.rotate)
+            && Number.isFinite(viewport.width) && viewport.width > 0 && Number.isFinite(viewport.height) && viewport.height > 0
+            && viewport.transform.length === 6 && viewport.transform.every(Number.isFinite);
+          if (valid && layoutItems + rawItems.length <= MAX_LAYOUT_ITEMS_PER_DOCUMENT) {
+            const candidate = { version: 1, sourceHash, page: number, viewBox: page.view, rotation: page.rotate,
+              viewport: { width: viewport.width, height: viewport.height, transform: viewport.transform }, hasRaster,
+              fonts, items: rawItems };
+            const size = Buffer.byteLength(JSON.stringify(candidate));
+            if (layoutBytes + size <= MAX_LAYOUT_BYTES) { nativeLayout = candidate; layoutBytes += size; layoutItems += rawItems.length; }
+          }
+        }
+        pages.push({ page: number, text, image, ...(nativeLayout ? { nativeLayout } : {}) });
       }
       process.stdout.write(JSON.stringify({ pages }));
     }

@@ -1,12 +1,14 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ExtractionError, type PdfFailureStage } from "./errors";
 import { PDF_WORKER_SOURCE } from "./worker-source";
 import { resolvePdfDependencies } from "./runtime-dependencies";
+import { NATIVE_LAYOUT_LIMITS, nativeLayoutSchema, type NativeLayout } from "./native-source";
 
-export interface PdfPage { page: number; text: string; image: string | null; }
+export interface PdfPage { page: number; text: string; image: string | null; nativeLayout?: NativeLayout; }
 export const PDF_LIMITS = { bytes: 12 * 1024 * 1024, pages: 16, imageBytes: 4 * 1024 * 1024, totalImageBytes: 20 * 1024 * 1024, textChars: 120_000, timeoutMs: 30_000 } as const;
-const pageSchema = z.strictObject({ page: z.number().int().positive(), text: z.string(), image: z.string().nullable() });
+const pageSchema = z.strictObject({ page: z.number().int().positive(), text: z.string(), image: z.string().nullable(), nativeLayout: nativeLayoutSchema.optional() });
 const responseSchema = z.union([z.strictObject({ pages: z.array(pageSchema) }), z.strictObject({ image: z.string() })]);
 
 /** Group positioned text by baseline, preserving whitespace between printed columns. */
@@ -93,6 +95,22 @@ export async function readPdf(bytes: Uint8Array, signal?: AbortSignal): Promise<
   const pages = parsed.data.pages;
   if (!pages.length || pages.length > PDF_LIMITS.pages || pages.some((page, index) => page.page !== index + 1))
     throw new ExtractionError("incomplete", "PDF page sequence is incomplete");
+  const sourceHash = createHash("sha256").update(bytes).digest("hex");
+  let layoutItems = 0;
+  let layoutBytes = 0;
+  for (const page of pages) if (page.nativeLayout) {
+    const layout = page.nativeLayout;
+    layoutItems += layout.items.length;
+    layoutBytes += Buffer.byteLength(JSON.stringify(layout));
+    const fontNames = new Set(layout.fonts.map(font => font.name));
+    if (!page.text.trim() || layout.sourceHash !== sourceHash || layout.page !== page.page
+      || layout.viewBox[2] <= layout.viewBox[0] || layout.viewBox[3] <= layout.viewBox[1]
+      || layout.items.some((item, index) => item.id !== `${sourceHash}:${page.page}:${item.index}`
+        || (index > 0 && item.index <= layout.items[index - 1]!.index) || !fontNames.has(item.fontName))
+      || layoutText(layout.items.map(item => ({ str: item.str, x: item.transform[4], y: item.transform[5], width: item.width, height: item.height }))) !== page.text
+      || layoutItems > NATIVE_LAYOUT_LIMITS.itemsPerDocument || layoutBytes > NATIVE_LAYOUT_LIMITS.bytes)
+      throw new ExtractionError("corrupt_pdf", "PDF worker returned inconsistent native layout");
+  }
   return pages;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
-import { visualBillingCorroboration } from "./visual-billing";
+import { issuerName, label, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
 
@@ -33,6 +33,9 @@ const buyer = (invoice: ExtractedInvoice) => review(invoice).panels[0]!;
 const native = (invoice: ExtractedInvoice) => invoice.sourceContext!.nativePages[0]!;
 
 describe("visual billing corroboration", () => {
+  it("preserves the visual issuer-name grammar for a leading role word with a legal suffix", () => {
+    expect(issuerName("Fournisseur synthetique, SAS au capital de 1000 EUR", label("Fournisseur synthetique"))).toBe(false);
+  });
   it("corroborates a whole independently configured buyer and split issuer without mutating any observation", () => {
     const invoice = fixture();
     const before = JSON.stringify(invoice);

@@ -19,6 +19,7 @@ import { ExtractionError } from "../extraction-v2/errors";
 import { configuredAssessmentIdentity } from "../extraction-v2/identity";
 import { EXTRACTION_TIMEOUT_MS } from "../extraction-v2/timeouts";
 import type { ExtractionDependencies } from "../extraction-v2";
+import { invoiceFingerprint } from "./fingerprint";
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
@@ -205,31 +206,6 @@ function invoiceIdentity(invoice: AssessedInvoice) {
         ]),
       )
     : null;
-}
-function invoiceFingerprint(invoice: ExtractedInvoice) {
-  // Evidence/page layout and local extraction IDs do not change business observations.
-  const simplify = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(simplify)
-      : value && typeof value === "object"
-        ? Object.fromEntries(
-            Object.entries(value)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .filter(
-                ([key]) =>
-                  ![
-                    "id",
-                    "documentId",
-                    "pages",
-                    "evidence",
-                    "rawText",
-                    "issues",
-                  ].includes(key),
-              )
-              .map(([key, v]) => [key, simplify(v)]),
-          )
-        : value;
-  return hashOf(JSON.stringify(simplify(invoice)));
 }
 export async function processNextImport(
   context: AccessContext,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
 import { hasVisibleInk } from "../testing/rendered-text";
 import { layoutText, readPdf, renderPdfPage } from "./pdf";
@@ -68,9 +69,13 @@ describe("V2 PDF reader", () => {
     ])).toBe("Thé vert | 2 | 15,00");
   });
   it("extracts native text with the official PDF.js module", async () => {
-    const pages = await readPdf(syntheticInvoice());
+    const bytes = syntheticInvoice();
+    const pages = await readPdf(bytes);
     expect(pages).toHaveLength(1);
     expect(pages[0]!.text).toContain("Farine");
+    expect(pages[0]!.nativeLayout?.sourceHash).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect(pages[0]!.nativeLayout?.items.length).toBeGreaterThan(0);
+    expect(pages[0]!.nativeLayout?.items[0]?.id).toMatch(/:1:0$/);
   });
   it("keeps French billing labels intact in generated qualification PDFs", async () => {
     const pages = await readPdf(syntheticPdf(["Facturé à : Restaurant Démonstration", "Quantité : 2 kg"]));
@@ -95,6 +100,7 @@ describe("V2 PDF reader", () => {
     const pages = await readPdf(unicodeMappedPdf("B".repeat(40) + "A" + "B".repeat(40), { "41": "0000", "42": "0042" }));
     expect(pages).toHaveLength(1);
     expect(pages[0]!.text).toBe("");
+    expect(pages[0]!.nativeLayout).toBeUndefined();
     expect(pages[0]!.image).toMatch(/^data:image\/png;base64,/);
     expect(await hasVisibleInk(pages[0]!.image!)).toBe(true);
   });

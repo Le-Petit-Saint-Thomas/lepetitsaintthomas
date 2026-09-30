@@ -109,4 +109,42 @@ describe("review finding provenance", () => {
     expect(context).toEqual([{ invoice: "invoice-synthetic", lines: ["line-coffee"], charges: [],
       review: [{ code: "billing_role", message: "buyer billing identity lacks complete source support", blocksInvoice: true }] }]);
   });
+
+  it.each([{ providerIssues: [] }, { providerIssues: ["party role contradicts printed billing label"] }])(
+    "keeps a prior party conflict in eligibility review after financial recovery with provider issues $providerIssues",
+    async ({ providerIssues }) => {
+      const original = syntheticInvoice({
+        seller: { name: printed("Fournisseur synthétique", "Client : Fournisseur synthétique"),
+          taxId: printed("FR00000000000"), address: null },
+        totals: { net: printed("999"), tax: null, gross: null },
+        evidence: [{ page: 1, text: "Original party panel" }],
+      });
+      const financial = syntheticInvoice({
+        seller: { name: printed("Fournisseur synthétique", "Émetteur : Fournisseur synthétique"),
+          taxId: printed("FR00000000000"), address: null },
+        evidence: [{ page: 1, text: "Recovered financial panel" }], issues: providerIssues,
+      });
+      let financialCalls = 0, panelCalls = 0;
+      const result = await extractInvoices(source, { trustedIdentity: identity,
+        readPdf: async () => [{ page: 1, text: "Synthetic invoice", image: null }],
+        renderPage: async () => "data:image/png;base64,AA==",
+        infer: async () => ({ complete: true, processedPages: [1], invoices: [++financialCalls === 1 ? original : financial] }),
+        inferPartyPanels: async () => { panelCalls++; return []; },
+      });
+      const current = result.invoices[0]!;
+      expect([financialCalls, panelCalls]).toEqual([2, 1]);
+      expect(current).toMatchObject({ id: original.id, documentId: source.id, pages: original.pages,
+        kind: original.kind, seller: original.seller, buyer: original.buyer,
+        lines: [{ id: original.lines[0]!.id, netAmount: original.lines[0]!.netAmount }],
+        issues: providerIssues });
+      expect(current.evidence).toEqual([financial.evidence[0], original.evidence[0]]);
+      expect(current.reviewFindings).toContainEqual(expect.objectContaining({
+        code: "party_role", scope: "eligibility", blocksInvoice: true,
+      }));
+      const assessed = assessInvoice(current, identity);
+      expect(assessed.status).toBe("indeterminate");
+      expect(assessed.reconciliation).toBe(providerIssues.length ? "incomplete" : "matched");
+      expect(assessed.lines.filter((line) => line.status === "ready")).toHaveLength(0);
+    },
+  );
 });

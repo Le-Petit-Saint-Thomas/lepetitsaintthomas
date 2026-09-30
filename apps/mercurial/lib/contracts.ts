@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { nativePartyCatalogSchema } from "./extraction-v2/native-source";
+export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction-v2/native-source";
+export type { NativeLayout, NativePartyCatalog } from "./extraction-v2/native-source";
 
 /** Wire values never pass through binary floating point. Persistence uses Decimal(28,8). */
 export const decimalSchema = z
@@ -136,6 +139,29 @@ export const visualPartyObservationSchema = z.strictObject({
 });
 export type VisualPartyReview = z.infer<typeof visualPartyReviewSchema>;
 export type VisualPartyObservation = z.infer<typeof visualPartyObservationSchema>;
+export const nativePartySelectionSchema = z.strictObject({
+  assignments: z.array(z.strictObject({ regionId: id, role: z.enum(["billing", "legal_issuer", "issuer_header", "shipping", "payment", "contact", "administrative", "invoice_metadata", "merchandise", "totals", "other_party", "unknown"]) })).max(128),
+  billingRegionId: id,
+  issuerLegalRegionIds: z.array(id).min(1).max(32),
+  invoiceAnchorRegionIds: z.array(id).min(1).max(32),
+  judgments: z.strictObject({
+    recipientRole: z.enum(["billing", "shipping", "unknown", "conflicting"]),
+    legalIssuerRelation: z.enum(["same_issuer", "different_party", "unknown", "conflicting"]),
+    nativeRemainder: z.enum(["accounted", "unreadable", "unknown", "conflicting"]),
+    imageNativeAgreement: z.enum(["agrees", "disagrees", "unknown"]),
+    nonNativeContent: z.enum(["no_relevant_text", "relevant_text", "unknown"]),
+  }),
+  conflicts: panelIssuesSchema, issues: panelIssuesSchema,
+});
+export const nativePartyObservationSchema = z.strictObject({
+  version: z.literal(1), provenance: z.literal("native-anchored-model-role"),
+  sourceHash: sha256Schema, catalogHash: sha256Schema, imageHash: sha256Schema,
+  requestHash: sha256Schema, responseHash: sha256Schema, model: z.string().min(1).max(128),
+  observedAt: z.iso.datetime(), documentId: id, invoiceId: id, page: z.number().int().positive(),
+  complete: z.boolean(), selection: nativePartySelectionSchema,
+});
+export type NativePartySelection = z.infer<typeof nativePartySelectionSchema>;
+export type NativePartyObservation = z.infer<typeof nativePartyObservationSchema>;
 export const reviewFindingSchema = z.strictObject({
   code: z.string(),
   message: z.string(),
@@ -171,6 +197,9 @@ export const extractedInvoiceSchema = z.strictObject({
   // Server-owned inspection obligation, retained even when no usable panel
   // response attaches. It never grants admission or comes from the provider.
   visualPartyReviewRequested: z.literal(true).optional(),
+  nativePartySource: nativePartyCatalogSchema.optional(),
+  nativePartyObservation: nativePartyObservationSchema.optional(),
+  nativePartyReviewRequested: z.literal(true).optional(),
   // Server-computed audit snapshot. Assessment recomputes it from current
   // observations and trusted identity; provider responses cannot supply it.
   reviewFindings: z.array(reviewFindingSchema).optional(),

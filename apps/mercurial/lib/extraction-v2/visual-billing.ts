@@ -9,22 +9,22 @@ type Panel = VisualPartyReview["panels"][number];
 type Result = { supported: boolean; identityVersion?: string; reasons: string[] };
 const no = (reason: string): Result => ({ supported: false, reasons: [reason] });
 const normalized = (text: string) => text.normalize("NFKC").toLocaleLowerCase("fr").replace(/[’‘]/g, "'").replace(/[.,:;()[\]–—-]/g, " ").replace(/\s+/g, " ").trim();
-const label = (text: string) => normalized(text).normalize("NFKD").replace(/\p{M}/gu, "");
+export const label = (text: string) => normalized(text).normalize("NFKD").replace(/\p{M}/gu, "");
 const exactName = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const rows = (text: string) => text.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length;
-const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
-const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
+export const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
+export const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
 const billingRoles = "adresse (?:de )?facturation|facture a|facturation|bill(?:ed)? to|billing (?:address|recipient)|client|acheteur|buyer|customer";
 const shippingRoles = "adresse (?:de )?livraison|livraison|livre a|ship(?:ped)? to|delivery address";
 const billingHeading = new RegExp(`^(?:${billingRoles})(?:\\s*:\\s*|\\s*$)`, "i");
 const shippingHeading = new RegExp(`^(?:${shippingRoles})(?:\\s*:\\s*|\\s*$)`, "i");
 const nestedRole = new RegExp(`\\b(?:${billingRoles}|${shippingRoles}|fournisseur|vendeur|supplier|seller|issuer|emetteur|beneficiaire|titulaire|payee|account holder)\\b`, "i");
 const headingText = (text: string) => text.normalize("NFKC").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'").trim();
-const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|banque|reglement|payee|account holder)\b/.test(label(text));
+export const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|banque|reglement|payee|account holder)\b/.test(label(text));
 // Named contacts/attention values cannot contain another labelled field.
 const contactValue = (text: string) => !!text.trim() && !/[:|;]/.test(text) && !nestedRole.test(headingText(text));
-const attention = (text: string) => {
+export const attention = (text: string) => {
   const plain = headingText(text);
   const match = plain.match(/^(?:a l'attention (?:de\s+)?|attention\s+(?:de\s+)?|attn\.?\s*:?\s*|contact\s*:\s*)(.+)$/);
   return !!match && contactValue(match[1]!) && !payment(match[1]!);
@@ -33,7 +33,7 @@ const attention = (text: string) => {
 const sameBuyerPostalLine = (actual: string, expected: string) => normalized(buyerLocality(actual)) === normalized(buyerLocality(expected));
 
 /** Match every literal line; model tags and cropped rectangles do not partition names. */
-function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, allowShipping = false): BuyerLegalIdentifier[] | null {
+export function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, allowShipping = false): BuyerLegalIdentifier[] | null {
   const content = [...lines];
   const prefix = headingText(content[0] ?? "").match(billingHeading)
     ?? (allowShipping ? headingText(content[0] ?? "").match(shippingHeading) : null);
@@ -89,7 +89,7 @@ function issuerPostalRows(lines: string[]): string[] {
 const postalValue = (text: string) => label(text).replace(/[^\p{L}\d]/gu, "");
 const email = (text: string) => /^[^\s@<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text);
 const phone = (text: string) => /^\+?[\d ().-]{6,}$/.test(text) && (text.match(/\d/g)?.length ?? 0) >= 6;
-const contactLine = (text: string) => {
+export const contactLine = (text: string) => {
   if (email(text)) return true;
   const match = headingText(text).match(/^(votre contact|contact|sav|commande|tel(?:ephone)?\.?(?: fixe| mobile)?|e-?mail)\s*:\s*(.*)$/);
   if (!match) return false;
@@ -98,7 +98,7 @@ const contactLine = (text: string) => {
   if (/^e-?mail$/.test(match[1]!)) return email(match[2]!);
   return email(match[2]!) || phone(match[2]!);
 };
-const legalClause = (text: string) => {
+export const legalClause = (text: string) => {
   const value = label(text).replace(/^(?:sarl|sas|sasu|eurl|sa)(?:\s+|$)/, "");
   return !value || /^(?:au )?capital (?:de )?\d[\d ]*\s*(?:eur|euros?|€)(?: enregistre au rcs (?:de )?[\p{L} '-]+)?$/u.test(value)
     || /^(?:tva|vat)(?: intracom(?:munautaire)?)? (?:[a-z]{2}\s*)?[a-z0-9]{0,2}[\d ]+$/.test(value)
@@ -110,7 +110,7 @@ const metadataHeading = /^(?:facture|invoice|document parent|en date du|date|dev
 
 /** Whole invoice fields have no party, postal or legal-ID authority. The frame
  * reader still decides reference agreement; this grammar only bounds the row. */
-function neutralInvoiceMetadata(line: string, invoice: ExtractedInvoice): boolean {
+export function neutralInvoiceMetadata(line: string, invoice: ExtractedInvoice): boolean {
   const text = line.normalize("NFKC").trim();
   const reference = text.match(/^(facture|invoice|document parent)\s*:?\s+([\p{L}\d][\p{L}\d/_.-]{0,127})$/iu);
   if (reference) return /\d/.test(reference[2]!) && (reference[1]!.toLowerCase() === "document parent"
@@ -125,7 +125,7 @@ function neutralInvoiceMetadata(line: string, invoice: ExtractedInvoice): boolea
   return Number.isFinite(instant.valueOf()) && instant.toISOString().slice(0, 10) === iso && iso === invoice.date.value;
 }
 
-function issuerName(line: string, name: string): boolean {
+export function issuerName(line: string, name: string): boolean {
   const value = label(line);
   if (value === name) return true;
   const business = value.replace(/^(?:sarl|sas|sasu|eurl|sa|societe|fournisseur|vendeur|supplier|seller)\s+/, "");
@@ -204,7 +204,7 @@ function consumeFields(lines: string[]): { rest: string[]; count: number } | nul
 
 /** Every field and remaining literal row must be accounted for. Explicit
  * contacts need no bank context; unexplained names and roles still veto. */
-function neutralPayment(lines: string[]): boolean {
+export function neutralPayment(lines: string[]): boolean {
   const fields = consumeFields(lines);
   if (!fields || (!fields.count && !lines.some(line => /\b(?:banque|bank|iban|bic|reglement)\b/.test(label(line))))) return false;
   return fields.rest.every(line => {
@@ -216,7 +216,7 @@ function neutralPayment(lines: string[]): boolean {
   });
 }
 
-function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean {
+export function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean {
   if (!shippingHeading.test(headingText(lines[0] ?? ""))) return false;
   const content = [...lines];
   content[0] = content[0]!.slice(headingText(content[0]!).match(shippingHeading)![0].length).trim();
