@@ -1,9 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
+import { syntheticInvoice } from "@/lib/testing/synthetic-pdf";
+import type { PdfPage } from "@/lib/extraction-v2/pdf";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), readPdf: vi.fn(), renderPdfPage: vi.fn() }));
 vi.mock("@/lib/v2/http", () => ({ authenticatedV2: mocks.auth }));
-vi.mock("@/lib/extraction-v2/pdf", () => ({ readPdf: mocks.readPdf, renderPdfPage: mocks.renderPdfPage }));
+vi.mock("@/lib/extraction-v2/pdf", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/extraction-v2/pdf")>(),
+  readPdf: mocks.readPdf, renderPdfPage: mocks.renderPdfPage,
+}));
 import { POST } from "./route";
 import { ExtractionError } from "@/lib/extraction-v2/errors";
 
@@ -15,12 +20,20 @@ function image(withInk: boolean) {
   return canvas.toDataURL("image/png");
 }
 
+let nativePages: PdfPage[];
+beforeAll(async () => {
+  const { readPdf } = await vi.importActual<typeof import("@/lib/extraction-v2/pdf")>("@/lib/extraction-v2/pdf");
+  nativePages = await readPdf(syntheticInvoice());
+});
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("MERCURIAL_VERIFY_RUNTIME", "1");
   mocks.auth.mockImplementation(async (_request, handler) => handler({ userId: "test", establishmentId: "test" }));
-  mocks.readPdf.mockResolvedValue([{ page: 1, text: "", image: "data:image/png;base64,iVBORw0KGgo=" }]);
+  mocks.readPdf.mockImplementation(async (bytes: Uint8Array) => Buffer.from(bytes).equals(syntheticInvoice())
+    ? structuredClone(nativePages)
+    : [{ page: 1, text: "", image: "data:image/png;base64,iVBORw0KGgo=" }]);
   mocks.renderPdfPage.mockResolvedValue(image(true));
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -46,16 +59,29 @@ describe("preview renderer qualification", () => {
     expect(mocks.readPdf).not.toHaveBeenCalled();
   });
 
-  it("renders an in-memory scan through the real worker entrypoint without provider input", async () => {
+  it("qualifies generated scan, text rendering and native layout without caller PDF input", async () => {
     const result = await POST(new Request("https://preview.example", { method: "POST" }));
     expect(result.status).toBe(200);
-    expect(await result.json()).toMatchObject({ pageCount: 1, scanRendered: true, textRendered: true });
+    expect(await result.json()).toMatchObject({ pageCount: 1, scanRendered: true, textRendered: true, nativeLayoutVerified: true });
     const bytes = mocks.readPdf.mock.calls[0]![0] as Uint8Array;
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe("%PDF-");
     expect(Buffer.from(bytes).toString()).toContain("/Subtype /Image");
     const textPdf = mocks.renderPdfPage.mock.calls[0]![0] as Uint8Array;
     expect(Buffer.from(textPdf).toString()).toContain("/BaseFont /Helvetica");
     expect(Buffer.from(textPdf).toString()).not.toContain("/Subtype /Image");
+    expect(mocks.readPdf.mock.calls.some(([input]) => Buffer.from(input).equals(syntheticInvoice()))).toBe(true);
+  });
+
+  it.each(["missing layout", "wrong source hash", "unusable geometry"])("fails qualification for %s", async (fault) => {
+    const pages = structuredClone(nativePages);
+    if (fault === "missing layout") delete pages[0]!.nativeLayout;
+    else if (fault === "wrong source hash") pages[0]!.nativeLayout!.sourceHash = "f".repeat(64);
+    else for (const item of pages[0]!.nativeLayout!.items) item.width = 0;
+    mocks.readPdf.mockImplementation(async (bytes: Uint8Array) => Buffer.from(bytes).equals(syntheticInvoice())
+      ? pages : [{ page: 1, text: "", image: "data:image/png;base64,iVBORw0KGgo=" }]);
+    const result = await POST(new Request("https://preview.example", { method: "POST" }));
+    expect(result.status).toBe(500);
+    expect(await result.text()).not.toContain("nativeLayoutVerified");
   });
 
   it("fails when the text-only PDF renders as a valid but entirely white PNG", async () => {

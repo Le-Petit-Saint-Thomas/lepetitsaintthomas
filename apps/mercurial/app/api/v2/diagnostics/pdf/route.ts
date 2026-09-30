@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { readPdf, renderPdfPage } from "@/lib/extraction-v2/pdf";
 import { ExtractionError } from "@/lib/extraction-v2/errors";
+import { buildNativePartyCatalog } from "@/lib/extraction-v2/native-party-catalog";
 import { syntheticInvoice, syntheticPdf } from "@/lib/testing/synthetic-pdf";
 import { hasVisibleInk } from "@/lib/testing/rendered-text";
 import { authenticatedV2 } from "@/lib/v2/http";
@@ -15,9 +17,16 @@ export async function POST(request: Request): Promise<Response> {
   return authenticatedV2(request, async () => {
     let pages;
     let textRendered = false;
+    let nativeLayoutVerified = false;
     try {
       pages = await readPdf(syntheticPdf([], true));
-      textRendered = await hasVisibleInk(await renderPdfPage(syntheticInvoice(), 1));
+      const nativeBytes = syntheticInvoice();
+      const nativePages = await readPdf(nativeBytes);
+      const catalog = nativePages.length === 1
+        ? buildNativePartyCatalog(nativePages[0]!, createHash("sha256").update(nativeBytes).digest("hex")) : null;
+      nativeLayoutVerified = !!catalog?.regions.some(region => region.positiveGeometry)
+        && catalog.nativeText.includes("Facture: TEST-001");
+      textRendered = await hasVisibleInk(await renderPdfPage(nativeBytes, 1));
     }
     catch (error) {
       if (!(error instanceof ExtractionError)) throw error;
@@ -27,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const image = pages[0]?.image;
     const rendered = pages.length === 1 && !!image?.startsWith("data:image/png;base64,") &&
       Buffer.from(image.split(",")[1]!, "base64").subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
-    if (!rendered || !textRendered) return Response.json({ error: "Le rendu de qualification a échoué." }, { status: 500 });
-    return Response.json({ pageCount: pages.length, scanRendered: true, textRendered: true, runtime: process.versions.node });
+    if (!rendered || !textRendered || !nativeLayoutVerified) return Response.json({ error: "Le rendu de qualification a échoué." }, { status: 500 });
+    return Response.json({ pageCount: pages.length, scanRendered: true, textRendered: true, nativeLayoutVerified: true, runtime: process.versions.node });
   });
 }
