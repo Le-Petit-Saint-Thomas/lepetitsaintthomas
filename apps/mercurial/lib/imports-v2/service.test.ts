@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   afterAll,
   afterEach,
@@ -13,7 +13,15 @@ import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { ExtractionError } from "../extraction-v2/errors";
 import * as buyerIdentity from "../extraction-v2/identity";
 import * as data from "../v2/data";
-import type { AssessedInvoice, PdfSource } from "../contracts";
+import { extractedInvoiceSchema, extractionResultSchema, type AssessmentIdentity, type NativePartyCatalog, type NativePartySelectionV2, type NativePartyObservationV2, type AssessedInvoice, type PdfSource } from "../contracts";
+import { nativePartyPdf } from "../testing/native-party-pdf";
+import { readPdf } from "../extraction-v2/pdf";
+import { buildNativePartyCatalog } from "../extraction-v2/native-party-catalog";
+import { nativePartyAtoms } from "../extraction-v2/native-party-atoms";
+import { inferNativePartyAtomSelection } from "../extraction-v2/native-party-atom-provider";
+import { extractInvoices } from "../extraction-v2";
+import { nativePartyCorroboration } from "../extraction-v2/native-party-billing";
+import { assessInvoice } from "../pricing-v2/assessment";
 import { getMercuriale, getMercurialeHistory } from "../inventory-v2";
 import {
   enqueuePdf,
@@ -125,6 +133,107 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       restore() { clock.mockRestore(); transaction.mockRestore(); },
     };
   }
+
+  it.each([false, true])("persists the real native adapter receipt through extraction and PostgreSQL (complete=%s)", async complete => {
+    const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
+    const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
+      version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant Exemple"],
+      addressLines: ["9 rue des Jardins", "75001 Paris"], countryNames: ["France"],
+      legalIds: [{ kind: "siren", value: "987654321" }],
+    }] };
+    function atomChoice(catalog: NativePartyCatalog): NativePartySelectionV2 {
+      const atoms = nativePartyAtoms(catalog)!;
+      const billing = catalog.regions.find(region => region.rows.some(row => row.text.startsWith("Facture a")))!;
+      const header = catalog.baselineRows.find(row => /Designation/.test(row.text))!;
+      const body = catalog.baselineRows.filter(row => /Farine exemple|Pommes exemple/.test(row.text));
+      const totals = catalog.baselineRows.filter(row => /Total HT/.test(row.text));
+      const role = (atom: typeof atoms[number]): NativePartySelectionV2["assignments"][number]["role"] => {
+        if (atom.parentRegionId === billing.id) return "billing";
+        if (atom.baselineId === header.id || body.some(row => row.id === atom.baselineId)) return "merchandise";
+        if (totals.some(row => row.id === atom.baselineId)) return "totals";
+        if (/^(?:Facture |Date facture|Commande|Reference client|Bon de livraison)/.test(atom.text)) return "invoice_metadata";
+        if (atom.text === atomSeller || /^(?:12 rue|75002)/.test(atom.text)) return "issuer_header";
+        if (/^(?:SARL|TVA :|SIRET|SIREN|R.C.S.|APE :)/.test(atom.text)) return "legal_issuer";
+        if (/^(?:Telephone|Fax|Contact|E-mail)/.test(atom.text) || catalog.baselineRows.find(row => row.id === atom.baselineId)?.text.startsWith("E-mail :")) return "contact";
+        if (/^(?:Banque|IBAN|BIC|Paiement|Penalites)/.test(atom.text)) return "payment";
+        return "administrative";
+      };
+      const assignments = atoms.map(atom => ({ atomId: atom.atomId, role: role(atom) }));
+      const ids = (type: string) => assignments.filter(item => item.role === type).map(item => item.atomId);
+      return { version: 2, assignments, billingRegionId: billing.id, issuerNameAddressAtomIds: ids("issuer_header"),
+        issuerLegalAtomIds: ids("legal_issuer"), invoiceAnchorAtomIds: atoms.filter(atom => role(atom) === "invoice_metadata" && /^(?:Facture |Date facture)/.test(atom.text)).map(atom => atom.atomId),
+        table: { headerBaselineId: header.id, bodyBaselineIds: body.map(row => row.id), totalsBaselineIds: totals.map(row => row.id) },
+        judgments: { recipientRole: "billing", legalIssuerRelation: "same_issuer", nativeRemainder: "accounted",
+          imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] };
+    }
+
+    const pdf = nativePartyPdf({ replacements: { "6,125": "10", "12,25": "20", "15,75": "23,50" } });
+    const hash = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
+    const catalog = buildNativePartyCatalog((await readPdf(pdf))[0]!, hash(pdf))!;
+    const header = catalog.baselineRows.find(row => row.text.startsWith("Designation"))!;
+    const body = catalog.baselineRows.filter(row => /Farine exemple|Pommes exemple/.test(row.text));
+    expect(header.text).toBe("Designation | Quantite | Unite | Prix HT | Montant HT | TVA");
+    expect(body.map(row => row.text)).toEqual(["Farine exemple | 2 | kg | 10 | 20 | A", "Pommes exemple | 1 | kg | 3,5 | 3,50 | B"]);
+    const invoice = syntheticInvoice({ seller: { name: printed(atomSeller), taxId: printed("FR00123456789"), address: null },
+      buyer: { name: printed("Restaurant Exemple"), taxId: null, address: null },
+      lines: body.map((row, index) => syntheticLine({ id: `atom-line-${index}`, position: index + 1,
+        description: printed(index ? "Pommes exemple" : "Farine exemple", row.text), supplierReference: null,
+        quantity: printed(index ? "1" : "2", `${header.text}\n${row.text}`), quantityUnit: printed("kg", `${header.text}\n${row.text}`),
+        discounts: [], unitPrice: printed(index ? "3.5" : "10", row.text), unitPriceColumn: printed("Prix HT", header.text), priceBasis: null,
+        netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text })),
+      totals: { net: printed("23.5"), tax: null, gross: null } });
+
+    const choice = atomChoice(catalog);
+    if (!complete) {
+      choice.issues = ["Synthetic unresolved source context"];
+      choice.conflicts = ["Synthetic conflicting source role"];
+    }
+    const raw = JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop",
+      message: { content: JSON.stringify({ complete, selection: choice }) } }] });
+    const receipt = await enqueuePdf({ ...input(), bytes: pdf }, deps);
+    let observed: NativePartyObservationV2 | undefined;
+    let request = ""; let imageHash = ""; let nativeCalls = 0;
+    let extracted: unknown;
+    await processNextImport(context, { ...deps, assess: assessInvoice, identity: atomIdentity,
+      extract: async (source, options) => {
+        const result = await extractInvoices(source, { ...options, trustedIdentity: atomIdentity,
+          infer: async () => ({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: source.id }] }),
+          inferNativeParties: async (page, currentCatalog, locator, signal) => {
+            nativeCalls++;
+            expect(currentCatalog).toEqual(catalog);
+            imageHash = hash(Buffer.from(page.image!.split(",")[1]!, "base64"));
+            observed = await inferNativePartyAtomSelection(page, currentCatalog, { ...locator, signal, apiKey: "synthetic-secret",
+              fetch: async (_url, init) => { request = String(init?.body); return new Response(raw); } });
+            return observed;
+          },
+          inferPartyPanels: async () => { throw new Error("Unexpected visual fallback"); },
+        });
+        const parsed = extractionResultSchema.parse(JSON.parse(JSON.stringify(result)));
+        extracted = parsed.invoices[0];
+        return parsed;
+      },
+    });
+    expect(nativeCalls).toBe(1);
+    // Read with an independent connection, after the import transaction has committed.
+    const fresh = createDatabase(process.env.V2_TEST_DATABASE_URL!);
+    const stored = await fresh.v2Invoice.findFirstOrThrow({ where: { establishmentId: context.establishmentId, documentId: receipt.documentId } })
+      .finally(() => fresh.$disconnect());
+    const loaded = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(stored.extracted)));
+    expect(loaded.nativePartyObservation).toMatchObject({ version: 2, complete, provenance: "native-anchored-model-role",
+      sourceHash: hash(pdf), catalogHash: catalog.catalogHash, imageHash, requestHash: hash(request), responseHash: hash(raw),
+      model: "deepseek-v4.1-flash", documentId: receipt.documentId, invoiceId: invoice.id, page: 1, selection: choice });
+    expect(loaded.nativePartyObservation).toEqual(observed);
+    expect(loaded).toEqual(extracted);
+    expect(loaded.nativePartyReviewRequested).toBe(true);
+    expect(loaded.nativePartySource).toEqual(catalog);
+    expect(nativePartyCorroboration(loaded, atomIdentity).supported).toBe(complete);
+    expect(assessInvoice(loaded, atomIdentity).lines[0]!.unitPrice).toBe(complete ? "10.00000000" : null);
+    expect(stored.status === "accepted").toBe(complete);
+    const publicJson = JSON.stringify(await listDocuments(context, deps));
+    expect(publicJson).not.toMatch(/nativeParty|catalogHash|requestHash|responseHash|Synthetic unresolved|Synthetic conflicting|synthetic-secret|FOURNISSEUR/);
+    const prices = await getMercuriale(context, "2026-09-30", db);
+    expect(prices.some(row => row.unitPrice !== null)).toBe(complete);
+  });
 
   it("gives extraction and assessment the same server-configured buyer identity", async () => {
     const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: ["FR-SYNTHETIC"] };

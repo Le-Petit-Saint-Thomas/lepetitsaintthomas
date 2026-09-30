@@ -162,6 +162,38 @@ export const nativePartyObservationSchema = z.strictObject({
 });
 export type NativePartySelection = z.infer<typeof nativePartySelectionSchema>;
 export type NativePartyObservation = z.infer<typeof nativePartyObservationSchema>;
+const nativePartyAtomIdsSchema = z.array(id).min(1).max(2_000)
+  .refine(values => new Set(values).size === values.length, "Source IDs must be unique");
+const nativePartyBaselineIdsSchema = z.array(id).max(2_000)
+  .refine(values => new Set(values).size === values.length, "Baseline IDs must be unique");
+/** Source-only atom selection. Source existence/exhaustiveness is verified by its consumer. */
+export const nativePartySelectionV2Schema = z.strictObject({
+  version: z.literal(2),
+  assignments: z.array(z.strictObject({ atomId: id, role: nativePartySelectionSchema.shape.assignments.element.shape.role }))
+    .max(2_000).refine(values => new Set(values.map(value => value.atomId)).size === values.length, "Atom assignments must be unique"),
+  billingRegionId: id,
+  issuerNameAddressAtomIds: nativePartyAtomIdsSchema,
+  issuerLegalAtomIds: nativePartyAtomIdsSchema,
+  invoiceAnchorAtomIds: nativePartyAtomIdsSchema,
+  table: z.strictObject({
+    headerBaselineId: id,
+    bodyBaselineIds: z.array(id).min(1).max(2_000)
+      .refine(values => new Set(values).size === values.length, "Baseline IDs must be unique"),
+    totalsBaselineIds: nativePartyBaselineIdsSchema,
+  }),
+  judgments: nativePartySelectionSchema.shape.judgments,
+  conflicts: panelIssuesSchema, issues: panelIssuesSchema,
+});
+export const nativePartyObservationV2Schema = nativePartyObservationSchema.extend({
+  version: z.literal(2), selection: nativePartySelectionV2Schema,
+});
+/** Strict version-aware contract; legacy JSON is retained without reinterpretation. */
+export const nativePartyObservationAnySchema = z.discriminatedUnion("version", [
+  nativePartyObservationSchema, nativePartyObservationV2Schema,
+]);
+export type NativePartySelectionV2 = z.infer<typeof nativePartySelectionV2Schema>;
+export type NativePartyObservationV2 = z.infer<typeof nativePartyObservationV2Schema>;
+export type NativePartyObservationAny = z.infer<typeof nativePartyObservationAnySchema>;
 export const reviewFindingSchema = z.strictObject({
   code: z.string(),
   message: z.string(),
@@ -198,7 +230,7 @@ export const extractedInvoiceSchema = z.strictObject({
   // response attaches. It never grants admission or comes from the provider.
   visualPartyReviewRequested: z.literal(true).optional(),
   nativePartySource: nativePartyCatalogSchema.optional(),
-  nativePartyObservation: nativePartyObservationSchema.optional(),
+  nativePartyObservation: nativePartyObservationAnySchema.optional(),
   nativePartyReviewRequested: z.literal(true).optional(),
   // Server-computed audit snapshot. Assessment recomputes it from current
   // observations and trusted identity; provider responses cannot supply it.

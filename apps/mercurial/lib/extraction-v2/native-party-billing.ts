@@ -1,4 +1,4 @@
-import { assessmentIdentitySchema, nativePartyObservationSchema, type AssessmentIdentity, type BuyerLegalIdentifier,
+import { assessmentIdentitySchema, nativePartyObservationAnySchema, type AssessmentIdentity, type BuyerLegalIdentifier,
   type ExtractedInvoice, type NativePartyCatalog, type NativePartySelection } from "../contracts";
 import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
 import { verifyNativePartyCatalog } from "./native-party-catalog";
@@ -6,6 +6,7 @@ import { sourceRoleConflicts } from "./source-role";
 import { invoiceFramesAgree } from "./visual-source";
 import { contactLine, label, legalClause, locality, neutralInvoiceMetadata, neutralPayment,
   payment, shippingAddress, street, wholeBuyerFields } from "./visual-billing";
+import { nativePartyAtomAssignmentsSupported } from "./native-party-atom-billing";
 
 type Result = { supported: boolean; reasons: string[]; identityVersion?: string };
 const no = (reason: string): Result => ({ supported: false, reasons: [reason] });
@@ -280,7 +281,7 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
 
 export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: AssessmentIdentity): Result {
   const source = invoice.nativePartySource;
-  const parsed = nativePartyObservationSchema.safeParse(invoice.nativePartyObservation);
+  const parsed = nativePartyObservationAnySchema.safeParse(invoice.nativePartyObservation);
   if (!source || !parsed.success || !assessmentIdentitySchema.safeParse(identity).success) return no("native_billing_invalid_contract");
   const observation = parsed.data;
   if (!canInspectNativePartyCatalog(source) || invoice.kind !== "purchase_invoice" || invoice.pages.length !== 1
@@ -304,6 +305,8 @@ export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: As
     || identity.buyerNames.some(name => same(name, invoice.seller.name!.value))
     || !records[0]!.addressLines.some(street) || !records[0]!.addressLines.some(locality))
     return no("native_billing_postal_configuration");
-  return assignmentsSupported(source, observation.selection, invoice, records[0]!)
+  return (observation.version === 2
+    ? nativePartyAtomAssignmentsSupported(source, observation.selection, invoice, records[0]!)
+    : assignmentsSupported(source, observation.selection, invoice, records[0]!))
     ? { supported: true, reasons: [], identityVersion: records[0]!.version } : no("native_billing_source_conflict");
 }

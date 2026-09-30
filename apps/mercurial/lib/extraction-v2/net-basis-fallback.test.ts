@@ -41,15 +41,25 @@ describe("effective price after an inconclusive printed NET-rate basis reread", 
     expect(result.extracted.issues).toEqual([]);
   });
 
-  it("still withholds an unsupported quantity without poisoning a proven sibling", async () => {
-    const result = await extract(invoice({ lines: [{ ...row, quantity: null, quantityUnit: null }, sibling] }));
-    expect(result.assessed.lines).toMatchObject([
-      { status: "incomplete", baseQuantity: null, unitPrice: null },
-      { status: "ready", unitPrice: "4.00000000" },
-    ]);
+  it.each([{ quantity: null }, { quantityUnit: null }, { quantity: null, quantityUnit: null }])(
+    "retains a quantity-null row through inconclusive recovery without poisoning a proven sibling: %j", async (missing) => {
+      const candidate = invoice({ lines: [{ ...row, ...missing }, sibling] });
+      const ordinary = assessInvoice(candidate, identity);
+      const result = await extract(candidate);
+      expect(result.attempts).toBe(2);
+      expect(result.extracted.lines).toEqual(candidate.lines);
+      expect(result.extracted).toMatchObject({ id: candidate.id, documentId: candidate.documentId,
+        pages: candidate.pages, evidence: candidate.evidence, totals: candidate.totals, issues: [] });
+      expect(result.assessed).toMatchObject({ status: "accepted", reconciliation: "matched" });
+      expect(result.assessed.lines).toMatchObject([
+        { status: "incomplete", baseQuantity: null, unitPrice: null },
+        { status: "ready", unitPrice: "4.00000000" },
+      ]);
+      expect(ordinary.lines).toEqual(result.assessed.lines);
   });
 
-  it.each(["20", "Montant brut : 20", "PU net HT : 20", "Total HT : 20", "Montant HT : 20", "Montant net HT : 20", "Net HT : 20"])(
+  it.each(["20", "Montant : 20", "Désignation | Quantité | Montant\nFarine synthétique | 4 kg | 20,00",
+    "Montant brut : 20", "PU net HT : 20", "Total HT : 20", "Montant HT : 20", "Montant net HT : 20", "Net HT : 20"])(
     "withholds the fallback when its numerator has no evidenced net line amount role: %s", async (quote) => {
       const candidate = invoice({ lines: [{ ...row, netAmount: printed("20", quote) }, sibling] });
       expect(assessInvoice(candidate, identity).lines[0]?.unitPrice).toBeNull();

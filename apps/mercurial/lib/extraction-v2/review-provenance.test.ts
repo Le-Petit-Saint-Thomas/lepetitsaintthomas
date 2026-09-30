@@ -4,6 +4,7 @@ import { extractedInvoiceSchema, type ExtractedInvoice, type PdfSource } from ".
 import { assessInvoice } from "../pricing-v2/assessment";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { extractInvoices } from "./index";
+import { inferWithDeepSeek } from "./provider";
 import { responseJsonSchema, responseSchema } from "./response-schema";
 
 const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] };
@@ -20,9 +21,13 @@ async function extract(first: ExtractedInvoice, second = first) {
   const result = await extractInvoices(source, { trustedIdentity: identity,
     readPdf: async () => [{ page: 1, text: "Synthetic invoice", image: null }],
     renderPage: async () => "data:image/png;base64,AA==",
-    infer: async (_pages, _hash, reason) => {
+    infer: async (pages, hash, reason, signal) => {
       if (reason) reasons.push(reason);
-      return { complete: true, processedPages: [1], invoices: [++calls === 1 ? first : second] };
+      return inferWithDeepSeek(pages, hash, { apiKey: "synthetic-key", documentId: source.id, reason, signal,
+        fetch: async () => new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: {
+          content: JSON.stringify({ complete: true, processedPages: [1], invoices: [++calls === 1 ? first : second] }),
+        } }] })),
+      });
     },
   });
   return { invoice: result.invoices[0]!, reasons };
@@ -62,6 +67,35 @@ describe("review finding provenance", () => {
     expect(assessed.reconciliation).toBe("incomplete");
     expect(assessed.reasons).toContain("extraction_invoice_issues");
   });
+
+  it.each(["product quantity absent", "product unit absent", "quantity_missing", "unit_missing",
+    "Quantité inconnue", "Unclassified source uncertainty"].flatMap(issue =>
+      ["invoice", "line"].map(scope => ({ issue, scope }))))(
+    "keeps returned and loaded opaque $scope issue '$issue' as a whole-invoice veto", async ({ issue, scope }) => {
+      const incomplete = syntheticLine({ id: "quantity-null", position: 2, quantity: null, quantityUnit: null,
+        unitPrice: null, unitPriceColumn: null, priceBasis: null, discounts: [],
+        netAmount: printed("10", "Montant de la ligne HT : 10"), rawText: "Produit synthétique Montant HT 10",
+        issues: scope === "line" ? [issue] : [] });
+      const candidate = syntheticInvoice({ lines: [syntheticLine(), incomplete],
+        totals: { net: printed("205.36", "Total HT : 205.36"), tax: null, gross: null },
+        issues: scope === "invoice" ? [issue] : [] });
+      const { invoice } = await extract(candidate);
+      const loaded = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(invoice)));
+      for (const observation of [invoice, loaded]) {
+        expect(observation.issues).toEqual(candidate.issues);
+        expect(observation.lines).toEqual(candidate.lines);
+        const assessed = assessInvoice(observation, identity);
+        expect(assessed.status).toBe("accepted");
+        expect(assessed.reconciliation).toBe("incomplete");
+        expect(assessed.lines.every(line => line.status === "incomplete" && line.unitPrice === null)).toBe(true);
+        expect(assessed.extracted.issues).toEqual(candidate.issues);
+        expect(assessed.extracted.lines).toEqual(candidate.lines);
+        expect(assessed.extracted.reviewFindings).toContainEqual(expect.objectContaining({
+          code: "provider_issues", scope: "financial", blocksInvoice: true,
+        }));
+      }
+    },
+  );
 
   it("recomputes stale or forged findings and accepts invoices without historical metadata", () => {
     const clean = syntheticInvoice();

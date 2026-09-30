@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
+import { syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
+import { extractInvoices } from "./index";
 import { inferWithDeepSeek } from "./provider";
 
 const pages = [{ page: 1, text: "Facture A", image: null }];
@@ -47,6 +49,42 @@ function normalizeConjunctions(value: unknown): unknown {
 }
 
 describe("DeepSeek adapter", () => {
+  it.each(["ordinary", "canonical financial review"])("delivers a coherent quantity-null contract in the %s request", async (path) => {
+    const requests: Request[] = [];
+    const candidate = syntheticInvoice({ lines: [syntheticLine({ quantity: null, quantityUnit: null })] });
+    const source = { id: candidate.documentId, hash: "f".repeat(64),
+      origin: { kind: "upload" as const, externalId: null, connectionId: null },
+      readBytes: async () => new Uint8Array([37, 80, 68, 70]) };
+    await extractInvoices(source, {
+      readPdf: async () => pages, renderPage: async () => "data:image/png;base64,AA==",
+      infer: (inputPages, hash, reason, signal) => inferWithDeepSeek(inputPages, hash, {
+        apiKey: "synthetic-key", documentId: source.id, reason, signal,
+        fetch: async (input, init) => {
+          requests.push(new Request(input, init));
+          return response(200, JSON.stringify({ complete: true, processedPages: [1], invoices: [candidate] }));
+        },
+      }),
+    });
+    expect(requests).toHaveLength(2);
+    const [ordinary, reviewed] = await Promise.all(requests.map(request => request.json()));
+    expect(reviewed.messages[1].content[0].text).toContain("Prior identities and review reasons:");
+    expect(reviewed.messages[1].content).toContainEqual({ type: "image_url", image_url: { url: "data:image/png;base64,AA==" } });
+    expect(reviewed.messages[0]).toEqual(ordinary.messages[0]);
+    const prompt = (path === "ordinary" ? ordinary : reviewed).messages[0].content as string;
+    expect.soft(prompt).toMatch(/only quantity and\/or quantityUnit is unestablished[^.]*null; no issue for that absence alone/i);
+    expect.soft(prompt).toContain("Keep complete rows, IDs, evidence and printed amounts");
+    expect.soft(prompt).toContain("Never derive quantity/unit from prices, arithmetic, customary packaging or trusted identity");
+    expect.soft(prompt).toContain("conflicting observations, uncertain measurement/conversion roles, incomplete packaging, uncertain asserted price bases, amounts/tax roles, omitted or mixed rows, acquired-item roles and party identities");
+    expect.soft(prompt).toContain("additional or unclassified source uncertainty in issues, including doubt that only quantity fields are missing");
+    expect.soft(prompt).toContain("Matching totals cannot resolve source uncertainty");
+    expect.soft(prompt).not.toContain("Explain unresolved fields in issues.");
+    expect.soft(prompt).not.toContain("Preserve genuine unreadable, missing or contradictory amounts, quantities, roles and units as unresolved.");
+    expect.soft(prompt).not.toContain("If the meaning is uncertain, use null for nullable fields and explain in issues.");
+    expect.soft(prompt).toContain("Except for the null-only absences above, explain unresolved fields in issues");
+    expect.soft(prompt).toContain("No issue for this absence alone if purchased quantity, unit and net HT amount are clear");
+    expect.soft(prompt).toContain("Never copy a recovery code or message into issues as if it were printed evidence");
+  });
+
   it("sends a compact shared schema using the Flash Max request profile", async () => {
     let request: Request | undefined;
     await inferWithDeepSeek(pages, "synthetic-source", {

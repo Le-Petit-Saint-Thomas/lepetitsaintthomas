@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { nativePartyObservationSchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
+import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
 import { ExtractionError } from "./errors";
 import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
 import { PDF_LIMITS, readPdf, renderPdfPage, type PdfPage } from "./pdf";
@@ -14,7 +14,8 @@ import { inferRolesWithDeepSeek } from "./role-provider";
 import { inferVisualPartyPanels } from "./visual-party-provider";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { canInspectNativePartyCatalog } from "./native-party-billing";
-import { inferNativePartySelection } from "./native-party-provider";
+import { nativePartyAtoms } from "./native-party-atoms";
+import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
@@ -29,7 +30,7 @@ export interface ExtractionDependencies {
   inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
   inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal) => Promise<unknown>;
   inferNativeParties?: (page: PdfPage, catalog: NativePartyCatalog,
-    locator: { documentId: string; invoiceId: string; observedNumber?: string }, signal?: AbortSignal) => Promise<unknown>;
+    locator: { documentId: string; invoiceId: string }, signal?: AbortSignal) => Promise<unknown>;
 }
 
 type PriorIdentity = { invoice: string; lines: string[]; charges: string[] };
@@ -345,12 +346,12 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         }
         visual.push({ ...page, image });
       }
-      const nativeCandidate = billingOnly && needsRetry.length === 1 && invoices.length === 1 && pages.length === 1
+      const nativeCandidate = needsRetry.length === 1 && invoices.length === 1 && pages.length === 1
         && partyInvoices.length === 1 && partyInvoices[0]!.kind === "purchase_invoice"
         && partyInvoices[0]!.pages.length === 1 && partyInvoices[0]!.sourceContext?.exclusivePages[0] === pages[0]!.page
         && partyInvoices[0]!.sourceContext?.nativePages[0]?.text === pages[0]!.text
         ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
-      const nativeCatalog = nativeCandidate && canInspectNativePartyCatalog(nativeCandidate) ? nativeCandidate : null;
+      const nativeCatalog = nativeCandidate && canInspectNativePartyCatalog(nativeCandidate) && nativePartyAtoms(nativeCandidate) ? nativeCandidate : null;
       const readFinancial = async () => {
         const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
         `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
@@ -385,27 +386,42 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       if (nativeCatalog) {
         const original = partyInvoices[0]!;
         const page = visual[0]!;
-        const locator = { documentId: source.id, invoiceId: original.id,
-          ...(original.number ? { observedNumber: original.number.value } : {}) };
+        const locator = { documentId: source.id, invoiceId: original.id };
         const imageHash = sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"));
-        const requested = before.map(invoice => invoice.id === original.id
-          ? { ...invoice, nativePartySource: nativeCatalog, nativePartyReviewRequested: true as const } : invoice);
         const inferNative = dependencies.inferNativeParties ?? ((inputPage: PdfPage, catalog: NativePartyCatalog,
-          inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartySelection(inputPage, catalog, {
+          inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartyAtomSelection(inputPage, catalog, {
           ...inputLocator, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
-        let candidate: unknown;
-        try { candidate = await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
-        catch (error) {
-          if (!(error instanceof ExtractionError) || !["invalid_response", "incomplete", "limit"].includes(error.code)) throw error;
+        const readNative = async () => {
+          try { return await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
+          catch (error) {
+            if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return undefined;
+            throw error;
+          }
+        };
+        try {
+          // The source-only inspection replaces the party request; existing
+          // financial/guarded-role recovery retains authority over final facts.
+          const [financial, candidate] = await Promise.all([readReviewed(), readNative()]);
+          const observation = nativePartyObservationAnySchema.safeParse(candidate);
+          const bound = observation.success && observation.data.sourceHash === source.hash
+            && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
+            && observation.data.documentId === source.id && observation.data.invoiceId === original.id
+            && observation.data.page === page.page && observation.data.model === "deepseek-v4.1-flash";
+          invoices = financial.map(invoice => invoice.id === original.id || invoice.pages.includes(page.page)
+            ? { ...invoice, nativePartySource: nativeCatalog, nativePartyReviewRequested: true,
+              // Valid but foreign/failed observations remain private audit data.
+              // Never retarget their bindings to the recovered invoice.
+              ...(observation.success ? { nativePartyObservation: observation.data } : {}),
+              // Image binding cannot be rebuilt at assessment from text alone.
+              // Preserve a safe mismatch veto alongside the unchanged receipt.
+              ...(observation.success && !bound
+                ? { issues: [...new Set([...invoice.issues, "native_party_inspection_binding_mismatch"])] } : {}),
+            } : invoice);
+        } catch (error) {
+          controller.abort();
+          throw error;
         }
-        const observation = nativePartyObservationSchema.safeParse(candidate);
-        invoices = observation.success && observation.data.sourceHash === source.hash
-          && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
-          && observation.data.documentId === source.id && observation.data.invoiceId === original.id
-          && observation.data.page === page.page && observation.data.model === "deepseek-v4.1-flash"
-          ? requested.map(invoice => invoice.id === original.id ? { ...invoice, nativePartyObservation: observation.data } : invoice)
-          : requested;
       } else if (partyInvoices.length) {
         const locators = partyInvoices.map(invoice => ({ id: invoice.id, pages: [...invoice.pages],
           ...(invoice.number ? { observedNumber: invoice.number.value } : {}) }));

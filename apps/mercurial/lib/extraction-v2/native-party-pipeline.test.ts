@@ -1,13 +1,22 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import type { AssessmentIdentity, NativePartyCatalog, NativePartyObservation, NativePartySelection, PdfSource } from "../contracts";
-import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { extractionResultSchema, type ExtractedInvoice, type NativePartyObservationV2, type NativePartySelectionV2, type AssessmentIdentity, type NativePartyCatalog, type NativePartyObservation, type NativePartySelection, type PdfSource } from "../contracts";
+import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { syntheticPdf } from "../testing/synthetic-pdf";
 import { assessInvoice } from "../pricing-v2/assessment";
 import { buildNativePartyCatalog } from "./native-party-catalog";
-import { canInspectNativePartyCatalog } from "./native-party-billing";
+import { nativePartyCorroboration, canInspectNativePartyCatalog } from "./native-party-billing";
 import { readPdf, type PdfPage } from "./pdf";
+import { nativePartyPdf } from "../testing/native-party-pdf";
+import { nativePartyAtoms } from "./native-party-atoms";
+import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
+import { ExtractionError, type ExtractionErrorCode } from "./errors";
+import { listDocuments, type ImportDependencies } from "../imports-v2";
+import type { V2Transaction } from "../v2/data";
 import { extractInvoices } from "./index";
+
+// Keep the public serializer real while isolating the auth/service boundary.
+vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
 
 const fixtureLines = [
   "Fournisseur synthetique", "8 avenue des Nuages", "69001 Ville Fictive", "TVA FR00000000000",
@@ -224,25 +233,27 @@ describe("native party extraction and price admission", () => {
     expect(assessInvoice(JSON.parse(JSON.stringify(invoice)), identity).status).toBe("accepted");
   });
 
-  it("uses the production native adapter as the second request after the financial observation", async () => {
-    const sourcePage = (await readPdf(bytes))[0]!;
-    const catalog = buildNativePartyCatalog(sourcePage, source.hash)!;
+  it("uses the production v2 native adapter after the financial observation", async () => {
+    const { invoice, document, catalog } = await atomFinancialFixture();
     let calls = 0;
     vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-test-key");
     vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
       calls++;
       const body = JSON.parse(String(init?.body));
       expect(body.model).toBe("deepseek-v4.1-flash");
+      expect(JSON.parse(body.messages[1].content[0].text)).toMatchObject({ version: 2, sourceHash: document.hash });
       return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop",
-        message: { content: JSON.stringify({ complete: true, selection: selection(catalog) }) } }] }));
+        message: { content: JSON.stringify({ complete: true, selection: atomChoice(catalog) }) } }] }));
     });
     try {
-      const result = await extractInvoices(source, { trustedIdentity: identity, renderPage: async () => image,
-        infer: async () => ({ complete: true, processedPages: [1], invoices: [financial()] }),
+      const result = extractionResultSchema.parse(JSON.parse(JSON.stringify(await extractInvoices(document, {
+        trustedIdentity: atomIdentity,
+        infer: async () => ({ complete: true, processedPages: [1], invoices: [invoice] }),
         inferPartyPanels: async () => { throw new Error("Visual party request must not run"); },
-      });
+      }))));
       expect(calls).toBe(1);
-      expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBe("24.42000000");
+      expect(result.invoices[0]!.nativePartyObservation?.version).toBe(2);
+      expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBe("10.00000000");
     } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
 
@@ -353,7 +364,9 @@ describe("native party extraction and price admission", () => {
       const disguised = await extract([...layout, [115, 452, explicitField], [510, 452, "0.00"]]);
       const sourceRegion = disguised.nativePartySource!.regions.find(region =>
         region.rows.some(row => row.text.includes(explicitField)))!;
-      expect(disguised.nativePartyObservation!.selection.assignments.find(assignment =>
+      const legacyObservation = disguised.nativePartyObservation;
+      if (!legacyObservation || legacyObservation.version !== 1) throw new Error("Legacy fixture requires a v1 observation");
+      expect(legacyObservation.selection.assignments.find(assignment =>
         assignment.regionId === sourceRegion.id)?.role).toBe("merchandise");
       expect(assessInvoice(disguised, identity).lines[0]!.unitPrice).toBeNull();
     }
@@ -477,7 +490,7 @@ describe("native party extraction and price admission", () => {
   ] as const)("keeps the native obligation when attachment reports %s", async (_name, edit) => {
     const { invoice } = await runFixture(fixtureLines, undefined, undefined, edit);
     expect(invoice.nativePartyReviewRequested).toBe(true);
-    expect(invoice.nativePartyObservation).toBeUndefined();
+    expect(invoice.nativePartyObservation).toBeDefined();
     expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
   });
 
@@ -491,4 +504,314 @@ describe("native party extraction and price admission", () => {
     const financialIssue = { ...benign, issues: ["Unresolved printed amount"] };
     expect(assessInvoice(financialIssue, identity).lines[0]!.unitPrice).toBeNull();
   });
+});
+
+const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
+const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
+  version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant Exemple"],
+  addressLines: ["9 rue des Jardins", "75001 Paris"], countryNames: ["France"],
+  legalIds: [{ kind: "siren", value: "987654321" }],
+}] };
+function atomChoice(catalog: NativePartyCatalog, seller = atomSeller): NativePartySelectionV2 {
+  const atoms = nativePartyAtoms(catalog)!;
+  const billing = catalog.regions.find(region => region.rows.some(row => row.text.startsWith("Facture a")))!;
+  const header = catalog.baselineRows.find(row => /Designation/.test(row.text))!;
+  const body = catalog.baselineRows.filter(row => /Farine exemple|Pommes exemple/.test(row.text));
+  const totals = catalog.baselineRows.filter(row => /Total HT/.test(row.text));
+  const role = (atom: typeof atoms[number]): NativePartySelectionV2["assignments"][number]["role"] => {
+    if (atom.parentRegionId === billing.id) return "billing";
+    if (atom.baselineId === header.id || body.some(row => row.id === atom.baselineId)) return "merchandise";
+    if (totals.some(row => row.id === atom.baselineId)) return "totals";
+    if (/^(?:Facture |Date facture|Commande|Reference client|Bon de livraison)/.test(atom.text)) return "invoice_metadata";
+    if (atom.text === seller || /^(?:12 rue|75002)/.test(atom.text)) return "issuer_header";
+    if (/^(?:SARL|TVA :|SIRET|SIREN|R.C.S.|APE :)/.test(atom.text)) return "legal_issuer";
+    if (/^(?:Telephone|Fax|Contact|E-mail)/.test(atom.text) || catalog.baselineRows.find(row => row.id === atom.baselineId)?.text.startsWith("E-mail :")) return "contact";
+    if (/^(?:Banque|IBAN|BIC|Paiement|Penalites)/.test(atom.text)) return "payment";
+    return "administrative";
+  };
+  const assignments = atoms.map(atom => ({ atomId: atom.atomId, role: role(atom) }));
+  const ids = (type: string) => assignments.filter(item => item.role === type).map(item => item.atomId);
+  return { version: 2, assignments, billingRegionId: billing.id, issuerNameAddressAtomIds: ids("issuer_header"),
+    issuerLegalAtomIds: ids("legal_issuer"), invoiceAnchorAtomIds: atoms.filter(atom => role(atom) === "invoice_metadata" && /^(?:Facture |Date facture)/.test(atom.text)).map(atom => atom.atomId),
+    table: { headerBaselineId: header.id, bodyBaselineIds: body.map(row => row.id), totalsBaselineIds: totals.map(row => row.id) },
+    judgments: { recipientRole: "billing", legalIssuerRelation: "same_issuer", nativeRemainder: "accounted",
+      imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] };
+}
+
+async function atomFinancialFixture(unsupportedGeometry = false, seller = atomSeller) {
+  const input = nativePartyPdf({ ...(unsupportedGeometry ? { additions: [{ text: "Uninspectable source context", x: -20, y: 400 }] } : {}), replacements: { [atomSeller]: seller, "6,125": "10", "12,25": "20", "15,75": "23,50" } });
+  const page = (await readPdf(input))[0]!;
+  const catalog = buildNativePartyCatalog(page, digest(input))!;
+  const header = catalog.baselineRows.find(row => row.text.startsWith("Designation"))!;
+  const body = catalog.baselineRows.filter(row => /Farine exemple|Pommes exemple/.test(row.text));
+  expect(header.text).toBe("Designation | Quantite | Unite | Prix HT | Montant HT | TVA");
+  expect(body.map(row => row.text)).toEqual(["Farine exemple | 2 | kg | 10 | 20 | A", "Pommes exemple | 1 | kg | 3,5 | 3,50 | B"]);
+  const invoice = syntheticInvoice({ seller: { name: printed(seller), taxId: printed("FR00123456789"), address: null },
+    buyer: { name: printed("Restaurant Exemple"), taxId: null, address: null },
+    lines: body.map((row, index) => syntheticLine({ id: `atom-line-${index}`, position: index + 1,
+      description: printed(index ? "Pommes exemple" : "Farine exemple", row.text), supplierReference: null,
+      quantity: printed(index ? "1" : "2", `${header.text}\n${row.text}`), quantityUnit: printed("kg", `${header.text}\n${row.text}`),
+      discounts: [], unitPrice: printed(index ? "3.5" : "10", row.text), unitPriceColumn: printed("Prix HT", header.text), priceBasis: null,
+      netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text })),
+    totals: { net: printed("23.5"), tax: null, gross: null } });
+  return { invoice, document: { ...source, hash: digest(input), readBytes: async () => input }, catalog };
+}
+async function runAtomRecovery(options: {
+  seller?: string;
+  incomplete?: boolean;
+  invalidReply?: "malformed" | "truncated" | "refused" | "wrong-model" | "oversized";
+  billingOnly?: boolean;
+  before?: (invoice: ExtractedInvoice) => void;
+  after?: (invoices: ExtractedInvoice[]) => void;
+  observation?: (value: NativePartyObservationV2) => unknown;
+  failure?: ExtractionErrorCode;
+  roles?: boolean;
+  dispatches?: string[];
+  timeBudgetMs?: number;
+  slowNative?: boolean;
+  financialFailure?: boolean;
+  unsupportedGeometry?: boolean;
+} = {}) {
+  const { invoice: corrected, document, catalog } = await atomFinancialFixture(options.unsupportedGeometry, options.seller);
+  const choice = atomChoice(catalog, options.seller);
+  if (options.incomplete) { choice.issues = ["Synthetic unresolved source context"]; choice.conflicts = ["Synthetic conflicting source role"]; }
+  const raw = options.invalidReply === "malformed" ? "{PRIVATE_RAW_SENTINEL"
+    : options.invalidReply === "oversized" ? "PRIVATE_RAW_SENTINEL".repeat(20_000)
+    : JSON.stringify({ model: options.invalidReply === "wrong-model" ? "wrong-model" : "deepseek-v4.1-flash",
+      choices: [{ finish_reason: options.invalidReply === "truncated" ? "length" : "stop",
+        message: { content: options.invalidReply === "refused" ? null : JSON.stringify({ complete: !options.incomplete, selection: choice }) } }] });
+  let request = ""; let imageHash = ""; let receipt: NativePartyObservationV2 | undefined;
+  const original = structuredClone(corrected);
+  if (!options.billingOnly) original.lines[0]!.netAmount = null;
+  options.before?.(original);
+  const final = [structuredClone(corrected)]; options.after?.(final);
+  let financialCalls = 0; let nativeCalls = 0; let visualCalls = 0;
+  const signals: AbortSignal[] = [];
+  const result = await extractInvoices(document, { trustedIdentity: atomIdentity, timeBudgetMs: options.timeBudgetMs,
+    infer: async (_pages, _hash, _reason, signal) => { if (signal) signals.push(signal); financialCalls++; options.dispatches?.push("financial");
+      if (options.financialFailure && financialCalls === 2) throw new ExtractionError("incomplete", "Synthetic financial failure");
+      return {
+      complete: true, processedPages: [1], invoices: financialCalls === 1 ? [original] : final }; },
+    ...(options.roles ? { inferRoles: async (_pages: PdfPage[], _hash: string, locators: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => {
+      options.dispatches?.push("role"); if (signal) signals.push(signal);
+      return { documentId: document.id, complete: true, reviews: [{ invoiceId: locators[0]!.id, pages: locators[0]!.pages,
+        decision: "unresolved", issuer: null, billedRecipient: null, issuerSupport: [], recipientSupport: [],
+        paymentContext: { role: "unresolved", evidence: [] }, contradictions: [], unresolvedReasons: ["Synthetic role unresolved"] }] };
+    } } : {}),
+    inferPartyPanels: async () => { visualCalls++; options.dispatches?.push("visual"); return []; },
+    inferNativeParties: async (page, currentCatalog, locator, signal) => {
+      nativeCalls++; options.dispatches?.push("native"); if (signal) signals.push(signal);
+      expect(currentCatalog).toEqual(catalog);
+      expect(page.nativeLayout).toBeDefined();
+      expect(locator).toEqual({ documentId: document.id, invoiceId: corrected.id });
+      if (options.failure) throw new ExtractionError(options.failure, "Synthetic selector failure");
+      const observed = await inferNativePartyAtomSelection(page, currentCatalog, { ...locator, apiKey: "synthetic-key", signal,
+        fetch: async (_input, init) => { request = String(init?.body);
+          imageHash = digest(Buffer.from(page.image!.split(",")[1]!, "base64"));
+          return options.slowNative
+          ? new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }))
+          : new Response(raw); } });
+      receipt = structuredClone(observed);
+      return options.observation ? options.observation(observed) : observed;
+    },
+  });
+  return { result: extractionResultSchema.parse(JSON.parse(JSON.stringify(result))), original, corrected,
+    calls: [financialCalls, nativeCalls, visualCalls], signals, receipt,
+    bindings: { sourceHash: document.hash, catalogHash: catalog.catalogHash, imageHash, requestHash: digest(Buffer.from(request)), responseHash: digest(Buffer.from(raw)), documentId: document.id, invoiceId: corrected.id, page: 1 } };
+}
+describe("source-only native atom mixed recovery", () => {
+  it("replaces the visual request once, recovers finances, and assesses the final invoice", async () => {
+    const { result, original, corrected, calls, signals } = await runAtomRecovery();
+    const invoice = result.invoices[0]!;
+    expect(calls).toEqual([2, 1, 0]);
+    expect(new Set(signals).size).toBe(1);
+    expect(invoice.lines).toEqual(corrected.lines);
+    expect(invoice.lines.map(row => row.rawText)).toEqual(original.lines.map(row => row.rawText));
+    expect(invoice.nativePartyObservation?.version).toBe(2);
+    expect(invoice.visualPartyReviewRequested).toBeUndefined();
+    expect(assessInvoice(invoice, atomIdentity).status).toBe("accepted");
+    expect(assessInvoice(invoice, atomIdentity).lines[0]!.unitPrice).toBe("10.00000000");
+  });
+  it("does not reread finances for billing-only inspection", async () => {
+    const { result, calls } = await runAtomRecovery({ billingOnly: true });
+    expect(calls).toEqual([1, 1, 0]);
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).status).toBe("accepted");
+  });
+  it("allows a final frame and party correction agreeing with complete selected source", async () => {
+    const { result, calls } = await runAtomRecovery({ before: invoice => {
+      invoice.number = printed("WRONG-001"); invoice.date = printed("2026-09-02"); invoice.seller.name = printed("Misread supplier"); invoice.buyer.name = printed("Misread buyer");
+    } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).status).toBe("accepted");
+  });
+  it.each(["frame", "party"])("withholds admission when final %s disagrees with selected source", async kind => {
+    const { result, calls } = await runAtomRecovery({ after: invoices => {
+      if (kind === "frame") invoices[0]!.number = printed("WRONG-001"); else invoices[0]!.seller.name = printed("Wrong final supplier");
+    } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it("ordinary financial reread cannot clear an earlier source-role conflict", async () => {
+    const { result, original, calls } = await runAtomRecovery({ before: invoice => {
+      invoice.seller.name = printed(atomSeller, `Facture a : ${atomSeller}`);
+    } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(result.invoices[0]!.seller).toEqual(original.seller);
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it.each(["invalid_response", "incomplete", "limit"] as const)("retains inspection after %s with no visual fallback", async failure => {
+    const { result, calls } = await runAtomRecovery({ failure });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(result.invoices[0]!.nativePartyReviewRequested).toBe(true);
+    expect(result.invoices[0]!.nativePartySource).toBeDefined();
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it("retains semantic failure and final financial issues", async () => {
+    const { result, calls } = await runAtomRecovery({ observation: value => { value.selection.judgments.recipientRole = "unknown"; return value; },
+      after: invoices => { invoices[0]!.issues = ["Unresolved financial evidence"]; } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(result.invoices[0]!.issues).toEqual(["Unresolved financial evidence"]);
+    expect(result.invoices[0]!.nativePartyObservation?.selection.judgments.recipientRole).toBe("unknown");
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it.each(["sourceHash", "catalogHash", "imageHash", "documentId", "invoiceId", "page", "model"] as const)("retains foreign %s privately without retargeting", async key => {
+    const { result, calls } = await runAtomRecovery({ observation: value => {
+      if (key === "page") value.page = 2;
+      else value[key] = key.endsWith("Hash") ? "f".repeat(64) : "foreign";
+      return value;
+    } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(result.invoices[0]!.nativePartyObservation?.[key]).toBe(key === "page" ? 2 : key.endsWith("Hash") ? "f".repeat(64) : "foreign");
+    expect(result.invoices[0]!.issues).toContain("native_party_inspection_binding_mismatch");
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it.each([false, true])("propagates ID-or-page inspection after a split, failed=%s", async failed => {
+    const { result, calls } = await runAtomRecovery({ failure: failed ? "invalid_response" : undefined,
+      after: invoices => { invoices.push({ ...structuredClone(invoices[0]!), id: "split-invoice", lines: [] }); } });
+    expect(calls).toEqual([2, 1, 0]);
+    expect(result.invoices).toHaveLength(2);
+    for (const invoice of result.invoices) {
+      expect(invoice.nativePartyReviewRequested).toBe(true);
+      expect(invoice.nativePartySource).toBeDefined();
+      expect(assessInvoice(invoice, atomIdentity).status).not.toBe("accepted");
+      if (!failed) expect(invoice.nativePartyObservation?.invoiceId).toBe("invoice-synthetic");
+    }
+  });
+  it.each(["document", "invoice", "page"])("rejects financial %s reassignment instead of rebinding inspection", async kind => {
+    await expect(runAtomRecovery({ after: invoices => {
+      if (kind === "document") invoices[0]!.documentId = "foreign";
+      if (kind === "invoice") invoices[0]!.id = "foreign";
+      if (kind === "page") invoices[0]!.pages = [2];
+    } })).rejects.toMatchObject({ code: kind === "invoice" ? "incomplete" : "invalid_response" });
+  });
+  it("retains the existing guarded role recovery slot and its financial rows", async () => {
+    const dispatches: string[] = [];
+    const { result, original } = await runAtomRecovery({ roles: true, billingOnly: true, dispatches,
+      before: invoice => { invoice.seller.name = printed(atomSeller, `Facture a : ${atomSeller}`); } });
+    expect(dispatches).toEqual(["financial", "role", "native"]);
+    expect(result.invoices[0]!.lines).toEqual(original.lines);
+    expect(result.invoices[0]!.seller).toEqual(original.seller);
+    expect(result.invoices[0]!.nativePartyObservation?.version).toBe(2);
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+  it.each(["timeout", "suspended", "network"] as const)("propagates native %s without weaker recovery or another selector", async failure => {
+    const dispatches: string[] = [];
+    await expect(runAtomRecovery({ failure, dispatches })).rejects.toMatchObject({ code: failure });
+    expect(dispatches).toEqual(["financial", "financial", "native"]);
+  });
+  it("cancels native transport at the common remaining extraction deadline", async () => {
+    const dispatches: string[] = [];
+    await expect(runAtomRecovery({ timeBudgetMs: 3000, slowNative: true, dispatches })).rejects.toMatchObject({ code: "timeout" });
+    expect(dispatches).toEqual(["financial", "financial", "native"]);
+  });
+  it("propagates financial recovery failure even with successful native inspection", async () => {
+    const dispatches: string[] = [];
+    await expect(runAtomRecovery({ financialFailure: true, dispatches })).rejects.toMatchObject({ code: "incomplete" });
+    expect(dispatches).toEqual(["financial", "financial", "native"]);
+  });
+  it.each(["missing quantity", "missing unit", "reconciliation", "provider issue"])("retains final %s veto despite positive native proof", async problem => {
+    const { result } = await runAtomRecovery({ after: invoices => {
+      const invoice = invoices[0]!;
+      if (problem === "missing quantity") invoice.lines[0]!.quantity = null;
+      if (problem === "missing unit") invoice.lines[0]!.quantityUnit = null;
+      if (problem === "reconciliation") invoice.totals.net = printed("100");
+      if (problem === "provider issue") invoice.issues = ["Unresolved source amount"];
+    } });
+    expect(result.invoices[0]!.nativePartyObservation?.selection.judgments.recipientRole).toBe("billing");
+    expect(assessInvoice(result.invoices[0]!, atomIdentity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it("keeps retained foreign source/receipt and secret sentinels out of real public document summaries", async () => {
+    const { result } = await runAtomRecovery({ observation: value => { value.imageHash = "f".repeat(64); return value; } });
+    const stored = result.invoices[0]!;
+    const context = { userId: "synthetic-user", establishmentId: "synthetic-establishment" };
+    const db = { $transaction: async (operation: (tx: V2Transaction) => Promise<unknown>) => operation({
+      establishmentMember: { findUnique: async () => ({ id: "synthetic-member" }) },
+      $queryRaw: async () => [{ id: stored.documentId, filename: "synthetic.pdf", status: "completed", issues: [],
+        createdAt: new Date("2026-09-30T00:00:00.000Z"), total: 1n, rank: 1n,
+        storageLocator: "PRIVATE_ORIGINAL_SENTINEL", rawPayload: "PRIVATE_PROVIDER_SENTINEL", apiKey: "PRIVATE_SECRET_SENTINEL" }],
+      v2ImportTask: { findMany: async () => [] },
+      v2Invoice: { findMany: async () => [{ id: stored.id, documentId: stored.documentId, status: "indeterminate",
+        reasons: ["native_party_inspection_binding_mismatch"], extracted: stored, rawPayload: "PRIVATE_PROVIDER_SENTINEL" }] },
+    } as unknown as V2Transaction) } as unknown as NonNullable<ImportDependencies["db"]>;
+    const summaries = await listDocuments(context, { db });
+    expect(summaries).toEqual([{ id: stored.documentId, filename: "synthetic.pdf", status: "completed", issues: [],
+      createdAt: "2026-09-30T00:00:00.000Z", task: null, invoices: [{ id: stored.id, status: "indeterminate", reasons: ["native_party_inspection_binding_mismatch"] }] }]);
+    const serialized = JSON.stringify(summaries);
+    expect(serialized).not.toMatch(/nativeParty|catalogHash|requestHash|responseHash|rawPayload|PRIVATE_|FOURNISSEUR|9 rue des Jardins/);
+    expect(stored.nativePartyObservation?.imageHash).toBe("f".repeat(64));
+  });
+
+  it("routes mixed recovery through visual inspection before native dispatch for unsupported source geometry", async () => {
+    const { result, calls } = await runAtomRecovery({ unsupportedGeometry: true });
+    expect(calls).toEqual([2, 0, 1]);
+    expect(result.invoices[0]!.nativePartyReviewRequested).toBeUndefined();
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBe(true);
+  });
+  it.each(["malformed", "truncated", "refused", "wrong-model", "oversized"] as const)("keeps strict %s adapter failures sticky without retaining raw payloads", async invalidReply => {
+    const logs = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+    try {
+      const { result, calls } = await runAtomRecovery({ invalidReply });
+      const invoice = result.invoices[0]!;
+      expect(calls).toEqual([2, 1, 0]);
+      expect(invoice.nativePartyReviewRequested).toBe(true);
+      expect(invoice.nativePartySource).toBeDefined();
+      expect(invoice.nativePartyObservation).toBeUndefined();
+      expect(nativePartyCorroboration(invoice, atomIdentity).supported).toBe(false);
+      expect(assessInvoice(invoice, atomIdentity).lines.every(line => line.unitPrice === null)).toBe(true);
+      expect(JSON.stringify(result)).not.toContain("PRIVATE_RAW_SENTINEL");
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
+    } finally { for (const log of logs) log.mockRestore(); }
+  });
+  it("retains the real adapter's complete:false selection issues, conflicts and bindings as private failed evidence", async () => {
+    const { result, calls, receipt, bindings } = await runAtomRecovery({ incomplete: true });
+    const invoice = result.invoices[0]!;
+    expect(calls).toEqual([2, 1, 0]);
+    expect(invoice.nativePartyObservation).toMatchObject({ ...bindings, version: 2, complete: false,
+      model: "deepseek-v4.1-flash", provenance: "native-anchored-model-role",
+      selection: { issues: ["Synthetic unresolved source context"], conflicts: ["Synthetic conflicting source role"] } });
+    expect(invoice.nativePartyObservation).toEqual(receipt);
+    expect(invoice.nativePartyReviewRequested).toBe(true);
+    expect(invoice.nativePartySource?.sourceHash).toBe(bindings.sourceHash);
+    expect(nativePartyCorroboration(invoice, atomIdentity).supported).toBe(false);
+    expect(assessInvoice(invoice, atomIdentity).lines.every(line => line.unitPrice === null)).toBe(true);
+  });
+  it.each([
+    ["Coordonnees bancaires : Banque Exemple", false],
+    ["Paiement : Fournisseur Exemple", false],
+    ["Virement : Fournisseur Exemple", false],
+    [atomSeller, true],
+  ] as const)("checks the whole seller field before copied equality: %s", async (seller, accepted) => {
+    const { result, calls } = await runAtomRecovery({ billingOnly: true, seller });
+    const invoice = result.invoices[0]!;
+    expect(calls).toEqual([1, 1, 0]);
+    expect(invoice.nativePartyObservation?.complete).toBe(true);
+    expect(invoice.nativePartySource?.nativeText).toContain(seller);
+    expect(invoice.seller.name?.value).toBe(seller);
+    expect(nativePartyCorroboration(invoice, atomIdentity).supported).toBe(accepted);
+    const assessment = assessInvoice(invoice, atomIdentity);
+    expect(assessment.status === "accepted").toBe(accepted);
+    expect(assessment.lines[0]!.unitPrice).toBe(accepted ? "10.00000000" : null);
+  });
+
 });
