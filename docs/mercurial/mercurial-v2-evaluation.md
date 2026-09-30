@@ -26,6 +26,8 @@ At `c171a61` on 29 September 2026, fresh provider runs against the unchanged inf
 
 An independent audit recomputed both scores from the immutable captures and verified source/configuration hashes. A separate offline replay of the exact recorded provider HTTP responses reproduced both full results with zero unmatched requests and no network/provider call. This establishes replay reproducibility, not a new model measurement. All earlier reports and failed measurements remain preserved.
 
+On 30 September 2026, the first bounded INITIAL15 replay with DeepSeek v4.1 Flash Max was stopped after six attempted PDFs: one completed, four timed out and one was interrupted. Nine PDFs were not attempted. An offline partial score from the completed PDF recovered 2/39 raw rows and 6/117 printed values, with no admitted price. Missing documents retain their denominators; this failed, incomplete measurement cannot qualify extraction or be resumed by resetting its allowance. Ten request slots were consumed, nine finalized and one remained interrupted; usage is unknown for six requests. Later source-only native-party and quantity-null request changes need a separate frozen measurement. No live GPT 6 Luna Max comparison has been performed, and effort labels alone establish neither equivalent compute nor invoice accuracy.
+
 ## Replay
 
 From `apps/app` with Node 22, an active OpenCode Go key, and the V2 runtime dependencies installed:
