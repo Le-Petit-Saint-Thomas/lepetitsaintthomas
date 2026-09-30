@@ -74,7 +74,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     if (controller.signal.aborted) throw new ExtractionError("timeout", "OpenCode Go timed out");
     const request = buildProviderRequest(profile, SYSTEM, content, 48_000);
     const result = await (options.fetch ?? fetch)(request.endpoint, {
-      method: "POST", signal: controller.signal,
+      method: "POST", signal: controller.signal, redirect: "error",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` },
       body: request.body,
     });

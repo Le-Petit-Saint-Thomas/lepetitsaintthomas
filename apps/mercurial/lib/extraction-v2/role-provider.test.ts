@@ -45,11 +45,13 @@ describe("compact role transport", () => {
 
 // Behavioral controls for the two supported transports; external fetch only is synthetic.
 describe("selected profile transport", () => {
-  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("uses %s exactly once and keeps the source projection", async model => {
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("uses %s exactly once with redirect rejection and keeps the source projection", async model => {
     let calls = 0; let url = ""; let body = "";
+    let transport: Request | undefined;
     const value = {};
     const fetch: typeof globalThis.fetch = async (input, init) => {
       calls++; url = String(input); body = String(init?.body);
+      transport = new Request(input, init);
       const text = JSON.stringify(value);
       return new Response(JSON.stringify(model === "deepseek-v4.1-flash"
         ? { model, choices: [{ finish_reason: "stop", message: { content: text } }] }
@@ -57,6 +59,7 @@ describe("selected profile transport", () => {
     };
     const result = await inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch });
     expect(calls).toBe(1);
+    expect(transport?.redirect).toBe("error");
     expect(url).toBe(`https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
     const request = JSON.parse(body);
     if (model === "gpt-6-luna") {
