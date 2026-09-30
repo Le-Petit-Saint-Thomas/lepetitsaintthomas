@@ -27,4 +27,8 @@ Services are grouped under `lib/pricing-v2` (pure assessment/selection), `lib/im
 
 Stored `ExtractedInvoice` values may include server-owned `reviewFindings` (`code`, `message`, optional `lineId` and `evidence`, `blocksInvoice`, and `scope: "eligibility" | "financial"`). `issues` retains provider observations verbatim. Assessment refreshes the finding snapshot from the current invoice and trusted identity; older invoices without this field remain valid. The provider response contract excludes `reviewFindings`.
 
+The private extraction JSON may also retain `nativePartySource`, `nativePartyObservation` and `nativePartyReviewRequested`. These are server-owned source/provenance and inspection-obligation fields. They are excluded from the financial provider schema and public document summaries; assessment verifies the catalog and recomputes support from the current invoice and trusted server identity. The selector returns region IDs and judgments, never replacement source text, geometry or financial fields.
+
+Duplicate invoice versions compare only business observations (`kind`, parties, number/date/currency, lines, charges and totals); `apps/app/lib/imports-v2/fingerprint.ts` excludes source catalogs, model-run hashes/timestamps, inspection obligations and audit findings from the fingerprint. The private extracted record still retains those fields.
+
 UI mutations run through a serialized save queue. A conflict leaves the unsaved user edit visible and requires an explicit reload/reapplication; it must not overwrite a newer revision automatically. Exports are requested only after pending saves settle.
