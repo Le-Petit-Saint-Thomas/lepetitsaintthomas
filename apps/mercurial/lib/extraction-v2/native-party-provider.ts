@@ -1,3 +1,6 @@
+import type { ExtractionModel } from "../contracts";
+import { resolveModelProfile } from "./model-profile";
+import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -7,8 +10,6 @@ import { canInspectNativePartyCatalog } from "./native-party-billing";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 
-const MODEL = "deepseek-v4.1-flash";
-const ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions";
 const MAX_REQUEST_BYTES = 30_000_000;
 const MAX_RESPONSE_BYTES = 350_000;
 const MAX_CONTENT_BYTES = 240_000;
@@ -35,11 +36,12 @@ Record unresolved actual role/source problems in conflicts/issues and the explic
 
 export interface NativePartyProviderOptions {
   documentId: string; invoiceId: string; observedNumber?: string;
-  apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
+  model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
 }
 
 export async function inferNativePartySelection(page: PdfPage, catalog: NativePartyCatalog,
   options: NativePartyProviderOptions): Promise<NativePartyObservation> {
+  const profile = resolveModelProfile(options.model);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
@@ -61,12 +63,10 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
       fragments: row.fragments.map(fragment => ({ regionId: fragment.regionId, text: fragment.text, bounds: fragment.bounds, itemIds: fragment.itemIds })) })),
     residual: catalog.nativeLayout.items.filter(item => catalog.residualItemIds.includes(item.id) && item.str.trim())
       .map(item => ({ id: item.id, text: item.str })), };
-  const body = JSON.stringify({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max",
-    response_format: { type: "json_object" }, max_tokens: 24_000,
-    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: [
+  const { endpoint, body } = buildProviderRequest(profile, SYSTEM, [
       { type: "text", text: JSON.stringify({ ...locators.data, catalog: projection }) },
-      { type: "image_url", image_url: { url: page.image } },
-    ] }] });
+      { type: "image_url", image_url: { url: page.image! } },
+    ], 24_000);
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Native party request exceeds limit");
   const requestHash = digest(body);
   const remaining = deadline - Date.now();
@@ -82,7 +82,7 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
   else options.signal?.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(abort, remaining);
   try {
-    const response = await (options.fetch ?? fetch)(ENDPOINT, { method: "POST", redirect: "error", signal: controller.signal,
+    const response = await (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development",
         "x-opencode-session": `mercurial-${catalog.sourceHash}` }, body });
     if (!response.ok) {
@@ -105,16 +105,10 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
     let envelope: unknown;
     try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
     catch { invalid("Native party envelope is not valid JSON"); }
-    const parsedEnvelope = z.object({ model: z.literal(MODEL), choices: z.array(z.object({
-      finish_reason: z.string(), message: z.object({ content: z.unknown() }).optional(),
-    })).length(1) }).safeParse(envelope);
-    if (!parsedEnvelope.success) invalid("Native party envelope is malformed or model-mismatched");
-    const choice = parsedEnvelope.data.choices[0]!;
-    if (["length", "content_filter"].includes(choice.finish_reason)) throw new ExtractionError("incomplete", "Native party completion is truncated");
-    if (choice.finish_reason !== "stop" || typeof choice.message?.content !== "string") invalid("Native party completion did not finish cleanly");
-    if (Buffer.byteLength(choice.message.content) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Native party JSON exceeds limit");
+    const completion = parseProviderEnvelope(envelope, profile);
+    if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Native party JSON exceeds limit");
     let value: unknown;
-    try { value = JSON.parse(choice.message.content); } catch { invalid("Native party content is not JSON"); }
+    try { value = JSON.parse(completion.text); } catch { invalid("Native party content is not JSON"); }
     const parsed = responseSchema.safeParse(value);
     if (!parsed.success) invalid("Native party response does not match its schema");
     const selection = parsed.data.selection;
@@ -127,7 +121,7 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
       invalid("Native party region assignment is invalid");
     return nativePartyObservationSchema.parse({ version: 1, provenance: "native-anchored-model-role",
       sourceHash: catalog.sourceHash, catalogHash: catalog.catalogHash, imageHash, requestHash, responseHash: digest(raw),
-      model: MODEL, observedAt: new Date().toISOString(), documentId: locators.data.documentId,
+      model: completion.model, observedAt: new Date().toISOString(), documentId: locators.data.documentId,
       invoiceId: locators.data.invoiceId, page: catalog.page, complete: parsed.data.complete, selection });
   } catch (error) {
     if (error instanceof ExtractionError) throw error;

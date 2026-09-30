@@ -24,7 +24,9 @@ describe("invoice business fingerprint", () => {
           imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] },
     };
     reviewed.sourceContext = { exclusivePages: [1], nativePages: [{ page: 1, text: "private source" }] };
+    reviewed.sourceContext!.providerModel = "deepseek-v4.1-flash";
     const repeated = structuredClone(reviewed);
+    repeated.sourceContext!.providerModel = "gpt-6-luna";
     repeated.nativePartyObservation!.observedAt = "2026-10-01T00:00:00.000Z";
     repeated.nativePartyObservation!.requestHash = "f".repeat(64);
     repeated.nativePartyObservation!.responseHash = "1".repeat(64);

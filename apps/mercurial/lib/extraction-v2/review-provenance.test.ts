@@ -24,7 +24,7 @@ async function extract(first: ExtractedInvoice, second = first) {
     infer: async (pages, hash, reason, signal) => {
       if (reason) reasons.push(reason);
       return inferWithDeepSeek(pages, hash, { apiKey: "synthetic-key", documentId: source.id, reason, signal,
-        fetch: async () => new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: {
+        fetch: async () => new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop", message: {
           content: JSON.stringify({ complete: true, processedPages: [1], invoices: [++calls === 1 ? first : second] }),
         } }] })),
       });

@@ -282,3 +282,77 @@ describe("visual party observation adapter", () => {
     expect(await outcome).toBe("timeout"); expect(cancelled).toBe(true); expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// Behavioral controls for the two supported transports; external fetch only is synthetic.
+describe("selected profile transport", () => {
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("uses %s exactly once and keeps the source projection", async model => {
+    let calls = 0; let url = ""; let body = "";
+    const value = { ...payload(), complete: false };
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      calls++; url = String(input); body = String(init?.body);
+      const text = JSON.stringify(value);
+      return new Response(JSON.stringify(model === "deepseek-v4.1-flash"
+        ? { model, choices: [{ finish_reason: "stop", message: { content: text } }] }
+        : { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text }] }] }));
+    };
+    const privateRuntimeExtras = { trustedIdentity: { buyerNames: ["MODEL_SENTINEL_TRUSTED"] }, buyer: "MODEL_SENTINEL_BUYER", financialInterpretation: "MODEL_SENTINEL_FINANCIAL", priorPartyObservations: "MODEL_SENTINEL_PRIOR", providerModel: "MODEL_SENTINEL_PROVENANCE" };
+    const result = await inferVisualPartyPanels(pages, SOURCE, { ...options, ...privateRuntimeExtras, model, fetch });
+    expect(calls).toBe(1);
+    expect(body).not.toContain("MODEL_SENTINEL");
+    expect(url).toBe(`https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+    const request = JSON.parse(body);
+    if (model === "gpt-6-luna") {
+      expect(request).toMatchObject({ model, reasoning: { effort: "max" }, max_output_tokens: 24000, text: { format: { type: "json_object" } }, stream: false });
+      for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
+    } else {
+      // Immutable full-body capture from BASE 3dd0c8d using this synthetic fixture.
+      // Includes SYSTEM/schema, ordered source projection and image data URL.
+      expect(Buffer.byteLength(body)).toBe(7677);
+      expect(digest(body)).toBe("7972a8f698af70db4e4b5a8cb6ab3274f4899333d87e5fcb10c7389be6e3c6d1");
+      expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 24000, messages: request.messages }));
+    }
+    const observed = Array.isArray(result) ? result[0] : result; expect(observed).toMatchObject({ model, complete: false });
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("rejects wrong model for %s with one attempt", async model => {
+    let calls = 0;
+    const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ model: "foreign-private-model", choices: [{ finish_reason: "stop", message: { content: "{}" } }] })); };
+    await expect(inferVisualPartyPanels(pages, SOURCE, { ...options, model, fetch })).rejects.toMatchObject({ code: "invalid_response", message: "Provider model does not match the selected profile" });
+    expect(calls).toBe(1);
+  });
+});
+
+describe("profile safety boundaries", () => {
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("keeps %s envelope/content caps and rejects raw JSON without retry", async model => {
+    for (const raw of ["{bad-json", "x".repeat(350000 + 1), JSON.stringify(model === "gpt-6-luna"
+      ? { object: "response", id: "resp", model, status: "completed", output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: "x".repeat(240000 + 1) }] }] }
+      : { model, choices: [{ finish_reason: "stop", message: { content: "x".repeat(240000 + 1) } }] })]) {
+      let calls = 0; const extra = {};
+      const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(raw); };
+      await expect(inferVisualPartyPanels(pages, SOURCE, { ...options, model, fetch, ...extra })).rejects.toMatchObject({ code: raw === "{bad-json" ? "invalid_response" : "limit" });
+      expect(calls).toBe(1);
+    }
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("suspends explicit %s refusals once", async model => {
+    let calls = 0; const extra = {};
+    const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(JSON.stringify(model === "gpt-6-luna"
+      ? { object: "response", id: "resp", model, status: "completed", output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "refusal", refusal: "PRIVATE_RAW" }] }] }
+      : { model, choices: [{ finish_reason: "stop", message: { content: null, refusal: "PRIVATE_RAW" } }] })); };
+    await expect(inferVisualPartyPanels(pages, SOURCE, { ...options, model, fetch, ...extra })).rejects.toMatchObject({ code: "suspended" }); expect(calls).toBe(1);
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("actively cancels %s streams at stage ceiling and external abort", async model => {
+    vi.useFakeTimers();
+    try {
+      for (const external of [false, true]) {
+        let cancelled = false; let signal: AbortSignal | null | undefined; let calls = 0;
+        const controller = new AbortController(); const extra = { timeoutMs: 9999999, signal: controller.signal };
+        const fetch: typeof globalThis.fetch = async (_url, init) => { calls++; signal = init?.signal; return new Response(new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } })); };
+        const pending = inferVisualPartyPanels(pages, SOURCE, { ...options, model, fetch, ...extra }).then(() => "unexpected success", error => error.code);
+        await vi.advanceTimersByTimeAsync(1);
+        if (external) controller.abort(); else await vi.advanceTimersByTimeAsync(120000);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(signal?.aborted).toBe(true); expect(cancelled).toBe(true);
+        expect(await pending).toBe("timeout"); expect(calls).toBe(1); expect(vi.getTimerCount()).toBe(0);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+});

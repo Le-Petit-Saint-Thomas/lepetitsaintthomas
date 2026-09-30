@@ -203,6 +203,8 @@ export const reviewFindingSchema = z.strictObject({
   scope: z.enum(["eligibility", "financial"]),
 });
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
+export const extractionModelSchema = z.enum(["deepseek-v4.1-flash", "gpt-6-luna"]);
+export type ExtractionModel = z.infer<typeof extractionModelSchema>;
 export const extractedInvoiceSchema = z.strictObject({
   id,
   documentId: id,
@@ -212,6 +214,7 @@ export const extractedInvoiceSchema = z.strictObject({
   // Native pages are complete, unaltered and bounded; visual quotes never enter
   // this field. The provider response schema explicitly omits it.
   sourceContext: z.strictObject({
+    providerModel: extractionModelSchema.optional(),
     exclusivePages: z.array(z.number().int().positive()),
     nativePages: z.array(evidenceSchema.extend({ text: z.string().min(1).max(8192) })).max(16),
   }).optional(),

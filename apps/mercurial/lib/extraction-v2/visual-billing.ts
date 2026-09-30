@@ -1,3 +1,4 @@
+import { persistedProviderModel } from "./model-profile";
 import { assessmentIdentitySchema, visualPartyObservationSchema,
   type AssessmentIdentity, type BuyerLegalIdentifier, type BuyerPostalIdentity, type ExtractedInvoice, type VisualPartyReview } from "../contracts";
 import { billingIdentityEvidence } from "./billing";
@@ -402,7 +403,7 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   if (!parsed.success || !configured.success) return no("visual_billing_invalid_contract");
   const observation = parsed.data;
   const review = observation.review;
-  if (observation.model !== "deepseek-v4.1-flash" || !observation.complete || observation.issues.length
+  if (observation.model !== persistedProviderModel(invoice) || !observation.complete || observation.issues.length
     || review.issues.length || review.panels.some(panel => panel.issues.length)) return no("visual_billing_uncertain");
   if (!hasVisualSourceOwnership(invoice, observation)) return no("visual_billing_source_ownership");
   const selected = [...review.selectedBillingPanelIds, ...review.selectedIssuerPanelIds];

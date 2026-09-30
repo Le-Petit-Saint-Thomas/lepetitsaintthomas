@@ -1,5 +1,7 @@
+import type { ExtractionModel } from "../contracts";
 import { createHash, randomUUID } from "node:crypto";
-import type { Prisma, PrismaClient } from "@repo/database";
+import type { PrismaClient } from "@repo/database";
+import { Prisma } from "@repo/database/generated/client";
 import {
   assessedInvoiceSchema,
   extractionResultSchema,
@@ -39,12 +41,15 @@ export interface DocumentSummary {
   invoices: Array<{ id: string; status: string; reasons: string[] }>;
 }
 export interface ImportDependencies {
+  documentIds?: readonly string[];
+  model?: ExtractionModel;
+  providerFetch?: typeof globalThis.fetch;
   db?: PrismaClient;
   timeLimitMs?: number;
   beforeEnqueueCommit?: (tx: V2Transaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "model" | "providerFetch">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -185,6 +190,22 @@ export async function enqueuePdf(
     deps.db,
   );
 }
+/** Absence means the tenant queue; an explicit empty selection means no work. */
+function normalizedDocumentIds(documentIds: readonly string[] | undefined): string[] | undefined {
+  if (documentIds === undefined) return undefined;
+  if (!Array.isArray(documentIds) || documentIds.length > 100)
+    throw new V2HttpError(422, "La sélection de documents n’est pas valide.", "invalid_document_ids");
+  for (const id of documentIds)
+    if (typeof id !== "string" || !id.trim() || id.length > 200)
+      throw new V2HttpError(422, "La sélection de documents n’est pas valide.", "invalid_document_ids");
+  return [...new Set(documentIds)];
+}
+function documentSelection(documentIds: string[] | undefined): Prisma.Sql {
+  if (documentIds === undefined) return Prisma.empty;
+  return documentIds.length
+    ? Prisma.sql`AND "documentId" IN (${Prisma.join(documentIds)})`
+    : Prisma.sql`AND FALSE`;
+}
 class LostLease extends Error {}
 async function fence(
   tx: V2Transaction,
@@ -211,6 +232,8 @@ export async function processNextImport(
   context: AccessContext,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt | null> {
+  const documentIds = normalizedDocumentIds(deps.documentIds);
+  const selection = documentSelection(documentIds);
   // Claiming and loading extraction dependencies consume the caller's budget.
   const deadline = Date.now() + Math.min(EXTRACTION_TIMEOUT_MS, Math.max(1, deps.timeLimitMs ?? EXTRACTION_TIMEOUT_MS));
   const token = randomUUID();
@@ -219,7 +242,7 @@ export async function processNextImport(
     async (tx) => {
       const abandoned = await tx.$queryRaw<
         Array<{ documentId: string }>
-      >`UPDATE v2_import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} RETURNING "documentId"`;
+      >`UPDATE v2_import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
       for (const row of abandoned)
         await tx.v2Document.update({
           where: {
@@ -232,7 +255,7 @@ export async function processNextImport(
         });
       const rows = await tx.$queryRaw<
         Array<{ id: string; documentId: string; attempts: number }>
-      >`UPDATE v2_import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} RETURNING id,"documentId",attempts`;
+      >`UPDATE v2_import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts`;
       if (!rows[0]) return null;
       const document = await tx.v2Document.findFirstOrThrow({
         where: {
@@ -288,7 +311,7 @@ export async function processNextImport(
               ),
               readBytes: () => (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal),
             },
-            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity },
+            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, model: deps.model, providerFetch: deps.providerFetch },
           ),
           timeLimitMs,
         ),
@@ -478,22 +501,23 @@ export async function drainImports(
   context: AccessContext,
   options: ImportDependencies & { budgetMs?: number; maxTasks?: number } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
+  const documentIds = normalizedDocumentIds(options.documentIds);
   // HTTP callers supply the remaining request budget; operators use this default.
   const deadline = Date.now() + (options.budgetMs ?? LEASE_MS);
   let processed = 0;
   const queueState = () => withV2Transaction(context, async (tx) => {
-    const counts = await tx.v2ImportTask.groupBy({
-      by: ["status"],
+    const pending = await tx.v2ImportTask.count({
       where: {
         establishmentId: context.establishmentId,
-        status: { in: ["queued", "processing", "suspended"] },
+        status: { in: ["queued", "processing"] },
+        ...(documentIds === undefined ? {} : { documentId: { in: documentIds } }),
       },
-      _count: true,
     });
-    return {
-      pending: counts.filter((row) => row.status !== "suspended").reduce((total, row) => total + row._count, 0),
-      suspended: counts.some((row) => row.status === "suspended" && row._count > 0),
-    };
+    // Provider denial remains a tenant-wide stop, including empty selections.
+    const suspended = await tx.v2ImportTask.count({
+      where: { establishmentId: context.establishmentId, status: "suspended" },
+    });
+    return { pending, suspended: suspended > 0 };
   }, options.db);
   let state = await queueState();
   while (
@@ -503,6 +527,7 @@ export async function drainImports(
   ) {
     const result = await processNextImport(context, {
       ...options,
+      documentIds,
       timeLimitMs: Math.min(EXTRACTION_TIMEOUT_MS, deadline - Date.now() - IMPORT_DRAIN_RESERVE_MS),
     });
     if (result) processed++;

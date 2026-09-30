@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { inferRolesWithDeepSeek } from "./role-provider";
 
@@ -9,7 +10,7 @@ describe("compact role transport", () => {
     let requestBody = "";
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
       requestBody = String(init.body);
-      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] }), { status: 200 });
+      return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop", message: { content: "{}" } }] }), { status: 200 });
     });
     expect(await inferRolesWithDeepSeek(pages, "hash", { ...options, fetch: fetch as unknown as typeof globalThis.fetch })).toEqual({});
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -39,5 +40,77 @@ describe("compact role transport", () => {
     await expect(inferRolesWithDeepSeek(pages, "hash", { ...options, fetch: fetch as unknown as typeof globalThis.fetch }))
       .rejects.toMatchObject({ code: "suspended" });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Behavioral controls for the two supported transports; external fetch only is synthetic.
+describe("selected profile transport", () => {
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("uses %s exactly once and keeps the source projection", async model => {
+    let calls = 0; let url = ""; let body = "";
+    const value = {};
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      calls++; url = String(input); body = String(init?.body);
+      const text = JSON.stringify(value);
+      return new Response(JSON.stringify(model === "deepseek-v4.1-flash"
+        ? { model, choices: [{ finish_reason: "stop", message: { content: text } }] }
+        : { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text }] }] }));
+    };
+    const result = await inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch });
+    expect(calls).toBe(1);
+    expect(url).toBe(`https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+    const request = JSON.parse(body);
+    if (model === "gpt-6-luna") {
+      expect(request).toMatchObject({ model, reasoning: { effort: "max" }, max_output_tokens: 8000, text: { format: { type: "json_object" } }, stream: false });
+      for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
+    } else {
+      // Immutable full-body capture from BASE 3dd0c8d using this synthetic fixture.
+      // Includes SYSTEM/schema, ordered source projection and image data URL.
+      expect(Buffer.byteLength(body)).toBe(9400);
+      expect(createHash("sha256").update(body).digest("hex")).toBe("028619675c6a8ac55d0546884880f915912aa19ab2d5a899c58abe12ee9e1a96");
+      expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 8000, messages: request.messages }));
+    }
+    expect(result).toEqual(value);
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("rejects wrong model for %s with one attempt", async model => {
+    let calls = 0;
+    const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ model: "foreign-private-model", choices: [{ finish_reason: "stop", message: { content: "{}" } }] })); };
+    await expect(inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch })).rejects.toMatchObject({ code: "invalid_response", message: "Provider model does not match the selected profile" });
+    expect(calls).toBe(1);
+  });
+});
+
+describe("profile safety boundaries", () => {
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("keeps %s envelope/content caps and rejects raw JSON without retry", async model => {
+    for (const raw of ["{bad-json", "x".repeat(48000 + 1), JSON.stringify(model === "gpt-6-luna"
+      ? { object: "response", id: "resp", model, status: "completed", output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: "x".repeat(32000 + 1) }] }] }
+      : { model, choices: [{ finish_reason: "stop", message: { content: "x".repeat(32000 + 1) } }] })]) {
+      let calls = 0; const extra = {};
+      const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(raw); };
+      await expect(inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch, ...extra })).rejects.toMatchObject({ code: raw === "{bad-json" ? "invalid_response" : "limit" });
+      expect(calls).toBe(1);
+    }
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("suspends explicit %s refusals once", async model => {
+    let calls = 0; const extra = {};
+    const fetch: typeof globalThis.fetch = async () => { calls++; return new Response(JSON.stringify(model === "gpt-6-luna"
+      ? { object: "response", id: "resp", model, status: "completed", output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "refusal", refusal: "PRIVATE_RAW" }] }] }
+      : { model, choices: [{ finish_reason: "stop", message: { content: null, refusal: "PRIVATE_RAW" } }] })); };
+    await expect(inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch, ...extra })).rejects.toMatchObject({ code: "suspended" }); expect(calls).toBe(1);
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("actively cancels %s streams at stage ceiling and external abort", async model => {
+    vi.useFakeTimers();
+    try {
+      for (const external of [false, true]) {
+        let cancelled = false; let signal: AbortSignal | null | undefined; let calls = 0;
+        const controller = new AbortController(); const extra = { timeoutMs: 9999999, signal: controller.signal };
+        const fetch: typeof globalThis.fetch = async (_url, init) => { calls++; signal = init?.signal; return new Response(new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } })); };
+        const pending = inferRolesWithDeepSeek(pages, "hash", { ...options, model, fetch, ...extra }).then(() => "unexpected success", error => error.code);
+        await vi.advanceTimersByTimeAsync(1);
+        if (external) controller.abort(); else await vi.advanceTimersByTimeAsync(60000);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(signal?.aborted).toBe(true); expect(cancelled).toBe(true);
+        expect(await pending).toBe("timeout"); expect(calls).toBe(1); expect(vi.getTimerCount()).toBe(0);
+      }
+    } finally { vi.useRealTimers(); }
   });
 });

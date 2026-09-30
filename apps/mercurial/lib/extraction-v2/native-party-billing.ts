@@ -1,3 +1,4 @@
+import { persistedProviderModel } from "./model-profile";
 import { assessmentIdentitySchema, nativePartyObservationAnySchema, type AssessmentIdentity, type BuyerLegalIdentifier,
   type ExtractedInvoice, type NativePartyCatalog, type NativePartySelection } from "../contracts";
 import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
@@ -292,7 +293,7 @@ export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: As
     source.sourceHash !== observation.sourceHash || source.catalogHash !== observation.catalogHash ||
     source.page !== observation.page || source.page !== invoice.pages[0] ||
     observation.documentId !== invoice.documentId || observation.invoiceId !== invoice.id ||
-    observation.model !== "deepseek-v4.1-flash" || !observation.complete ||
+    observation.model !== persistedProviderModel(invoice) || !observation.complete ||
     observation.selection.issues.length || observation.selection.conflicts.length || sourceRoleConflicts(invoice, identity).length)
     return no("native_billing_source_or_role_conflict");
   const judgments = observation.selection.judgments;

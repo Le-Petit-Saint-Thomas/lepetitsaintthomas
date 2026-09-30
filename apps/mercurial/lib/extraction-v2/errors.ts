@@ -9,3 +9,7 @@ export class ExtractionError extends Error {
     this.retry = code === "network" || code === "timeout" ? "later" : code === "suspended" ? "suspended" : "never";
   }
 }
+
+export class ProviderModelMismatchError extends ExtractionError {
+  constructor() { super("invalid_response", "Provider model does not match the selected profile"); this.name = "ProviderModelMismatchError"; }
+}

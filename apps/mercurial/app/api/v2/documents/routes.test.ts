@@ -160,15 +160,63 @@ describe.each(["upload", "retry"] as const)("%s request drain budget", (route) =
   });
   afterEach(() => vi.useRealTimers());
 
-  function submit() {
+  function submit(query = "", headers: Record<string, string> = {}) {
     if (route === "retry") return retry(
-      new Request("https://test/api/v2/documents/d/retry", { method: "POST" }),
+      new Request(`https://test/api/v2/documents/d/retry${query}`, { method: "POST", headers }),
       { params: Promise.resolve({ id: "d" }) },
     );
     const form = new FormData();
     form.append("files", new File(["%PDF-1.7"], "synthetic.pdf", { type: "application/pdf" }));
-    return POST(new Request("https://test/api/v2/documents", { method: "POST", body: form }));
+    form.append("model", "gpt-6-luna");
+    form.append("providerFetch", "evil");
+    form.append("documentIds", "foreign");
+    return POST(new Request(`https://test/api/v2/documents${query}`, { method: "POST", headers, body: form }));
   }
+
+  it.each(["", "?processing=auto"])("scopes auto processing to the server receipt for %s", async query => {
+    const receipt = { documentId: "existing-document", taskId: "existing-task", status: route === "upload" ? "duplicate" : "queued" };
+    (route === "upload" ? mocks.enqueue : mocks.retry).mockResolvedValue(receipt);
+    const response = await submit(`${query}${query ? "&" : "?"}model=gpt-6-luna&documentIds=foreign&providerFetch=evil`);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual(receipt);
+    expect(mocks.after).toHaveBeenCalledOnce();
+    await mocks.after.mock.calls[0]![0]();
+    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 280_000, documentIds: ["existing-document"] });
+    if (route === "upload") {
+      expect(mocks.enqueue.mock.calls[0]).toHaveLength(1);
+      expect(Object.keys(mocks.enqueue.mock.calls[0]![0]).sort()).toEqual(["bytes", "context", "filename", "origin"]);
+    } else expect(mocks.retry).toHaveBeenCalledExactlyOnceWith(context, "d");
+  });
+
+  it("returns the ordinary deferred receipt without scheduling extraction", async () => {
+    const response = await submit("?processing=deferred");
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ documentId: "d", taskId: "t", status: "queued" });
+    expect(route === "upload" ? mocks.enqueue : mocks.retry).toHaveBeenCalledOnce();
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.drain).not.toHaveBeenCalled();
+  });
+
+  it.each(["?processing=", "?processing=bad", "?processing=AUTO", "?processing=auto&processing=auto", "?processing=deferred&processing=auto"])("rejects authenticated invalid processing before mutations: %s", async query => {
+    const response = await submit(query);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ code: "invalid_processing_mode" });
+    expect(mocks.context).toHaveBeenCalledExactlyOnceWith("session");
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.retry).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.drain).not.toHaveBeenCalled();
+  });
+
+  it("retains origin and session protection for deferred mutations", async () => {
+    expect((await submit("?processing=deferred", { origin: "https://foreign" })).status).toBe(403);
+    mocks.auth.mockResolvedValue({ response: new Response("", { status: 401 }) });
+    expect((await submit("?processing=deferred")).status).toBe(401);
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.retry).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.drain).not.toHaveBeenCalled();
+  });
 
   it.each([
     { callbackDelay: 0, remaining: 247_000 },
@@ -187,14 +235,14 @@ describe.each(["upload", "retry"] as const)("%s request drain budget", (route) =
     expect(mocks.drain).not.toHaveBeenCalled();
     vi.setSystemTime(Date.now() + callbackDelay);
     await mocks.after.mock.calls[0]![0]();
-    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: remaining });
+    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: remaining, documentIds: ["d"] });
   });
 
   it("starts draining just before the persistence reserve is all that remains", async () => {
     expect((await submit()).status).toBe(202);
     vi.setSystemTime(Date.now() + 244_999);
     await mocks.after.mock.calls[0]![0]();
-    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 35_001 });
+    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 35_001, documentIds: ["d"] });
   });
 
   it.each([245_000, 260_000, 300_000])("leaves the persisted task queued without starting drain at %i ms", async (callbackDelay) => {

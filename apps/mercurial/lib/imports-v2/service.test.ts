@@ -22,12 +22,13 @@ import { inferNativePartyAtomSelection } from "../extraction-v2/native-party-ato
 import { extractInvoices } from "../extraction-v2";
 import { nativePartyCorroboration } from "../extraction-v2/native-party-billing";
 import { assessInvoice } from "../pricing-v2/assessment";
-import { getMercuriale, getMercurialeHistory } from "../inventory-v2";
+import { createInventory, getMercuriale, getMercurialeHistory } from "../inventory-v2";
 import {
   enqueuePdf,
   drainImports,
   processNextImport,
   listDocuments,
+  listImportIssues,
   readOriginal,
   retryDocument,
   type ImportDependencies,
@@ -134,7 +135,127 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     };
   }
 
-  it.each([false, true])("persists the real native adapter receipt through extraction and PostgreSQL (complete=%s)", async complete => {
+  async function queueIsolationFixture() {
+    const foreignId = randomUUID();
+    await db!.user.create({ data: { id: foreignId, name: "Other", email: `${foreignId}@example.test` } });
+    await db!.establishment.create({ data: { id: foreignId, name: "Other" } });
+    await db!.establishmentMember.create({ data: { id: foreignId, userId: foreignId, establishmentId: foreignId } });
+    const foreignContext = { userId: foreignId, establishmentId: foreignId };
+    const older = await enqueuePdf(input("older"), deps);
+    const exhausted = await enqueuePdf(input("exhausted"), deps);
+    const reclaimable = await enqueuePdf(input("reclaimable"), deps);
+    const target = await enqueuePdf(input("target"), deps);
+    const foreign = await enqueuePdf({ ...input("foreign-target"), context: foreignContext }, deps);
+    const foreignExpired = await enqueuePdf({ ...input("foreign-expired"), context: foreignContext }, deps);
+    await db!.$executeRaw`UPDATE v2_import_task SET "nextAttemptAt"=NOW()-INTERVAL '1 day' WHERE id=${older.taskId}`;
+    for (const receipt of [exhausted, reclaimable, foreignExpired]) {
+      await db!.$executeRaw`UPDATE v2_import_task SET status='processing', attempts=${receipt === reclaimable ? 1 : 3}, "leaseToken"='expired', "leaseUntil"=NOW()-INTERVAL '1 second', "nextAttemptAt"=NOW()-INTERVAL '1 hour' WHERE id=${receipt.taskId}`;
+      await db!.v2Document.update({ where: { id: receipt.documentId }, data: { status: "processing", issues: ["synthetic_prior_issue"] } });
+    }
+    const tenantIds = [context.establishmentId, foreignId];
+    // Preserve whole rows, including revision, attempts, leases, timestamps and issues.
+    const snapshot = async (except: readonly string[] = []) => ({
+      tasks: await db!.v2ImportTask.findMany({ where: { establishmentId: { in: tenantIds }, documentId: { notIn: [...except] } }, orderBy: { id: "asc" } }),
+      documents: await db!.v2Document.findMany({ where: { establishmentId: { in: tenantIds }, id: { notIn: [...except] } }, orderBy: { id: "asc" } }),
+    });
+    return { older, exhausted, reclaimable, target, foreign, foreignExpired, snapshot };
+  }
+
+  it("targeted_worker_never_touches_other_queued_or_expired_documents", async () => {
+    const fixture = await queueIsolationFixture();
+    const before = await fixture.snapshot([fixture.target.documentId]);
+    const reader = vi.fn(deps.read!);
+    const extractor = vi.fn(async (source: PdfSource) => { await source.readBytes(); return extract(source); });
+    expect(await processNextImport(context, { ...deps, read: reader, extract: extractor, documentIds: [fixture.target.documentId] }))
+      .toMatchObject({ documentId: fixture.target.documentId, status: "completed" });
+    expect(extractor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: fixture.target.documentId }), expect.any(Object));
+    const targetDocument = await db!.v2Document.findUniqueOrThrow({ where: { id: fixture.target.documentId } });
+    expect(reader).toHaveBeenCalledExactlyOnceWith(targetDocument.storageLocator, expect.any(AbortSignal));
+    expect(await fixture.snapshot([fixture.target.documentId])).toEqual(before);
+    const beforeMaintenance = await fixture.snapshot([fixture.exhausted.documentId]);
+    expect(await processNextImport(context, { ...deps, documentIds: [fixture.exhausted.documentId], extract: extractor })).toBeNull();
+    expect(extractor).toHaveBeenCalledOnce();
+    expect(await fixture.snapshot([fixture.exhausted.documentId])).toEqual(beforeMaintenance);
+    expect(await db!.v2ImportTask.findUniqueOrThrow({ where: { id: fixture.exhausted.taskId } })).toMatchObject({ status: "failed", attempts: 3, lastErrorCode: "timeout", leaseToken: null, leaseUntil: null });
+    expect(await db!.v2Document.findUniqueOrThrow({ where: { id: fixture.exhausted.documentId } })).toMatchObject({ status: "failed", issues: ["timeout"] });
+  });
+
+  it("targeted_workers_claim_once_under_concurrency", async () => {
+    const fixture = await queueIsolationFixture();
+    const before = await fixture.snapshot([fixture.target.documentId]);
+    let entered!: () => void, release!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const extractor = vi.fn(async (source: PdfSource) => { entered(); await gate; return extract(source); });
+    const first = processNextImport(context, { ...deps, documentIds: [fixture.target.documentId, fixture.target.documentId], extract: extractor });
+    try {
+      await started;
+      const secondExtractor = vi.fn(extract);
+      const second = await processNextImport(context, { ...deps, documentIds: [fixture.target.documentId], extract: secondExtractor });
+      expect(secondExtractor).not.toHaveBeenCalled();
+      expect(second).toBeNull();
+      expect(await db!.v2ImportTask.findUniqueOrThrow({ where: { id: fixture.target.taskId } })).toMatchObject({ status: "processing", attempts: 1, revision: 1 });
+    } finally { release(); await first; }
+    expect(extractor).toHaveBeenCalledOnce();
+    expect(await fixture.snapshot([fixture.target.documentId])).toEqual(before);
+
+    const disjoint = [fixture.older, fixture.reclaimable];
+    const claims = await Promise.all(disjoint.map(receipt => processNextImport(context, { ...deps, documentIds: [receipt.documentId], extract: async source => {
+      expect(source.id).toBe(receipt.documentId);
+      return extract(source);
+    } })));
+    expect(claims.map(receipt => receipt?.documentId)).toEqual(disjoint.map(receipt => receipt.documentId));
+    expect((await db!.v2ImportTask.findUniqueOrThrow({ where: { id: fixture.older.taskId } })).attempts).toBe(1);
+    expect((await db!.v2ImportTask.findUniqueOrThrow({ where: { id: fixture.reclaimable.taskId } })).attempts).toBe(2);
+  });
+
+  it("targeted_empty_foreign_and_invalid_ids_never_expand_scope", async () => {
+    const fixture = await queueIsolationFixture();
+    const before = await fixture.snapshot();
+    const extractor = vi.fn(extract);
+    for (const documentIds of [[], [fixture.foreign.documentId], ["nonexistent"], ["x'); UPDATE v2_import_task SET status='failed'; --"]]) {
+      expect(await processNextImport(context, { ...deps, extract: extractor, documentIds })).toBeNull();
+      expect(await drainImports(context, { ...deps, extract: extractor, documentIds })).toEqual({ processed: 0, pending: 0, suspended: false });
+      for (const run of [processNextImport, drainImports]) await expect(run({ ...context, userId: "not-a-member" }, { ...deps, extract: extractor, documentIds })).rejects.toMatchObject({ status: 403 });
+    }
+    for (const documentIds of [[""], [" "], ["x".repeat(201)], Array.from({ length: 101 }, () => fixture.target.documentId), [null], "bad", [7]]) {
+      for (const run of [processNextImport, drainImports]) await expect(run(context, { ...deps, extract: extractor, documentIds: documentIds as readonly string[] })).rejects.toThrow();
+    }
+    expect(extractor).not.toHaveBeenCalled();
+    expect(await fixture.snapshot()).toEqual(before);
+    // Pending count uses only the same selected set, even when no time remains.
+    expect(await drainImports(context, { ...deps, documentIds: [fixture.target.documentId, fixture.target.documentId], budgetMs: 0 }))
+      .toEqual({ processed: 0, pending: 1, suspended: false });
+  });
+
+  it("targeted_drain_preserves_tenant_suspension", async () => {
+    const fixture = await queueIsolationFixture();
+    await db!.v2ImportTask.update({ where: { id: fixture.older.taskId }, data: { status: "suspended", lastErrorCode: "suspended" } });
+    const before = await fixture.snapshot();
+    const extractor = vi.fn(extract);
+    expect(await drainImports(context, { ...deps, extract: extractor, documentIds: [fixture.target.documentId] }))
+      .toEqual({ processed: 0, pending: 1, suspended: true });
+    expect(await drainImports(context, { ...deps, extract: extractor, documentIds: [] }))
+      .toEqual({ processed: 0, pending: 0, suspended: true });
+    expect(extractor).not.toHaveBeenCalled();
+    expect(await fixture.snapshot()).toEqual(before);
+  });
+
+  it("unfiltered_worker_preserves_normal_drain", async () => {
+    const fixture = await queueIsolationFixture();
+    const foreignBefore = await fixture.snapshot([fixture.older.documentId, fixture.exhausted.documentId, fixture.reclaimable.documentId, fixture.target.documentId]);
+    const ids: string[] = [];
+    expect(await drainImports(context, { ...deps, extract: async source => { ids.push(source.id); return extract(source); } }))
+      .toEqual({ processed: 3, pending: 0, suspended: false });
+    expect(ids).toEqual([fixture.older.documentId, fixture.reclaimable.documentId, fixture.target.documentId]);
+    expect(await db!.v2ImportTask.findUniqueOrThrow({ where: { id: fixture.exhausted.taskId } })).toMatchObject({ status: "failed", attempts: 3 });
+    expect(await fixture.snapshot([fixture.older.documentId, fixture.exhausted.documentId, fixture.reclaimable.documentId, fixture.target.documentId])).toEqual(foreignBefore);
+  });
+
+  it.each([
+    { complete: false, model: "deepseek-v4.1-flash" as const }, { complete: true, model: "deepseek-v4.1-flash" as const },
+    { complete: false, model: "gpt-6-luna" as const }, { complete: true, model: "gpt-6-luna" as const },
+  ])("persists the real native adapter receipt through extraction and PostgreSQL ($model complete=$complete)", async ({ complete, model }) => {
     const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
     const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
       version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant Exemple"],
@@ -188,32 +309,40 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       choice.issues = ["Synthetic unresolved source context"];
       choice.conflicts = ["Synthetic conflicting source role"];
     }
-    const raw = JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop",
-      message: { content: JSON.stringify({ complete, selection: choice }) } }] });
+    const envelope = (value: unknown) => JSON.stringify(model === "gpt-6-luna"
+      ? { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(value) }] }] }
+      : { model, choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
+    const raw = envelope({ complete, selection: choice });
     const receipt = await enqueuePdf({ ...input(), bytes: pdf }, deps);
     let observed: NativePartyObservationV2 | undefined;
-    let request = ""; let imageHash = ""; let nativeCalls = 0;
+    let request = ""; let imageHash = ""; let nativeCalls = 0; let financialCalls = 0;
     let extracted: unknown;
-    await processNextImport(context, { ...deps, assess: assessInvoice, identity: atomIdentity,
+    const providerFetch: typeof globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.model).toBe(model);
+      if ((body.max_tokens ?? body.max_output_tokens) === 48000) {
+        financialCalls++;
+        return new Response(envelope({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: receipt.documentId }] }));
+      }
+      nativeCalls++; request = String(init?.body);
+      const parts = model === "gpt-6-luna" ? body.input[1].content : body.messages[1].content;
+      const image = model === "gpt-6-luna" ? parts.find((part: { type: string }) => part.type === "input_image").image_url
+        : parts.find((part: { type: string }) => part.type === "image_url").image_url.url;
+      imageHash = hash(Buffer.from(image.split(",")[1], "base64"));
+      return new Response(raw);
+    };
+    vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
+    await processNextImport(context, { ...deps, model, providerFetch, assess: assessInvoice, identity: atomIdentity,
       extract: async (source, options) => {
-        const result = await extractInvoices(source, { ...options, trustedIdentity: atomIdentity,
-          infer: async () => ({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: source.id }] }),
-          inferNativeParties: async (page, currentCatalog, locator, signal) => {
-            nativeCalls++;
-            expect(currentCatalog).toEqual(catalog);
-            imageHash = hash(Buffer.from(page.image!.split(",")[1]!, "base64"));
-            observed = await inferNativePartyAtomSelection(page, currentCatalog, { ...locator, signal, apiKey: "synthetic-secret",
-              fetch: async (_url, init) => { request = String(init?.body); return new Response(raw); } });
-            return observed;
-          },
-          inferPartyPanels: async () => { throw new Error("Unexpected visual fallback"); },
-        });
+        expect(options?.model).toBe(model); expect(options?.providerFetch).toBe(providerFetch);
+        const result = await extractInvoices(source, options);
         const parsed = extractionResultSchema.parse(JSON.parse(JSON.stringify(result)));
         extracted = parsed.invoices[0];
+        observed = parsed.invoices[0]!.nativePartyObservation as NativePartyObservationV2;
         return parsed;
       },
     });
-    expect(nativeCalls).toBe(1);
+    expect(nativeCalls).toBe(1); expect(financialCalls).toBe(1);
     // Read with an independent connection, after the import transaction has committed.
     const fresh = createDatabase(process.env.V2_TEST_DATABASE_URL!);
     const stored = await fresh.v2Invoice.findFirstOrThrow({ where: { establishmentId: context.establishmentId, documentId: receipt.documentId } })
@@ -221,9 +350,11 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const loaded = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(stored.extracted)));
     expect(loaded.nativePartyObservation).toMatchObject({ version: 2, complete, provenance: "native-anchored-model-role",
       sourceHash: hash(pdf), catalogHash: catalog.catalogHash, imageHash, requestHash: hash(request), responseHash: hash(raw),
-      model: "deepseek-v4.1-flash", documentId: receipt.documentId, invoiceId: invoice.id, page: 1, selection: choice });
+      model, documentId: receipt.documentId, invoiceId: invoice.id, page: 1, selection: choice });
     expect(loaded.nativePartyObservation).toEqual(observed);
     expect(loaded).toEqual(extracted);
+    expect(loaded.sourceContext!.providerModel).toBe(model);
+    vi.stubEnv("OPENCODE_GO_MODEL", model === "gpt-6-luna" ? "deepseek-v4.1-flash" : "gpt-6-luna");
     expect(loaded.nativePartyReviewRequested).toBe(true);
     expect(loaded.nativePartySource).toEqual(catalog);
     expect(nativePartyCorroboration(loaded, atomIdentity).supported).toBe(complete);
@@ -233,6 +364,9 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     expect(publicJson).not.toMatch(/nativeParty|catalogHash|requestHash|responseHash|Synthetic unresolved|Synthetic conflicting|synthetic-secret|FOURNISSEUR/);
     const prices = await getMercuriale(context, "2026-09-30", db);
     expect(prices.some(row => row.unitPrice !== null)).toBe(complete);
+    const issues = await listImportIssues(context, deps);
+    const inventory = await createInventory(context, "2026-09-30", db);
+    expect(JSON.stringify({ documents: JSON.parse(publicJson), issues, prices, inventory })).not.toMatch(/providerModel|gpt-6-luna|deepseek-v4|nativeParty|catalogHash|requestHash|responseHash/);
   });
 
   it("gives extraction and assessment the same server-configured buyer identity", async () => {

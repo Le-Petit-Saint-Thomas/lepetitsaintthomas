@@ -1,6 +1,7 @@
+import { persistedProviderModel, resolveModelProfile } from "./model-profile";
 import { createHash } from "node:crypto";
-import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
-import { ExtractionError } from "./errors";
+import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionModel, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
+import { ExtractionError, ProviderModelMismatchError } from "./errors";
 import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
 import { PDF_LIMITS, readPdf, renderPdfPage, type PdfPage } from "./pdf";
 import { responseSchema } from "./response-schema";
@@ -21,6 +22,8 @@ import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
+  model?: ExtractionModel;
+  providerFetch?: typeof globalThis.fetch;
   timeBudgetMs?: number;
   signal?: AbortSignal;
   trustedIdentity?: AssessmentIdentity;
@@ -80,7 +83,7 @@ function normalizeRowPlacement(invoice: Record<string, unknown>): void {
   invoice.charges = [...charges.filter((row) => !misplacedProducts.includes(row)), ...misplacedCharges].sort(byPosition);
 }
 
-function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]): ExtractedInvoice[] {
+function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[], model: ExtractionModel): ExtractedInvoice[] {
   // These two syntax repairs do not invent an observation: EUR is the only
   // supported currency, and rawText is a copy of the line's own evidence.
   if (raw && typeof raw === "object" && "invoices" in raw && Array.isArray(raw.invoices)) {
@@ -156,7 +159,7 @@ function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]
     throw new UnassignedPageError(priorIdentities(value.invoices), expected.filter((page) => !covered.has(page)));
   return value.invoices.map((invoice) => {
     const exclusivePages = [...new Set(invoice.pages)].filter((page) => pageOwners.get(page) === 1);
-    const sourceContext = { exclusivePages,
+    const sourceContext = { providerModel: model, exclusivePages,
       nativePages: pages.filter((page) => exclusivePages.includes(page.page) && page.text.trim().length > 0
         && page.text.length <= 8192).map(({ page, text }) => ({ page, text })),
     };
@@ -197,7 +200,7 @@ function attachPartyObservations(invoices: ExtractedInvoice[], observations: unk
     const review = observation.review;
     const locator = locators.find(item => item.id === review.invoiceId);
     const current = invoices.find(invoice => invoice.id === review.invoiceId);
-    if (!locator || !current || observation.sourceHash !== source.hash || observation.model !== "deepseek-v4.1-flash"
+    if (!locator || !current || observation.sourceHash !== source.hash || observation.model !== persistedProviderModel(current)
       || review.documentId !== source.id || current.documentId !== source.id
       || !samePages(review.pages, locator.pages) || !samePages(review.pages, current.pages)
       || !samePages(observation.images.map(image => image.page), review.pages)
@@ -228,6 +231,8 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 
 /** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
+  const profile = resolveModelProfile(dependencies.model);
+  const providerOptions = { model: profile.model, fetch: dependencies.providerFetch };
   const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
@@ -271,24 +276,24 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
       return inferWithDeepSeek(inputPages, hash, {
-        documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
+        ...providerOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
         timeoutMs: Math.min(defaultProviderTimeoutMs(inputPages.length), remaining),
       });
     });
     let invoices: ExtractedInvoice[];
-    try { invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages); }
+    try { invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages, profile.model); }
     catch (error) {
       if (error instanceof UnassignedPageError) {
         const identities = boundedIdentityContext(error.identities);
         invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
           `Every page was reported processed, but pages ${error.unassignedPages.join(", ")} were not assigned to a document. Inspect those pages and return a complete response assigning every page, including continuations and excluded or unknown documents. Preserve every previous document and row ID exactly. Prior identities: ${identities}`,
-          controller.signal)), source, pages);
+          controller.signal)), source, pages, profile.model);
         preserveIdentities(error.identities, invoices);
       } else {
-        if (!(error instanceof ExtractionError) || error.code !== "invalid_response") throw error;
+        if (error instanceof ProviderModelMismatchError || !(error instanceof ExtractionError) || error.code !== "invalid_response") throw error;
         invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
           `Your previous JSON violated the exact schema. Correct these validation paths without omitting documents or rows: ${error.message.slice(0, 2000)}. Return all required keys on every line and charge, with evidence and no shorthand.`,
-          controller.signal)), source, pages);
+          controller.signal)), source, pages, profile.model);
       }
     }
     // Server-native sales proof precedes model role recovery. Keep proof state
@@ -355,7 +360,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       const readFinancial = async () => {
         const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
         `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
-        controller.signal)), source, pages);
+        controller.signal)), source, pages, profile.model);
         preserveIdentities(priorIdentities(before), financial);
         return applyNativeSales(partyInvoices.length ? preservePartyConflicts(before, financial, dependencies.trustedIdentity) : financial);
       };
@@ -366,7 +371,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           selectedInvoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => {
           const remaining = deadline - Date.now();
           if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
-          return inferRolesWithDeepSeek(rolePages, hash, { documentId: source.id, invoices: selectedInvoices,
+          return inferRolesWithDeepSeek(rolePages, hash, { ...providerOptions, documentId: source.id, invoices: selectedInvoices,
             signal, timeoutMs: Math.min(60_000, remaining) });
         });
         let candidate: unknown = null;
@@ -390,7 +395,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         const imageHash = sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"));
         const inferNative = dependencies.inferNativeParties ?? ((inputPage: PdfPage, catalog: NativePartyCatalog,
           inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartyAtomSelection(inputPage, catalog, {
-          ...inputLocator, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          ...providerOptions, ...inputLocator, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
         const readNative = async () => {
           try { return await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
@@ -407,7 +412,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           const bound = observation.success && observation.data.sourceHash === source.hash
             && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
             && observation.data.documentId === source.id && observation.data.invoiceId === original.id
-            && observation.data.page === page.page && observation.data.model === "deepseek-v4.1-flash";
+            && observation.data.page === page.page && observation.data.model === persistedProviderModel(original);
           invoices = financial.map(invoice => invoice.id === original.id || invoice.pages.includes(page.page)
             ? { ...invoice, nativePartySource: nativeCatalog, nativePartyReviewRequested: true,
               // Valid but foreign/failed observations remain private audit data.
@@ -431,7 +436,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
           selectedInvoices: PartyLocator[], signal?: AbortSignal) => inferVisualPartyPanels(inputPages, hash, {
-          documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          ...providerOptions, documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
         const readParties = async () => {
           try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal)); }

@@ -1,10 +1,12 @@
+import type { ExtractionModel } from "../contracts";
+import { resolveModelProfile } from "./model-profile";
+import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import type { PdfPage } from "./pdf";
 import type { AssessmentIdentity } from "../contracts";
 import { ExtractionError } from "./errors";
 import { responseJsonSchema } from "./response-schema";
 import { FINANCIAL_TIMEOUT_MS } from "./timeouts";
 
-const ENDPOINT = "https://opencode.ai/zen/go/v1/chat/completions";
 const SYSTEM = `Transcribe French supplier PDFs into a single JSON object. Return JSON only, matching this exact output schema; every required key must be present, no extra keys, and nullable fields must use null when absent or unreadable. The schema is authoritative for field types, enum tokens, and nested evidence objects.
 <OUTPUT_JSON_SCHEMA>
 ${JSON.stringify(responseJsonSchema)}
@@ -41,12 +43,13 @@ Classify mixed invoices row by row: purchased parts can be products while labor 
 
 Put separately priced delivery and deposits in charges with kind fee, and global discounts in charges with kind discount. A free-shipping or delivery note without a financial row is not an extra unknown charge. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Except for the null-only absences above, explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
-export interface ProviderOptions { apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
+export interface ProviderOptions { model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 export function defaultProviderTimeoutMs(_pageCount: number): number {
   return FINANCIAL_TIMEOUT_MS;
 }
 
 export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
+  const profile = resolveModelProfile(options.model);
   const apiKey = options.apiKey ?? process.env.OPENCODE_GO_API_KEY;
   if (!apiKey) throw new ExtractionError("suspended", "OpenCode Go key is not configured");
   const content: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> = [
@@ -60,28 +63,31 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     if (page.image) content.push({ type: "image_url", image_url: { url: page.image } });
   }
   const controller = new AbortController();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  const cancel = () => { void reader?.cancel().catch(() => undefined); };
+  controller.signal.addEventListener("abort", cancel);
   const onExternalAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? defaultProviderTimeoutMs(pages.length));
+  const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS));
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "OpenCode Go timed out");
-    const result = await (options.fetch ?? fetch)(ENDPOINT, {
+    const request = buildProviderRequest(profile, SYSTEM, content, 48_000);
+    const result = await (options.fetch ?? fetch)(request.endpoint, {
       method: "POST", signal: controller.signal,
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` },
-      body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
-        response_format: { type: "json_object" }, max_tokens: 48_000,
-        messages: [{ role: "system", content: SYSTEM }, { role: "user", content }] }),
+      body: request.body,
     });
     if (result.status === 429 || result.status === 403 || result.status === 401 || result.status === 402)
       throw new ExtractionError("suspended", `OpenCode Go HTTP ${result.status}`);
     if (!result.ok) throw new ExtractionError("network", `OpenCode Go HTTP ${result.status}`);
     if (!result.body) throw new ExtractionError("invalid_response", "Provider response has no body");
-    const reader = result.body.getReader();
+    reader = result.body.getReader();
     const decoder = new TextDecoder();
     const segments: string[] = [];
     let responseBytes = 0;
     while (true) {
+      if (controller.signal.aborted) throw new ExtractionError("timeout", "Provider request timed out");
       const { done, value } = await reader.read();
       if (done) break;
       responseBytes += value.byteLength;
@@ -92,17 +98,14 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
       }
       segments.push(decoder.decode(value, { stream: true }));
     }
+    if (controller.signal.aborted) throw new ExtractionError("timeout", "OpenCode Go timed out");
     segments.push(decoder.decode());
     const raw = segments.join("");
     let envelope: unknown;
     try { envelope = JSON.parse(raw); } catch { throw new ExtractionError("invalid_response", "Provider envelope is not JSON"); }
-    if (!envelope || typeof envelope !== "object" || !("choices" in envelope) || !Array.isArray(envelope.choices))
-      throw new ExtractionError("invalid_response", "Provider envelope is malformed");
-    const choice = envelope.choices[0] as { finish_reason?: unknown; message?: { content?: unknown } } | undefined;
-    if (choice?.finish_reason === "length" || choice?.finish_reason === "content_filter") throw new ExtractionError("incomplete", "Provider completion is truncated");
-    if (choice?.finish_reason !== "stop" || typeof choice.message?.content !== "string") throw new ExtractionError("invalid_response", "Provider did not finish cleanly");
-    if (choice.message.content.length > 240_000) throw new ExtractionError("limit", "Provider JSON exceeds limit");
-    try { return JSON.parse(choice.message.content); }
+    const completion = parseProviderEnvelope(envelope, profile);
+    if (completion.text.length > 240_000) throw new ExtractionError("limit", "Provider JSON exceeds limit");
+    try { return JSON.parse(completion.text); }
     catch { throw new ExtractionError("invalid_response", "Provider content is not JSON"); }
   } catch (error) {
     if (error instanceof ExtractionError) throw error;
@@ -110,6 +113,8 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     throw new ExtractionError("network", "OpenCode Go request failed");
   } finally {
     clearTimeout(timeout);
+    controller.signal.removeEventListener("abort", cancel);
+    cancel(); reader?.releaseLock();
     options.signal?.removeEventListener("abort", onExternalAbort);
   }
 }
