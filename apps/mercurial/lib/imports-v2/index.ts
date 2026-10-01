@@ -20,6 +20,7 @@ import { V2HttpError } from "../v2/http";
 import { ExtractionError } from "../extraction-v2/errors";
 import { configuredAssessmentIdentity } from "../extraction-v2/identity";
 import { EXTRACTION_TIMEOUT_MS } from "../extraction-v2/timeouts";
+import type { InvoiceAiProvider } from "../extraction-v2/model-profile";
 import type { ExtractionDependencies } from "../extraction-v2";
 import { invoiceFingerprint } from "./fingerprint";
 
@@ -42,6 +43,7 @@ export interface DocumentSummary {
 }
 export interface ImportDependencies {
   documentIds?: readonly string[];
+  provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   providerFetch?: typeof globalThis.fetch;
   db?: PrismaClient;
@@ -49,7 +51,7 @@ export interface ImportDependencies {
   beforeEnqueueCommit?: (tx: V2Transaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "model" | "providerFetch">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "providerFetch">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -311,7 +313,7 @@ export async function processNextImport(
               ),
               readBytes: () => (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal),
             },
-            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, model: deps.model, providerFetch: deps.providerFetch },
+            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, providerFetch: deps.providerFetch },
           ),
           timeLimitMs,
         ),

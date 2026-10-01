@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 import { ExtractionError } from "./errors";
@@ -11,14 +11,13 @@ Report the full transfer instruction, holder and attached qualifications in paym
 Shape: ${JSON.stringify(roleResponseJsonSchema)}
 For each party use exactly {name,taxId,address}; each is null or {value,evidence:[{page,text}]}. issuerSupport, recipientSupport, contradictions and paymentContext.evidence are arrays of {page,text}. paymentContext has exactly {role,evidence}, where role is issuer_receives, third_party_collection, buyer_debit, refund, absent or unresolved. All evidence must quote native source literally, including complete relevant blocks in support. No extra keys.`;
 
-export interface RoleProviderOptions { model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
+export interface RoleProviderOptions { provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
 
 /** Images guide roles; complete native pages supply literal citations. Trusted
  * identities and previous model observations never enter this request. */
 export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: string, options: RoleProviderOptions): Promise<unknown> {
-  const profile = resolveModelProfile(options.model);
-  const apiKey = options.apiKey ?? process.env.OPENCODE_GO_API_KEY;
-  if (!apiKey) throw new ExtractionError("suspended", "OpenCode Go key is not configured");
+  const profile = resolveModelProfile(options.model, options.provider);
+  const apiKey = providerApiKey(profile, options.apiKey);
   if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new ExtractionError("timeout", "Role recovery time budget exhausted");
   if (pages.some((page) => !page.image)) throw new ExtractionError("invalid_response", "Role recovery requires page images");
   if (!pages.length || pages.some(page => !page.text.trim()))
@@ -46,11 +45,11 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     const request = buildProviderRequest(profile, SYSTEM, content, 8000);
     const result = await (options.fetch ?? fetch)(request.endpoint, { method: "POST", signal: controller.signal, redirect: "error",
-      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` },
+      headers: providerHeaders(profile, apiKey, sourceHash),
       body: request.body,
     });
-    if ([401, 402, 403, 429].includes(result.status)) throw new ExtractionError("suspended", `OpenCode Go HTTP ${result.status}`);
-    if (!result.ok) throw new ExtractionError("network", `OpenCode Go HTTP ${result.status}`);
+    if ([401, 402, 403, 429].includes(result.status)) throw new ExtractionError("suspended", `${providerName(profile)} HTTP ${result.status}`);
+    if (!result.ok) throw new ExtractionError("network", `${providerName(profile)} HTTP ${result.status}`);
     if (!result.body) throw new ExtractionError("invalid_response", "Role response has no body");
     reader = result.body.getReader();
     const decoder = new TextDecoder();

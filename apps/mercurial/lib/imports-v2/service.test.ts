@@ -253,9 +253,10 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   });
 
   it.each([
-    { complete: false, model: "deepseek-v4.1-flash" as const }, { complete: true, model: "deepseek-v4.1-flash" as const },
-    { complete: false, model: "gpt-6-luna" as const }, { complete: true, model: "gpt-6-luna" as const },
-  ])("persists the real native adapter receipt through extraction and PostgreSQL ($model complete=$complete)", async ({ complete, model }) => {
+    { complete: false, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const },
+    { complete: false, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const },
+    { complete: false, model: "gpt-6-luna" as const, provider: "opencode-go" as const }, { complete: true, model: "gpt-6-luna" as const, provider: "opencode-go" as const },
+  ])("persists the real native adapter receipt through extraction and PostgreSQL ($provider $model complete=$complete)", async ({ complete, model, provider }) => {
     const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
     const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
       version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant Exemple"],
@@ -309,17 +310,20 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       choice.issues = ["Synthetic unresolved source context"];
       choice.conflicts = ["Synthetic conflicting source role"];
     }
+    const wireModel = provider === "deepseek" ? "deepseek-flash" : model;
     const envelope = (value: unknown) => JSON.stringify(model === "gpt-6-luna"
       ? { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(value) }] }] }
-      : { model, choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
+      : { model: wireModel, choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
     const raw = envelope({ complete, selection: choice });
     const receipt = await enqueuePdf({ ...input(), bytes: pdf }, deps);
     let observed: NativePartyObservationV2 | undefined;
     let request = ""; let imageHash = ""; let nativeCalls = 0; let financialCalls = 0;
     let extracted: unknown;
-    const providerFetch: typeof globalThis.fetch = async (_url, init) => {
+    const providerFetch: typeof globalThis.fetch = async (url, init) => {
       const body = JSON.parse(String(init?.body));
-      expect(body.model).toBe(model);
+      expect(body.model).toBe(wireModel);
+      expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+      expect(new Headers(init?.headers).get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct" : "Bearer synthetic-key");
       if ((body.max_tokens ?? body.max_output_tokens) === 48000) {
         financialCalls++;
         return new Response(envelope({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: receipt.documentId }] }));
@@ -332,9 +336,12 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       return new Response(raw);
     };
     vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
-    await processNextImport(context, { ...deps, model, providerFetch, assess: assessInvoice, identity: atomIdentity,
+    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct");
+    // Explicit worker choice survives an opposing server environment.
+    vi.stubEnv("INVOICE_AI_PROVIDER", provider === "deepseek" ? "opencode-go" : "deepseek");
+    await processNextImport(context, { ...deps, provider, model, providerFetch, assess: assessInvoice, identity: atomIdentity,
       extract: async (source, options) => {
-        expect(options?.model).toBe(model); expect(options?.providerFetch).toBe(providerFetch);
+        expect(options?.provider).toBe(provider); expect(options?.model).toBe(model); expect(options?.providerFetch).toBe(providerFetch);
         const result = await extractInvoices(source, options);
         const parsed = extractionResultSchema.parse(JSON.parse(JSON.stringify(result)));
         extracted = parsed.invoices[0];

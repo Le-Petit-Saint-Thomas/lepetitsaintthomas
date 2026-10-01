@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -36,12 +36,12 @@ Record unresolved actual role/source problems in conflicts/issues and the explic
 
 export interface NativePartyProviderOptions {
   documentId: string; invoiceId: string; observedNumber?: string;
-  model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
 }
 
 export async function inferNativePartySelection(page: PdfPage, catalog: NativePartyCatalog,
   options: NativePartyProviderOptions): Promise<NativePartyObservation> {
-  const profile = resolveModelProfile(options.model);
+  const profile = resolveModelProfile(options.model, options.provider);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
@@ -71,8 +71,7 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
   const requestHash = digest(body);
   const remaining = deadline - Date.now();
   if (remaining <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
-  const apiKey = options.apiKey ?? process.env.OPENCODE_GO_API_KEY;
-  if (!apiKey) throw new ExtractionError("suspended", "OpenCode Go key is not configured");
+  const apiKey = providerApiKey(profile, options.apiKey);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancel = () => { void reader?.cancel().catch(() => undefined); };
@@ -83,11 +82,10 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
   const timeout = setTimeout(abort, remaining);
   try {
     const response = await (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development",
-        "x-opencode-session": `mercurial-${catalog.sourceHash}` }, body });
+      headers: providerHeaders(profile, apiKey, catalog.sourceHash), body });
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
-      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `OpenCode Go HTTP ${response.status}`);
+      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
     }
     if (!response.body) invalid("Native party response has no body");
     reader = response.body.getReader();

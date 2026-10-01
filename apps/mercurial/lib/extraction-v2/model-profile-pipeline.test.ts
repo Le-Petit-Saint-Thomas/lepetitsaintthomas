@@ -64,15 +64,17 @@ async function atomFinancialFixture(unsupportedGeometry = false, seller = atomSe
   return { invoice, document: { id: "document-synthetic", origin: { kind: "upload" as const, externalId: null, connectionId: null }, hash: digest(input), readBytes: async () => input }, catalog };
 }
 
-function envelope(model: ExtractionModel, value: unknown) {
+function envelope(model: string, value: unknown) {
   const text = JSON.stringify(value);
   return JSON.stringify(model === "gpt-6-luna" ? { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text }] }] }
     : { model, choices: [{ finish_reason: "stop", message: { content: text } }] });
 }
 describe("actual-reader profile pipeline", () => {
-  it.each(["billing", "roles", "financial", "visual", "correction"] as const)("pairs both profiles through %s using one provider-only fetch", async mode => {
+  it.each(["billing", "roles", "financial", "visual", "correction"] as const)("keeps each provider/profile stable through %s using one provider-only fetch", async mode => {
     const records: Array<{ invoice: ExtractedInvoice; stages: number[]; bodies: Record<string, any>[] }> = [];
-    for (const model of ["deepseek-v4.1-flash", "gpt-6-luna"] as const) {
+    for (const [provider, model, wireModel] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash"], ["opencode-go", "gpt-6-luna", "gpt-6-luna"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash"]] as const) {
+      vi.stubEnv("INVOICE_AI_PROVIDER", provider);
+      vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
       vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
       const { invoice: final, document, catalog } = await atomFinancialFixture(mode === "visual");
       const initial = structuredClone(final);
@@ -81,17 +83,22 @@ describe("actual-reader profile pipeline", () => {
       let financial = 0; const stages: number[] = []; const bodies: Record<string, any>[] = [];
       const providerFetch: typeof globalThis.fetch = async (url, init) => {
         const body = JSON.parse(String(init?.body)); bodies.push(body);
-        expect(body.model).toBe(model); expect(String(url)).toBe(`https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+        expect(body.model).toBe(wireModel); expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+        const headers = new Headers(init?.headers);
+        expect(headers.get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct-key" : "Bearer synthetic-key");
+        expect(headers.has("x-opencode-session")).toBe(provider === "opencode-go");
         const tokens = body.max_tokens ?? body.max_output_tokens; stages.push(tokens);
         // Changing configuration after first dispatch cannot split stages.
         vi.stubEnv("OPENCODE_GO_MODEL", model === "gpt-6-luna" ? "deepseek-v4.1-flash" : "gpt-6-luna");
+        await Promise.resolve();
+        vi.stubEnv("INVOICE_AI_PROVIDER", provider === "deepseek" ? "opencode-go" : "deepseek");
         if (tokens === 48000) {
           financial++;
-          return new Response(envelope(model, mode === "correction" && financial === 1 ? {} : { complete: true, processedPages: [1], invoices: [financial === 1 ? initial : final] }));
+          return new Response(envelope(wireModel, mode === "correction" && financial === 1 ? {} : { complete: true, processedPages: [1], invoices: [financial === 1 ? initial : final] }));
         }
-        if (tokens === 8000) return new Response(envelope(model, { documentId: document.id, complete: true, reviews: [{ invoiceId: final.id, pages: [1], decision: "unresolved", issuer: null, billedRecipient: null, issuerSupport: [], recipientSupport: [], paymentContext: { role: "unresolved", evidence: [] }, contradictions: [], unresolvedReasons: ["Synthetic unresolved roles"] }] }));
-        if (mode === "visual") return new Response(envelope(model, { complete: false, inspectedPages: [1], issues: [], invoices: [{ invoiceId: final.id, documentId: document.id, pages: [1], invoiceNumber: "SYN-2026-001", frameEvidence: [], panels: [], selectedBillingPanelIds: [], selectedIssuerPanelIds: [], issues: [] }] }));
-        return new Response(envelope(model, { complete: true, selection: atomChoice(catalog) }));
+        if (tokens === 8000) return new Response(envelope(wireModel, { documentId: document.id, complete: true, reviews: [{ invoiceId: final.id, pages: [1], decision: "unresolved", issuer: null, billedRecipient: null, issuerSupport: [], recipientSupport: [], paymentContext: { role: "unresolved", evidence: [] }, contradictions: [], unresolvedReasons: ["Synthetic unresolved roles"] }] }));
+        if (mode === "visual") return new Response(envelope(wireModel, { complete: false, inspectedPages: [1], issues: [], invoices: [{ invoiceId: final.id, documentId: document.id, pages: [1], invoiceNumber: "SYN-2026-001", frameEvidence: [], panels: [], selectedBillingPanelIds: [], selectedIssuerPanelIds: [], issues: [] }] }));
+        return new Response(envelope(wireModel, { complete: true, selection: atomChoice(catalog) }));
       };
       const result = await extractInvoices(document, { model, providerFetch, trustedIdentity: atomIdentity });
       const invoice = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(result.invoices[0])));
@@ -128,6 +135,9 @@ describe("actual-reader profile pipeline", () => {
       records.push({ invoice, stages, bodies });
     }
     expect(records[0]!.invoice.sourceContext!.nativePages).toEqual(records[1]!.invoice.sourceContext!.nativePages);
+    expect(records[2]!.invoice.sourceContext).toEqual(records[0]!.invoice.sourceContext);
+    expect(records[2]!.invoice.lines).toEqual(records[0]!.invoice.lines);
+    records[2]!.bodies.forEach((direct, index) => expect({ ...direct, model: "deepseek-v4.1-flash" }).toEqual(records[0]!.bodies[index]));
     expect(records[0]!.invoice.lines).toEqual(records[1]!.invoice.lines);
     expect(records[0]!.invoice.nativePartyObservation?.imageHash ?? records[0]!.invoice.visualPartyObservation?.images).toEqual(records[1]!.invoice.nativePartyObservation?.imageHash ?? records[1]!.invoice.visualPartyObservation?.images);
     records[0]!.bodies.forEach((flash, index) => {
@@ -147,12 +157,19 @@ describe("actual-reader profile pipeline", () => {
     const selection = { assignments: catalog.regions.map(region => ({ regionId: region.id, role: region.id === buyer ? "billing" : region.id === legal ? "legal_issuer" : region.id === frame ? "invoice_metadata" : "administrative" })),
       billingRegionId: buyer, issuerLegalRegionIds: [legal], invoiceAnchorRegionIds: [frame], judgments: { recipientRole: "billing", legalIssuerRelation: "same_issuer", nativeRemainder: "accounted", imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] };
     const observations = [];
-    for (const model of ["deepseek-v4.1-flash", "gpt-6-luna"] as const) {
+    for (const [provider, model, wireModel] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash"], ["opencode-go", "gpt-6-luna", "gpt-6-luna"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash"]] as const) {
+      vi.stubEnv("INVOICE_AI_PROVIDER", provider);
+      vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
       let calls = 0;
-      observations.push(await inferNativePartySelection(page, catalog, { model, documentId: document.id, invoiceId: "invoice-synthetic", apiKey: "synthetic-key", fetch: async () => { calls++; return new Response(envelope(model, { complete: true, selection })); } }));
+      observations.push(await inferNativePartySelection(page, catalog, { model, documentId: document.id, invoiceId: "invoice-synthetic", apiKey: "synthetic-key", fetch: async (url, init) => { calls++;
+        expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+        expect(JSON.parse(String(init?.body)).model).toBe(wireModel);
+        expect(new Headers(init?.headers).has("x-opencode-session")).toBe(provider === "opencode-go");
+        return new Response(envelope(wireModel, { complete: true, selection })); } }));
       expect(calls).toBe(1);
     }
     expect(observations[0]).toMatchObject({ model: "deepseek-v4.1-flash", sourceHash: document.hash, catalogHash: catalog.catalogHash });
+    expect(observations[2]).toMatchObject({ model: "deepseek-v4.1-flash", imageHash: observations[0]!.imageHash, selection: observations[0]!.selection });
     expect(observations[1]).toMatchObject({ model: "gpt-6-luna", imageHash: observations[0]!.imageHash, selection: observations[0]!.selection });
   });
   it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("never corrects or falls back after %s model mismatch or refusal", async model => {

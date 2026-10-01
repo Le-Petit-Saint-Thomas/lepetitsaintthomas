@@ -20,7 +20,7 @@ export async function verifyRuntimeLogging(): Promise<void> {
       BETTER_AUTH_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
       BETTER_AUTH_URL: origin, BETTER_AUTH_TRUSTED_ORIGINS: origin,
       GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret", AUTH_ALLOWED_DOMAIN: "lepetitsaintthomas.com",
-      TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
+      INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
       R2_ACCOUNT_ID: "", R2_ENDPOINT: "", R2_ACCESS_KEY_ID: "", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "", BLOB_READ_WRITE_TOKEN: "",
       INVOICE_SHADOW_ENABLED: "0", INVOICE_EVIDENCE_URL: "", INVOICE_EVIDENCE_KEY: "",
     },

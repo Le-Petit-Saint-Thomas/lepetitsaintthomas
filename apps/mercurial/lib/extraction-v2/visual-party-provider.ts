@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -36,7 +36,7 @@ const unique = (values: readonly unknown[]) => new Set(values).size === values.l
 const sameSet = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && unique(a) && unique(b) && a.every(value => b.includes(value));
 
 export interface VisualPartyProviderOptions {
-  model?: ExtractionModel; apiKey?: string;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string;
   fetch?: typeof globalThis.fetch;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -47,7 +47,7 @@ export interface VisualPartyProviderOptions {
 export async function inferVisualPartyPanels(
   pages: PdfPage[], sourceHash: string, options: VisualPartyProviderOptions,
 ): Promise<VisualPartyObservation[]> {
-  const profile = resolveModelProfile(options.model);
+  const profile = resolveModelProfile(options.model, options.provider);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
@@ -83,8 +83,7 @@ export async function inferVisualPartyPanels(
   const requestHash = digest(body);
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
-  const apiKey = options.apiKey ?? process.env.OPENCODE_GO_API_KEY;
-  if (!apiKey) throw new ExtractionError("suspended", "OpenCode Go key is not configured");
+  const apiKey = providerApiKey(profile, options.apiKey);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancelBody = () => { void reader?.cancel().catch(() => undefined); };
@@ -96,10 +95,10 @@ export async function inferVisualPartyPanels(
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
     const response = await (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "mercurial-invoice-app/2.0-development", "x-opencode-session": `mercurial-${sourceHash}` }, body });
+      headers: providerHeaders(profile, apiKey, sourceHash), body });
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
-      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `OpenCode Go HTTP ${response.status}`);
+      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
     }
     if (!response.body) invalid("Visual party response has no body");
     reader = response.body.getReader();

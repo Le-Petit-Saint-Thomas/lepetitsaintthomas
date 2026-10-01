@@ -1,4 +1,4 @@
-import { persistedProviderModel, resolveModelProfile } from "./model-profile";
+import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider } from "./model-profile";
 import { createHash } from "node:crypto";
 import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionModel, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
 import { ExtractionError, ProviderModelMismatchError } from "./errors";
@@ -22,6 +22,7 @@ import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
+  provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   providerFetch?: typeof globalThis.fetch;
   timeBudgetMs?: number;
@@ -231,8 +232,8 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 
 /** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
-  const profile = resolveModelProfile(dependencies.model);
-  const providerOptions = { model: profile.model, fetch: dependencies.providerFetch };
+  const profile = resolveModelProfile(dependencies.model, dependencies.provider);
+  const providerOptions = { provider: profile.provider, model: profile.model, fetch: dependencies.providerFetch };
   const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
