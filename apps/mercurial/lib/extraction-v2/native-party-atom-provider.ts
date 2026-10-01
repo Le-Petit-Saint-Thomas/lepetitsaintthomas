@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -25,12 +25,12 @@ Inspect every atom, parent, baseline sibling, residual item and the entire image
 
 export interface NativePartyAtomProviderOptions {
   documentId: string; invoiceId: string;
-  provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
 }
 
 export async function inferNativePartyAtomSelection(page: PdfPage, catalog: NativePartyCatalog,
   options: NativePartyAtomProviderOptions): Promise<NativePartyObservationV2> {
-  const profile = resolveModelProfile(options.model, options.provider);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);

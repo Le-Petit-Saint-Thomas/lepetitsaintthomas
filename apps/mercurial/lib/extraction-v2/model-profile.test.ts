@@ -39,3 +39,34 @@ describe("direct provider configuration", () => {
     expect(() => resolveModelProfile()).toThrow(expect.objectContaining({ code: "invalid_response" }));
   });
 });
+
+// Catches silent effort defaults, permissive parsing and unsupported Go High routing.
+describe("server-owned reasoning effort", () => {
+  it.each([undefined, "max", "high"] as const)("freezes direct effort %j", effort => {
+    vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
+    const profile = resolveModelProfile();
+    expect(profile.effort).toBe(effort ?? "max");
+    expect(Object.isFrozen(profile)).toBe(true);
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "invalid");
+    expect(profile.effort).toBe(effort ?? "max");
+    expect(resolveModelProfile(undefined, "deepseek", "high").effort).toBe("high");
+    expect(resolveModelProfile(undefined, "deepseek", "max").effort).toBe("max");
+  });
+  it.each(["", "HIGH", "high ", "medium", null, {}])("rejects invalid effort %j", effort => {
+    vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
+    expect(() => resolveModelProfile(undefined, undefined, effort as never)).toThrow(expect.objectContaining({ code: "invalid_response" }));
+    if (typeof effort === "string") {
+      vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
+      expect(() => resolveModelProfile()).toThrow(expect.objectContaining({ code: "invalid_response" }));
+    }
+  });
+  it.each(["deepseek-v4.1-flash", "gpt-6-luna"] as const)("keeps Go %s at Max and rejects High", model => {
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", undefined);
+    expect(resolveModelProfile(model, "opencode-go").effort).toBe("max");
+    expect(resolveModelProfile(model, "opencode-go", "max").effort).toBe("max");
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "high");
+    expect(() => resolveModelProfile(model, "opencode-go")).toThrow(expect.objectContaining({ code: "invalid_response" }));
+    expect(() => resolveModelProfile(model, "opencode-go", "high")).toThrow(expect.objectContaining({ code: "invalid_response" }));
+  });
+});

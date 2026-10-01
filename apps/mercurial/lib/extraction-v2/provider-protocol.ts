@@ -4,9 +4,9 @@ import type { ModelProfile } from "./model-profile";
 export type ProviderPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export function buildProviderRequest(profile: ModelProfile, system: string, content: readonly ProviderPart[], maxTokens: number): { endpoint: string; body: string } {
   const body = profile.protocol === "chat-completions"
-    ? { model: profile.wireModel, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: maxTokens,
+    ? { model: profile.wireModel, thinking: { type: "enabled" }, reasoning_effort: profile.effort, response_format: { type: "json_object" }, max_tokens: maxTokens,
       messages: [{ role: "system", content: system }, { role: "user", content }] }
-    : { model: profile.wireModel, reasoning: { effort: "max" }, max_output_tokens: maxTokens, text: { format: { type: "json_object" } }, stream: false,
+    : { model: profile.wireModel, reasoning: { effort: profile.effort }, max_output_tokens: maxTokens, text: { format: { type: "json_object" } }, stream: false,
       input: [{ role: "system", content: [{ type: "input_text", text: system }] }, { role: "user", content: content.map(part => part.type === "text"
         ? { type: "input_text", text: part.text } : { type: "input_image", image_url: part.image_url.url }) }] };
   return { endpoint: profile.endpoint, body: JSON.stringify(body) };

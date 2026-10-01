@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import type { PdfPage } from "./pdf";
 import type { AssessmentIdentity } from "../contracts";
@@ -43,13 +43,13 @@ Classify mixed invoices row by row: purchased parts can be products while labor 
 
 Put separately priced delivery and deposits in charges with kind fee, and global discounts in charges with kind discount. A free-shipping or delivery note without a financial row is not an extra unknown charge. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Except for the null-only absences above, explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
-export interface ProviderOptions { provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
+export interface ProviderOptions { provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 export function defaultProviderTimeoutMs(_pageCount: number): number {
   return FINANCIAL_TIMEOUT_MS;
 }
 
 export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
-  const profile = resolveModelProfile(options.model, options.provider);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
   const apiKey = providerApiKey(profile, options.apiKey);
   const content: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> = [
     { type: "text", text: `Use documentId ${JSON.stringify(options.documentId ?? sourceHash)} for every invoice. ${options.reason ?? ""}` },

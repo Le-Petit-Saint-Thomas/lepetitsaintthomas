@@ -1,5 +1,5 @@
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -36,7 +36,7 @@ const unique = (values: readonly unknown[]) => new Set(values).size === values.l
 const sameSet = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && unique(a) && unique(b) && a.every(value => b.includes(value));
 
 export interface VisualPartyProviderOptions {
-  provider?: InvoiceAiProvider; model?: ExtractionModel; apiKey?: string;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string;
   fetch?: typeof globalThis.fetch;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -47,7 +47,7 @@ export interface VisualPartyProviderOptions {
 export async function inferVisualPartyPanels(
   pages: PdfPage[], sourceHash: string, options: VisualPartyProviderOptions,
 ): Promise<VisualPartyObservation[]> {
-  const profile = resolveModelProfile(options.model, options.provider);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);

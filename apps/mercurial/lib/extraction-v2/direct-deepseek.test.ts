@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inferWithDeepSeek } from "./provider";
+import { extractInvoices } from "./index";
 import { inferRolesWithDeepSeek } from "./role-provider";
 const pages = [{ page: 1, text: "Facture SYNTHETIC", image: "data:image/png;base64,AA==" }];
 const reply = (model: unknown, patch: object = {}) => new Response(JSON.stringify({
@@ -58,4 +59,15 @@ describe("direct DeepSeek transport boundary", () => {
     for (const [choice, code] of [[{ finish_reason: "length", message: { content: "{}" } }, "incomplete"], [{ finish_reason: "stop", message: { content: "{}", refusal: "SYNTHETIC_REFUSAL" } }, "suspended"]] as const)
       await expect(inferWithDeepSeek(pages, "synthetic", { apiKey: "synthetic", fetch: async () => reply("deepseek-flash", { choices: [choice] }) })).rejects.toMatchObject({ code });
   });
+});
+
+// Catches continuing into source/provider work after an invalid or unsupported effort.
+it.each(["", "HIGH", "high ", "medium", "high"])("fails closed before source work for effort %j", async effort => {
+  vi.stubEnv("INVOICE_AI_PROVIDER", effort === "high" ? "opencode-go" : "deepseek");
+  vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
+  let reads = 0; let calls = 0;
+  await expect(extractInvoices({ id: "synthetic", hash: "0".repeat(64), origin: { kind: "upload", externalId: null, connectionId: null },
+    readBytes: async () => { reads++; return Buffer.from("%PDF-synthetic"); } },
+    { providerFetch: async () => { calls++; return reply("deepseek-flash"); } })).rejects.toMatchObject({ code: "invalid_response" });
+  expect(reads).toBe(0); expect(calls).toBe(0);
 });
