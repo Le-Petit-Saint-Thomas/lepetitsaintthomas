@@ -1,3 +1,5 @@
+import { resolveNativeSourceV3Context } from "../extraction-v2/source-proof-receipts";
+import { createProviderAttemptCapture, type CaptureCommit, type ProviderAttemptCapture } from "../extraction-v2/provider-attempt-capture";
 import type { ExtractionModel } from "../contracts";
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@repo/database";
@@ -44,6 +46,7 @@ export interface DocumentSummary {
   invoices: Array<{ id: string; status: string; reasons: string[] }>;
 }
 export interface ImportDependencies {
+  nativeSourceVersion?: "native-source-v3";
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentIds?: readonly string[];
   provider?: InvoiceAiProvider;
@@ -55,10 +58,11 @@ export interface ImportDependencies {
   beforeEnqueueCommit?: (tx: V2Transaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "onProviderDiagnostic">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
+    capability?: object,
   ) => AssessedInvoice;
   identity?: AssessmentIdentity;
 }
@@ -238,6 +242,10 @@ export async function processNextImport(
   context: AccessContext,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt | null> {
+  const selectedNativeSource = deps.nativeSourceVersion ?? process.env.INVOICE_AI_NATIVE_SOURCE_VERSION;
+  if (selectedNativeSource && selectedNativeSource !== "native-source-v3")
+    throw new ExtractionError("invalid_response", "Unsupported native source version");
+  const nativeSourceVersion = selectedNativeSource === "native-source-v3" ? selectedNativeSource : undefined;
   const observer = deps.onProviderDiagnostic;
   const documentIds = normalizedDocumentIds(deps.documentIds);
   const selection = documentSelection(documentIds);
@@ -261,8 +269,8 @@ export async function processNextImport(
           data: { status: "failed", issues: ["timeout"] },
         });
       const rows = await tx.$queryRaw<
-        Array<{ id: string; documentId: string; attempts: number }>
-      >`UPDATE v2_import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts`;
+        Array<{ id: string; documentId: string; attempts: number; revision: number }>
+      >`UPDATE v2_import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
       if (!rows[0]) return null;
       const document = await tx.v2Document.findFirstOrThrow({
         where: {
@@ -292,10 +300,20 @@ export async function processNextImport(
   );
   if (!claim) return null;
   const receipt = { documentId: claim.document.id, taskId: claim.task.id };
+  let capture: ProviderAttemptCapture | undefined;
+  let committed: CaptureCommit | undefined;
   try {
     const identity = await identityFor(deps);
+    // Read injected setup once, inside the business failure path and its deadline.
+    const injectedExtract = deps.extract;
     const extract =
-      deps.extract ?? (await import("../extraction-v2")).extractInvoices;
+      injectedExtract ?? (await import("../extraction-v2")).extractInvoices;
+    try {
+      const scope = Object.freeze({ tenantRef: logRef(context.establishmentId), documentRef: logRef(claim.document.id), taskRef: logRef(claim.task.id) });
+      capture = createProviderAttemptCapture({ tenantId: context.establishmentId, documentId: claim.document.id, taskId: claim.task.id,
+        attempt: claim.task.attempts, claimRevision: claim.task.revision, scope, eligible: injectedExtract === undefined },
+        providerCaptureEvent => logEvent("ai.provider.capture.event", { outcome: providerCaptureEvent.diagnostic.phase === "start" ? "started" : providerCaptureEvent.diagnostic.outcome === "success" ? "success" : "failed", providerCaptureEvent }));
+    } catch { /* Capture setup must not affect the claimed business attempt. */ }
     const timeLimitMs = deadline - Date.now();
     if (timeLimitMs <= 0) throw new ExtractionError("timeout", "Import deadline exceeded before extraction");
     const extractionAbort = new AbortController();
@@ -312,7 +330,7 @@ export async function processNextImport(
               });
               try { void Promise.resolve(observer?.(event)).catch(() => undefined); } catch { /* Observers cannot affect the import. */ }
             };
-            return extract(
+            const extraction = () => extract(
             {
               id: claim.document.id,
               hash: claim.document.contentHash,
@@ -327,8 +345,9 @@ export async function processNextImport(
               ),
               readBytes: () => (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal),
             },
-            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
+            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
             );
+            return capture ? capture.run(extraction) : extraction();
           }),
           timeLimitMs,
         ),
@@ -342,12 +361,17 @@ export async function processNextImport(
       !result.invoices.length
     )
       throw new ExtractionError("incomplete", "Incomplete");
+    capture?.seal({ documentAgreement: true, complete: result.complete, pageCount: result.pageCount, invoiceCount: result.invoices.length, issueCount: result.issues.length });
     const assess =
       deps.assess ?? (await import("../pricing-v2/assessment")).assessInvoice;
-    const assessed = result.invoices.map((invoice) =>
-      assessedInvoiceSchema.parse(assess(invoice, identity)),
-    );
-    await withV2Transaction(
+    const assessed = await Promise.all(result.invoices.map(async invoice => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new ExtractionError("timeout", "Import deadline exceeded before assessment");
+      const capability = invoice.nativeSourceV3 ? await withDeadline(resolveNativeSourceV3Context(invoice, identity,
+        { establishmentId: context.establishmentId, documentId: claim.document.id }, AbortSignal.timeout(remaining)), remaining) : null;
+      return assessedInvoiceSchema.parse(assess(invoice, identity, capability ?? undefined));
+    }));
+    committed = await withV2Transaction(
       context,
       async (tx) => {
         await fence(tx, context, claim.task.id, token);
@@ -443,7 +467,7 @@ export async function processNextImport(
             issues: conflict ? ["invoice_version_conflict"] : [],
           },
         });
-        await tx.v2ImportTask.update({
+        const completedTask = await tx.v2ImportTask.update({
           where: {
             establishmentId_id: {
               establishmentId: context.establishmentId,
@@ -456,12 +480,15 @@ export async function processNextImport(
             leaseUntil: null,
             lastErrorCode: null,
           },
+          select: { id: true, documentId: true, establishmentId: true, attempts: true, revision: true, status: true },
         });
+        return completedTask ? { id: completedTask.id, documentId: completedTask.documentId, establishmentId: completedTask.establishmentId,
+          attempts: completedTask.attempts, revision: completedTask.revision, status: completedTask.status, documentStatus: conflict ? "conflict" : "completed" } : undefined;
       },
       deps.db,
     );
-    return { ...receipt, status: "completed" };
   } catch (error) {
+    capture?.discard();
     if (error instanceof LostLease) return { ...receipt, status: "processing" };
     const code =
       error instanceof ExtractionError ? error.code : "internal_error";
@@ -513,6 +540,14 @@ export async function processNextImport(
     }
     return { ...receipt, status };
   }
+  // Separate from the failure path: no instrumentation failure may requeue a committed task.
+  try {
+    if (committed) {
+      const providerCapture = capture?.publish(committed);
+      if (providerCapture) logEvent("ai.provider.capture", { outcome: "success", providerCapture });
+    } else capture?.discard();
+  } catch { capture?.discard(); }
+  return { ...receipt, status: "completed" };
 }
 export async function drainImports(
   context: AccessContext,

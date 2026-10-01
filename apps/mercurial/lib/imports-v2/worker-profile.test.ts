@@ -130,3 +130,66 @@ it.each(["record", "throw", "mutate", "reject"] as const)("ordinary default work
   expect(partyRequest.messages[1].content[0].text).toContain("Document ID:");
   expect(partyRequest.messages[1].content[0].text).toContain("Invoice locators:");
 });
+
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fixture as nativeV3Fixture, financial, sourceAnswer, envelope, identity as nativeV3Identity } from "../extraction-v2/native-source-v3.fixture";
+
+it.each([
+  { version: "native-source-v3", fenceSucceeds: true },
+  { version: "native-source-v3", fenceSucceeds: false },
+  { version: undefined, fenceSucceeds: true },
+  { version: "", fenceSucceeds: true },
+])("V3 environment selection on the default worker ($version, fence $fenceSucceeds) preserves stock", async ({ version, fenceSucceeds }) => {
+  const storage = await mkdtemp(path.join(os.tmpdir(), "v3-worker-"));
+  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  vi.stubEnv("INVOICE_AI_NATIVE_SOURCE_VERSION", version);
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const { bytes, catalog } = await nativeV3Fixture(); let queries = 0; const invoices: any[] = [], lines: any[] = [];
+    const tx = {
+      $queryRaw: async () => ++queries === 1 ? [] : [{ id: "task-synthetic", documentId: "document-synthetic", attempts: 1, revision: 1 }],
+      $executeRaw: async () => fenceSucceeds ? 1 : 0,
+      v2Document: { findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: catalog.sourceHash, storageLocator: "synthetic" }), update: async () => {} },
+      v2DocumentOrigin: { findFirst: async () => null }, v2ImportTask: { update: async () => undefined },
+      v2Invoice: { findMany: async () => [], create: async ({ data }: any) => { invoices.push(data); } },
+      v2InvoiceLine: { create: async ({ data }: any) => { lines.push(data); } },
+      v2Inventory: { update: vi.fn(() => { throw new Error("stock must remain unchanged"); }) },
+    };
+    vi.spyOn(data, "withV2Transaction").mockImplementation(async (_context, operation) => operation(tx as never));
+    const result = await processNextImport({ userId: "user-synthetic", establishmentId: "tenant-synthetic" }, {
+      provider: "deepseek", model: "deepseek-v4.1-flash", reasoningEffort: "high", identity: nativeV3Identity, read: async () => bytes,
+      providerFetch: async (_url, init) => {
+        const request = JSON.parse(String(init?.body)); const input = request.messages[1].content.find((p: any) => p.type === "text" && p.text.startsWith('{"version":3'));
+        return new Response(envelope(input ? sourceAnswer(JSON.parse(input.text).registry) : { complete: true, processedPages: [1], invoices: [financial()] }));
+      },
+    });
+    expect(tx.v2Inventory.update).not.toHaveBeenCalled();
+    if (fenceSucceeds) {
+      expect(result?.status).toBe("completed");
+      if (version) {
+        expect(invoices[0]?.extracted.nativeSourceV3?.manifestRef).toBeTruthy();
+        expect(invoices[0]?.status).toBe("accepted");
+        expect(invoices[0]?.reasons).toEqual([]);
+        expect(lines.map(l => l.status)).toEqual(["ready", "incomplete"]);
+        expect(lines.map(l => l.reasons)).toEqual([[], ["base_quantity_unestablished"]]);
+        expect(lines.map(l => l.netAmount)).toEqual(["20", "12"]);
+      } else {
+        expect(invoices[0]?.extracted.nativeSourceV3).toBeUndefined();
+        expect(lines.every(l => l.unitPrice === null)).toBe(true);
+      }
+    } else {
+      expect(result?.status).toBe("processing"); expect(invoices).toEqual([]); expect(lines).toEqual([]);
+    }
+  } finally { await rm(storage, { recursive: true, force: true }); }
+});
+
+it("invalid native source environment is rejected before provider dispatch", async () => {
+  vi.stubEnv("INVOICE_AI_NATIVE_SOURCE_VERSION", "native-source-v4");
+  const providerFetch = vi.fn();
+  vi.spyOn(data, "withV2Transaction").mockImplementation(async () => { throw new Error("unexpected_claim"); });
+  await expect(processNextImport({ userId: "synthetic", establishmentId: "synthetic" }, { providerFetch }))
+    .rejects.toThrow("Unsupported native source version");
+  expect(providerFetch).not.toHaveBeenCalled();
+});

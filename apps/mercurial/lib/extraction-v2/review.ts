@@ -1,3 +1,4 @@
+import { verifiedNativeSourceV3Amounts } from "./source-proof-receipts";
 import Decimal from "decimal.js";
 import type { AssessmentIdentity, ExtractedInvoice, ExtractedLine, QuantityUnit, ReviewFinding } from "../contracts";
 import { hasSupportedPriceBasis, hasSupportedQuantityEvidence } from "../pricing-v2/unit-evidence";
@@ -45,7 +46,8 @@ function hasNetPriceColumn(line: ExtractedLine): boolean {
     && !/\b(?:brut|gross)\b|avant\s+remise|before\s+discount/.test(column);
 }
 
-export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ReviewFinding[] {
+export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity, capability?: object): ReviewFinding[] {
+  const nativeAmounts = verifiedNativeSourceV3Amounts(invoice, identity, capability);
   const reasons: ReviewFinding[] = [];
   const add = (code: string, message: string, lineId?: string, blocksInvoice = true,
     scope: ReviewFinding["scope"] = "financial") =>
@@ -53,7 +55,7 @@ export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentI
   if (invoice.kind === "unknown") add("document_role", "document role uncertain", undefined, true, "eligibility");
   for (const conflict of sourceRoleConflicts(invoice, identity)) reasons.push({ ...conflict, blocksInvoice: true, scope: "eligibility" });
   if (invoice.kind !== "purchase_invoice") return reasons;
-  if (!hasSupportedInvoiceBilling(invoice, identity)) add("billing_role", "buyer billing identity lacks complete source support", undefined, true, "eligibility");
+  if (!hasSupportedInvoiceBilling(invoice, identity, capability)) add("billing_role", "buyer billing identity lacks complete source support", undefined, true, "eligibility");
   if (invoice.issues.length || [...invoice.lines, ...invoice.charges].some((line) => line.issues.length))
     add("provider_issues", "provider reported unresolved fields");
   if (!invoice.seller.name || !invoice.buyer.name || !invoice.number || !invoice.date) add("identity_missing", "identity field absent", undefined, true, "eligibility");
@@ -75,7 +77,7 @@ export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentI
       // its quantity or an asserted basis is unsupported.
       add("price_basis_support", "printed price basis absent or unsupported", line.id, false);
     if (line.unitPrice && hasNetPriceColumn(line) && !line.priceBasis && line.netAmount
-      && !hasSupportedNetAmountEvidence(line))
+      && !hasSupportedNetAmountEvidence(line) && !nativeAmounts?.includes(line.id))
       add("net_amount_support", "net line amount lacks before-tax amount-column support", line.id);
     if (line.quantityUnit?.value === "pack" && !hasCompletePackageConversion(line))
       add("package_missing", "package conversion absent", line.id, false);

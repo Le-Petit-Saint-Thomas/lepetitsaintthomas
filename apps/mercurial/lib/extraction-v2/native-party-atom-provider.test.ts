@@ -258,3 +258,11 @@ describe("profile safety boundaries", () => {
   expect(events[0]).toMatchObject({ phase: "start", allocatedBudgetMs: 1000 });
   vi.useRealTimers();
  });
+
+// Synthetic redirect rejection verifies the real adapter's request policy and lack of retry.
+it("dispatches exactly once with redirect:error when transport rejects a redirect", async () => {
+  let calls = 0; let redirect: RequestRedirect | undefined;
+  const fetch: typeof globalThis.fetch = async (_input, init) => { calls++; redirect = init?.redirect; throw new TypeError("synthetic redirect rejected"); };
+  await expect(inferNativePartyAtomSelection(page, catalog, { ...options, fetch })).rejects.toMatchObject({ code: "network" });
+  expect(calls).toBe(1); expect(redirect).toBe("error");
+});

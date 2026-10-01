@@ -205,6 +205,23 @@ export const reviewFindingSchema = z.strictObject({
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export const extractionModelSchema = z.enum(["deepseek-v4.1-flash", "gpt-6-luna"]);
 export type ExtractionModel = z.infer<typeof extractionModelSchema>;
+const role = z.enum(["buyer", "issuer-header", "registered-issuer", "frame", "shipping", "contact", "payment", "table", "unknown"]);
+const verdict = z.enum(["supported", "conflict", "unknown"]);
+const identifier = z.string().min(1).max(100);
+export const nativeSourceV3ResponseSchema = z.strictObject({
+  version: z.literal(3), complete: z.boolean(),
+  groups: z.array(z.strictObject({ id: identifier, role })).max(2000),
+  rows: z.array(z.strictObject({ id: identifier, billedRole: z.enum(["product", "recipient", "other", "unknown"]),
+    amountRole: z.enum(["explicit_ht", "extended_net_before_tax", "inclusive_of_tax", "unknown"]),
+    continuations: z.array(z.enum(["same_billed_row", "other_role", "unknown"])).max(3) })).max(20),
+  banks: z.array(z.strictObject({ id: identifier, role: z.enum(["bank_institution_only", "beneficiary_or_person", "unknown"]) })).max(2000),
+  buyer: verdict, frame: verdict, issuerLink: verdict,
+  image: z.enum(["none", "nontext_decoration", "issuer_mark_only", "competing_party_or_frame", "unrepresented_financial_text", "unknown"]),
+  imageIssuerLink: verdict,
+  issues: z.array(z.string().min(1).max(300)).max(32), conflicts: z.array(z.string().min(1).max(300)).max(32),
+});
+export type NativeSourceV3Response = z.infer<typeof nativeSourceV3ResponseSchema>;
+
 export const extractedInvoiceSchema = z.strictObject({
   id,
   documentId: id,
@@ -235,6 +252,12 @@ export const extractedInvoiceSchema = z.strictObject({
   nativePartySource: nativePartyCatalogSchema.optional(),
   nativePartyObservation: nativePartyObservationAnySchema.optional(),
   nativePartyReviewRequested: z.literal(true).optional(),
+  nativeSourceV3: z.strictObject({
+    version: z.literal(3), establishmentId: id, sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+    catalogHash: z.string().regex(/^[a-f0-9]{64}$/), imageHash: z.string().regex(/^[a-f0-9]{64}$/),
+    registryHash: z.string().regex(/^[a-f0-9]{64}$/), response: nativeSourceV3ResponseSchema,
+    manifestRef: z.string().min(1).max(300).optional(),
+  }).optional(),
   // Server-computed audit snapshot. Assessment recomputes it from current
   // observations and trusted identity; provider responses cannot supply it.
   reviewFindings: z.array(reviewFindingSchema).optional(),

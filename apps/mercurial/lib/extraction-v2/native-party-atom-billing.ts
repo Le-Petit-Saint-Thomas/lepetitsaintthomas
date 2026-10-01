@@ -69,7 +69,7 @@ function issuerFacts(lines: string[], invoice: ExtractedInvoice, record: BuyerPo
   }
   return facts;
 }
-function issuerSupported(header: NativePartyAtom[], legal: NativePartyAtom[], invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
+export function issuerSupported(header: NativePartyAtom[], legal: NativePartyAtom[], invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
   const nameAddress = issuerFacts(header.map(atom => atom.text), invoice, record);
   const registered = issuerFacts(legal.map(atom => atom.text), invoice, record);
   if (!nameAddress || !registered || !nameAddress.named || !nameAddress.streets.length || !nameAddress.localities.length
@@ -85,7 +85,7 @@ function issuerSupported(header: NativePartyAtom[], legal: NativePartyAtom[], in
   return !invoice.seller.taxId || ids.some(id => id.value === compact(invoice.seller.taxId!.value));
 }
 const frameHeading = /^(?:n[ \t]*[°o.][ \t]*)?(?:facture|invoice)\b/iu;
-function metadata(text: string, invoice: ExtractedInvoice): boolean {
+export function metadata(text: string, invoice: ExtractedInvoice): boolean {
   if (neutralInvoiceMetadata(text, invoice)) return true;
   if (/^date\s+facture\b/i.test(text))
     return invoiceFramesAgree(text, invoice.number!.value, true, invoice.date!.value);
@@ -100,7 +100,7 @@ function metadata(text: string, invoice: ExtractedInvoice): boolean {
       ? /^(?:commande|reference client|bon de livraison)\s*:\s*(?=[\p{L}\d/_.-]*\d)[\p{L}\d/_.-]+$/iu.test(part.text)
       : boundedContact(part.text) || referenceDate(part.text));
 }
-function referenceDate(text: string): boolean {
+export function referenceDate(text: string): boolean {
   const date = text.match(/^date\s*:\s*(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2\d{4})$/i);
   if (!date) return false;
   const value = date[1]!;
@@ -196,12 +196,12 @@ function tableSupported(catalog: NativePartyCatalog, selection: NativePartySelec
     return row.bounds.y0 > bottom && owned(row, "totals") && row.fragments.every(fragment => plainTable(fragment.text, record, invoice.seller.name!.value, false, true));
   });
 }
-const configuredContact = (text: string, record: BuyerPostalIdentity) => {
+export const configuredContact = (text: string, record: BuyerPostalIdentity) => {
   const match = text.match(/^(?:contact|votre contact)\s*:\s*(.+)$/i);
   return !!match && record.buyerNames.some(name => same(name, match[1]!));
 };
 const outsideEmail = (text: string) => label(text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, " "));
-function boundedContact(text: string): boolean {
+export function boundedContact(text: string): boolean {
   if (!contactLine(text) || legalMarker.test(outsideEmail(text))
     || /\b(?:fournisseur|vendeur|restaurant|societe|sarl|sas|sasu|eurl|sa|beneficiaire|titulaire|company|association|entreprise)\b/.test(outsideEmail(text))) return false;
   const named = text.match(/^(?:contact|votre contact)\s*:\s*(.+)$/i);
@@ -212,7 +212,7 @@ function boundedContact(text: string): boolean {
 }
 const siteBaselineText = (baseline: Baseline) => baseline.fragments.map(fragment => fragment.text).join(" ");
 /** A literal field asserts only administrative role, never site ownership or a party. */
-function productionSiteField(text: string, invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
+export function productionSiteField(text: string, invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\uFFFD]/u.test(text)) return false;
   const field = text.normalize("NFKC").replace(/^ +| +$/g, "").match(/^site +de +production *: *([\p{L}][\p{L}\d'’-]{0,79})$/iu);
   if (!field) return false;
@@ -269,6 +269,90 @@ function ancillary(lines: string[], invoice: ExtractedInvoice, record: BuyerPost
   });
 }
 
+
+const forbiddenFieldCharacter = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\uFFFD]/u;
+const fieldLabel = (text: string) => text.normalize("NFKC").toLowerCase().normalize("NFD")
+  .replace(/\p{M}/gu, "").replaceAll("’", "'").replace(/^ +| +$/g, "");
+/** Bounds apply to the incoming strings, including approved source joins. PDF
+ * reader normalization has already happened and cannot be reversed here. */
+function boundedFieldText(lines: string[]): string | null {
+  const raw = lines.join(" ");
+  if (!lines.length || lines.length > 3 || raw.length > 300 || lines.some(line => forbiddenFieldCharacter.test(line))) return null;
+  const normalized = fieldLabel(raw);
+  return normalized.length <= 300 && !forbiddenFieldCharacter.test(normalized) ? normalized : null;
+}
+function canonicalBaselineAtoms(baseline: Baseline, atoms: NativePartyAtom[]): NativePartyAtom[] | null {
+  const members: NativePartyAtom[] = [];
+  for (const fragment of baseline.fragments) {
+    const matches = atoms.filter(atom => atom.baselineId === baseline.id && atom.parentRegionId === fragment.regionId
+      && atom.itemIds.length === fragment.itemIds.length && atom.itemIds.every((id, index) => id === fragment.itemIds[index]));
+    if (matches.length !== 1 || members.some(atom => atom.atomId === matches[0]!.atomId)) return null;
+    members.push(matches[0]!);
+  }
+  return members.length === atoms.filter(atom => atom.baselineId === baseline.id).length ? members : null;
+}
+function strictBankKind(text: string): "iban" | "bic" | null {
+  const field = text.match(/^ *([^:]+) *: *(.*?) *$/u);
+  if (!field) return null;
+  const name = fieldLabel(field[1]!);
+  const value = field[2]!; // Never fold, repair or remove spaces before validating source values.
+  if (name === "iban") {
+    if (!/^(?:[A-Z0-9]+|(?:[A-Z0-9]{4} )+[A-Z0-9]{1,4})$/.test(value)) return null;
+    return /^(?:FR\d{12}[A-Z0-9]{11}\d{2}|ES\d{22})$/.test(value.replaceAll(" ", "")) ? "iban" : null;
+  }
+  return (name === "bic" || name === "swift") && /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(value) ? "bic" : null;
+}
+/** Structural labels deliberately include empty/malformed identifier values. */
+function bankLabelled(text: string): boolean {
+  return text.split(/[;|]/).some(part => /^(?:iban|bic|swift) *:/.test(fieldLabel(part)));
+}
+function strictPayment(lines: string[]): "field" | "bank" | null {
+  const normalized = boundedFieldText(lines);
+  if (normalized === null) return null;
+  if (/^(?:notes *: +)?attention changement de banque pour les virements$/.test(normalized)
+    || /^pour les prelevements,? vous n'avez rien a faire$/.test(normalized)
+    || /^moyen de reglement *: *virement bancaire *, *prelevement$/.test(normalized)) return "field";
+  const raw = lines.join(" ");
+  const date = raw.match(/^ *([^:]+) *: *(\d{2})([/.-])(\d{2})\3(\d{4}) *$/u);
+  if (date && fieldLabel(date[1]!) === "date limite de reglement") {
+    const day = Number(date[2]), month = Number(date[4]), year = Number(date[5]);
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]!) return "field";
+  }
+  // A bank value never wraps: exactly two complete clauses on one baseline,
+  // or exactly two complete labelled source baselines.
+  const parts = lines.length === 1 ? lines[0]!.split(/[;|]/) : lines.length === 2 && lines.every(line => !/[;|]/.test(line)) ? lines : [];
+  if (parts.length !== 2) return null;
+  const kinds = parts.map(strictBankKind);
+  return kinds.includes("iban") && kinds.includes("bic") ? "bank" : null;
+}
+function adjacentFieldRows(catalog: NativePartyCatalog, upper: Baseline, lower: Baseline): boolean {
+  const distance = gap(upper, lower);
+  return distance >= 0 && distance <= 1.5 * Math.max(glyphHeight(catalog, upper.itemIds), glyphHeight(catalog, lower.itemIds));
+}
+/** Inspect original complete occurrences in both directions, including identifiers
+ * already consumed by the legacy reader. A shared parent extends a split-parent
+ * pair; it cannot become a fresh record merely because some atoms were claimed. */
+function completeBankRun(catalog: NativePartyCatalog, rows: NativePartyAtom[][], roles: Map<string, string>,
+  first: number, last: number, members: NativePartyAtom[]): boolean {
+  const parents = new Set(members.map(atom => atom.parentRegionId));
+  const extension = (index: number, neighbor: number) => {
+    const row = rows[index]!;
+    const upper = catalog.baselineRows[Math.min(index, neighbor)]!;
+    const lower = catalog.baselineRows[Math.max(index, neighbor)]!;
+    return row.length > 0 && row.every(atom => roles.get(atom.atomId) === "payment")
+      && row.some(atom => parents.has(atom.parentRegionId))
+      // Overlap cannot separate an original identifier run. It vetoes the pair
+      // even though the unchanged cross-row construction gate forbids joining it.
+      && (gap(upper, lower) < 0 || adjacentFieldRows(catalog, upper, lower))
+      && bankLabelled(row.map(atom => atom.text).join(" "));
+  };
+  // The accepted candidate already contains exactly two identifiers. Any original
+  // adjacent labelled occurrence makes it a duplicate/partial extended run.
+  return !(first > 0 && extension(first - 1, first)) && !(last + 1 < rows.length && extension(last + 1, last));
+}
+
 /** Positive ownership is atom-exhaustive. Whole buyer/shipping records and every
  * full shared baseline remain contextual evidence, never selectable snippets. */
 export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog, selection: NativePartySelectionV2,
@@ -279,6 +363,9 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
     || selection.judgments.nonNativeContent !== "no_relevant_text" || !invoice.seller.name || !invoice.number || !invoice.date) return false;
   const atoms = nativePartyAtoms(catalog);
   if (!atoms || selection.assignments.length !== atoms.length) return false;
+  const canonicalRows = catalog.baselineRows.map(baseline => canonicalBaselineAtoms(baseline, atoms));
+  if (canonicalRows.some(row => row === null)) return false;
+  const sourceRows = canonicalRows as NativePartyAtom[][];
   const roles = new Map(selection.assignments.map(item => [item.atomId, item.role]));
   if (selection.assignments.some(item => !atoms.some(atom => atom.atomId === item.atomId) || ["unknown", "other_party"].includes(item.role))) return false;
   const buyer = atoms.filter(atom => atom.parentRegionId === selection.billingRegionId);
@@ -345,7 +432,34 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
       joined.push(...nextAtoms); lines.push(nextAtoms.map(atom => atom.text).join(" ")); previous = next;
       if (ancillary(lines, invoice, record)) break;
     }
-    if (!ancillary(lines, invoice, record) || !claim(joined)) return false;
+    if (ancillary(lines, invoice, record)) { if (!claim(joined)) return false; continue; }
+    // Legacy input/complete groups above remain unchanged. Canonical recovery is
+    // one contact field only; payment never retries the wider legacy bank reader.
+    const canonical = sourceRows[index]!.filter(atom => !consumed.has(atom.atomId));
+    const text = canonical.map(atom => atom.text).join(" ");
+    if (role === "contact" && boundedFieldText([text]) !== null && boundedContact(text) && ancillary([text], invoice, record)) {
+      if (!claim(canonical)) return false;
+      continue;
+    }
+    if (role !== "payment") return false;
+    const candidate = [...canonical];
+    const paymentLines = [text];
+    let accepted = false;
+    for (let end = index; end < Math.min(index + 3, sourceRows.length); end++) {
+      if (end > index) {
+        const next = sourceRows[end]!;
+        if (!next.length || next.some(atom => consumed.has(atom.atomId) || roles.get(atom.atomId) !== role)
+          || [...candidate, ...next].some(atom => atom.parentRegionId !== canonical[0]!.parentRegionId)
+          || !adjacentFieldRows(catalog, catalog.baselineRows[end - 1]!, catalog.baselineRows[end]!)) break;
+        candidate.push(...next); paymentLines.push(next.map(atom => atom.text).join(" "));
+      }
+      const payment = strictPayment(paymentLines);
+      if (payment && (payment !== "bank" || completeBankRun(catalog, sourceRows, roles, index, end, candidate))) {
+        if (!claim(candidate)) return false;
+        accepted = true; break;
+      }
+    }
+    if (!accepted) return false;
   }
   // Inspect every atom, parent, and shared baseline around the buyer. Independently
   // consumed seller/frame/shipping fields may close context; bare continuations

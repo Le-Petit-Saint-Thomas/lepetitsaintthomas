@@ -378,3 +378,32 @@ describe("stockage privé Blob optionnel", () => {
     expect(cancel).toHaveBeenCalled();
   });
 });
+
+describe("immutable source-proof objects", () => {
+  test("exclusive local creation cannot replace existing receipt bytes and reads enforce tenant scope", async () => {
+    clearR2Env();
+    storage = await mkdtemp(path.join(os.tmpdir(), "v3-receipt-"));
+    process.env.INVOICE_TRACKER_STORAGE = storage;
+    const api = await import("./private-storage");
+    expect(typeof api.createPrivateReceiptObject).toBe("function");
+    const scope = { establishmentId: "tenant-one", documentId: "document-one" };
+    const key = "00000000-0000-4000-8000-000000000001";
+    const locator = await api.createPrivateReceiptObject(scope, key, Buffer.from("original"));
+    expect(await api.readPrivateReceiptObject(scope, locator, 8)).toEqual(Buffer.from("original"));
+    expect(await api.createPrivateReceiptObject(scope, key, Buffer.from("original"))).toBe(locator);
+    await expect(api.createPrivateReceiptObject(scope, key, Buffer.from("changed"))).rejects.toThrow();
+    await expect(api.readPrivateReceiptObject({ ...scope, establishmentId: "tenant-two" }, locator, 8)).rejects.toThrow();
+    await expect(api.readPrivateReceiptObject(scope, locator, 7)).rejects.toThrow();
+  });
+  test("R2 receipt puts are conditional and Blob never silently falls back to local receipts", async () => {
+    setR2Env();
+    send.mockResolvedValue({});
+    const api = await import("./private-storage");
+    expect(typeof api.createPrivateReceiptObject).toBe("function");
+    await api.createPrivateReceiptObject({ establishmentId: "tenant", documentId: "doc" }, "00000000-0000-4000-8000-000000000002", Buffer.from("receipt"));
+    expect(send.mock.calls[0]?.[0].input).toMatchObject({ IfNoneMatch: "*", ContentType: "application/octet-stream" });
+    clearR2Env();
+    process.env.BLOB_READ_WRITE_TOKEN = "synthetic-unsupported-immutable-backend";
+    await expect(api.createPrivateReceiptObject({ establishmentId: "tenant", documentId: "doc" }, "00000000-0000-4000-8000-000000000003", Buffer.from("receipt"))).rejects.toThrow();
+  });
+});

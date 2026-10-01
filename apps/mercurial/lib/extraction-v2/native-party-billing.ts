@@ -1,3 +1,4 @@
+import { verifiedNativeSourceV3Amounts } from "./source-proof-receipts";
 import { persistedProviderModel } from "./model-profile";
 import { assessmentIdentitySchema, nativePartyObservationAnySchema, type AssessmentIdentity, type BuyerLegalIdentifier,
   type ExtractedInvoice, type NativePartyCatalog, type NativePartySelection } from "../contracts";
@@ -20,6 +21,11 @@ const counter = /^page\s*1\s*(?:\/|sur|of)\s*1$/iu;
 /** The structural gate is deliberately independent of any model role. */
 export function canInspectNativePartyCatalog(catalog: NativePartyCatalog): boolean {
   if (!verifyNativePartyCatalog(catalog) || !catalog.regions.length || catalog.regions.some(region => !region.positiveGeometry)) return false;
+  return hasInspectableNativePartyResiduals(catalog);
+}
+
+/** Frozen residual policy shared by version-specific source gates. */
+export function hasInspectableNativePartyResiduals(catalog: NativePartyCatalog): boolean {
   const residual = catalog.nativeLayout.items.filter(item => catalog.residualItemIds.includes(item.id) && item.str.trim());
   if (!residual.length) return true;
   if (residual.length > 2 || !counter.test(residual.map(item => item.str.trim()).join(" "))) return false;
@@ -280,7 +286,8 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
   return true;
 }
 
-export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: AssessmentIdentity): Result {
+export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: AssessmentIdentity, capability?: object): Result {
+  if (invoice.nativeSourceV3) return verifiedNativeSourceV3Amounts(invoice, identity, capability) ? { supported: true, reasons: [] } : no("native_v3_context_unavailable");
   const source = invoice.nativePartySource;
   const parsed = nativePartyObservationAnySchema.safeParse(invoice.nativePartyObservation);
   if (!source || !parsed.success || !assessmentIdentitySchema.safeParse(identity).success) return no("native_billing_invalid_contract");

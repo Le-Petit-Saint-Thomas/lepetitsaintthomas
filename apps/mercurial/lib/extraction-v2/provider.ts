@@ -1,3 +1,4 @@
+import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
@@ -75,6 +76,8 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
     const request = buildProviderRequest(profile, SYSTEM, content, 48_000);
+    const retain = captureNativeSourceV3Dispatch(options.reason === undefined ? "financial" : "financial-recovery", request.body, pages.map(page => page.image), profile);
+    const chunks: Uint8Array[] = [];
     const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, {
       method: "POST", signal: controller.signal, redirect: "error",
       headers: providerHeaders(profile, apiKey, sourceHash),
@@ -99,6 +102,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
         controller.abort();
         throw new ExtractionError("limit", "Provider response exceeds limit");
       }
+      chunks.push(Uint8Array.from(value));
       segments.push(decoder.decode(value, { stream: true }));
     }
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
@@ -110,7 +114,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (completion.text.length > 240_000) throw new ExtractionError("limit", "Provider JSON exceeds limit");
-    try { return JSON.parse(completion.text); }
+    try { const parsed = JSON.parse(completion.text); retain(Buffer.concat(chunks), parsed); return parsed; }
     catch { throw new ExtractionError("invalid_response", "Provider content is not JSON"); }
   } catch (error) {
     diagnostic.fail(error, controller.signal.aborted);

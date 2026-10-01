@@ -86,12 +86,7 @@ async function fixture(options: NativePartyPdfOptions = {}, reverseDrawing = fal
 }
 const supported = (invoice: ExtractedInvoice) => nativePartyCorroboration(invoice, identity).supported;
 
-async function totalsFixture(field: string, options: NativePartyPdfOptions = {}) {
-  const marker = "SYNTHETIC TOTAL FIELD";
-  const result = await fixture({ ...options,
-    replacements: { ...options.replacements, "Total HT": "", "15,75": "" },
-    additions: [{ text: marker, x: 40, y: 602 }, ...options.additions ?? []],
-  }, false, bytes => {
+function unicodePdfField(bytes: Buffer, marker: string, field: string): Buffer {
     // PDF Unicode strings keep normalization/control cases in the synthetic
     // source rather than substituting an observation after the reader runs.
     const characters = [...new Set([...field].filter(character => !/^[ -~]$/.test(character)))];
@@ -115,6 +110,15 @@ async function totalsFixture(field: string, options: NativePartyPdfOptions = {})
     pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
     offsets.forEach(offset => { pdf += `${String(offset).padStart(10, "0")} 00000 n \n`; });
     return Buffer.from(`${pdf}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`, "latin1");
+}
+
+async function totalsFixture(field: string, options: NativePartyPdfOptions = {}) {
+  const marker = "SYNTHETIC TOTAL FIELD";
+  const result = await fixture({ ...options,
+    replacements: { ...options.replacements, "Total HT": "", "15,75": "" },
+    additions: [{ text: marker, x: 40, y: 602 }, ...options.additions ?? []],
+  }, false, bytes => {
+    return unicodePdfField(bytes, marker, field);
   });
   if (!result.catalog) return { ...result, baseline: null! };
   const baseline = result.catalog.baselineRows.find(row => row.itemIds.some(id =>
@@ -945,4 +949,324 @@ describe("native atom party corroboration", () => {
     expect(assessed.lines[0]!.unitPrice).toBeNull();
     expect(assessed.extracted.issues).toEqual(invoice.issues);
   });
+});
+
+// Model roles below are synthetic judgments; each field still comes from a real
+// positioned PDF, with the source/catalog/issuer/table gates exercised unchanged.
+async function ancillaryFixture(fields: Array<{ text: string; x?: number; y?: number; role?: "contact" | "payment" | "administrative" }>, reverseDrawing = false,
+  options: NativePartyPdfOptions = {}) {
+  const additions = fields.map((field, index) => ({ text: field.text, x: field.x ?? 40, y: field.y ?? 350 - index * 14 }));
+  const result = await fixture({ ...options, additions: [...options.additions ?? [], ...additions] }, reverseDrawing);
+  for (const atom of result.atoms) {
+    const field = fields.find((_, index) => atom.itemIds.some(id => {
+      const item = result.catalog.nativeLayout.items.find(item => item.id === id)!;
+      return item.transform[4] === additions[index]!.x && item.transform[5] === additions[index]!.y;
+    }));
+    if (field) result.selection.assignments.find(item => item.atomId === atom.atomId)!.role = field.role ?? "payment";
+  }
+  return result;
+}
+const iban = "FR76 0000 0000 0000 0000 0000 000";
+const bic = "EXEMFRPPXXX";
+
+describe("bounded native ancillary recovery", () => {
+  it.each([false, true])("consumes the complete canonical split-parent telephone with reverse drawing %s", async reversed => {
+    const { invoice, catalog, atoms } = await ancillaryFixture([
+      { text: "Telephone :", x: 40, y: 350, role: "contact" },
+      { text: "01 00 00 00 00", x: 245, y: 350, role: "contact" },
+    ], reversed);
+    const row = catalog.baselineRows.find(row => row.text.startsWith("Telephone :") && row.bounds.y0 > 400)!;
+    const members = atoms.filter(atom => atom.baselineId === row.id);
+    expect(row.fragments.map(fragment => fragment.text)).toEqual(["Telephone :", "01 00 00 00 00"]);
+    expect(new Set(members.map(atom => atom.parentRegionId)).size).toBe(2);
+    if (reversed) expect(members.map(atom => atom.text)).toEqual(["01 00 00 00 00", "Telephone :"]);
+    expect(nativePartyCorroboration(JSON.parse(JSON.stringify(invoice)), identity).supported).toBe(true);
+  });
+
+  it.each([
+    ["bank-change notice", ["ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS"]],
+    ["three-row headed notice", ["Notes :", "ATTENTION CHANGEMENT DE BANQUE", "POUR LES VIREMENTS"]],
+    ["wrapped debit notice", ["POUR LES PRÉLÈVEMENTS,", "VOUS N'AVEZ RIEN À FAIRE"]],
+    ["two methods", ["Moyen de règlement : virement bancaire, prélèvement"]],
+    ["accented valid date", ["Date limite de règlement : 29/02/2024"]],
+    ["wrapped valid date", ["Date limite de règlement :", "01-01-0001"]],
+    ["IBAN then BIC", [`IBAN : ${iban}`, `BIC : ${bic}`]],
+    ["SWIFT then IBAN", [`SWIFT : ${bic}`, `IBAN : ${iban}`]],
+    ["semicolon identifiers", [`IBAN : ${iban} ; BIC : ${bic}`]],
+    ["pipe identifiers", [`SWIFT : ${bic} | IBAN : ES0000000000000000000000`]],
+  ] as const)("supports only the complete strict %s", async (_name, lines) => {
+    const { invoice } = await ancillaryFixture(lines.map(text => ({ text })));
+    expect(nativePartyCorroboration(invoice, identity)).toEqual({ supported: true, reasons: [], identityVersion: "synthetic-v1" });
+  });
+
+  it.each([
+    ["orphan notes", ["Notes :"]],
+    ["notice missing ending", ["ATTENTION CHANGEMENT DE BANQUE POUR LES"]],
+    ["notice second sentence", ["ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS. Merci"]],
+    ["notice bare name", ["ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS Camille Exemple"]],
+    ["debit beneficiary", ["POUR LES PRÉLÈVEMENTS, VOUS N'AVEZ RIEN À FAIRE ; Titulaire : Camille Exemple"]],
+    ["mode duplicate", ["Moyen de règlement : virement bancaire, virement bancaire"]],
+    ["mode unknown", ["Moyen de règlement : virement bancaire, espèces"]],
+    ["mode trailing name", ["Moyen de règlement : virement bancaire, prélèvement Camille Exemple"]],
+    ["date invalid leap", ["Date limite de règlement : 29/02/2023"]],
+    ["date impossible day", ["Date limite de règlement : 31/04/2026"]],
+    ["date year zero", ["Date limite de règlement : 01/01/0000"]],
+    ["date mixed separators", ["Date limite de règlement : 01/01-2026"]],
+    ["date missing colon", ["Date limite de règlement 01/01/2026"]],
+    ["date duplicated", ["Date limite de règlement : 01/01/2026 02/01/2026"]],
+    ["date trailing name", ["Date limite de règlement : 01/01/2026 Camille Exemple"]],
+    ["bank missing kind", [`IBAN : ${iban}`]],
+    ["bank invalid grouping", [`IBAN : FR7 60000 0000 0000 0000 0000 0000 ; BIC : ${bic}`]],
+    ["bank lowercase", [`IBAN : ${iban.toLowerCase()} ; BIC : ${bic}`]],
+    ["bank BIC lowercase", [`IBAN : ${iban} ; BIC : ${bic.toLowerCase()}`]],
+    ["bank unknown country", [`IBAN : DE0000000000000000000000 ; BIC : ${bic}`]],
+    ["bank extra empty clause", [`IBAN : ${iban} ; BIC : ${bic} ;`]],
+    ["bank holder clause", [`IBAN : ${iban} ; BIC : ${bic} ; Titulaire : Camille Exemple`]],
+    ["bank wrapped value", ["IBAN : FR76 0000 0000", "0000 0000 0000 000", `BIC : ${bic}`]],
+    ["four-row notice", ["Notes :", "ATTENTION CHANGEMENT", "DE BANQUE POUR LES", "VIREMENTS"]],
+    ["intervening prose", ["ATTENTION CHANGEMENT DE BANQUE", "Merci pour votre confiance", "POUR LES VIREMENTS"]],
+  ] as const)("withholds complete %s", async (_name, lines) => {
+    const { invoice } = await ancillaryFixture(lines.map(text => ({ text })));
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each(["contact", "administrative"] as const)("payment recovery cannot use %s role", async role => {
+    const { invoice } = await ancillaryFixture([{ text: "ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS", role }]);
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each([
+    ["third duplicate", [`IBAN : ${iban}`, `BIC : ${bic}`, `IBAN : ${iban}`]],
+    ["fourth pair", [`IBAN : ${iban}`, `BIC : ${bic}`, `IBAN : ${iban}`, `BIC : ${bic}`]],
+    ["partial third", [`IBAN : ${iban}`, `BIC : ${bic}`, "SWIFT :"]],
+    ["conflicting third", [`IBAN : ${iban}`, `BIC : ${bic}`, "BIC : AUTRFRPPXXX"]],
+    ["duplicate kinds", [`BIC : ${bic}`, `SWIFT : ${bic}`]],
+    ["consumed legacy prefix", ["Banque : Banque Exemple", `IBAN : ${iban}`, `BIC : ${bic}`, `IBAN : ${iban}`, `BIC : ${bic}`]],
+  ] as const)("rejects the maximal source bank run with %s", async (_name, lines) => {
+    const { invoice, atoms } = await ancillaryFixture(lines.map(text => ({ text })), false, { replacements: {
+      "Banque : Banque Exemple": "", "IBAN : FR76 0000 0000 0000 0000 0000 000": "", "BIC : EXEMFRPPXXX": "",
+    } });
+    const members = atoms.filter(atom => atom.itemIds.some(id => {
+      const item = invoice.nativePartySource!.nativeLayout.items.find(item => item.id === id)!;
+      return item.transform[5] <= 350 && item.transform[5] >= 350 - (lines.length - 1) * 14;
+    }));
+    expect(new Set(members.map(atom => atom.parentRegionId)).size).toBe(1);
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it("does not open the reordered legacy named-bank branch", async () => {
+    const suffix = `Exemple David ; IBAN : ${iban} ; BIC : ${bic}`;
+    const { invoice, atoms, catalog } = await ancillaryFixture([
+      { text: "Banque : Banque", x: 40, y: 350 }, { text: suffix, x: 150, y: 350 },
+    ], true);
+    const row = catalog.baselineRows.find(row => row.text.startsWith("Banque : Banque") && row.bounds.y0 > 400)!;
+    expect(row.fragments.map(fragment => fragment.text)).toEqual(["Banque : Banque", suffix]);
+    expect(atoms.filter(atom => atom.baselineId === row.id).map(atom => atom.text)).toEqual([suffix, "Banque : Banque"]);
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it("characterizes the legacy wider named-bank grammar on its original complete group", async () => {
+    const { invoice } = await ancillaryFixture([{ text: `Banque : Banque Exemple David ; IBAN : ${iban} ; BIC : ${bic}` }]);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it("characterizes the unchanged unaccented legacy impossible-date positive", async () => {
+    const { invoice } = await ancillaryFixture([{ text: "Date limite de reglement : 31/02/2026" }]);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it("canonical contact omits only an independently proven buyer neighbor", async () => {
+    const { invoice, catalog } = await ancillaryFixture([
+      { text: "Telephone :", x: 40, y: 748, role: "contact" },
+      { text: "01 00 00 00 00", x: 245, y: 748, role: "contact" },
+    ], true, { replacements: { "Fax :": "" } });
+    expect(catalog.baselineRows.find(row => row.text.includes("Telephone :") && row.text.includes("75001 Paris"))!.fragments.map(fragment => fragment.text)).toEqual([
+      "Telephone :", "01 00 00 00 00", "75001 Paris",
+    ]);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it.each(["mixed role", "unconsumed name", "compound contact"])("canonical contact cannot hide %s", async mutation => {
+    const fields: Parameters<typeof ancillaryFixture>[0] = [
+      { text: "Telephone :", x: 40, y: 350, role: "contact" },
+      { text: mutation === "compound contact" ? "01 00 00 00 00 ; Fax :" : "01 00 00 00 00", x: 245, y: 350,
+        role: mutation === "mixed role" ? "administrative" : "contact" },
+    ];
+    if (mutation === "unconsumed name") fields.push({ text: "Camille Exemple", x: 440, y: 350, role: "contact" });
+    const { invoice } = await ancillaryFixture(fields, true);
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each(["absent", "duplicate", "ordered-item mismatch"])("rejects %s canonical fragment membership", async mutation => {
+    const { invoice, catalog } = await ancillaryFixture([
+      { text: "Telephone :", x: 40, y: 350, role: "contact" },
+      { text: "01 00 00 00 00", x: 245, y: 350, role: "contact" },
+    ], true);
+    const row = catalog.baselineRows.find(row => row.text.startsWith("Telephone :") && row.bounds.y0 > 400)!;
+    if (mutation === "absent") row.fragments.pop();
+    if (mutation === "duplicate") row.fragments.push(row.fragments[0]!);
+    if (mutation === "ordered-item mismatch") row.fragments[0]!.itemIds = row.fragments[1]!.itemIds;
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each([[10.5, false], [26.171875, true], [26.172, false], [40, false]] as const)("bounds strict payment wrap geometry %s", async (distance, want) => {
+    const { invoice } = await ancillaryFixture([
+      { text: "ATTENTION CHANGEMENT DE BANQUE", y: 350 },
+      { text: "POUR LES VIREMENTS", y: 350 - distance },
+    ]);
+    expect(supported(invoice)).toBe(want);
+  });
+
+  it.each(["cross parent", "reversed rows", "intervening consumed row", "mixed role"])("cannot construct payment around %s", async mutation => {
+    const fields: Parameters<typeof ancillaryFixture>[0] = [
+      { text: "ATTENTION CHANGEMENT DE BANQUE", y: 350 },
+      { text: "POUR LES VIREMENTS", y: mutation === "reversed rows" ? 364 : mutation === "intervening consumed row" ? 322 : 336,
+        x: mutation === "cross parent" ? 350 : 40, role: mutation === "mixed role" ? "administrative" : "payment" },
+    ];
+    if (mutation === "intervening consumed row") fields.push({ text: "Commande : CMD-2026-001", y: 336 });
+    const { invoice, selection, atoms } = await ancillaryFixture(fields);
+    if (mutation === "intervening consumed row") selection.assignments.find(assignment =>
+      atoms.find(atom => atom.atomId === assignment.atomId)!.text.startsWith("Commande :"))!.role = "invoice_metadata";
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each([false, true])("supports one complete split-parent identifier baseline with reverse drawing %s", async reversed => {
+    const { invoice, atoms } = await ancillaryFixture([
+      { text: `IBAN : ${iban} ;`, x: 40, y: 350 },
+      { text: `BIC : ${bic}`, x: 350, y: 350 },
+    ], reversed);
+    expect(new Set(atoms.filter(atom => atom.bounds.y0 > 480 && atom.bounds.y0 < 500).map(atom => atom.parentRegionId)).size).toBe(2);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it.each(["IBAN :", `BIC : ${bic}`])("shared-parent adjacent %s extends a split-parent pair", async extension => {
+    const { invoice, atoms } = await ancillaryFixture([
+      { text: `IBAN : ${iban} ;`, x: 40, y: 350 },
+      { text: `BIC : ${bic}`, x: 350, y: 350 },
+      { text: extension, x: 350, y: 336 },
+    ]);
+    const first = atoms.find(atom => atom.text === `BIC : ${bic}` && atom.itemIds.some(id =>
+      invoice.nativePartySource!.nativeLayout.items.find(item => item.id === id)!.transform[5] === 350))!;
+    expect(atoms.some(atom => atom.baselineId !== first.baselineId && atom.parentRegionId === first.parentRegionId && atom.text === extension)).toBe(true);
+    expect(supported(invoice)).toBe(false);
+  });
+
+  it.each([false, true])("rejects overlapping two-pair bank runs with reverse drawing %s", async reversed => {
+    const pair = `IBAN : ${iban} ; BIC : ${bic}`;
+    const { invoice, catalog, atoms, selection } = await ancillaryFixture([
+      { text: pair, y: 350 }, { text: pair, y: 339.5 },
+    ], reversed, { replacements: {
+      "Banque : Banque Exemple": "", "IBAN : FR76 0000 0000 0000 0000 0000 000": "", "BIC : EXEMFRPPXXX": "",
+    } });
+    const rows = catalog.baselineRows.filter(row => row.text === pair);
+    expect(rows).toHaveLength(2);
+    expect(catalog.baselineRows.indexOf(rows[1]!)).toBe(catalog.baselineRows.indexOf(rows[0]!) + 1);
+    expect(rows[1]!.bounds.y0 - rows[0]!.bounds.y1).toBe(-0.671875);
+    const members = atoms.filter(atom => rows.some(row => row.id === atom.baselineId));
+    expect(members).toHaveLength(2);
+    expect(new Set(members.map(atom => atom.parentRegionId)).size).toBe(1);
+    expect(members.every(atom => selection.assignments.find(item => item.atomId === atom.atomId)!.role === "payment")).toBe(true);
+    expect(nativePartyCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each([false, true])("rejects a consumed legacy identifier overlapping the new pair with reverse drawing %s", async reversed => {
+    const pair = `IBAN : ${iban} ; BIC : ${bic}`;
+    const { invoice, catalog, atoms } = await ancillaryFixture([
+      { text: "Banque : Banque Exemple", y: 378 }, { text: `IBAN : ${iban}`, y: 364 },
+      { text: `BIC : ${bic}`, y: 350 }, { text: pair, y: 339.5 },
+    ], reversed, { replacements: {
+      "Banque : Banque Exemple": "", "IBAN : FR76 0000 0000 0000 0000 0000 000": "", "BIC : EXEMFRPPXXX": "",
+    } });
+    const preceding = catalog.baselineRows.find(row => row.text === `BIC : ${bic}`)!;
+    const current = catalog.baselineRows.find(row => row.text === pair)!;
+    expect(catalog.baselineRows.indexOf(current)).toBe(catalog.baselineRows.indexOf(preceding) + 1);
+    expect(current.bounds.y0 - preceding.bounds.y1).toBe(-0.671875);
+    expect(new Set(atoms.filter(atom => atom.baselineId === preceding.id || atom.baselineId === current.id)
+      .map(atom => atom.parentRegionId)).size).toBe(1);
+    // Legacy consumes the complete named-bank prefix before the new pair is
+    // attempted; its original BIC occurrence still participates in lookbehind.
+    expect(nativePartyCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it("preserves genuinely separated complete identifier records", async () => {
+    const pair = `IBAN : ${iban} ; BIC : ${bic}`;
+    const { invoice, catalog, atoms } = await ancillaryFixture([
+      { text: pair, y: 350 }, { text: pair, y: 323.828 },
+    ], false, { replacements: {
+      "Banque : Banque Exemple": "", "IBAN : FR76 0000 0000 0000 0000 0000 000": "", "BIC : EXEMFRPPXXX": "",
+    } });
+    const rows = catalog.baselineRows.filter(row => row.text === pair);
+    expect(rows[1]!.bounds.y0 - rows[0]!.bounds.y1).toBeGreaterThan(15);
+    expect(new Set(atoms.filter(atom => rows.some(row => row.id === atom.baselineId)).map(atom => atom.parentRegionId)).size).toBe(2);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it("preserves disjoint-parent records with overlapping vertical bounds", async () => {
+    const pair = `IBAN : ${iban} ; BIC : ${bic}`;
+    const { invoice, catalog, atoms } = await ancillaryFixture([
+      { text: pair, x: 40, y: 350 }, { text: `SWIFT : ${bic} | IBAN : ES0000000000000000000000`, x: 350, y: 342 },
+    ], false, { glyphSize: 8, replacements: {
+      "Banque : Banque Exemple": "", "IBAN : FR76 0000 0000 0000 0000 0000 000": "", "BIC : EXEMFRPPXXX": "",
+    } });
+    const rows = catalog.baselineRows.filter(row => row.text === pair || row.text.startsWith("SWIFT :"));
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.bounds.y0 - rows[0]!.bounds.y1).toBeLessThan(0);
+    expect(new Set(atoms.filter(atom => rows.some(row => row.id === atom.baselineId)).map(atom => atom.parentRegionId)).size).toBe(2);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it("allows independent disjoint-parent complete records", async () => {
+    const { invoice } = await ancillaryFixture([
+      { text: `IBAN : ${iban} ; BIC : ${bic}`, x: 40, y: 350 },
+      { text: `SWIFT : ${bic} | IBAN : ES0000000000000000000000`, x: 350, y: 336 },
+    ], false, { glyphSize: 8 });
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it.each([299, 300, 301])("characterizes reader padding removal at requested byte length %s", async length => {
+    // The fixed grammar has no 300-character valid literal. The reader also
+    // removes this padding; requested byte lengths cannot establish an isolated
+    // accepted 300-character incoming candidate or a byte-level bound.
+    const field = "Moyen de règlement : virement bancaire, prélèvement";
+    const { invoice, catalog } = await ancillaryFixture([{ text: field + " ".repeat(length - field.length) }]);
+    const incoming = catalog.baselineRows.find(row => row.text.startsWith("Moyen de"))!.fragments.map(fragment => fragment.text).join(" ");
+    expect(incoming).toBe(field);
+    expect(supported(invoice)).toBe(true);
+  });
+
+  it.each(["\u0000", "\u0001", "\u200b", "\u2028", "\u2029", "\ufffd"])("characterizes actual native control boundary %j", async character => {
+    const marker = "SYNTHETIC ANCILLARY FIELD";
+    const field = `ATTENTION CHANGEMENT${character} DE BANQUE POUR LES VIREMENTS`;
+    const result = await fixture({ additions: [{ text: marker, x: 40, y: 350 }] }, false,
+      bytes => unicodePdfField(bytes, marker, field));
+    if (!result.catalog) { expect(supported(result.invoice)).toBe(false); return; }
+    const row = result.catalog.baselineRows.find(row => row.bounds.y0 > 480 && row.bounds.y0 < 500)!;
+    result.selection.assignments.forEach(assignment => {
+      if (result.atoms.find(atom => atom.atomId === assignment.atomId)!.baselineId === row.id) assignment.role = "payment";
+    });
+    const incoming = row.fragments.map(fragment => fragment.text).join(" ");
+    if (character === "\u2028" || character === "\u2029" || character === "\u200b") {
+      expect(incoming).toBe("ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS");
+      expect(supported(result.invoice)).toBe(true);
+    } else {
+      expect(incoming).toContain(character);
+      expect(supported(result.invoice)).toBe(false);
+    }
+  });
+
+  it.each(["source binding", "opaque issue", "conflict", "native image disagreement", "relevant image", "buyer", "issuer", "table"])(
+    "payment recovery preserves %s veto", async mutation => {
+      const { invoice, selection } = await ancillaryFixture([{ text: "ATTENTION CHANGEMENT DE BANQUE POUR LES VIREMENTS" }]);
+      if (mutation === "source binding") (invoice.nativePartyObservation as NativePartyObservationV2).sourceHash = "0".repeat(64);
+      if (mutation === "opaque issue") selection.issues.push("original issue");
+      if (mutation === "conflict") selection.conflicts.push("original conflict");
+      if (mutation === "native image disagreement") selection.judgments.imageNativeAgreement = "unknown";
+      if (mutation === "relevant image") selection.judgments.nonNativeContent = "unknown";
+      if (mutation === "buyer") invoice.buyer.name = printed("Mme Camille");
+      if (mutation === "issuer") selection.issuerNameAddressAtomIds.shift();
+      if (mutation === "table") selection.table.bodyBaselineIds.pop();
+      expect(supported(invoice)).toBe(false);
+    },
+  );
+
 });

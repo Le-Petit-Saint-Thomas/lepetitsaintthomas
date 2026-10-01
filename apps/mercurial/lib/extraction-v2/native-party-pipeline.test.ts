@@ -891,6 +891,7 @@ describe("source-only native atom mixed recovery", () => {
   it("keeps retained foreign source/receipt and secret sentinels out of real public document summaries", async () => {
     const { result } = await runAtomRecovery({ observation: value => { value.imageHash = "f".repeat(64); return value; } });
     const stored = result.invoices[0]!;
+    stored.nativeSourceV3 = { manifestRef: "PRIVATE_V3_RECEIPT", registryHash: "PRIVATE_V3_REGISTRY", response: "PRIVATE_V3_RESPONSE" } as never;
     const context = { userId: "synthetic-user", establishmentId: "synthetic-establishment" };
     const db = { $transaction: async (operation: (tx: V2Transaction) => Promise<unknown>) => operation({
       establishmentMember: { findUnique: async () => ({ id: "synthetic-member" }) },
@@ -905,7 +906,7 @@ describe("source-only native atom mixed recovery", () => {
     expect(summaries).toEqual([{ id: stored.documentId, filename: "synthetic.pdf", status: "completed", issues: [],
       createdAt: "2026-09-30T00:00:00.000Z", task: null, invoices: [{ id: stored.id, status: "indeterminate", reasons: ["native_party_inspection_binding_mismatch"] }] }]);
     const serialized = JSON.stringify(summaries);
-    expect(serialized).not.toMatch(/nativeParty|catalogHash|requestHash|responseHash|rawPayload|PRIVATE_|FOURNISSEUR|9 rue des Jardins/);
+    expect(serialized).not.toMatch(/nativeParty|nativeSourceV3|manifestRef|registryHash|catalogHash|requestHash|responseHash|rawPayload|PRIVATE_|FOURNISSEUR|9 rue des Jardins/);
     expect(stored.nativePartyObservation?.imageHash).toBe("f".repeat(64));
   });
 

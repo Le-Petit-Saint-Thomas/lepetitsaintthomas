@@ -1,3 +1,4 @@
+import { sanitizeCaptureEvent, sanitizeCaptureSummary, type CaptureEvent, type CaptureSummary } from "./extraction-v2/provider-attempt-capture";
 import { sanitizeProviderDiagnostic, type ProviderCallDiagnostic } from "./extraction-v2/provider-diagnostics";
 // Server only: never import this module from a client component.
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -5,8 +6,8 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 
 const context = new AsyncLocalStorage<LogContext>();
 const ephemeralKey = randomBytes(32);
-type LogContext = { requestId: string; jobId?: string; parentJobId?: string; actorRef?: string; tenantRef?: string; connectionRef?: string; documentRef?: string };
-const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.batch", "gmail.message", "gmail.attachment", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.judgment", "ai.provider", "ledger.mutation", "ledger.conflict", "ledger.projection", "ledger.match", "document.original", "inventory.export"] as const;
+type LogContext = { requestId: string; jobId?: string; parentJobId?: string; actorRef?: string; tenantRef?: string; connectionRef?: string; documentRef?: string; taskRef?: string };
+const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.batch", "gmail.message", "gmail.attachment", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.judgment", "ai.provider", "ai.provider.capture.event", "ai.provider.capture", "ledger.mutation", "ledger.conflict", "ledger.projection", "ledger.match", "document.original", "inventory.export"] as const;
 export type LogEvent = typeof events[number];
 const outcomes = ["started", "success", "failed", "partial", "review", "duplicate", "skipped", "denied", "conflict", "continued"] as const;
 const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "initial_sync", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "matching", "mutation", "projection", "export"] as const;
@@ -18,6 +19,8 @@ export type LogFields = {
   outcome: typeof outcomes[number]; stage?: typeof stages[number]; action?: typeof actions[number]; reason?: typeof reasons[number];
   route?: typeof routes[number];
   providerCall?: ProviderCallDiagnostic;
+  providerCaptureEvent?: CaptureEvent;
+  providerCapture?: CaptureSummary;
   durationMs?: number; status?: number; attempt?: number; error?: unknown;
   counts?: Partial<Record<typeof counters[number], number>>;
 };
@@ -55,16 +58,16 @@ export function errorDiagnostic(error: unknown, depth = 0): Record<string, unkno
 }
 
 /** Runtime allowlist is intentional: passing an Error, DTO or unknown field cannot leak its contents. */
-export function logEvent(event: LogEvent, fields: LogFields): void {
+export function logEvent(event: LogEvent, fields: LogFields): boolean {
   try {
-    if (!(events as readonly string[]).includes(event)) return;
+    if (!(events as readonly string[]).includes(event)) return false;
     const outcome = (outcomes as readonly string[]).includes(fields.outcome) ? fields.outcome : "failed";
     const record: Record<string, unknown> = { schema: "operator-log-v1", timestamp: new Date().toISOString(), level: fields.error || outcome === "failed" ? "error" : ["denied", "conflict", "partial", "review"].includes(outcome) ? "warn" : "info", event, outcome };
     const scope = context.getStore();
     for (const key of ["requestId", "jobId", "parentJobId"] as const) {
       if (scope?.[key] && /^[a-f0-9-]{36}$/.test(scope[key])) record[key] = scope[key];
     }
-    for (const key of ["actorRef", "tenantRef", "connectionRef", "documentRef"] as const) {
+    for (const key of ["actorRef", "tenantRef", "connectionRef", "documentRef", "taskRef"] as const) {
       if (scope?.[key] && /^[a-f0-9]{24}$/.test(scope[key])) record[key] = scope[key];
     }
     for (const [key, allowed] of [["stage", stages], ["action", actions], ["reason", reasons], ["route", routes]] as const) {
@@ -85,12 +88,25 @@ export function logEvent(event: LogEvent, fields: LogFields): void {
       const providerCall = sanitizeProviderDiagnostic(fields.providerCall);
       if (providerCall) record.providerCall = providerCall;
     }
+    let captureLimit: number | undefined;
+    if (event === "ai.provider.capture.event" || event === "ai.provider.capture") {
+      const capture = event === "ai.provider.capture.event" ? sanitizeCaptureEvent(fields.providerCaptureEvent) : sanitizeCaptureSummary(fields.providerCapture);
+      if (!capture) return false;
+      // Capture scope is explicit and immutable, independent of nested observe restoration.
+      record.tenantRef = capture.scope.tenantRef;
+      record.documentRef = capture.scope.documentRef;
+      record.taskRef = capture.scope.taskRef;
+      record[event === "ai.provider.capture.event" ? "providerCaptureEvent" : "providerCapture"] = capture;
+      captureLimit = event === "ai.provider.capture.event" ? 2048 : 4096;
+    }
     if (fields.error) record.error = errorDiagnostic(fields.error);
     const line = JSON.stringify(record);
+    if (captureLimit && Buffer.byteLength(line, "utf8") > captureLimit) return false;
     if (record.level === "error") console.error(line);
     else if (record.level === "warn") console.warn(line);
     else console.info(line);
-  } catch { /* Observability must never turn an accepted write into a failed request. */ }
+    return true;
+  } catch { return false; /* Observability must never turn an accepted write into a failed request. */ }
 }
 
 /** A job keeps its request correlation through nested work and Next after() callbacks. */

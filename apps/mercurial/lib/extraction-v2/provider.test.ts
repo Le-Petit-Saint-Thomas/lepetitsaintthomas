@@ -246,7 +246,7 @@ describe("DeepSeek adapter", () => {
     expect(match).not.toBeNull();
     const machine = JSON.parse(match![1]!) as Record<string, unknown>;
     const outputInvoice = extractedInvoiceSchema.omit({ sourceContext: true, priorPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
-      nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
+      nativeSourceV3: true, nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
       lines: z.array(extractedLineSchema.extend({ kind: z.literal("product") })),
       charges: z.array(extractedLineSchema.extend({ kind: z.enum(["fee", "tax", "discount", "unknown"]) })),
     });
@@ -336,4 +336,12 @@ describe("profile safety boundaries", () => {
       }
     } finally { vi.useRealTimers(); }
   });
+});
+
+// Synthetic redirect rejection verifies the real adapter's request policy and lack of retry.
+it("dispatches exactly once with redirect:error when transport rejects a redirect", async () => {
+  let calls = 0; let redirect: RequestRedirect | undefined;
+  const fetch: typeof globalThis.fetch = async (_input, init) => { calls++; redirect = init?.redirect; throw new TypeError("synthetic redirect rejected"); };
+  await expect(inferWithDeepSeek(pages, "hash", { apiKey: "synthetic-key", fetch })).rejects.toMatchObject({ code: "network" });
+  expect(calls).toBe(1); expect(redirect).toBe("error");
 });

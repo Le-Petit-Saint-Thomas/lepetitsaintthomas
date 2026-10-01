@@ -1,3 +1,6 @@
+import { recordNativeSourceV3Selection, runNativeSourceV3Session, prepareNativeSourceV3Context, type NativeSourceV3Capability } from "./source-proof-receipts";
+import { buildNativeSourceV3Registry } from "./native-source-v3";
+import { inferNativeSourceV3 } from "./native-party-atom-provider";
 import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { createHash } from "node:crypto";
 import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionModel, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
@@ -24,6 +27,8 @@ import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
+  nativeSourceVersion?: "native-source-v3";
+  establishmentId?: string;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
@@ -163,7 +168,7 @@ function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]
   }
   if (covered.size !== expected.length)
     throw new UnassignedPageError(priorIdentities(value.invoices), expected.filter((page) => !covered.has(page)));
-  return value.invoices.map((invoice) => {
+  const invoices = value.invoices.map((invoice) => {
     const exclusivePages = [...new Set(invoice.pages)].filter((page) => pageOwners.get(page) === 1);
     const sourceContext = { providerModel: model, exclusivePages,
       nativePages: pages.filter((page) => exclusivePages.includes(page.page) && page.text.trim().length > 0
@@ -171,10 +176,12 @@ function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]
     };
     return withNativePaymentEvidence(withNativeBillingEvidence({ ...invoice, sourceContext }, pages), pages);
   });
+  recordNativeSourceV3Selection(raw);
+  return invoices;
 }
 
-function attachReviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity): ExtractedInvoice {
-  return { ...invoice, reviewFindings: reviewFindings(invoice, identity) };
+function attachReviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity, capability?: NativeSourceV3Capability): ExtractedInvoice {
+  return { ...invoice, reviewFindings: reviewFindings(invoice, identity, capability) };
 }
 
 function imageBytes(image: string): number {
@@ -237,6 +244,16 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 
 /** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
+  const nativeSourceVersion = dependencies.nativeSourceVersion;
+  if (nativeSourceVersion !== undefined && nativeSourceVersion !== "native-source-v3")
+    throw new ExtractionError("invalid_response", "Unsupported native source version");
+  const v3Selected = nativeSourceVersion === "native-source-v3";
+  if (v3Selected && dependencies.trustedIdentity && dependencies.establishmentId)
+    return runNativeSourceV3Session(source, dependencies.trustedIdentity, { establishmentId: dependencies.establishmentId, documentId: source.id },
+      () => extractInvoicesInSession(source, dependencies, v3Selected));
+  return extractInvoicesInSession(source, dependencies, v3Selected);
+}
+async function extractInvoicesInSession(source: PdfSource, dependencies: ExtractionDependencies, v3Selected: boolean): Promise<ExtractionResult> {
   const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort);
   const partyReviewMode = dependencies.partyReviewMode === undefined
     ? process.env.INVOICE_AI_PARTY_REVIEW_MODE ?? "native" : dependencies.partyReviewMode;
@@ -290,6 +307,10 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         timeoutMs: Math.min(defaultProviderTimeoutMs(inputPages.length), remaining),
       });
     });
+    const v3Catalog = v3Selected && pages.length === 1 && sha256(bytes) === source.hash ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
+    const v3Registry = v3Catalog && dependencies.trustedIdentity && dependencies.establishmentId
+      ? buildNativeSourceV3Registry(v3Catalog, dependencies.trustedIdentity) : null;
+    const capabilities = new Map<string, NativeSourceV3Capability>();
     let invoices: ExtractedInvoice[];
     try { invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages, profile.model); }
     catch (error) {
@@ -326,12 +347,12 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       return { ...merged, priorPartyObservations: proof.audit, issues: [...new Set([...proof.issues, ...merged.issues])] };
     });
     invoices = applyNativeSales(invoices);
-    const needsRetry = invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
+    const needsRetry = v3Selected ? invoices : invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
     if (needsRetry.length) {
       const before = invoices;
       const partyEnabled = Boolean(dependencies.inferPartyPanels || dependencies.inferNativeParties)
         || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
-      const partyInvoices = partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
+      const partyInvoices = v3Selected ? needsRetry.filter(invoice => invoice.kind === "purchase_invoice") : partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
         .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
       // Billing evidence alone is handled by the bound panel inspection; it
       // does not require retranscribing otherwise unchanged financial fields.
@@ -392,13 +413,41 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           if (!(error instanceof ExtractionError) || !["invalid_response", "incomplete", "limit"].includes(error.code)) throw error;
         }
         const reviews = parseRoleResponses(candidate, needsRetry);
-        return reviews ? before.map((invoice) => {
+        const merged = reviews ? before.map((invoice) => {
           const review = reviews.find((entry) => entry.invoiceId === invoice.id);
           return review ? mergeProvenRole(invoice, review, dependencies.trustedIdentity) : invoice;
         }) : before;
+        if (merged.some((invoice, index) => invoice !== before[index])) recordNativeSourceV3Selection(candidate);
+        return merged;
       };
       const readReviewed = billingOnly ? async () => before : roleOnly ? readRoles : readFinancial;
-      if (partyReviewMode === "native" && nativeCatalog) {
+      if (v3Selected) {
+        // The version was frozen before reading source. Unavailable V3 keeps
+        // the obligation and cannot enter the visual or legacy-native branch.
+        const eligible = v3Catalog && v3Registry && invoices.length === 1 && partyInvoices.length === 1
+          && profile.provider === "deepseek" && profile.effort === "high" && profile.model === "deepseek-v4.1-flash";
+        const [financial, response] = await Promise.all([readReviewed(), eligible ? withinBudget(() => inferNativeSourceV3(visual[0]!, v3Catalog, v3Registry, {
+          ...providerOptions, documentId: source.id, invoiceId: invoices[0]!.id, signal: controller.signal,
+          timeoutMs: Math.min(120_000, deadline - Date.now()),
+        })).catch(error => {
+          if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return null;
+          throw error;
+        }) : Promise.resolve(null)]);
+        if (response) recordNativeSourceV3Selection(response);
+        invoices = financial.map(invoice => ({ ...invoice, nativePartyReviewRequested: true,
+          ...(v3Catalog ? { nativePartySource: v3Catalog } : {}),
+          ...(eligible && response ? { nativeSourceV3: { version: 3 as const, establishmentId: dependencies.establishmentId!,
+            sourceHash: source.hash, catalogHash: v3Catalog.catalogHash, registryHash: v3Registry.registryHash,
+            imageHash: sha256(Buffer.from(visual[0]!.image!.split(",")[1]!, "base64")), response } } : {}),
+        }));
+        if (eligible && response && invoices.length === 1) {
+          const prepared = await withinBudget(() => prepareNativeSourceV3Context(invoices[0]!, v3Registry, visual[0]!, controller.signal));
+          if (prepared) {
+            invoices[0]!.nativeSourceV3!.manifestRef = prepared.manifestRef;
+            capabilities.set(invoices[0]!.id, prepared.capability);
+          }
+        }
+      } else if (partyReviewMode === "native" && nativeCatalog) {
         const original = partyInvoices[0]!;
         const page = visual[0]!;
         const locator = { documentId: source.id, invoiceId: original.id };
@@ -465,7 +514,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
       } else invoices = await readReviewed();
       preserveIdentities(identities, invoices);
     }
-    const result = { documentId: source.id, invoices: invoices.map((invoice) => attachReviewFindings(invoice, dependencies.trustedIdentity)), pageCount: pages.length, complete: true as const, issues: [] };
+    const result = { documentId: source.id, invoices: invoices.map((invoice) => attachReviewFindings(invoice, dependencies.trustedIdentity, capabilities.get(invoice.id))), pageCount: pages.length, complete: true as const, issues: [] };
     assertBudget();
     return result;
   } finally {
@@ -475,3 +524,44 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
 }
 
 export { ExtractionError } from "./errors";
+
+/** Current parser/merge replay only. Raw successful adapter responses are replayed
+ * through the same schema repairs, source enrichment, identity and role guards. */
+export function replayNativeSourceV3Financial(receipts: { stage: string; value: unknown }[], catalog: NativePartyCatalog,
+  documentId: string, identity: AssessmentIdentity): { invoices: ExtractedInvoice[]; selected: number[] } | null {
+  try {
+    if (!receipts.length || receipts[0]!.stage !== "financial" || receipts.length > 3) return null;
+    const source = { id: documentId, hash: catalog.sourceHash } as PdfSource;
+    const pages: PdfPage[] = [{ page: catalog.page, text: catalog.nativeText, image: null, nativeLayout: catalog.nativeLayout }];
+    const parse = (value: unknown) => parseCompleteResponse(structuredClone(value), source, pages, "deepseek-v4.1-flash");
+    let index = 0, invoices: ExtractedInvoice[]; const selected: number[] = [];
+    try { invoices = parse(receipts[index++]!.value); }
+    catch (error) {
+      if (!(error instanceof ExtractionError) || !(error instanceof UnassignedPageError) && error.code !== "invalid_response"
+        || receipts[index]?.stage !== "financial-recovery") return null;
+      invoices = parse(receipts[index++]!.value);
+      if (error instanceof UnassignedPageError) preserveIdentities(error.identities, invoices);
+    }
+    selected.push(index - 1);
+    if (invoices.some(invoice => nativeOutgoingRoleCandidate(invoice, identity))) return null;
+    if (index === receipts.length) return { invoices, selected };
+    const before = invoices, needsRetry = invoices.filter(invoice => reviewReasons(invoice, identity).length);
+    if (!needsRetry.length || index + 1 !== receipts.length) return null;
+    const party = needsRetry.filter(invoice => reviewFindings(invoice, identity).some(f => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(f.code)));
+    const billingOnly = party.length > 0 && needsRetry.every(invoice => reviewFindings(invoice, identity).every(f => f.code === "billing_role"));
+    const roleOnly = needsRetry.every(invoice => sourceRoleConflicts(invoice, identity).length > 0 && invoice.sourceContext
+      && invoice.pages.every(page => invoice.sourceContext!.exclusivePages.includes(page) && invoice.sourceContext!.nativePages.some(p => p.page === page && p.text.trim())));
+    if (billingOnly) return null;
+    const receipt = receipts[index]!;
+    if (receipt.stage === "role" && roleOnly) {
+      const reviews = parseRoleResponses(receipt.value, needsRetry);
+      const merged = reviews ? before.map(invoice => { const review = reviews.find(r => r.invoiceId === invoice.id); return review ? mergeProvenRole(invoice, review, identity) : invoice; }) : before;
+      if (merged.some((invoice, i) => invoice !== before[i])) selected.push(index);
+      return { invoices: merged, selected };
+    }
+    if (receipt.stage !== "financial-recovery" || roleOnly) return null;
+    const revised = parse(receipt.value); preserveIdentities(priorIdentities(before), revised);
+    selected.push(index);
+    return { invoices: party.length ? preservePartyConflicts(before, revised, identity) : revised, selected };
+  } catch { return null; }
+}

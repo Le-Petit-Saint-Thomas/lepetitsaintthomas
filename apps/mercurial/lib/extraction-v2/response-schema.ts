@@ -3,7 +3,7 @@ import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
 
 /** One source of truth for provider instructions and server-side validation. */
 const providerInvoiceSchema = extractedInvoiceSchema.omit({ sourceContext: true, priorPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
-  nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
+  nativeSourceV3: true, nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
   lines: z.array(extractedLineSchema.extend({ kind: z.literal("product") })),
   charges: z.array(extractedLineSchema.extend({ kind: z.enum(["fee", "tax", "discount", "unknown"]) })),
 });

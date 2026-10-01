@@ -386,7 +386,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       expect.objectContaining({ id: receipt.documentId }),
       expect.objectContaining({ trustedIdentity: identity, signal: expect.any(AbortSignal), timeBudgetMs: expect.any(Number) }),
     );
-    expect(assessor).toHaveBeenCalledWith(expect.any(Object), identity);
+    expect(assessor).toHaveBeenCalledWith(expect.any(Object), identity, undefined);
   });
 
   it.each([
@@ -795,19 +795,38 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       return { buyerNames: ["Synthetic restaurant"], buyerTaxIds: [] };
     });
     const extractor = vi.fn(extract);
+    let extractorReads = 0;
     try {
       const result = await processNextImport(context, {
         ...deps,
         timeLimitMs,
-        get extract() { clock.advance(7_000); return extractor; },
+        get extract() { extractorReads++; clock.advance(7_000); return extractor; },
       });
       expect(result?.status).toBe("completed");
       expect(extractor).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: receipt.documentId }),
         expect.objectContaining({ timeBudgetMs: expectedBudget }),
       );
+      expect(extractorReads).toBe(1);
       expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
     } finally { identity.mockRestore(); clock.restore(); }
+  });
+
+  it("records an injected extractor getter failure through the business failure path after one read", async () => {
+    const receipt = await enqueuePdf(input("extractor-getter-failure"), deps);
+    let extractorReads = 0;
+    const result = await processNextImport(context, {
+      ...deps,
+      get extract(): ImportDependencies["extract"] { extractorReads++; throw new Error("synthetic extractor setup failure"); },
+    });
+    expect(result).toEqual({ ...receipt, status: "failed" });
+    expect(extractorReads).toBe(1);
+    const task = await db!.v2ImportTask.findUniqueOrThrow({
+      where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
+    });
+    expect(task).toMatchObject({ status: "failed", attempts: 1, lastErrorCode: "internal_error", leaseToken: null, leaseUntil: null });
+    expect((await listDocuments(context, deps))[0]?.status).toBe("failed");
+    expect(await db!.v2Invoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
   });
 
   it.each([

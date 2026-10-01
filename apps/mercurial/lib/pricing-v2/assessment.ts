@@ -1,3 +1,4 @@
+import { verifiedNativeSourceV3Amounts } from "../extraction-v2/source-proof-receipts";
 import { createHash } from "node:crypto";
 import Decimal from "decimal.js";
 import {
@@ -138,7 +139,7 @@ function isNonProductLine(line: ExtractedLine): boolean {
   return ["fee", "tax", "discount"].includes(line.kind) || hasPrintedDeliveryChargeLabel(line);
 }
 
-function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pick<AssessedInvoice, "status" | "reconciliation">): AssessedLine {
+function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pick<AssessedInvoice, "status" | "reconciliation">, nativeAmount = false): AssessedLine {
   const reasons: string[] = [];
   const excluded = invoice.status === "excluded" || isNonProductLine(line);
   if (excluded) reasons.push(invoice.status === "excluded" ? "invoice_excluded" : "non_product_line");
@@ -160,9 +161,11 @@ function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pi
     if (!nonnegativeDecimalSchema.safeParse(value).success) reasons.push("base_quantity_out_of_range");
     else baseQuantity = value;
   }
+  if (nativeAmount && line.quantityUnit?.value === "pack" && (!line.priceBasis || !hasSupportedPriceBasis(line)))
+    reasons.push("pack_price_basis_unestablished");
   if (!line.netAmount) reasons.push("net_amount_missing");
   else if (new D(line.netAmount.value).lt(0)) reasons.push("negative_product_amount");
-  else if (line.unitPrice && isNetColumn(line) && !line.priceBasis && !hasSupportedNetAmountEvidence(line))
+  else if (line.unitPrice && isNetColumn(line) && !line.priceBasis && !hasSupportedNetAmountEvidence(line) && !nativeAmount)
     reasons.push("net_amount_role_unestablished");
   else if (base && base.amount.gt(0) && !arithmeticConsistent(line, base)) reasons.push("line_arithmetic_mismatch");
 
@@ -195,10 +198,11 @@ function assessLine(line: ExtractedLine, supplierKey: string | null, invoice: Pi
 
 /** Runtime validation rejects missing extraction fields. Valid-but-uncertain input
  * remains auditable with explicit reasons and no ready price. */
-export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: AssessmentIdentity): AssessedInvoice {
+export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: AssessmentIdentity, capability?: object): AssessedInvoice {
   const invoice = extractedInvoiceSchema.parse(input);
   const identity = trustedIdentity ? assessmentIdentitySchema.parse(trustedIdentity) : undefined;
-  const findings = reviewFindings(invoice, identity);
+  const nativeAmounts = verifiedNativeSourceV3Amounts(invoice, identity, capability);
+  const findings = reviewFindings(invoice, identity, capability);
   const hasBlockingFinancialFinding = findings.some((finding) => finding.scope === "financial" && finding.blocksInvoice);
   const reasons: string[] = [];
   let status: AssessedInvoice["status"] = "accepted";
@@ -216,7 +220,7 @@ export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: Assessm
   } else {
     if (invoice.kind === "unknown") reasons.push("unknown_document_kind");
     if (!matches(invoice.buyer, identity)) reasons.push("buyer_identity_unestablished");
-    if (!hasSupportedInvoiceBilling(invoice, identity)) reasons.push("buyer_billing_role_unestablished");
+    if (!hasSupportedInvoiceBilling(invoice, identity, capability)) reasons.push("buyer_billing_role_unestablished");
     if (!invoice.number?.value.trim()) reasons.push("invoice_number_missing");
     if (!invoice.date) reasons.push("invoice_date_missing");
     if (!invoice.currency) reasons.push("invoice_currency_missing");
@@ -247,7 +251,7 @@ export function assessInvoice(input: ExtractedInvoice, trustedIdentity?: Assessm
     invoiceDate: invoice.date?.value ?? null,
     // Missing printed currency is vetoed above and retained in extracted.
     currency: "EUR",
-    lines: [...invoice.lines, ...invoice.charges].map((line) => assessLine(line, supplierKey, { status, reconciliation })),
+    lines: [...invoice.lines, ...invoice.charges].map((line) => assessLine(line, supplierKey, { status, reconciliation }, nativeAmounts?.includes(line.id))),
     reconciliation, extracted: { ...invoice, reviewFindings: findings },
   });
 }

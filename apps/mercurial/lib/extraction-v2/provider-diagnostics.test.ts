@@ -165,3 +165,66 @@ describe("provider dispatch evidence", () => {
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(result).toEqual({ complete: true }); expect(calls).toBe(1); expect(callbacks).toBe(2);
  });
+
+it("owns start before transport, detaches observer-scheduled work, and retains independent immutable snapshots", async () => {
+  const { createProviderAttemptCapture, currentProviderAttemptCapture } = await import("./provider-attempt-capture");
+  const { providerDiagnostics } = await import("./provider-diagnostics");
+  const { resolveModelProfile } = await import("./model-profile");
+  const events: any[] = []; const scheduled: Promise<unknown>[] = []; let transported = 0;
+  const observations: Array<{ phase: ProviderCallDiagnostic["phase"]; scope: ReturnType<typeof currentProviderAttemptCapture>; transported: number; independent: boolean; frozen: boolean }> = [];
+  const descendants: Array<{ phase: ProviderCallDiagnostic["phase"]; scope: ReturnType<typeof currentProviderAttemptCapture> }> = [];
+  const mutationFailures: unknown[] = []; let mutationAttempts = 0;
+  const capture = createProviderAttemptCapture({ tenantId: "t", documentId: "d", taskId: "q", attempt: 1, claimRevision: 2, eligible: true,
+    scope: { tenantRef: "a".repeat(24), documentRef: "b".repeat(24), taskRef: "c".repeat(24) } }, event => { events.push(event); return true; })!;
+  const model = resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high");
+  capture.run(() => {
+    const d = providerDiagnostics("financial", model, event => {
+      // Assertions here would be swallowed by deliver(); record observations only.
+      observations.push({ phase: event.phase, scope: currentProviderAttemptCapture(), transported,
+        independent: event !== events.at(-1)?.diagnostic, frozen: Object.isFrozen(event) });
+      scheduled.push(Promise.resolve().then(() => {
+        const outside = providerDiagnostics("role", model); outside.dispatch(Date.now()+1000, () => 1); outside.settle();
+        descendants.push({ phase: event.phase, scope: currentProviderAttemptCapture() });
+      }));
+      mutationAttempts++;
+      try { Object.assign(event, { outcome: "network" }); }
+      catch (error) { mutationFailures.push(error); throw error; }
+    });
+    expect(d.dispatch(Date.now()+1000, () => { expect(events).toHaveLength(1); transported++; return "unchanged"; })).toBe("unchanged");
+    d.settle();
+  });
+  await Promise.all(scheduled);
+  expect(observations).toEqual([
+    { phase: "start", scope: undefined, transported: 1, independent: true, frozen: true },
+    { phase: "settle", scope: undefined, transported: 1, independent: true, frozen: true },
+  ]);
+  expect(scheduled).toHaveLength(2);
+  expect(descendants).toEqual([{ phase: "start", scope: undefined }, { phase: "settle", scope: undefined }]);
+  expect(mutationAttempts).toBe(2);
+  expect(mutationFailures).toHaveLength(2);
+  expect(mutationFailures.every(error => error instanceof TypeError)).toBe(true);
+  expect(events.map(event => event.diagnostic.outcome)).toEqual(["dispatched", "success"]);
+  capture.seal({ documentAgreement: true, complete: true, pageCount: 1, invoiceCount: 1, issueCount: 0 });
+  expect(capture.publish({ id: "q", documentId: "d", establishmentId: "t", attempts: 1, revision: 3, status: "completed", documentStatus: "completed" })?.callCount).toBe(1);
+  expect(events).toHaveLength(2);
+});
+
+it.each(["throw", "reject", "sink", "sanitizer"])("contains %s failures while preserving exact transport result/error and dispatch count", async failure => {
+  const { createProviderAttemptCapture } = await import("./provider-attempt-capture");
+  const { providerDiagnostics } = await import("./provider-diagnostics");
+  const { resolveModelProfile } = await import("./model-profile");
+  const events: any[] = [];
+  const capture = createProviderAttemptCapture({ tenantId: "t", documentId: "d", taskId: "q", attempt: 1, claimRevision: 2, eligible: true,
+    scope: { tenantRef: "a".repeat(24), documentRef: "b".repeat(24), taskRef: "c".repeat(24) } }, e => { events.push(e); if (failure === "sink") throw new Error("sink"); return true; })!;
+  const model = resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high");
+  const bad = failure === "sanitizer" ? { ...model, get provider(): never { throw new Error("instrumentation getter"); } } : model;
+  const error = new Error("same transport error"); let calls = 0;
+  const d = providerDiagnostics("financial", bad, () => { throw new Error("observer"); });
+  const work = () => { calls++; if (failure === "throw") throw error; return failure === "reject" ? Promise.reject(error) : Promise.resolve(42); };
+  let result: unknown;
+  try { result = await capture.run(() => d.dispatch(Date.now()+1000, work)); } catch (caught) { expect(caught).toBe(error); d.fail(caught, false); } finally { d.settle(); }
+  expect(calls).toBe(1); if (["sink", "sanitizer"].includes(failure)) expect(result).toBe(42);
+  capture.seal({ documentAgreement: true, complete: true, pageCount: 1, invoiceCount: 1, issueCount: 0 });
+  expect(capture.publish({ id: "q", documentId: "d", establishmentId: "t", attempts: 1, revision: 3, status: "completed", documentStatus: "completed" })).toBeNull();
+  if (["throw", "reject"].includes(failure)) expect(events.map(e => e.diagnostic.outcome)).toEqual(["dispatched", "network"]);
+});

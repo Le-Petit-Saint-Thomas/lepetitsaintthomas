@@ -118,3 +118,66 @@ describe("structured operator logs", () => {
     expect(records.at(-1)).not.toHaveProperty("providerCall");
   }
 });
+
+async function captureFixture(calls = 1, sink?: (event: any) => boolean) {
+  const { createProviderAttemptCapture } = await import("./extraction-v2/provider-attempt-capture");
+  const { providerDiagnostics } = await import("./extraction-v2/provider-diagnostics");
+  const { resolveModelProfile } = await import("./extraction-v2/model-profile");
+  const scope = { tenantRef: logRef("PRIVATE_TENANT"), documentRef: logRef("PRIVATE_DOCUMENT"), taskRef: logRef("PRIVATE_TASK") };
+  const emitted: any[] = [];
+  const capture = createProviderAttemptCapture({ tenantId: "PRIVATE_TENANT", documentId: "PRIVATE_DOCUMENT", taskId: "PRIVATE_TASK", attempt: 1, claimRevision: 5, scope, eligible: true }, event => {
+    emitted.push(event); return sink ? sink(event) : logEvent("ai.provider.capture.event", { outcome: "started", providerCaptureEvent: event });
+  })!;
+  await observe("pdf.extract", {}, async () => {
+    setLogContext({ ...scope, actorRef: logRef("PRIVATE_ACTOR") });
+    capture.run(() => { for (let i=0;i<calls;i++) {
+      const d = providerDiagnostics("financial-recovery", resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high"));
+      d.dispatch(Date.now()+1000, () => 1); d.settle();
+    } });
+  });
+  capture.seal({ documentAgreement: true, complete: true, pageCount: 1, invoiceCount: 1, issueCount: 0 });
+  const summary = capture.publish({ id: "PRIVATE_TASK", documentId: "PRIVATE_DOCUMENT", establishmentId: "PRIVATE_TENANT", attempts: 1, revision: 6, status: "completed", documentStatus: "completed" });
+  return { emitted, summary, scope };
+}
+test("strict capture projections keep frozen scope after nested observe restores the outer context", async () => {
+  const { emitted, summary, scope } = await captureFixture(4);
+  expect(summary).not.toBeNull();
+  logEvent("ai.provider.capture", { outcome: "success", providerCapture: { ...summary, taskId: "PRIVATE_TASK", leaseToken: "PRIVATE_LEASE", issues: ["PRIVATE_ISSUE"], scope: { ...scope, raw: "PRIVATE_SCOPE" } }, secret: "PRIVATE_SECRET" } as unknown as LogFields);
+  const terminal = records.at(-1)!;
+  expect(terminal).toMatchObject({ event: "ai.provider.capture", ...scope, providerCapture: { callCount: 4, eventCount: 8, scope } });
+  expect(JSON.stringify(records)).not.toContain("PRIVATE_");
+  expect(records.filter(row => row.event === "ai.provider.capture.event").every(row => Buffer.byteLength(JSON.stringify(row)) <= 2048)).toBe(true);
+  expect(Buffer.byteLength(JSON.stringify(terminal))).toBeLessThanOrEqual(4096);
+  const before = records.length;
+  for (const bad of [{ ...emitted[0], eventSha256: "0".repeat(64) }, { ...emitted[0], scope: { ...scope, taskRef: "PRIVATE_RAW" } }]) expect(logEvent("ai.provider.capture.event", { outcome: "started", providerCaptureEvent: bad })).toBe(false);
+  expect(logEvent("ai.provider.capture", { outcome: "success", providerCapture: { ...summary!, committedRevision: 999 } })).toBe(false);
+  expect(records).toHaveLength(before);
+});
+test.each(["event", "summary"])("rejects serialized %s overflow including the ordinary envelope", async kind => {
+  const { emitted, summary } = await captureFixture(4);
+  const before = records.length;
+  const stringify = JSON.stringify;
+  vi.spyOn(JSON, "stringify").mockImplementation((value, ...args) => {
+    const actual = stringify(value, ...args);
+    // Fault injection at the serialization boundary: hash inputs remain untouched.
+    return value?.schema === "operator-log-v1" ? actual + " ".repeat(kind === "event" ? 2048 : 4096) : actual;
+  });
+  expect(kind === "event" ? logEvent("ai.provider.capture.event", { outcome: "started", providerCaptureEvent: emitted[0] }) : logEvent("ai.provider.capture", { outcome: "success", providerCapture: summary! })).toBe(false);
+  expect(records).toHaveLength(before);
+});
+test.each(["missing", "throwing"])("keeps %s console business-nonthrowing and prevents trusted-sink closure", async failure => {
+  if (failure === "missing") vi.stubGlobal("console", undefined);
+  else vi.spyOn(console, "info").mockImplementation(() => { throw new Error("synthetic sink failure"); });
+  try {
+    const fixture = await captureFixture();
+    expect(fixture.summary).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("samples hostile diagnostic getters once so a validated field cannot later leak raw text", () => {
+  let reads = 0;
+  const diagnostic = { stage: "financial", phase: "start", provider: "deepseek", get model() { return reads++ === 0 ? "deepseek-v4.1-flash" : "PRIVATE_LATE_GETTER"; }, wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high", allocatedBudgetMs: 10, elapsedMs: 0, outcome: "dispatched", httpStatus: null, finishCategory: null, responseBytes: null, usage: null };
+  logEvent("ai.provider", { outcome: "started", providerCall: diagnostic as any });
+  expect(JSON.stringify(records)).not.toContain("PRIVATE_");
+  expect(records.at(-1)?.providerCall.model).toBe("deepseek-v4.1-flash");
+});

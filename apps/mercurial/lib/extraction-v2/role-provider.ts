@@ -1,3 +1,4 @@
+import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
@@ -48,6 +49,8 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     const request = buildProviderRequest(profile, SYSTEM, content, 8000);
+    const retain = captureNativeSourceV3Dispatch("role", request.body, pages.map(page => page.image), profile);
+    const chunks: Uint8Array[] = [];
     const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, { method: "POST", signal: controller.signal, redirect: "error",
       headers: providerHeaders(profile, apiKey, sourceHash),
       body: request.body,
@@ -66,6 +69,7 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
       if (done) break;
       bytes += value.byteLength;
       if (bytes > 48_000) { await reader.cancel().catch(() => {}); throw new ExtractionError("limit", "Role response exceeds limit"); }
+      chunks.push(Uint8Array.from(value));
       body += decoder.decode(value, { stream: true });
     }
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
@@ -76,7 +80,7 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (completion.text.length > 32_000) throw new ExtractionError("limit", "Role JSON exceeds limit");
-    try { return JSON.parse(completion.text); } catch { throw new ExtractionError("invalid_response", "Role content is not JSON"); }
+    try { const parsed = JSON.parse(completion.text); retain(Buffer.concat(chunks), parsed); return parsed; } catch { throw new ExtractionError("invalid_response", "Role content is not JSON"); }
   } catch (error) {
     diagnostic.fail(error, controller.signal.aborted);
     if (error instanceof ExtractionError) throw error;

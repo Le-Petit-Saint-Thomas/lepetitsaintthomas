@@ -128,3 +128,11 @@ describe("profile safety boundaries", () => {
   expect(events[0]).toMatchObject({ stage: "role", phase: "start", outcome: "dispatched", usage: null });
   expect(events[1]).toMatchObject({ stage: "role", phase: "settle", outcome: "success", usage: { inputTokens: 8, outputTokens: 5, reasoningTokens: null } });
  });
+
+// Synthetic redirect rejection verifies the real adapter's request policy and lack of retry.
+it("dispatches exactly once with redirect:error when transport rejects a redirect", async () => {
+  let calls = 0; let redirect: RequestRedirect | undefined;
+  const fetch: typeof globalThis.fetch = async (_input, init) => { calls++; redirect = init?.redirect; throw new TypeError("synthetic redirect rejected"); };
+  await expect(inferRolesWithDeepSeek(pages, "hash", { ...options, fetch })).rejects.toMatchObject({ code: "network" });
+  expect(calls).toBe(1); expect(redirect).toBe("error");
+});

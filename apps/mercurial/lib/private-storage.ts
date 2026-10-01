@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -265,4 +266,68 @@ function abortable<T>(promise: Promise<T>, signal?: AbortSignal, onAbort?: () =>
       },
     );
   });
+}
+
+/** Private source-proof objects use a separate, scoped namespace. These are
+ * immutable receipt bytes, never ordinary overwriteable original uploads. */
+export type PrivateReceiptScope = { establishmentId: string; documentId: string };
+const RECEIPT_OBJECT_LIMIT = 30_000_000;
+function receiptPrefix(scope: PrivateReceiptScope): string {
+  if (![scope.establishmentId, scope.documentId].every(value => typeof value === "string" && value.length > 0 && value.length <= 200))
+    throw new Error("invalid_receipt_scope");
+  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+  return `source-proof/${digest(scope.establishmentId)}/${digest(scope.documentId)}/`;
+}
+function receiptKey(scope: PrivateReceiptScope, locator: string): { key: string; remote: boolean } {
+  const remote = locator.startsWith("r2:");
+  const key = remote ? locator.slice(3) : locator;
+  const prefix = receiptPrefix(scope);
+  if (!key.startsWith(prefix) || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.bin$/.test(key.slice(prefix.length)))
+    throw new Error("invalid_receipt_locator");
+  return { key, remote };
+}
+export async function readPrivateReceiptObject(scope: PrivateReceiptScope, locator: string, maxBytes: number,
+  signal?: AbortSignal): Promise<Buffer> {
+  signal?.throwIfAborted();
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > RECEIPT_OBJECT_LIMIT) throw new Error("receipt_byte_limit");
+  const { key, remote } = receiptKey(scope, locator);
+  if (!remote) {
+    if (r2Configured() || trimEnv("BLOB_READ_WRITE_TOKEN") || process.env.VERCEL) throw new Error("receipt_backend_mismatch");
+    return bodyToBuffer(createReadStream(absoluteStoragePath(key), { signal, end: maxBytes }), signal, maxBytes);
+  }
+  if (!r2Configured()) throw new Error("receipt_backend_unavailable");
+  const client = createR2Client();
+  try {
+    const result = await client.send(new GetObjectCommand({ Bucket: trimEnv("R2_BUCKET"), Key: key }), { abortSignal: signal });
+    if (result.ContentLength !== undefined && result.ContentLength > maxBytes) { cancelBody(result.Body); throw new Error("receipt_byte_limit"); }
+    return await bodyToBuffer(result.Body, signal, maxBytes);
+  } finally { client.destroy(); }
+}
+export async function createPrivateReceiptObject(scope: PrivateReceiptScope, objectId: string, bytes: Buffer,
+  signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
+  if (!bytes.length || bytes.length > RECEIPT_OBJECT_LIMIT) throw new Error("receipt_byte_limit");
+  const key = `${receiptPrefix(scope)}${objectId}.bin`;
+  const remote = r2Configured();
+  const locator = remote ? `r2:${key}` : key;
+  receiptKey(scope, locator);
+  if (!remote && (trimEnv("BLOB_READ_WRITE_TOKEN") || process.env.VERCEL)) throw new Error("immutable_receipt_backend_unavailable");
+  try {
+    if (remote) {
+      const client = createR2Client();
+      try { await client.send(new PutObjectCommand({ Bucket: trimEnv("R2_BUCKET"), Key: key, Body: bytes,
+        ContentLength: bytes.length, ContentType: "application/octet-stream", IfNoneMatch: "*" }), { abortSignal: signal }); }
+      finally { client.destroy(); }
+    } else {
+      const file = absoluteStoragePath(key);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, bytes, { flag: "wx", mode: 0o600, signal });
+    }
+  } catch {
+    // One uncertain-create verification, never an overwrite or retry.
+    signal?.throwIfAborted();
+    const existing = await readPrivateReceiptObject(scope, locator, bytes.length, signal);
+    if (!existing.equals(bytes)) throw new Error("immutable_receipt_conflict");
+  }
+  return locator;
 }
