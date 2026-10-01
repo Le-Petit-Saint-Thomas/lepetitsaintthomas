@@ -7,6 +7,8 @@ import { syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { extractInvoices } from "./index";
 import { inferWithDeepSeek } from "./provider";
 
+const financialEvidenceInstruction = " For a table netAmount, quote the complete own row with its description and the full aligned column headings, retaining every amount/rate column and the explicit printed before-tax context. A detached heading/value pair does not establish row ownership. Never invent an HT label from a generic amount heading, totals or arithmetic. For quantity and quantityUnit, quote the billed quantity cell with its own printed unit/header context. Keep descriptive mass and product sizes separately in description, packaging and rawText with their source evidence. A price denominator cannot establish the billed quantity unit. Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues.";
+
 const pages = [{ page: 1, text: "Facture A", image: null }];
 function response(status: number, content: string, finish = "stop") {
   return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ message: { content }, finish_reason: finish }] }), { status });
@@ -74,6 +76,12 @@ describe("DeepSeek adapter", () => {
     const prompt = (path === "ordinary" ? ordinary : reviewed).messages[0].content as string;
     expect.soft(prompt).toMatch(/only quantity and\/or quantityUnit is unestablished[^.]*null; no issue for that absence alone/i);
     expect.soft(prompt).toContain("Keep complete rows, IDs, evidence and printed amounts");
+    expect.soft(prompt).toContain("For a table netAmount, quote the complete own row with its description and the full aligned column headings");
+    expect.soft(prompt).toContain("A detached heading/value pair does not establish row ownership");
+    expect.soft(prompt).toContain("Never invent an HT label from a generic amount heading, totals or arithmetic");
+    expect.soft(prompt).toContain("Keep descriptive mass and product sizes separately in description, packaging and rawText");
+    expect.soft(prompt).toContain("A price denominator cannot establish the billed quantity unit");
+    expect.soft(prompt).toContain("Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues");
     expect.soft(prompt).toContain("Never derive quantity/unit from prices, arithmetic, customary packaging or trusted identity");
     expect.soft(prompt).toContain("conflicting observations, uncertain measurement/conversion roles, incomplete packaging, uncertain asserted price bases, amounts/tax roles, omitted or mixed rows, acquired-item roles and party identities");
     expect.soft(prompt).toContain("additional or unclassified source uncertainty in issues, including doubt that only quantity fields are missing");
@@ -102,7 +110,7 @@ describe("DeepSeek adapter", () => {
     const machine = JSON.parse(match![1]!);
     expect(machine.definitions).toBeDefined();
     expect(Buffer.byteLength(match![1]!)).toBeLessThanOrEqual(8_500);
-    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(22_500);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(23_300);
     expect(body).toEqual({
       model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
       response_format: { type: "json_object" }, max_tokens: 48_000,
@@ -275,10 +283,13 @@ describe("selected profile transport", () => {
       expect(request).toMatchObject({ model, reasoning: { effort: "max" }, max_output_tokens: 48000, text: { format: { type: "json_object" } }, stream: false });
       for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
     } else {
-      // Immutable full-body capture from BASE 3dd0c8d using this synthetic fixture.
-      // Includes SYSTEM/schema, ordered source projection and image data URL.
-      expect(Buffer.byteLength(body)).toBe(24146);
-      expect(createHash("sha256").update(body).digest("hex")).toBe("37817d30dba9aaeb69c9c0bad918aba8fd17998110c534ed722a2004695899e1");
+      // Preserve the BASE 3dd0c8d capture after removing only the approved
+      // prospective evidence clarification. All source/schema bytes stay bound.
+      expect(request.messages[0].content).toContain(financialEvidenceInstruction);
+      const baseline = body.replace(JSON.stringify(financialEvidenceInstruction).slice(1, -1), "");
+      expect(Buffer.byteLength(body)).toBe(24887);
+      expect(Buffer.byteLength(baseline)).toBe(24146);
+      expect(createHash("sha256").update(baseline).digest("hex")).toBe("37817d30dba9aaeb69c9c0bad918aba8fd17998110c534ed722a2004695899e1");
       expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 48000, messages: request.messages }));
     }
     expect(result).toEqual(value);

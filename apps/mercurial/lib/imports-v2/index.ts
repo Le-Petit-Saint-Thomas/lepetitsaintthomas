@@ -23,6 +23,8 @@ import { EXTRACTION_TIMEOUT_MS } from "../extraction-v2/timeouts";
 import type { InvoiceAiProvider, InvoiceAiReasoningEffort } from "../extraction-v2/model-profile";
 import type { ExtractionDependencies } from "../extraction-v2";
 import { invoiceFingerprint } from "./fingerprint";
+import type { ProviderDiagnosticObserver } from "../extraction-v2/provider-diagnostics";
+import { logEvent, logRef, observe, setLogContext } from "../server-log";
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
@@ -42,6 +44,7 @@ export interface DocumentSummary {
   invoices: Array<{ id: string; status: string; reasons: string[] }>;
 }
 export interface ImportDependencies {
+  onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentIds?: readonly string[];
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
@@ -52,7 +55,7 @@ export interface ImportDependencies {
   beforeEnqueueCommit?: (tx: V2Transaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "onProviderDiagnostic">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -235,6 +238,7 @@ export async function processNextImport(
   context: AccessContext,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt | null> {
+  const observer = deps.onProviderDiagnostic;
   const documentIds = normalizedDocumentIds(deps.documentIds);
   const selection = documentSelection(documentIds);
   // Claiming and loading extraction dependencies consume the caller's budget.
@@ -299,7 +303,16 @@ export async function processNextImport(
     try {
       result = extractionResultSchema.parse(
         await withDeadline(
-          extract(
+          observe("pdf.extract", { stage: "extraction" }, async () => {
+            setLogContext({ actorRef: logRef(context.userId), tenantRef: logRef(context.establishmentId), documentRef: logRef(claim.document.id) });
+            const onProviderDiagnostic: ProviderDiagnosticObserver = event => {
+              logEvent("ai.provider", {
+                outcome: event.phase === "start" ? "started" : event.outcome === "success" ? "success" : "failed",
+                stage: "extraction", attempt: claim.task.attempts, providerCall: event,
+              });
+              try { void Promise.resolve(observer?.(event)).catch(() => undefined); } catch { /* Observers cannot affect the import. */ }
+            };
+            return extract(
             {
               id: claim.document.id,
               hash: claim.document.contentHash,
@@ -314,8 +327,9 @@ export async function processNextImport(
               ),
               readBytes: () => (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal),
             },
-            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch },
-          ),
+            { timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
+            );
+          }),
           timeLimitMs,
         ),
       );

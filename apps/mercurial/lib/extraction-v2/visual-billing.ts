@@ -3,7 +3,7 @@ import { assessmentIdentitySchema, visualPartyObservationSchema,
   type AssessmentIdentity, type BuyerLegalIdentifier, type BuyerPostalIdentity, type ExtractedInvoice, type VisualPartyReview } from "../contracts";
 import { billingIdentityEvidence } from "./billing";
 import { sourceRoleConflicts } from "./source-role";
-import { hasVisualSourceOwnership, invoiceFramesAgree } from "./visual-source";
+import { hasVisualSourceOwnership, invoiceDateField, invoiceFramesAgree } from "./visual-source";
 import { buyerLegalField, buyerLegalFieldsAgree, buyerLocality } from "./buyer-legal-fields";
 
 type Panel = VisualPartyReview["panels"][number];
@@ -76,14 +76,17 @@ function legalIds(text: string): Array<{ kind: string; value: string }> {
 const taxValue = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** Split an observed street/postal row only at its complete postal suffix.
+ * A comma-delimited France suffix stays a separate required country field.
  * This is issuer address formatting, never a way to discard buyer panel text. */
 function issuerPostalRows(lines: string[]): string[] {
   return lines.flatMap(line => {
-    const formatted = label(line);
+    const source = line.normalize("NFKC").trim();
+    const country = source.match(/,\s*(France)$/iu);
+    const formatted = label(country ? source.slice(0, country.index) : source);
     const postal = formatted.match(/\s+(\d{5}\s+\p{L}[\p{L}\s'-]*)$/u);
     if (!postal || !street(line)) return [line];
     const address = formatted.slice(0, postal.index).trim();
-    return street(address) ? [address, postal[1]!] : [line];
+    return street(address) ? [address, postal[1]!, ...(country ? [country[1]!] : [])] : [line];
   });
 }
 
@@ -118,12 +121,7 @@ export function neutralInvoiceMetadata(line: string, invoice: ExtractedInvoice):
     || !!invoice.number && invoiceFramesAgree(text, invoice.number.value, true));
   const currency = text.match(/^(?:devise|currency)\s*:\s*([A-Z]{3})$/i);
   if (currency) return currency[1]!.toUpperCase() === invoice.currency;
-  const date = text.match(/^(?:en date du|date)\s*:?\s*(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2\d{4})$/i);
-  if (!date || !invoice.date) return false;
-  const value = date[1]!;
-  const iso = /^\d{4}-/.test(value) ? value : `${value.slice(6)}-${value.slice(3, 5)}-${value.slice(0, 2)}`;
-  const instant = new Date(`${iso}T00:00:00.000Z`);
-  return Number.isFinite(instant.valueOf()) && instant.toISOString().slice(0, 10) === iso && iso === invoice.date.value;
+  return invoiceDateField(text, invoice.date?.value);
 }
 
 export function issuerName(line: string, name: string): boolean {

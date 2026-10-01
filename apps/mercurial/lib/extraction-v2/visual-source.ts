@@ -17,11 +17,13 @@ const pageCounter = /^(?:page\s*)?\d+\s*(?:\/|sur|of)\s*\d+$/iu;
 /** A complete date-labelled field is neutral only against the current date.
  * A short printed year is compared to that evidenced date, never used to infer
  * a century or to establish an invoice/page anchor. */
-function invoiceDateField(text: string, date?: string | null): boolean {
+export function invoiceDateField(text: string, date?: string | null): boolean {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const instant = new Date(`${date}T00:00:00.000Z`);
   if (!Number.isFinite(instant.valueOf()) || instant.toISOString().slice(0, 10) !== date) return false;
-  const field = text.trim().match(/^date[ \t]+facture[ \t]*:?[ \t]*(?:\n[ \t]*)?(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2(?:\d{2}|\d{4}))$/iu);
+  const source = text.normalize("NFKC").trim();
+  const field = source.match(/^date[ \t]+facture[ \t]*:?[ \t]*(?:\n[ \t]*)?(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2(?:\d{2}|\d{4}))$/iu)
+    ?? source.match(/^(?:en date du|date)\s*:?\s*(\d{4}-\d{2}-\d{2}|\d{2}([/.-])\d{2}\2\d{4})$/iu);
   if (!field) return false;
   const value = field[1]!;
   if (/^\d{4}-/.test(value)) return value === date;

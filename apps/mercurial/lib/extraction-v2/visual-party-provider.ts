@@ -1,3 +1,4 @@
+import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
@@ -36,6 +37,7 @@ const unique = (values: readonly unknown[]) => new Set(values).size === values.l
 const sameSet = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && unique(a) && unique(b) && a.every(value => b.includes(value));
 
 export interface VisualPartyProviderOptions {
+  onProviderDiagnostic?: ProviderDiagnosticObserver;
   provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string;
   fetch?: typeof globalThis.fetch;
   signal?: AbortSignal;
@@ -84,6 +86,7 @@ export async function inferVisualPartyPanels(
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
   const apiKey = providerApiKey(profile, options.apiKey);
+  const diagnostic = providerDiagnostics("visual-party", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancelBody = () => { void reader?.cancel().catch(() => undefined); };
@@ -91,11 +94,13 @@ export async function inferVisualPartyPanels(
   controller.signal.addEventListener("abort", cancelBody);
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", onAbort, { once: true });
+  const transportDeadline = Date.now() + remainingMs;
   const timeout = setTimeout(onAbort, remainingMs);
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-    const response = await (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: providerHeaders(profile, apiKey, sourceHash), body });
+    const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
+      headers: providerHeaders(profile, apiKey, sourceHash), body }));
+    diagnostic.headers(response.status);
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
       throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
@@ -113,9 +118,11 @@ export async function inferVisualPartyPanels(
     }
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
     const raw = Buffer.concat(chunks);
+    diagnostic.body(byteLength);
     let envelope: unknown;
     try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
     catch { invalid("Visual party envelope is not valid JSON"); }
+    diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Visual party JSON exceeds limit");
     let value: unknown;
@@ -132,10 +139,12 @@ export async function inferVisualPartyPanels(
       images: images.filter(image => review.pages.includes(image.page)), complete: result.complete, issues: result.issues, review,
     }));
   } catch (error) {
+    diagnostic.fail(error, controller.signal.aborted);
     if (error instanceof ExtractionError) throw error;
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
     throw new ExtractionError("network", "Visual party request failed");
   } finally {
+    diagnostic.settle();
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", onAbort);
     controller.signal.removeEventListener("abort", cancelBody);

@@ -1,3 +1,4 @@
+import { sanitizeProviderDiagnostic, type ProviderCallDiagnostic } from "./extraction-v2/provider-diagnostics";
 // Server only: never import this module from a client component.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -5,7 +6,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 const context = new AsyncLocalStorage<LogContext>();
 const ephemeralKey = randomBytes(32);
 type LogContext = { requestId: string; jobId?: string; parentJobId?: string; actorRef?: string; tenantRef?: string; connectionRef?: string; documentRef?: string };
-const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.batch", "gmail.message", "gmail.attachment", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.judgment", "ledger.mutation", "ledger.conflict", "ledger.projection", "ledger.match", "document.original", "inventory.export"] as const;
+const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.batch", "gmail.message", "gmail.attachment", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.judgment", "ai.provider", "ledger.mutation", "ledger.conflict", "ledger.projection", "ledger.match", "document.original", "inventory.export"] as const;
 export type LogEvent = typeof events[number];
 const outcomes = ["started", "success", "failed", "partial", "review", "duplicate", "skipped", "denied", "conflict", "continued"] as const;
 const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "initial_sync", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "matching", "mutation", "projection", "export"] as const;
@@ -16,6 +17,7 @@ const routes = ["auth", "auth.guard", "ledger.read", "ledger.write", "ledger.mat
 export type LogFields = {
   outcome: typeof outcomes[number]; stage?: typeof stages[number]; action?: typeof actions[number]; reason?: typeof reasons[number];
   route?: typeof routes[number];
+  providerCall?: ProviderCallDiagnostic;
   durationMs?: number; status?: number; attempt?: number; error?: unknown;
   counts?: Partial<Record<typeof counters[number], number>>;
 };
@@ -78,6 +80,10 @@ export function logEvent(event: LogEvent, fields: LogFields): void {
         const value = fields.counts?.[key];
         return typeof value === "number" && Number.isFinite(value) && value >= 0 ? [[key, Math.floor(value)]] : [];
       }));
+    }
+    if (event === "ai.provider" && fields.providerCall) {
+      const providerCall = sanitizeProviderDiagnostic(fields.providerCall);
+      if (providerCall) record.providerCall = providerCall;
     }
     if (fields.error) record.error = errorDiagnostic(fields.error);
     const line = JSON.stringify(record);

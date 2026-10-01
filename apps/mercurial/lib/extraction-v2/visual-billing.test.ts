@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice } from "../test-fixtures/v2";
-import { issuerName, label, visualBillingCorroboration } from "./visual-billing";
+import { issuerName, label, neutralInvoiceMetadata, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
 
@@ -680,6 +680,24 @@ describe("opaque numeric bank metadata", () => {
 });
 
 describe("issuer postal representation", () => {
+  it("matches a whole comma-separated issuer street, locality and country against separately printed fields", () => {
+    const invoice = fixture();
+    invoice.seller.address = printed("8 avenue des Nuages, 69001 Ville Fictive, France");
+    review(invoice).panels[2]!.lines.push({ text: "France", tag: "other" });
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["missing country", "foreign country", "appended person", "mixed role", "foreign postcode"])("keeps a country-bearing issuer address whole with %s", mode => {
+    const invoice = fixture();
+    invoice.seller.address = printed(mode === "foreign country" ? "8 avenue des Nuages, 69001 Ville Fictive, Belgique"
+      : mode === "appended person" ? "8 avenue des Nuages, 69001 Ville Fictive, France Camille Autre"
+      : mode === "mixed role" ? "8 avenue des Nuages, 69001 Ville Fictive, France | Client: Autre Societe"
+      : mode === "foreign postcode" ? "8 avenue des Nuages, 69002 Ville Fictive, France"
+      : "8 avenue des Nuages, 69001 Ville Fictive, France");
+    if (mode !== "missing country") review(invoice).panels[2]!.lines.push({ text: "France", tag: "other" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
   it.each(["VILLE.FICTIVE", "Ville–Fictive", "Ville (Fictive)", "VILLE\u00a0FICTIVE"])("matches the complete combined address with locality formatting %s", city => {
     const invoice = fixture(); invoice.sourceContext!.nativePages = [];
     review(invoice).panels[2]!.lines = panel("postal", [`8 avenue des Nuages, 69001 ${city}`, "TVA FR00000000000"]).lines;
@@ -931,6 +949,26 @@ describe("whole neutral invoice metadata panels", () => {
     else review(invoice).panels.push(panel("metadata", fields));
     return invoice;
   }
+  it.each(["Date facture : 01/09/2026", "Date facture 01/09/26", "Date facture\n01/09/26", "Date : 01/09/2026"])("recognizes the whole matching evidenced date %s as neutral", field => {
+    const invoice = fixture(); invoice.date = printed("2026-09-01");
+    expect(neutralInvoiceMetadata(field, invoice)).toBe(true);
+  });
+  it.each(["issuer", "unselected"] as const)("retains whole-panel support with Date facture in %s", location => {
+    const invoice = withMetadata(location, ["FACTURE SYN-2026-001", "Date facture : 01/09/2026", "Devise : EUR"]);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-postal-v1", reasons: [] });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "Date facture : 02/09/2026", "Date facture : 31/02/2026", "Date facture : 01/09/2026 Client: Autre Societe",
+    "Date facture : 01/09/2026 | Client: Autre Societe", "Client: Autre Societe | Date facture : 01/09/2026",
+    "Date facture\n01/09/2026 | Client: Autre Societe", "Date facture : 01/09/2026 ; Facture OTHER-2026-001",
+    "Date facture : 01/09/2026 Camille Autre", "Date facture : 01/09/2026 ; SIREN : 987654321",
+  ])("does not neutralize foreign, impossible or mixed date field %s", field => {
+    const invoice = withMetadata("unselected", [field]);
+    expect(neutralInvoiceMetadata(field, invoice)).toBe(false);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
   it.each(["issuer", "unselected"] as const)("accounts for complete matching metadata in an image-only %s panel", location => {
     const invoice = withMetadata(location); const before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);

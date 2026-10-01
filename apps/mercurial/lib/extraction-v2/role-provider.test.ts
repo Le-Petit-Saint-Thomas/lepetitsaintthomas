@@ -117,3 +117,14 @@ describe("profile safety boundaries", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+ it("reports role usage without changing dispatch, result, request or refusal behavior", async () => {
+  const bodies: string[] = []; const events: unknown[] = []; let dispatches = 0;
+  const fetch: typeof globalThis.fetch = async (_input, init) => { dispatches++; bodies.push(String(init?.body)); return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", usage: { prompt_tokens: 8, completion_tokens: 5 }, choices: [{ finish_reason: "stop", message: { content: "{}" } }] })); };
+  const plain = await inferRolesWithDeepSeek(pages, "source", { ...options, fetch });
+  const observed = await inferRolesWithDeepSeek(pages, "source", { ...options, fetch, onProviderDiagnostic: event => { events.push(event); throw new Error("PRIVATE_CALLBACK"); } });
+  expect(observed).toEqual(plain); expect(bodies[1]).toBe(bodies[0]); expect(dispatches).toBe(2);
+  expect(events).toHaveLength(2);
+  expect(events[0]).toMatchObject({ stage: "role", phase: "start", outcome: "dispatched", usage: null });
+  expect(events[1]).toMatchObject({ stage: "role", phase: "settle", outcome: "success", usage: { inputTokens: 8, outputTokens: 5, reasoningTokens: null } });
+ });

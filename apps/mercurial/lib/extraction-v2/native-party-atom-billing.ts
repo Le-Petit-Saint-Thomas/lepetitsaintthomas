@@ -110,7 +110,18 @@ function referenceDate(text: string): boolean {
 }
 const numberShape = /^[-+]?\d[\d .,]*(?:€|EUR)?$/i;
 function totalText(text: string): boolean {
-  return /^(?:(?:montant )?total(?: net| a regler)?(?: ht| ttc)?|net a payer|tva(?: \d+(?:[.,]\d+)?\s*%)?)(?:\s*[:|]?\s*[-+]?\d[\d .,]*(?:€|eur)?)?$/i.test(label(text));
+  if (/^(?:(?:montant )?total(?: net| a regler)?(?: ht| ttc)?|net a payer|tva(?: \d+(?:[.,]\d+)?\s*%)?)(?:\s*[:|]?\s*[-+]?\d[\d .,]*(?:€|eur)?)?$/i.test(label(text))) return true;
+  return explicitTotalSpelling(text);
+}
+function explicitTotalSpelling(text: string): boolean {
+  // Preserve legacy lexical support above; only added spellings use this whole
+  // field grammar. Neither branch binds an amount or proves financial meaning.
+  const forbidden = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\ufffd]/u;
+  if (forbidden.test(text)) return false;
+  const normalized = text.normalize("NFKC").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/^ +| +$/g, "");
+  if (normalized.length > 160 || forbidden.test(normalized)) return false;
+  const match = /^(?:(?:total(?: +net)?|montant +total) +(?:h *\. *t *\.|t *\. *t *\. *c *\.|t *\. *v *\. *a *\.|tva)|(?:tva|t *\. *v *\. *a *\.) +(\d{1,3}[.,]\d{1,4}) *%)(?:(?: +| *[:|] *)[-+]?(?:\d{1,12}|\d{1,3}(?: \d{3}){1,3})(?:[.,]\d{1,2})?(?: *(?:€|eur))?)?$/.exec(normalized);
+  return !!match && (!match[1] || Number(match[1].replace(",", ".")) <= 100);
 }
 function plainTable(text: string, record: BuyerPostalIdentity, seller: string, header = false, totals = false, completeHeader = false): boolean {
   const normalized = label(text);
@@ -199,6 +210,17 @@ function boundedContact(text: string): boolean {
   return /^[\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*)*$/u.test(value)
     && !identityMarker.test(label(value)) && !/\b(?:et|and|ou|or)\b/.test(label(value));
 }
+const siteBaselineText = (baseline: Baseline) => baseline.fragments.map(fragment => fragment.text).join(" ");
+/** A literal field asserts only administrative role, never site ownership or a party. */
+function productionSiteField(text: string, invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\uFFFD]/u.test(text)) return false;
+  const field = text.normalize("NFKC").replace(/^ +| +$/g, "").match(/^site +de +production *: *([\p{L}][\p{L}\d'’-]{0,79})$/iu);
+  if (!field) return false;
+  const value = field[1]!;
+  const reserved = /(?:^|[^\p{L}\d])(?:mme|madame|monsieur|mr|mrs|dr|m|b[ée]n[ée]ficiaire|titulaire|payee|account[-'’]+holder|affacturage|factoring|factor|soci[ée]t[ée]|association|entreprise|company|sarl|sas|sasu|eurl|sa|siren|siret|vat|rcs|tva|facturation|facture|invoice|billing|acheteur|buyer|customer|client|livraison|delivery|fournisseur|supplier|seller|vendeur|restaurant|iban|bic|swift|banque|bank|r[èeé]glement|paiement|payment|virement|[ée]ch[ée]ance|contact|attention|t[ée]l[ée]phone|fax|email|date|commande|r[ée]f[ée]rence)(?:$|[^\p{L}\d])/iu;
+  return !reserved.test(value) && !record.buyerNames.some(name => same(name, value)) && !same(invoice.seller.name!.value, value);
+}
+
 function ancillary(lines: string[], invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
   const parts = lines.flatMap(line => clauses(line) ?? [{ text: "", start: 0, end: 0 }]).map(part => part.text);
   if (parts.some(text => !text || identityMarker.test(outsideEmail(text)) && !boundedContact(text)
@@ -276,6 +298,12 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
     || !anchor.some(atom => /^date\b/i.test(atom.text) || frameHeading.test(atom.text) && /\bdu\s+/i.test(atom.text)) || !invoiceFramesAgree(anchor.map(atom => atom.text).join("\n"), invoice.number.value, true, invoice.date.value)
     || !invoiceFramesAgree(catalog.nativeText, invoice.number.value, false, invoice.date.value)) return false;
   if (!tableSupported(catalog, selection, atoms, roles, invoice, record)) return false;
+  // Count all fragments in canonical left-to-right baseline order, independently
+  // of PDF drawing/region order and prior consumption or assigned role.
+  const siteOccurrences = catalog.baselineRows.reduce((count, baseline) => count
+    + [...siteBaselineText(baseline)
+      .normalize("NFKC").matchAll(/\bsite +de +production *:/giu)].length, 0);
+  if (siteOccurrences > 1) return false;
   const consumed = new Set([...buyer, ...pick(selection.issuerNameAddressAtomIds), ...pick(selection.issuerLegalAtomIds),
     ...anchor, ...atoms.filter(atom => ["merchandise", "totals"].includes(roles.get(atom.atomId)!))].map(atom => atom.atomId));
   const claim = (group: NativePartyAtom[]) => {
@@ -300,6 +328,12 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
     if (!["payment", "contact", "administrative"].includes(role) || members.some(atom => roles.get(atom.atomId) !== role)) return false;
     const joined = [...members];
     const lines = [members.map(atom => atom.text).join(" ")];
+    if (role === "administrative" && members.length === atoms.filter(atom => atom.baselineId === baseline.id).length
+      && members.every(atom => atom.parentRegionId === members[0]!.parentRegionId)
+      && productionSiteField(siteBaselineText(baseline), invoice, record)) {
+      if (!claim(members)) return false;
+      continue;
+    }
     if (ancillary(lines, invoice, record)) { if (!claim(joined)) return false; continue; }
     let previous = baseline;
     for (let nextIndex = index + 1; nextIndex < catalog.baselineRows.length; nextIndex++) {

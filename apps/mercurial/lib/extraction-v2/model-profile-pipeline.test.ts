@@ -9,7 +9,8 @@ import { buildNativePartyCatalog } from "./native-party-catalog";
 import { nativePartyAtoms } from "./native-party-atoms";
 import { nativePartyCorroboration } from "./native-party-billing";
 import { inferNativePartySelection } from "./native-party-provider";
-import { extractInvoices } from "./index";
+import { extractInvoices, type ExtractionDependencies } from "./index";
+import type { ProviderCallDiagnostic } from "./provider-diagnostics";
 import { assessInvoice } from "../pricing-v2/assessment";
 const digest = (value: Uint8Array | string) => createHash("sha256").update(value).digest("hex");
 afterEach(() => vi.unstubAllEnvs());
@@ -78,9 +79,17 @@ describe("actual-reader profile pipeline", () => {
       vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
       vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
       const { invoice: final, document, catalog } = await atomFinancialFixture(mode === "visual");
+      const diagnostics: ProviderCallDiagnostic[] = [];
+      const replacementDiagnostics: ProviderCallDiagnostic[] = [];
+      const options: ExtractionDependencies = { model, trustedIdentity: atomIdentity, onProviderDiagnostic: event => {
+        diagnostics.push(structuredClone(event));
+        // A hostile consumer cannot alter the frozen diagnostic or assessment.
+        Object.assign(event, { effort: "invalid", outcome: "invalid" });
+      } };
       const originalRead = document.readBytes;
       document.readBytes = async () => {
         // The selection must be captured before even the first async source read.
+        options.onProviderDiagnostic = event => { replacementDiagnostics.push(event); };
         vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "invalid-after-entry");
         return originalRead();
       };
@@ -108,7 +117,16 @@ describe("actual-reader profile pipeline", () => {
         if (mode === "visual") return new Response(envelope(wireModel, { complete: false, inspectedPages: [1], issues: [], invoices: [{ invoiceId: final.id, documentId: document.id, pages: [1], invoiceNumber: "SYN-2026-001", frameEvidence: [], panels: [], selectedBillingPanelIds: [], selectedIssuerPanelIds: [], issues: [] }] }));
         return new Response(envelope(wireModel, { complete: true, selection: atomChoice(catalog) }));
       };
-      const result = await extractInvoices(document, { model, providerFetch, trustedIdentity: atomIdentity });
+      options.providerFetch = providerFetch;
+      const result = await extractInvoices(document, options);
+      expect(replacementDiagnostics).toEqual([]);
+      const dispatched = diagnostics.filter(event => event.phase === "start");
+      expect(dispatched.map(event => event.stage)).toEqual(mode === "financial" || mode === "correction"
+        ? ["financial", "financial-recovery", "native-party-atom"] : mode === "roles"
+          ? ["financial", "role", "native-party-atom"] : ["financial", mode === "visual" ? "visual-party" : "native-party-atom"]);
+      expect(diagnostics.filter(event => event.phase === "settle")).toHaveLength(dispatched.length);
+      expect(diagnostics.every(event => event.provider === provider && event.model === model && event.effort === effort)).toBe(true);
+      expect(JSON.stringify(result)).not.toMatch(/allocatedBudgetMs|responseBytes|onProviderDiagnostic|providerCall/);
       const invoice = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(result.invoices[0])));
       expect(invoice.sourceContext?.providerModel).toBe(model);
       expect(invoice.sourceContext?.nativePages[0]?.text).toBe(catalog.nativeText);

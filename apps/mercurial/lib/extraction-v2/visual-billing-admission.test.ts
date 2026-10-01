@@ -53,6 +53,25 @@ const hasBillingFinding = (invoice: ExtractedInvoice, configured = identity) =>
   reviewFindings(invoice, configured).some(finding => finding.code === "billing_role");
 
 describe("visual corroboration through extraction and assessment", () => {
+  it.each(["whole buyer", "missing buyer", "partial buyer", "unmarked person", "conflicting legal ID", "foreign invoice", "historical native obligation"])(
+    "checks complete buyer admission beside matching Date facture metadata: %s", async mode => {
+      const candidate = observation();
+      candidate.review.panels.push({ id: "metadata", page: 1, rectangle, roleHypothesis: "unknown", issues: [],
+        lines: ["Date facture : 01/09/2026", "Devise : EUR"].map(text => ({ text, tag: "other" })) });
+      if (mode === "missing buyer") { candidate.review.panels.shift(); candidate.review.selectedBillingPanelIds = []; }
+      if (mode === "partial buyer") candidate.review.panels[0]!.lines.splice(2, 2);
+      if (mode === "unmarked person") candidate.review.panels[0]!.lines[1]!.text = "Camille Exemple";
+      if (mode === "conflicting legal ID") candidate.review.panels[0]!.lines.push({ text: "SIREN : 987654321", tag: "other" });
+      if (mode === "foreign invoice") candidate.review.frameEvidence.push({ page: 1, rectangle, quote: "Facture OTHER-2026-001" });
+      const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual", inferPartyPanels: async () => [candidate] }));
+      const invoice = result.invoices[0]!;
+      if (mode === "historical native obligation") invoice.nativePartyReviewRequested = true;
+      const assessed = assessInvoice(invoice, identity);
+      expect(assessed.lines[0]!.unitPrice).toBe(mode === "whole buyer" ? "24.42000000" : null);
+      expect(assessed.status).toBe(mode === "whole buyer" ? "accepted" : "indeterminate");
+      expect(invoice.visualPartyObservation).toEqual(candidate);
+    });
+
   it("recovers the exact price from fresh whole-panel support without changing printed or native observations", async () => {
     const original = uncorroborated();
     expect(hasBillingFinding(original)).toBe(true);
@@ -81,7 +100,7 @@ describe("visual corroboration through extraction and assessment", () => {
     const candidate = observation();
     candidate.review.frameEvidence.push({ page: 1, rectangle, quote });
     const original = structuredClone(candidate);
-    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual", inferPartyPanels: async () => [candidate] }));
     const assessed = assessInvoice(result.invoices[0]!, identity);
     expect(assessed.status).toBe("accepted");
     expect(assessed.lines[0]!.unitPrice).toBe("24.42000000");
@@ -121,7 +140,7 @@ describe("visual corroboration through extraction and assessment", () => {
     candidate.review.frameEvidence.push({ page: mode === "foreign page" ? 2 : 1, rectangle,
       quote: mode === "conflicting same-page invoice" ? "Facture OTHER-2026-004" : "Page 1 / 1" });
     if (mode === "metadata without numbered frame") candidate.review.frameEvidence.shift();
-    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual", inferPartyPanels: async () => [candidate] }));
     const assessed = assessInvoice(result.invoices[0]!, identity);
     expect(assessed.status).toBe("indeterminate");
     expect(assessed.lines[0]!.unitPrice).toBeNull();
@@ -132,7 +151,7 @@ describe("visual corroboration through extraction and assessment", () => {
       for (const reference of ["SYN-2026-001", "OTHER-2026-004"]) {
         const candidate = observation();
         candidate.review.frameEvidence.push({ page: 1, rectangle, quote: `${label} ${reference}` });
-        const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+        const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual", inferPartyPanels: async () => [candidate] }));
         const assessed = assessInvoice(result.invoices[0]!, identity);
         expect(assessed.status).toBe(reference === "SYN-2026-001" ? "accepted" : "indeterminate");
         expect(assessed.lines[0]!.unitPrice).toBe(reference === "SYN-2026-001" ? "24.42000000" : null);
@@ -146,7 +165,7 @@ describe("visual corroboration through extraction and assessment", () => {
     "withholds incomplete or conflicting explicitly numbered fragments: %s", async quote => {
       const candidate = observation();
       candidate.review.frameEvidence.push({ page: 1, rectangle, quote });
-      const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [candidate] }));
+      const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual", inferPartyPanels: async () => [candidate] }));
       const assessed = assessInvoice(result.invoices[0]!, identity);
       expect(assessed.status).toBe("indeterminate");
       expect(assessed.lines[0]!.unitPrice).toBeNull();

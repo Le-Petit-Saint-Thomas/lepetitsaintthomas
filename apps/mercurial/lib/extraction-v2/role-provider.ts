@@ -1,3 +1,4 @@
+import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
@@ -11,7 +12,8 @@ Report the full transfer instruction, holder and attached qualifications in paym
 Shape: ${JSON.stringify(roleResponseJsonSchema)}
 For each party use exactly {name,taxId,address}; each is null or {value,evidence:[{page,text}]}. issuerSupport, recipientSupport, contradictions and paymentContext.evidence are arrays of {page,text}. paymentContext has exactly {role,evidence}, where role is issuer_receives, third_party_collection, buyer_debit, refund, absent or unresolved. All evidence must quote native source literally, including complete relevant blocks in support. No extra keys.`;
 
-export interface RoleProviderOptions { provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
+export interface RoleProviderOptions {
+  onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
 
 /** Images guide roles; complete native pages supply literal citations. Trusted
  * identities and previous model observations never enter this request. */
@@ -33,6 +35,7 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     content.push({ type: "text", text: `NATIVE_SOURCE ${JSON.stringify({ page: page.page, text: page.text })}` });
     content.push({ type: "image_url", image_url: { url: page.image! } });
   }
+  const diagnostic = providerDiagnostics("role", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancel = () => { void reader?.cancel().catch(() => undefined); };
@@ -40,14 +43,16 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
   const onAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", onAbort, { once: true });
+  const transportDeadline = Date.now() + Math.min(options.timeoutMs, 60_000);
   const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs, 60_000));
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     const request = buildProviderRequest(profile, SYSTEM, content, 8000);
-    const result = await (options.fetch ?? fetch)(request.endpoint, { method: "POST", signal: controller.signal, redirect: "error",
+    const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, { method: "POST", signal: controller.signal, redirect: "error",
       headers: providerHeaders(profile, apiKey, sourceHash),
       body: request.body,
-    });
+    }));
+    diagnostic.headers(result.status);
     if ([401, 402, 403, 429].includes(result.status)) throw new ExtractionError("suspended", `${providerName(profile)} HTTP ${result.status}`);
     if (!result.ok) throw new ExtractionError("network", `${providerName(profile)} HTTP ${result.status}`);
     if (!result.body) throw new ExtractionError("invalid_response", "Role response has no body");
@@ -65,16 +70,20 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     }
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     body += decoder.decode();
+    diagnostic.body(bytes);
     let envelope: unknown;
     try { envelope = JSON.parse(body); } catch { throw new ExtractionError("invalid_response", "Role envelope is not JSON"); }
+    diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (completion.text.length > 32_000) throw new ExtractionError("limit", "Role JSON exceeds limit");
     try { return JSON.parse(completion.text); } catch { throw new ExtractionError("invalid_response", "Role content is not JSON"); }
   } catch (error) {
+    diagnostic.fail(error, controller.signal.aborted);
     if (error instanceof ExtractionError) throw error;
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
     throw new ExtractionError("network", "Role request failed");
   } finally {
+    diagnostic.settle();
     clearTimeout(timeout);
     controller.signal.removeEventListener("abort", cancel);
     cancel(); reader?.releaseLock();

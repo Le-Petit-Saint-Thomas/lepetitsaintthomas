@@ -1,3 +1,4 @@
+import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
@@ -21,7 +22,7 @@ Reconcile the issuer's letterhead, legal identity and payment instructions acros
 
 Buyer name evidence must include the complete billing recipient block: its billing label, every recipient identity line and the beginning of its address. Preserve unlabelled personal-name lines as part of the full billing identity even when an approved restaurant name also appears there or in a separate delivery block. Only an explicit attention/contact marker establishes a separate contact. Keep that marker in the quote. A bare restaurant-name snippet or a shipping/contact quote is not billing proof. For side-by-side billing and delivery blocks preserve enough of the printed layout to keep their roles distinct. Do not shorten a full billing identity to match trusted configuration. If the complete block cannot be established, retain the observed candidate and explain the ambiguity; eligibility remains uncertain.
 
-Only fields defined as observed objects in the schema have {value,evidence:[{page,text}]}; scalar fields such as currency, kind, IDs and rawText remain scalars. Evidence text must quote the printed source, with the correct page. Cite the column heading plus its cell when the heading establishes the meaning; a number alone never proves a unit or a price basis. Keep source text as evidence, not an explanation or a derived calculation. Preserve printed numbers and metric measurements: 75 cL remains quantity 75 and unit cL; 500 g remains 500 g. quantityUnit.value, packFactor.fromUnit/toUnit and priceBasis.unit must use only the schema's canonical enum tokens. Unsupported printed unit aliases may map to a canonical token only when their meaning is unambiguous; retain the printed spelling in evidence. If meaning is uncertain, use null for nullable fields and issues except for the null-only absences below. Never place an unsupported alias in an enum field.
+Only fields defined as observed objects in the schema have {value,evidence:[{page,text}]}; scalar fields such as currency, kind, IDs and rawText remain scalars. Evidence text must quote the printed source, with the correct page. Cite the column heading plus its cell when the heading establishes the meaning; a number alone never proves a unit or a price basis. Keep source text as evidence, not an explanation or a derived calculation. For a table netAmount, quote the complete own row with its description and the full aligned column headings, retaining every amount/rate column and the explicit printed before-tax context. A detached heading/value pair does not establish row ownership. Never invent an HT label from a generic amount heading, totals or arithmetic. For quantity and quantityUnit, quote the billed quantity cell with its own printed unit/header context. Keep descriptive mass and product sizes separately in description, packaging and rawText with their source evidence. A price denominator cannot establish the billed quantity unit. Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues. Preserve printed numbers and metric measurements: 75 cL remains quantity 75 and unit cL; 500 g remains 500 g. quantityUnit.value, packFactor.fromUnit/toUnit and priceBasis.unit must use only the schema's canonical enum tokens. Unsupported printed unit aliases may map to a canonical token only when their meaning is unambiguous; retain the printed spelling in evidence. If meaning is uncertain, use null for nullable fields and issues except for the null-only absences below. Never place an unsupported alias in an enum field.
 
 Read each table's header and column alignment before transcribing the rows. Condition/conditionnement, number of packages, invoiced mass or volume, invoiced quantity, gross unit price, discount, net unit price and net row amount are different columns; do not assume a fixed order. Prefer the actual billed quantity and its printed unit, while retaining other counts, weights and sizes in packaging/rawText and evidenced factors. A package weight or count is not a unit price. When both gross and net unit-price columns are printed, prefer the coherent printed NET unit rate for unitPrice, with its exact printed net column label in unitPriceColumn and its documented priceBasis. Preserve the gross rate and the discount in rawText/evidence and discounts; do not apply that discount again to an explicit net unit rate. Use the printed gross rate with its gross/before-discount label only when no usable net unit rate is printed. Do not calculate a replacement unitPrice from the line amount. Copy the row's net HT amount from the net-amount column; never copy a unit rate into the amount field just because they are adjacent. priceBasis describes the printed price basis, with positive decimal quantity; do not silently use a package count as a kg basis or multiply an already printed mass by its packaging again.
 
@@ -43,7 +44,7 @@ Classify mixed invoices row by row: purchased parts can be products while labor 
 
 Put separately priced delivery and deposits in charges with kind fee, and global discounts in charges with kind discount. A free-shipping or delivery note without a financial row is not an extra unknown charge. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Except for the null-only absences above, explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
-export interface ProviderOptions { provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
+export interface ProviderOptions { onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 export function defaultProviderTimeoutMs(_pageCount: number): number {
   return FINANCIAL_TIMEOUT_MS;
 }
@@ -61,6 +62,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     content.push({ type: "text", text: `PAGE ${page.page}\n${page.text || "[no extractable text; read the image]"}` });
     if (page.image) content.push({ type: "image_url", image_url: { url: page.image } });
   }
+  const diagnostic = providerDiagnostics(options.reason === undefined ? "financial" : "financial-recovery", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancel = () => { void reader?.cancel().catch(() => undefined); };
@@ -68,15 +70,17 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
   const onExternalAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+  const transportDeadline = Date.now() + Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS);
   const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS));
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
     const request = buildProviderRequest(profile, SYSTEM, content, 48_000);
-    const result = await (options.fetch ?? fetch)(request.endpoint, {
+    const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, {
       method: "POST", signal: controller.signal, redirect: "error",
       headers: providerHeaders(profile, apiKey, sourceHash),
       body: request.body,
-    });
+    }));
+    diagnostic.headers(result.status);
     if (result.status === 429 || result.status === 403 || result.status === 401 || result.status === 402)
       throw new ExtractionError("suspended", `${providerName(profile)} HTTP ${result.status}`);
     if (!result.ok) throw new ExtractionError("network", `${providerName(profile)} HTTP ${result.status}`);
@@ -100,17 +104,21 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
     segments.push(decoder.decode());
     const raw = segments.join("");
+    diagnostic.body(responseBytes);
     let envelope: unknown;
     try { envelope = JSON.parse(raw); } catch { throw new ExtractionError("invalid_response", "Provider envelope is not JSON"); }
+    diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (completion.text.length > 240_000) throw new ExtractionError("limit", "Provider JSON exceeds limit");
     try { return JSON.parse(completion.text); }
     catch { throw new ExtractionError("invalid_response", "Provider content is not JSON"); }
   } catch (error) {
+    diagnostic.fail(error, controller.signal.aborted);
     if (error instanceof ExtractionError) throw error;
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
     throw new ExtractionError("network", `${providerName(profile)} request failed`);
   } finally {
+    diagnostic.settle();
     clearTimeout(timeout);
     controller.signal.removeEventListener("abort", cancel);
     cancel(); reader?.releaseLock();

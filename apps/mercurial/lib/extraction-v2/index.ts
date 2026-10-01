@@ -19,12 +19,16 @@ import { nativePartyAtoms } from "./native-party-atoms";
 import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 
+import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
+
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
+  onProviderDiagnostic?: ProviderDiagnosticObserver;
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   reasoningEffort?: InvoiceAiReasoningEffort;
+  partyReviewMode?: "native" | "visual";
   providerFetch?: typeof globalThis.fetch;
   timeBudgetMs?: number;
   signal?: AbortSignal;
@@ -234,7 +238,11 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 /** Canonical V2 extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
   const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort);
-  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, fetch: dependencies.providerFetch };
+  const partyReviewMode = dependencies.partyReviewMode === undefined
+    ? process.env.INVOICE_AI_PARTY_REVIEW_MODE ?? "native" : dependencies.partyReviewMode;
+  if (partyReviewMode !== "native" && partyReviewMode !== "visual")
+    throw new ExtractionError("invalid_response", "Unsupported invoice AI party review mode");
+  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic };
   const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
@@ -390,7 +398,7 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
         }) : before;
       };
       const readReviewed = billingOnly ? async () => before : roleOnly ? readRoles : readFinancial;
-      if (nativeCatalog) {
+      if (partyReviewMode === "native" && nativeCatalog) {
         const original = partyInvoices[0]!;
         const page = visual[0]!;
         const locator = { documentId: source.id, invoiceId: original.id };

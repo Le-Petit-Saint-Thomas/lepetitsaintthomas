@@ -1,3 +1,4 @@
+import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
@@ -24,6 +25,7 @@ Inspect every atom, parent, baseline sibling, residual item and the entire image
 <OUTPUT_JSON_SCHEMA>${JSON.stringify(z.toJSONSchema(responseSchema, { target: "draft-7" }))}</OUTPUT_JSON_SCHEMA>`;
 
 export interface NativePartyAtomProviderOptions {
+  onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentId: string; invoiceId: string;
   provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
 }
@@ -65,6 +67,7 @@ export async function inferNativePartyAtomSelection(page: PdfPage, catalog: Nati
   const remaining = deadline - Date.now();
   if (remaining <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const apiKey = providerApiKey(profile, options.apiKey);
+  const diagnostic = providerDiagnostics("native-party-atom", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const cancel = () => { void reader?.cancel().catch(() => undefined); };
@@ -72,10 +75,12 @@ export async function inferNativePartyAtomSelection(page: PdfPage, catalog: Nati
   controller.signal.addEventListener("abort", cancel);
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", abort, { once: true });
+  const transportDeadline = Date.now() + remaining;
   const timeout = setTimeout(abort, remaining);
   try {
-    const response = await (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: providerHeaders(profile, apiKey, catalog.sourceHash), body });
+    const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
+      headers: providerHeaders(profile, apiKey, catalog.sourceHash), body }));
+    diagnostic.headers(response.status);
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
       throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
@@ -93,9 +98,11 @@ export async function inferNativePartyAtomSelection(page: PdfPage, catalog: Nati
     }
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Native party review timed out");
     const raw = Buffer.concat(chunks);
+    diagnostic.body(length);
     let envelope: unknown;
     try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
     catch { invalid("Native party envelope is not valid JSON"); }
+    diagnostic.envelope(envelope);
     const completion = parseProviderEnvelope(envelope, profile);
     if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Native party JSON exceeds limit");
     let value: unknown;
@@ -121,10 +128,12 @@ export async function inferNativePartyAtomSelection(page: PdfPage, catalog: Nati
       model: completion.model, observedAt: new Date().toISOString(), documentId: locators.data.documentId,
       invoiceId: locators.data.invoiceId, page: catalog.page, complete: parsed.data.complete, selection });
   } catch (error) {
+    diagnostic.fail(error, controller.signal.aborted);
     if (error instanceof ExtractionError) throw error;
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Native party review timed out");
     throw new ExtractionError("network", "Native party request failed");
   } finally {
+    diagnostic.settle();
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", abort);
     controller.signal.removeEventListener("abort", cancel);

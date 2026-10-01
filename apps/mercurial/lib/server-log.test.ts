@@ -91,3 +91,30 @@ describe("structured operator logs", () => {
     expect(JSON.stringify(records)).not.toContain("PRIVATE_");
   });
 });
+
+ test("projects provider diagnostics at runtime and preserves nullable unknown counters", async () => {
+  const marker = "PRIVATE_KEY_INVOICE_BODY_REASONING";
+  const route = withRouteLog("pdf.upload", async () => {
+    setLogContext({ tenantRef: logRef(marker), documentRef: logRef(marker) });
+    logEvent("ai.provider", { outcome: "started", providerCall: {
+      stage: "financial", phase: "start", provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high",
+      allocatedBudgetMs: 120000, elapsedMs: 0, outcome: "dispatched", httpStatus: null, responseBytes: null, finishCategory: null, usage: null,
+      headers: marker, body: marker, secret: marker,
+    }, key: marker } as unknown as LogFields);
+    logEvent("ai.provider", { outcome: "failed", providerCall: {
+      stage: "visual-party", phase: "settle", provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high",
+      allocatedBudgetMs: 120000, elapsedMs: 12, outcome: "invalid_response", httpStatus: 200, responseBytes: 240, finishCategory: "length",
+      usage: { inputTokens: 21, outputTokens: 9, reasoningTokens: 7, reasoning: marker }, modelReturned: marker,
+    } } as unknown as LogFields);
+    return Response.json({ ok: true });
+  });
+  await route();
+  const [start, settle] = records.filter(record => record.event === "ai.provider");
+  expect(start).toMatchObject({ providerCall: { usage: null, responseBytes: null, httpStatus: null, allocatedBudgetMs: 120000 }, tenantRef: logRef(marker), documentRef: logRef(marker) });
+  expect(settle.providerCall.usage).toEqual({ inputTokens: 21, outputTokens: 9, reasoningTokens: 7 });
+  expect(JSON.stringify(records)).not.toContain(marker);
+  for (const bad of [{ stage: marker }, { wireModel: marker }, { elapsedMs: Number.MAX_SAFE_INTEGER }, { httpStatus: 900 }, { finishCategory: marker }, { usage: { inputTokens: 1, outputTokens: 2, reasoningTokens: 3 } }]) {
+    logEvent("ai.provider", { outcome: "failed", providerCall: { ...settle.providerCall, ...bad } } as LogFields);
+    expect(records.at(-1)).not.toHaveProperty("providerCall");
+  }
+});

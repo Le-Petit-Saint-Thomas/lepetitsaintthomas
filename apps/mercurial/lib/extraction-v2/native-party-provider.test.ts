@@ -212,3 +212,20 @@ describe("profile safety boundaries", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+ it("delivers bounded native-party diagnostics without changing observations or request bytes", async () => {
+  vi.useFakeTimers();
+  const bodies: string[] = []; const events: unknown[] = []; let dispatches = 0;
+  const fetch: typeof globalThis.fetch = async (_input, init) => { dispatches++; bodies.push(String(init?.body)); return new Response(envelope()); };
+  const plain = await inferNativePartySelection(page, catalog, { ...options, fetch });
+  const observed = await inferNativePartySelection(page, catalog, { ...options, fetch, onProviderDiagnostic: event => { events.push(event); throw new Error("PRIVATE_DIAGNOSTIC_CALLBACK"); } });
+  expect(observed).toEqual(plain); expect(bodies[1]).toBe(bodies[0]); expect(dispatches).toBe(2);
+  expect(events).toHaveLength(2);
+  expect(events[0]).toMatchObject({ stage: "native-party", phase: "start", outcome: "dispatched", usage: null });
+  expect(events[1]).toMatchObject({ stage: "native-party", phase: "settle", outcome: "success", httpStatus: 200, finishCategory: "stop" });
+  expect(JSON.stringify(events)).not.toContain("PRIVATE_DIAGNOSTIC_CALLBACK");
+  const rejected: unknown[] = [];
+  await expect(inferNativePartySelection(page, catalog, { ...options, fetch: async () => new Response(JSON.stringify({ ...JSON.parse(envelope({ complete: true })), usage: { prompt_tokens: 11, completion_tokens: 7, completion_tokens_details: { reasoning_tokens: 4 } } })), onProviderDiagnostic: event => rejected.push(event) })).rejects.toMatchObject({ code: "invalid_response" });
+  expect(rejected[1]).toMatchObject({ outcome: "invalid_response", httpStatus: 200, finishCategory: "stop", usage: { inputTokens: 11, outputTokens: 7, reasoningTokens: 4 } });
+  vi.useRealTimers();
+ });

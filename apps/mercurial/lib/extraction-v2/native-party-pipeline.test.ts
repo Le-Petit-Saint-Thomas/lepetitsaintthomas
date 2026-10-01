@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractionResultSchema, type ExtractedInvoice, type NativePartyObservationV2, type NativePartySelectionV2, type AssessmentIdentity, type NativePartyCatalog, type NativePartyObservation, type NativePartySelection, type PdfSource } from "../contracts";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { syntheticPdf } from "../testing/synthetic-pdf";
 import { assessInvoice } from "../pricing-v2/assessment";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { nativePartyCorroboration, canInspectNativePartyCatalog } from "./native-party-billing";
+import { visualBillingCorroboration } from "./visual-billing";
 import { readPdf, type PdfPage } from "./pdf";
 import { nativePartyPdf } from "../testing/native-party-pdf";
 import { nativePartyAtoms } from "./native-party-atoms";
@@ -13,10 +14,12 @@ import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { ExtractionError, type ExtractionErrorCode } from "./errors";
 import { listDocuments, type ImportDependencies } from "../imports-v2";
 import type { V2Transaction } from "../v2/data";
-import { extractInvoices } from "./index";
+import { extractInvoices, type ExtractionDependencies } from "./index";
+import type { VisualPartyObservation } from "../contracts";
 
 // Keep the public serializer real while isolating the auth/service boundary.
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const fixtureLines = [
   "Fournisseur synthetique", "8 avenue des Nuages", "69001 Ville Fictive", "TVA FR00000000000",
@@ -98,6 +101,150 @@ async function runFixture(lines: string[], change?: (choice: NativePartySelectio
   });
   return { invoice: result.invoices[0]!, original, nativeCalls };
 }
+
+// Keep this fixture's generic Date field; complete Date facture compatibility
+// and historical native obligations are covered in visual-billing-admission.test.ts.
+const partyBytes = syntheticPdf(fixtureLines.map(line => line.replace("Date facture :", "Date :")));
+const partySource: PdfSource = { ...source, hash: digest(partyBytes), readBytes: async () => partyBytes };
+const visualObservation = (): VisualPartyObservation => {
+  const rectangle = { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.8 };
+  return { version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z",
+    sourceHash: partySource.hash, requestHash: "b".repeat(64), responseHash: "c".repeat(64),
+    images: [{ page: 1, sha256: digest(Buffer.from(image.split(",")[1]!, "base64")) }], complete: true, issues: [],
+    review: { documentId: partySource.id, invoiceId: "invoice-synthetic", pages: [1], invoiceNumber: "SYN-2026-001",
+      frameEvidence: [{ page: 1, quote: "Facture SYN-2026-001", rectangle }],
+      panels: [
+        { id: "buyer", page: 1, rectangle, roleHypothesis: "billing_recipient", issues: [],
+          lines: ["Facture a :", ...fixtureLines.slice(10, 15)].map(text => ({ text, tag: "other" })) },
+        { id: "issuer", page: 1, rectangle, roleHypothesis: "issuer", issues: [],
+          lines: fixtureLines.slice(0, 4).map(text => ({ text, tag: "other" })) },
+      ], selectedBillingPanelIds: ["buyer"], selectedIssuerPanelIds: ["issuer"], issues: [] } };
+};
+const visualFinancial = () => {
+  const invoice = financial();
+  // Match the accepted visual fixture's separately printed issuer postal rows.
+  invoice.seller.address = printed("8 avenue des Nuages\n69001 Ville Fictive");
+  return invoice;
+};
+const partyDependencies = (overrides: Partial<ExtractionDependencies> = {}): ExtractionDependencies => ({
+  trustedIdentity: identity, renderPage: async () => image,
+  infer: async () => ({ complete: true, processedPages: [1], invoices: [visualFinancial()] }),
+  inferPartyPanels: async () => [visualObservation()],
+  inferNativeParties: async () => { throw new ExtractionError("invalid_response", "Synthetic native failure"); },
+  ...overrides,
+});
+
+describe("explicit server party review mode", () => {
+  it("selects only the existing visual adapter for an eligible catalog with the frozen direct High profile", async () => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", "visual");
+    vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "high");
+    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
+    const page = (await readPdf(partyBytes))[0]!;
+    expect(canInspectNativePartyCatalog(buildNativePartyCatalog(page, partySource.hash)!)).toBe(true);
+    expect(nativePartyAtoms(buildNativePartyCatalog(page, partySource.hash)!)).not.toBeNull();
+    let nativeCalls = 0;
+    const requests: Request[] = [];
+    const result = await extractInvoices({ ...partySource, readBytes: async () => {
+      vi.stubEnv("INVOICE_AI_PROVIDER", "opencode-go");
+      vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "max");
+      return partyBytes;
+    } }, partyDependencies({ inferPartyPanels: undefined,
+      inferNativeParties: async () => { nativeCalls++; return undefined; },
+      providerFetch: async (url, init) => {
+        requests.push(new Request(url, init));
+        return new Response(JSON.stringify({ model: "deepseek-flash", choices: [{ finish_reason: "stop", message: {
+          content: JSON.stringify({ complete: true, inspectedPages: [1], invoices: [visualObservation().review], issues: [] }),
+        } }] }));
+      },
+    }));
+    expect(nativeCalls).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.url).toBe("https://api.deepseek.com/chat/completions");
+    expect(await requests[0]!.json()).toMatchObject({ model: "deepseek-flash", reasoning_effort: "high" });
+    const invoice = extractionResultSchema.parse(JSON.parse(JSON.stringify(result))).invoices[0]!;
+    expect(invoice.visualPartyReviewRequested).toBe(true);
+    expect(invoice.nativePartyReviewRequested).toBeUndefined();
+    expect(invoice.sourceContext?.providerModel).toBe("deepseek-v4.1-flash");
+    expect(invoice.lines).toEqual(financial().lines);
+    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-v1", reasons: [] });
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("24.42000000");
+  });
+
+  it.each([undefined, "native"])("keeps native dispatch without visual retry for mode %s", async mode => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", mode);
+    let nativeCalls = 0; let visualCalls = 0;
+    const result = await extractInvoices(partySource, partyDependencies({
+      inferNativeParties: async () => { nativeCalls++; throw new ExtractionError("invalid_response", "Synthetic native failure"); },
+      inferPartyPanels: async () => { visualCalls++; return [visualObservation()]; },
+    }));
+    expect([nativeCalls, visualCalls]).toEqual([1, 0]);
+    expect(result.invoices[0]!.nativePartyReviewRequested).toBe(true);
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it.each(["native", "visual"] as const)("freezes %s before source work can change the environment", async mode => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", mode);
+    let nativeCalls = 0; let visualCalls = 0;
+    const result = await extractInvoices({ ...partySource, readBytes: async () => {
+      vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", mode === "native" ? "visual" : "native");
+      return partyBytes;
+    } }, partyDependencies({
+      inferNativeParties: async () => { nativeCalls++; throw new ExtractionError("incomplete", "Synthetic native failure"); },
+      inferPartyPanels: async () => { visualCalls++; return [visualObservation()]; },
+    }));
+    expect([nativeCalls, visualCalls]).toEqual(mode === "native" ? [1, 0] : [0, 1]);
+    expect(result.invoices[0]!.nativePartyReviewRequested).toBe(mode === "native" ? true : undefined);
+  });
+
+  it.each(["native", "visual"] as const)("explicit %s override wins over an invalid environment", async partyReviewMode => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", "invalid");
+    const result = await extractInvoices(partySource, partyDependencies({ partyReviewMode }));
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBe(partyReviewMode === "visual" ? true : undefined);
+    expect(result.invoices[0]!.nativePartyReviewRequested).toBe(partyReviewMode === "native" ? true : undefined);
+  });
+
+  it.each(["", " ", " visual", "visual ", "Visual", "NATIVE", "auto", "fallback"])("rejects invalid server mode %j before source or provider work", async mode => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", mode);
+    const calls: string[] = [];
+    await expect(extractInvoices({ ...partySource, readBytes: async () => { calls.push("source"); return partyBytes; } }, {
+      readPdf: async () => { calls.push("pdf"); return []; },
+      providerFetch: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
+    })).rejects.toMatchObject({ code: "invalid_response" });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["", " visual", "Visual", "auto", null, 0, false, {}])("rejects malformed override %j before source or provider work", async mode => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", "visual");
+    const calls: string[] = [];
+    await expect(extractInvoices({ ...partySource, readBytes: async () => { calls.push("source"); return partyBytes; } }, {
+      partyReviewMode: mode as ExtractionDependencies["partyReviewMode"],
+      readPdf: async () => { calls.push("pdf"); return []; },
+      providerFetch: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
+    })).rejects.toMatchObject({ code: "invalid_response" });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["binding", "uncertainty", "wrong-recipient", "native-obligation"] as const)("keeps the existing %s admission gate under explicit visual selection", async kind => {
+    vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", "visual");
+    const observation = visualObservation();
+    const original = visualFinancial();
+    if (kind === "binding") observation.images[0]!.sha256 = "f".repeat(64);
+    if (kind === "uncertainty") { observation.complete = false; observation.issues = ["Unclear recipient panel"]; }
+    if (kind === "wrong-recipient") original.buyer.name = printed("Personne exemple", "Facture a : Personne exemple");
+    const result = await extractInvoices(partySource, partyDependencies({
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [original] }),
+      inferPartyPanels: async () => [observation],
+    }));
+    const invoice = result.invoices[0]!;
+    expect(invoice.visualPartyReviewRequested).toBe(true);
+    if (kind === "binding") expect(invoice.visualPartyObservation).toBeUndefined();
+    else expect(invoice.visualPartyObservation).toEqual(observation);
+    // Historical native obligations remain assessment authority after a mode change.
+    if (kind === "native-obligation") invoice.nativePartyReviewRequested = true;
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+  });
+});
 
 describe("native party extraction and price admission", () => {
   it.each(["billing", "legal_issuer"] as const)("rejects an unselected separate person assigned %s", async role => {
