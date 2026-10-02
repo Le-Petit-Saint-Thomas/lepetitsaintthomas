@@ -26,6 +26,25 @@ api.lepetitsaintthomas.com {
 	reverse_proxy 127.0.0.1:4000
 }
 
+assets.lepetitsaintthomas.com {
+	import security_headers
+	@menu_reads {
+		path /menus/*
+		method GET HEAD OPTIONS
+	}
+	handle @menu_reads {
+		rewrite * /menu/files{uri}
+		reverse_proxy 127.0.0.1:4000 {
+			header_up -Cookie
+			header_up -Authorization
+			header_down -Set-Cookie
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
 leclosdupetitsaintthomas.com {
 	import security_headers
 	reverse_proxy 127.0.0.1:3002

@@ -34,9 +34,15 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - `infra` (`@lpst/infra`) uses Node 24 and offline Pulumi mocks for
   build/test/lint; preview/apply are separate uncached operational targets.
   README's "Infrastructure commands" and `infra/Pulumi.prod.yaml.example`
-  define the stack contract, including one-time DNS adoption and existing
-  Hetzner SSH key imports. Keep `importExistingWebRecords` false after adoption,
-  including during DNS rollback, so deleted AAAAs can be recreated.
+  define the stack contract and protected Hetzner imports. Task 9 uses local
+  passphrase-encrypted Pulumi state; leave `PULUMI_STACK` unset. DNS/DNSSEC stay
+  at OVH: infra owns only Hetzner and private EU R2, and rejects retired DNS
+  inputs. Assets reach R2 through Hetzner's read-only PDF route, not a public
+  R2 domain. The operator runbook owns DNS cutover/rollback procedures.
+  Imported servers ignore `publicNets`: hcloud 1.42.0's missing import input can
+  turn adoption into IP detachment/power-off despite resource protection. Verify
+  server/Primary IP assignment through the API before import and after apply;
+  README documents the separate explicit network-change contract.
 - `apps/website-admin` (admin.lepetitsaintthomas.com) was extracted from
   website-restaurant's `/admin` tree; the restaurant app 308-redirects
   `/admin(/:path*)` to the admin host (query strings preserved — the

@@ -32,7 +32,11 @@ define provisioning/rehearsal and the later backup/cutover gates.
 | `https://api.lepetitsaintthomas.com` | `127.0.0.1:4000` | 4000 | 512 MiB |
 | PostgreSQL | No host port | 5432 | 768 MiB |
 
-`https://assets.lepetitsaintthomas.com` is served by R2. Caddy retains canonical
+`https://assets.lepetitsaintthomas.com` reaches Hetzner through OVH DNS. Caddy
+forwards only GET/HEAD/OPTIONS `/menus/*` to the backend's read-only PDF route,
+which streams from private EU R2 with separate CORS and no sessions. It strips
+Cookie/Authorization/Set-Cookie; other paths and writes cannot reach the backend
+on this host. R2 has no public custom domain or `r2.dev` access. Caddy retains canonical
 and legacy domain redirects and website security headers, and supplies proxy
 headers for backend secure sessions. The restaurant image keeps its `/admin`
 redirects with path/query intact. Public TLS/auth and database reads are verified

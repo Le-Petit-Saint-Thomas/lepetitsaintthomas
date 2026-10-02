@@ -4,13 +4,7 @@ config:
   lepetitsaintthomas:serverType: cpx22
   lepetitsaintthomas:location: nbg1
   lepetitsaintthomas:image: ubuntu-24.04
-  lepetitsaintthomas:dnsPhase: prepare
-  # Initial DNS adoption only. After the first prepare apply, set false and
-  # preview unchanged DNS. Keep false for cutover AND a prepare-phase rollback.
-  lepetitsaintthomas:importExistingWebRecords: true
   lepetitsaintthomas:cloudflareAccountId: REPLACE_ACCOUNT_ID
-  lepetitsaintthomas:restaurantZoneId: REPLACE_LPST_ZONE_ID
-  lepetitsaintthomas:housingZoneId: REPLACE_HOUSING_ZONE_ID
   lepetitsaintthomas:sshPublicKeys:
     - ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 operator
   # Parallel array: existing numeric Hetzner key ID, or null for a new key.
@@ -24,45 +18,7 @@ config:
   # lepetitsaintthomas:serverName: lpst-prod
   # lepetitsaintthomas:primaryIpName: lpst-prod-ipv4
 
-  # Existing Cloudflare web records only. The documentation-range IPs below
-  # MUST be replaced with the actual EC2 targets; do not use the dated audit.
-  # importId is the bare 32-hex record ID, obtained after the zone is copied.
-  # Preserve each source type/content/TTL, including www CNAMEs if present.
-  lepetitsaintthomas:webRecords:
-    - name: lepetitsaintthomas.com
-      type: A
-      content: 192.0.2.10
-      ttl: 300
-      importId: REPLACE_RESTAURANT_RECORD_ID
-    - name: www.lepetitsaintthomas.com
-      type: CNAME
-      content: lepetitsaintthomas.com
-      ttl: 300
-      importId: REPLACE_RESTAURANT_WWW_RECORD_ID
-    - name: admin.lepetitsaintthomas.com
-      type: A
-      content: 192.0.2.11
-      ttl: 300
-      importId: REPLACE_ADMIN_RECORD_ID
-    - name: api.lepetitsaintthomas.com
-      type: A
-      content: 192.0.2.12
-      ttl: 300
-      importId: REPLACE_API_RECORD_ID
-    - name: leclosdupetitsaintthomas.com
-      type: A
-      content: 192.0.2.13
-      ttl: 300
-      importId: REPLACE_HOUSING_RECORD_ID
-    - name: www.leclosdupetitsaintthomas.com
-      type: CNAME
-      content: leclosdupetitsaintthomas.com
-      ttl: 300
-      importId: REPLACE_HOUSING_WWW_RECORD_ID
-    # Include EVERY current web AAAA, where present alongside an A record.
-    # Prepare imports/preserves it; cutover removes it (the target is IPv4-only).
-    # - name: api.lepetitsaintthomas.com
-    #   type: AAAA
-    #   content: '2001:db8::10'
-    #   ttl: 300
-    #   importId: REPLACE_API_AAAA_RECORD_ID
+  # Authoritative DNS and DNSSEC remain at OVH. No zone IDs, webRecords,
+  # dnsPhase or importExistingWebRecords belong in this stack.
+  # Menus and encrypted backups use separate private EU R2 buckets;
+  # assets.lepetitsaintthomas.com is served through the Hetzner PDF route.

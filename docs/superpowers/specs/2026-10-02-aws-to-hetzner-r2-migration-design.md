@@ -4,6 +4,8 @@ Date: 2026-10-02. Status: agreed architecture, awaiting implementation.
 
 The user approved one **CPX22 in Nuremberg**, Cloudflare R2 as the S3 replacement, and **Pulumi with TypeScript**. They requested a written plan to execute task by task in new chats. This document records the decisions and assumptions that those chats need; it does not authorize this planning chat to provision resources or change production.
 
+**Approved Task 9 revision, 2026-10-02:** use local encrypted Pulumi state and retain authoritative DNS/DNSSEC at OVH. Serve the assets hostname through a read-only Hetzner backend route backed by a private EU R2 menu bucket; keep encrypted backups in a separate private EU bucket. This replaces the original Cloudflare DNS transfer and direct R2 custom-domain design. Actual preparation and remaining gates are recorded in the [execution log](../../operations/hetzner-migration-execution.md).
+
 ## Outcome and scope
 
 Run the four existing applications and their PostgreSQL database on one Hetzner server, retain all public application URLs, and preserve automatic deployment after successful CI. Manage the cloud infrastructure in the monorepo. Keep Docker builds on GitHub runners.
@@ -39,9 +41,10 @@ Temporary audit files under `/tmp/lpst-migration-audit-20261002` helped the orig
 
 ```mermaid
 flowchart LR
-    GH[GitHub Actions] -->|Pulumi TypeScript| H[Hetzner CPX22]
-    GH -->|Image build and SSH deployment| H
-    GH -->|Pulumi Cloudflare provider| R[Cloudflare R2 and DNS]
+    Operator[Operator with local encrypted Pulumi state] -->|Pulumi TypeScript| H[Hetzner CPX22]
+    GH[GitHub Actions] -->|Image build and SSH deployment| H
+    Operator -->|Pulumi Cloudflare provider| R[Private EU R2 buckets]
+    OVH[OVH DNS] -->|Application and assets records| H
     Visitors[Both website domains] --> C[Caddy on CPX22]
     C --> Restaurant[Restaurant container]
     C --> Admin[Admin container]
@@ -56,7 +59,7 @@ flowchart LR
 
 - `serverType: cpx22`, `location: nbg1`, `image: ubuntu-24.04`: two AMD vCPUs, 4 GiB RAM, 80 GB local disk, x86/amd64. Provision with Pulumi; import an already purchased matching server instead of creating a second one.
 - One separately managed IPv4 Primary IP with `autoDelete: false`; preserve its assignment through server recovery. Resolve and keep the server/IP in a compatible Hetzner datacenter. Enable daily Hetzner server backups.
-- Enable Pulumi `protect` on the server, Primary IP and buckets, and Hetzner delete/rebuild protection on the server. SSH key or bootstrap changes must not silently replace a data-bearing server. SSH rotation after creation belongs in host configuration.
+- Enable Pulumi `protect` on the server, Primary IP, firewall, SSH keys and buckets, and Hetzner delete/rebuild protection on the server. SSH key or bootstrap changes must not silently replace a data-bearing server. SSH rotation after creation belongs in host configuration.
 - Host Caddy through systemd. Docker Compose runs five services: `postgres`, `backend`, `restaurant`, `admin`, `housing`. Omit fixed `container_name`; use project name `lpst`.
 - Stable root: `/opt/lpst`. Keep Compose/configuration, image references, runtime environment files and `/opt/lpst/data/postgres` separate. Never store database data in a release directory or remove it with deployment cleanup.
 - Backend reads `/opt/lpst/env/backend.env` through Compose `env_file` and a read-only bind at `/repo/apps/backend/.env.production`, which its existing migration/start command expects. Preserve `SESSION_KEY` and Google credentials; set `DATABASE_URL` to the Compose PostgreSQL service, `SERVER_URL=https://api.lepetitsaintthomas.com`, `CLIENT_URL=https://lepetitsaintthomas.com` and `ADMIN_CLIENT_URL=https://admin.lepetitsaintthomas.com`. Keep credentials out of images.
@@ -75,19 +78,19 @@ flowchart LR
 | `admin.lepetitsaintthomas.com` | Admin on loopback 3001 |
 | `api.lepetitsaintthomas.com` | Backend on loopback 4000 |
 | `leclosdupetitsaintthomas.com` | Housing on loopback 3002 |
-| `assets.lepetitsaintthomas.com` | Cloudflare R2 menus bucket |
+| `assets.lepetitsaintthomas.com` | Caddy → read-only backend PDF route → private R2 menu bucket |
 
 Preserve website security headers, admin `X-Robots-Tag`, `www` redirects, the legacy `restaurant-petit-st-thomas.com`/`www` redirects, and restaurant `/admin` redirects with path/query intact. Keep `CLIENT_URL`, `ADMIN_CLIENT_URL`, `SERVER_URL`, Google callback and frontend build-time API URL on the existing production names. No broad CORS relaxation is required.
 
-The default design moves DNS for the two active domains to Cloudflare Free, keeping registration at OVH. Export and preserve all existing MX, TXT, SPF/DKIM/DMARC, CAA and verification records. Handle the registrar's DNSSEC DS delegation when switching authoritative nameservers. Initially preserve EC2 application targets and use DNS-only application records. R2's custom asset domain belongs to the same Cloudflare account/zone. Keep the retired restaurant domain at its current DNS provider unless a separate transfer is requested; its web records still need the new server address at cutover.
+Keep authoritative DNS and DNSSEC for the two active domains at OVH. Export and preserve all existing MX, TXT, SPF/DKIM/DMARC, CAA and verification records and the current NS/DS delegation. Task 9 preserves EC2 application targets and may add the unused assets hostname only after the protected read-only route is ready. Task 10 separately changes application web records and removes stale app AAAAs. Keep the retired restaurant domain at its current DNS provider; its web records still need the new server address at cutover. Pulumi owns no DNS records or zones. Direct R2 custom domains with external DNS require Cloudflare's paid partial setup; the approved Hetzner route avoids that dependency.
 
 ### Storage and application compatibility
 
 Create R2 Standard buckets `lpst-menus` and `lpst-db-backups`, both with `jurisdiction: eu`. Jurisdiction is fixed at creation and gives an EU storage guarantee; a `weur` location hint alone does not. Use `https://<account-id>.eu.r2.cloudflarestorage.com` and region `auto` for S3 API access. [R2 data location](https://developers.cloudflare.com/r2/reference/data-location/).
 
-Expose only menus through `https://assets.lepetitsaintthomas.com`, minimum TLS 1.2. Disable `r2.dev` access on both buckets and provide no public/custom domain for backups. Menu CORS allows GET/HEAD from the restaurant, admin and housing canonical/`www` origins; PDF viewers must be able to read Range-related headers. Backup lifecycle deletes encrypted dumps older than 30 days. Use distinct bucket-scoped S3 credentials for backend menus and backup uploads.
+Expose only PDFs under `/menus/` through `https://assets.lepetitsaintthomas.com` on Caddy. Both R2 buckets remain private with no custom domains or `r2.dev` access. Caddy permits GET/HEAD/OPTIONS only and strips cookies, authorization and upstream Set-Cookie. The backend route streams from the fixed menu bucket with byte ranges, validators, cancellation and a short public cache lifetime. Its separate CORS policy allows restaurant, admin and housing canonical/`www` origins without credentials and exposes range/cache headers. Do not pass asset requests through API sessions or expose backup keys. Backup lifecycle deletes encrypted dumps older than 30 days. Use distinct bucket-scoped S3 credentials for backend menus and backup uploads; the operator provider token is never installed on the host.
 
-Keep `IStorageService` unchanged. Extend the existing S3 adapter with `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` and `STORAGE_FORCE_PATH_STYLE`. Retain the existing `AWS_*` fallback when the new configuration is absent so code can land on EC2 before cutover. R2 requires explicit complete credentials and public base URL; reject partial configuration instead of falling back to EC2 metadata credentials.
+Extend `IStorageService` with a streaming GET/HEAD read and cancellation for PDF delivery. Existing upload/delete/signing methods remain compatible. Configure the S3 adapter with `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` and `STORAGE_FORCE_PATH_STYLE`. Retain the existing `AWS_*` fallback when the new configuration is absent so code can land on EC2 before cutover. R2 requires explicit complete credentials and public base URL; reject partial configuration instead of falling back to EC2 metadata credentials.
 
 Generate public URLs by encoding key path segments once. Replace both `.amazonaws.com/` splits in menu routes with one tested object-key helper accepting configured public URLs and the application's legacy S3 bucket URLs. Reject unrelated origins, malformed URLs and empty keys. Preserve signed URL expiry and use the S3 API endpoint for signing, not the public asset hostname.
 
@@ -101,9 +104,11 @@ One Pulumi project `lepetitsaintthomas`, one `prod` stack, located under `infra/
 
 Initial pins verified at planning: Pulumi CLI/core SDK 3.267.0, hcloud 1.42.0, Cloudflare 6.21.0, TypeScript 5.9.3, tsx 4.21.0. Infrastructure CI uses Node 24 and existing pnpm 11.8.0. Backend tooling stays separate. Adding the workspace package requires copying its manifest into all four app Docker build contexts before frozen-lockfile installation.
 
-Use Pulumi Cloud Free state for one operator; its current free edition includes state management. Tokens are GitHub environment secrets and any persisted Pulumi secret config is encrypted. Do not keep authoritative state on the CPX22 or an ephemeral runner. R2 state is an optional future alternative, not an extra bucket/bootstrap dependency in this plan. [Pulumi pricing](https://www.pulumi.com/pricing/), [state documentation](https://www.pulumi.com/docs/iac/concepts/state-and-backends/).
+The user selected local encrypted state during Task 9, superseding the original Pulumi Cloud choice. Use a private `file://` backend on the operator workstation with the passphrase secrets provider; keep its mode-0600 passphrase file separately in off-server recovery storage. Pulumi encrypts secret values, while FileVault protects checkpoint metadata at rest. Encrypt complete state/configuration recovery snapshots with age. Neither authoritative state nor recovery identities belong on CPX22, in Git or on an ephemeral runner. [DIY backend documentation](https://www.pulumi.com/docs/iac/operations/stack-management/using-a-diy-backend/), [passphrase file configuration](https://www.pulumi.com/docs/iac/cli/environment-variables/).
 
-`dnsPhase` is `prepare` by default and `cutover` only during the explicit cutover task. Prepare provisions the server/buckets and preserves existing EC2 application DNS; cutover points application records to the managed IPv4. Import existing Cloudflare records before managing them; never create duplicate records or claim ownership of unrelated mail records. Other DNS providers/registrar operations are recorded in the runbook.
+Infrastructure preview/apply runs locally. Leave repository `PULUMI_STACK` unset because the prepared `infra.yml` requires a Cloud backend. Application deployment, shared configuration and health workflows retain their existing GitHub Actions paths.
+
+The program provisions/imports protected Hetzner resources and private EU R2 buckets. It rejects retired DNS inputs, including `dnsPhase` and web-record adoption settings, so an old stack contract cannot silently control traffic. Review and apply OVH web-record changes separately during Task 10; retain original record types/values/TTLs for rollback. Local previews must contain no DNS resources and no replacement/deletion of protected resources.
 
 Cloud-init installs the host tools and public SSH access, not application secrets. Host environment files are transferred separately with restricted permissions. Compose, Caddy and application images are maintained by deployment scripts/Actions, not by competing Pulumi Docker resources. Preserve existing images and database during host/config updates.
 
@@ -118,7 +123,7 @@ Bootstrap the initial configuration as an operator before the first CI/CD deploy
 - Restrict service/image arguments to the four known repositories and digest format. Transfer each invocation's inputs through unique staging paths; lock the commit/update phase and atomically replace image state. Preserve other applications' references.
 - On health failure revert that service's previous image and return failure. Image rollback does not reverse database migrations; require compatible migrations and take a fresh backup before a backend rollout.
 - Shared Compose/Caddy/script updates use their own configuration deployment path under the same lock, validate before installation and preserve previous configuration. Application workflows never overwrite the shared Caddyfile individually.
-- Infrastructure PRs run preview on trusted branches; apply only infra changes merged to main after same-commit CI or an explicit operator dispatch. Use one non-cancelling production update concurrency group. In the default prepare phase merge/apply cannot redirect production.
+- Infrastructure changes receive offline CI and local authenticated preview. Apply the reviewed local plan as the operator and archive encrypted state afterward. The existing cloud-backed infrastructure workflow remains dormant with `PULUMI_STACK` unset. Infrastructure updates cannot redirect production because DNS is outside the program.
 
 ## Backups, migration and recovery
 
@@ -128,7 +133,7 @@ Use a GitHub Actions health workflow every six hours and on dispatch after activ
 
 Demonstrate decrypt + `pg_restore` into an isolated database before cutover, comparing actual table counts, session/schema coverage and application reads. Targets: scheduled database RPO at most one hour; zero intended data loss for the planned move through a final write freeze. Record measured recovery time during rehearsal rather than promise an untested RTO.
 
-Sequence: implement code; set up credentials/DNS zones preserving old records; provision in prepare phase; copy files and rehearse database restore; deploy/test all applications; verify backup recovery; freeze both old and new writers; take final dump/file delta; restore and verify target; switch DNS/deploy target; validate TLS/auth/mail/menus/bookings; retain AWS for rollback and observation; retire verified resources.
+Sequence: implement code; set up scoped credentials and export OVH zones; provision while preserving source web records; copy files and rehearse database restore; deploy/test all applications; verify backup recovery; freeze both old and new writers; take final dump/file delta; restore and verify target; switch OVH web records/deploy target; validate TLS/auth/mail/menus/bookings; retain AWS for rollback and observation; retire verified resources.
 
 Before final dump, old HTTP clients must receive maintenance responses for writes; stop the old backend, including background writers, rather than trusting DNS TTL alone. New backend stays stopped until restore/rewrite verification completes. During DNS propagation old hosts serve maintenance or proxy to the new API, never accept independent writes. Caddy can issue fresh certificates once validation DNS reaches the new host; pre-cutover local HTTP checks must not be described as public TLS verification.
 

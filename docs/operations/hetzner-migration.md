@@ -8,8 +8,8 @@ Ubuntu 24.04, amd64** and menus to EU R2. It consumes the
 [workflow gates](../../README.md#staged-hetzner-workflows). Record actual outcomes in
 [the sanitized execution log](hetzner-migration-execution.md).
 
-**Task 8 creates and tests this procedure only.** Task 9 authorizes provisioning,
-DNS delegation and rehearsal while EC2 remains public. Task 10 requires its own
+**Task 8 creates and tests this procedure only.** Task 9 authorizes provisioning
+and rehearsal while EC2 remains public. Task 10 requires its own
 request, successful rehearsal and an agreed maintenance window before changing
 traffic/writers. Task 11 separately reviews retirement. Never run a later phase
 just because its commands are present here.
@@ -18,7 +18,9 @@ just because its commands are present here.
 
 Use Bash, Node 24/pnpm 11.8.0, AWS CLI v2, GitHub CLI, Pulumi 3.267.0, OpenSSH,
 age, dig, Python 3 and rclone on the operator workstation. Record the tool versions.
-Use a reviewed/merged candidate commit containing Tasks 1–8. Shell blocks are
+Use a reviewed/merged candidate commit containing Tasks 1–8 and the approved
+Task 9 PDF-delivery revision. Older backend images do not contain that route.
+Shell blocks are
 labeled **workstation**, **source host**, **target deploy**, or **target root**;
 keep those sessions distinct. Start every session with `set -euo pipefail` and
 `umask 077`. Do not enable shell tracing or terminal session recording.
@@ -36,7 +38,7 @@ SSH_CONFIG="$OPERATOR_DIR/ssh-config"
 SOURCE_SSH=lpst-source-backend
 TARGET_SSH=lpst-target-deploy
 TARGET_ROOT_SSH=lpst-target-root
-PULUMI_STACK=REPLACE_OWNER/lepetitsaintthomas/prod
+OPERATOR_STACK=prod
 
 source_aws() {
   env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
@@ -63,7 +65,8 @@ actual containers. If inventory is paginated, include every page before counting
 Ireland/test/CDK resources and other buckets are separate retirement scope.
 Inspect source Docker image IDs/digests, Compose/Caddy paths, PostgreSQL major,
 database/role names, restart policies, writer processes and security-group rules.
-Resolve the existing admin 502 before recording target acceptance.
+Recheck the historical admin 502; if it persists, diagnose it before recording
+target acceptance. A healthy current response does not establish its historical cause.
 
 Create a private SSH config containing the source backend, each source website,
 target `deploy`, and target root aliases. Verify **each host key out of band**
@@ -91,92 +94,88 @@ separate secret store; the host normally receives only the public recipient.
 Do not print populated Compose config, `.env`, customer rows, sessions, auth
 cookies, SMTP transcripts, dump contents, provider tokens or private identities.
 
-## 2. Task 9: DNS delegation and protected prepare stack
+## 2. Task 9: OVH DNS and protected prepare stack
 
 Export both active OVH DNS zones as BIND files using the registrar's DNS-zone
 export, including every MX/TXT/SPF/DKIM/DMARC/CAA/verification record. Save the
-current registrar NS/DS state and authoritative DNS answers. Create the two
-Cloudflare zones in the chosen account. Compare their existing/scanned records
-before importing; do not import twice and create duplicate web records.
+current registrar NS/DS state and authoritative DNS answers. The Task 9 user
+decision keeps authoritative DNS and DNSSEC at OVH. Preserve all EC2 web targets
+and mail/verification records; do not create Cloudflare zones or change NS/DS.
+Preserve the retired `restaurant-petit-st-thomas.com` zone at its current provider.
 
-**Workstation:** configure a mode-0600 curl config privately with the scoped
-Cloudflare Authorization header; its contents stay out of command arguments.
-For each validated 32-hex `ZONE_ID` and its complete `ZONE_BIND_FILE`:
+**Approved menu delivery:** OVH's assets record points to Hetzner; Caddy exposes
+only GET/HEAD/OPTIONS under `/menus/` through the backend's read-only streaming
+route. Menus and encrypted backups remain in separate private EU R2 buckets.
+No R2 custom domain or bucket CORS resource is needed. R2 custom domains with
+external DNS need Cloudflare's paid partial CNAME setup; an OVH CNAME alone does
+not enable one.
+[R2 custom-domain requirements](https://developers.cloudflare.com/r2/buckets/public-buckets/#add-your-domain-to-cloudflare),
+[partial setup availability](https://developers.cloudflare.com/dns/zone-setups/partial-setup/).
 
-```bash
-[[ $ZONE_ID =~ ^[0-9a-f]{32}$ ]]
-curl --silent --show-error --fail --config "$OPERATOR_DIR/cloudflare-curl.conf" \
-  --request POST --form "file=@$ZONE_BIND_FILE" --form proxied=false \
-  "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/import" \
-  > "$OPERATOR_DIR/dns-import-result.json"
-python3 - "$OPERATOR_DIR/dns-import-result.json" <<'PY'
-import json, sys
-result = json.load(open(sys.argv[1]))
-assert result['success'], 'DNS import failed; inspect private diagnostics'
-print(result['result'])
-PY
-curl --silent --show-error --fail --config "$OPERATOR_DIR/cloudflare-curl.conf" \
-  "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/export" \
-  > "$OPERATOR_DIR/cloudflare-zone.bind"
-```
-
-Compare exported records with OVH, including aliases, mail/verification records,
-TTLs and DNS-only web targets. Save Cloudflare web record IDs from its DNS list
-for Pulumi adoption. The [import](https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/import/)
-and [export](https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/export/)
-endpoints do not substitute for that reconciliation. Preserve the retired
-`restaurant-petit-st-thomas.com` zone at its current provider.
-
-If a registrar DS exists, remove the old DS/disable old DNSSEC **before** changing
-NS and wait for the old delegation's TTL to expire. Change NS only after both
-Cloudflare zones contain the complete EC2-preserving records. Check NS at the
-parent and authoritative servers, and A/AAAA/MX/TXT/CAA through independent
-recursive resolvers. Re-enable DNSSEC with Cloudflare's new DS after stable
-delegation; never retain the old DS with new nameservers. Record every NS/DS
-change and propagation result. Do not claim `dig +short` alone validates DNSSEC.
-
-Create/select the one-operator Pulumi Cloud stack; load provider tokens privately
-from the secret store. Fill `infra/Pulumi.prod.yaml.example` into the gitignored
-stack YAML with current account/zone IDs, verified public SSH keys, actual web
-records and import IDs. Supply existing SSH key fingerprint IDs even for a new
+Use the existing one-operator local Pulumi backend and passphrase secrets provider.
+Load `PULUMI_BACKEND_URL` (a private `file://` location),
+`PULUMI_CONFIG_PASSPHRASE_FILE` (mode 0600) and provider tokens privately from the
+recovery store. No Pulumi Cloud access token is needed. Verify workstation disk
+encryption and retain an age-encrypted full-state/configuration snapshot after
+successful operations; Pulumi itself encrypts secret values rather than all
+checkpoint metadata. Keep the passphrase and age identity separate from archives.
+Do not initialize a new backend when recovering the existing stack. Fill `infra/Pulumi.prod.yaml.example` into the gitignored
+stack YAML with the current R2 account ID, verified public SSH keys and actual
+Hetzner import IDs/names. Supply existing SSH key fingerprint IDs even for a new
 server; import both an existing matching server and its Primary IP if present.
-Include every active web AAAA alongside A/CNAME records. Do not modify unrelated
-DNS records or silently buy a different server size/location.
+Remove retired DNS fields: the program rejects them and owns no DNS resources.
+The provider token needs R2 Admin Read & Write (Workers R2 Storage Write) for
+this account; Object Read & Write credentials cover files only. Keep separate
+bucket-scoped runtime keys for menus and backups. Do not modify unrelated DNS
+records or silently buy a different server size/location.
 
 ```bash
 cd "$REPOSITORY/infra"
-pulumi login
-# Run init only when the chosen stack genuinely does not exist.
-pulumi stack init "$PULUMI_STACK"
-pulumi stack select "$PULUMI_STACK"
+[[ ${PULUMI_BACKEND_URL:-} == file://* ]]
+test -r "$PULUMI_CONFIG_PASSPHRASE_FILE"
+pulumi login "$PULUMI_BACKEND_URL"
+# For a genuinely new backend only: pulumi stack init "$OPERATOR_STACK" --secrets-provider passphrase
+pulumi stack select "$OPERATOR_STACK"
 if [[ ! -f Pulumi.prod.yaml ]]; then cp Pulumi.prod.yaml.example Pulumi.prod.yaml; fi
 # Edit the non-secret template privately; verify no REPLACE/example IP remains.
-pulumi config set dnsPhase prepare --stack "$PULUMI_STACK"
-pulumi config set importExistingWebRecords true --stack "$PULUMI_STACK"
-pulumi preview --diff --stack "$PULUMI_STACK" --save-plan "$OPERATOR_DIR/prepare-plan.json"
+pulumi preview --diff --stack "$OPERATOR_STACK" --save-plan "$OPERATOR_DIR/prepare-plan.json"
 # Task 9 operator reviews this concrete preview before the apply.
-pulumi up --stack "$PULUMI_STACK" --plan "$OPERATOR_DIR/prepare-plan.json"
-pulumi config set importExistingWebRecords false --stack "$PULUMI_STACK"
-pulumi preview --diff --stack "$PULUMI_STACK" --save-plan "$OPERATOR_DIR/adoption-complete.json"
-pulumi up --stack "$PULUMI_STACK" --plan "$OPERATOR_DIR/adoption-complete.json"
-TARGET_IPV4=$(pulumi stack output publicIpv4 --stack "$PULUMI_STACK")
-R2_ENDPOINT=$(pulumi stack output r2Endpoint --stack "$PULUMI_STACK")
+pulumi up --stack "$OPERATOR_STACK" --plan "$OPERATOR_DIR/prepare-plan.json"
+pulumi preview --diff --stack "$OPERATOR_STACK"
+TARGET_IPV4=$(pulumi stack output publicIpv4 --stack "$OPERATOR_STACK")
+R2_ENDPOINT=$(pulumi stack output r2Endpoint --stack "$OPERATOR_STACK")
 cd "$REPOSITORY"
 ```
 
-Preview must preserve all production EC2 web records, allocate only the agreed
-resources, and neither delete nor replace protected server/IP/buckets. Inspect
-the backup policy, EU jurisdiction, menu CORS/domain, private backup bucket and
-30-day lifecycle. Keep `importExistingWebRecords=false` for every later update,
-**including DNS rollback**, so deleted AAAAs can be recreated. Persist adoption
-with the successful second update before enabling `PULUMI_STACK` automation.
+Preview must contain no DNS/zone/custom-domain resources, allocate only the
+agreed resources, and neither delete nor replace protected server/IP/firewall/
+keys/buckets. Inspect the backup policy, EU jurisdiction, disabled public bucket
+access and 30-day backup lifecycle. Verify the following preview is unchanged
+and encrypt a fresh recovery snapshot. Keep repository `PULUMI_STACK` unset:
+IaC runs locally with this backend.
+
+For imported servers, confirm the Primary IP's actual assignee and the server's
+public-net IPv4 match the verified IDs before and after apply. Preserve the
+program's imported `publicNets` ignore rule: hcloud's import can omit this input,
+and adopting it as an update can detach the protected IP and power off the server.
+Treat any remaining network update as a no-go; deliberate reassignment is a
+separate operator action, not an automatic adoption step.
+
+Once the PDF route and public API maintenance guard are installed and verified,
+review OVH's existing CAA policy and add only the previously unused
+`assets.lepetitsaintthomas.com` A record to the verified target IPv4. Retain
+EC2 application records and NS/DS. Verify authoritative/recursive asset DNS,
+trusted TLS, PDF GET/HEAD/Range/CORS and rejected writes before treating the
+asset hostname as ready. This new hostname does not switch production writers.
 
 Verify cloud-init completion `/var/lib/lpst/bootstrap-complete`, amd64, 2 GiB
 swap, key-only SSH, daily Hetzner backups, firewall 22/80/443, paths, Docker/Caddy,
 age/AWS CLI and disk/memory. PostgreSQL must have no published target port.
 Create the protected `infrastructure` GitHub environment and the exact secrets
-listed in README; copy the verified host/known_hosts/key to app environments.
-Set `PULUMI_STACK` only now. Keep `DEPLOY_TARGET=ec2` (absence also means EC2).
+listed in README for configuration/health; copy the verified host/known_hosts/key
+to app environments. Provider credentials and local-state recovery keys stay on
+the operator workstation. Leave repository `PULUMI_STACK` unset and keep
+`DEPLOY_TARGET=ec2` (absence also means EC2).
 
 ## 3. Task 9: trusted bootstrap and environment capture
 
@@ -764,24 +763,21 @@ Keep the config workflow disabled/drained until activation checks pass. This
 restores the API reverse proxy and automatic HTTPS; source remains frozen and
 serves maintenance throughout propagation.
 
-Apply the reviewed DNS phase and automatic deployment switch **while app
-workflows are still disabled**. **Workstation:**
+Review a concrete OVH web-record change list against the exported source zones
+**while app workflows are still disabled**. Apply only the web records in the
+table below at OVH and the retired domain's current provider. Change canonical
+A targets to the verified IPv4, preserve valid aliases or update their targets,
+and remove every stale application AAAA. Keep mail/verification records and
+NS/DS intact. Verify authoritative answers against that list before switching
+automatic deployment. **Workstation:**
 
 ```bash
-cd "$REPOSITORY/infra"
-pulumi config set importExistingWebRecords false --stack "$PULUMI_STACK"
-pulumi config set dnsPhase cutover --stack "$PULUMI_STACK"
-pulumi preview --diff --stack "$PULUMI_STACK" --save-plan "$OPERATOR_DIR/cutover-plan.json"
-pulumi up --stack "$PULUMI_STACK" --plan "$OPERATOR_DIR/cutover-plan.json"
-cd "$REPOSITORY"
 gh variable set DEPLOY_TARGET --body hetzner
 ```
 
-The preview must update all six active web records below to the target IPv4,
-retain DNS-only routing and remove every included application AAAA. Review any
-missing/unmanaged alias before apply. At the retired domain's current provider,
-update its two web records to the same IPv4 and remove their stale AAAAs. Keep
-mail/verification/DNSSEC records intact.
+Save the approved record change list and actual before/after exports privately.
+Pulumi cannot change or roll back these records. Review any missing alias before
+the DNS update, including www aliases for admin/API if they exist.
 
 | Host | Cutover routing / rollback source |
 | --- | --- |
@@ -792,7 +788,7 @@ mail/verification/DNSSEC records intact.
 | `leclosdupetitsaintthomas.com` | target housing / discovered housing EC2 |
 | `www.leclosdupetitsaintthomas.com` | target redirect / original A or CNAME |
 | `restaurant-petit-st-thomas.com` and `www` | target redirect / original records at retained DNS provider |
-| `assets.lepetitsaintthomas.com` | R2 custom domain; preserve while retained/new URLs need it |
+| `assets.lepetitsaintthomas.com` | Hetzner read-only PDF route; preserve while retained/new URLs need it |
 
 Keep old hosts and source API maintenance through DNS/cache propagation. Cached
 clients either get maintenance or reach the target; they never resume a second
@@ -804,7 +800,7 @@ Only then re-enable workflows, start the backup timer and manually run health:
 
 ```bash
 for workflow in deploy-backend.yml deploy-website-restaurant.yml deploy-website-admin.yml \
-  deploy-website-housing.yml deploy-hetzner-config.yml infra.yml; do
+  deploy-website-housing.yml deploy-hetzner-config.yml; do
   gh workflow enable "$workflow"
 done
 gh workflow run production-health.yml --ref main
@@ -821,8 +817,9 @@ since the final snapshot. Keep target stopped/NOLOGIN, source stopped/NOLOGIN an
 workflows drained. Source DB/S3 are the frozen authoritative state. Restore
 source canonical AWS env and the recorded compatible source image/Compose/Caddy;
 verify role/object/session/migration state before enabling source LOGIN/backend.
-Set `dnsPhase=prepare`, keep adoption false, preview/apply original EC2 records;
-restore the retired-domain original A/CNAME/AAAA records at its provider. Set
+Restore the exact exported source A/CNAME/AAAA records at OVH and the
+retired-domain provider; verify authoritative answers. Keep NS/DS and mail
+records unchanged and retain the Hetzner asset route while URLs need it. Set
 `DEPLOY_TARGET=ec2` while workflows remain disabled. Restore source's recorded
 restart policy and start **only** the source backend; keep target API maintenance.
 Verify source DB/TLS/auth/mail/functions, then re-enable workflows. Cached target
@@ -859,7 +856,7 @@ objects check r2_menus:lpst-menus aws_menus:lpst-menus --one-way --download \
 Verify metadata/keys/sizes again, including newly uploaded/replaced PDFs. Copy
 retains old S3 objects; objects deleted on R2 may remain as unreferenced recovery
 material in S3, never revive deleted `Menu` rows. Record that surplus and defer
-its deletion until the rollback window closes. Preserve the asset custom domain.
+its deletion until the rollback window closes. Preserve the Hetzner asset route.
 
 Securely transfer the current encrypted snapshot, two SQL files and temporary
 identity to a private directory on the **source host**. With source backend and
@@ -891,21 +888,17 @@ back (commands below), enable **source** LOGIN/backend and leave target frozen/
 maintenance. Recheck TLS/auth/mail/functions and cached target clients, then
 re-enable workflows. Remove temporary identities and later the maintenance role.
 
-**Workstation** DNS/deployment rollback for either path:
+For either rollback path, review/apply the exact exported original active
+A/CNAME/AAAA records at OVH and the retired-domain provider. Preserve NS/DS,
+mail/verification records and the asset route. Verify authoritative and recursive
+answers. Pulumi remains unchanged. **Workstation**, after the reviewed DNS update:
 
 ```bash
-cd "$REPOSITORY/infra"
-pulumi config set importExistingWebRecords false --stack "$PULUMI_STACK"
-pulumi config set dnsPhase prepare --stack "$PULUMI_STACK"
-pulumi preview --diff --stack "$PULUMI_STACK" --save-plan "$OPERATOR_DIR/rollback-plan.json"
-pulumi up --stack "$PULUMI_STACK" --plan "$OPERATOR_DIR/rollback-plan.json"
-cd "$REPOSITORY"
 gh variable set DEPLOY_TARGET --body ec2
 ```
 
-Preview must restore the exact original active A/CNAME/AAAA records, creating
-new AAAAs without old import IDs, and preserve protected resources. Restore the
-retired-domain records separately. For source activation use quoted psql
+Record the actual restored record IDs/values/TTLs; DNS providers may assign new
+IDs when recreating AAAAs. Leave protected infrastructure intact. For source activation use quoted psql
 `ALTER ROLE :"writer_role" LOGIN`, restore the recorded restart policy (the
 original backend was `always`), and `source_compose up -d --no-deps backend` only
 after all reverse acceptance checks. Never activate both writers.
