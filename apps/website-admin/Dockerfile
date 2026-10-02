@@ -20,6 +20,7 @@ COPY apps/website-housing/package.json apps/website-housing/
 COPY apps/website-restaurant/package.json apps/website-restaurant/
 COPY libs/api-hooks/package.json libs/api-hooks/
 COPY libs/shared-ui/package.json libs/shared-ui/
+COPY infra/package.json infra/
 
 # Install dependencies. `{dir}...` selects the app plus its workspace deps
 # (the libs), so the libs' own dependencies are installed too.

@@ -12,6 +12,7 @@ Le Petit Saint Thomas — Nx + pnpm monorepo consolidating the three former org 
 | `apps/website-housing` | Gîte site (Le Clos du Petit Saint Thomas) | Next.js App Router + next-intl |
 | `libs/api-hooks` | Backend-API SWR hooks + types + `API_URL` config (`@lpst/api-hooks`) | Raw-TS workspace lib |
 | `libs/shared-ui` | Brand UI components + `cn` util (`@lpst/shared-ui`) | Raw-TS workspace lib |
+| `infra` | Infrastructure tooling (`@lpst/infra`) | Pulumi TypeScript, Hetzner + Cloudflare |
 
 Each app keeps its own `package.json`; dependencies install once at the root through the pnpm workspace (single `pnpm-lock.yaml`). The admin backoffice was extracted from website-restaurant's former `/admin` tree; the code both sites share lives in `libs/` and is consumed as raw TypeScript via `transpilePackages` (the restaurant site permanently redirects `/admin` to the admin host).
 
@@ -20,7 +21,7 @@ Each app keeps its own `package.json`; dependencies install once at the root thr
 ```sh
 pnpm install                          # install everything (root)
 
-pnpm nx run-many -t build,test,lint   # full matrix, all apps
+pnpm nx run-many -t build,test,lint   # full matrix, all projects
 pnpm build / pnpm test / pnpm lint    # same, via root scripts
 
 pnpm nx run backend:build             # one app, one target
@@ -34,7 +35,25 @@ pnpm nx show projects                 # list projects
 
 Nx infers targets from each project's `package.json` scripts and caches build/test/lint. Backend targets depend on `prisma:generate`, so the Prisma client is generated automatically. The libs' `build` target is a standalone typecheck (`tsc --noEmit`); their real compilation happens inside the consuming Next builds.
 
-Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui` (set via the `nx.name` field, independent of the package names).
+Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui`, `infra` (set via the `nx.name` field, independent of the package names).
+
+## Infrastructure commands
+
+Use Node 24 and pnpm 11.8.0 at the repository root. `infra` pins the Pulumi core SDK/CLI to 3.267.0, hcloud to 1.42.0, Cloudflare to 6.21.0, TypeScript to 5.9.3 and tsx to 4.21.0. Install the CLI separately when reaching the operational tasks; `Pulumi.yaml` enforces its [required CLI version](https://www.pulumi.com/docs/iac/concepts/projects/project-file/).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm nx run-many -t build,test,lint --projects=infra
+```
+
+Build and lint typecheck without emitting files; tests inspect the resolved Nx targets and root task graphs without cloud credentials. Root build/test/lint automatically include `infra` and never depend on its uncached cloud targets:
+
+```sh
+pnpm nx run infra:preview             # pulumi preview (requires CLI + configured stack)
+pnpm nx run infra:apply               # pulumi up (requires CLI + configured stack)
+```
+
+The initial program defines no resources and creates no stack. Stack setup, authenticated preview and provisioning belong to Task 9 of the migration plan. All app Dockerfiles copy only `infra/package.json`; `.dockerignore` excludes the rest of the infrastructure directory, including future stack configuration and state.
 
 ## Environment
 
@@ -62,4 +81,4 @@ The app Dockerfiles build from the repo root context so dependencies install thr
 
 ## Planned Hetzner migration
 
-The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. The plan includes prerequisites, validation, cutover, rollback and prompts for execution in new chats. Implementation and live migration have not started.
+The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. The plan includes prerequisites, validation, cutover, rollback and prompts for execution in new chats. Task 1 adds the offline infrastructure workspace; resource definitions and live migration remain subsequent tasks.

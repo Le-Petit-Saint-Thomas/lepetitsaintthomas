@@ -30,6 +30,7 @@ COPY apps/website-restaurant/package.json apps/website-restaurant/
 COPY apps/website-housing/package.json apps/website-housing/
 COPY libs/api-hooks/package.json libs/api-hooks/
 COPY libs/shared-ui/package.json libs/shared-ui/
+COPY infra/package.json infra/
 
 # Install this app's dependencies with frozen lockfile for reproducible builds
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \

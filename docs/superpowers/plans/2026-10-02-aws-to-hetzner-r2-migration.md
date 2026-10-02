@@ -65,9 +65,9 @@ Future file paths below are deliberate deliverables, not claims that those files
 
 **Interfaces:** Package name `@lpst/infra`, `nx.name: infra`; scripts `build`/`lint` typecheck, `test` runs `tsx --test tests/*.test.ts`, `preview`/`apply` invoke Pulumi. Preview/apply targets have `cache: false` and no dependency from build/test/lint. `Pulumi.yaml` declares project/runtime without creating a cloud stack.
 
-- [ ] **1. Verify baseline and pin tooling.** Inspect resolved Nx projects with `pnpm nx show projects --json` and `pnpm nx show project backend --json`; use the root Node 24/pnpm baseline. Record the starting commit and existing expected audit exception.
-- [ ] **2. Add the workspace and scripts.** Include `infra` as a workspace package, install the pinned SDKs/tooling, generate the root lockfile and provide a credential-free initial typecheck/test. Include `infra/package.json` in each app Dockerfile's copied workspace manifests before installation; avoid copying infrastructure secrets/state into images.
-- [ ] **3. Check the boundary.** `workspace.test.ts` asserts preview/apply are uncached, root validation does not depend on them, and the package is included by the workspace. This is an integration contract; do not add trivial tests of static prose.
+- [x] **1. Verify baseline and pin tooling.** Inspect resolved Nx projects with `pnpm nx show projects --json` and `pnpm nx show project backend --json`; use the root Node 24/pnpm baseline. Record the starting commit and existing expected audit exception.
+- [x] **2. Add the workspace and scripts.** Include `infra` as a workspace package, install the pinned SDKs/tooling, generate the root lockfile and provide a credential-free initial typecheck/test. Include `infra/package.json` in each app Dockerfile's copied workspace manifests before installation; avoid copying infrastructure secrets/state into images.
+- [x] **3. Check the boundary.** `workspace.test.ts` asserts preview/apply are uncached, root validation does not depend on them, and the package is included by the workspace. This is an integration contract; do not add trivial tests of static prose.
 
   In test `infrastructure validation never schedules cloud mutations`, obtain `project` from `pnpm nx show project infra --json` and assert:
 
@@ -79,8 +79,8 @@ Future file paths below are deliberate deliverables, not claims that those files
   }
   ```
 
-- [ ] **4. Validate frozen installs.** Run `pnpm install --frozen-lockfile`, `pnpm nx run-many -t build,test,lint --projects=infra`. Build backend `--target builder`, restaurant/admin `--target BUILD_IMAGE`, housing `--target dependencies` from repo root. Expected: all frozen installs succeed; no cloud login, stack creation or deployment occurs.
-- [ ] **5. Commit and hand off.** Include only this task's files and updated checklist. Suggested commit: `build: add Pulumi infrastructure workspace`.
+- [x] **4. Validate frozen installs.** Run `pnpm install --frozen-lockfile`, `pnpm nx run-many -t build,test,lint --projects=infra`. Build backend `--target builder`, restaurant/admin `--target BUILD_IMAGE`, housing `--target dependencies` from repo root. Expected: all frozen installs succeed; no cloud login, stack creation or deployment occurs.
+- [x] **5. Commit and hand off.** Include only this task's files and updated checklist. Suggested commit: `build: add Pulumi infrastructure workspace`.
 
 ### Task 2: Define protected Hetzner and Cloudflare resources
 
@@ -303,7 +303,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 
 | Task | State | Commit / evidence | Next prerequisite or blocker |
 | --- | --- | --- | --- |
-| 1 — Workspace | Not started | — | None |
+| 1 — Workspace | Complete | `build: add Pulumi infrastructure workspace` (implementation commit containing this checklist; base `e4b7eda`). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start in a separately requested chat on this branch. |
 | 2 — Infrastructure | Not started | — | Task 1 |
 | 3 — Storage | Not started | — | Read design contract |
 | 4 — SMTP | Not started | — | None |
@@ -315,4 +315,13 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | 10 — Cutover | Not started | — | Task 9 + maintenance window |
 | 11 — Retirement | Not started | — | Task 10 + observation/recovery evidence |
 
-This planning deliverable implements no application or infrastructure changes. The user reviews the saved plan and requests the desired task in a new chat.
+### Task 1 evidence — 2026-10-02
+
+- Started from `e4b7edad40032b7c3dabd04d9dbb4ef5ba2e0259` on `codex/hetzner-migration-plan` in the existing isolated worktree. Used Node 24.14.1 and pnpm 11.8.0; the initial frozen install and root tests passed. Resolved Nx projects/backend targets matched the existing six-project baseline and retained the `prisma:generate` dependencies.
+- `node --test infra/tests/workspace.test.ts` initially failed both assertions for the absent workspace. After implementation, `pnpm nx run-many -t build,test,lint --projects=infra --skipNxCache` passed build/lint typechecks and 2/2 integration tests. They resolve real workspace membership, uncached preview/apply and all three root task graphs without executing cloud targets.
+- `pnpm install --frozen-lockfile` passed. `CI=true NX_DAEMON=false pnpm test --skipNxCache` passed all four test targets: backend 4 suites / 11 tests, restaurant 4 timezone checks plus 304-key i18n parity, housing 222-key parity, infra 2 integration tests. The host's `NO_COLOR` was unset to avoid its conflict with Nx's `FORCE_COLOR`.
+- All four repo-root `docker build --platform linux/amd64` checks exited 0: backend `--target builder`; restaurant/admin `--target BUILD_IMAGE` with `NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com`; housing `--target dependencies`. Both website build stages also passed their production frozen installs. Offline containers inspected each resulting image and found only `infra/package.json` under `/repo/infra`, with no infra source, stack configuration or state.
+- All existing direct dependency versions/specifiers and pnpm overrides are unchanged; the backend lockfile importer is identical and its own compiler remains TypeScript 4.9.5 from the existing `^4.8.4` range. pnpm rebinds Next/next-intl's optional `@opentelemetry/api` peer and Commitlint's transitive cosmiconfig/ts-node TypeScript peer from 5.4.2 to 5.9.3. The existing JavaScript Commitlint configuration accepted the task's commit message. `allowBuilds` adds esbuild for tsx and explicitly disables protobufjs's warning-only postinstall; the release-age exclusion is limited to the exact design-pinned Pulumi SDK.
+- The expected audit exception remains GHSA-f88m-g3jw-g9cj (`sharp <0.35.0`) per `AGENTS.md`; no audit remediation was attempted. Fresh read-only Superpowers review found zero Critical/Important/Minor defects. `git diff --cached --check` passed. The Pulumi project parsed with the exact CLI version requirement and no stack file; authenticated CLI/provider execution remains Task 9 verification.
+
+Task 1 adds repository tooling only. Tasks 2–11 remain unstarted; no cloud login, stack creation, provisioning, production configuration, DNS change or deployment occurred.

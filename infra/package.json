@@ -1,0 +1,51 @@
+{
+  "name": "@lpst/infra",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "engines": {
+    "node": ">=24"
+  },
+  "nx": {
+    "name": "infra",
+    "targets": {
+      "build": {
+        "outputs": []
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "{workspaceRoot}/package.json",
+          "{workspaceRoot}/pnpm-workspace.yaml",
+          "{workspaceRoot}/nx.json",
+          "{workspaceRoot}/apps/*/package.json",
+          "{workspaceRoot}/libs/*/package.json"
+        ]
+      },
+      "preview": {
+        "cache": false
+      },
+      "apply": {
+        "cache": false
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "pulumi preview",
+    "apply": "pulumi up"
+  },
+  "dependencies": {
+    "@pulumi/cloudflare": "6.21.0",
+    "@pulumi/hcloud": "1.42.0",
+    "@pulumi/pulumi": "3.267.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.2",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  }
+}
