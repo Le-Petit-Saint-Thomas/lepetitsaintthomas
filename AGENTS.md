@@ -68,6 +68,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Sharp edges
 
+- **Hetzner runtime preparation lives in `deploy/hetzner/`.** Its README defines
+  the `/opt/lpst` file contract, shared `deploy.lock`, digest rollout and privileged
+  config installer. `infra:test` includes the Linux deployment tests (Docker on
+  macOS/unprivileged Linux); `infra:test:deploy` runs them alone. Config installation
+  starts no containers, and accepts initial image refs only on a fresh stack.
+  The root-owned helper is installed separately in Task 9; never replace it from
+  staged configuration. Backend backup gating remains Task 6 before live rollout.
+
 - **pnpm overrides in `pnpm-workspace.yaml` are load-bearing.** They pin
   `pg-protocol`, `logform`, `@types/pg`, and (scoped to housing's
   eslint-config-next 16.2.1) `eslint-plugin-react-hooks` to what the original

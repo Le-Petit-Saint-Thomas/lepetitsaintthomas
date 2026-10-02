@@ -1,0 +1,101 @@
+name: lpst
+
+x-service-defaults: &service-defaults
+  platform: linux/amd64
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+x-http-health: &http-health
+  interval: 15s
+  timeout: 5s
+  start_period: 30s
+  retries: 5
+
+services:
+  postgres:
+    <<: *service-defaults
+    # Preserve source major/minor for rehearsal; Task 9 verifies its digest.
+    image: postgres:15.3-alpine
+    mem_limit: 768m
+    env_file: ${LPST_ROOT:-/opt/lpst}/env/postgres.env
+    volumes:
+      - type: bind
+        source: ${LPST_ROOT:-/opt/lpst}/data/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No published database port.
+
+  backend:
+    <<: *service-defaults
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the backend repository digest}
+    mem_limit: 512m
+    env_file: ${LPST_ROOT:-/opt/lpst}/env/backend.env
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+    ports: ['127.0.0.1:4000:4000']
+    volumes:
+      # start:migrate:prod uses dotenv-cli against this exact file.
+      - type: bind
+        source: ${LPST_ROOT:-/opt/lpst}/env/backend.env
+        target: /repo/apps/backend/.env.production
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *http-health
+      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:4000/health",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+
+  restaurant:
+    <<: *service-defaults
+    image: ${RESTAURANT_IMAGE:?Set RESTAURANT_IMAGE to the restaurant repository digest}
+    mem_limit: 768m
+    env_file: ${LPST_ROOT:-/opt/lpst}/env/restaurant.env
+    environment:
+      NODE_ENV: production
+      PORT: '80'
+    ports: ['127.0.0.1:3000:80']
+    healthcheck:
+      <<: *http-health
+      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+
+  admin:
+    <<: *service-defaults
+    image: ${ADMIN_IMAGE:?Set ADMIN_IMAGE to the admin repository digest}
+    mem_limit: 512m
+    env_file: ${LPST_ROOT:-/opt/lpst}/env/admin.env
+    environment:
+      NODE_ENV: production
+      PORT: '80'
+    ports: ['127.0.0.1:3001:80']
+    healthcheck:
+      <<: *http-health
+      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+
+  housing:
+    <<: *service-defaults
+    image: ${HOUSING_IMAGE:?Set HOUSING_IMAGE to the housing repository digest}
+    mem_limit: 768m
+    user: node
+    env_file: ${LPST_ROOT:-/opt/lpst}/env/housing.env
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+    ports: ['127.0.0.1:3002:3000']
+    healthcheck:
+      <<: *http-health
+      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:3000/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']

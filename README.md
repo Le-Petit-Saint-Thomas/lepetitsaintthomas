@@ -64,6 +64,12 @@ To refresh the generated agent instructions, run
 the repository. Structural commands do not use an LLM; `--deep` is optional and
 requires separately configured provider credentials.
 
+## Shared Hetzner runtime
+
+[Deployment runtime and commands](deploy/hetzner/README.md) document the shared
+Compose/Caddy files, locked service rollouts, configuration installer and offline
+checks. Live provisioning and activation remain gated by the migration plan.
+
 ## Infrastructure commands
 
 Use Node 24 and pnpm 11.8.0 at the repository root. `infra` pins the Pulumi core SDK/CLI to 3.267.0, hcloud to 1.42.0, Cloudflare to 6.21.0, TypeScript to 5.9.3 and tsx to 4.21.0. Install the CLI separately when reaching the operational tasks; `Pulumi.yaml` enforces its [required CLI version](https://www.pulumi.com/docs/iac/concepts/projects/project-file/).
