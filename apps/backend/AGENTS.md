@@ -55,3 +55,13 @@ list in `src/presentation/app.ts`. OAuth login/logout redirects go to
 `${CLIENT_URL}/admin`, which the restaurant site permanently redirects to the
 admin host with query strings preserved — so the flow works before and after
 the box gets the new env var.
+
+## Menu storage during migration
+
+`Menu.pdfUrl` can contain legacy S3 and R2 asset URLs at the same time. Use
+`src/infrastructure/storage/objectKey.ts` when deriving a deletion key: it
+checks the storage origin and decodes exactly once (literal `%20` in a key
+must survive). Keep `AWS_S3_BUCKET` for recognizing old URLs when enabling
+the complete `STORAGE_*` configuration documented in `.env.example`.
+The adapter/signing and authenticated HTTP route contracts are covered by
+`tests/infrastructure/{storage,objectKey}.test.ts` and `tests/presentation/menu.test.ts`.
