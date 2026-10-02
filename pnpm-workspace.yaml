@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - libs/*
+  - infra
 overrides:
   # pg-protocol >=1.11 ships Buffer<T> generics that need @types/node >=22;
   # backend is on TS 4.8 / @types/node 18 — pin to the version its original
@@ -32,6 +33,12 @@ allowBuilds:
   '@prisma/engines': true
   '@swc/core': true
   canvas: false
+  esbuild: true
   nx: true
   prisma: true
+  # Pulumi's protobufjs ships its runtime; postinstall only warns about ranges.
+  protobufjs: false
   sharp: true
+minimumReleaseAgeExclude:
+  # Exact SDK version required by the reviewed migration design.
+  - '@pulumi/pulumi@3.267.0'

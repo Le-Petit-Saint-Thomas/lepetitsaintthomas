@@ -1,0 +1,7 @@
+name: lepetitsaintthomas
+description: Hetzner and Cloudflare R2 infrastructure for Le Petit Saint Thomas
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+requiredPulumiVersion: 3.267.0
