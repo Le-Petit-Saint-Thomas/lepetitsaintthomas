@@ -46,14 +46,30 @@ pnpm install --frozen-lockfile
 pnpm nx run-many -t build,test,lint --projects=infra
 ```
 
-Build and lint typecheck without emitting files; tests inspect the resolved Nx targets and root task graphs without cloud credentials. Root build/test/lint automatically include `infra` and never depend on its uncached cloud targets:
+Build and lint typecheck without emitting files; tests inspect the resolved Nx task graphs and execute the real infrastructure program against Pulumi mocks without cloud credentials. Root build/test/lint automatically include `infra` and never depend on its uncached cloud targets:
 
 ```sh
 pnpm nx run infra:preview             # pulumi preview (requires CLI + configured stack)
 pnpm nx run infra:apply               # pulumi up (requires CLI + configured stack)
 ```
 
-The initial program defines no resources and creates no stack. Stack setup, authenticated preview and provisioning belong to Task 9 of the migration plan. All app Dockerfiles copy only `infra/package.json`; `.dockerignore` excludes the rest of the infrastructure directory, including future stack configuration and state.
+The program defines protected Hetzner and EU R2 resources, with `dnsPhase=prepare` by default. Stack setup, authenticated preview and provisioning belong to Task 9 of the migration plan. All app Dockerfiles copy only `infra/package.json`; `.dockerignore` excludes the rest of the infrastructure directory, including stack configuration and state.
+
+Use [`infra/Pulumi.prod.yaml.example`](infra/Pulumi.prod.yaml.example) as the operator input template. Inputs in the `lepetitsaintthomas` namespace are:
+
+| Input | Contract |
+| --- | --- |
+| `serverType`, `location`, `image` | Default to `cpx22`, `nbg1`, `ubuntu-24.04`; other values are rejected. Server and retained Primary IP share the location; the deprecated Hetzner datacenter field is not used. |
+| `cloudflareAccountId`, `restaurantZoneId`, `housingZoneId` | Required 32-character lowercase hex IDs. The two zone IDs must differ; existing zones and unrelated mail/verification records are not owned by this program. |
+| `sshPublicKeys` | Non-empty, unique OpenSSH public keys (Ed25519, RSA or NIST ECDSA). Public keys authorize both `deploy` and operator `root` access. Provider tokens come from `HCLOUD_TOKEN`/`CLOUDFLARE_API_TOKEN`; no private key or application secret is rendered. |
+| `serverImportId`, `primaryIpImportId` | Optional numeric IDs supplied together for an already purchased matching server and its assigned IPv4. Verify location, OS, type and bootstrap before import; importing does not execute cloud-init. |
+| `serverName`, `primaryIpName` | Default to `lpst-prod`, `lpst-prod-ipv4`; supply existing physical names when importing resources. |
+| `webRecords` | Required source inventory for the six canonical/`www` web hostnames in the example. Each entry has `name`, `type` (`A`/`CNAME`, plus optional `AAAA` alongside an `A`), `content`, `ttl` (1 or 60–86400) and bare 32-hex `importId`. Include every source web AAAA. Exactly one A or CNAME per hostname is supported; duplicates/foreign records/partial inventories are rejected. Resource imports derive `<zone-id>/<record-id>` from the hostname. |
+| `dnsPhase` | `prepare` imports and preserves source record types, contents and TTLs, using DNS-only mode. `cutover` changes the six web records to the managed IPv4 and deletes imported stale AAAAs. Only Task 10 activates cutover. Keep the source inventory unchanged across that switch. |
+
+Stack outputs are `publicIpv4`, `serverId`, `menusBucketName`, `backupsBucketName`, `r2Endpoint` and `menusPublicBaseUrl` (`pulumi.Output<string>`), plus `sshUsername` (`deploy`, string). The R2 endpoint is `https://<account-id>.eu.r2.cloudflarestorage.com`, with S3 region `auto`; menus use `https://assets.lepetitsaintthomas.com`. Both Standard buckets use EU jurisdiction; only menus have a custom domain, and both disable `r2.dev` access. Backup objects expire after 30 days.
+
+Server SSH keys and cloud-init are creation-only inputs ignored on later updates so rotation/template edits cannot replace the data-bearing server. Apply key rotation to the running host explicitly. Cloud-init installs host tools, 2 GiB swap, log rotation and persistent `/opt/lpst` directories; Task 9 separately installs environment files, runtime configuration and the root-owned configuration helper. The `deploy` account has Docker access and no sudo permissions until that narrowly scoped helper is installed. Confirm `/var/lib/lpst/bootstrap-complete` and the actual host state during rehearsal; offline schema tests do not prove successful package installation on Hetzner.
 
 ## Environment
 
@@ -81,4 +97,4 @@ The app Dockerfiles build from the repo root context so dependencies install thr
 
 ## Planned Hetzner migration
 
-The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. The plan includes prerequisites, validation, cutover, rollback and prompts for execution in new chats. Task 1 adds the offline infrastructure workspace; resource definitions and live migration remain subsequent tasks.
+The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. Tasks 1–2 provide the offline workspace and tested resource definitions. Live provisioning, cutover and retirement remain subsequent tasks.
