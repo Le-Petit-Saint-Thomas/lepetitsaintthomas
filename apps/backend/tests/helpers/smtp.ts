@@ -88,6 +88,8 @@ export class TestSmtpServer {
           const verb = line.split(/[\s:]/)[0].toUpperCase();
           if (verb === 'EHLO' || verb === 'HELO') {
             socket.write('250 test.local\r\n');
+          } else if (verb === 'STARTTLS') {
+            socket.write('502 STARTTLS not supported\r\n');
           } else if (verb === 'MAIL') {
             mailFrom = extractAddress(line);
             socket.write('250 OK\r\n');
@@ -201,6 +203,7 @@ export const configureMailEnv = (port: number): void => {
   process.env.MAIL_HOST = '127.0.0.1';
   process.env.MAIL_PORT = String(port);
   process.env.MAIL_SECURE = 'false';
+  process.env.MAIL_REQUIRE_TLS = 'false';
   process.env.MAIL_FROM = 'no-reply@test.local';
   delete process.env.MAIL_USER;
   delete process.env.MAIL_PASS;
