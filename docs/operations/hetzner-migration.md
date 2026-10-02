@@ -16,8 +16,8 @@ just because its commands are present here.
 
 ## 1. Private operator workspace and current discovery
 
-Use Bash, Node 24/pnpm 11.8.0, AWS CLI v2, Pulumi 3.267.0, OpenSSH, age, dig,
-Python 3 and rclone on the operator workstation. Record the actual tool versions.
+Use Bash, Node 24/pnpm 11.8.0, AWS CLI v2, GitHub CLI, Pulumi 3.267.0, OpenSSH,
+age, dig, Python 3 and rclone on the operator workstation. Record the tool versions.
 Use a reviewed/merged candidate commit containing Tasks 1–8. Shell blocks are
 labeled **workstation**, **source host**, **target deploy**, or **target root**;
 keep those sessions distinct. Start every session with `set -euo pipefail` and
@@ -550,36 +550,115 @@ unchanged while frozen; otherwise stop and rediscover an unaccounted writer.
 
 ## 7. Task 9: rehearsal and genuine backup recovery
 
-Open the target app role only for controlled rehearsal after restore/object
-verification, release fd 9, then manually deploy candidate digests to Hetzner.
-Source production stays live. Target public API access must remain maintenance/
-operator-restricted while its DNS is still EC2; loopback testing uses disposable
-records and authorized staff/test email recipients. Never replay customer
-notifications or modify actual customer records in either database. Browser
-calls to a still-EC2 canonical API are not target evidence.
+Source production stays live. Keep the target backend stopped and its app role
+NOLOGIN after restore/object verification. Finish shared configuration **before**
+installing the rehearsal maintenance route: the config workflow always installs
+the repository Caddyfile and would remove that route. Keep this workflow disabled
+and drained throughout rehearsal. App workflows only roll out services and preserve
+the installed Caddyfile.
+
+**Target deploy:** release the section 6 lock so the config helper can acquire it;
+do not open the app role yet:
 
 ```bash
-# Target deploy, after the section 6 checks:
+flock -u 9
+exec 9>&-
+```
+
+**Workstation:** verify main is the accepted candidate, dispatch configuration,
+identify that exact run, wait for success, then disable and drain other config
+runs before installing maintenance. Resolve every queued/waiting/in-progress run;
+disabling does not cancel one already dispatched.
+
+```bash
+[[ $(git ls-remote origin refs/heads/main | cut -f1) == "$CANDIDATE" ]]
+gh workflow run deploy-hetzner-config.yml --ref main
+gh run list --workflow deploy-hetzner-config.yml --branch main --event workflow_dispatch \
+  --json databaseId,headSha,status,createdAt
+CONFIG_RUN_ID=REPLACE_EXACT_DISPATCHED_RUN_ID
+[[ $(gh run view "$CONFIG_RUN_ID" --json headSha --jq .headSha) == "$CANDIDATE" ]]
+gh run watch "$CONFIG_RUN_ID" --exit-status
+[[ $(gh run view "$CONFIG_RUN_ID" --json conclusion --jq .conclusion) == success ]]
+gh workflow disable deploy-hetzner-config.yml
+gh run list --workflow deploy-hetzner-config.yml --limit 100 --json databaseId,status \
+  --jq '.[] | select(.status != "completed")'
+# Require no outstanding config runs before continuing.
+```
+
+Create the allowed payload with a temporary API maintenance route. It serves
+HTTP 503 for every API path on the target, with no API reverse proxy or automatic
+API HTTPS redirect/certificate request. HTTPS for this hostname still belongs to
+EC2 during prepare; target production TLS is a Task 10 check. The other sites keep
+their reviewed routes. The generator fails if the reviewed API template changed.
+
+**Workstation:**
+
+```bash
+REHEARSAL_PAYLOAD="$OPERATOR_DIR/rehearsal-config"
+mkdir -m 700 -p "$REHEARSAL_PAYLOAD/scripts"
+cp deploy/hetzner/compose.yaml "$REHEARSAL_PAYLOAD/"
+cp deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh \
+  "$REHEARSAL_PAYLOAD/scripts/"
+node --input-type=module - deploy/hetzner/Caddyfile "$REHEARSAL_PAYLOAD/Caddyfile" <<'JS_REHEARSAL'
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+const source = readFileSync(process.argv[2], 'utf8');
+const api = /^api\.lepetitsaintthomas\.com \{/gm;
+const backend = /^\s*reverse_proxy 127\.0\.0\.1:4000\s*$/gm;
+assert.equal([...source.matchAll(api)].length, 1, 'Review changed API route');
+assert.equal([...source.matchAll(backend)].length, 1, 'Review changed API upstream');
+writeFileSync(process.argv[3], source
+  .replace(api, 'http://api.lepetitsaintthomas.com {')
+  .replace(backend, '\trespond "Maintenance" 503'), { mode: 0o600 });
+JS_REHEARSAL
+CONFIG_STAGE=$(ssh -F "$SSH_CONFIG" "$TARGET_SSH" 'mktemp -d /opt/lpst/staging/config.XXXXXXXX')
+[[ $CONFIG_STAGE =~ ^/opt/lpst/staging/config\.[a-zA-Z0-9]{8}$ ]]
+tar -C "$REHEARSAL_PAYLOAD" -cf - compose.yaml Caddyfile \
+  scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh \
+  scripts/backup-db.sh scripts/restore-db.sh \
+  | ssh -F "$SSH_CONFIG" "$TARGET_SSH" "tar -xf - -C '$CONFIG_STAGE'"
+ssh -F "$SSH_CONFIG" "$TARGET_SSH" "sudo -n /usr/local/sbin/lpst-apply-config '$CONFIG_STAGE'"
+ssh -F "$SSH_CONFIG" "$TARGET_SSH" "rm -rf -- '$CONFIG_STAGE'"
+maintenance_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --resolve "api.lepetitsaintthomas.com:80:$TARGET_IPV4" --request POST \
+  http://api.lepetitsaintthomas.com/booking)
+[[ $maintenance_status == 503 ]]
+```
+
+Only after this public guard passes, **target deploy:** open the application role:
+
+```bash
 target_ops -d postgres -v writer_role="$TARGET_ROLE" <<'SQL'
 ALTER ROLE :"writer_role" LOGIN;
 SQL
-flock -u 9
-exec 9>&-
-# Workstation; --ref main is required by workflow gates.
+```
+
+**Workstation:** dispatch the four app workflows, with no config dispatch:
+
+```bash
 gh workflow run deploy-backend.yml --ref main -f target=hetzner
 gh workflow run deploy-website-restaurant.yml --ref main -f target=hetzner
 gh workflow run deploy-website-admin.yml --ref main -f target=hetzner
 gh workflow run deploy-website-housing.yml --ref main -f target=hetzner
-gh workflow run deploy-hetzner-config.yml --ref main
 ```
 
 Dispatch builds/deploys current main. Verify main equals the accepted candidate
-and record each produced digest/run result; use the installed service command
-with an explicit previously reviewed digest for manual recovery. Validate local
-health and database reads, controlled menu upload/replace/delete and STARTTLS
-delivery to the authorized recipient. OAuth and production hostname TLS remain
-pending until DNS points at the target. Remove disposable rehearsal records and
-objects; restore clean candidate data before declaring readiness.
+and wait for/record each exact app run and produced digest/result. Repeat the
+public POST check after they finish: it must still return 503 while SSH loopback
+health/database reads succeed. Use the installed service command with an explicit
+previously reviewed digest for manual recovery. For any configuration revision,
+stop/freeze the target writer, finish/drain config, reinstall/check maintenance,
+then reopen it in that order. Never run config while the rehearsal writer is open.
+
+Loopback testing uses disposable records and authorized staff/test email
+recipients; use a private route/tunnel for browser rehearsal. Never replay customer
+notifications or modify actual customer records in either database. Browser
+calls to a still-EC2 canonical API are not target evidence. Validate local health
+and database reads, controlled menu upload/replace/delete and STARTTLS delivery
+to the authorized recipient. OAuth and production hostname TLS remain pending
+until DNS points at the target. Remove disposable rehearsal records and objects;
+restore clean candidate data before declaring readiness. Keep target maintenance
+and the drained config workflow in place at the Task 9 stop.
 
 **Target deploy:** generate an actual encrypted R2 backup:
 
@@ -679,8 +758,11 @@ frozen source; afterward use section 10 even if no booking is known to exist.
 Under the drained target lock, enable only the target app role. Release fd 9,
 run the reviewed backend digest through `deploy-service.sh` (fresh backup gate),
 check a database-backed read, and start/recheck the three website services.
-Remove target API maintenance with the reviewed Caddy config when ready to accept
-traffic; source remains frozen and serves maintenance throughout propagation.
+When ready to accept traffic, use the section 7 allowed-payload installation with
+the original reviewed `deploy/hetzner/Caddyfile` in place of its temporary file.
+Keep the config workflow disabled/drained until activation checks pass. This
+restores the API reverse proxy and automatic HTTPS; source remains frozen and
+serves maintenance throughout propagation.
 
 Apply the reviewed DNS phase and automatic deployment switch **while app
 workflows are still disabled**. **Workstation:**

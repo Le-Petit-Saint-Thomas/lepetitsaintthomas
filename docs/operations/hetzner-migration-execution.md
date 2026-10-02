@@ -15,7 +15,8 @@ SMTP transcripts. Private recovery evidence lives in encrypted off-server storag
   Task 8 handoff. SQL is exercised against disposable PostgreSQL 15, never production.
 - Tested: literal/idempotent URL rewrites, null/foreign/encoded URLs, input safety,
   full rollback on SQL failure, real count/schema/session/migration coverage,
-  custom-format recovery and a controlled old/new writer reverse restore.
+  custom-format recovery and a controlled old/new writer reverse restore. Real
+  Caddy rejects public rehearsal writes while loopback backend reads succeed.
 - Live S3/R2, server authentication/permissions, provider previews, public DNS/TLS,
   real email delivery, backups/scheduling and restore duration remain pending.
 
@@ -34,6 +35,7 @@ SMTP transcripts. Private recovery evidence lives in encrypted off-server storag
 | Adoption false persisted before PULUMI_STACK activation | Pending |
 | CPX22 nbg1 IPv4, verified SSH fingerprint/bootstrap/root helper policy | Pending |
 | Four candidate amd64 digests; private env/role/config recovery kit | Pending; no secrets |
+| Config success/drain/disable before API maintenance; public POST 503 before/after app deploys | Pending |
 | Restore-before-startup; table/schema/session/migration counts; menu rewrite count | Pending |
 | Actual menu R2 upload/read/replace/delete, Range/CORS, backup-bucket isolation | Pending |
 | Authorized STARTTLS delivery; synthetic record/object cleanup | Pending; outcome only |

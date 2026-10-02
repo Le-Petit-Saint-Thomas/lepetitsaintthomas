@@ -20,6 +20,7 @@
           "{workspaceRoot}/pnpm-workspace.yaml",
           "{workspaceRoot}/nx.json",
           "{workspaceRoot}/deploy/hetzner/**/*",
+          "{workspaceRoot}/docs/operations/hetzner-migration.md",
           "{workspaceRoot}/.github/**/*",
           "{workspaceRoot}/apps/*/package.json",
           "{workspaceRoot}/libs/*/package.json"
@@ -32,7 +33,7 @@
         "cache": false
       },
       "test:deploy": {
-        "inputs": ["default", "{workspaceRoot}/deploy/hetzner/**/*", "{workspaceRoot}/.github/**/*"]
+        "inputs": ["default", "{workspaceRoot}/deploy/hetzner/**/*", "{workspaceRoot}/docs/operations/hetzner-migration.md", "{workspaceRoot}/.github/**/*"]
       }
     }
   },
