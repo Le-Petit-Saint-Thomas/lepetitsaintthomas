@@ -1,6 +1,6 @@
 # AWS to Hetzner and Cloudflare R2 Migration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task by task. The user chose execution in new chats; complete only the requested task, update its checkboxes and handoff, then stop. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task by task. The user chose execution in new chats; complete only the requested task, run its checks, update its checkboxes and handoff, commit and push its branch, create or update its PR, record the PR link, then stop. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Move four applications and PostgreSQL from AWS London to one Hetzner CPX22, replace application S3 with Cloudflare R2, and retain automatic deployment with infrastructure managed in TypeScript.
 
@@ -34,11 +34,11 @@
 
 ## How to execute in new chats
 
-Use the same repository branch containing these documents and all completed prerequisite commits. A fresh worktree from unrelated `main` will not contain unfinished work from an earlier task. Commit each completed task, include its commit and evidence in the handoff below, and merge/cherry-pick those commits before starting its dependants.
+Use a task branch containing these documents and all completed prerequisite commits. If a prerequisite PR is still open, start from its branch tip; after it is merged, start from updated `main`. A fresh worktree from unrelated `main` will not contain unfinished work from an earlier task. After each requested task passes its required checks, update the checklist and handoff, commit the task, push its branch, and create or update its PR against `main`. Record the implementation commit, check results and PR URL in the handoff; commit and push that record as well. Stop before the next task. This publishing instruction does not authorize merging a PR or executing later tasks.
 
 Suggested prompt:
 
-> Use Superpowers. Execute Task N from `docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md`. Read its linked design and relevant AGENTS.md first. Verify completed prerequisites, implement and validate only Task N, update the plan's checkboxes and execution log, and stop before Task N+1. Preserve the stated production activation gates.
+> Use Superpowers. Execute Task N from `docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md`. Read its linked design and relevant AGENTS.md first. Verify completed prerequisites, implement and validate only Task N, update the plan's checkboxes and execution log, commit and push the task branch, create or update its PR, record and publish the PR link in the handoff, and stop before Task N+1. Preserve the stated production activation gates.
 
 During a repository task, missing cloud credentials are not a reason to stop offline implementation. During an operational task, collect required credentials securely and finish all independent checks while waiting for genuine missing inputs. Re-discover live identifiers instead of relying on the original chat or `/tmp` files.
 
@@ -80,7 +80,7 @@ Future file paths below are deliberate deliverables, not claims that those files
   ```
 
 - [x] **4. Validate frozen installs.** Run `pnpm install --frozen-lockfile`, `pnpm nx run-many -t build,test,lint --projects=infra`. Build backend `--target builder`, restaurant/admin `--target BUILD_IMAGE`, housing `--target dependencies` from repo root. Expected: all frozen installs succeed; no cloud login, stack creation or deployment occurs.
-- [x] **5. Commit and hand off.** Include only this task's files and updated checklist. Suggested commit: `build: add Pulumi infrastructure workspace`.
+- [x] **5. Commit and hand off.** Include only this task's files and updated checklist. Suggested commit: `build: add Pulumi infrastructure workspace`. Follow the publishing procedure above and record the PR in the ledger.
 
 ### Task 2: Define protected Hetzner and Cloudflare resources
 
@@ -303,7 +303,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 
 | Task | State | Commit / evidence | Next prerequisite or blocker |
 | --- | --- | --- | --- |
-| 1 — Workspace | Complete | `0ebbb6c` — `build: add Pulumi infrastructure workspace` (base `e4b7eda`). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start in a separately requested chat on this branch. |
+| 1 — Workspace | Complete | `0ebbb6c` — `build: add Pulumi infrastructure workspace` (base `e4b7eda`). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start only when separately requested, from this branch tip or updated `main` after the PR merges. |
 | 2 — Infrastructure | Not started | — | Task 1 |
 | 3 — Storage | Not started | — | Read design contract |
 | 4 — SMTP | Not started | — | None |
