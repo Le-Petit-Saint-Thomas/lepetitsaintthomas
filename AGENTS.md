@@ -77,6 +77,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   never replace privileged entrypoints from staged configuration. Backend rollouts
   require a fresh encrypted R2 backup under the shared lock. Recovery targets a new
   isolated database only; README defines the protected env/identity and timestamp contracts.
+  Migration SQL is separate operator input, outside the config installer's allowlist.
+  `docs/operations/hetzner-migration.md` defines stopped-target restores and writer
+  freezes: `NOLOGIN` must be paired with terminating existing connections.
 
 - **Staged CI/CD gates are documented in README's "Staged Hetzner workflows".**
   Missing `DEPLOY_TARGET` keeps app automation on EC2; main dispatch can rehearse

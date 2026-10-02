@@ -204,3 +204,19 @@ Also run `bash -n` for each script, Compose `config` with populated disposable
 env/image inputs, and [`caddy validate`](https://caddyserver.com/docs/command-line#caddy-validate)
 against the shared Caddyfile. Real application image/runtime checks belong to
 Tasks 7/9. Never print a populated production Compose configuration or env file.
+
+## Migration and single-writer recovery
+
+The [operator runbook](../../docs/operations/hetzner-migration.md) and
+[sanitized execution log](../../docs/operations/hetzner-migration-execution.md)
+define prepare/rehearsal, stopped-target restore, writer freeze, DNS activation
+and rollback after new writes. `scripts/verify-database.sql` emits read-only actual
+counts and coverage; `scripts/rewrite-menu-urls.sql` accepts quoted psql `old_base`
+and `new_base` values and changes only their literal matching prefix in one
+transaction. Transfer SQL separately and run it via `compose exec -T postgres
+psql -X -v ... -f -`; the config installer's allowed payload does not include it.
+The Linux runner automatically includes `migration.test.mjs`, using real PostgreSQL
+15 to check exact/idempotent rewriting, private aggregate reports and reverse
+restore with retained post-switch bookings/sessions. Repository checks authorize
+no operational phase. `restore-db.sh` remains isolated-only; live stopped-target
+restoration uses the runbook's distinct operator procedure.
