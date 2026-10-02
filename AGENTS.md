@@ -205,3 +205,8 @@ with Graft" documents setup. Keep Graft in `tools/graft`: filtered pnpm installs
 also include root dev dependencies, so putting its native parsers at the root
 breaks app Docker builds. All Dockerfiles copy the tooling manifest only.
 <!-- graft:end -->
+
+Graft 0.21.1's automatic refresh can replace the hand-maintained block above and
+create `opencode.json`. Check `git diff` after queries and restore those generated
+wiring changes before committing unrelated work; keep the workspace CLI paths
+and Docker boundary notes intact.
