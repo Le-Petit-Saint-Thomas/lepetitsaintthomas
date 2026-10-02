@@ -303,7 +303,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 
 | Task | State | Commit / evidence | Next prerequisite or blocker |
 | --- | --- | --- | --- |
-| 1 — Workspace | Complete | `build: add Pulumi infrastructure workspace` (implementation commit containing this checklist; base `e4b7eda`). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start in a separately requested chat on this branch. |
+| 1 — Workspace | Complete | `0ebbb6c` — `build: add Pulumi infrastructure workspace` (base `e4b7eda`). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start in a separately requested chat on this branch. |
 | 2 — Infrastructure | Not started | — | Task 1 |
 | 3 — Storage | Not started | — | Read design contract |
 | 4 — SMTP | Not started | — | None |
