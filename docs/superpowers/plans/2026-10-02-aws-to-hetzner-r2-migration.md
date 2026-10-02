@@ -142,7 +142,7 @@ Future file paths below are deliberate deliverables, not claims that those files
 
 **Interfaces:** Preserve `buildMailSender(): IMail`. Add `MAIL_REQUIRE_TLS`; when absent it retains the existing `requireTLS=secure` behavior. Hetzner configuration is `MAIL_PORT=587`, `MAIL_SECURE=false`, `MAIL_REQUIRE_TLS=true`.
 
-- [ ] **1. Write failing transport tests.** Assert default implicit TLS is unchanged, explicit STARTTLS uses `secure: false`/`requireTLS: true`, and a plaintext server cannot receive mail when TLS is required. Assert the existing SMTP catcher still receives mail with both secure/require-TLS disabled.
+- [x] **1. Write failing transport tests.** Assert default implicit TLS is unchanged, explicit STARTTLS uses `secure: false`/`requireTLS: true`, and a plaintext server cannot receive mail when TLS is required. Assert the existing SMTP catcher still receives mail with both secure/require-TLS disabled.
 
   ```ts
   it('rejects delivery when a plaintext catcher cannot provide required STARTTLS', async () => {
@@ -153,9 +153,9 @@ Future file paths below are deliberate deliverables, not claims that those files
   });
   ```
 
-- [ ] **2. Implement explicit TLS configuration.** Treat the string `false` consistently with current mail configuration. Ensure test helpers clear/set the added environment variable so suites cannot contaminate one another.
-- [ ] **3. Validate runtime and typing.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: real in-process SMTP tests pass and downgrade rejection captures zero messages. Preserve the existing nodemailer/runtime versus typings constraint.
-- [ ] **4. Document and commit.** Suggested commit: `fix(mail): support required STARTTLS on port 587`. Real Gmail delivery belongs to Task 9; do not send customer email from unit tests.
+- [x] **2. Implement explicit TLS configuration.** Treat the string `false` consistently with current mail configuration. Ensure test helpers clear/set the added environment variable so suites cannot contaminate one another.
+- [x] **3. Validate runtime and typing.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: real in-process SMTP tests pass and downgrade rejection captures zero messages. Preserve the existing nodemailer/runtime versus typings constraint.
+- [x] **4. Document and commit.** Suggested commit: `fix(mail): support required STARTTLS on port 587`. Real Gmail delivery belongs to Task 9; do not send customer email from unit tests.
 
 ### Task 5: Build the shared runtime and serialize service deployment
 
@@ -306,7 +306,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | 1 — Workspace | Complete | `0ebbb6c` — `build: add Pulumi infrastructure workspace` (base `e4b7eda`); [PR #13](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/13). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start only when separately requested, from this branch tip or updated `main` after the PR merges. |
 | 2 — Infrastructure | Complete | `2c69399` — protected Hetzner/R2 resources; `2d480c5` — DNS rollback/SSH adoption fixes; [PR #14](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/14). Infra build/test/lint, 36 infra tests, root tests, frozen install and Ubuntu cloud-init schema passed; both review findings reproduced and fixed. | Task 3 may start only when separately requested, from this branch tip or updated `main` after merge. No real preview/apply. |
 | 3 — Storage | Complete | `53e437e` — AWS/R2 adapter, safe object keys and route tests; `f420a53` — isolated Graft monorepo tooling; [PR #15](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/15). Backend 79 tests, full build/test/lint matrix, frozen install, six MCP tools and four amd64 Docker checks passed; evidence below. | Task 4 requires a separate request. Live R2 upload/read/delete remains Task 9. |
-| 4 — SMTP | Not started | — | None |
+| 4 — SMTP | Complete | `c69abbb` — explicit required STARTTLS, isolated SMTP fixtures and environment documentation; [PR #16](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/16). Backend build/test/lint (87 tests), root tests and frozen install passed; evidence below. | Task 5 requires a separate request; real Gmail delivery remains Task 9. |
 | 5 — Runtime/deployment | Not started | — | Tasks 1–2 |
 | 6 — Backup/recovery | Not started | — | Task 5 |
 | 7 — CI/CD | Not started | — | Tasks 1–6 |
@@ -358,4 +358,19 @@ At the Task 2 handoff, no real cloud login, stack creation, authenticated previe
 - Ruling: `STORAGE_FORCE_PATH_STYLE` is optional and defaults to `true` in explicit storage mode, matching the EU R2 contract while allowing an explicit `false`. Cost if wrong: the operator must set `true` explicitly, as already shown in `.env.example`.
 - Published on `codex/hetzner-migration-task-3` as [PR #15](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/15) against `main`; this handoff records the completed checklist and PR URL. GitHub CI is checked separately on the final PR head.
 
-Task 3 and the requested Graft setup are complete. Task 4 remains unstarted. No real cloud login, authenticated preview/apply, production environment, DNS, data or deployment was changed; Task 9 owns the actual R2 test object upload/read/delete.
+At the Task 3 handoff, Task 4 was unstarted. No real cloud login, authenticated preview/apply, production environment, DNS, data or deployment was changed; Task 9 owns the actual R2 test object upload/read/delete.
+
+### Task 4 evidence — 2026-10-02
+
+- Started from merged Tasks 1–3 on `main` (`b0551f97ee062345102b09dc7311518ff33b525a`) in the existing isolated worktree, on `codex/hetzner-migration-task-4`. Used Node 24.14.1/pnpm 11.8.0. Implementation commit `c69abbb` is `fix(mail): support required STARTTLS on port 587`. Baseline frozen install and root tests passed.
+- The focused mail suite initially failed three assertions (7 passed): explicit STARTTLS was ignored, explicit `false` was ignored, and required-TLS mail was delivered to a plaintext catcher. After adding the production option alone, nine passed and the remaining fixture-isolation test failed. Resetting `MAIL_REQUIRE_TLS=false` in `configureMailEnv` made all 10 pass. The plaintext server explicitly answers STARTTLS with 502 rather than acknowledging an unsupported command.
+- The configuration tests observe arguments to the real Nodemailer transport without replacing it. Runtime tests deliver only to an in-process loopback server; required STARTTLS rejects with `ETLS`/`STARTTLS` and zero captured messages. Existing UTF-8, headers, reply-to and plaintext delivery still pass. Per-test environment restoration prevents new cases from contaminating one another.
+- With `MAIL_REQUIRE_TLS` absent, `requireTLS` still follows `MAIL_SECURE`; only the literal `false` disables an explicit setting. `.env.example` documents `MAIL_PORT=587`, `MAIL_SECURE=false`, `MAIL_REQUIRE_TLS=true` for Hetzner/Gmail and both flags false for a local catcher. Authentication, sender selection and the `IMail` interface are unchanged.
+- Fresh `pnpm nx run-many -t build,test,lint --projects=backend --skipNxCache --outputStyle=stream` passed TypeScript/ESLint and 7 suites/87 tests; the Superpowers completion run repeated that matrix at `c69abbb` and passed. Final `pnpm test --skipNxCache` passed all four root test targets: backend 87 tests, infra 36 tests, restaurant timezone/i18n and housing i18n. Changed TypeScript files passed Prettier and `git diff --check`. No dependency, lockfile or toolchain changes; the existing Nodemailer 9/v6 typings constraint and separate audit advisory remain intact.
+- Fresh-context Superpowers review of `b0551f9..c69abbb` found no Critical, Important or Minor issues. No corrections or deferred minors. The review checked the five cross-task concerns for interactions with this four-file implementation.
+- Ruling: successful Gmail delivery from Hetzner remains Task 9, as the plan requires. Cost if wrong: SMTP connectivity or successful-upgrade issues must be resolved there before cutover.
+- Ruling: unchanged operational behavior in Tasks 1–3 and 5–10 was reviewed for interaction with this change instead of revalidating separately scoped tasks. Cost if wrong: a missed integration issue must be resolved by later runtime/rehearsal checks before cutover.
+- Graft's review-time auto-refresh regenerated its marked `AGENTS.md` block and created `opencode.json`. Restored the committed navigation instructions, removed the generated file and recorded this confirmed tool side effect outside the generated block in root `AGENTS.md`. No Graft implementation changed.
+- Published on `codex/hetzner-migration-task-4` as [PR #16](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/16) against `main`; this committed handoff records the completed checklist and PR URL. GitHub CI is checked separately on the final PR head.
+
+Task 4 is complete and published. Task 5 remains unstarted. No production environment, customer email, cloud resource, DNS, data or deployment was changed; Task 9 owns the real Gmail delivery check.
