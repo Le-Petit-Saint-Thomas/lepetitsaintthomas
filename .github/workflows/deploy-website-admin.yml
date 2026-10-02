@@ -1,22 +1,5 @@
-# Deploy apps/website-admin (admin.lepetitsaintthomas.com) to AWS EC2 —
-# same pipeline as deploy-website-restaurant.yml: build + push
-# lepetitsaintthomas/web-admin to Docker Hub, copy the Caddyfile + compose
-# config to the box, then docker-compose pull + up and a validated Caddy
-# reload over SSH.
-#
-# - Runs only on pushes to main that touch the app, the shared workspace libs
-#   it builds from, or shared workspace files.
-# - Docker build context is the repo root with the app's Dockerfile
-#   (workspace-aware image; single pnpm-lock.yaml).
-# - Deploys queue instead of being cancelled mid-rollout.
-# - Gated on CI: the deploy job runs only after ci.yml has succeeded for the
-#   same commit (wait-for-ci job below). Manual workflow_dispatch bypasses
-#   the gate on purpose — it is the emergency/redeploy escape hatch.
-#
-# Secrets resolve environment -> repo -> org. EC2_* belong in the
-# `website-admin` GitHub environment (this app's own EC2 instance);
-# DOCKER_* need repo-level values (org-level secrets don't resolve on the
-# current GitHub plan). See README "CI / deploy".
+# Automatic target remains EC2 until the migration cutover. Manual Hetzner
+# rehearsal never changes DEPLOY_TARGET or checks EC2 as proof of target health.
 name: Deploy website-admin
 
 on:
@@ -30,8 +13,18 @@ on:
       - 'pnpm-workspace.yaml'
       - 'package.json'
       - '.dockerignore'
+      - '.github/scripts/hetzner-ssh.sh'
       - '.github/workflows/deploy-website-admin.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target (Hetzner rehearses the prepared host)'
+        type: choice
+        default: current
+        options: [current, hetzner]
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-website-admin-main
@@ -80,17 +73,35 @@ jobs:
           exit 1
 
   deploy:
-    name: Deploying to AWS EC2
+    name: Build and deploy selected target
     needs: wait-for-ci
     # Deploy behind a green CI gate; manual dispatch skips the gate (its
     # purpose), so accept the gate job being skipped on workflow_dispatch.
-    if: ${{ !cancelled() && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     environment: website-admin
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Resolve deployment target
+        id: target
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'ec2' }}
+          REQUESTED_TARGET: ${{ inputs.target || 'current' }}
+        run: |
+          automatic=${DEPLOY_TARGET:-ec2}
+          case "$automatic" in ec2|hetzner) ;; *) echo 'Invalid DEPLOY_TARGET' >&2; exit 2 ;; esac
+          case "${REQUESTED_TARGET:-current}" in
+            current) target=$automatic ;;
+            hetzner) target=hetzner ;;
+            *) echo 'Invalid manual deployment target' >&2; exit 2 ;;
+          esac
+          verify_public=true
+          if [[ $target == hetzner && $automatic != hetzner ]]; then verify_public=false; fi
+          printf 'target=%s\nverify_public=%s\n' "$target" "$verify_public" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -102,6 +113,7 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and Push Docker image
+        id: image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -109,13 +121,16 @@ jobs:
           file: apps/website-admin/Dockerfile
           # The EC2 host is x86_64; amd64 only (see the housing deploy note).
           platforms: linux/amd64
-          tags: lepetitsaintthomas/web-admin
+          tags: |
+            lepetitsaintthomas/web-admin:latest
+            lepetitsaintthomas/web-admin:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
             NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com
 
       - name: Copy Caddy and Docker Compose config to AWS EC2
+        if: steps.target.outputs.target == 'ec2'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -127,6 +142,7 @@ jobs:
           target: /home/ubuntu/app
 
       - name: Deploy to AWS EC2
+        if: steps.target.outputs.target == 'ec2'
         uses: appleboy/ssh-action@v1.2.5
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -148,6 +164,24 @@ jobs:
             # config never reaches the running server, then install + reload.
             caddy validate --adapter caddyfile --config ~/app/Caddyfile && sudo cp ~/app/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
+      - name: Prepare verified Hetzner SSH
+        if: steps.target.outputs.target == 'hetzner'
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+
+      - name: Deploy digest to Hetzner
+        if: steps.target.outputs.target == 'hetzner'
+        env:
+          IMAGE_REPOSITORY: lepetitsaintthomas/web-admin
+          IMAGE_REF: lepetitsaintthomas/web-admin@${{ steps.image.outputs.digest }}
+        run: |
+          [[ $IMAGE_REF == "$IMAGE_REPOSITORY"@sha256:* && ${IMAGE_REF#*@sha256:} =~ ^[0-9a-f]{64}$ ]]
+          ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh admin "$IMAGE_REF"
+
       # The SSH script above succeeds as soon as `docker-compose up -d`
       # returns, even if the container then crash-loops (real incident:
       # 2026-07-08 backend 502 from a missing prisma binary target). Poll the
@@ -156,6 +190,7 @@ jobs:
       # The root serves the login screen when unauthenticated — a 200 there
       # still proves the app is up.
       - name: Verify deployment health
+        if: steps.target.outputs.verify_public == 'true'
         run: |
           url="https://admin.lepetitsaintthomas.com/"
           # Up to ~2 minutes: 24 polls, 5s apart.
@@ -172,3 +207,8 @@ jobs:
           done
           echo "Deploy verification failed: $url never returned a healthy (2xx/3xx) status."
           exit 1
+
+      - name: Remove Hetzner SSH credentials
+        if: ${{ always() && steps.target.outputs.target == 'hetzner' }}
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi
