@@ -2,6 +2,7 @@ import { IRouter, Request, Response } from 'express';
 import multer from 'multer';
 import { Dependencies } from '@presentation/container';
 import { MENU_TYPES, MenuType } from '@domain/entities';
+import { getObjectKeyFromUrl } from '@infrastructure/storage/objectKey';
 import { isAuthenticated } from './auth';
 
 const upload = multer({
@@ -20,6 +21,10 @@ const upload = multer({
 
 export const Menu = ({ dependencies, router }: { dependencies: Dependencies; router: IRouter }) => {
   const { logger, menuRepository, storageService } = dependencies;
+  const objectKeyOptions = {
+    publicBaseUrl: process.env.STORAGE_PUBLIC_BASE_URL,
+    legacyS3Bucket: process.env.AWS_S3_BUCKET || process.env.STORAGE_BUCKET,
+  };
 
   // Get all menus (protected - for admin)
   router.get('/', isAuthenticated, async (_req: Request, res: Response) => {
@@ -114,7 +119,7 @@ export const Menu = ({ dependencies, router }: { dependencies: Dependencies; rou
           // Delete old PDF if uploading new one
           if (req.file && existingMenu.pdfUrl) {
             try {
-              const oldKey = existingMenu.pdfUrl.split('.amazonaws.com/')[1];
+              const oldKey = getObjectKeyFromUrl(existingMenu.pdfUrl, objectKeyOptions);
               if (oldKey) {
                 await storageService.deleteFile(oldKey);
               }
@@ -193,15 +198,15 @@ export const Menu = ({ dependencies, router }: { dependencies: Dependencies; rou
         return res.status(404).json({ error: 'Menu not found' });
       }
 
-      // Delete PDF from S3
+      // Delete PDF only when its URL belongs to this application's storage.
       if (existingMenu.pdfUrl) {
         try {
-          const key = existingMenu.pdfUrl.split('.amazonaws.com/')[1];
+          const key = getObjectKeyFromUrl(existingMenu.pdfUrl, objectKeyOptions);
           if (key) {
             await storageService.deleteFile(key);
           }
         } catch (deleteError) {
-          logger.warn({ message: 'Failed to delete PDF from S3', error: deleteError });
+          logger.warn({ message: 'Failed to delete PDF from storage', error: deleteError });
         }
       }
 

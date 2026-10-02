@@ -186,3 +186,22 @@ Keep this file for knowledge useful to almost every future agent session in this
 Do not repeat what the codebase already shows; point to the authoritative file or command instead.
 Prefer rewriting or pruning existing entries over appending new ones.
 When updating this file, preserve this bar for all agents and keep entries concise.
+
+<!-- graft:start -->
+## Graft code navigation
+
+Use the pinned CLI with `pnpm -w graft` from any workspace directory. Start with
+`pnpm -w graft map`, then `pnpm -w graft ask "<question>" --source`; use `--in
+apps/backend/` (or another scope) to narrow results. `skeleton <file>` lists an API
+and `callers <symbol>` traces dependencies. Confirm relevant source spans before
+editing; ranked query results are not exhaustive, so use `graft grep` or `rg` when
+you need every occurrence.
+
+The structural graph covers all apps, libs and infra without a model key. Run
+`pnpm -w graft build` after large changes or in a fresh checkout; queries refresh
+changed files automatically. `graft/` and `.graft/` stay local and gitignored.
+`.codex/config.toml` registers the project MCP server; README's "Code navigation
+with Graft" documents setup. Keep Graft in `tools/graft`: filtered pnpm installs
+also include root dev dependencies, so putting its native parsers at the root
+breaks app Docker builds. All Dockerfiles copy the tooling manifest only.
+<!-- graft:end -->

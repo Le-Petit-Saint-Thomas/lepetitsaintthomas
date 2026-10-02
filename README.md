@@ -35,7 +35,34 @@ pnpm nx show projects                 # list projects
 
 Nx infers targets from each project's `package.json` scripts and caches build/test/lint. Backend targets depend on `prisma:generate`, so the Prisma client is generated automatically. The libs' `build` target is a standalone typecheck (`tsc --noEmit`); their real compilation happens inside the consuming Next builds.
 
-Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui`, `infra` (set via the `nx.name` field, independent of the package names).
+Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui`, `infra` and `graft-tooling` (set via `nx.name`, independent of package names). The developer-only `graft-tooling` package has no build/test/lint targets.
+
+## Code navigation with Graft
+
+[Graft](https://github.com/trailhq/Graft) is pinned in the `tools/graft` workspace.
+The root command runs its local CLI; isolating it keeps native parsers out of
+filtered application Docker installs (pnpm includes root dependencies there).
+Its structural graph covers all apps, shared libraries and infrastructure using
+local tree-sitter parsing; no model key is needed. After a frozen install:
+
+```sh
+pnpm graft build
+pnpm graft check
+pnpm graft map
+pnpm graft ask "menu upload and deletion" --source
+```
+
+Run these from the repository root. Queries automatically refresh changed source
+files. `graft/` and `.graft/` are ignored local caches, excluded from Docker contexts.
+Keep the graph out of Git and rebuild it in each checkout. Root `AGENTS.md` records
+the navigation workflow, and `.codex/config.toml` registers the pinned MCP server
+for this trusted project. Restart Codex after installing to load its six tools.
+The MCP command resolves the workspace root even when a chat starts inside an app.
+
+To refresh the generated agent instructions, run
+`pnpm graft init --agents agents --no-global --no-mcp --no-hooks --no-build`. This keeps setup local to
+the repository. Structural commands do not use an LLM; `--deep` is optional and
+requires separately configured provider credentials.
 
 ## Infrastructure commands
 
@@ -99,4 +126,4 @@ The app Dockerfiles build from the repo root context so dependencies install thr
 
 ## Planned Hetzner migration
 
-The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. Tasks 1–2 provide the offline workspace and tested resource definitions. Live provisioning, cutover and retirement remain subsequent tasks.
+The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. Tasks 1–3 provide the offline workspace, tested resource definitions and AWS/R2 storage compatibility. Live provisioning, cutover and retirement remain subsequent tasks.

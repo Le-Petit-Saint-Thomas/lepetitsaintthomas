@@ -3,26 +3,86 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { IStorageService } from '@application/interfaces';
 
-export const buildStorageService = (): IStorageService => {
-  const region = process.env.AWS_REGION || 'eu-west-3';
+const storageVariables = [
+  'STORAGE_ENDPOINT',
+  'STORAGE_REGION',
+  'STORAGE_BUCKET',
+  'STORAGE_ACCESS_KEY_ID',
+  'STORAGE_SECRET_ACCESS_KEY',
+  'STORAGE_PUBLIC_BASE_URL',
+  'STORAGE_FORCE_PATH_STYLE',
+];
 
-  // If running on EC2 with IAM role, credentials are automatic
-  // If running locally, use env vars
-  const s3Client = process.env.AWS_ACCESS_KEY_ID
-    ? new S3Client({
-        region,
+const storageUrl = (name: string): string => {
+  try {
+    const url = new URL(process.env[name]!);
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+      throw new Error();
+    }
+    return url.href.replace(/\/+$/, '');
+  } catch {
+    throw new Error(
+      `Invalid ${name}: expected an HTTPS URL without credentials, query or fragment`,
+    );
+  }
+};
+
+const readStorageConfig = (): {
+  clientConfig: S3ClientConfig;
+  bucketName: string;
+  publicBaseUrl: string;
+} => {
+  if (storageVariables.some((name) => process.env[name] !== undefined)) {
+    const required = storageVariables.filter((name) => name !== 'STORAGE_FORCE_PATH_STYLE');
+    required.forEach((name) => {
+      if (!process.env[name]?.trim()) throw new Error(`Missing or empty ${name}`);
+    });
+    const forcePathStyle = process.env.STORAGE_FORCE_PATH_STYLE;
+    if (forcePathStyle !== undefined && forcePathStyle !== 'true' && forcePathStyle !== 'false') {
+      throw new Error('Invalid STORAGE_FORCE_PATH_STYLE: expected true or false');
+    }
+
+    return {
+      clientConfig: {
+        endpoint: storageUrl('STORAGE_ENDPOINT'),
+        region: process.env.STORAGE_REGION!,
+        credentials: {
+          accessKeyId: process.env.STORAGE_ACCESS_KEY_ID!,
+          secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY!,
+        },
+        forcePathStyle: forcePathStyle !== 'false',
+      },
+      bucketName: process.env.STORAGE_BUCKET!,
+      publicBaseUrl: storageUrl('STORAGE_PUBLIC_BASE_URL'),
+    };
+  }
+
+  const region = process.env.AWS_REGION || 'eu-west-3';
+  const bucketName = process.env.AWS_S3_BUCKET || '';
+  return {
+    clientConfig: {
+      region,
+      // No explicit keys on EC2: retain the SDK's IAM-role credential chain.
+      ...(process.env.AWS_ACCESS_KEY_ID && {
         credentials: {
           accessKeyId: process.env.AWS_ACCESS_KEY_ID,
           secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
         },
-      })
-    : new S3Client({ region });
+      }),
+    },
+    bucketName,
+    publicBaseUrl: `https://${bucketName}.s3.${region}.amazonaws.com`,
+  };
+};
 
-  const bucketName = process.env.AWS_S3_BUCKET || '';
+export const buildStorageService = (): IStorageService => {
+  const { clientConfig, bucketName, publicBaseUrl } = readStorageConfig();
+  const s3Client = new S3Client(clientConfig);
 
   return {
     uploadFile: async (key: string, buffer: Buffer, contentType: string): Promise<string> => {
@@ -34,7 +94,7 @@ export const buildStorageService = (): IStorageService => {
       });
 
       await s3Client.send(command);
-      return `https://${bucketName}.s3.${region}.amazonaws.com/${key}`;
+      return `${publicBaseUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
     },
 
     deleteFile: async (key: string): Promise<void> => {

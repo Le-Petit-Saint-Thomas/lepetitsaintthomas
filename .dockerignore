@@ -8,12 +8,20 @@
 **/*.tsbuildinfo
 .nx
 .superpowers
+.codex
+.graft
+graft
 apps/backend/data
 
 # App images need only the infra workspace manifest for frozen installs.
 # Keep infrastructure code, stack config, state and credentials out of context.
 infra/**
 !infra/package.json
+
+# App frozen installs need the tooling manifest, never its source or graph.
+tools/**
+!tools/graft/
+!tools/graft/package.json
 
 # website-housing environment files (pass via docker-compose env_file or
 # runtime env vars) and content not needed in its image

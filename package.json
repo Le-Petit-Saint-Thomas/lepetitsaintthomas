@@ -6,7 +6,8 @@
   "scripts": {
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
-    "lint": "nx run-many -t lint"
+    "lint": "nx run-many -t lint",
+    "graft": "DO_NOT_TRACK=1 tools/graft/node_modules/.bin/graft"
   },
   "devDependencies": {
     "nx": "23.0.1"

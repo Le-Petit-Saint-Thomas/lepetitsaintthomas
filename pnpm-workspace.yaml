@@ -2,6 +2,7 @@ packages:
   - apps/*
   - libs/*
   - infra
+  - tools/*
 overrides:
   # pg-protocol >=1.11 ships Buffer<T> generics that need @types/node >=22;
   # backend is on TS 4.8 / @types/node 18 — pin to the version its original
@@ -39,6 +40,21 @@ allowBuilds:
   # Pulumi's protobufjs ships its runtime; postinstall only warns about ranges.
   protobufjs: false
   sharp: true
+  # Graft's native parsers (isolated developer-only tools/graft workspace).
+  tree-sitter: true
+  tree-sitter-go: true
+  tree-sitter-java: true
+  tree-sitter-javascript: true
+  tree-sitter-kotlin: true
+  tree-sitter-php: true
+  tree-sitter-python: true
+  tree-sitter-swift: true
+  tree-sitter-typescript: true
+  '@davisvaughan/tree-sitter-r': true
+  # Kotlin ships generated parser sources; its generator CLI is not used here.
+  tree-sitter-cli: false
+  # Graft's postinstall only prints a setup hint and records install telemetry.
+  '@nanonets/graft': false
 minimumReleaseAgeExclude:
   # Exact SDK version required by the reviewed migration design.
   - '@pulumi/pulumi@3.267.0'

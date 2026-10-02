@@ -25,6 +25,7 @@ COPY apps/website-housing/package.json apps/website-housing/
 COPY libs/api-hooks/package.json libs/api-hooks/
 COPY libs/shared-ui/package.json libs/shared-ui/
 COPY infra/package.json infra/
+COPY tools/graft/package.json tools/graft/
 
 # Install this app's dependencies with a frozen lockfile (devDependencies
 # included: tsc builds here and the prisma CLI runs migrations at startup)
