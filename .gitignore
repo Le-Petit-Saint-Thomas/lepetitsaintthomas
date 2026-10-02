@@ -8,6 +8,10 @@ dist/
 coverage/
 .DS_Store
 
+# Hetzner runtime secrets/state are transferred privately, never committed.
+/deploy/hetzner/env/*.env
+/deploy/hetzner/image-refs.env
+
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 /.graft/

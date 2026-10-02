@@ -1,0 +1,40 @@
+(security_headers) {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+lepetitsaintthomas.com {
+	import security_headers
+	# Next.js retains /admin(/:path*) redirects, including query strings.
+	reverse_proxy 127.0.0.1:3000
+}
+
+admin.lepetitsaintthomas.com {
+	import security_headers
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 127.0.0.1:3001
+}
+
+api.lepetitsaintthomas.com {
+	import security_headers
+	# Caddy supplies X-Forwarded-Proto/Host/For; backend trusts one proxy.
+	reverse_proxy 127.0.0.1:4000
+}
+
+leclosdupetitsaintthomas.com {
+	import security_headers
+	reverse_proxy 127.0.0.1:3002
+}
+
+www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
+	redir https://lepetitsaintthomas.com{uri} permanent
+}
+
+www.leclosdupetitsaintthomas.com {
+	redir https://leclosdupetitsaintthomas.com{uri} permanent
+}
