@@ -61,7 +61,7 @@ jobs:
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
-            echo "Target: $DEPLOY_TARGET. Host checks include backup, disk, memory/swap, OOM and all four loopback services."
+            echo "Target: $DEPLOY_TARGET. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
             echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
             echo 'Four scheduled checks/day after activation; include measured per-run minutes in the cost review.'
             if [[ $DEPLOY_TARGET != hetzner ]]; then

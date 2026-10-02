@@ -43,4 +43,15 @@ for service in backend restaurant admin housing; do
     problem "$service: unavailable on target loopback"
   fi
 done
+# /health is liveness only. This public, single-day read reaches Prisma and
+# PostgreSQL through the backend's configured connection. Discard its body and
+# reject redirects: a reachable login/error page is not database readiness.
+database_url='http://127.0.0.1:4000/blocked-dates?from=2000-01-01&to=2000-01-01'
+database_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --connect-timeout 5 --max-time 10 "$database_url") || database_status=000
+if [[ $database_status == 200 ]]; then
+  echo 'Application database read: healthy'
+else
+  problem "Application database read failed (HTTP $database_status)"
+fi
 exit "$failed"

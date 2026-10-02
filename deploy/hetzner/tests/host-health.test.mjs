@@ -16,6 +16,7 @@ function fixture(t, marker = '1999994600\n') {
   executable(join(root, 'bin/date'), 'printf "2000000000\\n"');
   executable(join(root, 'bin/df'), 'printf "Use%%\\n%s%%\\n" "${DISK_USAGE:-84}"');
   executable(join(root, 'bin/free'), 'printf "Mem: available fixture\\nSwap: fixture\\n"');
+  executable(join(root, 'bin/curl'), 'printf "%s\\n" "$*" > "$LPST_ROOT/db-check"; [[ ${DATABASE_HTTP_STATUS:-200} != unavailable ]] || exit 28; printf "%s" "${DATABASE_HTTP_STATUS:-200}"');
   executable(join(root, 'scripts/check-service.sh'), 'echo "$1" >> "$LPST_ROOT/checks"; [[ $1 != "${FAILED_SERVICE:-none}" ]]');
   return {
     root,
@@ -61,4 +62,26 @@ test('an unavailable service fails monitoring while the other services are still
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /admin/i);
   assert.deepEqual(readFileSync(join(f.root, 'checks'), 'utf8').trim().split('\n').sort(), ['admin', 'backend', 'housing', 'restaurant']);
+});
+
+test('fresh backup and healthy liveness cannot conceal a database failure', t => {
+  for (const status of ['500', '302', 'unavailable']) {
+    const f = fixture(t, '2000000000\n');
+    const result = f.run({ DATABASE_HTTP_STATUS: status });
+    assert.notEqual(result.status, 0, 'database failure must fail the monitor');
+    assert.match(result.stderr, /database/i);
+    assert.deepEqual(readFileSync(join(f.root, 'checks'), 'utf8').trim().split('\n').sort(), ['admin', 'backend', 'housing', 'restaurant']);
+  }
+});
+
+test('monitor reads the database through a bounded anonymous application query', t => {
+  const f = fixture(t, '2000000000\n');
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(existsSync(join(f.root, 'db-check')), 'a database-backed query is required');
+  const request = readFileSync(join(f.root, 'db-check'), 'utf8');
+  assert.match(request, /http:\/\/127\.0\.0\.1:4000\/blocked-dates\?from=2000-01-01&to=2000-01-01/);
+  assert.match(request, /--connect-timeout 5 --max-time 10/);
+  assert.match(request, /--output \/dev\/null/);
+  assert.doesNotMatch(request, /--location|--data|--request (POST|PUT|DELETE)/);
 });
