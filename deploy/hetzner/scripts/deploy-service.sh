@@ -74,6 +74,9 @@ done > "$transaction/candidate.env"
 compose "$transaction/candidate.env" config --quiet
 # Pull before committing state. A registry failure must leave the running image intact.
 compose "$transaction/candidate.env" pull "$service"
+# A fresh completed/uploaded backup is mandatory immediately before a backend
+# image can run migrations. Share FD 9 instead of opening a nested lock.
+if [[ $service == backend ]]; then bash "$root/scripts/backup-db.sh" --lock-held; fi
 rollout_pending=1
 mv -f -- "$transaction/candidate.env" "$root/image-refs.env"
 compose "$root/image-refs.env" up -d --no-deps --no-build --pull never "$service"

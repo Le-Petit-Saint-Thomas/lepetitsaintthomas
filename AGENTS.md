@@ -73,8 +73,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   config installer. `infra:test` includes the Linux deployment tests (Docker on
   macOS/unprivileged Linux); `infra:test:deploy` runs them alone. Config installation
   starts no containers, and accepts initial image refs only on a fresh stack.
-  The root-owned helper is installed separately in Task 9; never replace it from
-  staged configuration. Backend backup gating remains Task 6 before live rollout.
+  The root-owned helper and backup timer units are installed separately in Task 9;
+  never replace privileged entrypoints from staged configuration. Backend rollouts
+  require a fresh encrypted R2 backup under the shared lock. Recovery targets a new
+  isolated database only; README defines the protected env/identity and timestamp contracts.
 
 - **pnpm overrides in `pnpm-workspace.yaml` are load-bearing.** They pin
   `pg-protocol`, `logform`, `@types/pg`, and (scoped to housing's

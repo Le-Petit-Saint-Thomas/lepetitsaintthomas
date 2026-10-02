@@ -27,7 +27,7 @@ install -d -m 0700 -o root -g root -- "$history"
 transaction=$(mktemp -d "$history/config.XXXXXXXX")
 mkdir "$transaction/candidate" "$transaction/previous"
 mutating=0; keep_history=0; caddy_changed=0; validation_directory=
-files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh)
+files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh scripts/backup-db.sh scripts/restore-db.sh)
 
 atomic_copy() {
   local source=$1 destination=$2 mode=${3:-preserve} temporary
@@ -76,7 +76,7 @@ while IFS= read -r -d '' entry; do
   if [[ -d $entry && ! -L $entry && $relative == scripts ]]; then continue; fi
   [[ -f $entry && ! -L $entry && $(stat -c %s -- "$entry") -le 1048576 ]] || fail 'Staging contains a link, special file or oversized file'
   case "$relative" in
-    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh) ;;
+    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh|scripts/backup-db.sh|scripts/restore-db.sh) ;;
     *) fail 'Unexpected staging content' ;;
   esac
 done < <(find "$transaction/candidate" -mindepth 1 -print0)
@@ -107,7 +107,7 @@ while IFS= read -r line || [[ -n $line ]]; do
   refs[$key]=$value
 done < "$refs_file"
 [[ ${#refs[@]} == 4 ]] || fail 'All four image references are required'
-for name in deploy-service.sh apply-config.sh check-service.sh; do bash -n "$transaction/candidate/scripts/$name"; done
+for name in deploy-service.sh apply-config.sh check-service.sh backup-db.sh restore-db.sh; do bash -n "$transaction/candidate/scripts/$name"; done
 docker compose -p lpst -f "$transaction/candidate/compose.yaml" --project-directory "$root" --env-file "$refs_file" config --quiet
 
 # Caddy validation provisions modules (including log writers). Adapt as the

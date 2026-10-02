@@ -1,129 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm, copyFile, symlink, chmod } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, chmod } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const runtime = fileURLToPath(new URL('../', import.meta.url));
-const repositories = {
-  backend: 'lepetitsaintthomas/backend', restaurant: 'lepetitsaintthomas/web-restaurant',
-  admin: 'lepetitsaintthomas/web-admin', housing: 'lepetitsaintthomas/web-housing',
-};
-const image = (service, digit) => `${repositories[service]}@sha256:${digit.repeat(64)}`;
-const previous = { BACKEND_IMAGE: image('backend', '1'), RESTAURANT_IMAGE: image('restaurant', '2'), ADMIN_IMAGE: image('admin', '3'), HOUSING_IMAGE: image('housing', '4') };
-const refsText = refs => Object.entries(refs).map(([key, value]) => `${key}=${value}\n`).join('');
-const parseRefs = text => Object.fromEntries(text.trim().split('\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
-
-// Only external commands are faked. The scripts, flock, filesystem transactions,
-// child processes and concurrent writers are real Linux behavior.
-const fakeSource = `
-import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import path from 'node:path';
-const args = process.argv.slice(2);
-const root = process.env.LPST_ROOT;
-const record = { command: COMMAND, args };
-const valueAfter = flag => args[args.indexOf(flag) + 1];
-const readRefs = filename => Object.fromEntries(readFileSync(filename, 'utf8').trim().split('\\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
-const pause = async value => { if (value) await new Promise(resolve => setTimeout(resolve, Number(value))); };
-if (COMMAND === 'docker') {
-  if (args[0] !== 'compose' || !args.includes('-p') || valueAfter('-p') !== 'lpst') process.exit(99);
-  const refs = readRefs(valueAfter('--env-file'));
-  const service = args.at(-1);
-  if (args.includes('pull') || args.includes('up')) record.image = refs[service.toUpperCase() + '_IMAGE'];
-  appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  if (args.includes('config')) {
-    if (!args.includes('--quiet')) process.exit(98);
-    if (readFileSync(valueAfter('-f'), 'utf8').includes('INVALID_COMPOSE')) process.exit(1);
-  } else if (args.includes('pull')) {
-    await pause(process.env.FAKE_PULL_DELAY);
-    if (record.image === process.env.FAKE_PULL_FAILURE) process.exit(1);
-  } else if (args.includes('up')) {
-    writeFileSync(path.join(root, 'state', 'active-' + service), record.image);
-    await pause(process.env.FAKE_UP_DELAY);
-    if (record.image === process.env.FAKE_UP_FAILURE) process.exit(1);
-  } else process.exit(97);
-} else if (COMMAND === 'curl') {
-  appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  const services = { 'http://127.0.0.1:4000/health': 'backend', 'http://127.0.0.1:3000/': 'restaurant', 'http://127.0.0.1:3001/': 'admin', 'http://127.0.0.1:3002/': 'housing' };
-  const service = services[args.at(-1)];
-  if (!service) process.exit(96);
-  const filename = path.join(root, 'state', 'active-' + service);
-  const active = existsSync(filename) ? readFileSync(filename, 'utf8') : '';
-  process.stdout.write(process.env.FAKE_ALL_UNHEALTHY || active === process.env.FAKE_UNHEALTHY_IMAGE ? '503' : (process.env.FAKE_HTTP_STATUS || '200'));
-} else if (COMMAND === 'caddy') {
-  appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  if (!['adapt', 'validate'].includes(args[0])) process.exit(95);
-  if (args[0] === 'adapt' && valueAfter('--adapter') !== 'caddyfile') process.exit(95);
-  await pause(process.env.FAKE_CADDY_DELAY);
-  const source = readFileSync(valueAfter('--config') === '-' ? 0 : valueAfter('--config'), 'utf8');
-  if (source.includes('INVALID_CADDY')) process.exit(1);
-  if (args[0] === 'adapt') process.stdout.write(JSON.stringify({ fixture_source: source }));
-} else if (COMMAND === 'systemctl') {
-  appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  if (args.join(' ') !== 'reload caddy') process.exit(94);
-  const marker = path.join(root, 'state', 'reload-failed');
-  if (process.env.FAKE_RELOAD_FAILURE && !existsSync(marker)) { writeFileSync(marker, '1'); process.exit(1); }
-} else if (COMMAND === 'cp') {
-  if (process.env.FAKE_ROLLBACK_COPY_FAILURE && args.at(-2)?.endsWith('/previous/compose.yaml')) {
-    writeFileSync(args.at(-1), 'PARTIAL');
-    process.exit(1);
-  }
-  const { spawnSync } = await import('node:child_process');
-  process.exit(spawnSync('/bin/cp', args, { stdio: 'inherit' }).status ?? 1);
-}
-`;
-
-async function fixture(t) {
-  assert.equal(process.platform, 'linux', 'run deployment tests on Linux with real flock (see test-deploy.sh)');
-  const root = await mkdtemp(path.join(tmpdir(), 'lpst-deploy-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await chmod(root, 0o755);
-  await writeFile(`${root}/calls.jsonl`, '', { mode: 0o666 });
-  await chmod(`${root}/calls.jsonl`, 0o666);
-  for (const name of ['env', 'scripts', 'state', 'staging', 'bin', 'data/postgres']) await mkdir(path.join(root, name), { recursive: true });
-  for (const service of ['backend', 'postgres', 'restaurant', 'admin', 'housing']) await writeFile(path.join(root, 'env', `${service}.env`), 'FIXTURE_ONLY=not-a-secret\n');
-  await writeFile(path.join(root, 'data/postgres', 'sentinel'), 'database must survive');
-  await writeFile(path.join(root, 'image-refs.env'), refsText(previous));
-  await writeFile(path.join(root, 'compose.yaml'), 'old compose\n');
-  await writeFile(path.join(root, 'Caddyfile'), 'old Caddy\n');
-  await writeFile(path.join(root, 'host-Caddyfile'), 'old Caddy\n');
-  for (const name of ['deploy-service.sh', 'apply-config.sh', 'check-service.sh']) {
-    const source = path.join(runtime, 'scripts', name);
-    assert.ok(existsSync(source), `${name} is required to implement the deployment contract`);
-    await copyFile(source, path.join(root, 'scripts', name));
-  }
-  for (const command of ['docker', 'curl', 'caddy', 'systemctl', 'cp']) {
-    await writeFile(path.join(root, 'bin', command), '#!/usr/bin/env node\n' + fakeSource.replaceAll('COMMAND', JSON.stringify(command)), { mode: 0o755 });
-  }
-  const env = { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, LPST_ROOT: root, LPST_CADDY_CONFIG: `${root}/host-Caddyfile`, LPST_CONFIG_HISTORY: `${root}/config-history`, LPST_HEALTH_TIMEOUT_SECONDS: '1', FAKE_CALLS: `${root}/calls.jsonl` };
-  for (const key of Object.keys(env)) if (key.startsWith('FAKE_') && key !== 'FAKE_CALLS') delete env[key];
-  const start = (name, args = [], overrides = {}) => {
-    const child = spawn('bash', [path.join(root, 'scripts', name), ...args], { env: { ...env, ...overrides }, stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = '', stderr = '';
-    child.stdout.on('data', data => stdout += data);
-    child.stderr.on('data', data => stderr += data);
-    const result = new Promise((resolve, reject) => {
-      child.on('error', reject);
-      child.on('close', (code, signal) => resolve({ code, signal, stdout, stderr }));
-    });
-    return { child, result };
-  };
-  const calls = async () => existsSync(env.FAKE_CALLS) ? (await readFile(env.FAKE_CALLS, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
-  return { root, env, start, run: (name, args, overrides) => start(name, args, overrides).result, calls, refs: async () => parseRefs(await readFile(`${root}/image-refs.env`, 'utf8')) };
-}
-
-async function stage(f, { refs = false, compose = 'new compose\n', caddy = 'new Caddy\n' } = {}) {
-  const directory = await mkdtemp(`${f.root}/staging/config.`);
-  await mkdir(`${directory}/scripts`);
-  await writeFile(`${directory}/compose.yaml`, compose);
-  await writeFile(`${directory}/Caddyfile`, caddy);
-  for (const name of ['deploy-service.sh', 'apply-config.sh', 'check-service.sh']) await copyFile(`${f.root}/scripts/${name}`, `${directory}/scripts/${name}`);
-  if (refs) await writeFile(`${directory}/image-refs.env`, refsText(previous));
-  return directory;
-}
+import { runtime, image, previous, refsText, fixture, stage } from './runtime-fixture.mjs';
 
 const upCalls = calls => calls.filter(call => call.command === 'docker' && call.args.includes('up'));
 function assertTargeted(calls, service) {
@@ -206,6 +88,37 @@ test('rollback health failure preserves old refs and reports that recovery needs
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);
   assert.match(result.stderr, /rollback.*(failed|unhealthy|attention)/i);
+});
+
+test('backend rollout aborts before any image mutation when its fresh backup fails', async t => {
+  const f = await fixture(t);
+  await writeFile(`${f.root}/state/last-backup-success`, '1700000000\n');
+  const result = await f.run('deploy-service.sh', ['backend', image('backend', 'a')], { FAKE_UPLOAD_FAILURE: '1' });
+  assert.notEqual(result.code, 0);
+  assert.deepEqual(await f.refs(), previous);
+  assert.equal(upCalls(await f.calls()).length, 0);
+  assert.equal(await readFile(`${f.root}/state/last-backup-success`, 'utf8'), '1700000000\n');
+});
+
+test('backend rollout backs up inside its existing lock before starting the candidate', { timeout: 10000 }, async t => {
+  const f = await fixture(t);
+  const result = await f.run('deploy-service.sh', ['backend', image('backend', 'a')]);
+  assert.equal(result.code, 0, result.stderr);
+  const calls = await f.calls();
+  assert.equal(calls.filter(call => call.operation === 'pg_dump').length, 1);
+  assert.ok(calls.findIndex(call => call.command === 'upload-complete') < calls.findIndex(call => call.command === 'docker' && call.args.includes('up')));
+  assert.match(await readFile(`${f.root}/state/last-backup-success`, 'utf8'), /^\d+\n$/);
+  assertTargeted(calls, 'backend');
+});
+
+test('all website deployments work without backup credentials and never dump PostgreSQL', async t => {
+  const f = await fixture(t);
+  await rm(`${f.root}/env/backup.env`);
+  for (const service of ['admin', 'restaurant', 'housing']) {
+    const result = await f.run('deploy-service.sh', [service, image(service, 'a')]);
+    assert.equal(result.code, 0, result.stderr);
+  }
+  assert.ok((await f.calls()).every(call => call.command !== 'aws' && call.operation !== 'pg_dump'));
 });
 
 test('loopback health checks use the four correct URLs and accept redirects without following them', async t => {

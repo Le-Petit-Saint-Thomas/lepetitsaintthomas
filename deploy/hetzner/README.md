@@ -13,9 +13,12 @@ define provisioning/rehearsal and the later backup/cutover gates.
 | `/opt/lpst/Caddyfile`, `/etc/caddy/Caddyfile` | Shared routing source and host Caddy configuration |
 | `/opt/lpst/image-refs.env` | Four current Docker Hub digest references; parsed as data |
 | `/opt/lpst/env/{backend,postgres,restaurant,admin,housing}.env` | Private runtime environment files (mode 0600) |
-| `/opt/lpst/scripts/` | Installed service deployment and loopback check commands |
+| `/opt/lpst/scripts/` | Installed rollout, health, backup and isolated restore commands |
+| `/opt/lpst/env/backup.env` | Separate private EU R2 credentials and public age recipient, owned by `deploy`, mode 0600 |
 | `/opt/lpst/data/postgres` | Persistent PostgreSQL data, outside configuration/history |
-| `/opt/lpst/deploy.lock` | One lock for deployments, configuration and future backups |
+| `/opt/lpst/deploy.lock` | One lock for deployments, configuration, backups and isolated restores |
+| `/opt/lpst/state/last-backup-success` | Atomic Unix UTC upload-completion timestamp, mode 0600 |
+| `/opt/lpst/state/backup.*`, `/opt/lpst/state/restore.*` | Private transient ciphertext and diagnostics; removed on handled exit |
 | `/opt/lpst/state/deploy.*` | Temporary, unique image transactions; removed on exit |
 | `/opt/lpst/staging/config.*` | Unique configuration uploads |
 | `/var/lib/lpst/config-history/config.*` | Root-private snapshots of installed/previous configuration |
@@ -53,7 +56,7 @@ Its `LPST_ROOT`, `LPST_CADDY_CONFIG` and `LPST_CONFIG_HISTORY` overrides allow t
 offline tests to stay within temporary directories; normal sudo uses host defaults.
 
 Transfer filled environment files privately before installation. Copy `compose.yaml`,
-`Caddyfile` and the three `scripts/*.sh` into a fresh directory created with
+`Caddyfile` and all five `scripts/*.sh` into a fresh directory created with
 `mktemp -d /opt/lpst/staging/config.XXXXXXXX`. On the **first** installation only,
 include `image-refs.env` containing all four real build digests. Subsequent config
 uploads must omit it; app rollouts own live image references.
@@ -107,13 +110,74 @@ and retains unrelated services, PostgreSQL, volumes and previous images.
 A failed pull leaves state untouched. Failed startup/health or a handled termination
 restores previous refs and attempts the previous image; the deployment still exits
 nonzero. Failed recovery reports operator attention. Image rollback cannot undo
-database migrations; compatible migrations and the fresh backend backup hook are
-Task 6's required addition before operational deployment. SIGKILL/power loss cannot
+database migrations. After pulling the candidate and before changing image refs,
+a backend rollout requires a new completed encrypted R2 backup, using its inherited
+lock descriptor. Any dump/encryption/upload failure aborts before startup, even
+when the existing marker is recent. Website rollouts do not back up the database.
+Keep migrations compatible with the previous image. SIGKILL/power loss cannot
 run shell traps; retained config/images and the later recovery runbook cover that case.
 
 Health checks use backend `/health` and each website `/`, accept 2xx/3xx, discard
 response bodies and never follow redirects to public EC2 targets. The timeout is
 120 seconds maximum; `LPST_HEALTH_TIMEOUT_SECONDS=1..120` can shorten diagnostics.
+
+## Encrypted database backups and isolated recovery
+
+`backup-db.sh` reads `/opt/lpst/env/backup.env` as literal data, not shell code.
+Use [the example](env/backup.env.example), with the EU endpoint, region `auto`,
+private `lpst-db-backups` bucket, its own bucket-scoped credentials and one public
+age recipient. The private identity stays in off-server recovery storage and is
+supplied only for restoration. Menu credentials, ambient AWS profiles/session
+tokens and EC2 roles cannot redirect a backup. The bucket's 30-day expiration is
+defined in `infra/src/cloudflare.ts`; this command never deletes retained backups.
+
+```bash
+/opt/lpst/scripts/backup-db.sh
+```
+
+The whole configured PostgreSQL database is dumped in [custom format](https://www.postgresql.org/docs/15/app-pgdump.html),
+including all schemas, session data, migration history, sequences and large objects.
+Plaintext passes directly from `pg_dump` into [age](https://github.com/FiloSottile/age).
+Only ciphertext is staged in a private temporary directory; the complete pipeline
+must succeed before [upload](https://docs.aws.amazon.com/cli/latest/reference/s3/cp.html).
+Objects use unique UTC `postgres/YYYY-MM-DD/YYYYMMDDTHHMMSSZ-ID.dump.age` keys.
+After successful upload the marker is atomically replaced with completion seconds
+since the Unix epoch. Dump, encryption, upload or handled interruption leaves its
+previous value intact. Reserve disk for one encrypted dump. SIGKILL/power loss can
+leave ciphertext/private diagnostics in `state/backup.*`; inspect and remove those
+after confirming no operation holds the lock. Stage failures produce generic errors,
+without printing credentials or row contents.
+
+Task 9's operator installs the reviewed `systemd/lpst-db-backup.{service,timer}`
+as root-owned units under `/etc/systemd/system`, then reloads systemd. Enable the
+timer only after the target database is restored, backup credentials are installed
+and a first backup/recovery succeeds. It runs on every UTC hour with persistent
+catch-up after downtime. The service runs as `deploy`, has Docker access, uses
+private temporary files and a 15-minute timeout, and fails visibly in the journal.
+Staged configuration cannot install privileged units; unit changes use the trusted
+operator path. Task 7 adds external missing/stale-marker checks.
+
+Recovery requires a new isolated database name of at most 63 lowercase ASCII
+letters/digits/underscores, starting with a letter or underscore. Download a trusted
+encrypted archive privately and temporarily supply an identity owned by the caller
+with mode 0600 or 0400:
+
+```bash
+AGE_BACKUP_IDENTITY_FILE=/secure/temporary-recovery-identity \
+  /opt/lpst/scripts/restore-db.sh /secure/downloaded.dump.age recovery_check
+```
+
+The command takes the shared lock, reads the configured live database from the
+PostgreSQL container, refuses that name and maintenance databases, and creates a
+new target from `template0`. It refuses an existing target. Decryption streams into
+[`pg_restore --exit-on-error --single-transaction`](https://www.postgresql.org/docs/15/app-pgrestore.html),
+without a database-creation or cleaning option. Failure removes only the database
+created by this invocation; success retains it for schema/count/application checks.
+Remove that isolated database and temporary identity after verification. Neither
+this recovery check nor an image rollback replaces the live database; stopped-target
+migration and write-preserving rollback are the later operator runbook's procedures.
+Logical database dumps do not include cluster roles or host configuration; preserve
+those recovery materials encrypted off-server too.
 
 ## Offline checks
 
@@ -124,10 +188,16 @@ pnpm nx run infra:test:deploy
 This runs real Bash/flock transactions with Docker/curl/systemctl fakes in temporary
 directories. Caddy ordinary failures use fakes; validation security regressions use
 the real Caddy binary and service UID. The runner builds a tool-only fixture image
-from Node `24.14.1-slim` and Caddy `2.11.4` with a read-only workspace mount and no
+from Node `24.14.1-bookworm-slim` and Caddy `2.11.4`, adding PostgreSQL 15, age and
+systemd verification tools, with a read-only workspace mount and no
 container networking during tests. A root Linux runner with `/usr/bin/caddy` and
-the `caddy` service user can run `node --test deploy/hetzner/tests/deployment.test.mjs`
-directly. Fixtures never touch live host configuration.
+the `caddy` service user, age, PostgreSQL 15 (`initdb` on `PATH`, `postgres` user)
+and `systemd-analyze` can use the native runner. It verifies units against a
+disposable filesystem and runs both `*.test.mjs` suites. The recovery fixture
+starts a private PostgreSQL server on a Unix socket, generates a temporary age
+identity, checks real schema/table/session/migration/sequence recovery, and rejects
+a corrupt archive. Only Docker transport and off-server upload are faked; fixture
+data and identities are deleted afterward. Fixtures never touch live host configuration.
 The same tests are included in `infra:test`; Nx inputs include `deploy/hetzner/**`.
 
 Also run `bash -n` for each script, Compose `config` with populated disposable
