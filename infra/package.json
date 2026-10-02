@@ -20,6 +20,7 @@
           "{workspaceRoot}/pnpm-workspace.yaml",
           "{workspaceRoot}/nx.json",
           "{workspaceRoot}/deploy/hetzner/**/*",
+          "{workspaceRoot}/.github/**/*",
           "{workspaceRoot}/apps/*/package.json",
           "{workspaceRoot}/libs/*/package.json"
         ]
@@ -31,7 +32,7 @@
         "cache": false
       },
       "test:deploy": {
-        "inputs": ["default", "{workspaceRoot}/deploy/hetzner/**/*"]
+        "inputs": ["default", "{workspaceRoot}/deploy/hetzner/**/*", "{workspaceRoot}/.github/**/*"]
       }
     }
   },
@@ -40,6 +41,7 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts && pnpm run test:deploy",
     "test:deploy": "bash ../deploy/hetzner/tests/test-deploy.sh",
+    "test:workflows": "node --test ../deploy/hetzner/tests/workflows.test.mjs",
     "preview": "pulumi preview",
     "apply": "pulumi up"
   },

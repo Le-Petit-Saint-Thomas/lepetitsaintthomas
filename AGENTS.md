@@ -78,6 +78,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   require a fresh encrypted R2 backup under the shared lock. Recovery targets a new
   isolated database only; README defines the protected env/identity and timestamp contracts.
 
+- **Staged CI/CD gates are documented in README's "Staged Hetzner workflows".**
+  Missing `DEPLOY_TARGET` keeps app automation on EC2; main dispatch can rehearse
+  Hetzner without switching it. `PULUMI_STACK` enables IaC only after the operator's
+  initial prepare/adoption updates, whose deployed configuration CI refreshes.
+  Config pushes and scheduled health checks wait for the Hetzner target. Workflow
+  contracts run explicitly in CI even for edits outside Nx roots; Linux runtime
+  tests consume `yaml` from infra, so keep `.github/**` in their cache inputs.
+
 - **pnpm overrides in `pnpm-workspace.yaml` are load-bearing.** They pin
   `pg-protocol`, `logform`, `@types/pg`, and (scoped to housing's
   eslint-config-next 16.2.1) `eslint-plugin-react-hooks` to what the original

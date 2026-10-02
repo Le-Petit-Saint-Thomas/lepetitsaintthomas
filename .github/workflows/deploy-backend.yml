@@ -1,25 +1,5 @@
-# Deploy apps/backend to AWS EC2 — successor of the original backend repo's
-# deploy.yml (recover with
-# `git show bec900f^:apps/backend/.github/workflows/deploy.yml`).
-# Same pipeline: build + push lepetitsaintthomas/backend to Docker Hub, copy
-# the compose file to the box, then docker-compose pull + up over SSH.
-#
-# Monorepo changes vs the original:
-# - Runs only on pushes to main that touch backend or shared workspace files
-#   (the original deployed on every push — and on PRs, which is dropped).
-# - Docker build context is the repo root with apps/backend/Dockerfile
-#   (workspace-aware image; single pnpm-lock.yaml).
-# - .env.production is no longer scp'd: it was never committed to the backend
-#   repo (the old scp step skipped it) — the copy already on the EC2 box at
-#   /home/ubuntu/backend/.env.production is the source of truth.
-# - Deploys queue instead of racing (concurrency group, no cancel mid-rollout).
-# - Gated on CI: the deploy job runs only after ci.yml has succeeded for the
-#   same commit (wait-for-ci job below). Manual workflow_dispatch bypasses
-#   the gate on purpose — it is the emergency/redeploy escape hatch.
-#
-# Secrets resolve environment -> repo -> org. EC2_* belong in the `backend`
-# GitHub environment (each original repo had its own values); DOCKER_* fall
-# back to the org-level secrets. See README "CI / deploy".
+# Automatic target remains EC2 until the migration cutover. Manual Hetzner
+# rehearsal never changes DEPLOY_TARGET or checks EC2 as proof of target health.
 name: Deploy backend
 
 on:
@@ -32,8 +12,18 @@ on:
       - 'pnpm-workspace.yaml'
       - 'package.json'
       - '.dockerignore'
+      - '.github/scripts/hetzner-ssh.sh'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target (Hetzner rehearses the prepared host)'
+        type: choice
+        default: current
+        options: [current, hetzner]
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-backend-main
@@ -82,17 +72,35 @@ jobs:
           exit 1
 
   deploy:
-    name: Deploying to AWS EC2
+    name: Build and deploy selected target
     needs: wait-for-ci
     # Deploy behind a green CI gate; manual dispatch skips the gate (its
     # purpose), so accept the gate job being skipped on workflow_dispatch.
-    if: ${{ !cancelled() && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     environment: backend
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Resolve deployment target
+        id: target
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'ec2' }}
+          REQUESTED_TARGET: ${{ inputs.target || 'current' }}
+        run: |
+          automatic=${DEPLOY_TARGET:-ec2}
+          case "$automatic" in ec2|hetzner) ;; *) echo 'Invalid DEPLOY_TARGET' >&2; exit 2 ;; esac
+          case "${REQUESTED_TARGET:-current}" in
+            current) target=$automatic ;;
+            hetzner) target=hetzner ;;
+            *) echo 'Invalid manual deployment target' >&2; exit 2 ;;
+          esac
+          verify_public=true
+          if [[ $target == hetzner && $automatic != hetzner ]]; then verify_public=false; fi
+          printf 'target=%s\nverify_public=%s\n' "$target" "$verify_public" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -104,6 +112,7 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and Push Docker image
+        id: image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -112,12 +121,15 @@ jobs:
           # amd64 only: the EC2 deploy target is amd64, and the arm64 half of
           # the original multi-arch build ran under QEMU and dominated build time.
           platforms: linux/amd64
-          tags: lepetitsaintthomas/backend
+          tags: |
+            lepetitsaintthomas/backend:latest
+            lepetitsaintthomas/backend:sha-${{ github.sha }}
           # Reuse Docker layers across runs instead of rebuilding from scratch.
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Copy Docker Compose config to AWS EC2
+        if: steps.target.outputs.target == 'ec2'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -129,6 +141,7 @@ jobs:
           target: /home/ubuntu/backend
 
       - name: Deploy to AWS EC2
+        if: steps.target.outputs.target == 'ec2'
         uses: appleboy/ssh-action@v1.2.5
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -146,12 +159,31 @@ jobs:
             sudo docker image prune -af
             docker logout
 
+      - name: Prepare verified Hetzner SSH
+        if: steps.target.outputs.target == 'hetzner'
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+
+      - name: Deploy digest to Hetzner
+        if: steps.target.outputs.target == 'hetzner'
+        env:
+          IMAGE_REPOSITORY: lepetitsaintthomas/backend
+          IMAGE_REF: lepetitsaintthomas/backend@${{ steps.image.outputs.digest }}
+        run: |
+          [[ $IMAGE_REF == "$IMAGE_REPOSITORY"@sha256:* && ${IMAGE_REF#*@sha256:} =~ ^[0-9a-f]{64}$ ]]
+          ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh backend "$IMAGE_REF"
+
       # The SSH script above succeeds as soon as `docker-compose up -d`
       # returns, even if the container then crash-loops (real incident:
       # 2026-07-08 backend 502 from a missing prisma binary target). Poll the
       # public URL from the runner and fail the run if the app never comes up.
       # The container swap causes a brief 502 window, hence the retries.
       - name: Verify deployment health
+        if: steps.target.outputs.verify_public == 'true'
         run: |
           url="https://api.lepetitsaintthomas.com/health"
           # Up to ~2 minutes: 24 polls, 5s apart.
@@ -168,3 +200,8 @@ jobs:
           done
           echo "Deploy verification failed: $url never returned a healthy (2xx/3xx) status."
           exit 1
+
+      - name: Remove Hetzner SSH credentials
+        if: ${{ always() && steps.target.outputs.target == 'hetzner' }}
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi

@@ -1,0 +1,165 @@
+# PULUMI_STACK is set only after the Task 9 operator's initial prepare apply.
+# Refresh encrypted configuration from that deployment; never create a stack here.
+name: Infrastructure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.github/workflows/infra.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.github/workflows/infra.yml'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Use the existing stack configuration; initial provisioning is an operator step'
+        type: choice
+        default: preview
+        options: [preview, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lpst-infrastructure-prod
+  cancel-in-progress: false
+
+jobs:
+  wait-for-ci:
+    name: Wait for CI success
+    if: github.event_name == 'push' && vars.PULUMI_STACK != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Poll the CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Up to 30 minutes: 90 polls, 20s apart.
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+              --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
+              || echo "pending api-error")
+            status=${state% *}
+            conclusion=${state#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "CI succeeded for ${{ github.sha }}."
+                exit 0
+              fi
+              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              exit 1
+            fi
+            echo "CI not finished (status: $status); retrying in 20s..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          exit 1
+
+
+  preview:
+    # Forks/bots never receive infrastructure secrets. Configure environment
+    # reviewers before enabling trusted same-repository PR previews in Task 9.
+    if: >-
+      vars.PULUMI_STACK != '' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: infrastructure
+    env:
+      PULUMI_STACK: ${{ vars.PULUMI_STACK }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install pinned Pulumi CLI
+        uses: pulumi/actions@v7
+        with:
+          pulumi-version: '3.267.0'
+      - name: Load deployed stack configuration
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          [[ $PULUMI_STACK =~ ^[a-zA-Z0-9_.-]+/lepetitsaintthomas/prod$ ]]
+          pulumi login --non-interactive
+          pulumi stack select "$PULUMI_STACK" --non-interactive
+          pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
+      - name: preview infrastructure
+        uses: pulumi/actions@v7
+        with:
+          command: preview
+          stack-name: ${{ vars.PULUMI_STACK }}
+          work-dir: infra
+          pulumi-version: '3.267.0'
+          comment-on-pr: false
+          comment-on-summary: true
+          upsert: false
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  apply:
+    needs: wait-for-ci
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && vars.PULUMI_STACK != '' &&
+          (needs.wait-for-ci.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'apply')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: infrastructure
+    env:
+      PULUMI_STACK: ${{ vars.PULUMI_STACK }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install pinned Pulumi CLI
+        uses: pulumi/actions@v7
+        with:
+          pulumi-version: '3.267.0'
+      - name: Load deployed stack configuration
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          [[ $PULUMI_STACK =~ ^[a-zA-Z0-9_.-]+/lepetitsaintthomas/prod$ ]]
+          pulumi login --non-interactive
+          pulumi stack select "$PULUMI_STACK" --non-interactive
+          pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
+      - name: up infrastructure
+        uses: pulumi/actions@v7
+        with:
+          command: up
+          stack-name: ${{ vars.PULUMI_STACK }}
+          work-dir: infra
+          pulumi-version: '3.267.0'
+          comment-on-pr: false
+          comment-on-summary: true
+          upsert: false
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

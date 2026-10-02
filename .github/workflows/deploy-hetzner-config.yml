@@ -1,0 +1,92 @@
+# Initial helper/unit/env/image installation belongs to the Task 9 operator.
+# Automatic updates begin at cutover; manual main dispatch rehearses the helper.
+name: Deploy Hetzner configuration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/hetzner/compose.yaml'
+      - 'deploy/hetzner/Caddyfile'
+      - 'deploy/hetzner/scripts/deploy-service.sh'
+      - 'deploy/hetzner/scripts/apply-config.sh'
+      - 'deploy/hetzner/scripts/check-service.sh'
+      - 'deploy/hetzner/scripts/backup-db.sh'
+      - 'deploy/hetzner/scripts/restore-db.sh'
+      - '.github/scripts/hetzner-ssh.sh'
+      - '.github/workflows/deploy-hetzner-config.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lpst-runtime-config-prod
+  cancel-in-progress: false
+
+jobs:
+  wait-for-ci:
+    name: Wait for CI success
+    if: github.event_name == 'push' && vars.DEPLOY_TARGET == 'hetzner'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Poll the CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Up to 30 minutes: 90 polls, 20s apart.
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+              --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
+              || echo "pending api-error")
+            status=${state% *}
+            conclusion=${state#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "CI succeeded for ${{ github.sha }}."
+                exit 0
+              fi
+              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              exit 1
+            fi
+            echo "CI not finished (status: $status); retrying in 20s..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          exit 1
+
+
+  deploy:
+    needs: wait-for-ci
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((vars.DEPLOY_TARGET == 'hetzner' && needs.wait-for-ci.result == 'success') || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: infrastructure
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare verified Hetzner SSH
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+      - name: Install shared configuration
+        run: |
+          stage=$(ssh -F "$LPST_SSH_CONFIG" lpst 'umask 077; mktemp -d /opt/lpst/staging/config.XXXXXXXX')
+          [[ $stage =~ ^/opt/lpst/staging/config\.[a-zA-Z0-9]{8}$ ]]
+          cleanup() { ssh -F "$LPST_SSH_CONFIG" lpst "rm -rf -- '$stage'"; }
+          trap cleanup EXIT
+          tar -C deploy/hetzner -cf - compose.yaml Caddyfile \
+            scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh \
+            scripts/backup-db.sh scripts/restore-db.sh \
+            | ssh -F "$LPST_SSH_CONFIG" lpst "tar -xf - -C '$stage'"
+          ssh -F "$LPST_SSH_CONFIG" lpst sudo /usr/local/sbin/lpst-apply-config "$stage"
+      - name: Remove Hetzner SSH credentials
+        if: always()
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi

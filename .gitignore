@@ -12,6 +12,9 @@ coverage/
 /deploy/hetzner/env/*.env
 /deploy/hetzner/image-refs.env
 
+# CI refreshes encrypted stack configuration from the last operator deployment.
+/infra/Pulumi.*.yaml
+
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 /.graft/
