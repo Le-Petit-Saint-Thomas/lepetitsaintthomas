@@ -126,4 +126,4 @@ The app Dockerfiles build from the repo root context so dependencies install thr
 
 ## Planned Hetzner migration
 
-The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. Tasks 1–2 provide the offline workspace and tested resource definitions. Live provisioning, cutover and retirement remain subsequent tasks.
+The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. Tasks 1–3 provide the offline workspace, tested resource definitions and AWS/R2 storage compatibility. Live provisioning, cutover and retirement remain subsequent tasks.

@@ -117,7 +117,7 @@ Future file paths below are deliberate deliverables, not claims that those files
 
 **Interfaces:** Preserve `buildStorageService(): IStorageService`. Add `getObjectKeyFromUrl(url: string, options: { publicBaseUrl?: string; legacyS3Bucket?: string }): string | undefined`. New `STORAGE_*` names and AWS fallback are exactly those in the spec; migration tooling consumes the same public URL/key contract.
 
-- [ ] **1. Write failing behavior tests.** Assert legacy AWS/role fallback, complete R2 client configuration (`region: auto`, EU endpoint, explicit credentials, path-style true), partial R2 config rejection, upload content type and encoded public URL, delete key, and signed URL expiry/API endpoint. For key extraction cover S3 and asset URLs, nested paths/spaces, trailing slash, malformed percent escapes, foreign origin and empty key.
+- [x] **1. Write failing behavior tests.** Assert legacy AWS/role fallback, complete R2 client configuration (`region: auto`, EU endpoint, explicit credentials, path-style true), partial R2 config rejection, upload content type and encoded public URL, delete key, and signed URL expiry/API endpoint. For key extraction cover S3 and asset URLs, nested paths/spaces, trailing slash, malformed percent escapes, foreign origin and empty key.
 
   ```ts
   it('extracts one decoded key only from approved storage origins', () => {
@@ -129,10 +129,10 @@ Future file paths below are deliberate deliverables, not claims that those files
   });
   ```
 
-- [ ] **2. Implement the adapter and key helper.** Encode path segments once and decode keys once. Keep existing service interfaces and AWS behavior when `STORAGE_*` is absent. Use the helper in both replacement-upload and deletion routes; never send a key derived from an unrelated URL to storage.
-- [ ] **3. Test route behavior.** Replacement/deletion of a menu with an R2 URL calls `deleteFile` with the exact object key; a foreign URL is not deleted. Keep authenticated-route behavior and PDF upload limits intact.
-- [ ] **4. Validate.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: existing mail/booking suite plus storage tests pass without real S3/R2. A future Task 9 performs one actual upload/read/delete using a dedicated test object.
-- [ ] **5. Commit and hand off.** Suggested commit: `feat(storage): support R2 while retaining S3 compatibility`. No production environment values change in this task.
+- [x] **2. Implement the adapter and key helper.** Encode path segments once and decode keys once. Keep existing service interfaces and AWS behavior when `STORAGE_*` is absent. Use the helper in both replacement-upload and deletion routes; never send a key derived from an unrelated URL to storage.
+- [x] **3. Test route behavior.** Replacement/deletion of a menu with an R2 URL calls `deleteFile` with the exact object key; a foreign URL is not deleted. Keep authenticated-route behavior and PDF upload limits intact.
+- [x] **4. Validate.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: existing mail/booking suite plus storage tests pass without real S3/R2. A future Task 9 performs one actual upload/read/delete using a dedicated test object.
+- [x] **5. Commit and hand off.** Suggested commit: `feat(storage): support R2 while retaining S3 compatibility`. No production environment values change in this task.
 
 ### Task 4: Require STARTTLS for production SMTP on port 587
 
@@ -305,7 +305,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | --- | --- | --- | --- |
 | 1 — Workspace | Complete | `0ebbb6c` — `build: add Pulumi infrastructure workspace` (base `e4b7eda`); [PR #13](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/13). Frozen install, infra build/test/lint, full root tests and four amd64 Docker stages passed; evidence below. | Task 2 may start only when separately requested, from this branch tip or updated `main` after the PR merges. |
 | 2 — Infrastructure | Complete | `2c69399` — protected Hetzner/R2 resources; `2d480c5` — DNS rollback/SSH adoption fixes; [PR #14](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/14). Infra build/test/lint, 36 infra tests, root tests, frozen install and Ubuntu cloud-init schema passed; both review findings reproduced and fixed. | Task 3 may start only when separately requested, from this branch tip or updated `main` after merge. No real preview/apply. |
-| 3 — Storage | Not started | — | Read design contract |
+| 3 — Storage | Complete | `53e437e` — AWS/R2 adapter, safe object keys and route tests; `f420a53` — isolated Graft monorepo tooling. Backend 79 tests, full build/test/lint matrix, frozen install, six MCP tools and four amd64 Docker checks passed; evidence below. | Task 4 requires a separate request. Live R2 upload/read/delete remains Task 9. |
 | 4 — SMTP | Not started | — | None |
 | 5 — Runtime/deployment | Not started | — | Tasks 1–2 |
 | 6 — Backup/recovery | Not started | — | Task 5 |
@@ -344,4 +344,17 @@ At the Task 1 handoff, Tasks 2–11 were unstarted; no cloud login, stack creati
 - Ruling: handoff/checklists/PR linkage are completed after implementation review and are required before finishing. If wrong, publication must wait until those records are complete.
 - Fresh post-fix `pnpm nx run-many -t build,test,lint --projects=infra --skipNxCache` passed both typechecks and 36/36 tests at `2d480c5`; the Superpowers completion record covers `3d927dc..2d480c5`. Published as [PR #14](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/14) against `main`; this committed handoff records the PR URL and completed checklist. GitHub CI is checked separately on the final PR head.
 
-Task 2 is complete and published for review. No real cloud login, stack creation, authenticated preview/apply, production configuration/DNS/deployment or later task was performed. Task 9 owns live provisioning; Task 3 remains unstarted.
+At the Task 2 handoff, no real cloud login, stack creation, authenticated preview/apply, production configuration/DNS/deployment or later task was performed. Task 9 owns live provisioning; Task 3 was unstarted during Task 2.
+
+### Task 3 evidence — 2026-10-02
+
+- Started from merged Task 2 on `main` (`3110634b1ad2f5ab95d4423f4019cef03784d17f`) in the existing isolated worktree, on `codex/hetzner-migration-task-3`. Used Node 24.14.1/pnpm 11.8.0. Implementation commits are `53e437e` (storage) and `f420a53` (the separately requested Graft setup).
+- The focused storage/key/route suites initially reported 39 expected failures and 29 passing compatibility assertions. After implementation they passed 68/68; the full backend suite passed 7 suites/79 tests, including existing mail and booking behavior. Tests use real SDK clients, commands and signing with remote sends intercepted, plus local HTTP multipart requests against the authenticated menu routes; no S3/R2 request or customer email is sent.
+- With every `STORAGE_*` variable absent, existing AWS defaults, explicit credentials and role credential fallback remain intact. Presence of any recognized storage variable selects complete, validated explicit configuration. Uploads preserve raw keys/content types and encode public URL segments once; signed URLs use the configured S3 API endpoint and requested expiry. Both menu deletion paths accept only configured public storage or the legacy bucket's S3 origins, decode once, and reject malformed/foreign URLs. Authentication, PDF filtering and the 10 MiB upload limit remain covered.
+- `pnpm install --frozen-lockfile` and fresh `pnpm nx run-many -t build,test,lint --parallel=3 --skipNxCache --outputStyle=stream` passed all seven validation projects and their dependencies after the final tooling change: backend 79 tests, infra 36 tests, restaurant timezone/i18n checks and housing i18n parity. A final backend build/test/lint run passed at `f420a53`; changed TypeScript files passed Prettier and lint. Existing app lockfile importers and dependency/toolchain overrides are unchanged.
+- All four repo-root `docker build --platform linux/amd64` checks exited 0: backend `--target builder`, restaurant/admin `--target BUILD_IMAGE`, and housing `--target dependencies`. Admin used its required `NEXT_PUBLIC_API_URL` build argument. Offline image inspections found the Graft workspace manifest but no installed Graft dependency, and no infrastructure source. This verifies the new importer does not add native developer tooling to application installs.
+- Graft `0.21.1` is pinned in the separate `tools/graft` workspace. The local structural graph built and passed freshness checks (311 files, 955 nodes, 1,937 edges); map/query worked. The project-local Codex MCP command completed initialization, exposed all six tools, and returned a repository map covering every app, both libraries and infra when launched from an app directory. The handshake also passed on the host's Node 26. No model key is required for the structural graph; generated graph/cache files stay ignored. Restart Codex to load the added project MCP configuration; README documents commands and regeneration.
+- Fresh-context Superpowers review of `3110634..f420a53` found no Critical, Important or Minor defects and no declined areas. Its remaining publication condition was the four Docker checks, now passed. No deferred Minor findings.
+- Ruling: `STORAGE_FORCE_PATH_STYLE` is optional and defaults to `true` in explicit storage mode, matching the EU R2 contract while allowing an explicit `false`. Cost if wrong: the operator must set `true` explicitly, as already shown in `.env.example`.
+
+Task 3 and the requested Graft setup are complete. Task 4 remains unstarted. No real cloud login, authenticated preview/apply, production environment, DNS, data or deployment was changed; Task 9 owns the actual R2 test object upload/read/delete.
