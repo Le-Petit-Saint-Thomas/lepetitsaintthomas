@@ -810,6 +810,52 @@ Confirm resumed automatic deployments resolve to Hetzner and do not restart AWS.
 If acceptance fails, choose rollback by the recorded writer-open state, not by
 guessing whether someone submitted a form.
 
+## 8a. Preserve asset reads while the target writer stays frozen
+
+Both rollback paths stop the application backend and keep its database role
+NOLOGIN. Caddy's asset route still needs a process on loopback port 4000.
+The reviewed backend image includes `dist/assetsServer.js`: an asset-only
+entrypoint that initializes storage/logging, serves the same GET/HEAD/Range/CORS
+route, and returns 503 for application paths. It never initializes the application
+container, database sessions, OAuth, SMTP or Prisma migrations. Before cutover,
+rehearse this exact image command and retain its digest as a rollback prerequisite.
+
+After the appropriate rollback freeze and current-data capture, run on the
+**target host**, with workflows/timer still disabled and drained:
+
+```bash
+# Use section 6's target_compose function and the installed pinned image/env.
+exec 9>/opt/lpst/deploy.lock
+flock -x 9
+target_compose stop backend
+target_compose run --rm --no-deps -T backend node -e \
+  'require.resolve("./dist/assetsServer.js")'
+# If this name already exists, inspect it and resolve the previous attempt;
+# do not blindly delete or start another process on the same port.
+target_compose run --detach --no-deps --name lpst-assets-rollback \
+  --publish 127.0.0.1:4000:4000 backend node dist/assetsServer.js
+docker update --restart unless-stopped lpst-assets-rollback
+curl --fail --silent http://127.0.0.1:4000/health \
+  | jq -e '.mode == "assets-only" and .status == "ok"'
+flock -u 9
+exec 9>&-
+```
+
+Keep backend storage configured with the menu-only R2 credential. Verify the
+target application role remains NOLOGIN with zero connected writer sessions and
+that the normal backend stays stopped. Keep target API maintenance active.
+Verify anonymous asset GET/HEAD, Range 206/Content-Range, origin-specific CORS and
+OPTIONS, plus rejection of asset POST/PUT/PATCH/DELETE and 503 for cached target
+application requests. Record these checks before restoring source traffic.
+Retain R2 objects and the asset A record/certificate while cached/bookmarked URLs
+need them; the source application can use its canonical S3 links independently.
+
+This one-off container is outside normal app deployment. When a separately
+authorized return to Hetzner is ready, freeze/drain writers and workflows again,
+stop/remove `lpst-assets-rollback` without volume removal under the shared lock,
+then follow the full single-writer activation procedure. Never run the normal
+backend beside it or re-enable Hetzner automation during rollback.
+
 ## 9. Rollback before target writes
 
 Only use this path if target application LOGIN/backend was **never opened**
@@ -819,7 +865,8 @@ source canonical AWS env and the recorded compatible source image/Compose/Caddy;
 verify role/object/session/migration state before enabling source LOGIN/backend.
 Restore the exact exported source A/CNAME/AAAA records at OVH and the
 retired-domain provider; verify authoritative answers. Keep NS/DS and mail
-records unchanged and retain the Hetzner asset route while URLs need it. Set
+records unchanged. Start and verify section 8a's asset-only process before
+restoring source traffic; retaining Caddy alone cannot serve those URLs. Set
 `DEPLOY_TARGET=ec2` while workflows remain disabled. Restore source's recorded
 restart policy and start **only** the source backend; keep target API maintenance.
 Verify source DB/TLS/auth/mail/functions, then re-enable workflows. Cached target
@@ -856,7 +903,9 @@ objects check r2_menus:lpst-menus aws_menus:lpst-menus --one-way --download \
 Verify metadata/keys/sizes again, including newly uploaded/replaced PDFs. Copy
 retains old S3 objects; objects deleted on R2 may remain as unreferenced recovery
 material in S3, never revive deleted `Menu` rows. Record that surplus and defer
-its deletion until the rollback window closes. Preserve the Hetzner asset route.
+its deletion until the rollback window closes. Start and verify section 8a's
+asset-only process after the frozen current-target capture; keep the application
+writer frozen while the asset route remains available.
 
 Securely transfer the current encrypted snapshot, two SQL files and temporary
 identity to a private directory on the **source host**. With source backend and
@@ -890,7 +939,7 @@ re-enable workflows. Remove temporary identities and later the maintenance role.
 
 For either rollback path, review/apply the exact exported original active
 A/CNAME/AAAA records at OVH and the retired-domain provider. Preserve NS/DS,
-mail/verification records and the asset route. Verify authoritative and recursive
+mail/verification records and the verified asset-only route. Verify authoritative and recursive
 answers. Pulumi remains unchanged. **Workstation**, after the reviewed DNS update:
 
 ```bash

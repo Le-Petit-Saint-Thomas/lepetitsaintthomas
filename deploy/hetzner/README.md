@@ -36,7 +36,12 @@ define provisioning/rehearsal and the later backup/cutover gates.
 forwards only GET/HEAD/OPTIONS `/menus/*` to the backend's read-only PDF route,
 which streams from private EU R2 with separate CORS and no sessions. It strips
 Cookie/Authorization/Set-Cookie; other paths and writes cannot reach the backend
-on this host. R2 has no public custom domain or `r2.dev` access. Caddy retains canonical
+on this host. During rollback the normal backend stays stopped/NOLOGIN; the
+runbook's section 8a starts `node dist/assetsServer.js` from the reviewed backend
+image as a separate loopback-only process. It serves PDFs without initializing
+database sessions, OAuth, SMTP or migrations; application paths remain 503.
+Rehearse that command before cutover and retain R2/asset routing while URLs need it.
+R2 has no public custom domain or `r2.dev` access. Caddy retains canonical
 and legacy domain redirects and website security headers, and supplies proxy
 headers for backend secure sessions. The restaurant image keeps its `/admin`
 redirects with path/query intact. Public TLS/auth and database reads are verified
