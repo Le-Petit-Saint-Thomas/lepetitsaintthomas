@@ -63,9 +63,18 @@ sudo /usr/local/sbin/lpst-apply-config /opt/lpst/staging/config.UNIQUE_ID
 ```
 
 The helper takes the shared lock, snapshots staging privately without following
-symlinks, restricts allowed files, checks shell syntax, runs Compose `config --quiet`
-and Caddy validation, then atomically installs each file. It retains previous files
-and restores them if installation or Caddy reload fails. It reloads Caddy only when
+symlinks, restricts allowed files, checks shell syntax and runs Compose `config --quiet`.
+It adapts/validates Caddy as the unprivileged `caddy` user, passing the private
+snapshot over stdin and keeping validation state in a temporary home directory.
+Only the inline `security_headers` snippet may be imported; external imports,
+environment substitutions, file/network log writers and explicit storage are
+rejected before provisioning. Use default console logging and daemon TLS storage.
+Changes needing those features require an explicit installer policy update.
+
+The helper then atomically installs each file. It retains previous files and
+restores them if installation or Caddy reload fails. Failed copying never renames
+a partial temporary file over installed configuration, and failed recovery is
+reported for operator attention. It reloads Caddy only when
 its configuration changed. It neither copies secrets nor starts/recreates containers.
 Compose changes needing recreation are applied through explicit service rollouts.
 
@@ -112,10 +121,13 @@ response bodies and never follow redirects to public EC2 targets. The timeout is
 pnpm nx run infra:test:deploy
 ```
 
-This runs real Bash/flock transactions with Docker/Caddy/curl/systemctl fakes in
-temporary directories. On macOS or an unprivileged Linux runner it uses a read-only
-workspace mount in `node:24.14.1-slim`, without container networking. A root Linux
-runner can use `node --test deploy/hetzner/tests/deployment.test.mjs` directly.
+This runs real Bash/flock transactions with Docker/curl/systemctl fakes in temporary
+directories. Caddy ordinary failures use fakes; validation security regressions use
+the real Caddy binary and service UID. The runner builds a tool-only fixture image
+from Node `24.14.1-slim` and Caddy `2.11.4` with a read-only workspace mount and no
+container networking during tests. A root Linux runner with `/usr/bin/caddy` and
+the `caddy` service user can run `node --test deploy/hetzner/tests/deployment.test.mjs`
+directly. Fixtures never touch live host configuration.
 The same tests are included in `infra:test`; Nx inputs include `deploy/hetzner/**`.
 
 Also run `bash -n` for each script, Compose `config` with populated disposable

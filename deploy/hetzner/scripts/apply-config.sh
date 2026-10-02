@@ -26,19 +26,19 @@ install -d -m 0700 -o root -g root -- "$history"
 [[ $(realpath -e -- "$history") == "$history" ]] || fail 'History directory must be canonical'
 transaction=$(mktemp -d "$history/config.XXXXXXXX")
 mkdir "$transaction/candidate" "$transaction/previous"
-mutating=0; keep_history=0; caddy_changed=0
+mutating=0; keep_history=0; caddy_changed=0; validation_directory=
 files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh)
 
 atomic_copy() {
   local source=$1 destination=$2 mode=${3:-preserve} temporary
   [[ ! -L $destination ]] || return 1
-  temporary=$(mktemp "${destination}.XXXXXXXX")
+  temporary=$(mktemp "${destination}.XXXXXXXX") || return 1
   if [[ $mode == preserve ]]; then
-    cp -p -- "$source" "$temporary"
+    cp -p -- "$source" "$temporary" || { rm -f -- "$temporary"; return 1; }
   else
-    install -m "$mode" -o root -g root -- "$source" "$temporary"
+    install -m "$mode" -o root -g root -- "$source" "$temporary" || { rm -f -- "$temporary"; return 1; }
   fi
-  mv -f -- "$temporary" "$destination"
+  mv -f -- "$temporary" "$destination" || { rm -f -- "$temporary"; return 1; }
 }
 restore_file() {
   if [[ -f $1 ]]; then atomic_copy "$1" "$2"; else rm -f -- "$2"; fi
@@ -59,6 +59,7 @@ finish() {
     (( recovery_failed == 0 )) || echo 'Configuration rollback failed; operator attention required' >&2
     (( result != 0 )) || result=1
   fi
+  [[ -z $validation_directory ]] || rm -rf -- "$validation_directory"
   (( keep_history )) || rm -rf -- "$transaction"
   exit "$result"
 }
@@ -108,7 +109,42 @@ done < "$refs_file"
 [[ ${#refs[@]} == 4 ]] || fail 'All four image references are required'
 for name in deploy-service.sh apply-config.sh check-service.sh; do bash -n "$transaction/candidate/scripts/$name"; done
 docker compose -p lpst -f "$transaction/candidate/compose.yaml" --project-directory "$root" --env-file "$refs_file" config --quiet
-caddy validate --adapter caddyfile --config "$transaction/candidate/Caddyfile"
+
+# Caddy validation provisions modules (including log writers). Adapt as the
+# unprivileged service user, inspect the resulting JSON before provisioning, and
+# pass the exact private snapshot over stdin. No access to root-private staging
+# or a caller's shell/environment substitutions is needed.
+allowed_import='^[[:space:]]*import[[:space:]]+security_headers[[:space:]]*(#.*)?$'
+while IFS= read -r line || [[ -n $line ]]; do
+  [[ $line =~ ^[[:space:]]*# ]] && continue
+  [[ $line != *'{$'* ]] || fail 'Caddy environment substitution is not supported by the installer'
+  if [[ $line =~ (^|[^[:alnum:]_])import([^[:alnum:]_]|$) && ! $line =~ $allowed_import ]]; then
+    fail 'Only the inline security_headers Caddy snippet may be imported'
+  fi
+done < "$transaction/candidate/Caddyfile"
+caddy_uid=$(id -u caddy) || fail 'Missing Caddy service user'
+(( caddy_uid != 0 )) || fail 'Caddy service user must be unprivileged'
+caddy_cli=$(command -v caddy) || fail 'Missing Caddy executable'
+validation_directory=$(mktemp -d)
+chown caddy: -- "$validation_directory"
+caddy_as_user() {
+  runuser -u caddy -- env HOME="$validation_directory" XDG_CONFIG_HOME="$validation_directory/config" \
+    XDG_DATA_HOME="$validation_directory/data" "$caddy_cli" "$@"
+}
+if ! caddy_as_user adapt --adapter caddyfile --config - < "$transaction/candidate/Caddyfile" \
+    > "$transaction/caddy.json" 2> "$transaction/caddy-validation.log"; then
+  fail 'Caddy adaptation failed; installed configuration is unchanged'
+fi
+# Standard Caddy file/network writers and explicit storage can cause writes or
+# connections outside this transaction. This runtime uses console logging and
+# daemon-managed TLS storage, with neither configured in the staged document.
+if grep -Eq '"output"[[:space:]]*:[[:space:]]*"(file|net)"|"storage"[[:space:]]*:' "$transaction/caddy.json"; then
+  fail 'Custom Caddy log outputs/storage are not supported by the installer'
+fi
+if ! caddy_as_user validate --config - < "$transaction/caddy.json" \
+    >> "$transaction/caddy-validation.log" 2>&1; then
+  fail 'Caddy validation failed; installed configuration is unchanged'
+fi
 
 # Validate every destination before writing any of them. Secrets/data are never
 # part of this transaction, and installed scripts are never executed as root.

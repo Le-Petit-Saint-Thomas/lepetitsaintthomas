@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm, copyFile, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, copyFile, symlink, chmod } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,14 +55,24 @@ if (COMMAND === 'docker') {
   process.stdout.write(process.env.FAKE_ALL_UNHEALTHY || active === process.env.FAKE_UNHEALTHY_IMAGE ? '503' : (process.env.FAKE_HTTP_STATUS || '200'));
 } else if (COMMAND === 'caddy') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  if (args[0] !== 'validate' || valueAfter('--adapter') !== 'caddyfile') process.exit(95);
+  if (!['adapt', 'validate'].includes(args[0])) process.exit(95);
+  if (args[0] === 'adapt' && valueAfter('--adapter') !== 'caddyfile') process.exit(95);
   await pause(process.env.FAKE_CADDY_DELAY);
-  if (readFileSync(valueAfter('--config'), 'utf8').includes('INVALID_CADDY')) process.exit(1);
+  const source = readFileSync(valueAfter('--config') === '-' ? 0 : valueAfter('--config'), 'utf8');
+  if (source.includes('INVALID_CADDY')) process.exit(1);
+  if (args[0] === 'adapt') process.stdout.write(JSON.stringify({ fixture_source: source }));
 } else if (COMMAND === 'systemctl') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
   if (args.join(' ') !== 'reload caddy') process.exit(94);
   const marker = path.join(root, 'state', 'reload-failed');
   if (process.env.FAKE_RELOAD_FAILURE && !existsSync(marker)) { writeFileSync(marker, '1'); process.exit(1); }
+} else if (COMMAND === 'cp') {
+  if (process.env.FAKE_ROLLBACK_COPY_FAILURE && args.at(-2)?.endsWith('/previous/compose.yaml')) {
+    writeFileSync(args.at(-1), 'PARTIAL');
+    process.exit(1);
+  }
+  const { spawnSync } = await import('node:child_process');
+  process.exit(spawnSync('/bin/cp', args, { stdio: 'inherit' }).status ?? 1);
 }
 `;
 
@@ -70,6 +80,9 @@ async function fixture(t) {
   assert.equal(process.platform, 'linux', 'run deployment tests on Linux with real flock (see test-deploy.sh)');
   const root = await mkdtemp(path.join(tmpdir(), 'lpst-deploy-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
+  await chmod(root, 0o755);
+  await writeFile(`${root}/calls.jsonl`, '', { mode: 0o666 });
+  await chmod(`${root}/calls.jsonl`, 0o666);
   for (const name of ['env', 'scripts', 'state', 'staging', 'bin', 'data/postgres']) await mkdir(path.join(root, name), { recursive: true });
   for (const service of ['backend', 'postgres', 'restaurant', 'admin', 'housing']) await writeFile(path.join(root, 'env', `${service}.env`), 'FIXTURE_ONLY=not-a-secret\n');
   await writeFile(path.join(root, 'data/postgres', 'sentinel'), 'database must survive');
@@ -82,7 +95,7 @@ async function fixture(t) {
     assert.ok(existsSync(source), `${name} is required to implement the deployment contract`);
     await copyFile(source, path.join(root, 'scripts', name));
   }
-  for (const command of ['docker', 'curl', 'caddy', 'systemctl']) {
+  for (const command of ['docker', 'curl', 'caddy', 'systemctl', 'cp']) {
     await writeFile(path.join(root, 'bin', command), '#!/usr/bin/env node\n' + fakeSource.replaceAll('COMMAND', JSON.stringify(command)), { mode: 0o755 });
   }
   const env = { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, LPST_ROOT: root, LPST_CADDY_CONFIG: `${root}/host-Caddyfile`, LPST_CONFIG_HISTORY: `${root}/config-history`, LPST_HEALTH_TIMEOUT_SECONDS: '1', FAKE_CALLS: `${root}/calls.jsonl` };
@@ -242,6 +255,53 @@ test('Caddy reload failure restores previous files and reloads the previous Cadd
   assert.equal(await readFile(`${f.root}/host-Caddyfile`, 'utf8'), 'old Caddy\n');
   assert.equal((await f.calls()).filter(call => call.command === 'systemctl').length, 2);
   assert.deepEqual(await f.refs(), previous);
+});
+
+test('failed rollback copying cannot replace a complete config with a partial file', async t => {
+  const f = await fixture(t);
+  const result = await f.run('apply-config.sh', [await stage(f)], { FAKE_RELOAD_FAILURE: '1', FAKE_ROLLBACK_COPY_FAILURE: '1' });
+  assert.notEqual(result.code, 0);
+  assert.equal(await readFile(`${f.root}/compose.yaml`, 'utf8'), 'new compose\n', 'keep the complete installed file when recovery copying fails');
+  assert.match(result.stderr, /Configuration rollback failed/i);
+});
+
+test('real Caddy validation cannot write to a protected file before the installer transaction', async t => {
+  const f = await fixture(t);
+  assert.ok(existsSync('/usr/bin/caddy'), 'real Caddy is required; run test-deploy.sh');
+  await writeFile(`${f.root}/bin/caddy`, '#!/bin/bash\nexec /usr/bin/caddy "$@"\n', { mode: 0o755 });
+  await mkdir(`${f.root}/protected`, { mode: 0o700 });
+  const sentinel = `${f.root}/protected/live`;
+  await writeFile(sentinel, 'protected configuration\n', { mode: 0o600 });
+  const caddy = `{\n log default {\n  output file ${sentinel}\n }\n}\nhttp://localhost {\n respond "ok"\n}\n`;
+  const result = await f.run('apply-config.sh', [await stage(f, { caddy })]);
+  assert.notEqual(result.code, 0, 'filesystem logging must be rejected before provisioning');
+  assert.equal(await readFile(sentinel, 'utf8'), 'protected configuration\n');
+  assert.equal(await readFile(`${f.root}/compose.yaml`, 'utf8'), 'old compose\n');
+  assert.equal(await readFile(`${f.root}/host-Caddyfile`, 'utf8'), 'old Caddy\n');
+});
+
+test('configuration validation rejects external Caddy imports', async t => {
+  const f = await fixture(t);
+  await writeFile(`${f.root}/bin/caddy`, '#!/bin/bash\nexec /usr/bin/caddy "$@"\n', { mode: 0o755 });
+  await writeFile(`${f.root}/external-snippet`, 'respond "external"\n');
+  const caddy = `http://localhost {\n import ${f.root}/external-snippet\n}\n`;
+  assert.notEqual((await f.run('apply-config.sh', [await stage(f, { caddy })])).code, 0);
+  assert.equal(await readFile(`${f.root}/host-Caddyfile`, 'utf8'), 'old Caddy\n');
+});
+
+test('real shared Caddy configuration validates and installs with restricted privileges', async t => {
+  const f = await fixture(t);
+  const uids = `${f.root}/validation-uids`;
+  await chmod(f.root, 0o755);
+  await writeFile(uids, '', { mode: 0o666 });
+  await chmod(uids, 0o666);
+  await writeFile(`${f.root}/bin/caddy`, '#!/bin/bash\nid -u >> "$FAKE_CADDY_UIDS"\nexec /usr/bin/caddy "$@"\n', { mode: 0o755 });
+  const directory = await stage(f, { caddy: await readFile(`${runtime}/Caddyfile`, 'utf8') });
+  const result = await f.run('apply-config.sh', [directory], { FAKE_CADDY_UIDS: uids });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(await readFile(`${f.root}/host-Caddyfile`, 'utf8'), await readFile(`${runtime}/Caddyfile`, 'utf8'));
+  const recorded = (await readFile(uids, 'utf8')).trim().split('\n');
+  assert.ok(recorded.length > 0 && recorded.every(uid => uid !== '0'), 'Caddy configuration must never be provisioned as root');
 });
 
 test('first installation accepts bootstrap refs and leaves PostgreSQL-only startup to the operator', async t => {
