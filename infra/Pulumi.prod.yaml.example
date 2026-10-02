@@ -5,11 +5,17 @@ config:
   lepetitsaintthomas:location: nbg1
   lepetitsaintthomas:image: ubuntu-24.04
   lepetitsaintthomas:dnsPhase: prepare
+  # Initial DNS adoption only. After the first prepare apply, set false and
+  # preview unchanged DNS. Keep false for cutover AND a prepare-phase rollback.
+  lepetitsaintthomas:importExistingWebRecords: true
   lepetitsaintthomas:cloudflareAccountId: REPLACE_ACCOUNT_ID
   lepetitsaintthomas:restaurantZoneId: REPLACE_LPST_ZONE_ID
   lepetitsaintthomas:housingZoneId: REPLACE_HOUSING_ZONE_ID
   lepetitsaintthomas:sshPublicKeys:
     - ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 operator
+  # Parallel array: existing numeric Hetzner key ID, or null for a new key.
+  # Supply IDs for any already registered fingerprints, even with a new server.
+  # lepetitsaintthomas:sshKeyImportIds: ['REPLACE_NUMERIC_SSH_KEY_ID']
 
   # If a matching server was already purchased, import BOTH it and its current
   # IPv4 Primary IP. Supply their existing names if different from the defaults.

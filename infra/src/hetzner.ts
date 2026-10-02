@@ -11,6 +11,11 @@ export function createHetzner(config: InfrastructureConfig): {
   const labels = { project: 'lepetitsaintthomas', environment: 'prod' };
   const keys = config.sshPublicKeys.map((publicKey, index) => new hcloud.SshKey(`lpst-deploy-${index + 1}`, {
     name: `lpst-deploy-${index + 1}`, publicKey, labels,
+  }, {
+    import: config.sshKeyImportIds[index] ?? undefined,
+    // Registered fingerprints cannot be created twice. Preserve an adopted
+    // key's existing metadata, which may also be used by other servers.
+    ignoreChanges: config.sshKeyImportIds[index] ? ['name', 'labels'] : undefined,
   }));
   const ip = new hcloud.PrimaryIp('lpst-ipv4', {
     name: config.primaryIpName, type: 'ipv4', assigneeType: 'server',

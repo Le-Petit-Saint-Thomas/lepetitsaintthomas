@@ -63,7 +63,11 @@ export function createCloudflare(config: InfrastructureConfig, publicIpv4: pulum
     new cloudflare.DnsRecord(`lpst-web-${record.name.replaceAll('.', '-')}-${record.type.toLowerCase()}`, {
       zoneId, name: record.name, type: cutover ? 'A' : record.type,
       content: cutover ? publicIpv4 : record.content, ttl: record.ttl, proxied: false,
-    }, { import: `${zoneId}/${record.importId}` });
+    }, {
+      // Import once, then manage through stack state. Rollback must create a
+      // fresh AAAA after cutover deleted its original provider record ID.
+      import: config.importExistingWebRecords ? `${zoneId}/${record.importId}` : undefined,
+    });
   }
   return {
     menusBucketName: menus.name, backupsBucketName: backups.name,

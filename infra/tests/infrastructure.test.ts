@@ -38,9 +38,11 @@ type StackResult = {
   resources: RegisteredResource[];
   options: Record<string, { protect?: boolean; ignoreChanges?: string[]; import?: string }>;
   outputs: Record<string, unknown>;
+  providerIds: Record<string, string>;
 };
-function run(config: Record<string, unknown> = baseConfig) {
-  const env = { ...process.env, LPST_TEST_CONFIG: JSON.stringify(config) };
+type ProviderFixture = { previous?: StackResult; existingDns?: string[]; existingSshKeys?: Record<string, string> };
+function run(config: Record<string, unknown> = baseConfig, fixture: ProviderFixture = {}) {
+  const env = { ...process.env, LPST_TEST_CONFIG: JSON.stringify(config), LPST_PROVIDER_FIXTURE: JSON.stringify(fixture) };
   for (const key of Object.keys(env)) {
     if (/^(PULUMI_|HCLOUD_|CLOUDFLARE_|AWS_)/.test(key)) delete (env as NodeJS.ProcessEnv)[key];
   }
@@ -50,8 +52,8 @@ function run(config: Record<string, unknown> = baseConfig) {
     cwd: infrastructureRoot, env, encoding: 'utf8', timeout: 30_000, maxBuffer: 4 * 1024 * 1024,
   });
 }
-function stack(config: Record<string, unknown> = baseConfig): StackResult {
-  const result = run(config);
+function stack(config: Record<string, unknown> = baseConfig, fixture: ProviderFixture = {}): StackResult {
+  const result = run(config, fixture);
   assert.equal(result.status, 0, result.stderr || String(result.error));
   const line = result.stdout.split('\n').find(line => line.startsWith('LPST_MOCK_RESULT='));
   assert.ok(line, 'mocked entrypoint must return its registered resources and outputs');
@@ -164,7 +166,7 @@ test('default prepare imports web records and retains source types, targets and 
 });
 
 test('cutover moves all web targets to the retained IP and removes stale AAAA records', () => {
-  const result = stack({ ...baseConfig, dnsPhase: 'cutover' });
+  const result = stack({ ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: false });
   const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
   assert.equal(records.length, 6);
   assert.deepEqual(records.map(record => record.inputs.name).sort(), webRecords.filter(record => record.type !== 'AAAA').map(record => record.name).sort());
@@ -173,6 +175,38 @@ test('cutover moves all web targets to the retained IP and removes stale AAAA re
     assert.equal(record.inputs.content, '203.0.113.10');
     assert.equal(record.inputs.proxied, false);
   }
+});
+
+test('DNS rollback recreates deleted AAAAs after one-time adoption without stale imports', () => {
+  const originalDnsIds = webRecords.map(record => `${record.name.endsWith('leclosdupetitsaintthomas.com') ? 'c'.repeat(32) : 'b'.repeat(32)}/${record.importId}`);
+  const prepare = stack(baseConfig, { existingDns: originalDnsIds });
+  const cutover = stack({ ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: false }, {
+    previous: prepare, existingDns: originalDnsIds,
+  });
+  const remainingIds = ofType(cutover, 'cloudflare:index/dnsRecord:DnsRecord').map(record => cutover.providerIds[record.name]);
+  const rollback = stack({ ...baseConfig, dnsPhase: 'prepare', importExistingWebRecords: false }, {
+    previous: cutover, existingDns: remainingIds,
+  });
+  const restored = ofType(rollback, 'cloudflare:index/dnsRecord:DnsRecord');
+  assert.equal(restored.length, 7);
+  for (const expected of webRecords) {
+    const record = restored.find(record => record.inputs.name === expected.name && record.inputs.type === expected.type);
+    assert.ok(record);
+    assert.equal(record.inputs.content, expected.content);
+    assert.equal(rollback.options[record.name].import, undefined);
+    if (expected.type === 'AAAA') assert.notEqual(rollback.providerIds[record.name], prepare.providerIds[record.name]);
+    else assert.equal(rollback.providerIds[record.name], prepare.providerIds[record.name]);
+  }
+});
+
+test('adopts registered SSH fingerprints when importing a purchased server', () => {
+  const result = stack({ ...baseConfig, serverImportId: '501', primaryIpImportId: '601', sshKeyImportIds: ['901'] }, {
+    existingSshKeys: { [publicKey()]: '901' },
+  });
+  const key = one(result, 'hcloud:index/sshKey:SshKey');
+  assert.equal(result.options[key.name].import, '901');
+  assert.deepEqual(result.options[key.name].ignoreChanges?.sort(), ['labels', 'name']);
+  assert.deepEqual(one(result, 'hcloud:index/server:Server').inputs.sshKeys, ['901']);
 });
 
 test('imports a purchased server and its Primary IP without allocating a second pair', () => {
@@ -228,6 +262,8 @@ test('rejects incomplete, malformed and unsafe stack input before registering pr
     ['malformed zone', { ...baseConfig, restaurantZoneId: 'bad' }, /restaurantZoneId/],
     ['same zones', { ...baseConfig, housingZoneId: baseConfig.restaurantZoneId }, /zone/i],
     ['unknown phase', { ...baseConfig, dnsPhase: 'production' }, /dnsPhase/],
+    ['cutover during adoption', { ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: true }, /importExistingWebRecords/],
+    ['malformed adoption flag', { ...baseConfig, importExistingWebRecords: 'sometimes' }, /importExistingWebRecords/],
     ['wrong server size', { ...baseConfig, serverType: 'cpx32' }, /serverType/],
     ['wrong placement', { ...baseConfig, location: 'fsn1' }, /location/],
     ['wrong OS', { ...baseConfig, image: 'ubuntu-22.04' }, /image/],
@@ -235,6 +271,8 @@ test('rejects incomplete, malformed and unsafe stack input before registering pr
     ['malformed public key', { ...baseConfig, sshPublicKeys: ['ssh-ed25519 AAAA'] }, /sshPublicKeys/],
     ['key injection', { ...baseConfig, sshPublicKeys: [publicKey() + '\n  sudo: ALL'] }, /sshPublicKeys/],
     ['no SSH keys', { ...baseConfig, sshPublicKeys: [] }, /sshPublicKeys/],
+    ['partial SSH imports', { ...baseConfig, sshKeyImportIds: [] }, /sshKeyImportIds/],
+    ['invalid SSH import', { ...baseConfig, sshKeyImportIds: ['not-an-id'] }, /sshKeyImportIds/],
     ['missing records', { ...baseConfig, webRecords: [] }, /webRecords/],
     ['partial records', { ...baseConfig, webRecords: webRecords.slice(1) }, /webRecords/],
     ['missing DNS import', { ...baseConfig, webRecords: withoutImport }, /importId/],

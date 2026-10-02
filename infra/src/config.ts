@@ -25,10 +25,12 @@ export interface InfrastructureConfig {
   restaurantZoneId: string;
   housingZoneId: string;
   sshPublicKeys: string[];
+  sshKeyImportIds: (string | null)[];
   serverImportId?: string;
   primaryIpImportId?: string;
   webRecords: WebRecord[];
   dnsPhase: 'prepare' | 'cutover';
+  importExistingWebRecords: boolean;
 }
 
 function invalid(field: string): never {
@@ -135,6 +137,23 @@ export function readInfrastructureConfig(): InfrastructureConfig {
   if (restaurantZoneId === housingZoneId) invalid('restaurantZoneId/housingZoneId: zones must differ');
   const dnsPhase = config.get('dnsPhase') ?? 'prepare';
   if (dnsPhase !== 'prepare' && dnsPhase !== 'cutover') invalid('dnsPhase');
+  const adoption = config.get('importExistingWebRecords') ?? 'true';
+  if (adoption !== 'true' && adoption !== 'false') invalid('importExistingWebRecords');
+  const importExistingWebRecords = adoption === 'true';
+  if (dnsPhase === 'cutover' && importExistingWebRecords) {
+    invalid('importExistingWebRecords: finish initial adoption before cutover');
+  }
+  const sshPublicKeys = validateSshPublicKeys(config.getObject<unknown>('sshPublicKeys'));
+  const sshKeyImportIds = config.getObject<unknown>('sshKeyImportIds') ?? sshPublicKeys.map(() => null);
+  if (!Array.isArray(sshKeyImportIds) || sshKeyImportIds.length !== sshPublicKeys.length) {
+    invalid('sshKeyImportIds');
+  }
+  const importedKeys = new Set<string>();
+  for (const id of sshKeyImportIds) {
+    if (id === null) continue;
+    if (typeof id !== 'string' || !/^[1-9]\d*$/.test(id) || importedKeys.has(id)) invalid('sshKeyImportIds');
+    importedKeys.add(id);
+  }
   const serverImportId = config.get('serverImportId');
   const primaryIpImportId = config.get('primaryIpImportId');
   if ((serverImportId === undefined) !== (primaryIpImportId === undefined)) {
@@ -149,8 +168,8 @@ export function readInfrastructureConfig(): InfrastructureConfig {
     image: fixed('image', 'ubuntu-24.04'),
     serverName: resourceName('serverName', 'lpst-prod'),
     primaryIpName: resourceName('primaryIpName', 'lpst-prod-ipv4'),
-    cloudflareAccountId, restaurantZoneId, housingZoneId, dnsPhase,
-    sshPublicKeys: validateSshPublicKeys(config.getObject<unknown>('sshPublicKeys')),
+    cloudflareAccountId, restaurantZoneId, housingZoneId, dnsPhase, importExistingWebRecords,
+    sshPublicKeys, sshKeyImportIds,
     webRecords: readWebRecords(config.getObject<unknown>('webRecords')),
     serverImportId, primaryIpImportId,
   };
