@@ -483,6 +483,9 @@ importers:
       '@pulumi/pulumi':
         specifier: 3.267.0
         version: 3.267.0(ts-node@10.9.2(@swc/core@1.15.43)(@types/node@24.13.2)(typescript@5.9.3))(typescript@5.9.3)
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
     devDependencies:
       '@types/node':
         specifier: 24.13.2

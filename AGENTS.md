@@ -27,10 +27,16 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   Recover any original workflow with
   `git show bec900f^:apps/<app>/.github/workflows/<file>`.
 - Nx project names (`backend`, `website-restaurant`, `website-admin`,
-  `website-housing`, `api-hooks`, `shared-ui`) are set via each package's
+  `website-housing`, `api-hooks`, `shared-ui`, `infra`) are set via each package's
   `package.json` `nx.name` and differ from the npm package names. Targets are
   inferred from package scripts; backend's build/test/lint depend on
   `prisma:generate` (declared under its `nx` key).
+- `infra` (`@lpst/infra`) uses Node 24 and offline Pulumi mocks for
+  build/test/lint; preview/apply are separate uncached operational targets.
+  README's "Infrastructure commands" and `infra/Pulumi.prod.yaml.example`
+  define the stack contract, including one-time DNS adoption and existing
+  Hetzner SSH key imports. Keep `importExistingWebRecords` false after adoption,
+  including during DNS rollback, so deleted AAAAs can be recreated.
 - `apps/website-admin` (admin.lepetitsaintthomas.com) was extracted from
   website-restaurant's `/admin` tree; the restaurant app 308-redirects
   `/admin(/:path*)` to the admin host (query strings preserved — the
