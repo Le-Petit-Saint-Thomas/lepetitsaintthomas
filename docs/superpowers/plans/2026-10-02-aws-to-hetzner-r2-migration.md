@@ -1,0 +1,318 @@
+# AWS to Hetzner and Cloudflare R2 Migration Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task by task. The user chose execution in new chats; complete only the requested task, update its checkboxes and handoff, then stop. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Move four applications and PostgreSQL from AWS London to one Hetzner CPX22, replace application S3 with Cloudflare R2, and retain automatic deployment with infrastructure managed in TypeScript.
+
+**Architecture:** Pulumi provisions Hetzner and Cloudflare resources; cloud-init bootstraps the host. One Compose project runs five containers behind host Caddy, while GitHub Actions builds images and deploys individual services. Prepare the replacement alongside EC2, rehearse recovery, then switch one database writer and public DNS.
+
+**Tech Stack:** Pulumi TypeScript, hcloud, Cloudflare, Nx 23, pnpm 11.8.0, Node 24 for infrastructure tooling, Docker Compose v2, Caddy, PostgreSQL 15, AWS SDK v3, age, GitHub Actions.
+
+**Spec:** [Migration design](../specs/2026-10-02-aws-to-hetzner-r2-migration-design.md). Read this and the relevant root/app `AGENTS.md` before each task.
+
+## Global Constraints
+
+- One `cpx22` server in `nbg1`, `ubuntu-24.04`, `linux/amd64`; no CPX32 substitution or second production server by default.
+- Stable public URLs, CORS origins, OAuth callback, admin redirects and session key; preserve all database tables and menu object keys.
+- Pulumi project `lepetitsaintthomas`, stack `prod`, Nx package `infra`; cloud credentials are absent from offline build/test/lint.
+- Initial pins: Pulumi CLI/core 3.267.0, hcloud 1.42.0, Cloudflare 6.21.0, TypeScript 5.9.3, tsx 4.21.0. Preserve existing backend TS 4.8, app runtime baselines and pnpm overrides.
+- R2 Standard buckets `lpst-menus` and `lpst-db-backups`, EU jurisdiction, S3 region `auto`, EU endpoint. Only menus have a public custom domain.
+- Pulumi Cloud Free is the state backend for one operator; provider tokens and private SSH keys stay in GitHub environment secrets/off-server secret storage.
+- Default `dnsPhase=prepare` and `DEPLOY_TARGET=ec2` until Task 10. All deployment/configuration writes share a server lock. No Compose `down`, `down -v` or database volume removal in deployment.
+- Tasks 1–8 are repository preparation. Task 9 provisions resources and changes DNS delegation while retaining EC2 web targets. Task 10 changes live traffic and the database writer. Task 11 retires reviewed resources. Requesting one task is not an instruction to execute later operational tasks.
+- No secret values, database dumps, customer records, sessions or SMTP transcripts in Git, chat or execution logs. Existing audit advisory work remains separate.
+
+## Review Focus
+
+1. New workspace importer breaks frozen installs inside app images — Task 1 validates all four Docker build dependency stages.
+2. Prepare-phase IaC or host setup redirects production/replaces the database server — Task 2 pins resource/DNS protection and Task 9 inspects the actual preview.
+3. Concurrent deployment overwrites another service's image/configuration, or a failed rollout stays active — Task 5 tests interleaving, rollback and lock behavior.
+4. Legacy/new menu URLs yield the wrong deletion key or invalid public links — Task 3 tests both origins, encoding, malformed inputs and rejection of foreign URLs.
+5. Cached DNS clients write to the old database, or rollback loses new bookings — Tasks 8/10 rehearse and enforce a single writer, including reverse data/file transfer after new writes.
+
+---
+
+## How to execute in new chats
+
+Use the same repository branch containing these documents and all completed prerequisite commits. A fresh worktree from unrelated `main` will not contain unfinished work from an earlier task. Commit each completed task, include its commit and evidence in the handoff below, and merge/cherry-pick those commits before starting its dependants.
+
+Suggested prompt:
+
+> Use Superpowers. Execute Task N from `docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md`. Read its linked design and relevant AGENTS.md first. Verify completed prerequisites, implement and validate only Task N, update the plan's checkboxes and execution log, and stop before Task N+1. Preserve the stated production activation gates.
+
+During a repository task, missing cloud credentials are not a reason to stop offline implementation. During an operational task, collect required credentials securely and finish all independent checks while waiting for genuine missing inputs. Re-discover live identifiers instead of relying on the original chat or `/tmp` files.
+
+For behavior changes in Tasks 2–8, run the new focused tests before implementation and record their expected failure, then run the task's full validation after implementation. Infrastructure tests use Pulumi mocks; shell/Compose tests run in disposable Linux fixtures. Task 1's workspace setup is validated by resolved Nx targets and the four frozen Docker installs.
+
+## File ownership map
+
+| Area | Files and responsibility |
+| --- | --- |
+| Infrastructure | `infra/package.json`, `Pulumi.yaml`, `tsconfig.json`, `index.ts`; `src/config.ts`, `src/hetzner.ts`, `src/cloudflare.ts`, `src/bootstrap.ts`; `cloud-init.yaml`; `tests/` |
+| Shared runtime | `deploy/hetzner/compose.yaml`, `Caddyfile`, `image-refs.env.example`, `env/{backend,postgres,restaurant,admin,housing,backup}.env.example` |
+| Host operations | `deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh`; `systemd/lpst-db-backup.{service,timer}` |
+| Backend compatibility | Existing storage adapter, new object-key helper, existing menu routes/mail builder, `.env.example`, focused Jest tests |
+| Pipelines | Existing four `deploy-*.yml`; new `infra.yml`, `deploy-hetzner-config.yml`, `production-health.yml` |
+| Migration operations | `deploy/hetzner/scripts/{verify-database.sql,rewrite-menu-urls.sql}`; `docs/operations/hetzner-migration.md`; sanitized execution log |
+
+Future file paths below are deliberate deliverables, not claims that those files already exist. Keep units focused; do not introduce a general deployment framework.
+
+### Task 1: Add the Pulumi workspace without breaking existing builds
+
+**Depends on:** none. **Deliverable:** infrastructure tooling participates in offline CI and all existing app images still install from the single lockfile.
+
+**Files:** Create `infra/package.json`, `infra/Pulumi.yaml`, `infra/tsconfig.json`, `infra/index.ts`, `infra/tests/workspace.test.ts`. Modify `pnpm-workspace.yaml`, `pnpm-lock.yaml`, all four `apps/*/Dockerfile`, `.dockerignore` if needed, and README infrastructure commands.
+
+**Interfaces:** Package name `@lpst/infra`, `nx.name: infra`; scripts `build`/`lint` typecheck, `test` runs `tsx --test tests/*.test.ts`, `preview`/`apply` invoke Pulumi. Preview/apply targets have `cache: false` and no dependency from build/test/lint. `Pulumi.yaml` declares project/runtime without creating a cloud stack.
+
+- [ ] **1. Verify baseline and pin tooling.** Inspect resolved Nx projects with `pnpm nx show projects --json` and `pnpm nx show project backend --json`; use the root Node 24/pnpm baseline. Record the starting commit and existing expected audit exception.
+- [ ] **2. Add the workspace and scripts.** Include `infra` as a workspace package, install the pinned SDKs/tooling, generate the root lockfile and provide a credential-free initial typecheck/test. Include `infra/package.json` in each app Dockerfile's copied workspace manifests before installation; avoid copying infrastructure secrets/state into images.
+- [ ] **3. Check the boundary.** `workspace.test.ts` asserts preview/apply are uncached, root validation does not depend on them, and the package is included by the workspace. This is an integration contract; do not add trivial tests of static prose.
+
+  In test `infrastructure validation never schedules cloud mutations`, obtain `project` from `pnpm nx show project infra --json` and assert:
+
+  ```ts
+  assert.equal(project.targets.preview.cache, false);
+  assert.equal(project.targets.apply.cache, false);
+  for (const target of ['build', 'test', 'lint']) {
+    assert.doesNotMatch(JSON.stringify(project.targets[target].dependsOn ?? []), /preview|apply/);
+  }
+  ```
+
+- [ ] **4. Validate frozen installs.** Run `pnpm install --frozen-lockfile`, `pnpm nx run-many -t build,test,lint --projects=infra`. Build backend `--target builder`, restaurant/admin `--target BUILD_IMAGE`, housing `--target dependencies` from repo root. Expected: all frozen installs succeed; no cloud login, stack creation or deployment occurs.
+- [ ] **5. Commit and hand off.** Include only this task's files and updated checklist. Suggested commit: `build: add Pulumi infrastructure workspace`.
+
+### Task 2: Define protected Hetzner and Cloudflare resources
+
+**Depends on:** Task 1. **Deliverable:** mocked infrastructure tests establish the complete prepare/cutover resource behavior; no real apply.
+
+**Files:** Create `infra/src/{config,hetzner,cloudflare,bootstrap}.ts`, `infra/cloud-init.yaml`, `infra/tests/infrastructure.test.ts`, `infra/Pulumi.prod.yaml.example`. Modify `infra/index.ts`.
+
+**Interfaces:** `readInfrastructureConfig(): InfrastructureConfig` validates supplied stack configuration. `createHetzner(config: InfrastructureConfig): { publicIpv4: pulumi.Output<string>; serverId: pulumi.Output<string> }`; `createCloudflare(config: InfrastructureConfig, publicIpv4: pulumi.Output<string>): StorageOutputs`; `renderBootstrap(sshPublicKeys: string[]): string`. `StorageOutputs` contains `menusBucketName`, `backupsBucketName`, `r2Endpoint`, `menusPublicBaseUrl`, each a `pulumi.Output<string>`. Export those plus `publicIpv4`, `sshUsername` (`deploy`), `serverId`. `InfrastructureConfig` has exact server defaults, account/active-zone IDs, SSH public keys, optional import IDs for an already purchased server/Primary IP, existing web record import IDs/types/TTLs/source values and `dnsPhase: 'prepare' | 'cutover'`.
+
+- [ ] **1. Add failing resource tests with Pulumi mocks.** Assert CPX22/nbg1/Ubuntu, backups and protection; retained Primary IP; no private key/secret in bootstrap; EU R2 buckets; only menus have public access; prepare retains source IPs and cutover uses managed IP. Include malformed/partial config rejection and imports for pre-existing managed records.
+
+  Have the mock capture registered resource inputs. Test `provisions the agreed server and retained IPv4` includes:
+
+  ```ts
+  assert.equal(serverInputs.serverType, 'cpx22');
+  assert.equal(serverInputs.location, 'nbg1');
+  assert.equal(serverInputs.image, 'ubuntu-24.04');
+  assert.equal(serverInputs.backups, true);
+  assert.equal(serverInputs.deleteProtection, true);
+  assert.equal(serverInputs.rebuildProtection, true);
+  assert.equal(primaryIpInputs.autoDelete, false);
+  ```
+
+- [ ] **2. Implement resource ownership.** Use `hcloud.PrimaryIp`, `SshKey`, `Firewall`, `Server`; allocate compatible datacenter/IP assignment. Use Cloudflare bucket/CORS/custom-domain/lifecycle resources and `cloudflare.R2ManagedDomain` with `enabled: false` for both buckets. Treat existing zones as supplied IDs; import existing web records before managing them. Preserve unrelated mail records and prepare-phase record types/targets; website records use DNS-only mode. Configure custom domain TLS >=1.2 and EU jurisdiction consistently.
+- [ ] **3. Implement bootstrap.** Install Docker/Compose v2, Caddy, age and AWS CLI v2; configure key-only `deploy` access, 2 GiB swap, persistent directories and log settings. Keep rendered cloud-init below the provider's 32 KiB limit. Application secrets/configuration deployments are separate. Ensure GitHub runners can SSH through the firewall.
+- [ ] **4. Validate offline.** Run `pnpm nx run infra:build`, `infra:test`, `infra:lint`. Inspect rendered user data, DNS phase tests and resource protections. Expected: no provider network calls or created resources. Record that a real authenticated preview is deferred to Task 9.
+- [ ] **5. Commit and hand off.** Suggested commit: `feat(infra): define protected Hetzner and R2 resources`. Document stack input names and output types for Tasks 7–10.
+
+### Task 3: Make backend object storage compatible with R2
+
+**Depends on:** none of the live resources; use Task 2's agreed storage contract. **Deliverable:** code can run unchanged against existing AWS configuration or explicitly configured R2.
+
+**Files:** Modify `apps/backend/src/infrastructure/storage/s3.ts`, `src/presentation/http/routes/menu.ts`, `.env.example`. Create `src/infrastructure/storage/objectKey.ts`, `tests/infrastructure/storage.test.ts`, `tests/infrastructure/objectKey.test.ts`; add a focused menu-route test if route wiring is not covered by those tests.
+
+**Interfaces:** Preserve `buildStorageService(): IStorageService`. Add `getObjectKeyFromUrl(url: string, options: { publicBaseUrl?: string; legacyS3Bucket?: string }): string | undefined`. New `STORAGE_*` names and AWS fallback are exactly those in the spec; migration tooling consumes the same public URL/key contract.
+
+- [ ] **1. Write failing behavior tests.** Assert legacy AWS/role fallback, complete R2 client configuration (`region: auto`, EU endpoint, explicit credentials, path-style true), partial R2 config rejection, upload content type and encoded public URL, delete key, and signed URL expiry/API endpoint. For key extraction cover S3 and asset URLs, nested paths/spaces, trailing slash, malformed percent escapes, foreign origin and empty key.
+
+  ```ts
+  it('extracts one decoded key only from approved storage origins', () => {
+    const options = { publicBaseUrl: 'https://assets.lepetitsaintthomas.com', legacyS3Bucket: 'lpst-menus' };
+    expect(getObjectKeyFromUrl('https://assets.lepetitsaintthomas.com/menus/menu%20%C3%A9t%C3%A9.pdf', options)).toBe('menus/menu été.pdf');
+    expect(getObjectKeyFromUrl('https://lpst-menus.s3.eu-west-2.amazonaws.com/menus/menu.pdf', options)).toBe('menus/menu.pdf');
+    expect(getObjectKeyFromUrl('https://other.example/menus/menu.pdf', options)).toBeUndefined();
+    expect(getObjectKeyFromUrl('https://assets.lepetitsaintthomas.com/%ZZ', options)).toBeUndefined();
+  });
+  ```
+
+- [ ] **2. Implement the adapter and key helper.** Encode path segments once and decode keys once. Keep existing service interfaces and AWS behavior when `STORAGE_*` is absent. Use the helper in both replacement-upload and deletion routes; never send a key derived from an unrelated URL to storage.
+- [ ] **3. Test route behavior.** Replacement/deletion of a menu with an R2 URL calls `deleteFile` with the exact object key; a foreign URL is not deleted. Keep authenticated-route behavior and PDF upload limits intact.
+- [ ] **4. Validate.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: existing mail/booking suite plus storage tests pass without real S3/R2. A future Task 9 performs one actual upload/read/delete using a dedicated test object.
+- [ ] **5. Commit and hand off.** Suggested commit: `feat(storage): support R2 while retaining S3 compatibility`. No production environment values change in this task.
+
+### Task 4: Require STARTTLS for production SMTP on port 587
+
+**Depends on:** none. **Deliverable:** Hetzner-compatible mail transport without weakening TLS or breaking the plaintext test catcher.
+
+**Files:** Modify `apps/backend/src/infrastructure/mail/index.ts`, `.env.example`, `tests/infrastructure/mail.test.ts`, `tests/helpers/smtp.ts` if needed.
+
+**Interfaces:** Preserve `buildMailSender(): IMail`. Add `MAIL_REQUIRE_TLS`; when absent it retains the existing `requireTLS=secure` behavior. Hetzner configuration is `MAIL_PORT=587`, `MAIL_SECURE=false`, `MAIL_REQUIRE_TLS=true`.
+
+- [ ] **1. Write failing transport tests.** Assert default implicit TLS is unchanged, explicit STARTTLS uses `secure: false`/`requireTLS: true`, and a plaintext server cannot receive mail when TLS is required. Assert the existing SMTP catcher still receives mail with both secure/require-TLS disabled.
+
+  ```ts
+  it('rejects delivery when a plaintext catcher cannot provide required STARTTLS', async () => {
+    // Reuse the running TestSmtpServer/configureMailEnv setup; isolate env changes.
+    process.env.MAIL_REQUIRE_TLS = 'true';
+    await expect(buildMailSender().send({ to: 'dest@example.com', subject: 'TLS test', html: '<p>test</p>' })).rejects.toThrow();
+    expect(server.messages).toHaveLength(0);
+  });
+  ```
+
+- [ ] **2. Implement explicit TLS configuration.** Treat the string `false` consistently with current mail configuration. Ensure test helpers clear/set the added environment variable so suites cannot contaminate one another.
+- [ ] **3. Validate runtime and typing.** Run `pnpm nx run backend:test`, `backend:build`, `backend:lint`. Expected: real in-process SMTP tests pass and downgrade rejection captures zero messages. Preserve the existing nodemailer/runtime versus typings constraint.
+- [ ] **4. Document and commit.** Suggested commit: `fix(mail): support required STARTTLS on port 587`. Real Gmail delivery belongs to Task 9; do not send customer email from unit tests.
+
+### Task 5: Build the shared runtime and serialize service deployment
+
+**Depends on:** Tasks 1–2. **Deliverable:** validated Compose/Caddy files and a deployment command that can update one service, preserve the others and roll back a failed image.
+
+**Files:** Create `deploy/hetzner/compose.yaml`, `Caddyfile`, `image-refs.env.example`, five application/database env examples, scripts `deploy-service.sh`, `apply-config.sh`, `check-service.sh`, and `deploy/hetzner/tests/deployment.test.mjs`. Add an offline script/target to `infra/package.json` for deployment contract checks.
+
+**Interfaces:** `deploy-service.sh <service> <repository@sha256:digest>` accepts `backend|restaurant|admin|housing`, uses `LPST_ROOT` (default `/opt/lpst`) and the shared lock. `check-service.sh <service>` polls its spec-defined loopback URL for <=120 seconds. `apply-config.sh <unique-staging-directory>` validates and installs shared configuration under that same lock; installed privileged entrypoint is `sudo /usr/local/sbin/lpst-apply-config <unique-staging-directory>`. Image state keys: `BACKEND_IMAGE`, `RESTAURANT_IMAGE`, `ADMIN_IMAGE`, `HOUSING_IMAGE`; Compose uses project `lpst`. Shell scripts run with Bash on the Linux host; test doubles isolate Docker/Caddy/curl calls.
+
+- [ ] **1. Write failing deployment tests.** Assert service/image validation, two concurrent deployments preserving both image refs, no `down`/volume removal, no PostgreSQL recreation during a website rollout, rollback on unhealthy service and failure exit even if rollback succeeds. Assert Caddy validation failure preserves existing config. Use a disposable Linux test directory and command fakes; no access to real host paths.
+
+  For test `failed housing rollout preserves other refs and restores the previous image`, seed known digests and make fake curl reject the candidate. Capture exit code, resulting refs and Docker argument arrays:
+
+  ```js
+  assert.notEqual(exitCode, 0);
+  assert.equal(refs.HOUSING_IMAGE, previousHousingDigest);
+  assert.equal(refs.BACKEND_IMAGE, previousBackendDigest);
+  assert.ok(dockerCalls.every(argv => !argv.includes('down')));
+  assert.ok(dockerCalls.filter(argv => argv.includes('up')).every(argv => argv.includes('--no-deps') && argv.at(-1) === 'housing'));
+  ```
+
+- [ ] **2. Implement runtime files.** Use spec ports, users, limits, health dependencies, persistent DB path and Docker log rotation. Mount backend env read-only at `/repo/apps/backend/.env.production` as well as using `env_file`, and document the exact public URLs from the spec. Preserve Caddy redirects/headers and proxy forwarding for secure sessions. No application secrets in examples; use Compose required-image interpolation so missing image refs fail visibly.
+- [ ] **3. Implement scripts.** `flock` covers reading/writing image state, compose update, health and rollback. Stage each invocation uniquely; update refs atomically. Config updates retain prior files, validate Compose/Caddy, avoid unnecessary DB/service recreation, and preserve data. Validate staging paths/content before privileged installation; install the root-owned config helper/sudoers entry during Task 9 bootstrap. One app deploy never installs its old per-app Caddyfile. Bootstrap installation must support PostgreSQL-only startup until data is restored.
+- [ ] **4. Validate.** Run `node --test deploy/hetzner/tests/deployment.test.mjs` in a Linux container/runner with `flock`, plus `bash -n` on scripts. Validate populated fake env/image inputs using `docker compose -f deploy/hetzner/compose.yaml --env-file <fixture> config` and `caddy validate --adapter caddyfile --config deploy/hetzner/Caddyfile`. Full production images are built by Task 7/9, not on CPX22.
+- [ ] **5. Commit and hand off.** Suggested commit: `feat(deploy): add shared Hetzner runtime and atomic service rollout`. Record stable on-host file paths and config-install command.
+
+### Task 6: Add encrypted backups and prove restoration
+
+**Depends on:** Task 5. **Deliverable:** reliable logical backup/restore commands and hourly scheduling, with a required pre-backend-deploy backup.
+
+**Files:** Create `deploy/hetzner/scripts/backup-db.sh`, `restore-db.sh`, `systemd/lpst-db-backup.service`, `systemd/lpst-db-backup.timer`, `env/backup.env.example`, `tests/backup.test.mjs`. Modify `deploy-service.sh` and deployment tests for the backup hook.
+
+**Interfaces:** `backup-db.sh` streams whole-database custom-format dump -> age -> private R2, and atomically writes `/opt/lpst/state/last-backup-success` only after upload succeeds. `restore-db.sh <encrypted-archive-path> <isolated-database-name>` refuses the configured live database and streams decryption into `pg_restore --exit-on-error`. `AGE_BACKUP_RECIPIENT` is public; the private identity is supplied only for restoration. Backup S3 credentials use their own protected environment file and EU endpoint.
+
+- [ ] **1. Write failing failure-path tests.** Dump, encryption and upload failures each propagate nonzero and do not advance the success marker. Refuse restoring into the live database. Assert a backend deploy aborts if its fresh backup fails; website deploys do not take a DB dump.
+
+  Test `upload failure does not report a successful backup` uses a pre-existing marker and a failing upload fake:
+
+  ```js
+  assert.notEqual(exitCode, 0);
+  assert.equal(markerAfter, markerBefore);
+  assert.equal(plaintextArchivesLeftOnDisk.length, 0);
+  ```
+
+- [ ] **2. Implement backup/restore and timer.** Use `set -euo pipefail`, restrictive temp permissions, UTC unique keys and no plaintext archives in persistent directories. Serialize backup with deployment/configuration through `/opt/lpst/deploy.lock`; a backend rollout's backup runs within its already-held lock, avoiding nested-lock deadlock. Run hourly with catch-up scheduling; preserve errors for systemd/GitHub health checks without dumping credentials or customer data. Use spec's 30-day R2 lifecycle.
+- [ ] **3. Demonstrate local recovery.** In disposable PostgreSQL 15 databases, create a representative row plus a `session` table, dump/encrypt/decrypt/restore, compare schemas and row counts. Use a temporary generated age identity and fake/local upload transport; delete fixture data afterward. Prove interrupted pipelines never publish a success marker.
+- [ ] **4. Validate and commit.** Run backup/deploy tests, shell syntax checks and `systemd-analyze verify` in Linux. Suggested commit: `feat(ops): add encrypted PostgreSQL backup and restore`. Target R2 upload plus genuine recovery are repeated in Task 9.
+
+### Task 7: Wire infrastructure and application CI/CD with a staged target switch
+
+**Depends on:** Tasks 1–6. **Deliverable:** reviewable workflows can deploy either the retained EC2 target or the rehearsed Hetzner host, with automatic target still EC2.
+
+**Files:** Modify `.github/workflows/deploy-{backend,website-restaurant,website-admin,website-housing}.yml`, `ci.yml` only if needed for added offline checks; create `infra.yml`, `deploy-hetzner-config.yml`, `production-health.yml`, `deploy/hetzner/tests/workflows.test.mjs`; update README CI/secrets documentation.
+
+**Interfaces:** Repo variable `DEPLOY_TARGET=ec2|hetzner` (absent means EC2); manual app input `target=current|hetzner` defaults `current`. Preserve per-app GitHub environments. Hetzner repo/environment secret names: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`; retain repo-level `DOCKER_USERNAME`/`DOCKER_PASSWORD`. New `infrastructure` environment contains `PULUMI_ACCESS_TOKEN`, `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN`; repo variable `PULUMI_STACK` contains `<owner>/lepetitsaintthomas/prod`. Set `HETZNER_HOST` from verified stack output during setup; verify its SSH fingerprint out of band. Configuration/health jobs must receive the same verified Hetzner connection secrets.
+
+- [ ] **1. Write workflow contract checks.** Assert unfiltered same-commit CI gate, correct app/shared-lib path filters, no deployment on PRs, mutually exclusive EC2/Hetzner paths, manual rehearsal option, digest deployment, health checks and non-cancelling shared config/infra concurrency. Assert privileged jobs never run untrusted fork code with production secrets.
+
+  Test `manual rehearsal does not change the automatic target` parses workflow YAML into `workflow` and pins:
+
+  ```js
+  assert.equal(workflow.on.workflow_dispatch.inputs.target.default, 'current');
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.target.options, ['current', 'hetzner']);
+  assert.deepEqual(workflow.on.push.branches, ['main']);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
+  ```
+
+- [ ] **2. Update application workflows.** Build amd64 images, publish `sha-<commit>` and the existing tag, pass build-push output digest to the shared deploy script. Use trusted known-hosts SSH. During prepare, a manually selected Hetzner deploy checks target loopback health over SSH; checking the public production URL alone would incorrectly test EC2. After cutover retain runner-side HTTPS verification.
+- [ ] **3. Add infrastructure/config workflows.** Pin Pulumi CLI, use root frozen install and `work-dir: infra`, preview trusted infra PRs and apply main infra changes behind same-commit CI. Add explicit dispatch for operations. Keep prepare DNS default. Shared config workflow invokes the root-owned config helper after Task 9's initial bootstrap; do not make ordinary app pushes run Pulumi or restart all containers.
+- [ ] **4. Add external health checks.** `production-health.yml` runs every six hours and on dispatch only when `DEPLOY_TARGET=hetzner`; checks four public URLs and reads target disk/memory/backup status over SSH. Fail on missing backup/age >90 minutes, filesystem usage >=85% or unavailable services; report memory/swap/OOM events. Use GitHub's run/failure reporting; do not create a separate paid monitoring account or send custom messages to other people. Record check latency and action-minute use in the cost review. Invoke the same checks manually during rehearsal, when the scheduled workflow is still disabled by its EC2 target gate.
+- [ ] **5. Validate and commit.** Run workflow tests and actionlint on all changed workflows; run affected CI and build all four full Docker images. Verify adding infra did not change backend/toolchain overrides. Suggested commit: `ci: add staged Hetzner and Pulumi deployments`. Repo variable remains EC2; secrets/real runs are Task 9.
+
+### Task 8: Write and test migration tooling and the operator runbook
+
+**Depends on:** Tasks 2–7. **Deliverable:** a reproducible rehearsal/cutover/rollback procedure using the exact code and interfaces above.
+
+**Files:** Create `deploy/hetzner/scripts/verify-database.sql`, `rewrite-menu-urls.sql`, `deploy/hetzner/tests/migration.test.mjs`, `docs/operations/hetzner-migration.md`, `docs/operations/hetzner-migration-execution.md`. Update README with runbook entry.
+
+**Interfaces:** URL rewrite SQL accepts psql variables `old_base` and `new_base`, both full approved URL prefixes with trailing `/`; quoted psql variables prevent injection. Run inside one transaction and change only matching `Menu.pdfUrl` values. Verification reports actual counts for every public table, migration history/session coverage and outstanding legacy menu URL count, not customer contents. Run through `docker compose exec -T postgres psql` over SSH; no DB host port is introduced.
+
+- [ ] **1. Write failing migration tests.** A disposable DB covers legacy menus, already migrated URLs, null URLs and unrelated origins; rewrite is exact and a second run changes zero rows. Dump/restore retains a session row and `_prisma_migrations`. Include a controlled simulated old/new writer exercise: final snapshot includes all pre-freeze rows and post-switch rows survive the reverse restore used for rollback.
+
+  Test `menu rewrite is scoped and idempotent` seeds IDs `legacy`, `already`, `foreign`, `empty`; run the SQL twice and query URLs into a map:
+
+  ```js
+  assert.equal(urls.legacy, 'https://assets.lepetitsaintthomas.com/menus/test.pdf');
+  assert.equal(urls.already, 'https://assets.lepetitsaintthomas.com/menus/already.pdf');
+  assert.equal(urls.foreign, 'https://other.example/test.pdf');
+  assert.equal(urls.empty, null);
+  assert.equal(secondRunChangedRows, 0);
+  ```
+
+- [ ] **2. Implement SQL and concrete runbook commands.** Cover AWS discovery/profile/region, sanitized inventory, secure env-file capture, DNS exports/imports and DNSSEC, stack setup/preview, initial root-owned config-helper installation using operator root access (verified SSH key or Hetzner console), source `pg_dump -Fc`, file copy preserving metadata, restore before backend startup, dry-run prefix/count inspection, isolated restore and functional checks. Distinguish the isolated-only `restore-db.sh` recovery test from operator `pg_restore` commands for the stopped migration target. Use distinct AWS and R2 credentials/explicit endpoints; a mistaken default profile must not redirect an upload.
+- [ ] **3. Specify activation and recovery.** Detail old backend shutdown/write maintenance before final dump, target stopped during restore, final S3 delta, target verification, DNS/deploy-variable switch, certificate issuance, one-writer activation and cached DNS handling. Separate rollback before new writes from rollback after new writes; the latter includes current DB and R2-to-S3 delta plus URL reversal. Include all canonical/alias records and removal of stale application AAAA records.
+- [ ] **4. Define acceptance evidence.** Four sites/TLS/redirects, existing OAuth callback and secure cookies, permitted CORS origins, PDF GET/Range and upload/replace/delete, bookings/contact/newsletter/gift-card read/write, STARTTLS delivery to an authorized test recipient, DB/session/migration counts, hourly backup and real restoration. Functional tests use disposable records/authorized mail recipients, not live customer notifications. Record memory/disk/OOM and measured restore time.
+- [ ] **5. Validate and commit.** Run migration tests in Linux with disposable Postgres. Review every runbook command's source/target and reversibility; never run production commands for this repository task. Suggested commit: `docs(ops): add tested migration and rollback runbook`.
+
+### Task 9: Provision in prepare phase and rehearse the migration
+
+**Depends on:** Tasks 1–8, reviewed/merged candidate commit. **Deliverable:** paid target infrastructure and all five containers work while public application traffic stays on EC2; backup recovery is demonstrated.
+
+**Files:** Update actual encrypted/non-secret `infra/Pulumi.prod.yaml` as appropriate and the sanitized execution log. No raw credentials or dumps are committed.
+
+**Interfaces:** Consumes Task 2 outputs, Task 7 workflows/secrets and Task 8 runbook. Produces verified server IP/fingerprint, resource IDs, current source image/DB/DNS/object inventory, chosen image digests, restore evidence and all cutover prerequisites.
+
+- [ ] **1. Repeat preflight.** Use AWS profile `lepetitsaintthomas`, region `eu-west-2`; verify identity without printing credentials, current source instances/data/object counts, source Caddy/env names and reachable services. Diagnose existing admin 502. Export DNS zones/mail records and record all registrar/DNSSEC changes. Confirm CPX22 availability and actual IPv4/backup price; do not create another size/location silently.
+- [ ] **2. Configure accounts and DNS.** Set up one-operator Pulumi Cloud Free, Hetzner API token, Cloudflare account/zone IDs and appropriately scoped tokens. Create/import Cloudflare zones and preserve EC2 targets before changing OVH nameservers. Verify authoritative NS propagation and mail/verification records. Register protected stack imports for existing managed records/resources. Preserve retired-domain DNS outside the active-zone transfer.
+- [ ] **3. Preview and provision.** Set `dnsPhase=prepare`; inspect `pulumi preview --diff` for only intended creation/imports and unchanged production A records, with no replacement/deletion of protected resources. Apply that concrete reviewed plan. Verify bootstrap completion, SSH fingerprint/key-only access, swap, firewall, backups and persistent paths. Configure GitHub secrets securely; repo deploy target remains EC2.
+- [ ] **4. Transfer/rehearse.** Securely capture and adapt runtime environment files: unchanged session/OAuth values, target PostgreSQL service, R2 storage config and SMTP 587/STARTTLS. Create separate menu/backup bucket credentials and off-server age recovery key. As the operator, install the initial root-owned helper, shared configuration/scripts and all four pinned image references; verify passwordless helper invocation, image pull access (authenticate securely if private), and start PostgreSQL only. Copy S3 files with verified count/size/content metadata; restore a complete initial source dump, rewrite target menu URLs, then deploy app digests using manual Hetzner workflow selection. Prevent rehearsal writes/mail from reaching real customers.
+- [ ] **5. Prove target and recovery.** Test loopback apps and database reads; use an isolated/non-production route for browser rehearsal where needed. Do not claim production hostname TLS is validated while DNS points at EC2. Perform real R2 test-object upload/read/delete and encrypted backup download/decrypt/restore; validate permissions/private bucket access, install timer, verify backup marker and invoke health scripts manually while `DEPLOY_TARGET=ec2`. Restore clean candidate data after tests.
+- [ ] **6. Record readiness and stop.** Capture successful workflow links, image digests, row/object counts, memory/disk headroom and recovery duration. Mark unresolved checks explicitly. Commit sanitized state/log changes if applicable. Do not switch production DNS/`DEPLOY_TARGET` or terminate AWS in this task.
+
+### Task 10: Cut over production with a single database writer
+
+**Depends on:** successful Task 9, current candidate images, an agreed maintenance window and completed runbook prerequisites. **Deliverable:** live sites and automatic deployments use Hetzner with source recovery still available.
+
+**Files:** Update `infra/Pulumi.prod.yaml` DNS phase, execution log, four deploy workflows' activation descriptions for the automatic-deploy proof, and reviewed runbook if real execution reveals a needed correction.
+
+**Interfaces:** Consumes the final source snapshot/file delta. Produces live target ownership, a timestamp for first target write, validated DNS/TLS and CI/CD evidence. Only this task changes `DEPLOY_TARGET` to `hetzner`.
+
+- [ ] **1. Freeze deployments and writes.** Pause/hold deployment jobs for the maintenance window and wait for active jobs/host locks to finish. Put source API writes into maintenance and stop the old backend/background writers. Keep target backend stopped; avoid rehearsal changes entering the final DB. Verify both are non-writing before capture.
+- [ ] **2. Capture final data.** Take final full custom-format dump and S3 delta after freeze, verify transfer checksums/counts and retain the source recovery copy encrypted. Restore the target database before starting backend migrations; transactionally rewrite approved menu URL prefixes and compare actual counts/session/schema coverage.
+- [ ] **3. Activate the target.** Start the tested target digest and verify local readiness plus database queries. Set `dnsPhase=cutover`, inspect DNS-only changes and apply; update the retired-domain records at their provider and eliminate stale app AAAA targets. Set `DEPLOY_TARGET=hetzner`, release held workflows to the verified host and maintain the old API in maintenance/proxy mode through propagation.
+- [ ] **4. Validate live behavior.** Verify public A/NS answers, trusted HTTPS/Caddy certificates, four canonical sites and all redirects, OAuth/session cookies/CORS, PDFs, authorized mail delivery and business flows from Task 8. Merge a reviewed main-branch update to the four deployment workflows' activation descriptions so their existing path filters exercise a real push and same-commit CI gate. Verify one actual automatic deployment per app targets its digest on Hetzner while the other containers/database remain running. Check backup/health workflow results.
+- [ ] **5. Resolve failures using the correct rollback branch.** Before first target write use the frozen source; after target writes first freeze Hetzner and carry back its current DB/new files/URL mapping before reactivating AWS. Never run two independent writers. Record the writer switch/rollback timestamps and evidence.
+- [ ] **6. Record success and retain recovery.** Record observation start, live resource/image state and restore/monitoring evidence. Keep AWS and S3 available for at least seven healthy days; do not destroy them here. Update root `AGENTS.md` with the now-implemented shared-host deploy/state/storage sharp edges, replacing obsolete separate-host deployment notes.
+
+### Task 11: Retire verified AWS resources and confirm savings
+
+**Depends on:** at least seven healthy days after Task 10, verified automatic deployments, restore test and explicit execution of this retirement task against a concrete resource list. **Deliverable:** selected obsolete infrastructure no longer incurs charges, with recoverable data retained off AWS.
+
+**Files:** Execution log and final runbook/README source-to-target inventory; remove obsolete EC2-only workflow paths/secrets references after recovery use ends.
+
+**Interfaces:** Consumes the retirement inventory and current Hetzner backups. Produces actual deleted/retained resource IDs and billing evidence, including exceptions that still cost money.
+
+- [ ] **1. Re-inventory and scope deletion.** Identify four London production instances, attached/detached EBS, snapshots, public IPv4 charges, logs/alarms, source menu bucket and obsolete credentials. Check the Irish test instance and CDK/Polybot ownership separately; no blind stack/bucket destruction. Review the concrete list with the task's authorized scope before destructive commands.
+- [ ] **2. Prove independent recovery.** Verify off-server encrypted DB/config recovery materials and R2 object copies again. Confirm no DNS records/CI jobs still target AWS and no rollback depends solely on an AWS-only artifact.
+- [ ] **3. Retire scoped resources.** Terminate approved instances, verify attached volumes' DeleteOnTermination behavior, explicitly handle orphaned volumes/temporary snapshots/charged logs and old S3 only when eligible. Irish test resources can be retired when their ownership/scope is established; unrelated test/CDK bootstrap/ECR leftovers are recorded until explicitly included. Remove EC2 deployment secrets only after those paths are retired.
+- [ ] **4. Verify cost and operation.** Recheck enabled-region resource inventory and Cost Explorer after reporting latency; terminated compute does not imply zero EBS/log/storage charges. Record Hetzner CPX22 + IPv4 + backups, R2 and CI usage, and any remaining AWS charges. Dispatch health checks and confirm current backup recovery.
+- [ ] **5. Commit final documentation.** Suggested commit: `chore(ops): retire AWS deployment and document Hetzner operations`. Mark migration complete only when live functional/CD/restore checks pass and reviewed obsolete charges cease; list retained exceptions explicitly.
+
+## Execution handoff ledger
+
+Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution.md` once Task 8 creates it. Until then, use this table; task completion requires checkboxes and a concrete commit/check result, not an unsupported status claim.
+
+| Task | State | Commit / evidence | Next prerequisite or blocker |
+| --- | --- | --- | --- |
+| 1 — Workspace | Not started | — | None |
+| 2 — Infrastructure | Not started | — | Task 1 |
+| 3 — Storage | Not started | — | Read design contract |
+| 4 — SMTP | Not started | — | None |
+| 5 — Runtime/deployment | Not started | — | Tasks 1–2 |
+| 6 — Backup/recovery | Not started | — | Task 5 |
+| 7 — CI/CD | Not started | — | Tasks 1–6 |
+| 8 — Migration tooling/runbook | Not started | — | Tasks 2–7 |
+| 9 — Provision/rehearse | Not started | — | Tasks 1–8 + secure account inputs |
+| 10 — Cutover | Not started | — | Task 9 + maintenance window |
+| 11 — Retirement | Not started | — | Task 10 + observation/recovery evidence |
+
+This planning deliverable implements no application or infrastructure changes. The user reviews the saved plan and requests the desired task in a new chat.

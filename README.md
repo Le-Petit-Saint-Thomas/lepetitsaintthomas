@@ -59,3 +59,7 @@ Root `.github/workflows/` replaces the per-app workflows the standalone repos ha
 Deploy secrets resolve environment → repo → org. `DOCKER_USERNAME` / `DOCKER_PASSWORD` / `EC2_HOST` / `EC2_USERNAME` / `EC2_PRIVATE_KEY` exist at org level, but org-level secrets don't resolve on the current GitHub plan, so `DOCKER_*` need repo-level values and each deploy job runs in a GitHub environment named after its app (`backend`, `website-restaurant`, `website-admin`, `website-housing`) holding that app's `EC2_*` values (different hosts/keys per app). The three website boxes cannot be shared: each deploy assumes `/home/ubuntu/app`, `container_name: app`, port 3000 and `/etc/caddy/Caddyfile`.
 
 The app Dockerfiles build from the repo root context so dependencies install through the workspace's `pnpm-lock.yaml` (e.g. `docker build -f apps/website-housing/Dockerfile --target runner .`); each app's `docker-compose.yml` already points its build context here.
+
+## Planned Hetzner migration
+
+The [migration design](docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [task-by-task plan](docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) describe moving the four apps and PostgreSQL to one Hetzner CPX22 in Nuremberg, with Cloudflare R2 and Pulumi TypeScript. The plan includes prerequisites, validation, cutover, rollback and prompts for execution in new chats. Implementation and live migration have not started.
