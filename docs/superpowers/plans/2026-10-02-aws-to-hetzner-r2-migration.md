@@ -316,7 +316,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | 6 — Backup/recovery | Complete | `9476d45` — encrypted backup and verified isolated recovery; [PR #18](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/18), merged at `d7ae943`. 35 runtime tests, 36 infra tests and root tests passed; evidence below. | Task 7 was separately requested; genuine R2/timer/recovery rehearsal remains Task 9. |
 | 7 — CI/CD | Complete | `741f395` — staged pipelines/verified SSH/monitoring; `ed746d3` — database-backed health probe; [PR #19](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/19). 32 new checks, 67 Linux checks total, 36 infra tests, full root tests, affected checks, actionlint and four full amd64 images passed; evidence below. | Task 8 was separately requested; setup, real operations and activation remain Tasks 9/10. |
 | 8 — Migration tooling/runbook | Complete | `d3f4acc` — tested SQL/recovery/runbook; `c1e5de1` — rehearsal maintenance ordering/real Caddy regression. 9 PostgreSQL + 1 Caddy tests, 77 Linux checks, 36 infra tests and full root tests passed; evidence below. [PR #20](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/20). | Task 9 requires a separate request and the reviewed/merged candidate; no real operations executed. |
-| 9 — Provision/rehearse | In progress | PR #20 merged at `3634142`; protected CPX22/IPv4/firewall/key and two private EU R2 buckets managed in the local encrypted stack. Imported-network adoption incident repaired and guarded; following preview/apply unchanged. Approved OVH/Hetzner PDF revision passes backend 121, infra 28 and Linux 78 checks plus amd64 build. See the [execution log](../../operations/hetzner-migration-execution.md). | Revised candidate review/merge, bucket-scoped runtime credentials, console SSH trust, zone export and live runtime/recovery acceptance remain required. |
+| 9 — Provision/rehearse | In progress | Protected Hetzner resources and private EU buckets provisioned; import incident repaired/guarded. Scoped runtime keys and six PDF copies verified; user-approved SSH key pinning, bootstrap/helper and GitHub SSH setup passed. Revised [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21) passes backend 132, infra 28 and Linux 78 checks plus amd64/real-R2 asset-only rehearsal. See the [execution log](../../operations/hetzner-migration-execution.md). | Merge the reviewed revised candidate after final-head CI; complete zone reconciliation, target runtime/restore and genuine backup/timer/workflow acceptance. |
 | 10 — Cutover | Not started | — | Task 9 + maintenance window |
 | 11 — Retirement | Not started | — | Task 10 + observation/recovery evidence |
 
@@ -466,3 +466,35 @@ Task 7 implementation, validation and review fixes are complete. Task 8 remains 
 - Graft regenerated only its marked AGENTS navigation block and `opencode.json`; restored that generated wiring while retaining the new concise migration notes. No cloud login, authenticated preview/apply, secret/variable/workflow-state change, production config/data/email, DNS switch or deployment occurred. Task 9 owns prepare provisioning and genuine rehearsal; Task 10 owns activation; Task 11 owns separately reviewed retirement.
 
 Task 8 implementation, validation and the single review fix are complete. Published on `codex/hetzner-migration-task-8` as [PR #20](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/20) against `main`; this committed handoff records its completed checklist, implementation/review evidence and PR URL. GitHub CI is checked separately on the final PR head. Task 9 requires a separate request and the reviewed/merged candidate; no later task or production operation was executed.
+
+### Task 9 intermediate candidate handoff — live rehearsal in progress
+
+The approved OVH DNS/private EU R2/local encrypted state revision is published
+as [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21)
+on `codex/hetzner-migration-task-9`. Implementation `03f8659`, single review fix
+`8df5817`; [CI passed on that code head](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37064856845).
+The final head's CI is checked separately after publishing this handoff.
+
+- Fresh-context whole-branch review found no Critical issue, one Important
+  rollback asset dependency and one Minor stale Task 10 Files/DNS-phase sentence.
+  The Important issue was fixed with 11 asset-only startup/HTTP checks observed
+  RED→GREEN; the complete backend suite passed 132 tests plus build/lint. The
+  Minor stays deferred before Task 10. No second review was substituted for the
+  regression/full-suite fix verification.
+- Infra build/lint and 28 tests, 78 real Linux deployment checks, and the full
+  amd64 backend image build passed. The standalone built image read six actual
+  private R2 PDFs with matching hashes/HEAD/Range/cache/CORS without DB/OAuth/
+  session/SMTP configuration; writes remain rejected/maintenance. Actual scoped
+  R2 CRUD and cross-bucket isolation passed; synthetic objects were removed.
+- Protected target/buckets, repaired imported-network adoption, local encrypted
+  state recovery, approved SSH pinning exception, root helper/sudo policy,
+  disabled backup units, GitHub SSH preparation and consistent initial source
+  snapshot evidence are recorded in the sanitized execution log. Credentials,
+  source records and recovery archives remain private off-server.
+
+This candidate must be merged before the main-only new-route workflow rehearsal;
+its publication does not claim completed Task 9 readiness. Zone reconciliation,
+installed runtime/data, genuine encrypted DB recovery, timer advance and successful
+workflow/health acceptance remain pending. Production application DNS, source
+writers and deploy-target/state activation variables remain unchanged. Tasks
+10/11 are unexecuted; the Task 9 checklist remains open until live gates pass.
