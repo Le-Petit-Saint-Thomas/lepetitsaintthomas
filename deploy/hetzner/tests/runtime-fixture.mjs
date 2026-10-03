@@ -35,6 +35,16 @@ if (COMMAND === 'docker') {
   if (args.includes('exec')) {
     const command = args.slice(args.indexOf('exec') + 3);
     record.operation = ['pg_dump', 'pg_restore', 'createdb', 'dropdb'].find(name => command.some(arg => arg.includes(name))) || 'live-db';
+    if (record.operation === 'pg_dump' && process.env.FAKE_REQUIRE_PRIVATE_DOCKER_CONFIG) {
+      const config = process.env.DOCKER_CONFIG;
+      const { statSync, readdirSync } = await import('node:fs');
+      record.privateDockerConfig = Boolean(config && config.startsWith(root + '/state/') && existsSync(config) &&
+        (statSync(config).mode & 0o777) === 0o700 && readdirSync(config).length === 0);
+      if (!record.privateDockerConfig) {
+        appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+        process.exit(1);
+      }
+    }
     appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
     if (process.env.FAKE_PG_SOCKET) {
       const { spawnSync } = await import('node:child_process');

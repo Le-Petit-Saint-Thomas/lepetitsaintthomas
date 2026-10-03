@@ -139,6 +139,8 @@ age recipient. The private identity stays in off-server recovery storage and is
 supplied only for restoration. Menu credentials, ambient AWS profiles/session
 tokens and EC2 roles cannot redirect a backup. The bucket's 30-day expiration is
 defined in `infra/src/cloudflare.ts`; this command never deletes retained backups.
+Docker exec uses an empty private CLI configuration within the backup transaction,
+so the timer can keep `ProtectHome=true` without reading registry credentials.
 
 ```bash
 /opt/lpst/scripts/backup-db.sh
