@@ -4,7 +4,7 @@ import { createCloudflare } from './src/cloudflare.js';
 
 const config = readInfrastructureConfig();
 const host = createHetzner(config);
-const storage = createCloudflare(config, host.publicIpv4);
+const storage = createCloudflare(config);
 
 export const publicIpv4 = host.publicIpv4;
 export const serverId = host.serverId;

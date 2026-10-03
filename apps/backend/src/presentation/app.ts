@@ -11,6 +11,7 @@ import * as router from '@presentation/http/routes';
 import { configurePassport } from '@infrastructure/auth';
 
 import { Dependencies } from '@presentation/container';
+import { MenuFiles } from '@presentation/http/routes/menuFiles';
 
 export function buildApp(dependencies: Dependencies) {
   const { logger, userRepository } = dependencies;
@@ -27,6 +28,8 @@ export function buildApp(dependencies: Dependencies) {
 
   // Middlewares
   app.use(helmet());
+  // Public PDF reads have their own CORS policy and never load user sessions.
+  app.use('/menu/files', MenuFiles({ dependencies, router: express.Router() }));
   app.use(express.json());
 
   // CORS configuration

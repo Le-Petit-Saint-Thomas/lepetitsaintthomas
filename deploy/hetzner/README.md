@@ -32,7 +32,16 @@ define provisioning/rehearsal and the later backup/cutover gates.
 | `https://api.lepetitsaintthomas.com` | `127.0.0.1:4000` | 4000 | 512 MiB |
 | PostgreSQL | No host port | 5432 | 768 MiB |
 
-`https://assets.lepetitsaintthomas.com` is served by R2. Caddy retains canonical
+`https://assets.lepetitsaintthomas.com` reaches Hetzner through OVH DNS. Caddy
+forwards only GET/HEAD/OPTIONS `/menus/*` to the backend's read-only PDF route,
+which streams from private EU R2 with separate CORS and no sessions. It strips
+Cookie/Authorization/Set-Cookie; other paths and writes cannot reach the backend
+on this host. During rollback the normal backend stays stopped/NOLOGIN; the
+runbook's section 8a starts `node dist/assetsServer.js` from the reviewed backend
+image as a separate loopback-only process. It serves PDFs without initializing
+database sessions, OAuth, SMTP or migrations; application paths remain 503.
+Rehearse that command before cutover and retain R2/asset routing while URLs need it.
+R2 has no public custom domain or `r2.dev` access. Caddy retains canonical
 and legacy domain redirects and website security headers, and supplies proxy
 headers for backend secure sessions. The restaurant image keeps its `/admin`
 redirects with path/query intact. Public TLS/auth and database reads are verified
@@ -130,6 +139,8 @@ age recipient. The private identity stays in off-server recovery storage and is
 supplied only for restoration. Menu credentials, ambient AWS profiles/session
 tokens and EC2 roles cannot redirect a backup. The bucket's 30-day expiration is
 defined in `infra/src/cloudflare.ts`; this command never deletes retained backups.
+Docker exec uses an empty private CLI configuration within the backup transaction,
+so the timer can keep `ProtectHome=true` without reading registry credentials.
 
 ```bash
 /opt/lpst/scripts/backup-db.sh

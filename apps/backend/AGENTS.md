@@ -65,3 +65,18 @@ must survive). Keep `AWS_S3_BUCKET` for recognizing old URLs when enabling
 the complete `STORAGE_*` configuration documented in `.env.example`.
 The adapter/signing and authenticated HTTP route contracts are covered by
 `tests/infrastructure/{storage,objectKey}.test.ts` and `tests/presentation/menu.test.ts`.
+
+`/menu/files/menus/*.pdf` is the public read-only delivery route for private R2
+menus behind the assets Caddy host. Mount it before API CORS/session middleware:
+PDF CORS permits GET/HEAD without credentials and exposes range/cache headers.
+Keep key decoding exactly once, stream backpressure/client-abort cleanup and the
+fixed menu-bucket boundary. `tests/presentation/menuFiles.test.ts` exercises the
+real HTTP app and S3 commands; `deploy/hetzner/tests/assets.test.mjs` exercises
+the actual Caddy route and credential stripping.
+
+Rollback asset reads use `node dist/assetsServer.js`, not the normal migration/
+application startup. `src/presentation/assetsApp.ts` initializes only storage and
+logging; business paths return 503 while the app role stays NOLOGIN. The runbook's
+section 8a defines the separate loopback-only process and shared-lock procedure.
+`tests/presentation/assetsApp.test.ts` blocks application-container/OAuth/SMTP
+imports and proves PDF reads still work without those credentials or a database.

@@ -3,9 +3,12 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
+  GetObjectCommandOutput,
   S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Readable } from 'stream';
 import { IStorageService } from '@application/interfaces';
 
 const storageVariables = [
@@ -85,6 +88,25 @@ export const buildStorageService = (): IStorageService => {
   const s3Client = new S3Client(clientConfig);
 
   return {
+    getFile: async (key, options) => {
+      const input = { Bucket: bucketName, Key: key };
+      const result: GetObjectCommandOutput = options.head
+        ? await s3Client.send(new HeadObjectCommand(input), { abortSignal: options.signal })
+        : await s3Client.send(new GetObjectCommand({ ...input, Range: options.range }), {
+            abortSignal: options.signal,
+          });
+      if (!options.head && !(result.Body instanceof Readable)) {
+        throw new Error('Storage did not return a readable file');
+      }
+      return {
+        body: result.Body as Readable | undefined,
+        contentLength: result.ContentLength,
+        contentRange: result.ContentRange,
+        etag: result.ETag,
+        lastModified: result.LastModified,
+      };
+    },
+
     uploadFile: async (key: string, buffer: Buffer, contentType: string): Promise<string> => {
       const command = new PutObjectCommand({
         Bucket: bucketName,

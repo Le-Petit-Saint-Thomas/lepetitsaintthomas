@@ -43,6 +43,7 @@ describe('menu storage routes (real HTTP and multipart)', () => {
       uploadFile: jest.fn().mockResolvedValue('https://assets.lepetitsaintthomas.com/new.pdf'),
       deleteFile: jest.fn().mockResolvedValue(undefined),
       getSignedUrl: jest.fn(),
+      getFile: jest.fn(),
     };
     const app = express();
     app.use((req, _res, next) => {

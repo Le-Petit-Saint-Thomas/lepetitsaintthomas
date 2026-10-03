@@ -60,6 +60,10 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+# Docker exec needs no registry credentials. Keep CLI configuration inside the
+# private transaction: the timer's ProtectHome hides ~/.docker from Compose.
+export DOCKER_CONFIG="$transaction/docker-client"
+mkdir -m 700 -- "$DOCKER_CONFIG"
 compose() { docker compose -p lpst -f "$root/compose.yaml" --project-directory "$root" --env-file "$root/image-refs.env" "$@"; }
 
 # Plaintext exists only in pipes. Finish the entire dump/encryption pipeline

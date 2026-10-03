@@ -17,6 +17,17 @@ async function waitFor(f, predicate) {
   assert.fail('fixture operation did not start');
 }
 
+test('scheduled backups work without home-directory Docker credentials under ProtectHome', async t => {
+  const f = await fixture(t);
+  const result = await f.run('backup-db.sh', [], {
+    DOCKER_CONFIG: '/home/deploy/.docker',
+    FAKE_REQUIRE_PRIVATE_DOCKER_CONFIG: '1',
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(pgCalls(await f.calls())[0].privateDockerConfig, true);
+  assert.deepEqual(await readdir(`${f.root}/state`), ['last-backup-success']);
+});
+
 // Each case catches a lost pipefail/error check or premature success publication.
 for (const [name, override] of [['dump', 'FAKE_DUMP_FAILURE'], ['encryption', 'FAKE_AGE_FAILURE'], ['upload', 'FAKE_UPLOAD_FAILURE']]) {
   test(`${name} failure never advances the success marker or leaves a plaintext archive`, async t => {

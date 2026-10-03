@@ -17,21 +17,9 @@ function publicKey(index = 0): string {
   return `ssh-ed25519 ${wire.toString('base64')} fixture-${index}`;
 }
 
-const webRecords = [
-  { name: 'lepetitsaintthomas.com', type: 'A', content: '192.0.2.10', ttl: 300, importId: '11'.repeat(16) },
-  { name: 'www.lepetitsaintthomas.com', type: 'CNAME', content: 'lepetitsaintthomas.com', ttl: 600, importId: '12'.repeat(16) },
-  { name: 'admin.lepetitsaintthomas.com', type: 'A', content: '192.0.2.11', ttl: 300, importId: '13'.repeat(16) },
-  { name: 'api.lepetitsaintthomas.com', type: 'A', content: '192.0.2.12', ttl: 300, importId: '14'.repeat(16) },
-  { name: 'leclosdupetitsaintthomas.com', type: 'A', content: '192.0.2.13', ttl: 300, importId: '15'.repeat(16) },
-  { name: 'www.leclosdupetitsaintthomas.com', type: 'CNAME', content: 'leclosdupetitsaintthomas.com', ttl: 1, importId: '16'.repeat(16) },
-  { name: 'api.lepetitsaintthomas.com', type: 'AAAA', content: '2001:db8::10', ttl: 300, importId: '17'.repeat(16) },
-];
 const baseConfig = {
   cloudflareAccountId: 'a'.repeat(32),
-  restaurantZoneId: 'b'.repeat(32),
-  housingZoneId: 'c'.repeat(32),
   sshPublicKeys: [publicKey()],
-  webRecords,
 };
 type RegisteredResource = { type: string; name: string; id?: string; inputs: Record<string, any> };
 type StackResult = {
@@ -87,9 +75,11 @@ test('provisions the agreed server and retained IPv4', () => {
   assert.equal(result.options[ip.name].protect, true);
   assert.deepEqual(server.inputs.publicNets, [{ ipv4: 101, ipv4Enabled: true, ipv6Enabled: false }]);
   const ssh = one(result, 'hcloud:index/sshKey:SshKey');
+  assert.equal(result.options[ssh.name].protect, true);
   assert.equal(ssh.inputs.publicKey, publicKey());
   assert.deepEqual(server.inputs.sshKeys, ['201']);
   const firewall = one(result, 'hcloud:index/firewall:Firewall');
+  assert.equal(result.options[firewall.name].protect, true);
   assert.deepEqual(server.inputs.firewallIds, [201]);
   assert.deepEqual(firewall.inputs.rules.map((rule: any) => [rule.direction, rule.protocol, rule.port]).sort(), [
     ['in', 'tcp', '22'], ['in', 'tcp', '443'], ['in', 'tcp', '80'],
@@ -100,7 +90,7 @@ test('provisions the agreed server and retained IPv4', () => {
   assert.equal(result.outputs.sshUsername, 'deploy');
 });
 
-test('protects EU Standard buckets and publishes only menus with read-only PDF CORS', () => {
+test('protects both private EU Standard buckets without public domains or browser CORS', () => {
   const result = stack();
   const buckets = ofType(result, 'cloudflare:index/r2Bucket:R2Bucket');
   assert.deepEqual(buckets.map(bucket => bucket.inputs.name).sort(), ['lpst-db-backups', 'lpst-menus']);
@@ -116,25 +106,8 @@ test('protects EU Standard buckets and publishes only menus with read-only PDF C
     assert.equal(domain.inputs.enabled, false);
     assert.equal(domain.inputs.jurisdiction, 'eu');
   }
-  const custom = one(result, 'cloudflare:index/r2CustomDomain:R2CustomDomain');
-  assert.equal(custom.inputs.bucketName, 'lpst-menus');
-  assert.equal(custom.inputs.domain, 'assets.lepetitsaintthomas.com');
-  assert.equal(custom.inputs.zoneId, 'b'.repeat(32));
-  assert.equal(custom.inputs.enabled, true);
-  assert.equal(custom.inputs.minTls, '1.2');
-  assert.equal(custom.inputs.jurisdiction, 'eu');
-  const cors = one(result, 'cloudflare:index/r2BucketCors:R2BucketCors');
-  assert.equal(cors.inputs.bucketName, 'lpst-menus');
-  assert.equal(cors.inputs.jurisdiction, 'eu');
-  assert.deepEqual(cors.inputs.rules[0].allowed.methods, ['GET', 'HEAD']);
-  assert.deepEqual(cors.inputs.rules[0].allowed.origins.slice().sort(), [
-    'https://admin.lepetitsaintthomas.com', 'https://leclosdupetitsaintthomas.com',
-    'https://lepetitsaintthomas.com', 'https://www.admin.lepetitsaintthomas.com',
-    'https://www.leclosdupetitsaintthomas.com', 'https://www.lepetitsaintthomas.com',
-  ]);
-  assert.ok(cors.inputs.rules[0].allowed.headers.includes('Range'));
-  assert.ok(cors.inputs.rules[0].exposeHeaders.includes('Content-Range'));
-  assert.ok(cors.inputs.rules[0].exposeHeaders.includes('Accept-Ranges'));
+  assert.equal(ofType(result, 'cloudflare:index/r2CustomDomain:R2CustomDomain').length, 0);
+  assert.equal(ofType(result, 'cloudflare:index/r2BucketCors:R2BucketCors').length, 0);
   const lifecycle = one(result, 'cloudflare:index/r2BucketLifecycle:R2BucketLifecycle');
   assert.equal(lifecycle.inputs.bucketName, 'lpst-db-backups');
   assert.equal(lifecycle.inputs.jurisdiction, 'eu');
@@ -147,56 +120,11 @@ test('protects EU Standard buckets and publishes only menus with read-only PDF C
   assert.equal(result.outputs.menusPublicBaseUrl, 'https://assets.lepetitsaintthomas.com');
 });
 
-test('default prepare imports web records and retains source types, targets and TTLs', () => {
+test('registers no Cloudflare zones or DNS records with OVH-owned DNS', () => {
   const result = stack();
-  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
-  assert.equal(records.length, 7);
-  for (const expected of webRecords) {
-    const record = records.find(record => record.inputs.name === expected.name && record.inputs.type === expected.type);
-    assert.ok(record, `missing source record ${expected.name}/${expected.type}`);
-    const zone = expected.name.endsWith('leclosdupetitsaintthomas.com') ? 'c'.repeat(32) : 'b'.repeat(32);
-    assert.equal(record.inputs.zoneId, zone);
-    assert.equal(record.inputs.content, expected.content);
-    assert.equal(record.inputs.ttl, expected.ttl);
-    assert.equal(record.inputs.proxied, false);
-    assert.equal(result.options[record.name].import, `${zone}/${expected.importId}`);
-  }
   assert.equal(ofType(result, 'cloudflare:index/zone:Zone').length, 0);
-  assert.ok(records.every(record => ['A', 'AAAA', 'CNAME'].includes(record.inputs.type)));
-});
-
-test('cutover moves all web targets to the retained IP and removes stale AAAA records', () => {
-  const result = stack({ ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: false });
-  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
-  assert.equal(records.length, 6);
-  assert.deepEqual(records.map(record => record.inputs.name).sort(), webRecords.filter(record => record.type !== 'AAAA').map(record => record.name).sort());
-  for (const record of records) {
-    assert.equal(record.inputs.type, 'A');
-    assert.equal(record.inputs.content, '203.0.113.10');
-    assert.equal(record.inputs.proxied, false);
-  }
-});
-
-test('DNS rollback recreates deleted AAAAs after one-time adoption without stale imports', () => {
-  const originalDnsIds = webRecords.map(record => `${record.name.endsWith('leclosdupetitsaintthomas.com') ? 'c'.repeat(32) : 'b'.repeat(32)}/${record.importId}`);
-  const prepare = stack(baseConfig, { existingDns: originalDnsIds });
-  const cutover = stack({ ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: false }, {
-    previous: prepare, existingDns: originalDnsIds,
-  });
-  const remainingIds = ofType(cutover, 'cloudflare:index/dnsRecord:DnsRecord').map(record => cutover.providerIds[record.name]);
-  const rollback = stack({ ...baseConfig, dnsPhase: 'prepare', importExistingWebRecords: false }, {
-    previous: cutover, existingDns: remainingIds,
-  });
-  const restored = ofType(rollback, 'cloudflare:index/dnsRecord:DnsRecord');
-  assert.equal(restored.length, 7);
-  for (const expected of webRecords) {
-    const record = restored.find(record => record.inputs.name === expected.name && record.inputs.type === expected.type);
-    assert.ok(record);
-    assert.equal(record.inputs.content, expected.content);
-    assert.equal(rollback.options[record.name].import, undefined);
-    if (expected.type === 'AAAA') assert.notEqual(rollback.providerIds[record.name], prepare.providerIds[record.name]);
-    else assert.equal(rollback.providerIds[record.name], prepare.providerIds[record.name]);
-  }
+  assert.equal(ofType(result, 'cloudflare:index/dnsRecord:DnsRecord').length, 0);
+  assert.equal(result.outputs.menusPublicBaseUrl, 'https://assets.lepetitsaintthomas.com');
 });
 
 test('adopts registered SSH fingerprints when importing a purchased server', () => {
@@ -209,6 +137,19 @@ test('adopts registered SSH fingerprints when importing a purchased server', () 
   assert.deepEqual(one(result, 'hcloud:index/server:Server').inputs.sshKeys, ['901']);
 });
 
+test('adopts a registered public-key file with its terminal newline without changing key text', () => {
+  for (const ending of ['\n', '\r\n']) {
+    const registered = publicKey() + ending;
+    const result = stack({
+      ...baseConfig, sshPublicKeys: [registered], sshKeyImportIds: ['901'],
+      serverImportId: '501', primaryIpImportId: '601',
+    }, { existingSshKeys: { [registered]: '901' } });
+    const key = one(result, 'hcloud:index/sshKey:SshKey');
+    assert.equal(key.inputs.publicKey, registered);
+    assert.equal(result.options[key.name].import, '901');
+  }
+});
+
 test('imports a purchased server and its Primary IP without allocating a second pair', () => {
   const result = stack({ ...baseConfig, serverImportId: '501', primaryIpImportId: '601' });
   const server = one(result, 'hcloud:index/server:Server');
@@ -217,6 +158,9 @@ test('imports a purchased server and its Primary IP without allocating a second 
   assert.equal(result.options[ip.name].import, '601');
   assert.equal(server.inputs.publicNets[0].ipv4, 601);
   assert.equal(result.outputs.serverId, '501');
+  // Provider imports can omit publicNets from inputs even when the address is
+  // already assigned. Adoption must not run a network update on that server.
+  assert.deepEqual(result.options[server.name].ignoreChanges?.sort(), ['publicNets', 'sshKeys', 'userData']);
 });
 
 test('renders key-only access, swap, persistent paths and executable bootstrap without secrets', () => {
@@ -256,14 +200,13 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
 });
 
 test('rejects incomplete, malformed and unsafe stack input before registering provider resources', async t => {
-  const withoutImport = webRecords.map((record, index) => index ? record : { ...record, importId: undefined });
   const cases: [string, Record<string, unknown>, RegExp][] = [
     ['missing account', { ...baseConfig, cloudflareAccountId: undefined }, /cloudflareAccountId/],
-    ['malformed zone', { ...baseConfig, restaurantZoneId: 'bad' }, /restaurantZoneId/],
-    ['same zones', { ...baseConfig, housingZoneId: baseConfig.restaurantZoneId }, /zone/i],
-    ['unknown phase', { ...baseConfig, dnsPhase: 'production' }, /dnsPhase/],
-    ['cutover during adoption', { ...baseConfig, dnsPhase: 'cutover', importExistingWebRecords: true }, /importExistingWebRecords/],
-    ['malformed adoption flag', { ...baseConfig, importExistingWebRecords: 'sometimes' }, /importExistingWebRecords/],
+    ['retired restaurant zone', { ...baseConfig, restaurantZoneId: 'b'.repeat(32) }, /restaurantZoneId/],
+    ['retired housing zone', { ...baseConfig, housingZoneId: 'c'.repeat(32) }, /housingZoneId/],
+    ['retired DNS phase', { ...baseConfig, dnsPhase: 'cutover' }, /dnsPhase/],
+    ['retired adoption flag', { ...baseConfig, importExistingWebRecords: false }, /importExistingWebRecords/],
+    ['retired record ownership', { ...baseConfig, webRecords: [] }, /webRecords/],
     ['wrong server size', { ...baseConfig, serverType: 'cpx32' }, /serverType/],
     ['wrong placement', { ...baseConfig, location: 'fsn1' }, /location/],
     ['wrong OS', { ...baseConfig, image: 'ubuntu-22.04' }, /image/],
@@ -273,13 +216,6 @@ test('rejects incomplete, malformed and unsafe stack input before registering pr
     ['no SSH keys', { ...baseConfig, sshPublicKeys: [] }, /sshPublicKeys/],
     ['partial SSH imports', { ...baseConfig, sshKeyImportIds: [] }, /sshKeyImportIds/],
     ['invalid SSH import', { ...baseConfig, sshKeyImportIds: ['not-an-id'] }, /sshKeyImportIds/],
-    ['missing records', { ...baseConfig, webRecords: [] }, /webRecords/],
-    ['partial records', { ...baseConfig, webRecords: webRecords.slice(1) }, /webRecords/],
-    ['missing DNS import', { ...baseConfig, webRecords: withoutImport }, /importId/],
-    ['foreign record', { ...baseConfig, webRecords: [...webRecords, { ...webRecords[0], name: 'mail.lepetitsaintthomas.com' }] }, /webRecords/],
-    ['bad source IP', { ...baseConfig, webRecords: [{ ...webRecords[0], content: '999.1.1.1' }, ...webRecords.slice(1)] }, /content/],
-    ['bad TTL', { ...baseConfig, webRecords: [{ ...webRecords[0], ttl: 0 }, ...webRecords.slice(1)] }, /ttl/],
-    ['duplicate records', { ...baseConfig, webRecords: [...webRecords, webRecords[0]] }, /webRecords/],
     ['partial server import', { ...baseConfig, serverImportId: '501' }, /ImportId/],
     ['invalid server import', { ...baseConfig, serverImportId: 'server-501', primaryIpImportId: '601' }, /serverImportId/],
     ['oversized bootstrap', { ...baseConfig, sshPublicKeys: Array.from({ length: 300 }, (_, i) => publicKey(i)) }, /32 KiB/],
