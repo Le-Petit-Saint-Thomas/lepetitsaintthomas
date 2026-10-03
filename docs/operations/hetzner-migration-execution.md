@@ -20,24 +20,27 @@ SMTP transcripts. Private recovery evidence lives in encrypted off-server storag
 - Live S3/R2, server authentication/permissions, provider previews, public DNS/TLS,
   real email delivery, backups/scheduling and restore duration remain pending.
 
-## Task 9 prepare and rehearsal — in progress, 2026-10-02/03
+## Task 9 prepare and rehearsal — accepted, 2026-10-02/03
 
-Recorded through **2026-10-03 13:42 UTC**. The target runtime, isolated browser
-rehearsal, public assets delivery and encrypted backup recovery passed. PR #21
-still needs the user's merge approval, followed by the main-only configuration
-and four application deployment rehearsals. Task 9 is not yet complete. EC2
-remains the production application writer and public web target; Tasks 10/11
-have not started.
+**Task 9 operational rehearsal is complete.** Final main-artifact acceptance at
+2026-10-03 14:45 UTC verified all five healthy containers, clean restored data,
+public assets and the API guard. Shared configuration and all four main-only app
+deployment workflows passed. Fresh encrypted runtime/registry/role recovery was
+verified afterward. EC2 remains the production application writer and public web
+target; Tasks 10/11 have not started. **Cutover is not ready:** the dependency
+Audit remains red with critical/high findings, as recorded below.
 
 The user retained OVH DNS/DNSSEC, selected passphrase-encrypted local Pulumi state,
 and approved a read-only Hetzner PDF route backed by private EU R2. These decisions
 supersede the original Cloudflare DNS/Pulumi Cloud plan. The only DNS change so far
 is the new `assets.lepetitsaintthomas.com A 188.245.18.89`, TTL 300.
 
+Prepare and pre-merge evidence is followed by final main-workflow acceptance:
+
 | Evidence | Value / UTC / outcome |
 | --- | --- |
-| Base and revised candidate | Task 8 PR #20 merged at `36341426c2062a5f56024f234ea34c9dbf1e7858`. [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21) contains the approved OVH/private-PDF revision and the backup timer fix. User requires pre-merge end-to-end proof; the operator rehearsal does not establish main Actions deployment acceptance. |
-| Source account, hosts and writer | AWS account `879619422834`, `eu-west-2`; all four recorded EC2 instances running, source images/configuration inventoried through trusted SSH. PostgreSQL 15.3; no public 5432 ingress. Historical admin 502 was not reproduced: public admin returned 200. Source backend stayed live throughout. |
+| Base and accepted candidate | Task 8 PR #20 merged at `36341426c2062a5f56024f234ea34c9dbf1e7858`. User approved [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21) after pre-merge E2E proof; merged at `83681785f6352c862cd0fe7ffeb43ff493cb3232` on 2026-10-03 14:03:58 UTC. [Merged-candidate CI passed](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37128336357). |
+| Source account, hosts and writer | AWS account `879619422834`, `eu-west-2`; all four recorded EC2 instances running, source images/configuration inventoried through trusted SSH. PostgreSQL 15.3; no public 5432 ingress. Historical admin 502 was not reproduced: public admin returned 200. EC2 remained the production writer; no migration writer freeze was performed. |
 | Consistent initial source snapshot | At 2026-10-02 21:11:07 UTC a read-only exported snapshot was shared by the full custom-format dump and counts. Announcement 1, BlockedDate 45, Booking 2,279, GiftCard 240, Menu 3, NewsletterSubscription 138, User 1, migrations 10, sessions 2; 28 relations, zero sequences, no unfinished/rolled-back migrations. Capture/encryption: 3.34 seconds, 255,618 encrypted bytes. This is not the final frozen snapshot and has no zero-RPO claim. |
 | Initial object copy | Six S3 objects, 2,288,372 bytes, copied to R2 in 18.29 seconds at 2026-10-02 20:52:17 UTC. Downloaded hashes, lengths and required content metadata matched. All six original objects remained unchanged after browser menu tests. Final frozen delta is a Task 10 gate. |
 | Zone export and final reconciliation | Authenticated OVH exports captured for both active domains. At 2026-10-03 13:41 UTC, all existing exported records reconciled against authoritative DNS: 34 LPST and 10 housing RRsets; 9/3 mail and verification RRsets unchanged. Existing NS and parent DS unchanged; DNSSEC validated. No existing AAAA or CAA records at checked owners. Production application A/CNAME targets remain EC2; the new assets A is the sole change. |
@@ -55,10 +58,10 @@ is the new `assets.lepetitsaintthomas.com A 188.245.18.89`, TTL 300.
 | Genuine backup recovery | Installed backup command produced a real encrypted R2 archive at 2026-10-02 21:32 UTC; downloaded using scoped credentials, decrypted off server and restored into a new isolated database. All nine table counts, schema/sequence inventories and representative ORM reads matched. Backup 2.68 s, download 0.49 s, local decryption 0.02 s, target decryption/restore 1.32 s, verification 6.69 s, complete rehearsal 19.74 s. Isolated database and temporary recovery identity removed. |
 | Scheduled backup fix and proof | The 11:00 UTC run failed because `ProtectHome=true` hid Docker's home configuration and Compose discovery failed. A private empty Docker CLI config inside the backup transaction fixed the reproduced failure while retaining confinement. Regression failed before/passed after; all 79 Linux deployment checks passed. Reviewed script installed atomically under the shared lock. Actual timer dispatch, encrypted upload and marker advancement passed; temporary schedule removed, normal hourly UTC timer restored. Natural 12:00 UTC trigger succeeded and the 13:41 health run observed a fresh marker. |
 | Final test cleanup | At 2026-10-03 12:02:57 UTC the gateway was stopped before real SMTP restoration. Three test browser tabs, isolated database, SMTP container and synthetic cookie removed. Original target's nine snapshot counts matched; normal database/SMTP and all five containers restored after another fresh encrypted backup. Four loopback checks passed; target public API POST 503 and source/application DNS remained EC2. |
-| Host and Actions health | [Fresh main health run](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37127042178) passed at 13:41 UTC: backup age 2,508 s, filesystem 14%, all four loopback services/database healthy, OOM events zero. Nearby host measurement: 3,814 MiB RAM total, 1,131 used, 2,682 available; 2,047 MiB swap unused. Check latency about 5 s, approximately one rounded Linux runner minute. Failure-notification delivery latency has not been measured. |
+| Pre-merge host and Actions health | [Fresh main health run](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37127042178) passed at 13:41 UTC: backup age 2,508 s, filesystem 14%, all four loopback services/database healthy, OOM events zero. Nearby host measurement: 3,814 MiB RAM total, 1,131 used, 2,682 available; 2,047 MiB swap unused. Check latency about 5 s, approximately one rounded Linux runner minute. Failure-notification timing was still pending then; final evidence follows. |
 | Public assets DNS and TLS | Both OVH authoritative servers and 1.1.1.1/8.8.8.8 resolve the new assets A; recursive DNSSEC validation passed. At 13:41 UTC actual public HTTPS validated certificate chain and hostname; all six PDFs matched original hashes/lengths, HEAD/Range 206 and allowed-origin CORS passed, no session cookie. This proves assets TLS only. |
 
-Verified image references:
+Initial source and pre-merge image references (historical; final refs below):
 
 | Service | Digest |
 | --- | --- |
@@ -84,14 +87,72 @@ server/firewall/backups/protections by API. Imported servers now ignore that inp
 network changes require separate explicit operator repair and API verification
 before and after applies. A failing-before/passing-after mock guards this behavior.
 
-**Remaining Task 9 gates:** user approval to merge PR #21; main-only shared-config
-and four app workflow deployments with the API guard restored after configuration;
-accept their actual new digests, repeat final health/clean-candidate checks, and
-record readiness. No merged application workflow success is claimed here.
-**Task 10 gates:** final frozen snapshot/object delta, production application
-hostname TLS, real Google callback/session/cookie behavior, financial checkout
-if required, DNS/deployment switch and sole-writer acceptance. The translated
-preview and synthetic staff session do not establish those cutover outcomes.
+### Final main-workflow acceptance — 2026-10-03
+
+| Workflow | Result / evidence |
+| --- | --- |
+| Shared configuration | [37128832539](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37128832539), success. Target apps stopped, role NOLOGIN plus connection termination verified and timer drained beforehand. Asset-only process served public HTTPS while the writer stayed frozen. Config then disabled/drained and API guard reinstalled **before** LOGIN/startup; fresh encrypted backup preceded normal backend restart. |
+| Backend | [37129299743](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37129299743), success; fresh encrypted backup immediately before rollout. |
+| Restaurant | [37129301705](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37129301705), success. |
+| Admin | [37129303459](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37129303459), success. |
+| Housing | [37129305425](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37129305425), success. |
+| Final host health | [37130722937](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37130722937), success at 14:45 UTC: backup age 1,381 s, disk 18%, RAM 929/3,814 MiB used and 2,884 MiB available, swap 0/2,047 MiB, OOM events zero. Four loopback services and application DB read passed. Public application TLS step intentionally skipped while EC2 remains the public target. |
+| Existing automatic EC2 pipeline | [37128336369](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37128336369), success for the same merged commit. This ordinary CI-gated backend update followed the authorized merge; it did not switch the production writer/host. Initial source backend digest above is historical. |
+
+Every manual app run checked out `83681785f6352c862cd0fe7ffeb43ff493cb3232`,
+selected Hetzner and skipped its EC2 deployment step. Actual healthy container image
+IDs and saved `image-refs.env` match these workflow-produced immutable references:
+
+| Service | Accepted target reference |
+| --- | --- |
+| Backend | `lepetitsaintthomas/backend@sha256:4f7df1cc7c8e4237c1e021b3dbd1939a8e51edd65893abce3459cad73253040e` |
+| Restaurant | `lepetitsaintthomas/web-restaurant@sha256:f03461217cd36ac653c986425f25022eb50d5ac0af3959730a9f7dd158db5060` |
+| Admin | `lepetitsaintthomas/web-admin@sha256:6335f0680fb6f0a4cbb699bb70c6d523ed2945f823699b3012f5cbd486d33a4c` |
+| Housing | `lepetitsaintthomas/web-housing@sha256:b9760da2ecb2f4d66d975917fb1734c7f9734302abea20c39fc64314773c245c` |
+
+Final verification matched all nine original snapshot counts, including two
+sessions and ten migrations. Prisma read menus 3/bookings 2,279/gift cards 240 and
+a representative booking. All six original PDF hashes/lengths, allowed-origin
+CORS and public certificate/hostname checks passed on the merged backend.
+Target public POST to booking/health/OAuth remains 503. No public PostgreSQL port
+or temporary browser listener remains; pre-merge image override, asset-only
+container/env and isolated browser/SMTP/database fixtures were removed.
+Normal hourly backups remain enabled with `ProtectHome=true`; reviewed root-helper
+and backup-script hashes match, registry config/directory modes remain 0600/0700,
+and configuration workflow remains disabled with no outstanding runs.
+
+Fresh off-server age-encrypted recovery contains the current runtime configuration,
+all six original env files, reviewed scripts/root helper/policy/timer units,
+current image refs/registry auth and separately captured current database roles.
+Decryption and byte comparisons passed; the private recovery identity stays off
+the target. Local Pulumi state and operator/CI credentials retain their separately
+verified encrypted recovery archives.
+
+The operator's organization-specific GitHub notification route was observed saved
+to the connected mailbox during inspection. [Audit attempt 2](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37128336355)
+failed at 14:31:25 UTC; the matching authenticated GitHub failure email reached
+Inbox at 14:31:47.081 UTC, **22.081 seconds** later. This proves the existing
+Actions failure-email channel; a production-health failure was not injected.
+The scheduled health actor is the same operator; notification ownership follows
+[GitHub's documented scheduled-workflow rules](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
+Health runs four times daily after activation; queue/detection delay is additional
+to that measured email-delivery latency.
+
+**Unresolved cutover gates:** dependency Audit reports 105 findings, including
+47 high and 3 critical. Task 8's baseline reported 103, including 45 high and
+3 critical; Task 9 changed no lockfile or dependency manifests. This existing
+security backlog needs separate remediation before approving cutover; this record
+does not claim every workflow is green. Two unrelated Hetzner CLI tokens were
+exposed in earlier tool output; the user was told to revoke/replace them, and
+rotation is unverified. No credential values appear in this log or Git.
+
+**Task 10 acceptance still required:** final frozen snapshot/object delta,
+production application hostname TLS, real Google callback/session/cookie behavior,
+financial checkout if required, DNS/deployment switch and sole-writer checks.
+The translated preview and synthetic staff session do not establish those
+cutover outcomes. The Task 10 planning-prose correction for its retired DNS-phase
+label is also still pending. `DEPLOY_TARGET`/`PULUMI_STACK` remain unset, OVH
+application targets/mail/NS/DS remain intact, and no AWS resource is retired.
 
 ## Task 10 single-writer cutover — pending
 

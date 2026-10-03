@@ -88,6 +88,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   freezes: `NOLOGIN` must be paired with terminating existing connections.
   Its rehearsal API guard must be installed **after** shared config succeeds and
   its workflow is disabled/drained; config replaces Caddy and removes maintenance.
+  For operator scripts streamed through SSH, `docker compose exec -T` can consume
+  remaining `bash -s` input. Stage/execute the file, or read it on FD 3 with child
+  stdin closed (`bash -e /dev/fd/3 3<&0 </dev/null`); verify an explicit end marker.
 
 - **Staged CI/CD gates are documented in README's "Staged Hetzner workflows".**
   Missing `DEPLOY_TARGET` keeps app automation on EC2; main dispatch can rehearse
@@ -139,8 +142,11 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `sharp` (GHSA-f88m-g3jw-g9cj), is deliberately still open: lifting it would
   force next 16.2.9's optional `^0.34.5` onto an untested version on the
   `/_next/image` request path, so it is being fixed at source by a separate
-  Next.js upgrade task. The Audit workflow stays red on that one advisory by
-  decision, not oversight — don't "fix" it with an override.
+  Next.js upgrade task; don't "fix" it with an override. The old one-advisory
+  baseline is stale: the 2026-10-03 main Audit reports 47 high/3 critical against
+  unchanged dependency inputs (Task 8: 45 high/3 critical). The migration
+  execution log records this separate cutover gate; inspect current Audit
+  output before describing the dependency backlog.
 - **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
   the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
   code against the v6 API surface and will not surface v9-only API/option
