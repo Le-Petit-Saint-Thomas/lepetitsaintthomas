@@ -1,5 +1,5 @@
-# Automatic deployments follow DEPLOY_TARGET: EC2 during preparation, Hetzner
-# after validated cutover. Manual selection never changes that repository variable.
+# Production deploys use the shared Hetzner host. EC2 was retired on 2026-10-04.
+# Manual selection never changes the repository deployment variable.
 name: Deploy backend
 
 on:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Target: current follows DEPLOY_TARGET; hetzner selects the prepared host'
+        description: 'Target: current and hetzner both use the production Hetzner host'
         type: choice
         default: current
         options: [current, hetzner]
@@ -88,18 +88,17 @@ jobs:
       - name: Resolve deployment target
         id: target
         env:
-          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'ec2' }}
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'hetzner' }}
           REQUESTED_TARGET: ${{ inputs.target || 'current' }}
         run: |
-          automatic=${DEPLOY_TARGET:-ec2}
-          case "$automatic" in ec2|hetzner) ;; *) echo 'Invalid DEPLOY_TARGET' >&2; exit 2 ;; esac
+          automatic=${DEPLOY_TARGET:-hetzner}
+          case "$automatic" in hetzner) ;; *) echo 'Invalid DEPLOY_TARGET' >&2; exit 2 ;; esac
           case "${REQUESTED_TARGET:-current}" in
             current) target=$automatic ;;
             hetzner) target=hetzner ;;
             *) echo 'Invalid manual deployment target' >&2; exit 2 ;;
           esac
           verify_public=true
-          if [[ $target == hetzner && $automatic != hetzner ]]; then verify_public=false; fi
           printf 'target=%s\nverify_public=%s\n' "$target" "$verify_public" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
@@ -118,8 +117,7 @@ jobs:
           context: .
           push: true
           file: apps/backend/Dockerfile
-          # amd64 only: the EC2 deploy target is amd64, and the arm64 half of
-          # the original multi-arch build ran under QEMU and dominated build time.
+          # The production Hetzner CPX22 uses amd64; avoid QEMU builds.
           platforms: linux/amd64
           tags: |
             lepetitsaintthomas/backend:latest
@@ -127,37 +125,6 @@ jobs:
           # Reuse Docker layers across runs instead of rebuilding from scratch.
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Copy Docker Compose config to AWS EC2
-        if: steps.target.outputs.target == 'ec2'
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          source: 'apps/backend/docker-compose.yml'
-          # Flatten apps/backend/ so the file lands at ~/backend/docker-compose.yml.
-          strip_components: 2
-          target: /home/ubuntu/backend
-
-      - name: Deploy to AWS EC2
-        if: steps.target.outputs.target == 'ec2'
-        uses: appleboy/ssh-action@v1.2.5
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          envs: DOCKER_USERNAME,DOCKER_PASSWORD
-          script: |
-            cd ~/backend
-            sudo docker-compose down
-            printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin && docker pull lepetitsaintthomas/backend
-            sudo docker-compose up -d
-            sudo docker image prune -af
-            docker logout
 
       - name: Prepare verified Hetzner SSH
         if: steps.target.outputs.target == 'hetzner'
@@ -177,11 +144,8 @@ jobs:
           [[ $IMAGE_REF == "$IMAGE_REPOSITORY"@sha256:* && ${IMAGE_REF#*@sha256:} =~ ^[0-9a-f]{64}$ ]]
           ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh backend "$IMAGE_REF"
 
-      # The SSH script above succeeds as soon as `docker-compose up -d`
-      # returns, even if the container then crash-loops (real incident:
-      # 2026-07-08 backend 502 from a missing prisma binary target). Poll the
-      # public URL from the runner and fail the run if the app never comes up.
-      # The container swap causes a brief 502 window, hence the retries.
+      # The helper checks target loopback health. Also verify public HTTPS
+      # from the runner so routing or proxy failures fail the deployment.
       - name: Verify deployment health
         if: steps.target.outputs.verify_public == 'true'
         run: |

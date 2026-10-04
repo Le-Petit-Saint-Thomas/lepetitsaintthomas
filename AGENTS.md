@@ -74,6 +74,20 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Sharp edges
 
+- **Dedicated Kuma lifecycle lives in `deploy/monitoring/`.** The optional infra
+  config provisions a protected CX23; runtime requires console-verified SSH host
+  keys and secret stdin. `docs/operations/kuma-monitoring.md` defines private
+  setup, SQLite/age snapshots, bound isolated-recovery attestation and publication.
+  `infra:test` includes the real Docker suite; `infra:test:transport` separately
+  requires the pinned CLI and exercises Command's actual host-key rejection.
+  Linux CI exposes Docker-root archive ownership that macOS bind mounts hide;
+  the recovery fixture reclaims only scratch ownership, preserving private modes.
+  Node `cpSync` also preserves checkout ownership/modes; installer fixtures must
+  stage root-owned inputs without group/other write permission.
+  The new production pulse installs under the existing deploy lock and preserves
+  privileged helpers/backup units. After owner MFA is enabled, runtime updates
+  require a fresh `monitoringAdminTotp`; never reset ownership to bypass it.
+
 - **Hetzner runtime preparation lives in `deploy/hetzner/`.** Its README defines
   the `/opt/lpst` file contract, shared `deploy.lock`, digest rollout and privileged
   config installer. `infra:test` includes the Linux deployment tests (Docker on
@@ -95,13 +109,22 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   remaining `bash -s` input. Stage/execute the file, or read it on FD 3 with child
   stdin closed (`bash -e /dev/fd/3 3<&0 </dev/null`); verify an explicit end marker.
 
-- **Production CI/CD uses `DEPLOY_TARGET=hetzner`.** README's "Staged Hetzner
-  workflows" documents the fallback: missing `DEPLOY_TARGET` selects EC2.
-  `PULUMI_STACK` stays unset for the adopted local passphrase-encrypted state;
-  enabling it would introduce a separate CI state/apply contract. Config pushes
-  and scheduled health checks use the activated Hetzner target. Workflow
-  contracts run explicitly in CI even for edits outside Nx roots; Linux runtime
-  tests consume `yaml` from infra, so keep `.github/**` in their cache inputs.
+- **Kuma monitoring uses a separate protected CX23.** `docs/operations/kuma-monitoring.md`
+  owns its private initialization, encrypted isolated recovery and publication
+  gates. Reconcile the Kuma command first with an exact targeted plan, then
+  save/apply a full plan for the production pulse; pair `--refresh` in preview
+  and apply. Command 1.2.1 replaces trigger changes, so the implementation keeps
+  legacy trigger state and drives protected updates through command bytes.
+  Ubuntu 24.04 bootstrap must create `/run/sshd` before SSH validation and reload
+  Caddy after packages start it; the Linux regression covers both behaviors.
+
+- **Production CI/CD uses `DEPLOY_TARGET=hetzner`.** EC2 was retired on
+  2026-10-04; app workflows default to Hetzner and reject the retired EC2 target.
+  Keep the variable set for config pushes and scheduled health checks; both
+  manual app choices use Hetzner and verify public HTTPS. `PULUMI_STACK` stays
+  unset for the adopted local passphrase-encrypted state. Workflow contracts
+  run explicitly in CI even for edits outside Nx roots; Linux runtime tests
+  consume `yaml` from infra, so keep `.github/**` in their cache inputs.
 
 - **pnpm overrides in `pnpm-workspace.yaml` are load-bearing.** They pin
   `pg-protocol`, `logform`, `@types/pg`, and (scoped to housing's
@@ -130,10 +153,13 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   because org secrets do not resolve on this plan. Digest refs, loopback ports,
   shared lock and independently retained PostgreSQL are defined in
   `deploy/hetzner/README.md`; never use Compose `down` for an app rollout.
-  Original per-app EC2 secrets/configurations remain for reviewed reverse recovery.
-  AWS's backend is stopped/restart-disabled and its app role NOLOGIN after
-  cutover. Once the target writer opens, recovery must carry current target data
-  and new files back before AWS can become the writer again.
+  The four old EC2 instances, 98 GiB of EBS, dedicated security group/key pair
+  and twelve per-app `EC2_*` secrets were deleted on 2026-10-04 at the user's
+  request, overriding the planned observation window. S3 was retained. Reverse
+  recovery now needs replacement infrastructure plus current target data/files;
+  off-server encrypted source/target recovery material is recorded in the
+  migration execution log. Historical app Compose/Caddy files are recovery
+  references, not an active deployment path.
 - **`pnpm audit` is workspace-wide** (identical output from any app dir), so
   per-app audit scoping is impossible; `audit.yml` runs one workspace-level
   `--prod --audit-level=high` pass. Both original Audit workflows were

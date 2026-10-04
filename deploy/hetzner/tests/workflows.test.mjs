@@ -43,7 +43,7 @@ test('CI keeps an unfiltered push run for every main commit', () => {
 });
 
 for (const [app, service, repository, url] of apps) {
-  test(`${app}: manual rehearsal does not change the automatic target`, t => {
+  test(`${app}: dispatches use Hetzner and reject the retired EC2 target`, t => {
     const w = workflow(`deploy-${app}`);
     assert.equal(w.on.workflow_dispatch.inputs.target.default, 'current');
     assert.deepEqual(w.on.workflow_dispatch.inputs.target.options, ['current', 'hetzner']);
@@ -56,15 +56,14 @@ for (const [app, service, repository, url] of apps) {
     assert.ok(step, 'deployment must resolve and validate its target');
     const directory = fixture(t);
     for (const [automatic, requested, target, publicCheck] of [
-      ['', '', 'ec2', 'true'], ['ec2', 'current', 'ec2', 'true'],
-      ['ec2', 'hetzner', 'hetzner', 'false'], ['hetzner', 'current', 'hetzner', 'true'],
+      ['', '', 'hetzner', 'true'], ['hetzner', 'current', 'hetzner', 'true'],
       ['hetzner', 'hetzner', 'hetzner', 'true'],
     ]) {
       const result = runStep(step, { DEPLOY_TARGET: automatic, REQUESTED_TARGET: requested }, directory);
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(result.outputs, { target, verify_public: publicCheck });
     }
-    for (const [automatic, requested] of [['invalid', 'current'], ['ec2', 'invalid'], ['invalid', 'hetzner']]) {
+    for (const [automatic, requested] of [['ec2', 'current'], ['ec2', 'hetzner'], ['invalid', 'current'], ['hetzner', 'invalid'], ['invalid', 'hetzner']]) {
       assert.notEqual(runStep(step, { DEPLOY_TARGET: automatic, REQUESTED_TARGET: requested }, directory).status, 0);
     }
   });
@@ -98,7 +97,7 @@ for (const [app, service, repository, url] of apps) {
     }
   });
 
-  test(`${app}: publishes immutable amd64 releases with exclusive deployment paths`, () => {
+  test(`${app}: publishes immutable amd64 releases only to Hetzner`, () => {
     const w = workflow(`deploy-${app}`);
     const steps = w.jobs.deploy.steps;
     const image = steps.find(s => s.uses?.startsWith('docker/build-push-action@'));
@@ -108,8 +107,7 @@ for (const [app, service, repository, url] of apps) {
     assert.equal(image.with.push, true);
     assert.deepEqual(image.with.tags.trim().split('\n'), [`lepetitsaintthomas/${repository}:latest`, `lepetitsaintthomas/${repository}:sha-${'${{ github.sha }}'}`]);
     const ec2 = steps.filter(s => s.with?.host === '${{ secrets.EC2_HOST }}');
-    assert.equal(ec2.length, 2);
-    for (const step of ec2) assert.equal(step.if, "steps.target.outputs.target == 'ec2'");
+    assert.equal(ec2.length, 0, 'retired EC2 hosts must have no deployment steps');
     const deploy = steps.find(s => s.name === 'Deploy digest to Hetzner');
     assert.equal(deploy.if, "steps.target.outputs.target == 'hetzner'");
     assert.equal(deploy.env.IMAGE_REF, `lepetitsaintthomas/${repository}@${'${{ steps.image.outputs.digest }}'}`);
@@ -162,7 +160,7 @@ test('configuration deployment is gated, serialized, and uses only the installed
   assert.doesNotMatch(step.run, /systemd|\.env|compose.*(?:up|down)|prune|\/usr\/local\/sbin.*cp/);
 });
 
-test('external health schedule gates activation and dispatch can rehearse the same host checks', () => {
+test('production health checks public HTTPS for scheduled and manual runs', () => {
   const w = workflow('production-health');
   assert.deepEqual(w.on.schedule, [{ cron: '17 */6 * * *' }]);
   assert.ok(Object.hasOwn(w.on, 'workflow_dispatch'));
@@ -172,7 +170,7 @@ test('external health schedule gates activation and dispatch can rehearse the sa
   assert.equal(host.if, '!cancelled()');
   assert.match(host.run, /check-host\.sh/);
   const publicCheck = w.jobs.health.steps.find(s => s.name === 'Check public HTTPS');
-  assert.equal(publicCheck.if, "vars.DEPLOY_TARGET == 'hetzner'");
+  assert.equal(publicCheck.if, '!cancelled()');
   for (const [, , , url] of apps) assert.ok(publicCheck.run.includes(url));
   assert.ok(w.jobs.health.steps.some(s => s.run?.includes('GITHUB_STEP_SUMMARY')));
 });

@@ -1,0 +1,18 @@
+[Unit]
+Description=LPST private host health heartbeat to Kuma
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+EnvironmentFile=/etc/lpst-monitoring/health.env
+ExecStart=/usr/local/lib/lpst-monitoring/push-host-health.sh
+TimeoutStartSec=75
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
