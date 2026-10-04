@@ -32,6 +32,7 @@ export const configurePassport = ({ userRepository, logger }: PassportDependenci
         clientSecret: config.clientSecret,
         callbackURL: config.callbackURL,
         scope: ['profile', 'email'],
+        state: true,
       },
       async (_accessToken, _refreshToken, profile: Profile, done) => {
         try {
