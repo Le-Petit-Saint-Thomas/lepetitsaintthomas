@@ -1,6 +1,6 @@
 # Security Fixes Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Fix the five security findings selected by the user while preserving legitimate monitoring, booking, login, export, and gift-card workflows.
 
@@ -33,9 +33,9 @@
 
 **Interfaces:** Consume the existing managed manifest emitted by `configure.mjs`. Produce a validated regular host `state/managed.json` via atomic replacement, mode `0600`, without following source or destination symlinks.
 
-- [ ] Write and run failing regressions against the real host import for a container-source symlink, existing destination symlink, special file, malformed/oversized manifest, and successful ordinary manifest.
-- [ ] Receive container output only into a unique root-private staging directory; validate bounded regular content and the current manifest schema; atomically replace the destination without opening it through a symlink. Keep all existing reconciliation gates.
-- [ ] Run the focused regressions and `pnpm --filter @lpst/infra test:monitoring`; record RED/GREEN evidence, self-review, and commit only this task's files.
+- [x] Write and run failing regressions against the real host import for a container-source symlink, existing destination symlink, special file, malformed/oversized manifest, and successful ordinary manifest.
+- [x] Receive container output only into a unique root-private staging directory; validate bounded regular content and the current manifest schema; atomically replace the destination without opening it through a symlink. Keep all existing reconciliation gates.
+- [x] Run the focused regressions and `pnpm --filter @lpst/infra test:monitoring`; record RED/GREEN evidence, self-review, and commit only this task's files.
 
 ### Task 2: OAuth login CSRF
 
@@ -43,19 +43,19 @@
 
 **Interfaces:** Enable Passport's session-backed OAuth state. Keep `/auth/google`, callback redirects, domain checks and authenticated UI response formats unchanged.
 
-- [ ] Write real HTTP/Passport regressions: initiation sends random state and pre-login session cookie; valid same-session callback authenticates; missing, mismatched, cross-session and replayed state leave the caller unauthenticated and never exchange a token.
-- [ ] Watch the missing-state regression fail, then enable `state: true` in the Google strategy and fix any route/session integration needed by those tests.
-- [ ] Run focused auth regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+- [x] Write real HTTP/Passport regressions: initiation sends random state and pre-login session cookie; valid same-session callback authenticates; missing, mismatched, cross-session and replayed state leave the caller unauthenticated and never exchange a token.
+- [x] Watch the missing-state regression fail, then enable `state: true` in the Google strategy and fix any route/session integration needed by those tests.
+- [x] Run focused auth regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
 
 ### Task 3: CSV formula injection
 
 **Files:** Modify `apps/backend/src/application/booking/queryHandlers/exportBookingEmails.ts`; create a focused CSV helper if useful; add `apps/backend/tests/application/exportBookingEmails.test.ts`.
 
-**Interfaces:** Keep `email,firstName,lastName` and the authenticated CSV download contract. Quote CSV fields and escape doubled quotes; prefix spreadsheet formula-triggering cells with an apostrophe, including triggers after leading whitespace/control characters.
+**Interfaces:** Keep `email,firstName,lastName` and the authenticated CSV download contract. Quote CSV fields and escape doubled quotes; prefix spreadsheet formula-triggering cells with an apostrophe, including full-width formula characters and triggers after leading whitespace/control characters.
 
-- [ ] Write failing export regressions with harmless names, `=1+1`, `+`, `-`, `@`, leading whitespace/control characters, commas, double quotes and embedded CR/LF. Assert literal cell contents and row boundaries independently of the production serializer.
-- [ ] Serialize all columns as safe CSV cells without deleting commas or line breaks; neutralize spreadsheet formulas.
-- [ ] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+- [x] Write failing export regressions with harmless names, `=1+1`, `+`, `-`, `@`, their full-width variants, leading whitespace/control characters, commas, double quotes and embedded CR/LF. Assert literal cell contents and row boundaries independently of the production serializer.
+- [x] Serialize all columns as safe CSV cells without deleting commas or line breaks; neutralize spreadsheet formulas.
+- [x] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
 
 ### Task 4: Public email abuse
 
@@ -63,9 +63,9 @@
 
 **Interfaces:** One limiter instance per app. Shared quotas across the three public routes: 10 accepted submissions per IP per 15 minutes, 100 per IP per 24 hours, 3 per normalized recipient per hour, 10 per recipient per 24 hours, and 200 accepted submissions globally per hour. Return `429` with `Retry-After` before command side effects. Bound distinct active key storage to 10,000 entries and fail closed when full; expire stale keys. Derive IP from the trusted Express proxy configuration, never directly from client headers. Suppress identical repeat submissions in the same 15-minute interval.
 
-- [ ] Add failing real HTTP regressions for legitimate first submissions, route-shared IP/recipient/global quotas, concurrency, email case normalization, forged forwarding headers, identical retries, expiration, capacity and no mail/database side effects after rejection.
-- [ ] Implement bounded in-process quotas and duplicate suppression before the three public handlers, using an injectable clock for deterministic tests. Scope them to public submission routes and preserve service-hour validation.
-- [ ] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+- [x] Add failing real HTTP regressions for legitimate first submissions, route-shared IP/recipient/global quotas, concurrency, email case normalization, forged forwarding headers, identical retries, expiration, capacity and no mail/database side effects after rejection.
+- [x] Implement bounded in-process quotas and duplicate suppression before the three public handlers, using an injectable clock for deterministic tests. Scope them to public submission routes and preserve service-hour validation.
+- [x] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
 
 ### Task 5: Gift-card authorization and Make compatibility
 
@@ -74,7 +74,32 @@
 **Interfaces:** Verified live scenario 3762815 module 16 POSTs JSON `firstName`, `lastName`, and `paymentDate` to `/gift-card`, parses201 `{giftId}`, and maps that ID into modules14/7/8 (spreadsheet/document/email). Its `paymentDate` currently contains the entire PayPal IPN JSON string, not just the date: accept a bounded JSON object with string `payment_date` as well as the plain PayPal date. Require `GIFT_CARD_API_KEY` (32 random bytes encoded as64 lowercase hex characters) via `Authorization: Bearer <token>`; invalid/unset config returns503, absent/invalid auth returns401 before side effects. Compare credentials in constant time. Do not allow cookie/query/body/origin authentication. Preserve the201 `{giftId}` contract and Latin-1 name decoding. Configure Make with its protected API-key keychain (Authorization header) and turn off redirects on module16; credential entry/live rollout remains an operational handoff after local work is ready.
 
 - [x] Inspect the live scenario's modules, HTTP request authentication, payment fields, filters and successful execution history; record a redacted integration contract and update this task with the verified authorization interface. Current exported source and inspection notes are in the task workspace/artifact folder.
-- [ ] Add failing regressions for anonymous and invalid-auth writes, valid integration writes, malformed input and integration-compatible gift-code output.
-- [ ] Implement the smallest verified authorization/validation change; prepare any required Make configuration changes concretely before requesting final operational approval.
-- [ ] Run local end-to-end fulfillment fixtures using the actual verified mappings, and inspect Make execution/PDF/email evidence. A new real payment or email requires explicit authorization; do not claim it was exercised if only historical/local evidence is available.
+- [x] Add failing regressions for anonymous and invalid-auth writes (including malformed JSON rejected before body parsing and every handler-accepted path alias/case), valid integration writes, malformed input and integration-compatible gift-code output.
+- [x] Implement the smallest verified authorization/validation change; prepare any required Make configuration changes concretely before requesting final operational approval.
+- [x] Run local end-to-end fulfillment fixtures using the actual verified mappings, and inspect Make execution/PDF/email evidence. A new real payment or email requires explicit authorization; do not claim it was exercised if only historical/local evidence is available.
 - [ ] Run backend build/lint/full tests, self-review, commit only this task's files, then run an independent whole-change review and resolve important findings.
+
+## Local verification and operational boundary
+
+Backend: 244 tests across 13 suites, build and lint pass. Gift-card tests also
+pass under America/Los_Angeles (51 cases). Monitoring: focused import 11/11,
+real pinned-container copy 2/2, Linux monitoring 19/19 and infra build pass.
+The full infra run passed 47 TS/mock and 79 Hetzner tests, then failed the
+unchanged killed-client Kuma protocol-timeout test. The same focused test fails
+on archived pre-fix `9abfe25` source, confirming the local baseline limitation.
+
+Independent task reviews approved all five local fixes after correcting the
+public route-alias bypass. The final whole-change review is pending.
+
+Email quotas use rolling windows and reserve on admission, including a later
+validation/transport failure: side effects may already have happened, so rolling
+back could allow repeat mail. A failed legitimate attempt consumes quota and
+can temporarily limit retries. Rejected attempts consume no quota.
+
+Read-only Make inspection verified the live nine-module pipeline and today's
+successful execution through API201, Sheets, Docs, PDF and Gmail. Its actual
+generated document/PDF has the matching voucher code and expiry. This is
+historical pre-change evidence; local auth and mapping fixtures do not establish
+a new post-change live execution. Protected Make keychain/backend env entry,
+redirect setting, deployment and an approved controlled run remain operator
+work in `docs/operations/gift-card-make.md`. No production state was changed.

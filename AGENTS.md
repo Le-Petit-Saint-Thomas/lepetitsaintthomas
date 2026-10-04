@@ -144,6 +144,17 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   ts-jest, and eslint-ignored; the original watch-mode script lives on as
   `test:watch`. The old `prepare: husky install` was dropped — husky can't
   install hooks from a subdirectory.
+- **Gift-card authorization needs a coordinated Make rollout.** The live scenario
+  3762815 (module 16) and `/opt/lpst/env/backend.env` must share the dedicated
+  key before the enforcing backend image deploys. Follow
+  `docs/operations/gift-card-make.md`; the committed restaurant blueprint is
+  historical. Make currently sends the full IPN JSON string in `paymentDate`,
+  covered by backend gift-card fixtures. Never replay a customer run for a smoke
+  test: issuance is not idempotent.
+- **Public email duplicate fingerprints track the consumed command fields.**
+  When changing contact/booking/newsletter schemas, update the field lists in
+  `publicEmailLimit.ts`; arbitrary extras deliberately do not affect identity.
+  Quotas are process-local; the backend README defines the restart/scaling contract.
 - **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
   `--no-overwrite` (the flag made every second build fail with EEXIST).
 - **The four apps now share `/opt/lpst` on Hetzner.** Per-app environments
