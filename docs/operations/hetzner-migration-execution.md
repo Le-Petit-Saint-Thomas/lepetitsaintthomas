@@ -2,9 +2,10 @@
 
 This is sanitized operational evidence for
 [the runbook](hetzner-migration.md). Repository preparation does not establish
-live readiness. Task 9 is accepted. Task 10 production activation and functional
-acceptance passed; its four automatic deployment proofs and final observation
-record remain pending. Task 11 remains unstarted.
+live readiness. Tasks 9 and 10 are accepted, including production activation,
+functional checks and all four actual automatic Hetzner deployments. Observation
+began at 2026-10-04 10:55:20 UTC. AWS/S3 recovery is retained; Task 11 remains
+unstarted. The secondary legacy registrar/nameserver transfer is still pending.
 
 Use UTC timestamps and public resource identifiers, commit/image digests, workflow
 links, aggregate counts, durations and outcomes only. No env values, credentials,
@@ -163,8 +164,9 @@ no AWS resource has been retired.
 Production now runs on Hetzner at `188.245.18.89`. The source backend is stopped,
 its restart policy is disabled, and its application role is NOLOGIN with no
 actual writer connections. AWS hosts and S3 remain available for recovery.
-Task 10 remains in progress until one actual automatic deployment per app and
-final observation evidence are accepted; Task 11 retirement is separately scoped.
+Task 10 is complete, with one actual automatic deployment per app and final
+health, resource, recovery and observation evidence accepted. Task 11 retirement
+is separately scoped and requires at least seven healthy days.
 
 The user authorized maintenance after readiness, deferred the existing production
 Audit findings until after migration, and confirmed exposed `reltide`/`gloups`
@@ -197,7 +199,7 @@ mail/verification records and parent NS/DS. No application AAAA existed to remov
 | Target activation | Accepted 09:26:47. Tested Task 9 backend digest started behind the canonical reviewed Caddy configuration, with a fresh encrypted R2 backup before startup. All four loopbacks, application DB reads and frozen snapshot counts passed. Source remains frozen. |
 | Genuine pre-start backup recovery | Accepted 09:28:17: the real helper-generated R2 archive was downloaded, fully decrypted off server and restored into a new isolated DB. Full schema/count/session/migration and ORM checks passed in 11.94 s. Isolated database removed; recovery identity never installed on target. |
 | Live DNS / DNSSEC | Seven web A records changed to `188.245.18.89`; legacy `www` CNAME preserved. At 09:35:02, both authorities and public recursors matched the approved addresses, existing NS/DS and all mail/verification values. DNSSEC validated for the two active OVH domains. |
-| Live public TLS / routes / PDFs | At 09:35:02 and again 10:05:38, 50 direct-target/public checks passed: all eight app/alias hostname certificates, four canonical sites, path/query redirects, admin noindex/security headers, seven credentialed CORS origins, foreign-origin rejection and anonymous management denial. All six original PDF hashes/lengths, GET/HEAD/Range 206, content type/CORS and absence of session cookies passed. |
+| Live public TLS / routes / PDFs | At 09:35:02, 10:05:38 and after all four automatic deployments at 10:45:34, 50 direct-target/public checks passed: all eight app/alias hostname certificates, four canonical sites, path/query redirects, admin noindex/security headers, seven credentialed CORS origins, foreign-origin rejection and anonymous management denial. All six original PDF hashes/lengths, GET/HEAD/Range 206, content type/CORS and absence of session cookies passed. |
 | Automation resumed | `DEPLOY_TARGET=hetzner` verified; all six held workflows resumed at 09:37 UTC. [Main production health 37192769342](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37192769342) passed at 09:37:47, including public HTTPS and host/DB checks. Local Pulumi state remains authoritative, with `PULUMI_STACK` unset. |
 | Existing session / real Google login | Existing restored staff session successfully read target menus before logout. User completed a fresh Google login; authenticated target `/menu` returned 200 at 09:47:31. Actual browser session cookie Secure/HttpOnly/SameSite=Lax. Reservations, availability and announcement views subsequently loaded with fresh target API 200s; no production records were edited. |
 | Approved business / mail tests | Restaurant booking, catering, newsletter and housing contact displayed success. Seven messages, seven STARTTLS sessions and seven Gmail 250 acknowledgements, only to the two approved staff inboxes; within the ten-message cap. The single standard newsletter notification had an explicit label exception. Inbox arrival was not independently inspected in Task 10. No customer notifications replayed. |
@@ -206,8 +208,13 @@ mail/verification records and parent NS/DS. No application AAAA existed to remov
 | Exclusive menu-window closure | Window 09:58:20–09:59:56. Config workflow and timer held/drained; case-insensitive public menu mutations guarded, backend briefly drained/restarted from the exact accepted image after a fresh encrypted backup. Canonical Caddy hash restored, test nonce removed, config/timer active again. PostgreSQL container ID/start timestamp unchanged. |
 | Mail TTL reconciliation | OVH's text import normalized the mixed-TTL root TXT RRset. Narrow edits restored original SPF and verification-record stored TTLs to 3600; the shorter Brevo stored TTL stays 300. Final authenticated export matches all approved RDATA/stored TTLs, ignoring record order/SOA serial; effective authoritative TXT RRset TTL restored to 3600. |
 | Natural hourly backup / sole writer / host | At 10:05:29, actual 10:00 UTC timer dispatch succeeded and marker advanced to 10:00:01. Timer enabled/active, four loopbacks and application DB read healthy; disk 18%, 2,588 MiB RAM available, swap unused, OOM kills zero. Source stopped/restart disabled, NOLOGIN, zero actual writer connections/subscriptions; target LOGIN and no enabled subscriptions. |
-| Automatic deployment evidence for each app | Pending reviewed main merge and four real push-triggered, same-commit CI-gated deployments. Manual Task 9 runs and the successful production health dispatch do not satisfy this gate. |
-| Final observation start / accepted post-deploy image refs | Pending four automatic deployment proofs and fresh final health/resource acceptance. Retain AWS/S3 for at least seven healthy days after that accepted observation start. |
+| Automatic deployment evidence for each app | User-approved PR #22 merged at 10:37:04 as `aa5e0e4a18335686a01bd830a9b947e37d49b9cf`. Main CI and all four actual push-triggered, same-commit CI-gated Hetzner deployments passed; EC2 steps skipped. Saved and running digests match the workflow outputs below. |
+| Independent rollouts / PostgreSQL continuity | Bounded Docker events prove all four app replacements occurred independently, with at least four of five services running throughout. PostgreSQL container ID, image and start time remained unchanged; all five running containers have zero restarts. The backend rollout uploaded a fresh encrypted R2 backup before startup. |
+| Post-deploy production health / SMTP | [Main health 37196436657](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37196436657) passed at 10:46:23 on the merged commit, including public HTTPS and host/DB checks. Required STARTTLS/587 authentication passed again at 10:43:41 without sending another message. |
+| Current encrypted recovery | Accepted 10:48:21: current 20-file runtime/config/registry archive and target roles encrypted off server, complete decryption verified. Six private env files match accepted originals; saved automatic image refs, canonical Caddy and privileged helper match. Current frozen source roles were also encrypted and fully verified. Recovery identity stays off both hosts. |
+| Final sole writer / capacity / infrastructure | Accepted 10:50:08: source backend stopped/restart disabled, NOLOGIN, zero actual app connections and enabled subscriptions; target LOGIN with no enabled subscriptions or PostgreSQL host-port bindings. Timer enabled/active, natural run successful, latest backup 10:43:01 (425 s old). Four loopbacks/DB read healthy; disk 20%, available RAM 2,813 MiB, swap 0, OOM kills 0. Protected CPX22, retained Primary IP/daily backups and four running AWS recovery instances verified. |
+| Final staff session | At 10:54:45, the authenticated menu screen remained usable after all four new images; fresh `/auth/status` and `/menu` returned 200 from `188.245.18.89`. Temporary browser cache disabling restored; no production records edited. |
+| Accepted observation start | `2026-10-04 10:55:20 UTC` / `13:55:20 Europe/Helsinki`. Retain AWS/S3 for at least seven healthy days; earliest retirement review `2026-10-11 10:55:20 UTC` / `13:55:20 Europe/Helsinki`, subject to healthy observation and separately authorized Task 11. No retirement occurred. |
 
 Applied DNS records:
 
@@ -223,16 +230,30 @@ Applied DNS records:
 | Hostinger / `www.restaurant-petit-st-thomas.com` CNAME | `restaurant-petit-st-thomas.com.` / 300, preserved |
 | OVH / `assets.lepetitsaintthomas.com` A | `188.245.18.89` / 300, preserved |
 
-Task 9's four accepted app references above remain the activation image refs.
-Pinned provider API checks subsequently confirmed the same running/protected
-CPX22 server and retained Primary IP with daily backups, and all four AWS recovery
-instances still running. No AWS instance, volume, bucket or credential was retired.
+Task 9's app references above were used for initial activation. The following
+references are now accepted in `/opt/lpst/image-refs.env` and running containers:
 
-The branch prepares comments/manual-input descriptions in all four app workflows
-so their existing path filters exercise real automatic delivery after main merge.
-Target selection, CI gates and deploy commands are unchanged. Draft
-[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22) remains
-unmerged; exact-head CI, final review and concrete merge approval precede that proof.
+| App / actual automatic deployment | Accepted immutable image reference |
+| --- | --- |
+| [Backend 37195944547](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37195944547) | `lepetitsaintthomas/backend@sha256:26d0d67c7a9801bcd044465a09f2d47c94ff7555b74b3f677e706456a03e322f` |
+| [Restaurant 37195944543](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37195944543) | `lepetitsaintthomas/web-restaurant@sha256:5f03a270212f7ffffe2bf8d429d668450341c5bb505333ba689e5b70eb56e8ec` |
+| [Admin 37195944545](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37195944545) | `lepetitsaintthomas/web-admin@sha256:7723ec57adf36f254e62b29f9a333b0d3f6febd27a5a972bd5f20efd6b9e00c8` |
+| [Housing 37195944579](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37195944579) | `lepetitsaintthomas/web-housing@sha256:8511d7114e4ded6fc0387fe650878dc47e9447220afa89d1bbf22f46685f1d12` |
+
+PostgreSQL remains the original `postgres:15.3-alpine` container, verified image
+identity `sha256:4ca65a9209f164bdb30f715ac2ed9182cc0737d0f0a549031b3c1b0b7e652f3a`,
+started `2026-10-02T21:20:23.576156952Z`. Neither app rollout nor the menu editing
+window restarted it. Provider checks confirmed the same running/protected CPX22
+server and retained Primary IP/daily backups. All four AWS recovery instances
+remain running; no AWS instance, volume, bucket or credential was retired.
+
+[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22) merged
+after exact-head CI, final review and the user's explicit approval. Its four
+workflow comment/manual-input description edits exercised existing path filters;
+target selection, CI gates and deploy commands are unchanged. Each deployment
+used the merged commit `aa5e0e4` and passed its
+[same-commit main CI](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37195944548)
+gate before deploying only its own app on Hetzner and checking public health.
 Preparation checks passed under Node 24.14.1/pnpm 11.8.0: frozen install, full root
 tests (backend 132, infra 28, Linux 79 and website checks), 21 workflow contracts,
 actionlint and diff checks. Fresh 21/21 workflow contracts on Node 24.19.0,
@@ -240,6 +261,8 @@ four-workflow actionlint and diff checks passed after the live evidence edits.
 Operational command review findings were resolved
 before execution: restart-policy restoration, complete archive drain, menu-type
 ownership concurrency and case-insensitive menu guards. No product logic changed.
+Final post-merge evidence review matched the actual workflow, recovery and health
+summaries, with no Critical/Important discrepancies; documentation diff checks passed.
 
 ### Legacy registrar transfer — separate, pending
 
@@ -250,10 +273,14 @@ unlocking/WHOIS privacy disablement and sending its EPP code only to OVH within
 unsubmitted, with a user handoff pending for EPP regeneration/direct OVH entry
 and legal checkout acceptance. Authoritative web A already targets Hetzner at
 Hostinger; legacy NS still `ns1.dns-parking.com` / `ns2.dns-parking.com`.
-The OVH shadow zone must match the live A/CNAME before any separately reviewed
-nameserver handover to `dns111.ovh.net` / `ns111.ovh.net`. No paid transfer or
-nameserver change is claimed complete. This secondary operation does not block
-the existing Hostinger web cutover.
+At 10:15:55 both OVH shadow authorities and the authenticated export matched
+the live A/CNAME: root A `188.245.18.89` TTL 60, `www` CNAME to the legacy root
+TTL 300, no MX/TXT/AAAA/CAA. Hostinger's nameserver form is staged but unsaved
+for `dns111.ovh.net` / `ns111.ovh.net`, awaiting the separate at-action approval.
+Preserve both zones through the old delegation's 86,400-second cache after any
+handover before the paid registrar transfer. No paid transfer or nameserver change
+is claimed complete. This secondary operation does not block the existing
+Hostinger web cutover.
 
 ## Rollback / incident — only if used
 
@@ -266,7 +293,8 @@ checks and maintenance status; never record a stale-source DNS switch as recover
 
 ## Task 11 observation and retirement — pending
 
-Record seven healthy days, real restore and functional acceptance, one automatic
-deployment per app, reviewed London resource ownership/billing, separately scoped
-Irish/test/CDK decisions, explicit retirement authorization and post-retirement
-billing verification. No termination/volume/bucket deletion is authorized by this log.
+Real restore, functional acceptance and all four automatic deployments are
+accepted above. Observe at least seven healthy days from 2026-10-04 10:55:20 UTC;
+then review London resource ownership/billing, separately scoped Irish/test/CDK
+decisions, explicit retirement authorization and post-retirement billing
+verification. No termination/volume/bucket deletion is authorized by this log.
