@@ -733,8 +733,8 @@ are **no-go**. Stop Task 9 with prepare DNS/EC2 target intact.
 
 Before freezing writers, record the current TTL of every application A/AAAA/CNAME
 record at both OVH and the retired domain's provider. To keep cached clients'
-maintenance period short, first lower only those reviewed web-record TTLs to
-300 seconds while preserving their source targets. Verify authoritative answers,
+maintenance period short, first lower reviewed web-record TTLs above 300 seconds
+to 300 while preserving shorter TTLs and source targets. Verify authoritative answers,
 refresh the private zone exports, and wait at least the largest previous TTL
 before the writer freeze. Lowering TTL at cutover does not expire answers already
 cached with the old TTL. If this preparation is skipped, the maintenance window
