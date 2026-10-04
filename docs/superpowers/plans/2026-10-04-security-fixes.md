@@ -77,7 +77,7 @@
 - [x] Add failing regressions for anonymous and invalid-auth writes (including malformed JSON rejected before body parsing and every handler-accepted path alias/case), valid integration writes, malformed input and integration-compatible gift-code output.
 - [x] Implement the smallest verified authorization/validation change; prepare any required Make configuration changes concretely before requesting final operational approval.
 - [x] Run local end-to-end fulfillment fixtures using the actual verified mappings, and inspect Make execution/PDF/email evidence. A new real payment or email requires explicit authorization; do not claim it was exercised if only historical/local evidence is available.
-- [ ] Run backend build/lint/full tests, self-review, commit only this task's files, then run an independent whole-change review and resolve important findings.
+- [x] Run backend build/lint/full tests, self-review, commit only this task's files, then run an independent whole-change review and resolve important findings.
 
 ## Local verification and operational boundary
 
@@ -89,7 +89,11 @@ unchanged killed-client Kuma protocol-timeout test. The same focused test fails
 on archived pre-fix `9abfe25` source, confirming the local baseline limitation.
 
 Independent task reviews approved all five local fixes after correcting the
-public route-alias bypass. The final whole-change review is pending.
+public route-alias bypass. The final whole-change review found one rollout
+documentation gap: merging to main starts backend deployment. The explicit
+pre-merge credential gate was added in `fc5217c` and its scoped review approved
+the fix with no remaining Critical/Important findings. Local implementation
+and review are complete; the operational work below remains pending.
 
 Email quotas use rolling windows and reserve on admission, including a later
 validation/transport failure: side effects may already have happened, so rolling
