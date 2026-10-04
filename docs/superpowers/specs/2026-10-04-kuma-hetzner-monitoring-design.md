@@ -1,10 +1,10 @@
 # Uptime Kuma on a dedicated Hetzner server
 
-Status: proposed technical design for review. On 2026-10-04 the user selected a
-new cost-optimized CX23 in Nuremberg, hosting Kuma there and managing it with
-Pulumi. The purchase is authorized; this document defines the deployment and
-acceptance contract. It supersedes the Coolify installation proposal and the
-subsequent proposal to put Kuma on the application server.
+Status: approved by the user on 2026-10-04 ("Yes, that's good. Go ahead."). The
+user selected a new cost-optimized CX23 in Nuremberg, hosting Kuma there and
+managing it with Pulumi. The purchase is authorized; this document defines the
+deployment and acceptance contract. It supersedes the Coolify installation
+proposal and the subsequent proposal to put Kuma on the application server.
 
 ## Outcome and constraints
 
