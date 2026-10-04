@@ -80,6 +80,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   setup, SQLite/age snapshots, bound isolated-recovery attestation and publication.
   `infra:test` includes the real Docker suite; `infra:test:transport` separately
   requires the pinned CLI and exercises Command's actual host-key rejection.
+  Linux CI exposes Docker-root archive ownership that macOS bind mounts hide;
+  the recovery fixture reclaims only scratch ownership, preserving private modes.
+  Node `cpSync` also preserves checkout ownership/modes; installer fixtures must
+  stage root-owned inputs without group/other write permission.
   The new production pulse installs under the existing deploy lock and preserves
   privileged helpers/backup units. After owner MFA is enabled, runtime updates
   require a fresh `monitoringAdminTotp`; never reset ownership to bypass it.
@@ -109,9 +113,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   owns its private initialization, encrypted isolated recovery and publication
   gates. Reconcile the Kuma command first with an exact targeted plan, then
   save/apply a full plan for the production pulse; pair `--refresh` in preview
-  and apply. Command1.2.1 replaces trigger changes, so the implementation keeps
+  and apply. Command 1.2.1 replaces trigger changes, so the implementation keeps
   legacy trigger state and drives protected updates through command bytes.
-  Ubuntu24.04 bootstrap must create `/run/sshd` before SSH validation and reload
+  Ubuntu 24.04 bootstrap must create `/run/sshd` before SSH validation and reload
   Caddy after packages start it; the Linux regression covers both behaviors.
 
 - **Production CI/CD uses `DEPLOY_TARGET=hetzner`.** EC2 was retired on

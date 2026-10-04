@@ -58,7 +58,7 @@ A rejected password or missing MFA fails closed; it never resets the owner.
    then save/apply a full refreshed plan for the production pulse (initially inactive).
    Its secret endpoint exists only after initialization; a single saved plan
    can reject the later resolved stdin. Apply the target selection in both preview
-   and up; never bypass that plan constraint. The Command1.2.1 SDK replaces
+   and up; never bypass that plan constraint. The Command 1.2.1 SDK replaces
    changes to its trigger array, so legacy triggers are ignored while reviewed
    artifact bytes, mode and generation change the bounded update command.
    Protected commands must update without replacement.
@@ -149,8 +149,8 @@ isolated local backend: a wrong host key causes zero remote mutations.
 Live deployment on 2026-10-04 uses server `168645401` (`lpst-kuma`), CX23/nbg1,
 IPv4 `2.31.13.10`, retained Primary IP `153360252` and firewall `11731933`.
 The authenticated API verified delete/rebuild protection, retained IPv4 assignment,
-no IPv6, only inbound TCP22/80/443 and enabled daily provider backups. Current
-account pricing was EUR8.51 gross/month including IPv4 and backups, within the
+no IPv6, only inbound TCP 22/80/443 and enabled daily provider backups. Current
+account pricing was EUR 8.51 gross/month including IPv4 and backups, within the
 approved amount. Existing production server `168428319` / `188.245.18.89` stayed
 unchanged. The first Ubuntu socket-activated SSH/bootstrap attempt failed; the
 reviewed Linux regression fix was installed byte-for-byte and rerun successfully
@@ -159,17 +159,17 @@ before any runtime credential was sent.
 An authenticated Hetzner console independently matched the new host's fresh
 public challenge and ed25519 fingerprint
 `SHA256:7dW4Pkw6jfhMVbLocWiHyh192comLRZQUCT165VWPmI`; keyscan alone was never
-accepted. OVH added only `monitoring.lepetitsaintthomas.com A 2.31.13.10` with TTL60.
+accepted. OVH added only `monitoring.lepetitsaintthomas.com A 2.31.13.10` with TTL 60.
 The parent DNSSEC DS stayed unchanged. Valid public HTTPS and WebSocket owner
 login passed; anonymous monitor access and first-time setup were denied. Public
-3001/2375/5432 and production5432 were inaccessible from the operator computer.
+3001/2375/5432 and production port 5432 were inaccessible from the operator computer.
 
 Managed IDs remain `restaurant=1, admin=2, housing=3, api=4, database=5, ssh=6,
-host-health=7`; owner ID1/`maxime` stayed intact. Live heartbeat history from
-15:21:36UTC proved all seven continuously UP for632seconds, with no pending/failed
-samples and fresh checks/pulses younger than100seconds. The production minute
+host-health=7`; owner ID 1/`maxime` stayed intact. Live heartbeat history from
+15:21:36 UTC proved all seven continuously UP for 632 seconds, with no pending/failed
+samples and fresh checks/pulses younger than 100 seconds. The production minute
 timer is enabled/active, its service runs as `deploy`, and its credential file is
-root-owned0600. Five production container IDs/start times/images, PostgreSQL
+root-owned with mode 0600. Five production container IDs/start times/images, PostgreSQL
 system identifier and all existing privileged helper/backup-unit hashes matched
 the pre-change baseline after activation.
 
@@ -179,12 +179,15 @@ integrity, authenticated owner, exact seven definitions/IDs, stable push token,
 reviewed runtime digest, effective settings and the configured bot/chat pair
 passed. Temporary restore volumes were removed. The changed Telegram manifest
 correctly refused the old recovery proof while retaining the prior HTTPS route;
-a fresh root-owned0600 proof then passed readiness. Telegram notification ID1
+a fresh root-owned mode-0600 proof then passed readiness. Telegram notification ID 1
 is associated with all seven checks. Configuration sends no implicit test message.
 
 Full frozen workspace build/test/lint passed for all seven projects, including
 Prisma generation, Linux deployment/workflow contracts, native Kuma protocol,
-recovery and real lost-pulse tests. The separate actual Command1.2.1 transport
+recovery and real lost-pulse tests. Linux UID 1001 regressions also verify
+private recovery-file ownership and trusted root-owned installer staging;
+production permission guards continue to reject unsafe inputs. The separate
+actual Command 1.2.1 transport
 regression proved protected generation updates and rejection of a wrong SSH host
 key before any remote mutation. The final full refreshed preview contains zero
 changes. Existing dependency audit remediation remains separately user-deferred
@@ -194,18 +197,20 @@ Private credentials, authoritative encrypted checkpoint/configuration bundles,
 snapshots, recovery proofs and raw live diagnostics remain outside Git under
 `/Users/maximebourmaud/.local/share/lpst-migration/kuma-20261004/`. The age private
 identity and Pulumi passphrase remain in their separate original recovery location.
-The disposable HTTP service/check8 produced UP → PENDING(retry1) →
-PENDING(retry2) → DOWN(retry3) → UP. The pinned native Telegram provider's two
+The disposable HTTP service/check 8 produced UP → PENDING(retry 1) →
+PENDING(retry 2) → DOWN(retry 3) → UP. The pinned native Telegram provider's two
 awaited calls completed without error logs; this is server-side acceptance.
-The operator was separately asked to confirm handset receipt, which is pending.
-Only check8 and its temporary container were removed; authenticated public access
-returned exactly IDs1–7. The final fresh snapshot taken after cleanup also
-restored successfully in isolation. Owner ID1 and its password hash matched the
+The operator separately confirmed receipt of both DOWN and recovery alerts on
+their phone from the existing LPST bot.
+Only check 8 and its temporary container were removed; authenticated public access
+returned exactly IDs 1–7. The final fresh snapshot taken after cleanup also
+restored successfully in isolation. Owner ID 1 and its password hash matched the
 initial snapshot, proving no owner reset. Final production comparison again
 matched all original container/database/helper/backup identities. Full exact-plan
 reapply succeeded with zero changes. The current encrypted operator bundle is
 `final-state-recovery.tar.age`; it includes authoritative state/configuration,
-credentials, the snapshots and their genuinely verified recovery proofs.
+credentials, the snapshots, their genuinely verified recovery proofs and the
+private `live-recovery.mjs`/`decrypt-recovery.py` rehearsal helpers.
 
 For an operator recovery rehearsal on this computer, with Docker running:
 
@@ -220,10 +225,12 @@ members/integrity/digests, boots the pinned image with Kuma egress blocked,
 authenticates and checks all identities/settings, writes the bound proof and
 removes only its disposable volume. It imports the reviewed fixture code from
 this retained checkout. For a replacement computer/checkout, restore the encrypted
-operator bundle into mode0700 storage, retain the separate original age identity
+operator bundle into mode-0700 storage, retain the separate original age identity
 and Pulumi passphrase, and point those private helper imports at the reviewed
 checkout. Never restore over the live database or upload the private identity.
 Use the staged refreshed preview/exact-plan procedure above for changes; a fresh
 MFA code is required once the owner enables MFA.
 
-CI acceptance is recorded after checking the exact PR head.
+Implementation CI passed for `27c19cabc8f340a2e2aa6ab7020aecf4bc1adce9`: [CI run](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37217453465).
+Consult [PR 23](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/23)
+for the final branch head and its CI result.
