@@ -330,13 +330,18 @@ before freezing; no target DB port is introduced.
 set -euo pipefail
 umask 077
 cd /home/ubuntu/backend
-source_compose() { docker compose -f docker-compose.yml "$@"; }
+# Use the source's installed Compose command; do not upgrade Docker at cutover.
+if docker compose version > /dev/null 2>&1; then
+  source_compose() { docker compose -f docker-compose.yml "$@"; }
+else
+  source_compose() { docker-compose -f docker-compose.yml "$@"; }
+fi
 source_admin() {
-  source_compose exec -T postgres sh -c 'export PGPASSWORD="$POSTGRES_PASSWORD";
+  docker exec -i postgres sh -c 'export PGPASSWORD="$POSTGRES_PASSWORD";
     exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -w "$@"' sh "$@"
 }
 # Display only database and role identifiers; set SOURCE_DB/SOURCE_ROLE from these.
-source_compose exec -T postgres sh -c 'printf "%s\n%s\n" "$POSTGRES_DB" "$POSTGRES_USER"'
+docker exec postgres sh -c 'printf "%s\n%s\n" "$POSTGRES_DB" "$POSTGRES_USER"'
 SOURCE_DB=REPLACE_DISCOVERED_DATABASE
 SOURCE_ROLE=REPLACE_DISCOVERED_ROLE
 [[ $SOURCE_DB =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$ && $SOURCE_ROLE =~ ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$ ]]
@@ -390,7 +395,7 @@ functions survive the writer's NOLOGIN and never read credentials into SQL):
 ```bash
 # Source session only:
 source_ops() {
-  source_compose exec -T postgres psql -X -v ON_ERROR_STOP=1 \
+  docker exec -i postgres psql -X -v ON_ERROR_STOP=1 \
     -U lpst_migration_operator -w "$@"
 }
 # Target session only:
@@ -404,6 +409,13 @@ Before a **final** source snapshot: disable/drain all app/config/infra deploymen
 workflows, stop source backend and background writers, and freeze DB login.
 `ALTER ROLE NOLOGIN` alone does not kill already-connected clients; terminate
 their connections too. The target writer uses the same freeze before restoring.
+Inventory cluster-wide `pg_subscription` and scheduled/background writers first;
+enabled subscriptions must be stopped as well. `pg_stat_activity` includes server
+processes, not only client connections. PostgreSQL's normal internal
+`logical replication launcher` has a NULL database name and may run under the
+application superuser; killing it only makes it respawn. Exclude only that exact
+type/NULL-database pair. Every other connection under the writer role must end,
+and the subscription check must pass. Use fresh transactions for rechecks.
 On target, stop the hourly timer as root and drain/hold the shared lock while
 mutating data. During initial rehearsal the source remains live; freeze only
 the target, and do not claim its early snapshot has zero RPO.
@@ -411,22 +423,33 @@ the target, and do not claim its early snapshot has zero RPO.
 **Source host, Task 10 final freeze:**
 
 ```bash
-source_compose stop backend
+docker stop backend
 docker update --restart=no backend > /dev/null
 source_ops -d postgres -v writer_role="$SOURCE_ROLE" <<'SQL'
 ALTER ROLE :"writer_role" NOLOGIN;
 SELECT coalesce(bool_and(pg_terminate_backend(pid, 5000)), true) AS connections_terminated
-FROM pg_stat_activity WHERE usename = :'writer_role' AND pid <> pg_backend_pid();
+FROM pg_stat_activity
+WHERE usename = :'writer_role' AND pid <> pg_backend_pid()
+  AND (backend_type IS DISTINCT FROM 'logical replication launcher' OR datname IS NOT NULL);
+SELECT NOT EXISTS (
+  SELECT FROM pg_stat_activity WHERE usename = :'writer_role'
+    AND (backend_type IS DISTINCT FROM 'logical replication launcher' OR datname IS NOT NULL)
+) AND NOT EXISTS (SELECT FROM pg_subscription WHERE subenabled) AS writer_freeze_verified;
 SQL
 ```
 
-Require `connections_terminated=true`, no remaining writer connections, and
+Require `connections_terminated=true`, `writer_freeze_verified=true`, and
 failed app-role login. The backend stays stopped with restart disabled even if
 the source reboots. Apply that SQL to every other identified writer as well.
 Serve 503 maintenance for **all** old API requests (including direct old IP and
 the `/health` path) until cached clients can use the selected new writer. A
 source root operator backs up its Caddyfile, replaces just the API site with
 `respond "Maintenance" 503`, validates and reloads; preserve unrelated sites.
+Explicitly name both `http://api.lepetitsaintthomas.com` and
+`https://api.lepetitsaintthomas.com` in the maintenance block: a generic `:80`
+catch-all alone loses to Caddy's automatic canonical HTTP redirect. Validate and
+reload with `--adapter caddyfile`, including when the staged filename does not
+start with `Caddyfile` or end with `.caddyfile`.
 Verify POSTs to old canonical/IP routes fail and the stopped backend is unreachable.
 Use maintenance rather than a second database or an untested proxy path.
 
@@ -445,7 +468,13 @@ flock -x 9
 target_ops -d postgres -v writer_role="$TARGET_ROLE" <<'SQL'
 ALTER ROLE :"writer_role" NOLOGIN;
 SELECT coalesce(bool_and(pg_terminate_backend(pid, 5000)), true) AS connections_terminated
-FROM pg_stat_activity WHERE usename = :'writer_role' AND pid <> pg_backend_pid();
+FROM pg_stat_activity
+WHERE usename = :'writer_role' AND pid <> pg_backend_pid()
+  AND (backend_type IS DISTINCT FROM 'logical replication launcher' OR datname IS NOT NULL);
+SELECT NOT EXISTS (
+  SELECT FROM pg_stat_activity WHERE usename = :'writer_role'
+    AND (backend_type IS DISTINCT FROM 'logical replication launcher' OR datname IS NOT NULL)
+) AND NOT EXISTS (SELECT FROM pg_subscription WHERE subenabled) AS writer_freeze_verified;
 SQL
 ```
 
@@ -731,14 +760,31 @@ are **no-go**. Stop Task 9 with prepare DNS/EC2 target intact.
 
 ## 8. Task 10: coordinated activation
 
+Before freezing writers, record the current TTL of every application A/AAAA/CNAME
+record at both OVH and the retired domain's provider. To keep cached clients'
+maintenance period short, first lower reviewed web-record TTLs above 300 seconds
+to 300 while preserving shorter TTLs and source targets. Verify authoritative answers,
+refresh the private zone exports, and wait at least the largest previous TTL
+before the writer freeze. Lowering TTL at cutover does not expire answers already
+cached with the old TTL. If this preparation is skipped, the maintenance window
+must account for those old cached answers. Retain original TTLs for recovery.
+
 Agree the maintenance window and ready candidate/recovery kit. Pause and drain
 all deployment/config/infra workflows before the freeze; keep health/manual
 diagnostics available. **Workstation:**
 
 ```bash
+repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+# Save original workflow states privately on the first attempt; do not replace
+# that record when continuing an interrupted freeze.
 for workflow in deploy-backend.yml deploy-website-restaurant.yml deploy-website-admin.yml \
   deploy-website-housing.yml deploy-hetzner-config.yml infra.yml; do
-  gh workflow disable "$workflow"
+  state=$(gh api "repos/$repository/actions/workflows/$workflow" --jq .state)
+  case "$state" in
+    active) gh workflow disable "$workflow" ;;
+    disabled_manually) ;; # Already held: gh disable would otherwise fail.
+    *) echo "Unexpected workflow state for $workflow: $state" >&2; exit 1 ;;
+  esac
 done
 gh run list --status in_progress
 gh run list --status queued
@@ -776,6 +822,10 @@ gh variable set DEPLOY_TARGET --body hetzner
 ```
 
 Save the approved record change list and actual before/after exports privately.
+Compare RDATA and stored TTLs with record order ignored and SOA serial changes
+accounted for, then inspect effective authoritative RRset TTLs as well. OVH text
+imports can normalize a mixed-TTL TXT RRset; correct any unplanned caching change
+with narrow record edits, preserving every mail/verification value.
 Pulumi cannot change or roll back these records. Review any missing alias before
 the DNS update, including www aliases for admin/API if they exist.
 
@@ -800,15 +850,38 @@ Only then re-enable workflows, start the backup timer and manually run health:
 
 ```bash
 for workflow in deploy-backend.yml deploy-website-restaurant.yml deploy-website-admin.yml \
-  deploy-website-housing.yml deploy-hetzner-config.yml; do
+  deploy-website-housing.yml deploy-hetzner-config.yml infra.yml; do
   gh workflow enable "$workflow"
 done
 gh workflow run production-health.yml --ref main
 ```
 
+**Target root:** resume the already-enabled timer and verify the next calendar run:
+
+```bash
+systemctl start lpst-db-backup.timer
+systemctl is-enabled lpst-db-backup.timer
+systemctl is-active lpst-db-backup.timer
+systemctl show lpst-db-backup.timer -p NextElapseUSecRealtime -p LastTriggerUSec
+```
+
+`PULUMI_STACK` remains unset for the adopted local passphrase-encrypted stack;
+reenabling the workflow does not authorize a new state backend or apply.
+
 Confirm resumed automatic deployments resolve to Hetzner and do not restart AWS.
 If acceptance fails, choose rollback by the recorded writer-open state, not by
 guessing whether someone submitted a form.
+
+Live menu acceptance deletes/replaces by menu type, so an unused type alone does
+not prevent a concurrent staff edit from becoming a test target. Hold/drain config
+updates and the backup timer, guard every public menu mutation case-insensitively
+while retaining authentication, then stop/drain the backend to end requests that
+predate the guard. Restart the exact accepted image through the fresh-backup gate
+before testing. Use owned fixtures and exact cleanup checks; do not mutate source
+S3 or original menu rows. Restore the canonical Caddy hash, remove temporary
+guards/nonces and resume config/timer after cleanup. Record that PostgreSQL's
+container ID/start time did not change. The guard must cover mixed-case routes
+because Express route matching is case-insensitive.
 
 ## 8a. Preserve asset reads while the target writer stays frozen
 

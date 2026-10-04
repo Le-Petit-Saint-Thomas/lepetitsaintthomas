@@ -1,5 +1,5 @@
-# Automatic target remains EC2 until the migration cutover. Manual Hetzner
-# rehearsal never changes DEPLOY_TARGET or checks EC2 as proof of target health.
+# Automatic deployments follow DEPLOY_TARGET: EC2 during preparation, Hetzner
+# after validated cutover. Manual selection never changes that repository variable.
 name: Deploy backend
 
 on:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Deployment target (Hetzner rehearses the prepared host)'
+        description: 'Target: current follows DEPLOY_TARGET; hetzner selects the prepared host'
         type: choice
         default: current
         options: [current, hetzner]
