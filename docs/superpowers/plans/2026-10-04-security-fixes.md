@@ -100,6 +100,9 @@ Read-only Make inspection verified the live nine-module pipeline and today's
 successful execution through API201, Sheets, Docs, PDF and Gmail. Its actual
 generated document/PDF has the matching voucher code and expiry. This is
 historical pre-change evidence; local auth and mapping fixtures do not establish
-a new post-change live execution. Protected Make keychain/backend env entry,
-redirect setting, deployment and an approved controlled run remain operator
-work in `docs/operations/gift-card-make.md`. No production state was changed.
+a new post-change live execution. The protected Make keychain/backend env pair
+and redirect setting must be completed and privately verified **before
+merging into `main`**, which automatically triggers backend deployment after CI.
+CI and `/health` do not verify Make readiness. Deployment and an approved
+controlled run then remain operator work under
+`docs/operations/gift-card-make.md`. No production state was changed.

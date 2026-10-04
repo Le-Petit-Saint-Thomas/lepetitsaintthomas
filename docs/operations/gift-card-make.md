@@ -48,6 +48,17 @@ and session middleware; unrelated routes retain those policies.
 
 ## Coordinated rollout, after explicit operational authorization
 
+**Pre-merge gate: do not merge the enforcing backend changes into `main` until
+steps 1–4 below are complete and privately verified.** Confirm that saved Make
+module 16 uses the protected Authorization keychain with **Allow redirects: No**,
+and that `/opt/lpst/env/backend.env` contains the same valid `GIFT_CARD_API_KEY`
+for the enforcing container's first start. Record only redacted confirmation.
+Merging these backend changes triggers
+[`deploy-backend.yml`](../../.github/workflows/deploy-backend.yml) automatically
+after CI succeeds. Its CI gate and `/health` checks do not verify the credential
+pair or Make readiness; a green deployment can still break paid fulfillment
+with 503/401. Credential entry is a prerequisite to merge, not a later handoff.
+
 1. Record the current backend digest, a private export of the current live
    scenario and its enabled state. Inspect pending/incomplete executions without
    replaying them. The repository's
@@ -86,8 +97,9 @@ and session middleware; unrelated routes retain those policies.
    overlapping an environment edit and a rollout. Do not print the file or use
    `docker inspect`/unredacted Compose output to confirm the secret. A file edit
    alone does not replace the environment in a running container.
-5. Deploy the reviewed backend digest through the existing protected backend
-   workflow/runtime, which holds the shared lock, makes the required fresh
+5. Only after the pre-merge gate is satisfied, merge the reviewed backend changes
+   into `main` to start the automatic protected backend workflow/runtime, which
+   deploys the reviewed digest, holds the shared lock, makes the required fresh
    encrypted database backup and checks health. Do not use Compose `down` or
    replace privileged helpers. The enforcing container must receive the secret
    on its first start. Health success alone does not prove this integration.
@@ -141,5 +153,7 @@ handles simple field substitutions and uses the historically observed IPN
 value, rather than running Make's expression engine. These tests establish
 backend/field compatibility, not a new Make execution or production PDF render.
 
-**Pending operational work:** protected keychain/env entry, redirect setting,
-enforcing image deployment and an explicitly approved controlled live run.
+**Pending operational work:** complete and privately verify the paired protected
+Make keychain/backend env and redirect setting **before merging into `main`**;
+then automatic enforcing image deployment and an explicitly approved controlled
+live run. Historical and local evidence do not satisfy the pre-merge gate.
