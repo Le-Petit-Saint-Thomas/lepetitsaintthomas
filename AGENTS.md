@@ -105,6 +105,15 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   remaining `bash -s` input. Stage/execute the file, or read it on FD 3 with child
   stdin closed (`bash -e /dev/fd/3 3<&0 </dev/null`); verify an explicit end marker.
 
+- **Kuma monitoring uses a separate protected CX23.** `docs/operations/kuma-monitoring.md`
+  owns its private initialization, encrypted isolated recovery and publication
+  gates. Reconcile the Kuma command first with an exact targeted plan, then
+  save/apply a full plan for the production pulse; pair `--refresh` in preview
+  and apply. Command1.2.1 replaces trigger changes, so the implementation keeps
+  legacy trigger state and drives protected updates through command bytes.
+  Ubuntu24.04 bootstrap must create `/run/sshd` before SSH validation and reload
+  Caddy after packages start it; the Linux regression covers both behaviors.
+
 - **Production CI/CD uses `DEPLOY_TARGET=hetzner`.** EC2 was retired on
   2026-10-04; app workflows default to Hetzner and reject the retired EC2 target.
   Keep the variable set for config pushes and scheduled health checks; both
