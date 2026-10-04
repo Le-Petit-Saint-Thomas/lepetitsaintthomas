@@ -10,7 +10,7 @@
 
 **Spec:** [Approved alongside design and proposed Pulumi orchestration](../specs/2026-10-04-coolify-on-lpst-design.md).
 
-**Status:** Proposed implementation plan. No product code, dependencies, host services or DNS have been changed for Coolify. The user approved the alongside spec and asked about Pulumi; implementation-plan review and execution-method selection are pending.
+**Status:** Approved by the user for Native execution on 2026-10-04. Installation proceeds only after the offline and isolated release checks; live progress is recorded below and in the execution log.
 
 ## Global Constraints
 
@@ -50,11 +50,11 @@
 
 **Interfaces:** Produce `readCoolifyArtifacts(): { release: string; payloadSha256: string; files: Record<string, string> }`. `release-lock.json` records release/commit, upstream SHA-256 hashes and exact image digest refs under `coolify`, `postgres`, `redis`, `soketi`. Payloads contain no generated credentials.
 
-- [ ] **Step 1: Write the failing Compose contract tests.** Render the real three-file Compose configuration with fixture credentials. Assert exactly four services, release v4.3.23, digest-only image refs, no host Docker socket, external `coolify` network and private published ports. Assert memory limits `{coolify: 768 MiB, postgres: 384 MiB, redis: 128 MiB, soketi: 256 MiB}` total 1,536 MiB. Reject an upstream hash mismatch or missing digest.
-- [ ] **Step 2: Run the tests and record the expected missing-artifact failure.** Use `node --test deploy/hetzner/tests/coolify-compose.test.mjs` with real Docker Compose available; tests invoke `config`, never production `up`.
-- [ ] **Step 3: Add the verified pinned sources, lock and override.** Resolve the release's actual images using the registry on the operator machine. Replace upstream ports with Compose `!override`; preserve the numeric `APP_PORT=8000` used by upstream `expose`. Bound JSON logs to three 10 MB files per container. `readCoolifyArtifacts` validates hashes/refs and computes a deterministic content hash.
-- [ ] **Step 4: Verify the contracts and typecheck.** Run the focused test and `pnpm nx run-many -t build,lint --projects=infra --skipNxCache`; expected PASS and no provider access.
-- [ ] **Step 5: Commit the reproducible payload and its tests.** Message: `feat(infra): pin isolated Coolify runtime artifacts`.
+- [x] **Step 1: Write the failing Compose contract tests.** Render the real three-file Compose configuration with fixture credentials. Assert exactly four services, release v4.3.23, digest-only image refs, no host Docker socket, external `coolify` network and private published ports. Assert memory limits `{coolify: 768 MiB, postgres: 384 MiB, redis: 128 MiB, soketi: 256 MiB}` total 1,536 MiB. Reject an upstream hash mismatch or missing digest.
+- [x] **Step 2: Run the tests and record the expected missing-artifact failure.** Use `node --test deploy/hetzner/tests/coolify-compose.test.mjs` with real Docker Compose available; tests invoke `config`, never production `up`.
+- [x] **Step 3: Add the verified pinned sources, lock and override.** Resolve the release's actual images using the registry on the operator machine. Replace upstream ports with Compose `!override`; preserve the numeric `APP_PORT=8000` used by upstream `expose`. Bound JSON logs to three 10 MB files per container. `readCoolifyArtifacts` validates hashes/refs and computes a deterministic content hash.
+- [x] **Step 4: Verify the contracts and typecheck.** Run the focused test and `pnpm nx run-many -t build,lint --projects=infra --skipNxCache`; expected PASS and no provider access.
+- [x] **Step 5: Commit the reproducible payload and its tests.** Message: `feat(infra): pin isolated Coolify runtime artifacts`.
 
 ## Task 2: Idempotent private bootstrap and host checks
 
