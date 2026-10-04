@@ -281,11 +281,11 @@ the old adoption settings with the current program.
 
 **Interfaces:** Consumes the final source snapshot/file delta. Produces live target ownership, a timestamp for first target write, validated DNS/TLS and CI/CD evidence. Only this task changes `DEPLOY_TARGET` to `hetzner`.
 
-- [ ] **1. Freeze deployments and writes.** Pause/hold deployment jobs for the maintenance window and wait for active jobs/host locks to finish. Put source API writes into maintenance and stop the old backend/background writers. Keep target backend stopped; avoid rehearsal changes entering the final DB. Verify both are non-writing before capture.
-- [ ] **2. Capture final data.** Take final full custom-format dump and S3 delta after freeze, verify transfer checksums/counts and retain the source recovery copy encrypted. Restore the target database before starting backend migrations; transactionally rewrite approved menu URL prefixes and compare actual counts/session/schema coverage.
-- [ ] **3. Activate the target.** Start the tested target digest and verify local readiness plus database queries. Review and apply only the planned OVH web-record changes against source exports; update the retired-domain records at their provider and eliminate stale app AAAA targets. Preserve NS/DS and mail/verification records. Set `DEPLOY_TARGET=hetzner`, release held workflows to the verified host and maintain the old API in maintenance/proxy mode through propagation. Pulumi's local stack has no DNS cutover phase.
+- [x] **1. Freeze deployments and writes.** Pause/hold deployment jobs for the maintenance window and wait for active jobs/host locks to finish. Put source API writes into maintenance and stop the old backend/background writers. Keep target backend stopped; avoid rehearsal changes entering the final DB. Verify both are non-writing before capture.
+- [x] **2. Capture final data.** Take final full custom-format dump and S3 delta after freeze, verify transfer checksums/counts and retain the source recovery copy encrypted. Restore the target database before starting backend migrations; transactionally rewrite approved menu URL prefixes and compare actual counts/session/schema coverage.
+- [x] **3. Activate the target.** Start the tested target digest and verify local readiness plus database queries. Review and apply only the planned OVH web-record changes against source exports; update the retired-domain records at their provider and eliminate stale app AAAA targets. Preserve NS/DS and mail/verification records. Set `DEPLOY_TARGET=hetzner`, release held workflows to the verified host and maintain the old API in maintenance/proxy mode through propagation. Pulumi's local stack has no DNS cutover phase.
 - [ ] **4. Validate live behavior.** Verify public A/NS answers, trusted HTTPS/Caddy certificates, four canonical sites and all redirects, OAuth/session cookies/CORS, PDFs, authorized mail delivery and business flows from Task 8. Merge a reviewed main-branch update to the four deployment workflows' activation descriptions so their existing path filters exercise a real push and same-commit CI gate. Verify one actual automatic deployment per app targets its digest on Hetzner while the other containers/database remain running. Check backup/health workflow results.
-- [ ] **5. Resolve failures using the correct rollback branch.** Before first target write use the frozen source; after target writes first freeze Hetzner and carry back its current DB/new files/URL mapping before reactivating AWS. Never run two independent writers. Record the writer switch/rollback timestamps and evidence.
+- [x] **5. Resolve failures using the correct rollback branch.** Before first target write use the frozen source; after target writes first freeze Hetzner and carry back its current DB/new files/URL mapping before reactivating AWS. Never run two independent writers. Record the writer switch/rollback timestamps and evidence.
 - [ ] **6. Record success and retain recovery.** Record observation start, live resource/image state and restore/monitoring evidence. Keep AWS and S3 available for at least seven healthy days; do not destroy them here. Update root `AGENTS.md` with the now-implemented shared-host deploy/state/storage sharp edges, replacing obsolete separate-host deployment notes.
 
 ### Task 11: Retire verified AWS resources and confirm savings
@@ -317,7 +317,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | 7 — CI/CD | Complete | `741f395` — staged pipelines/verified SSH/monitoring; `ed746d3` — database-backed health probe; [PR #19](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/19). 32 new checks, 67 Linux checks total, 36 infra tests, full root tests, affected checks, actionlint and four full amd64 images passed; evidence below. | Task 8 was separately requested; setup, real operations and activation remain Tasks 9/10. |
 | 8 — Migration tooling/runbook | Complete | `d3f4acc` — tested SQL/recovery/runbook; `c1e5de1` — rehearsal maintenance ordering/real Caddy regression. 9 PostgreSQL + 1 Caddy tests, 77 Linux checks, 36 infra tests and full root tests passed; evidence below. [PR #20](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/20). | Task 9 requires a separate request and the reviewed/merged candidate; no real operations executed. |
 | 9 — Provision/rehearse | Complete | [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21) merged at `8368178`; final acceptance `788b695` carried into this branch as `70c13f2`. Shared configuration, all four manual Hetzner deployments, browser/SMTP/assets and encrypted recovery passed. See the [accepted execution log](../../operations/hetzner-migration-execution.md#final-main-workflow-acceptance--2026-10-03). | The user deferred Audit remediation and unrelated exposed-token revocations after this handoff; real production TLS/OAuth and final frozen data belong to Task 10. |
-| 10 — Cutover | In progress; preflight only | Accepted Task 9 evidence carried forward, DNS change list prepared, current protected target/health and authenticated AWS/source inventory verified. Activation descriptions prepared; live cutover has not run. | The user authorized proceeding and maintenance after readiness. Complete authenticated DNS access, TTL cache drain and capture preparation before freezing production. |
+| 10 — Cutover | Live; automatic deployment acceptance pending | Final freeze/restore, seven web A changes, sole target writer, production TLS/Google/staff/business/PDF checks and exact cleanup passed. Natural hourly backup and isolated recovery verified; see the [live execution log](../../operations/hetzner-migration-execution.md#task-10-single-writer-cutover--live-2026-10-04). | Reviewed main merge for four actual CI-gated automatic Hetzner deployments, then final health/image/resource evidence and observation start. |
 | 11 — Retirement | Not started | — | Task 10 + observation/recovery evidence |
 
 ### Task 1 evidence — 2026-10-02
@@ -506,63 +506,69 @@ was published as `788b695` and is carried into Task 10 as `70c13f2`. The current
 checklist/table now reflects that completed rehearsal, with its security gates
 still applying before cutover.
 
-### Task 10 preparation handoff — 2026-10-04, live cutover pending
+### Task 10 activation handoff — 2026-10-04, automatic delivery pending
 
-- Uses the existing isolated worktree from main `8368178`, with final Task 9
-  evidence carried as `70c13f2`. The requested scope remains Task 10 only.
-- Corrected the stale Task 10 Pulumi DNS-phase sentence. Prepared the four app
-  workflow descriptions for the real automatic-delivery proof; only comments
-  and manual input descriptions change. Target selection and CI gates stay intact.
-- Live pinned-SSH/API/DNS checks confirm the accepted target images, five healthy
-  containers, fresh backups, off-server encrypted configuration/role recovery,
-  preserved source traffic and an active target API maintenance guard. The
-  [execution log](../../operations/hetzner-migration-execution.md#task-10-single-writer-cutover--preflight-only-2026-10-04)
-  records exact aggregate evidence and the unapplied seven-A-record change list.
-- Node 24.14.1/pnpm 11.8.0 frozen install and baseline root tests pass: backend
-  132 tests, infra 28, Linux 79 and website checks. The updated workflows pass
-  all 21 existing behavior contracts. A fresh full root test run after preparation
-  passed the same suites, and actionlint passed all four changed workflows.
-  Preparation review/publication follows; this is not cutover completion.
-- Ruling: the approved OVH/private R2/local-state contract supersedes the stale
-  Files sentence. Cost if wrong: retired `dnsPhase` input would fail the program
-  or misrepresent traffic ownership.
-- Ruling: prepare lower web TTLs and wait their previous lifetime before the
-  writer freeze. Cost if skipped: old cached clients can receive maintenance
-  for up to one hour despite lowering TTL at the instant of cutover.
-- Ruling: hold this workflow-description commit off main until the coordinated
-  automatic-delivery proof. Cost if merged early: all four path filters deploy
-  to the still-default EC2 target instead of proving Hetzner delivery.
-- Remaining gates: dependency remediation scope, exposed-token rotation,
-  confirmed AWS login refresh, authenticated retired-zone access and an agreed
-  maintenance window. Final frozen data, target application TLS, Google auth,
-  live functional acceptance and actual automatic delivery are still unexecuted.
-  No Task 10 operational checkbox is marked complete.
+- Used the existing isolated worktree from main `8368178`, with final Task 9
+  acceptance carried as `70c13f2`. Scope remains Task 10; Task 11 has not started.
+- The user authorized maintenance after readiness, deferred the 3 critical and
+  47 high dependency findings until after migration, and confirmed unrelated
+  `reltide`/`gloups` token revocations will be handled later. AWS refresh succeeded.
+- Final source freeze accepted 09:20:28 UTC, final full encrypted snapshot and
+  six-object delta verified, target stopped restore accepted 09:25:33 UTC.
+  Counts/schema/ownership/sessions/migrations matched; three menu URL prefixes
+  rewritten with zero changes on repeat.
+- `writer_opened_at` recorded before LOGIN/startup at **09:26:24 UTC**. Target
+  activation accepted 09:26:47. Source backend stopped/restart disabled, app
+  NOLOGIN and actual writer connections zero; no enabled subscriptions. All
+  subsequent recovery must preserve current target data/files before AWS reuse.
+- Seven web A records now target `188.245.18.89`; legacy CNAME and existing
+  assets, NS/DS, mail/verification records preserved. Both-authority/recursive
+  checks and DNSSEC passed. OVH's TXT import TTL normalization was corrected
+  narrowly and final stored/effective TTLs reconciled against approved exports.
+- All eight app/alias hostname TLS checks, redirects and 50 public/direct-target
+  route/security/CORS/PDF checks passed again at 10:05:38 UTC. Real staff session
+  continuity, logout, fresh user-completed Google sign-in and actual Secure /
+  HttpOnly / SameSite=Lax cookie verified; staff views read the target API.
+- Four live browser forms succeeded. Seven approved messages accepted over
+  STARTTLS by Gmail, within the ten-message budget; newsletter label exception
+  explicitly approved. Exactly five owned synthetic business rows removed;
+  two distinct gift-card IDs verified without payment. No customer mail replay.
+- Live menu upload/activate/replace/deactivate/delete, encoded keys and both
+  current/legacy-origin deletion passed in an exclusive editing window. Original
+  rows/objects preserved; exact fixtures cleaned. Canonical Caddy hash, config
+  workflow and hourly timer restored by 09:59:56; PostgreSQL never restarted.
+- `DEPLOY_TARGET=hetzner` and six resumed workflows verified. Main public/host/DB
+  [health run 37192769342](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37192769342)
+  passed. Natural 10:00 UTC encrypted backup succeeded; its predecessor was
+  genuinely recovered into a new isolated DB in 11.94 s. Local passphrase state
+  stays authoritative with `PULUMI_STACK` unset.
+- Preparation baseline passed Node 24.14.1/pnpm 11.8.0 frozen install, backend
+  132 tests, infra 28, Linux 79, website checks, 21 workflow contracts and
+  actionlint. The four workflow edits change comments/manual input descriptions
+  only; existing path filters and same-commit CI gates will prove automatic
+  Hetzner delivery after the reviewed main merge.
+- [PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22)
+  remains unmerged pending exact-head verification/review and concrete merge
+  approval. Actual automatic delivery is unproven for all four apps; Task 9
+  manual runs do not substitute. Task 10 checklist items 4 and 6 stay open.
+- Final observation start and accepted post-deploy refs follow those four runs.
+  Retain all four AWS hosts and S3 for at least seven healthy days thereafter.
+  No AWS resource/credential was retired; reverse recovery and Task 11 remain
+  separately controlled.
+- Legacy registrar transfer is a secondary requested operation. Its existing
+  Hostinger A already targets Hetzner. The user completed €0 OVH zone order
+  `260847324`; EPP regeneration/direct OVH entry and paid legal checkout remain
+  a human handoff. No registrar or nameserver transfer is claimed complete.
 
-Preparation is committed as `f0e37d4` and published in draft
-[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22).
-Fresh-context whole-branch review found zero Critical/Important issues and judged
-draft publication safe. One deferred Minor: the runbook's general TTL sentence
-could explicitly say to retain TTLs already below 300 seconds; the concrete
-five-record shortening list already preserves the retired apex's 60-second TTL.
-This draft must remain off main until the coordinated target/automatic-delivery
-stage. Final-head GitHub CI is checked separately from the passed local tests.
+Review scope rulings:
 
-Review scope rulings, with their remaining costs:
-
-- Task 1 Docker/importer behavior is unchanged; accepted prior builds and the
-  fresh frozen install stand. Missed dependency drift requires image validation
-  before activation.
-- Task 2/9 infrastructure code is unchanged; authenticated current API and
-  prior protected preview/apply evidence stand. Unobserved provider drift blocks
-  a future apply and does not authorize resource replacement.
-- Task 5 rollout/lock/rollback code is unchanged; fresh Linux/workflow contracts
-  and accepted live rehearsal stand. Missed interleaving requires reconciliation
-  under the shared lock before resume.
-- Task 3 menu/storage code is unchanged; fresh backend tests and accepted PDF/R2
-  rehearsal stand. Any final object/metadata drift blocks the frozen-data gate.
-- Single-writer activation and reverse recovery remain unexecuted, with every
-  live Task 10 row pending. Assuming completion would risk data loss.
-- Exploitability, credential rotation, real OAuth/application TLS and private
-  recovery need operational evidence. Audit remains blocking, questions remain
-  pending, and encrypted runtime recovery was reverified privately; failed gates
-  require correction before activation.
+- App/infrastructure/rollout logic is unchanged. Accepted Task 9 image builds,
+  protected imports, real shared-lock rollout and final stopped restore evidence
+  stand; new image refs require the pending automatic deployment/health checks.
+- Private command reviews resolved restart-policy restoration, full archive
+  decryption drain, type-based menu ownership concurrency and mixed-case menu
+  guard bypass before execution. No remaining Critical/Important findings in
+  those reviewed operations; final branch review still precedes merge.
+- Fresh source/target and provider checks preserve recovery and sole-writer
+  guarantees. A stale-source DNS switch is never an authorized post-write
+  recovery. Audit remediation remains deferred by explicit user decision.

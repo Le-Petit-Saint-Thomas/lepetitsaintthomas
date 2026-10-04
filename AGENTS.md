@@ -86,17 +86,20 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   Migration SQL is separate operator input, outside the config installer's allowlist.
   `docs/operations/hetzner-migration.md` defines stopped-target restores and writer
   freezes: `NOLOGIN` must be paired with terminating existing connections.
+  Check cluster-wide subscriptions too. Exclude only the internal logical
+  replication launcher with NULL database from writer checks; terminating that
+  process makes it respawn and does not establish or break a writer freeze.
   Its rehearsal API guard must be installed **after** shared config succeeds and
   its workflow is disabled/drained; config replaces Caddy and removes maintenance.
   For operator scripts streamed through SSH, `docker compose exec -T` can consume
   remaining `bash -s` input. Stage/execute the file, or read it on FD 3 with child
   stdin closed (`bash -e /dev/fd/3 3<&0 </dev/null`); verify an explicit end marker.
 
-- **Staged CI/CD gates are documented in README's "Staged Hetzner workflows".**
-  Missing `DEPLOY_TARGET` keeps app automation on EC2; main dispatch can rehearse
-  Hetzner without switching it. `PULUMI_STACK` enables IaC only after the operator's
-  initial prepare/adoption updates, whose deployed configuration CI refreshes.
-  Config pushes and scheduled health checks wait for the Hetzner target. Workflow
+- **Production CI/CD uses `DEPLOY_TARGET=hetzner`.** README's "Staged Hetzner
+  workflows" documents the fallback: missing `DEPLOY_TARGET` selects EC2.
+  `PULUMI_STACK` stays unset for the adopted local passphrase-encrypted state;
+  enabling it would introduce a separate CI state/apply contract. Config pushes
+  and scheduled health checks use the activated Hetzner target. Workflow
   contracts run explicitly in CI even for edits outside Nx roots; Linux runtime
   tests consume `yaml` from infra, so keep `.github/**` in their cache inputs.
 
@@ -120,16 +123,17 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   install hooks from a subdirectory.
 - **backend rebuilds:** `postbuild` copies non-TS assets into `dist/` without
   `--no-overwrite` (the flag made every second build fail with EEXIST).
-- **Deploy secrets are three-layered.** The five names (`DOCKER_USERNAME`,
-  `DOCKER_PASSWORD`, `EC2_HOST`, `EC2_USERNAME`, `EC2_PRIVATE_KEY`) exist at
-  org level, but each original repo carried repo-level values of the SAME
-  names (updated on different dates — per-app hosts/keys). The monorepo deploy
-  jobs run in per-app GitHub environments (`backend`, `website-restaurant`,
-  `website-admin`, `website-housing`) whose secrets must hold those per-app
-  values; org-level secrets don't resolve on the current GitHub plan, so
-  `DOCKER_*` need repo-level values. The websites all deploy to
-  `/home/ubuntu/app`, `container_name: app`, port 3000, and install
-  `/etc/caddy/Caddyfile` — they can only coexist on DIFFERENT hosts.
+- **The four apps now share `/opt/lpst` on Hetzner.** Per-app environments
+  (`backend`, `website-restaurant`, `website-admin`, `website-housing`) and the
+  main-restricted `infrastructure` environment carry the four `HETZNER_*` SSH
+  secrets, including pinned known hosts. `DOCKER_*` remain repository secrets
+  because org secrets do not resolve on this plan. Digest refs, loopback ports,
+  shared lock and independently retained PostgreSQL are defined in
+  `deploy/hetzner/README.md`; never use Compose `down` for an app rollout.
+  Original per-app EC2 secrets/configurations remain for reviewed reverse recovery.
+  AWS's backend is stopped/restart-disabled and its app role NOLOGIN after
+  cutover. Once the target writer opens, recovery must carry current target data
+  and new files back before AWS can become the writer again.
 - **`pnpm audit` is workspace-wide** (identical output from any app dir), so
   per-app audit scoping is impossible; `audit.yml` runs one workspace-level
   `--prod --audit-level=high` pass. Both original Audit workflows were
@@ -144,9 +148,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `/_next/image` request path, so it is being fixed at source by a separate
   Next.js upgrade task; don't "fix" it with an override. The old one-advisory
   baseline is stale: the 2026-10-03 main Audit reports 47 high/3 critical against
-  unchanged dependency inputs (Task 8: 45 high/3 critical). The migration
-  execution log records this separate cutover gate; inspect current Audit
-  output before describing the dependency backlog.
+  unchanged dependency inputs (Task 8: 45 high/3 critical). The user deferred
+  remediation until after migration; the execution log records that decision.
+  Inspect current Audit output before describing the dependency backlog.
 - **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
   the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
   code against the v6 API surface and will not surface v9-only API/option

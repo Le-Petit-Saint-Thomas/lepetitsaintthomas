@@ -2,8 +2,9 @@
 
 This is sanitized operational evidence for
 [the runbook](hetzner-migration.md). Repository preparation does not establish
-live readiness. Task 9 is accepted; Task 10 preflight is in progress and Task 11
-remains pending.
+live readiness. Task 9 is accepted. Task 10 production activation and functional
+acceptance passed; its four automatic deployment proofs and final observation
+record remain pending. Task 11 remains unstarted.
 
 Use UTC timestamps and public resource identifiers, commit/image digests, workflow
 links, aggregate counts, durations and outcomes only. No env values, credentials,
@@ -30,7 +31,7 @@ deployment workflows passed. Fresh encrypted runtime/registry/role recovery was
 verified afterward. EC2 remains the production application writer and public web
 target at that handoff. Cutover was held for the dependency Audit and exposed-token
 questions recorded below. The user's subsequent Task 10 decisions are recorded
-in the current preflight section.
+in the Task 10 section below.
 
 The user retained OVH DNS/DNSSEC, selected passphrase-encrypted local Pulumi state,
 and approved a read-only Hetzner PDF route backed by private EU R2. These decisions
@@ -80,7 +81,8 @@ after the timer fix. Fresh whole-branch review identified one Important rollback
 dependency: stopping the normal backend also stopped PDF reads. The fix provides
 a standalone asset-only entrypoint with no database/OAuth/session/SMTP writer
 initialization and 11 regression checks observed failing before/passing after.
-One Minor planning-prose correction remains for Task 10's retired DNS phase label.
+One Minor planning-prose correction was deferred for Task 10's retired DNS phase
+label; Task 10 fixes it.
 
 The pinned provider's initial adoption powered off the empty target and detached
 its retained Primary IP when imported `publicNets` inputs were absent. EC2 was
@@ -148,164 +150,110 @@ does not claim every workflow is green. Two unrelated Hetzner CLI tokens were
 exposed in earlier tool output; the user was told to revoke/replace them, and
 rotation is unverified. No credential values appear in this log or Git.
 
-**Task 10 acceptance still required:** final frozen snapshot/object delta,
+**At the Task 9 handoff, Task 10 acceptance still required:** final frozen snapshot/object delta,
 production application hostname TLS, real Google callback/session/cookie behavior,
 financial checkout if required, DNS/deployment switch and sole-writer checks.
 The translated preview and synthetic staff session do not establish those
-cutover outcomes. The Task 10 planning-prose correction for its retired DNS-phase
-label is also still pending. `DEPLOY_TARGET`/`PULUMI_STACK` remain unset, OVH
-application targets/mail/NS/DS remain intact, and no AWS resource is retired.
+cutover outcomes. At that handoff `DEPLOY_TARGET`/`PULUMI_STACK` remained unset
+and OVH application targets/mail/NS/DS were intact. Task 10 outcomes follow;
+no AWS resource has been retired.
 
-## Task 10 single-writer cutover — preflight only, 2026-10-04
+## Task 10 single-writer cutover — live, 2026-10-04
 
-The user requested Task 10. The task branch carries the previously unmerged
-Task 9 final acceptance record (`788b695`, copied as `70c13f2`) alongside main
-`8368178`. All six Task 9 checklist items now reflect that accepted evidence;
-Task 10's operational checklist remains open. Production freeze, final restore,
-DNS activation, deployment-target switch and retirement have not occurred.
+Production now runs on Hetzner at `188.245.18.89`. The source backend is stopped,
+its restart policy is disabled, and its application role is NOLOGIN with no
+actual writer connections. AWS hosts and S3 remain available for recovery.
+Task 10 remains in progress until one actual automatic deployment per app and
+final observation evidence are accepted; Task 11 retirement is separately scoped.
 
-Readiness checks at **2026-10-04 07:25–07:28 UTC**:
+The user authorized maintenance after readiness, deferred the existing production
+Audit findings until after migration, and confirmed exposed `reltide`/`gloups`
+tokens are unrelated to this project's separate `lpst` context. The fresh audit
+reported 105 findings: 3 critical, 47 high, 49 moderate and 6 low. Those findings
+remain open and Audit remains red. No dependency versions changed.
 
-- Hetzner's authenticated API confirmed server `168428319`, CPX22/nbg1,
-  running at `188.245.18.89`, delete/rebuild protection and daily backups.
-  Pinned SSH verified all five healthy containers with zero restarts; the four
-  application references match Task 9's accepted workflow digests.
-- Four loopback checks passed. The last encrypted backup was 1,578 seconds old,
-  hourly timer active, disk 20.4% used, 2,845 MiB RAM available, swap unused.
-  Root helper and backup script hashes match the reviewed repository. Database
-  has no public listener; registry file/directory modes remain 0600/0700.
-- API POSTs on the target `/health`, `/booking` and `/auth/google` still return
-  503. All four source canonical HTTPS services return 200; the four website
-  aliases/legacy names return 301 with valid TLS. This does not validate target
-  production application certificates or real Google sign-in.
-- OVH authority matches both saved zone exports plus the accepted assets A:
-  35 LPST and 10 housing RRsets verified, including 9/3 mail/verification
-  RRsets. Recursive DNSSEC validation passes. No application AAAA is present.
-  The retired domain remains delegated to `ns1.dns-parking.com` and
-  `ns2.dns-parking.com`. The user subsequently confirmed Hostinger management;
-  its authenticated zone export contains only the root A (60 seconds) and `www`
-  CNAME (300 seconds), matching authority. Registrar transfer to OVH is a separate
-  requested operation; it does not block updating the existing Hostinger web A.
-- GitHub confirms successful merged-candidate CI, shared configuration, four
-  app deployments and final health runs at `8368178`. Four deployment workflows
-  are active, config workflow disabled, repository activation variables unset.
-- A fresh off-server age-encrypted runtime/registry/role recovery copy decrypts
-  successfully: 20 runtime files, all six original environment files, current
-  reviewed scripts and accepted image references match. Identity stays off target.
-- Fresh production audit still reports 105 findings: 3 critical, 47 high,
-  49 moderate and 6 low. The critical findings include deployed Next.js.
-  The user explicitly deferred dependency remediation until after the Hetzner
-  migration. This accepts the existing dependency risk for Task 10; the findings
-  remain open and Audit remains red. No dependency versions were changed.
-- The exposed tokens belong to unrelated Hetzner contexts `reltide` and `gloups`;
-  the migration uses the separate `lpst` context. The user confirmed those
-  unrelated revocations will be handled later and authorized proceeding.
-- The user authorized AWS credential refresh and maintenance once readiness is
-  confirmed. `aws login` succeeded; authenticated discovery verified account
-  `879619422834` and all four running London instance identities/addresses.
-  Pinned source SSH verified unchanged runtime/configuration files at
-  **08:03:32 UTC**. Source data is current and still live: 2,282 bookings,
-  242 gift cards, 138 newsletter subscriptions, 3 menus, 45 blocked dates,
-  1 announcement, 1 user, 1 session and 10 clean migrations. All 28 public
-  relations belong to the sole application role; no external database ingress
-  or scheduled application writer was found. These are preflight counts, not
-  final frozen capture evidence. S3 still contains six objects / 2,288,372 bytes.
-- A consistent preflight source snapshot at **08:07:11 UTC** captured the full
-  custom archive and counts in the same exported read-only transaction. Its
-  255,848-byte age ciphertext decrypts and passes `pg_restore --list`, including
-  sessions and migrations. It remains provisional while source writers are live.
-  All six current S3 objects match R2 bytes and metadata at **08:09:02 UTC**;
-  the final frozen snapshot and object delta remain required.
-- At **08:21:11 UTC**, source/target compatibility matched all 155 schema facts,
-  28 relations and ten migration names/checksums. Both databases use UTF-8 and
-  the same `en_US.utf8` libc collation; final restore will preserve these settings.
-- Source runtime/configuration and roles were encrypted off server at
-  **08:22:29 UTC**, with byte/hash comparisons passing. A verified local-socket
-  maintenance role has no password or new network ingress. The source application
-  remains the live writer; the role will permit capture after its login is frozen.
-- The exact accepted backend's standalone asset process passed at **08:28:03 UTC**:
-  six original PDF hashes, HEAD/Range, allowed-origin CORS, application 503 and
-  asset-write 405. Its temporary test container was removed. A minimal protected
-  environment is ready for PDF service during the stopped-backend restore.
-- Private cutover-command review found two Important issues, both resolved and
-  re-reviewed without remaining Critical/Important findings: verify/restore the
-  backend restart policy after a same-digest rollout, and drain the full encrypted
-  archive after index inspection. A 5,877,221-byte disposable archive passed the
-  complete drain/decryption check; this fixture did not reproduce the suspected
-  broken pipe. No production data was used.
-- Target Gmail authentication with required STARTTLS/587 passed at
-  **08:46:13 UTC** without sending a message. The user subsequently authorized
-  at most ten labelled post-cutover test messages to the two existing staff
-  inboxes and cleanup of the exact synthetic records. Delivery remains pending.
-- Legacy-domain transfer preparation is separately authorized within a €10
-  total limit. Hostinger's transfer lock and WHOIS privacy were disabled with
-  explicit approval; current DNS remains unchanged. The user completed the €0
-  OVH shadow-zone checkout (order `260847324`). Zone provisioning, matching
-  records and registrar/DNS handover still require verification; no transfer or
-  nameserver change has been claimed complete.
+Preflight verified trusted source/target access, the accepted Task 9 image refs,
+protected infrastructure, encrypted off-server runtime/registry/role recovery,
+source/target PostgreSQL 15.3 compatibility, UTF-8 / `en_US.utf8` libc collation,
+155 schema facts, 28 relations and ten migration checksums. A provisional consistent
+snapshot at 08:07 UTC was superseded by the final frozen capture below. Required
+STARTTLS/587 authentication passed without sending mail at 08:46 UTC. The recovery
+identity remains off the server. Pulumi retains the adopted local passphrase stack;
+`PULUMI_STACK` stays unset and infra owns no DNS.
 
-The address changes below are prepared but **not applied**. The five one-hour
-OVH web TTLs have been lowered to 300 seconds; existing shorter TTLs are preserved:
-
-| Provider / owner | Current value / TTL seconds | Proposed value |
-| --- | --- | --- |
-| OVH / `lepetitsaintthomas.com` A | `18.171.248.165` / 300 | `188.245.18.89` |
-| OVH / `www.lepetitsaintthomas.com` A | `18.171.248.165` / 300 | `188.245.18.89` |
-| OVH / `admin.lepetitsaintthomas.com` A | `16.60.167.54` / 300 | `188.245.18.89` |
-| OVH / `api.lepetitsaintthomas.com` A | `13.41.80.159` / 300 | `188.245.18.89` |
-| OVH / `leclosdupetitsaintthomas.com` A | `35.176.108.254` / 300 | `188.245.18.89` |
-| OVH / `www.leclosdupetitsaintthomas.com` A | `35.176.108.254` / 300 | `188.245.18.89` |
-| Hostinger / `restaurant-petit-st-thomas.com` A | `18.171.248.165` / 60 | `188.245.18.89` |
-| Hostinger / `www.restaurant-petit-st-thomas.com` CNAME | `restaurant-petit-st-thomas.com.` / 300 | Preserve |
-| OVH / `assets.lepetitsaintthomas.com` A | `188.245.18.89` / 300 | Preserve |
-
-Both authorities returned the five reduced TTLs at **08:12:51 UTC**. The original
-3600-second cache window therefore drains no earlier than **09:12:51 UTC**, before
-writer freeze. Refreshed authenticated exports and both-authority reconciliation
-at **08:19:57 UTC** confirm exactly five TTL reductions, unchanged RDATA (apart
-from the expected SOA serial), mail/verification records, parent DS and validating
-DNSSEC. Refresh/review exports again before the address cutover. Mail, NS/DS and
-the assets route remain preserved.
-
-Repository preparation corrects Task 10's retired Pulumi DNS-phase sentence and
-updates only comments/manual-input descriptions in the four app workflows.
-Target selection, path filters, CI gate and deployment commands are unchanged.
-The workflow-description commit must reach main only at the coordinated proof
-stage, with `DEPLOY_TARGET=hetzner` already verified; merging it now would trigger
-the existing automatic EC2 path. No merge authorization is inferred.
-
-Preparation validation passed under Node 24.14.1/pnpm 11.8.0: frozen install,
-fresh full root tests (backend 132, infra 28, Linux 79 and website checks), the
-21 workflow contracts, actionlint on all four changed workflows and diff checks.
-These checks validate the repository preparation; they do not fulfill the live
-operational acceptance rows below.
-
-Preparation `f0e37d4` is published in draft
-[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22).
-Fresh-context review found no blocking preparation defect; the general runbook
-TTL wording now explicitly retains values below 300.
-The exact five-record shortening list already preserves the legacy 60-second TTL.
-The user has since resolved the Audit, unrelated-token and AWS-refresh questions
-as recorded above. Authenticated DNS review/cache drain, current final-capture
-readiness and live acceptance remain. Keep the draft off main until coordinated
-activation.
+The five OVH web TTLs above 300 seconds were lowered at 08:12:51 UTC; their prior
+one-hour caches drained before the 09:19 UTC freeze. Shorter TTLs were preserved.
+Authenticated exports and both-authority comparisons recorded exact values/TTLs,
+mail/verification records and parent NS/DS. No application AAAA existed to remove.
 
 | Event / evidence | UTC / outcome |
 | --- | --- |
-| Agreed maintenance window, accepted candidate and recovery kit | Pending |
-| Workflows/timer disabled and drained; both backends stopped | Pending |
-| Source and target writer NOLOGIN, connected writers terminated, old API maintenance | Pending |
-| Final frozen source snapshot/counts and S3 delta/metadata verification | Pending |
-| Target restore/rewrite/count/schema/session/migration match | Pending |
-| Retained old DB; compatible reverse-recovery image/schema identified | Pending |
-| writer_opened_at (conservative rollback boundary, before app LOGIN/backend) | Pending |
-| DNS/deploy switch, every canonical/alias A/CNAME and stale AAAA handling | Pending |
-| Authoritative/recursive DNS and all target/public TLS/redirects | Pending |
-| Staff auth/session/cookies/CORS, menu and business-function acceptance | Pending |
-| Authorized SMTP test and synthetic cleanup | Pending |
-| Single target writer; cached old clients receive maintenance | Pending |
-| Hourly backups/isolated restore/health; workflows resumed on Hetzner | Pending |
-| Automatic deployment evidence for each app | Pending |
+| Maintenance and workflow/timer drain | Freeze began 09:19:54; all six deployment/config/infra workflows and the hourly timer were held and drained. Both backends stopped before capture; no active app connections or enabled subscriptions remained. |
+| Source maintenance / writer freeze | Accepted 09:20:28. Source API HTTP and HTTPS return 503, direct backend port unavailable, container stopped with restart `no`, app role NOLOGIN and actual writer connections zero. PostgreSQL's passwordless internal replication launcher is distinguished from database-connected writers; subscription inventory was empty. |
+| Final frozen objects | 09:24:25: all six S3 objects / 2,288,372 bytes copied/verified in 15.39 s, matching downloaded hashes, lengths and required metadata. Original source objects unchanged. |
+| Final consistent source snapshot | 09:24:56: exported read-only transaction shared by the full custom dump and counts, encrypted off server in 3.32 s / 255,849 bytes. Complete decryption stream and archive index verified, including sessions/migrations. Announcement 1, BlockedDate 45, Booking 2,282, GiftCard 242, Menu 3, NewsletterSubscription 138, User 1, session 1, migrations 10; 28 relations, zero sequences, no unfinished/rolled-back migrations. |
+| Stopped-target restore | Accepted 09:25:33 after 9.87 s. Counts, relation ownership/schema, sessions, migrations, encoding/collation matched. Three literal menu prefixes rewritten transactionally; repeat changed zero. Prior target database retained. Both writer roles stayed frozen through restore. |
+| Conservative writer boundary | `writer_opened_at = 2026-10-04 09:26:24 UTC`, recorded **before** LOGIN/backend startup. Post-write reverse recovery is required from this boundary onward; a stale-source DNS rollback is unsafe. No rollback was performed. |
+| Target activation | Accepted 09:26:47. Tested Task 9 backend digest started behind the canonical reviewed Caddy configuration, with a fresh encrypted R2 backup before startup. All four loopbacks, application DB reads and frozen snapshot counts passed. Source remains frozen. |
+| Genuine pre-start backup recovery | Accepted 09:28:17: the real helper-generated R2 archive was downloaded, fully decrypted off server and restored into a new isolated DB. Full schema/count/session/migration and ORM checks passed in 11.94 s. Isolated database removed; recovery identity never installed on target. |
+| Live DNS / DNSSEC | Seven web A records changed to `188.245.18.89`; legacy `www` CNAME preserved. At 09:35:02, both authorities and public recursors matched the approved addresses, existing NS/DS and all mail/verification values. DNSSEC validated for the two active OVH domains. |
+| Live public TLS / routes / PDFs | At 09:35:02 and again 10:05:38, 50 direct-target/public checks passed: all eight app/alias hostname certificates, four canonical sites, path/query redirects, admin noindex/security headers, seven credentialed CORS origins, foreign-origin rejection and anonymous management denial. All six original PDF hashes/lengths, GET/HEAD/Range 206, content type/CORS and absence of session cookies passed. |
+| Automation resumed | `DEPLOY_TARGET=hetzner` verified; all six held workflows resumed at 09:37 UTC. [Main production health 37192769342](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/37192769342) passed at 09:37:47, including public HTTPS and host/DB checks. Local Pulumi state remains authoritative, with `PULUMI_STACK` unset. |
+| Existing session / real Google login | Existing restored staff session successfully read target menus before logout. User completed a fresh Google login; authenticated target `/menu` returned 200 at 09:47:31. Actual browser session cookie Secure/HttpOnly/SameSite=Lax. Reservations, availability and announcement views subsequently loaded with fresh target API 200s; no production records were edited. |
+| Approved business / mail tests | Restaurant booking, catering, newsletter and housing contact displayed success. Seven messages, seven STARTTLS sessions and seven Gmail 250 acknowledgements, only to the two approved staff inboxes; within the ten-message cap. The single standard newsletter notification had an explicit label exception. Inbox arrival was not independently inspected in Task 10. No customer notifications replayed. |
+| Exact synthetic cleanup | Accepted 09:56:10. Exactly five owned test rows removed transactionally with ID/marker/email/date guards: one booking, one catering booking, one newsletter subscription and two gift cards. Two distinct sequential gift-card IDs verified without PayPal payment. Concurrent legitimate submissions preserved. |
+| Live menu CRUD / ownership | Accepted 09:59:25 for an unused menu type, within an exclusive editing window. Upload/activate/deactivate/replace/delete and encoded object keys passed; current R2 URLs and retained S3-style URLs deleted only owned R2 fixtures. All three original menu rows/six original objects unchanged; exact test rows/objects removed, no S3 writes or messages. |
+| Exclusive menu-window closure | Window 09:58:20–09:59:56. Config workflow and timer held/drained; case-insensitive public menu mutations guarded, backend briefly drained/restarted from the exact accepted image after a fresh encrypted backup. Canonical Caddy hash restored, test nonce removed, config/timer active again. PostgreSQL container ID/start timestamp unchanged. |
+| Mail TTL reconciliation | OVH's text import normalized the mixed-TTL root TXT RRset. Narrow edits restored original SPF and verification-record stored TTLs to 3600; the shorter Brevo stored TTL stays 300. Final authenticated export matches all approved RDATA/stored TTLs, ignoring record order/SOA serial; effective authoritative TXT RRset TTL restored to 3600. |
+| Natural hourly backup / sole writer / host | At 10:05:29, actual 10:00 UTC timer dispatch succeeded and marker advanced to 10:00:01. Timer enabled/active, four loopbacks and application DB read healthy; disk 18%, 2,588 MiB RAM available, swap unused, OOM kills zero. Source stopped/restart disabled, NOLOGIN, zero actual writer connections/subscriptions; target LOGIN and no enabled subscriptions. |
+| Automatic deployment evidence for each app | Pending reviewed main merge and four real push-triggered, same-commit CI-gated deployments. Manual Task 9 runs and the successful production health dispatch do not satisfy this gate. |
+| Final observation start / accepted post-deploy image refs | Pending four automatic deployment proofs and fresh final health/resource acceptance. Retain AWS/S3 for at least seven healthy days after that accepted observation start. |
+
+Applied DNS records:
+
+| Provider / owner | Live value / TTL seconds |
+| --- | --- |
+| OVH / `lepetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| OVH / `www.lepetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| OVH / `admin.lepetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| OVH / `api.lepetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| OVH / `leclosdupetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| OVH / `www.leclosdupetitsaintthomas.com` A | `188.245.18.89` / 300 |
+| Hostinger / `restaurant-petit-st-thomas.com` A | `188.245.18.89` / 60 |
+| Hostinger / `www.restaurant-petit-st-thomas.com` CNAME | `restaurant-petit-st-thomas.com.` / 300, preserved |
+| OVH / `assets.lepetitsaintthomas.com` A | `188.245.18.89` / 300, preserved |
+
+Task 9's four accepted app references above remain the activation image refs.
+Pinned provider API checks subsequently confirmed the same running/protected
+CPX22 server and retained Primary IP with daily backups, and all four AWS recovery
+instances still running. No AWS instance, volume, bucket or credential was retired.
+
+The branch prepares comments/manual-input descriptions in all four app workflows
+so their existing path filters exercise real automatic delivery after main merge.
+Target selection, CI gates and deploy commands are unchanged. Draft
+[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22) remains
+unmerged; exact-head CI, final review and concrete merge approval precede that proof.
+Preparation checks passed under Node 24.14.1/pnpm 11.8.0: frozen install, full root
+tests (backend 132, infra 28, Linux 79 and website checks), 21 workflow contracts,
+actionlint and diff checks. Fresh 21/21 workflow contracts on Node 24.19.0,
+four-workflow actionlint and diff checks passed after the live evidence edits.
+Operational command review findings were resolved
+before execution: restart-policy restoration, complete archive drain, menu-type
+ownership concurrency and case-insensitive menu guards. No product logic changed.
+
+### Legacy registrar transfer — separate, pending
+
+The user requested Hostinger → OVH for `restaurant-petit-st-thomas.com`, approved
+unlocking/WHOIS privacy disablement and sending its EPP code only to OVH within
+€10 including VAT. Those Hostinger settings were changed; the user completed
+€0 OVH shadow-zone order `260847324`. The €9.59 transfer checkout remains
+unsubmitted, with a user handoff pending for EPP regeneration/direct OVH entry
+and legal checkout acceptance. Authoritative web A already targets Hetzner at
+Hostinger; legacy NS still `ns1.dns-parking.com` / `ns2.dns-parking.com`.
+The OVH shadow zone must match the live A/CNAME before any separately reviewed
+nameserver handover to `dns111.ovh.net` / `ns111.ovh.net`. No paid transfer or
+nameserver change is claimed complete. This secondary operation does not block
+the existing Hostinger web cutover.
 
 ## Rollback / incident — only if used
 
