@@ -14,6 +14,7 @@ export const monitoringFiles = [
   'scripts/check.sh',
   'scripts/configure.mjs',
   'scripts/reconcile.sh',
+  'scripts/import-managed.py',
   'production/install.sh',
   'production/check-host.sh',
   'production/push-host-health.sh',
