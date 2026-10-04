@@ -8,6 +8,8 @@ import {
   writeFileSync,
   readFileSync,
   cpSync,
+  chownSync,
+  chmodSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -24,16 +26,27 @@ test(
     mkdirSync(stage, { mode: 0o700 });
     const bin = join(dir, 'bin');
     mkdirSync(bin);
-    for (const name of [
-      'push-host-health.sh',
-      'lpst-monitoring-health.service',
-      'lpst-monitoring-health.timer',
-    ])
-      cpSync(source + name, join(stage, name));
-    cpSync(
-      new URL('../../hetzner/scripts/check-host.sh', import.meta.url),
-      join(stage, 'check-host.sh'),
-    );
+    const checkout = join(dir, 'checkout');
+    mkdirSync(checkout, { mode: 0o700 });
+    const files = [
+      ['push-host-health.sh', source + 'push-host-health.sh'],
+      ['lpst-monitoring-health.service', source + 'lpst-monitoring-health.service'],
+      ['lpst-monitoring-health.timer', source + 'lpst-monitoring-health.timer'],
+      ['check-host.sh', new URL('../../hetzner/scripts/check-host.sh', import.meta.url)],
+    ];
+    for (const [name, original] of files) {
+      const from = join(checkout, name), to = join(stage, name);
+      cpSync(original, from);
+      // Reproduce a Linux checkout owned by the non-root runner. Node cpSync
+      // preserves that UID and its mode, even when the copying process is root.
+      chownSync(from, 1001, 1001);
+      chmodSync(from, 0o664);
+      cpSync(from, to);
+      // Model the trusted remote payload writer, preserving the bytes while
+      // giving its allowlisted copies secure ownership and permissions.
+      chownSync(to, 0, 0);
+      chmodSync(to, 0o644);
+    }
     const input = join(dir, 'push.json');
     writeFileSync(
       input,
@@ -73,6 +86,13 @@ test(
     try {
       symlinkSync(stage, join(dir, 'unsafe'));
       assert.notEqual(run(join(dir, 'unsafe')).status, 0);
+      const checker = join(stage, 'check-host.sh');
+      chownSync(checker, 1001, 1001);
+      assert.notEqual(run().status, 0, 'foreign-owned input must be refused');
+      chownSync(checker, 0, 0);
+      chmodSync(checker, 0o664);
+      assert.notEqual(run().status, 0, 'group-writable input must be refused');
+      chmodSync(checker, 0o644);
       const first = run();
       assert.equal(first.status, 0, first.stderr);
       assert.equal(
