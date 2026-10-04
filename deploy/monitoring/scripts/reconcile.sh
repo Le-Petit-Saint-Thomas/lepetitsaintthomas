@@ -25,8 +25,7 @@ compose exec -T -u 0 kuma sh -c 'mkdir -p /app/data/.lpst-client; chmod 700 /app
 docker cp "$root/runtime/scripts/configure.mjs" "$container:/app/data/.lpst-client/configure.mjs" > /dev/null 2>>"$root/state/client.stderr" || fail
 docker cp "$root/runtime/monitors.json" "$container:/app/data/.lpst-client/monitors.json" > /dev/null 2>>"$root/state/client.stderr" || fail
 if ! compose exec -T -u 0 -w /app kuma node /app/data/.lpst-client/configure.mjs --url http://127.0.0.1:3001 --definitions /app/data/.lpst-client/monitors.json --manifest /app/data/.lpst-client/managed.json < "$work/credentials.json" > "$work/result.json" 2>>"$root/state/client.stderr"; then fail; fi
-docker cp "$container:/app/data/.lpst-client/managed.json" "$root/state/managed.json" > /dev/null 2>>"$root/state/client.stderr" || fail
-chmod 0600 "$root/state/managed.json"
+python3 "$payload/scripts/import-managed.py" "$container" "$root/state" > /dev/null 2>>"$root/state/client.stderr" || fail
 python3 - "$work/result.json" "$root/state/owner-ready.json" <<'PY'
 import json,sys,os
 from pathlib import Path

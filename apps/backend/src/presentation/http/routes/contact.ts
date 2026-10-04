@@ -1,14 +1,16 @@
-import { IRouter } from 'express';
+import { IRouter, RequestHandler } from 'express';
 import { Dependencies } from '@presentation/container';
 
 export const Contact = ({
   dependencies,
   router,
+  publicEmailLimit,
 }: {
   dependencies: Dependencies;
   router: IRouter;
+  publicEmailLimit: RequestHandler;
 }): IRouter => {
-  router.post('/', async function createContact(request, response, next) {
+  router.post('/', publicEmailLimit, async function createContact(request, response, next) {
     const { body } = request;
 
     try {

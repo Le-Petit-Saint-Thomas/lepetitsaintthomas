@@ -1,25 +1,31 @@
-import { IRouter } from 'express';
+import { IRouter, RequestHandler } from 'express';
 import { Dependencies } from '@presentation/container';
 
 export const NewsletterSubscription = ({
   dependencies,
   router,
+  publicEmailLimit,
 }: {
   dependencies: Dependencies;
   router: IRouter;
+  publicEmailLimit: RequestHandler;
 }): IRouter => {
-  router.post('/', async function createNewsletterSubscription(request, response, next) {
-    const { body } = request;
+  router.post(
+    '/',
+    publicEmailLimit,
+    async function createNewsletterSubscription(request, response, next) {
+      const { body } = request;
 
-    try {
-      const result =
-        await dependencies.newsletterSubscription.commands.createNewsletterSubscription(body);
+      try {
+        const result =
+          await dependencies.newsletterSubscription.commands.createNewsletterSubscription(body);
 
-      return response.status(201).json(result);
-    } catch (error) {
-      return next(error);
-    }
-  });
+        return response.status(201).json(result);
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
 
   // router.get('/:id', async function getNewsletterSubscription({ params }, response, next) {
   //   const { id } = params;

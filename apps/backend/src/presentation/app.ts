@@ -12,8 +12,15 @@ import { configurePassport } from '@infrastructure/auth';
 
 import { Dependencies } from '@presentation/container';
 import { MenuFiles } from '@presentation/http/routes/menuFiles';
+import {
+  buildPublicEmailLimit,
+  PublicEmailLimitOptions,
+} from '@presentation/http/middlewares/publicEmailLimit';
 
-export function buildApp(dependencies: Dependencies) {
+export function buildApp(
+  dependencies: Dependencies,
+  options: { publicEmailLimit?: PublicEmailLimitOptions } = {},
+) {
   const { logger, userRepository } = dependencies;
 
   const app = express();
@@ -30,6 +37,9 @@ export function buildApp(dependencies: Dependencies) {
   app.use(helmet());
   // Public PDF reads have their own CORS policy and never load user sessions.
   app.use('/menu/files', MenuFiles({ dependencies, router: express.Router() }));
+  // Server-to-server fulfillment authenticates inside its handler before its
+  // own JSON parser, including every path spelling accepted by the router.
+  app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use(express.json());
 
   // CORS configuration
@@ -95,16 +105,18 @@ export function buildApp(dependencies: Dependencies) {
     res.status(200).send('OK');
   });
 
+  // One atomic admission budget shared by the public submission routes.
+  const publicEmailLimit = buildPublicEmailLimit(options.publicEmailLimit);
+
   // Routes
   app.use('/auth', router.Auth({ dependencies, router: express.Router() }));
-  app.use('/booking', router.Booking({ dependencies, router: express.Router() }));
+  app.use('/booking', router.Booking({ dependencies, router: express.Router(), publicEmailLimit }));
   app.use(
     '/newsletterSubscription',
-    router.NewsletterSubscription({ dependencies, router: express.Router() }),
+    router.NewsletterSubscription({ dependencies, router: express.Router(), publicEmailLimit }),
   );
-  app.use('/contact', router.Contact({ dependencies, router: express.Router() }));
+  app.use('/contact', router.Contact({ dependencies, router: express.Router(), publicEmailLimit }));
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
-  app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use('/menu', router.Menu({ dependencies, router: express.Router() }));
   app.use('/announcement', router.Announcement({ dependencies, router: express.Router() }));
   app.use('/blocked-dates', router.BlockedDates({ dependencies, router: express.Router() }));

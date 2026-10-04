@@ -1,15 +1,17 @@
-import { IRouter } from 'express';
+import { IRouter, RequestHandler } from 'express';
 import { Dependencies } from '@presentation/container';
 import { isAuthenticated } from './auth';
 
 export const Booking = ({
   dependencies,
   router,
+  publicEmailLimit,
 }: {
   dependencies: Dependencies;
   router: IRouter;
+  publicEmailLimit: RequestHandler;
 }): IRouter => {
-  router.post('/', async function createBooking(request, response, next) {
+  router.post('/', publicEmailLimit, async function createBooking(request, response, next) {
     const { body } = request;
 
     try {

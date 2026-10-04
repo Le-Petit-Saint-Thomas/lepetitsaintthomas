@@ -20,6 +20,38 @@ Express + Prisma (PostgreSQL) REST API, TypeScript clean architecture (domain / 
 
 - Make: helper endpoints for the Make.com automation (PayPal gift-card flow).
 
+## Public submission limits
+
+One in-process limiter per API app protects only `POST /contact`, `POST /booking`
+and `POST /newsletterSubscription`, before any command mail or repository work.
+All three share rolling quotas: 10 admissions per IP per 15 minutes, 100 per IP
+per 24 hours, 3 per normalized visitor email per hour, 10 per email per 24 hours,
+and 200 admissions globally per hour. Email keys use trimmed, lowercase values;
+this quota targets visitor addresses, not the shared owner notification inbox.
+
+Identical submissions to the same route are suppressed for 15 minutes, including
+retries from another IP. Fingerprints use the route's consumed flat command
+fields in fixed order and normalized email; ignored JSON extras and property
+order cannot bypass suppression. Only fixed-size hashes and bounded timestamps
+are retained. IP, recipient and fingerprint entries together are capped at
+10,000 active keys; expired keys are reclaimed, and an admission requiring more
+capacity fails closed atomically.
+
+Rejections return `429` with a `Retry-After` in seconds until every violated
+quota and required capacity can release. They consume no quota and trigger no
+command effects. Quotas are reserved synchronously on admission and remain
+charged if later validation or delivery fails, since effects may already have
+occurred. The command validators, including Paris restaurant service hours,
+still run normally. Admin reads, health and preflight requests do not consume
+this budget.
+
+Client identity comes exclusively from Express `req.ip`. Production trusts one
+proxy hop, relying on the existing Caddy and loopback-only backend exposure;
+forwarding headers from direct clients are ignored outside production. Keep
+that network boundary intact. Counters are local to one process and reset on
+restart; multiple API processes would each have independent budgets and require
+a shared atomic store to enforce these thresholds across instances.
+
 ## Tests
 
 `pnpm nx run backend:test` runs the jest suite in `tests/` (`jest.config.js`): the booking, contact and newsletter mail flows exercised end-to-end against an in-process SMTP server, asserting on the actual messages delivered. These are the real guard on nodemailer runtime behaviour — `@types/nodemailer` is pinned to v6 for the TS 4.8 toolchain while nodemailer itself is v9 (see the root `AGENTS.md` "Sharp edges"). Watch mode: `test:watch`.
