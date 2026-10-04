@@ -1,6 +1,8 @@
 # Coolify on the production LPST Hetzner server
 
-Status: proposed design for user review; installation has not started.
+Status: alongside design approved by the user on 2026-10-04. The user then asked
+about Pulumi deployment; the accompanying implementation plan proposes that
+orchestration and still requires review. Installation has not started.
 
 ## Intent and scope
 
@@ -9,8 +11,8 @@ server after the successful AWS migration. The proposed first step is an
 alongside installation: the four existing apps continue using their tested
 GitHub Actions, `/opt/lpst` deployment lock, Caddy routes and R2 backups;
 Coolify supplies its dashboard and management of future Coolify resources.
-The user's preference between alongside installation and transferring the
-existing apps to Coolify remains an explicit design decision.
+The user approved this alongside installation. Transferring the existing apps
+to Coolify is outside this first installation.
 
 Two approaches were considered. Alongside installation keeps the accepted
 production deployment and recovery contracts and makes Coolify available
@@ -21,6 +23,22 @@ locks, database ownership, proxy routes, image digests and backup gates.
 Use the existing protected CPX22 server `168428319`, IPv4 `188.245.18.89`,
 in `nbg1`. No server purchase or resize is included. EC2 retirement is a
 separate completed operation, recorded in the migration execution log.
+
+## Deployment through Pulumi
+
+The proposed implementation uses the existing `infra` TypeScript project and
+its local, passphrase-encrypted production state. Pulumi's Command provider
+orchestrates a reviewed, idempotent SSH deployment of the pinned Compose stack;
+the existing privileged configuration installer retains Caddy ownership.
+The Coolify component is opt-in, verifies the pinned SSH host key, and protects
+its command resources without a destructive delete command. Existing Hetzner
+and R2 resource identities and protection remain intact. DNS remains at OVH.
+
+Preview exposes changes to deployment inputs; Command resources do not
+automatically inspect Compose drift when their inputs are unchanged. Explicit
+read-only health checks and a deliberate reconcile input cover that limitation.
+Provider and SSH secrets stay encrypted in existing local state. Application
+credentials are generated privately on the host and covered by encrypted recovery.
 
 ## Verified constraints
 
@@ -60,6 +78,15 @@ automatic host cleanup, sentinel and automatic Coolify updates, and reconcile
 queued bootstrap jobs before granting that dedicated key host access. This
 ordering prevents the first boot from managing the production proxy or Docker.
 Use validation without installation against the already installed runtime.
+
+The pinned scheduler has no independent automatic-cleanup enable switch.
+Keep the localhost server's `settings.force_disabled=true`: its cleanup job
+checks `isFunctional()` and skips a disabled server. Also disable forced cleanup,
+unused-volume/network deletion and sentinel. This prevents automatic localhost
+deployment/cleanup while the existing apps remain under GitHub Actions. Prove
+the disabled-server behavior with the real pinned release before host SSH access
+is granted. A read-only host terminal check still belongs to acceptance; other
+Coolify resource management requires an enabled, explicitly scoped server.
 
 ## Access and first administrator
 
@@ -113,3 +140,6 @@ their original ownership throughout.
 - [Stable release v4.3.23](https://github.com/coollabsio/coolify/releases/tag/v4.3.23)
 - [Release Compose](https://github.com/coollabsio/coolify/blob/v4.3.23/docker-compose.prod.yml)
 - [Release bootstrap behavior](https://github.com/coollabsio/coolify/blob/v4.3.23/database/seeders/ProductionSeeder.php)
+- [Pulumi Command provider](https://www.pulumi.com/registry/packages/command/)
+- [SSH commands, triggers and logging](https://www.pulumi.com/registry/packages/command/api-docs/remote/command/)
+- [Pinned cleanup job and disabled-server guard](https://github.com/coollabsio/coolify/blob/v4.3.23/app/Jobs/DockerCleanupJob.php)
