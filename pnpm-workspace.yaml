@@ -55,6 +55,8 @@ allowBuilds:
   tree-sitter-cli: false
   # Graft's postinstall only prints a setup hint and records install telemetry.
   '@nanonets/graft': false
+  # Install the exact Command provider plugin for reviewed SSH reconciliation.
+  '@pulumi/command': true
 minimumReleaseAgeExclude:
   # Exact SDK version required by the reviewed migration design.
   - '@pulumi/pulumi@3.267.0'

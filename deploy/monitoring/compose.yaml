@@ -1,0 +1,19 @@
+name: lpst-monitoring
+services:
+  kuma:
+    image: louislam/uptime-kuma@sha256:22f93b4ee7d963be1222cbe198e024cf3eb8898b397bd0339e2ff4988797329e
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3001:3001'
+    volumes:
+      - ./data:/app/data
+    environment:
+      UPTIME_KUMA_HOST: 0.0.0.0
+      UPTIME_KUMA_PORT: '3001'
+      UPTIME_KUMA_DB_TYPE: sqlite
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

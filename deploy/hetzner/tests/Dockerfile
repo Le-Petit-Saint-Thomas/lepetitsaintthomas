@@ -6,6 +6,6 @@ COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 RUN useradd --system --create-home --home-dir /var/lib/caddy --shell /usr/sbin/nologin caddy
-RUN apt-get update && apt-get install -y --no-install-recommends age postgresql-15 systemd openssh-client \
+RUN apt-get update && apt-get install -y --no-install-recommends age sqlite3 python3 postgresql-15 systemd openssh-client openssh-server \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/usr/lib/postgresql/15/bin:${PATH}"

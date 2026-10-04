@@ -1,0 +1,11 @@
+{
+  # Push tokens must also be absent from reverse-proxy failure diagnostics.
+  log default {
+    level FATAL
+  }
+}
+monitoring.lepetitsaintthomas.com {
+  @push path /api/push/*
+  log_skip @push
+  @@ROUTE@@
+}
