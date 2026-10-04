@@ -12,8 +12,15 @@ import { configurePassport } from '@infrastructure/auth';
 
 import { Dependencies } from '@presentation/container';
 import { MenuFiles } from '@presentation/http/routes/menuFiles';
+import {
+  buildPublicEmailLimit,
+  PublicEmailLimitOptions,
+} from '@presentation/http/middlewares/publicEmailLimit';
 
-export function buildApp(dependencies: Dependencies) {
+export function buildApp(
+  dependencies: Dependencies,
+  options: { publicEmailLimit?: PublicEmailLimitOptions } = {},
+) {
   const { logger, userRepository } = dependencies;
 
   const app = express();
@@ -94,6 +101,12 @@ export function buildApp(dependencies: Dependencies) {
   app.use('/health', (_req, res) => {
     res.status(200).send('OK');
   });
+
+  // One atomic admission budget shared by the public submission routes.
+  app.post(
+    ['/contact', '/booking', '/newsletterSubscription'],
+    buildPublicEmailLimit(options.publicEmailLimit),
+  );
 
   // Routes
   app.use('/auth', router.Auth({ dependencies, router: express.Router() }));
