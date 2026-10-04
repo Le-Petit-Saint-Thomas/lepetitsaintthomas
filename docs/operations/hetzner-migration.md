@@ -731,6 +731,15 @@ are **no-go**. Stop Task 9 with prepare DNS/EC2 target intact.
 
 ## 8. Task 10: coordinated activation
 
+Before freezing writers, record the current TTL of every application A/AAAA/CNAME
+record at both OVH and the retired domain's provider. To keep cached clients'
+maintenance period short, first lower only those reviewed web-record TTLs to
+300 seconds while preserving their source targets. Verify authoritative answers,
+refresh the private zone exports, and wait at least the largest previous TTL
+before the writer freeze. Lowering TTL at cutover does not expire answers already
+cached with the old TTL. If this preparation is skipped, the maintenance window
+must account for those old cached answers. Retain original TTLs for recovery.
+
 Agree the maintenance window and ready candidate/recovery kit. Pause and drain
 all deployment/config/infra workflows before the freeze; keep health/manual
 diagnostics available. **Workstation:**

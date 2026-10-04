@@ -154,7 +154,81 @@ cutover outcomes. The Task 10 planning-prose correction for its retired DNS-phas
 label is also still pending. `DEPLOY_TARGET`/`PULUMI_STACK` remain unset, OVH
 application targets/mail/NS/DS remain intact, and no AWS resource is retired.
 
-## Task 10 single-writer cutover — pending
+## Task 10 single-writer cutover — preflight only, 2026-10-04
+
+The user requested Task 10. The task branch carries the previously unmerged
+Task 9 final acceptance record (`788b695`, copied as `70c13f2`) alongside main
+`8368178`. All six Task 9 checklist items now reflect that accepted evidence;
+Task 10's operational checklist remains open. Production freeze, final restore,
+DNS activation, deployment-target switch and retirement have not occurred.
+
+Readiness checks at **2026-10-04 07:25–07:28 UTC**:
+
+- Hetzner's authenticated API confirmed server `168428319`, CPX22/nbg1,
+  running at `188.245.18.89`, delete/rebuild protection and daily backups.
+  Pinned SSH verified all five healthy containers with zero restarts; the four
+  application references match Task 9's accepted workflow digests.
+- Four loopback checks passed. The last encrypted backup was 1,578 seconds old,
+  hourly timer active, disk 20.4% used, 2,845 MiB RAM available, swap unused.
+  Root helper and backup script hashes match the reviewed repository. Database
+  has no public listener; registry file/directory modes remain 0600/0700.
+- API POSTs on the target `/health`, `/booking` and `/auth/google` still return
+  503. All four source canonical HTTPS services return 200; the four website
+  aliases/legacy names return 301 with valid TLS. This does not validate target
+  production application certificates or real Google sign-in.
+- OVH authority matches both saved zone exports plus the accepted assets A:
+  35 LPST and 10 housing RRsets verified, including 9/3 mail/verification
+  RRsets. Recursive DNSSEC validation passes. No application AAAA is present.
+  The retired domain remains delegated to `ns1.dns-parking.com` and
+  `ns2.dns-parking.com`; its authenticated export/account access is still needed.
+- GitHub confirms successful merged-candidate CI, shared configuration, four
+  app deployments and final health runs at `8368178`. Four deployment workflows
+  are active, config workflow disabled, repository activation variables unset.
+- A fresh off-server age-encrypted runtime/registry/role recovery copy decrypts
+  successfully: 20 runtime files, all six original environment files, current
+  reviewed scripts and accepted image references match. Identity stays off target.
+- Fresh production audit still reports 105 findings: 3 critical, 47 high,
+  49 moderate and 6 low. The critical findings include deployed Next.js.
+  Dependency remediation remains the gate recorded at Task 9; its scope and
+  exposed-token rotation status were requested from the user. No security gate
+  is waived by this preflight.
+- AWS profile `lepetitsaintthomas` authentication has expired. AWS CLI 2.37.7
+  supports `aws login`; explicit confirmation to refresh the session is pending.
+  Current AWS account/instance/data/object discovery therefore has not passed.
+  An agreed maintenance window is also pending.
+
+The proposed web-record changes are concrete but **not applied**:
+
+| Provider / owner | Current value / TTL seconds | Proposed value |
+| --- | --- | --- |
+| OVH / `lepetitsaintthomas.com` A | `18.171.248.165` / 3600 | `188.245.18.89` |
+| OVH / `www.lepetitsaintthomas.com` A | `18.171.248.165` / 3600 | `188.245.18.89` |
+| OVH / `admin.lepetitsaintthomas.com` A | `16.60.167.54` / 300 | `188.245.18.89` |
+| OVH / `api.lepetitsaintthomas.com` A | `13.41.80.159` / 3600 | `188.245.18.89` |
+| OVH / `leclosdupetitsaintthomas.com` A | `35.176.108.254` / 3600 | `188.245.18.89` |
+| OVH / `www.leclosdupetitsaintthomas.com` A | `35.176.108.254` / 3600 | `188.245.18.89` |
+| Retained provider / `restaurant-petit-st-thomas.com` A | `18.171.248.165` / 60 | `188.245.18.89` |
+| Retained provider / `www.restaurant-petit-st-thomas.com` CNAME | `restaurant-petit-st-thomas.com.` / 300 | Preserve |
+| OVH / `assets.lepetitsaintthomas.com` A | `188.245.18.89` / 300 | Preserve |
+
+Refresh/review authenticated exports immediately before any mutation. Before a
+short maintenance window, lower the five 3600-second OVH web TTLs to 300 without
+changing their source addresses, verify authority and wait at least 3600 seconds.
+The runbook now states this cache-drain prerequisite. Mail, verification, NS/DS
+and the assets route are preserved by the proposed changes.
+
+Repository preparation corrects Task 10's retired Pulumi DNS-phase sentence and
+updates only comments/manual-input descriptions in the four app workflows.
+Target selection, path filters, CI gate and deployment commands are unchanged.
+The workflow-description commit must reach main only at the coordinated proof
+stage, with `DEPLOY_TARGET=hetzner` already verified; merging it now would trigger
+the existing automatic EC2 path. No merge authorization is inferred.
+
+Preparation validation passed under Node 24.14.1/pnpm 11.8.0: frozen install,
+fresh full root tests (backend 132, infra 28, Linux 79 and website checks), the
+21 workflow contracts, actionlint on all four changed workflows and diff checks.
+These checks validate the repository preparation; they do not fulfill the live
+operational acceptance rows below.
 
 | Event / evidence | UTC / outcome |
 | --- | --- |
