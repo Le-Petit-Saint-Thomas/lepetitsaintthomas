@@ -37,6 +37,9 @@ export function buildApp(
   app.use(helmet());
   // Public PDF reads have their own CORS policy and never load user sessions.
   app.use('/menu/files', MenuFiles({ dependencies, router: express.Router() }));
+  // Server-to-server fulfillment authenticates inside its handler before its
+  // own JSON parser, including every path spelling accepted by the router.
+  app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use(express.json());
 
   // CORS configuration
@@ -114,7 +117,6 @@ export function buildApp(
   );
   app.use('/contact', router.Contact({ dependencies, router: express.Router(), publicEmailLimit }));
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
-  app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use('/menu', router.Menu({ dependencies, router: express.Router() }));
   app.use('/announcement', router.Announcement({ dependencies, router: express.Router() }));
   app.use('/blocked-dates', router.BlockedDates({ dependencies, router: express.Router() }));

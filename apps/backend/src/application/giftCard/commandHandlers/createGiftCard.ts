@@ -1,16 +1,31 @@
 import { Dependencies } from '@infrastructure/di';
+import { z } from 'zod';
+import { ValidationException } from '@application/exceptions';
 
 /**
  * Parses PayPal date format: "06:25:43 Dec 03, 2025 PST"
  * Returns a Date object in UTC
  */
-function parsePayPalDate(dateString: string): Date {
-  // Extract components from "06:25:43 Dec 03, 2025 PST"
-  const regex = /(\d{2}):(\d{2}):(\d{2})\s+(\w{3})\s+(\d{2}),\s+(\d{4})\s+(\w+)/;
+function parsePayPalDate(value: string): Date | undefined {
+  let dateString = value.trim();
+  // Live Make module 16 currently passes a leading newline + the entire IPN
+  // JSON object. Extract only its date field; never search arbitrary raw text.
+  if (dateString.startsWith('{')) {
+    try {
+      const ipn: unknown = JSON.parse(dateString);
+      if (!ipn || typeof ipn !== 'object' || Array.isArray(ipn)) return undefined;
+      const paymentDate = (ipn as Record<string, unknown>).payment_date;
+      if (typeof paymentDate !== 'string') return undefined;
+      dateString = paymentDate.trim();
+    } catch {
+      return undefined;
+    }
+  }
+  const regex = /^(\d{2}):(\d{2}):(\d{2}) ([A-Za-z]{3}) (\d{2}), (\d{4}) ([A-Z]{3})$/;
   const match = dateString.match(regex);
 
   if (!match) {
-    throw new Error(`Invalid PayPal date format: ${dateString}`);
+    return undefined;
   }
 
   const [, hours, minutes, seconds, month, day, year, timezone] = match;
@@ -32,18 +47,8 @@ function parsePayPalDate(dateString: string): Date {
 
   const monthIndex = monthMap[month];
   if (monthIndex === undefined) {
-    throw new Error(`Invalid month: ${month}`);
+    return undefined;
   }
-
-  // Create date in local timezone first
-  const date = new Date(
-    parseInt(year, 10),
-    monthIndex,
-    parseInt(day, 10),
-    parseInt(hours, 10),
-    parseInt(minutes, 10),
-    parseInt(seconds, 10),
-  );
 
   // Adjust for timezone (PST = UTC-8, PDT = UTC-7)
   const timezoneOffsets: Record<string, number> = {
@@ -59,10 +64,21 @@ function parsePayPalDate(dateString: string): Date {
     GMT: 0,
   };
 
-  const offset = timezoneOffsets[timezone] ?? 0;
-  date.setHours(date.getHours() + offset);
-
-  return date;
+  const offset = timezoneOffsets[timezone];
+  const y = Number(year);
+  const d = Number(day);
+  const h = Number(hours);
+  const m = Number(minutes);
+  const s = Number(seconds);
+  if (offset === undefined || y < 1000 || h > 23 || m > 59 || s > 59) return undefined;
+  const civilDate = new Date(Date.UTC(y, monthIndex, d, h, m, s));
+  if (
+    civilDate.getUTCFullYear() !== y ||
+    civilDate.getUTCMonth() !== monthIndex ||
+    civilDate.getUTCDate() !== d
+  )
+    return undefined;
+  return new Date(civilDate.getTime() + offset * 60 * 60 * 1000);
 }
 
 /**
@@ -93,26 +109,61 @@ function decodeAndCapitalize(str: string): string {
 type CreateGiftCardInput = {
   firstName: string;
   lastName: string;
-  paymentDate: string; // PayPal format: "06:25:43 Dec 03, 2025 PST"
+  paymentDate: string; // Plain PayPal date or legacy Make JSON containing payment_date.
 };
 
 type CreateGiftCardOutput = {
   giftId: string;
 };
 
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(768) // A Latin-1 %XX name can be three times its decoded length.
+  .transform(decodeAndCapitalize)
+  .pipe(z.string().max(256))
+  .refine(
+    (name) =>
+      name.trim().length > 0 &&
+      !Array.from(name).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127),
+    { message: 'Invalid customer name' },
+  );
+
+const inputSchema = z
+  .object({
+    firstName: nameSchema,
+    lastName: nameSchema,
+    // 64 KiB comfortably accommodates the observed IPN and bounds JSON parsing.
+    paymentDate: z
+      .string()
+      .max(65536)
+      .transform((value, context) => {
+        const date = parsePayPalDate(value);
+        if (!date) {
+          context.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid PayPal payment date' });
+          return z.NEVER;
+        }
+        return date;
+      }),
+  })
+  .refine(
+    ({ firstName, lastName }) => Array.from(`${firstName} ${lastName}`.trim()).length <= 255,
+    { path: ['firstName'], message: 'Customer name exceeds the database limit' },
+  );
+
 export const buildCreateGiftCardHandler = ({
   giftCardRepository,
   logger,
 }: Pick<Dependencies, 'giftCardRepository' | 'logger'>) => {
   return async (input: CreateGiftCardInput): Promise<CreateGiftCardOutput> => {
-    const { firstName, lastName, paymentDate } = input;
-
-    // Parse the PayPal date
-    const parsedDate = parsePayPalDate(paymentDate);
-
-    // Decode and capitalize names
-    const cleanFirstName = decodeAndCapitalize(firstName);
-    const cleanLastName = decodeAndCapitalize(lastName);
+    const validated = inputSchema.safeParse(input);
+    if (!validated.success) throw new ValidationException(validated.error.issues);
+    const {
+      firstName: cleanFirstName,
+      lastName: cleanLastName,
+      paymentDate: parsedDate,
+    } = validated.data;
     const customerName = `${cleanFirstName} ${cleanLastName}`.trim();
 
     // Get the last sequence number for this date
