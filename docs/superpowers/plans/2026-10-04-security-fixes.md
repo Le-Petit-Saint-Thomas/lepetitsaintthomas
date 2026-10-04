@@ -1,0 +1,80 @@
+# Security Fixes Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Fix the five security findings selected by the user while preserving legitimate monitoring, booking, login, export, and gift-card workflows.
+
+**Architecture:** Keep the current runtime and application boundaries. Treat container output as untrusted input, bind OAuth callbacks to the initiating session, serialize spreadsheet cells safely, and bound public email side effects before executing handlers. Choose the gift-card authorization contract only after inspecting the live Make.com scenario.
+
+**Tech Stack:** Bash/Python, Docker, Express/Passport, TypeScript 4.8, Prisma, Jest, pnpm/Nx.
+
+**Spec:** User's five requested fixes; supporting source analysis is in `/Users/maximebourmaud/.codex/visualizations/2026/10/04/01a10802-6f7a-7b43-ba73-67f9f88b13c1/security-review/review.md`.
+
+## Global Constraints
+
+- Work in the existing isolated worktree; do not deploy, apply infrastructure, push, or send real customer emails as part of local implementation.
+- Preserve TypeScript 4.8 compatibility and existing dependency/toolchain pins.
+- Use failing behavior regressions before implementation; test external boundaries with local controlled fixtures.
+- Do not change privileged entrypoints, monitoring MFA ownership, shared deployment locks, or backup/publication gates.
+- Preserve the live PayPal → Make → gift-card PDF/email contract; inspect it before changing gift-card authorization.
+- Exclude dependency advisory/CI work and unselected review findings.
+
+## Review Focus
+
+- Source/destination symlinks, special files, oversized or malformed container output must never write outside private host staging.
+- OAuth state must reject absent, mismatched, cross-session and replayed callbacks before token exchange.
+- Spreadsheet metacharacters after whitespace/control characters, quotes, commas and line breaks must stay safe single cells.
+- Email limits must survive concurrent requests, normalize recipient case, reject forged client IP headers and bound memory without disabling legitimate first submissions.
+- Make's live HTTP module, payment payload, returned voucher code and generated PDF/email must remain compatible.
+
+### Task 1: Monitoring container output boundary
+
+**Files:** Modify `deploy/monitoring/scripts/reconcile.sh`; create a focused safe-import helper under the same directory if needed; add `deploy/monitoring/tests/manifest-import.linux.test.mjs`; update payload allowlists/tests only when required.
+
+**Interfaces:** Consume the existing managed manifest emitted by `configure.mjs`. Produce a validated regular host `state/managed.json` via atomic replacement, mode `0600`, without following source or destination symlinks.
+
+- [ ] Write and run failing regressions against the real host import for a container-source symlink, existing destination symlink, special file, malformed/oversized manifest, and successful ordinary manifest.
+- [ ] Receive container output only into a unique root-private staging directory; validate bounded regular content and the current manifest schema; atomically replace the destination without opening it through a symlink. Keep all existing reconciliation gates.
+- [ ] Run the focused regressions and `pnpm --filter @lpst/infra test:monitoring`; record RED/GREEN evidence, self-review, and commit only this task's files.
+
+### Task 2: OAuth login CSRF
+
+**Files:** Modify `apps/backend/src/infrastructure/auth/passport.ts`; add `apps/backend/tests/presentation/oauth.test.ts` and local fixture helpers if necessary.
+
+**Interfaces:** Enable Passport's session-backed OAuth state. Keep `/auth/google`, callback redirects, domain checks and authenticated UI response formats unchanged.
+
+- [ ] Write real HTTP/Passport regressions: initiation sends random state and pre-login session cookie; valid same-session callback authenticates; missing, mismatched, cross-session and replayed state leave the caller unauthenticated and never exchange a token.
+- [ ] Watch the missing-state regression fail, then enable `state: true` in the Google strategy and fix any route/session integration needed by those tests.
+- [ ] Run focused auth regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+
+### Task 3: CSV formula injection
+
+**Files:** Modify `apps/backend/src/application/booking/queryHandlers/exportBookingEmails.ts`; create a focused CSV helper if useful; add `apps/backend/tests/application/exportBookingEmails.test.ts`.
+
+**Interfaces:** Keep `email,firstName,lastName` and the authenticated CSV download contract. Quote CSV fields and escape doubled quotes; prefix spreadsheet formula-triggering cells with an apostrophe, including triggers after leading whitespace/control characters.
+
+- [ ] Write failing export regressions with harmless names, `=1+1`, `+`, `-`, `@`, leading whitespace/control characters, commas, double quotes and embedded CR/LF. Assert literal cell contents and row boundaries independently of the production serializer.
+- [ ] Serialize all columns as safe CSV cells without deleting commas or line breaks; neutralize spreadsheet formulas.
+- [ ] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+
+### Task 4: Public email abuse
+
+**Files:** Add `apps/backend/src/presentation/http/middlewares/publicEmailLimit.ts` (follow actual middleware directory convention); wire it into the app/routes for POST contact, booking and newsletter subscription; add `apps/backend/tests/presentation/publicEmailLimit.test.ts`; document single-instance behavior and thresholds in the backend README.
+
+**Interfaces:** One limiter instance per app. Shared quotas across the three public routes: 10 accepted submissions per IP per 15 minutes, 100 per IP per 24 hours, 3 per normalized recipient per hour, 10 per recipient per 24 hours, and 200 accepted submissions globally per hour. Return `429` with `Retry-After` before command side effects. Bound distinct active key storage to 10,000 entries and fail closed when full; expire stale keys. Derive IP from the trusted Express proxy configuration, never directly from client headers. Suppress identical repeat submissions in the same 15-minute interval.
+
+- [ ] Add failing real HTTP regressions for legitimate first submissions, route-shared IP/recipient/global quotas, concurrency, email case normalization, forged forwarding headers, identical retries, expiration, capacity and no mail/database side effects after rejection.
+- [ ] Implement bounded in-process quotas and duplicate suppression before the three public handlers, using an injectable clock for deterministic tests. Scope them to public submission routes and preserve service-hour validation.
+- [ ] Run focused regressions, the full backend suite, build and lint; record evidence, self-review, and commit only this task's files.
+
+### Task 5: Gift-card authorization and Make compatibility
+
+**Files:** Expected scope is `apps/backend/src/presentation/http/routes/giftCard.ts`, relevant command validation/tests, and the Make integration documentation/blueprint only if the live flow needs it.
+
+**Interfaces:** Must be finalized from live Make inspection before dispatch. Anonymous requests must not create records. Keep authorized Make fulfillment and authenticated administration working, and prove the response's voucher code still reaches the document/email mapping.
+
+- [ ] Inspect the live scenario's modules, HTTP request authentication, payment fields, filters and successful execution history; record a redacted integration contract and update this task with the verified authorization interface.
+- [ ] Add failing regressions for anonymous and invalid-auth writes, valid integration writes, malformed input and integration-compatible gift-code output.
+- [ ] Implement the smallest verified authorization/validation change; prepare any required Make configuration changes concretely before requesting final operational approval.
+- [ ] Run local end-to-end fulfillment fixtures using the actual verified mappings, and inspect Make execution/PDF/email evidence. A new real payment or email requires explicit authorization; do not claim it was exercised if only historical/local evidence is available.
+- [ ] Run backend build/lint/full tests, self-review, commit only this task's files, then run an independent whole-change review and resolve important findings.
