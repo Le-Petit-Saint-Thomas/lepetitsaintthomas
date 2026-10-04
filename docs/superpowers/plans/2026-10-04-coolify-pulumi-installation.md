@@ -10,7 +10,7 @@
 
 **Spec:** [Approved alongside design and proposed Pulumi orchestration](../specs/2026-10-04-coolify-on-lpst-design.md).
 
-**Status:** Approved by the user for Native execution on 2026-10-04. Installation proceeds only after the offline and isolated release checks; live progress is recorded below and in the execution log.
+**Status:** Superseded on 2026-10-04 by the user's selection of Uptime Kuma on a dedicated Pulumi-managed CX23. The earlier Native approval is historical. Task 1 artifacts were prepared, but no live Coolify installation occurred; do not continue this plan. See [the Kuma design](../specs/2026-10-04-kuma-hetzner-monitoring-design.md).
 
 ## Global Constraints
 

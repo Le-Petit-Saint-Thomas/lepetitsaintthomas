@@ -1,8 +1,10 @@
 # Coolify on the production LPST Hetzner server
 
-Status: alongside design approved by the user on 2026-10-04. The user then asked
-about Pulumi deployment; the accompanying implementation plan proposes that
-orchestration and still requires review. Installation has not started.
+Status: superseded on 2026-10-04. The user chose live monitoring with Uptime Kuma
+on a dedicated Pulumi-managed CX23 instead of Coolify. The earlier alongside
+design and Native implementation plan were approved, but no live installation
+occurred. This document remains as the historical proposal; see
+[the Kuma design](2026-10-04-kuma-hetzner-monitoring-design.md).
 
 ## Intent and scope
 
