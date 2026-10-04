@@ -4,14 +4,16 @@ import {
   readFileSync,
   writeFileSync,
   renameSync,
-  unlinkSync,
   lstatSync,
   openSync,
   closeSync,
   mkdirSync,
+  fstatSync,
+  constants,
 } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { isIPv4 } from 'node:net';
 import { pathToFileURL } from 'node:url';
 const workspacePackage = new URL(
@@ -34,6 +36,42 @@ function atomic(file, value) {
     flag: 'wx',
   });
   renameSync(temp, file);
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])]));
+  return value;
+}
+async function acquireLock(file) {
+  // The helper owns a kernel lock while this process keeps its stdin open.
+  // Process/container death closes that pipe and releases the lock; no stale marker is reclaimed.
+  const fd = openSync(file, constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW, 0o600);
+  let child;
+  try {
+    if (!fstatSync(fd).isFile()) throw failure('Unsafe configuration lock');
+    const options = { stdio: ['pipe', 'pipe', 'ignore', fd] };
+    if (process.platform === 'linux')
+      child = spawn('sh', ['-c', 'flock -n 3 || exit 1; printf "locked\\n"; cat >/dev/null'], options);
+    else if (process.platform === 'darwin')
+      child = spawn('python3', ['-c', 'import fcntl,sys; fcntl.flock(3,fcntl.LOCK_EX|fcntl.LOCK_NB); print("locked",flush=True); sys.stdin.buffer.read()'], options);
+    else throw failure('Unsupported configuration lock platform');
+  } finally { closeSync(fd); }
+  child.stdin.on('error', () => {});
+  const closed = new Promise(resolve => child.once('close', resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      child.stdout.once('data', b => b.toString().startsWith('locked\n') ? resolve() : reject(failure('Managed configuration is locked')));
+      child.once('error', () => reject(failure('Managed configuration is locked')));
+      child.once('exit', () => reject(failure('Managed configuration is locked')));
+    });
+  } catch (error) {
+    child.stdin.destroy();
+    child.kill();
+    await closed;
+    throw error;
+  }
+  return async () => { child.stdin.end(); await closed; };
 }
 function once(socket, name) {
   return new Promise((resolve, reject) => {
@@ -101,7 +139,7 @@ export async function reconcileKuma({
   mkdirSync(dirname(manifestFile), { recursive: true, mode: 0o700 });
   if (existsSync(manifestFile) && !lstatSync(manifestFile).isFile())
     throw failure('Unsafe manifest');
-  const fd = openSync(manifestFile + '.lock', 'wx', 0o600);
+  const releaseLock = await acquireLock(manifestFile + '.lock');
   let socket;
   try {
     const manifest = existsSync(manifestFile)
@@ -143,7 +181,7 @@ export async function reconcileKuma({
       throw failure('Kuma authentication requires current MFA');
     if (loggedIn?.ok !== true) throw failure('Kuma authentication failed');
     let monitors = await list;
-    const notifications = await notificationsEvent;
+    let notifications = await notificationsEvent;
     const reserved = notifications.filter((n) => n.name === '[LPST] Telegram');
     let notificationId = manifest.notificationId;
     if (notificationId && !notifications.some((n) => n.id === notificationId))
@@ -153,6 +191,8 @@ export async function reconcileKuma({
       notificationId = reserved[0]?.id;
     }
     if (credentials.telegram) {
+      const updatedNotifications = once(socket, 'notificationList');
+      updatedNotifications.catch(() => {});
       const result = await checked(
         socket,
         'addNotification',
@@ -170,6 +210,7 @@ export async function reconcileKuma({
         notificationId ?? null,
       );
       notificationId = result.id;
+      notifications = await updatedNotifications;
       manifest.notificationId = notificationId;
       atomic(manifestFile, manifest);
     }
@@ -242,6 +283,14 @@ export async function reconcileKuma({
       monitors = await refreshed;
     }
     if (!pushToken) throw failure('Host push definition missing');
+    const effectiveMonitors = [];
+    for (const definition of definitions)
+      effectiveMonitors.push((await checked(socket, 'getMonitor', manifest.monitorIds[definition.key])).monitor);
+    const notification = notifications.find(n => n.id === notificationId) ?? null;
+    manifest.configurationSha256 = createHash('sha256').update(JSON.stringify(canonical({
+      monitors: effectiveMonitors, notification,
+    }))).digest('hex');
+    atomic(manifestFile, manifest);
     return {
       pushUrl:
         'https://monitoring.lepetitsaintthomas.com/api/push/' + pushToken,
@@ -251,8 +300,7 @@ export async function reconcileKuma({
     };
   } finally {
     socket?.disconnect();
-    closeSync(fd);
-    unlinkSync(manifestFile + '.lock');
+    await releaseLock();
   }
 }
 if (

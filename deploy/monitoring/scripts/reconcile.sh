@@ -36,11 +36,12 @@ Path(sys.argv[2]).write_text(json.dumps({'ownerReady':True})+'\n');os.chmod(sys.
 PY
 snapshot=$(LPST_MONITORING_LOCK_HELD=1 bash "$root/runtime/scripts/backup.sh" "$root/backups" "$(cat "$root/state/age-recipient")" 2>"$root/state/reconcile-backup.stderr") || fail
 LPST_MONITORING_LOCK_HELD=1 bash "$root/runtime/scripts/route.sh" "$mode" > "$root/state/reconcile-route.stdout" 2>"$root/state/reconcile-route.stderr" || fail
-python3 - "$work/result.json" "$snapshot" "$root" <<'PY'
+python3 - "$work/result.json" "$snapshot" "$root" "$sha" <<'PY'
 import json,sys,hashlib
 from pathlib import Path
 r=json.loads(Path(sys.argv[1]).read_text());root=Path(sys.argv[3]);r['snapshot']=sys.argv[2]
 r['snapshotSha256']=hashlib.sha256(Path(sys.argv[2]).read_bytes()).hexdigest();r['installationId']=(root/'state/installation-id').read_text().strip()
 r['releaseSha256']=hashlib.sha256((root/'runtime/release-lock.json').read_bytes()).hexdigest();r['manifestSha256']=hashlib.sha256((root/'state/managed.json').read_bytes()).hexdigest()
+r['payloadSha256']=sys.argv[4]
 print(json.dumps(r))
 PY

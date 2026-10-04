@@ -55,9 +55,12 @@ A rejected password or missing MFA fails closed; it never resets the owner.
 6. Only after that actual restore, install root-owned mode-0600
    `/opt/lpst-monitoring/state/recovery-verified.json` with `ownerReady: true`,
    `integrity: "ok"`, and the source snapshot's `snapshotSha256`,
-   `installationId`, `releaseSha256` and `manifestSha256`. These values must be
+   `installationId`, `releaseSha256`, `manifestSha256` and `payloadSha256`. These values must be
    copied from the private source evidence, not invented. `check.sh --ready`
-   binds publication to this installation, release and managed configuration.
+   binds publication to this installation, release, exact runtime bytes and managed
+   configuration. The private manifest fingerprints the effective monitor and
+   notification settings, so same-ID destination or threshold changes require
+   another actual restore.
 7. Add only `monitoring.lepetitsaintthomas.com`'s A record at OVH; preserve DNSSEC.
    Set `published: true` and reconcile. Caddy enables TLS and WebSocket proxying;
    the production command verifies a manual pulse before enabling its minute
@@ -67,7 +70,7 @@ A rejected password or missing MFA fails closed; it never resets the owner.
    production identities/start times identical to baseline. Confirm public port
    3001 and Docker/DB ports remain closed. Setup must remain unavailable publicly.
 9. Configure Telegram only after checks are healthy. Use the confirmed private
-   chat. A notification/manifest change needs another configured isolated restore
+   chat. A notification or effective managed-configuration change needs another configured isolated restore
    and a refreshed attestation before publication reconciliation completes.
    Demonstrate DOWN after retries and recovery using one temporary owned
    monitoring-host service/check. Remove only those test resources. Telegram API
