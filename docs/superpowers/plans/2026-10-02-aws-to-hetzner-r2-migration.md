@@ -290,17 +290,25 @@ the old adoption settings with the current program.
 
 ### Task 11: Retire verified AWS resources and confirm savings
 
-**Depends on:** at least seven healthy days after Task 10, verified automatic deployments, restore test and explicit execution of this retirement task against a concrete resource list. **Deliverable:** selected obsolete infrastructure no longer incurs charges, with recoverable data retained off AWS.
+**Depends on:** verified automatic deployments, restore test and explicit execution against a concrete resource list. The original seven-day observation requirement was superseded for EC2 by the user's 2026-10-04 early-retirement request; no seven-day observation is claimed. **Deliverable:** selected obsolete infrastructure no longer incurs charges, with recoverable data retained off AWS.
 
 **Files:** Execution log and final runbook/README source-to-target inventory; remove obsolete EC2-only workflow paths/secrets references after recovery use ends.
 
 **Interfaces:** Consumes the retirement inventory and current Hetzner backups. Produces actual deleted/retained resource IDs and billing evidence, including exceptions that still cost money.
 
-- [ ] **1. Re-inventory and scope deletion.** Identify four London production instances, attached/detached EBS, snapshots, public IPv4 charges, logs/alarms, source menu bucket and obsolete credentials. Check the Irish test instance and CDK/Polybot ownership separately; no blind stack/bucket destruction. Review the concrete list with the task's authorized scope before destructive commands.
-- [ ] **2. Prove independent recovery.** Verify off-server encrypted DB/config recovery materials and R2 object copies again. Confirm no DNS records/CI jobs still target AWS and no rollback depends solely on an AWS-only artifact.
-- [ ] **3. Retire scoped resources.** Terminate approved instances, verify attached volumes' DeleteOnTermination behavior, explicitly handle orphaned volumes/temporary snapshots/charged logs and old S3 only when eligible. Irish test resources can be retired when their ownership/scope is established; unrelated test/CDK bootstrap/ECR leftovers are recorded until explicitly included. Remove EC2 deployment secrets only after those paths are retired.
+- [x] **1. Re-inventory and scope deletion.** Identify four London production instances, attached/detached EBS, snapshots, public IPv4 charges, logs/alarms, source menu bucket and obsolete credentials. Check the Irish test instance and CDK/Polybot ownership separately; no blind stack/bucket destruction. Review the concrete list with the task's authorized scope before destructive commands.
+- [x] **2. Prove independent recovery.** Verify off-server encrypted DB/config recovery materials and R2 object copies again. Confirm no DNS records/CI jobs still target AWS and no rollback depends solely on an AWS-only artifact.
+- [x] **3. Retire scoped resources.** Terminate approved instances, verify attached volumes' DeleteOnTermination behavior, explicitly handle orphaned volumes/temporary snapshots/charged logs and old S3 only when eligible. Irish test resources can be retired when their ownership/scope is established; unrelated test/CDK bootstrap/ECR leftovers are recorded until explicitly included. Remove EC2 deployment secrets only after those paths are retired.
 - [ ] **4. Verify cost and operation.** Recheck enabled-region resource inventory and Cost Explorer after reporting latency; terminated compute does not imply zero EBS/log/storage charges. Record Hetzner CPX22 + IPv4 + backups, R2 and CI usage, and any remaining AWS charges. Dispatch health checks and confirm current backup recovery.
-- [ ] **5. Commit final documentation.** Suggested commit: `chore(ops): retire AWS deployment and document Hetzner operations`. Mark migration complete only when live functional/CD/restore checks pass and reviewed obsolete charges cease; list retained exceptions explicitly.
+- [x] **5. Commit final documentation.** Suggested commit: `chore(ops): retire AWS deployment and document Hetzner operations`. Mark migration complete only when live functional/CD/restore checks pass and reviewed obsolete charges cease; list retained exceptions explicitly.
+
+**2026-10-04 scope/result:** EC2 retirement is complete at the user's explicit
+request. All 17 enabled regions have zero live EC2 instances, EBS volumes and
+Elastic IPs. The latest current R2 archive restored into an isolated database;
+production remained healthy. S3/CDK deletion was not authorized. Step 4 remains
+open for billing settlement; repository workflow cleanup is prepared for review.
+The [execution log](../../operations/hetzner-migration-execution.md#task-11-ec2-retirement--2026-10-04)
+records actual resource IDs, UTC timestamps and retained recovery.
 
 ## Execution handoff ledger
 
@@ -318,7 +326,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 | 8 — Migration tooling/runbook | Complete | `d3f4acc` — tested SQL/recovery/runbook; `c1e5de1` — rehearsal maintenance ordering/real Caddy regression. 9 PostgreSQL + 1 Caddy tests, 77 Linux checks, 36 infra tests and full root tests passed; evidence below. [PR #20](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/20). | Task 9 requires a separate request and the reviewed/merged candidate; no real operations executed. |
 | 9 — Provision/rehearse | Complete | [PR #21](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/21) merged at `8368178`; final acceptance `788b695` carried into this branch as `70c13f2`. Shared configuration, all four manual Hetzner deployments, browser/SMTP/assets and encrypted recovery passed. See the [accepted execution log](../../operations/hetzner-migration-execution.md#final-main-workflow-acceptance--2026-10-03). | The user deferred Audit remediation and unrelated exposed-token revocations after this handoff; real production TLS/OAuth and final frozen data belong to Task 10. |
 | 10 — Cutover | Complete | [PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22) merged as `aa5e0e4`; same-commit CI and all four actual automatic Hetzner deployments passed. Sole target writer, public/staff/business/PDF checks, exact cleanup, encrypted recovery and final health/capacity accepted; see the [execution log](../../operations/hetzner-migration-execution.md#task-10-single-writer-cutover--live-2026-10-04). | Observe at least seven healthy days from 2026-10-04 10:55:20 UTC with AWS/S3 retained. Task 11 separately authorized; secondary legacy registrar/nameserver transfer pending. |
-| 11 — Retirement | Not started | — | Task 10 + observation/recovery evidence |
+| 11 — Retirement | EC2 retired; billing settlement pending | Four London instances / 98 GiB EBS, dedicated key/security group and 12 per-app EC2 secrets deleted at explicit user request. Fresh isolated R2 recovery and 50 post-retirement public checks passed; see the execution log. | Merge the reviewed workflow cleanup; check billing after reporting latency. S3/CDK remain separate scope. |
 
 ### Task 1 evidence — 2026-10-02
 

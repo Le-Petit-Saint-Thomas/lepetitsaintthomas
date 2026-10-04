@@ -4,8 +4,10 @@ This is sanitized operational evidence for
 [the runbook](hetzner-migration.md). Repository preparation does not establish
 live readiness. Tasks 9 and 10 are accepted, including production activation,
 functional checks and all four actual automatic Hetzner deployments. Observation
-began at 2026-10-04 10:55:20 UTC. AWS/S3 recovery is retained; Task 11 remains
-unstarted. The secondary legacy registrar/nameserver transfer is still pending.
+began at 2026-10-04 10:55:20 UTC. The user subsequently authorized early EC2
+retirement: all four instances and disks are deleted, with encrypted recovery
+retained off AWS and S3 preserved. Billing settlement and the proposed workflow
+cleanup merge remain pending. The legacy registrar/nameserver transfer is still pending.
 
 Use UTC timestamps and public resource identifiers, commit/image digests, workflow
 links, aggregate counts, durations and outcomes only. No env values, credentials,
@@ -291,10 +293,45 @@ URL reversal count, source verification, DNS/AAAA/deploy switch and **sole** sou
 activation. If any state is uncertain, use the post-write path. Record unresolved
 checks and maintenance status; never record a stale-source DNS switch as recovery.
 
-## Task 11 observation and retirement — pending
+## Task 11 EC2 retirement — 2026-10-04
 
-Real restore, functional acceptance and all four automatic deployments are
-accepted above. Observe at least seven healthy days from 2026-10-04 10:55:20 UTC;
-then review London resource ownership/billing, separately scoped Irish/test/CDK
-decisions, explicit retirement authorization and post-retirement billing
-verification. No termination/volume/bucket deletion is authorized by this log.
+The user explicitly requested erasing EC2 content after successful Hetzner
+migration. This superseded the original seven-day retention rule **for EC2**;
+seven healthy days were not observed or claimed. Deletion was limited to the
+four positively identified migrated London hosts and their dedicated EC2
+resources. S3 and unrelated AWS infrastructure were outside this request.
+
+| Migrated service | Terminated instance | Deleted root volume | GiB |
+| --- | --- | --- | --- |
+| Restaurant | `i-00f1db84e6d801883` | `vol-04db0b5f472be4a8d` | 30 |
+| Housing | `i-004be7b55348d5a33` | `vol-06ed9d36ea767faf5` | 30 |
+| Backend | `i-0796ba15d74b6238b` | `vol-0cc598ac37e4d53a8` | 30 |
+| Admin | `i-07df11f066a92e3e1` | `vol-0f5ac9c785e624259` | 8 |
+
+| Verification / operation | Accepted evidence (UTC) |
+| --- | --- |
+| Inventory and ownership | Scanned all 17 enabled regions. Only the four recorded London instances and their 98 GiB attached EBS existed; no detached volumes, owned snapshots, private AMIs or Elastic IPs. No Irish EC2 instance remained. London had no Auto Scaling instances or CloudFormation stacks; instance/volume/tag/IP identities matched the migration inventory. |
+| Recovery before destruction | Eight off-AWS encrypted files fully decrypted: final frozen source database, previously recovered R2 database backup, four source runtime archives, current accepted target runtime and target roles. The earlier genuine isolated restore and functional/automatic deployment acceptance remained valid. All 50 public/direct-target TLS, redirects, CORS, access and original PDF checks passed again at 11:05:07. |
+| Final operational preconditions | At 11:06:01, source backend stopped/restart-disabled, application role NOLOGIN, zero actual application connections and enabled subscriptions. `DEPLOY_TARGET=hetzner`, `PULUMI_STACK` unset, no active deployment workflow. All four root volumes had DeleteOnTermination enabled; termination permission dry-run passed. |
+| Actual termination | Requested at 11:06:38; all four instances confirmed terminated at 11:07:14. All 98 GiB EBS, four source network interfaces and public instance IPv4 allocations were removed. London volumes, Elastic IPs and network interfaces were empty. |
+| Dedicated access cleanup | At 11:09:53, unused `sg-0fdff489a36e5afee` and key pair `key-0217fe0f3eaa83e51` deleted after confirming no ENI or security-group references. Default VPC/security group retained. Operator/Hetzner SSH keys untouched. Twelve obsolete `EC2_HOST`, `EC2_USERNAME`, `EC2_PRIVATE_KEY` secrets removed from the four app GitHub environments; every other environment secret, including all `HETZNER_*`, preserved. Repository/org secrets untouched. |
+| Latest current R2 recovery | At 11:12:05, downloaded the genuine 11:00 UTC hourly encrypted backup (256,010 bytes, age 716 s at download), fully decrypted and restored into a new isolated PostgreSQL database. Ten completed migrations, one session, three menus and application ORM reads passed; 2,282 bookings / 243 gift cards reflect this backup's state. Restore/read/cleanup took 5.02 s; the isolated database was removed. Production database and recovery identity stayed in their existing locations. |
+| Post-retirement resource scan | At 11:13:02, all 17 enabled regions had zero non-terminated EC2 instances, EBS volumes and Elastic IPs. Previous owned snapshot/private-AMI inventory was empty. This is resource evidence, not a claim that the whole AWS invoice is zero. |
+| Post-retirement production | At 11:13:12, all 50 public checks passed again. Four loopbacks and application database read healthy; latest successful backup age 792 s, disk 20%, available RAM 2,803 MiB, swap unused and OOM kills zero. |
+| Repository cleanup candidate | Four app workflows remove EC2 actions/secrets and default to Hetzner while rejecting the retired target. Manual/public health checks run against production. Existing 21 workflow contracts passed after proving the retired-target regressions fail on old workflows; actionlint and diff checks passed. The candidate is not yet merged into main. |
+
+EC2/EBS/public instance IPv4 resources are retired. Cost Explorer/invoice
+settlement must be checked after AWS usage reporting catches up; no billing
+follow-up automation was requested. The retained source S3 bucket and separate
+CDK/test storage can still incur charges and were not deleted. The enabled-region
+EC2 scan does not establish absence of all non-EC2 services.
+
+There are no source hosts to restart for reverse recovery. Reprovision replacement
+infrastructure from encrypted off-server configuration, carry current Hetzner
+DB/files from the sole writer and review DNS before any reverse cutover. Preserve
+both the current hourly R2 backup and the encrypted migration recovery material.
+
+Coolify is a separate proposed addition. Its read-only preflight and
+[written design](../superpowers/specs/2026-10-04-coolify-on-lpst-design.md) are
+prepared; no Coolify container, host SSH authorization or DNS record has been
+created. Design approval precedes its implementation plan and installation.

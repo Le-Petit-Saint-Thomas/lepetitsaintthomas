@@ -1,5 +1,4 @@
-# Scheduled checks start only at cutover. Main dispatch also checks the prepared
-# host; public HTTPS remains a separate post-cutover check while DNS targets EC2.
+# Scheduled and manual checks verify the production Hetzner host and public HTTPS.
 name: Production health
 
 on:
@@ -35,7 +34,7 @@ jobs:
           HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
         run: bash .github/scripts/hetzner-ssh.sh
       - name: Check public HTTPS
-        if: vars.DEPLOY_TARGET == 'hetzner'
+        if: '!cancelled()'
         run: |
           failed=0
           for url in \
@@ -57,16 +56,12 @@ jobs:
         if: always()
         env:
           STARTED: ${{ steps.timing.outputs.started }}
-          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'ec2' }}
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
-            echo "Target: $DEPLOY_TARGET. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
+            echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
             echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
-            echo 'Four scheduled checks/day after activation; include measured per-run minutes in the cost review.'
-            if [[ $DEPLOY_TARGET != hetzner ]]; then
-              echo 'Rehearsal: public HTTPS checks are pending DNS cutover; EC2 is not evidence of target TLS health.'
-            fi
+            echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Remove Hetzner SSH credentials
         if: always()

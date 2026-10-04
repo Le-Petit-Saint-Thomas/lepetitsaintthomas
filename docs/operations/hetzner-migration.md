@@ -1,5 +1,14 @@
 # Hetzner migration operator runbook
 
+> **EC2 retirement, 2026-10-04:** The user explicitly brought retirement
+> forward after Task 10 acceptance. All four London instances and their 98 GiB
+> disks are deleted. The seven-day retention and source-host rollback steps
+> below describe the original migration procedure; they are no longer an
+> available live recovery path. Reprovision replacement infrastructure and
+> recover current target data/files before any reverse cutover. S3 and
+> encrypted off-server recovery materials remain retained. See the
+> [retirement evidence](hetzner-migration-execution.md#task-11-ec2-retirement--2026-10-04).
+
 This procedure moves the four applications to the agreed **CPX22, nbg1,
 Ubuntu 24.04, amd64** and menus to EU R2. It consumes the
 [design](../superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md),
