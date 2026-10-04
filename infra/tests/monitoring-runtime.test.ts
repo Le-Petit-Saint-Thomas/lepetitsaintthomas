@@ -77,6 +77,30 @@ test('deterministic public artifacts exclude secrets and state', async () => {
     false,
   );
 });
+test('protected reconciliations use updates when mode or generation changes', () => {
+  const initial = runStack(config);
+  const changed = runStack({
+    ...config,
+    monitoring: { ...config.monitoring, published: true, reconcileGeneration: 'next' },
+  });
+  for (const name of ['lpst-kuma-runtime', 'lpst-kuma-production-pulse']) {
+    assert.deepEqual(initial.options[name].ignoreChanges, ['triggers']);
+    const before = initial.resources.find((r) => r.name === name)!;
+    const after = changed.resources.find((r) => r.name === name)!;
+    assert.notEqual(before.inputs.update, after.inputs.update);
+    assert.equal(changed.options[name].protect, true);
+  }
+  const generationOnly = runStack({
+    ...config,
+    monitoring: { ...config.monitoring, reconcileGeneration: 'next' },
+  });
+  for (const name of ['lpst-kuma-runtime', 'lpst-kuma-production-pulse']) {
+    assert.notEqual(
+      initial.resources.find((r) => r.name === name)!.inputs.update,
+      generationOnly.resources.find((r) => r.name === name)!.inputs.update,
+    );
+  }
+});
 test('a fresh operator MFA code stays in private runtime stdin', () => {
   const stack = runStack({ ...config, monitoringAdminTotp: '123456' });
   const runtime = stack.resources.find((r) => r.name === 'lpst-kuma-runtime')!;

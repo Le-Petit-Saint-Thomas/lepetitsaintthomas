@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { docker } from './runtime-fixture.mjs';
 import { toolsImage } from './protocol-fixture.mjs';
 test(
-  'real Pulumi Command rejects a mismatched host key before executing an update',
+  'real protected Pulumi Command updates across generations and rejects a mismatched host key',
   { timeout: 240000 },
   () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuma-transport-'));
@@ -95,9 +95,17 @@ test(
         new URL('../../../infra/node_modules', import.meta.url).pathname,
         join(dir, 'node_modules'),
       );
+      const optionsResult = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+        import { runStack, baseConfig, publicKey } from './tests/fixtures/stack.ts';
+        const stack = runStack({ ...baseConfig, monitoring: { enabled: true, sshPublicKey: publicKey(2), runtimeEnabled: true, sshHostKey: publicKey(4), productionSshHostKey: publicKey(5), ageRecipient: 'age1' + 'q'.repeat(58), published: false, reconcileGeneration: 'initial' }, monitoringSshPrivateKey: 'fixture', productionMonitoringSshPrivateKey: 'fixture', monitoringAdminPassword: 'fixture' });
+        console.log(JSON.stringify(stack.options['lpst-kuma-runtime']));
+      `], { cwd: new URL('../../../infra/', import.meta.url).pathname, env, encoding: 'utf8', timeout: 30000 });
+      assert.equal(optionsResult.status, 0, 'Actual runtime options must load');
+      writeFileSync(join(dir, 'runtime-options.json'), optionsResult.stdout.trim());
+      writeFileSync(join(dir, 'generation'), 'initial');
       writeFileSync(
         join(dir, 'index.js'),
-        `import * as p from '@pulumi/pulumi';import * as c from '@pulumi/command';import {readFileSync} from 'node:fs';new c.remote.Command('record',{connection:{host:'127.0.0.1',port:${port},user:'root',privateKey:p.secret(readFileSync('client','utf8')),hostKey:readFileSync('trusted-key','utf8'),dialErrorLimit:1,perDialTimeout:5},create:'echo executed >> /tmp/record',update:'echo executed >> /tmp/record',logging:'none',addPreviousOutputInEnv:false},{additionalSecretOutputs:['stdout','stderr'],customTimeouts:{create:'30s',update:'30s'}});`,
+        `import * as p from '@pulumi/pulumi';import * as c from '@pulumi/command';import {readFileSync} from 'node:fs';const generation=readFileSync('generation','utf8');const operation='# LPST generation '+generation+String.fromCharCode(10)+'echo executed >> /tmp/record';new c.remote.Command('record',{connection:{host:'127.0.0.1',port:${port},user:'root',privateKey:p.secret(readFileSync('client','utf8')),hostKey:readFileSync('trusted-key','utf8'),dialErrorLimit:1,perDialTimeout:5},create:operation,update:operation,triggers:[generation],logging:'none',addPreviousOutputInEnv:false},{...JSON.parse(readFileSync('runtime-options.json','utf8')),customTimeouts:{create:'30s',update:'30s'}});`,
       );
       assert.equal(
         cli(['plugin', 'install', 'resource', 'command', '1.2.1']).status,
@@ -112,6 +120,10 @@ test(
         'Trusted SSH fixture must execute successfully',
       );
       assert.equal(docker('exec', name, 'cat', '/tmp/record'), 'executed');
+      writeFileSync(join(dir, 'generation'), 'published');
+      const update = cli(['up', '--yes']);
+      assert.equal(update.status, 0, 'Protected generation change must update without replacement');
+      assert.equal(docker('exec', name, 'cat', '/tmp/record'), 'executed\nexecuted');
       writeFileSync(
         join(dir, 'trusted-key'),
         readFileSync(join(dir, 'wrong.pub'), 'utf8')
@@ -122,7 +134,7 @@ test(
       const bad = cli(['up', '--yes', '--skip-preview']);
       assert.notEqual(bad.status, 0);
       assert.match(bad.stdout + bad.stderr, /host key|hostkey/i);
-      assert.equal(docker('exec', name, 'cat', '/tmp/record'), 'executed');
+      assert.equal(docker('exec', name, 'cat', '/tmp/record'), 'executed\nexecuted');
       assert.doesNotMatch(bad.stdout + bad.stderr, /BEGIN OPENSSH PRIVATE KEY/);
     } finally {
       docker('rm', '-f', name);

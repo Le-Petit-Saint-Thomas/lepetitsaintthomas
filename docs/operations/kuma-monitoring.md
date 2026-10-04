@@ -37,9 +37,10 @@ A rejected password or missing MFA fails closed; it never resets the owner.
    Preview must add only four monitoring resources/provider bookkeeping, with no
    production or R2 changes. Apply the reviewed preview; verify cloud protection,
    backups, firewall and retained IP through the authenticated API.
-   Use `preview --refresh` for the next stage: server creation assigns the IP
+   Use `preview --refresh` and `up --refresh` for the next stage: server creation assigns the IP
    after the IP resource's initial unassigned outputs were recorded. Refresh
-   must remove that stale update; never apply an unexpected IP assignment change.
+   must remove that stale update in both operations; a preview does not persist
+   the refresh. Never apply an unexpected IP assignment change.
 3. Obtain the new SSH host key through the authenticated Hetzner console. Compare
    it with keyscan and then pin it; keyscan alone does not establish trust. Verify
    cloud-init completion and `/var/lib/lpst-monitoring/bootstrap-complete`.
@@ -52,6 +53,15 @@ A rejected password or missing MFA fails closed; it never resets the owner.
    `ageRecipient`, explicit `reconcileGeneration`, runtime secrets and
    `runtimeEnabled: true`. Keep `published: false` and Telegram initially absent.
    Preview may add only `lpst-kuma-runtime` and `lpst-kuma-production-pulse`.
+   For every runtime change, save/apply an exact refreshed plan targeting
+   `urn:pulumi:prod::lepetitsaintthomas::command:remote:Command::lpst-kuma-runtime`,
+   then save/apply a full refreshed plan for the production pulse (initially inactive).
+   Its secret endpoint exists only after initialization; a single saved plan
+   can reject the later resolved stdin. Apply the target selection in both preview
+   and up; never bypass that plan constraint. The Command1.2.1 SDK replaces
+   changes to its trigger array, so legacy triggers are ignored while reviewed
+   artifact bytes, mode and generation change the bounded update command.
+   Protected commands must update without replacement.
    Apply; owner configuration runs locally through trusted SSH, Kuma stays on
    loopback and the new production timer stays inactive.
 5. Download the completed `.tar.age` snapshot and its private reconciliation

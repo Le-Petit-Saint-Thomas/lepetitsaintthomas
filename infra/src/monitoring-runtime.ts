@@ -22,7 +22,8 @@ export function createMonitoringRuntime(
   if (!runtime) return;
   const artifacts = readMonitoringArtifacts();
   const mode = runtime.published ? 'published' : 'private';
-  const operation = entrypoint(
+  const generation = `# LPST reconciliation generation ${runtime.reconcileGeneration}\n`;
+  const operation = generation + entrypoint(
     '/opt/lpst-monitoring',
     artifacts.files,
     artifacts.payloadSha256,
@@ -54,6 +55,9 @@ export function createMonitoringRuntime(
   const opts: pulumi.CustomResourceOptions = {
     protect: true,
     retainOnDelete: true,
+    // Command 1.2.1 replaces on triggers[*]. Keep legacy trigger state stable;
+    // reviewed bytes, mode and generation instead change the update command.
+    ignoreChanges: ['triggers'],
     additionalSecretOutputs: ['stdout', 'stderr'],
     customTimeouts: { create: '12m', update: '12m' },
   };
@@ -84,7 +88,7 @@ export function createMonitoringRuntime(
   );
   // The heartbeat payload has its own canonical digest, independent of secrets.
   const productionSha = canonicalSha(files);
-  const pulseOperation = entrypoint(
+  const pulseOperation = generation + entrypoint(
     '/opt/lpst',
     files,
     productionSha,
