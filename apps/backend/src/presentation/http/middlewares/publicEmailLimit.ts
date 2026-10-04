@@ -88,7 +88,9 @@ export const buildPublicEmailLimit = ({
       typeof request.body?.email === 'string' ? request.body.email.trim().toLowerCase() : '';
     const ipKey = `ip:${digest(request.ip ?? 'unknown')}`;
     const recipientKey = `recipient:${digest(recipient)}`;
-    const route = request.path.toLowerCase().replace(/\/+$/, '');
+    // Inside the mounted router, path is just '/' (or a slash alias). Use the
+    // mounted endpoint as canonical identity for consumed fields and retries.
+    const route = request.baseUrl.toLowerCase().replace(/\/+$/, '');
     const duplicateKey = `duplicate:${digest(
       `${route}:${fingerprint(route, request.body, recipient)}`,
     )}`;

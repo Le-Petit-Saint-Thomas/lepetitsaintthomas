@@ -177,6 +177,41 @@ describe('public email admission on the real HTTP app', () => {
     expect(records).toHaveLength(route === '/contact' ? 0 : 1);
   });
 
+  // The app mount accepts double-slash aliases that an exact app.post guard
+  // misses. Every accepted spelling must reach the same handler admission.
+  it.each(routes)('shares IP quotas through slash and case aliases of %s', async (route) => {
+    await start();
+    const aliases = [
+      route + '//',
+      route.toUpperCase() + '//',
+      route + '/',
+      route.toUpperCase(),
+      route,
+    ];
+    for (let i = 0; i < 10; i++) {
+      expect(
+        (await send(aliases[i % aliases.length], payload(route, `alias-${i}@example.invalid`)))
+          .status,
+      ).toBe(201);
+    }
+    for (const alias of aliases) {
+      await rejected(alias, payload(route, 'alias-blocked@example.invalid'), undefined, 900);
+    }
+    expect(mails).toHaveLength(route === '/newsletterSubscription' ? 10 : 20);
+    expect(records).toHaveLength(route === '/contact' ? 0 : 10);
+  });
+
+  it.each(routes)('preserves duplicate identity across accepted aliases of %s', async (route) => {
+    await start();
+    const body = payload(route, 'alias-retry@example.invalid');
+    expect((await send(route + '//', body)).status).toBe(201);
+    for (const alias of [route, route + '/', route.toUpperCase() + '//']) {
+      await rejected(alias, { ...body, email: 'ALIAS-RETRY@example.invalid' }, '203.0.113.2', 900);
+    }
+    expect(mails).toHaveLength(route === '/newsletterSubscription' ? 1 : 2);
+    expect(records).toHaveLength(route === '/contact' ? 0 : 1);
+  });
+
   // A route-local limiter or accounting after await admits too many submissions.
   it('shares the rolling 10 per 15 minute IP limit across all routes', async () => {
     await start();

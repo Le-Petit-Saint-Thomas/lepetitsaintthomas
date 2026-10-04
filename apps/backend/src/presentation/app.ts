@@ -103,19 +103,16 @@ export function buildApp(
   });
 
   // One atomic admission budget shared by the public submission routes.
-  app.post(
-    ['/contact', '/booking', '/newsletterSubscription'],
-    buildPublicEmailLimit(options.publicEmailLimit),
-  );
+  const publicEmailLimit = buildPublicEmailLimit(options.publicEmailLimit);
 
   // Routes
   app.use('/auth', router.Auth({ dependencies, router: express.Router() }));
-  app.use('/booking', router.Booking({ dependencies, router: express.Router() }));
+  app.use('/booking', router.Booking({ dependencies, router: express.Router(), publicEmailLimit }));
   app.use(
     '/newsletterSubscription',
-    router.NewsletterSubscription({ dependencies, router: express.Router() }),
+    router.NewsletterSubscription({ dependencies, router: express.Router(), publicEmailLimit }),
   );
-  app.use('/contact', router.Contact({ dependencies, router: express.Router() }));
+  app.use('/contact', router.Contact({ dependencies, router: express.Router(), publicEmailLimit }));
   app.use('/make', router.Make({ dependencies, router: express.Router() }));
   app.use('/gift-card', router.GiftCard({ dependencies, router: express.Router() }));
   app.use('/menu', router.Menu({ dependencies, router: express.Router() }));
