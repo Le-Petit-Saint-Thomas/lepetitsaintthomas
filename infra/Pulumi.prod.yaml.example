@@ -22,3 +22,10 @@ config:
   # dnsPhase or importExistingWebRecords belong in this stack.
   # Menus and encrypted backups use separate private EU R2 buckets;
   # assets.lepetitsaintthomas.com is served through the Hetzner PDF route.
+
+  # Provision first. Runtime is enabled only after console-verified host keys.
+  # lepetitsaintthomas:monitoring:
+  #   enabled: true
+  #   sshPublicKey: ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 monitoring
+  #   runtimeEnabled: false
+  #   published: false

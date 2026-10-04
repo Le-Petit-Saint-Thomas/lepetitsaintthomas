@@ -10,7 +10,7 @@
 
 **Spec:** [Approved monitoring design](../specs/2026-10-04-kuma-hetzner-monitoring-design.md).
 
-**Status:** Written plan awaiting user review. Execution method: **Native**, preserved from the user's earlier selection. Server purchase is already authorized.
+**Status:** Approved for implementation by the user on 2026-10-04. Execution method: **Native**, preserved from the user's earlier selection. Server purchase is already authorized.
 
 ## Global Constraints
 

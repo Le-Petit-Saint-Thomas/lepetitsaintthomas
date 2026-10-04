@@ -1,0 +1,86 @@
+#cloud-config
+# Public SSH keys are populated by renderBootstrap. Runtime credentials arrive only through verified SSH, after provisioning.
+timezone: UTC
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - sqlite3
+  - python3
+  - age
+groups:
+  - docker
+users:
+  - name: root
+    lock_passwd: true
+    ssh_authorized_keys: []
+  - name: deploy
+    shell: /bin/bash
+    groups: [docker]
+    lock_passwd: true
+    sudo: null
+    ssh_authorized_keys: []
+ssh_pwauth: false
+disable_root: false
+swap:
+  filename: /swapfile
+  size: 2147483648
+  maxsize: 2147483648
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-lpst-monitoring.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      PermitRootLogin prohibit-password
+  - path: /etc/docker/daemon.json
+    owner: root:root
+    permissions: '0644'
+    content: |
+      {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}
+  - path: /usr/local/sbin/lpst-monitoring-bootstrap
+    owner: root:root
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      test "$(dpkg --print-architecture)" = amd64
+      bootstrap_tmp=$(mktemp -d)
+      trap 'rm -rf "$bootstrap_tmp"' EXIT
+
+      install -d -m 0755 /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      chmod 0644 /etc/apt/keyrings/docker.asc
+      cat > /etc/apt/sources.list.d/docker.sources <<'DOCKER_REPO'
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: noble
+      Components: stable
+      Architectures: amd64
+      Signed-By: /etc/apt/keyrings/docker.asc
+      DOCKER_REPO
+
+      curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key -o "$bootstrap_tmp/caddy.asc"
+      gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg "$bootstrap_tmp/caddy.asc"
+      curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list
+      chmod 0644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+      apt-get update
+      apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin caddy
+
+      docker compose version
+      caddy version
+
+      install -d -m 0700 -o root -g root /opt/lpst-monitoring /opt/lpst-monitoring/data /opt/lpst-monitoring/state /opt/lpst-monitoring/backups
+      printf ':80 {\n respond "Monitoring is private" 503\n}\n' > /etc/caddy/Caddyfile
+      /usr/sbin/sshd -t
+      systemctl reload ssh
+      systemctl enable --now docker caddy
+      install -d -m 0700 /var/lib/lpst-monitoring
+      touch /var/lib/lpst-monitoring/bootstrap-complete
+runcmd:
+  - [/usr/local/sbin/lpst-monitoring-bootstrap]
