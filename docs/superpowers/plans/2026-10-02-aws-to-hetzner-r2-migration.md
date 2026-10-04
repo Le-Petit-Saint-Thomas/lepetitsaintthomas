@@ -537,3 +537,32 @@ still applying before cutover.
   maintenance window. Final frozen data, target application TLS, Google auth,
   live functional acceptance and actual automatic delivery are still unexecuted.
   No Task 10 operational checkbox is marked complete.
+
+Preparation is committed as `f0e37d4` and published in draft
+[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22).
+Fresh-context whole-branch review found zero Critical/Important issues and judged
+draft publication safe. One deferred Minor: the runbook's general TTL sentence
+could explicitly say to retain TTLs already below 300 seconds; the concrete
+five-record shortening list already preserves the retired apex's 60-second TTL.
+This draft must remain off main until the coordinated target/automatic-delivery
+stage. Final-head GitHub CI is checked separately from the passed local tests.
+
+Review scope rulings, with their remaining costs:
+
+- Task 1 Docker/importer behavior is unchanged; accepted prior builds and the
+  fresh frozen install stand. Missed dependency drift requires image validation
+  before activation.
+- Task 2/9 infrastructure code is unchanged; authenticated current API and
+  prior protected preview/apply evidence stand. Unobserved provider drift blocks
+  a future apply and does not authorize resource replacement.
+- Task 5 rollout/lock/rollback code is unchanged; fresh Linux/workflow contracts
+  and accepted live rehearsal stand. Missed interleaving requires reconciliation
+  under the shared lock before resume.
+- Task 3 menu/storage code is unchanged; fresh backend tests and accepted PDF/R2
+  rehearsal stand. Any final object/metadata drift blocks the frozen-data gate.
+- Single-writer activation and reverse recovery remain unexecuted, with every
+  live Task 10 row pending. Assuming completion would risk data loss.
+- Exploitability, credential rotation, real OAuth/application TLS and private
+  recovery need operational evidence. Audit remains blocking, questions remain
+  pending, and encrypted runtime recovery was reverified privately; failed gates
+  require correction before activation.

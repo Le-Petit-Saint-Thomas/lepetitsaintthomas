@@ -230,6 +230,14 @@ fresh full root tests (backend 132, infra 28, Linux 79 and website checks), the
 These checks validate the repository preparation; they do not fulfill the live
 operational acceptance rows below.
 
+Preparation `f0e37d4` is published in draft
+[PR #22](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/22).
+Fresh-context review found no blocking preparation defect; the general runbook
+TTL wording has one deferred clarification about retaining values below 300.
+The exact five-record shortening list already preserves the legacy 60-second TTL.
+No user input resolving the operational prerequisites was received before this
+preparation handoff. Keep the draft off main until coordinated activation.
+
 | Event / evidence | UTC / outcome |
 | --- | --- |
 | Agreed maintenance window, accepted candidate and recovery kit | Pending |
