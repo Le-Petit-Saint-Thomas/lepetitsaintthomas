@@ -1,3 +1,4 @@
+import { createMonitoringRuntime } from './src/monitoring-runtime.js';
 import { readMonitoringConfig } from './src/monitoring-config.js';
 import { createMonitoringInfrastructure } from './src/monitoring.js';
 import { readInfrastructureConfig } from './src/config.js';
@@ -19,3 +20,4 @@ export const menusPublicBaseUrl = storage.menusPublicBaseUrl;
 
 const monitoringHost = monitoringConfig ? createMonitoringInfrastructure(monitoringConfig) : undefined;
 export const monitoring = monitoringHost ? { ...monitoringHost, url: 'https://monitoring.lepetitsaintthomas.com' } : undefined;
+if (monitoringConfig && monitoringHost) createMonitoringRuntime(monitoringConfig, monitoringHost, host);

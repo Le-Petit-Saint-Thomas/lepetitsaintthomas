@@ -74,6 +74,16 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Sharp edges
 
+- **Dedicated Kuma lifecycle lives in `deploy/monitoring/`.** The optional infra
+  config provisions a protected CX23; runtime requires console-verified SSH host
+  keys and secret stdin. `docs/operations/kuma-monitoring.md` defines private
+  setup, SQLite/age snapshots, bound isolated-recovery attestation and publication.
+  `infra:test` includes the real Docker suite; `infra:test:transport` separately
+  requires the pinned CLI and exercises Command's actual host-key rejection.
+  The new production pulse installs under the existing deploy lock and preserves
+  privileged helpers/backup units. After owner MFA is enabled, runtime updates
+  require a fresh `monitoringAdminTotp`; never reset ownership to bypass it.
+
 - **Hetzner runtime preparation lives in `deploy/hetzner/`.** Its README defines
   the `/opt/lpst` file contract, shared `deploy.lock`, digest rollout and privileged
   config installer. `infra:test` includes the Linux deployment tests (Docker on

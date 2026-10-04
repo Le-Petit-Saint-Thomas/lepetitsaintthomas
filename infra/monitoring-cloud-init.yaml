@@ -80,6 +80,8 @@ write_files:
       /usr/sbin/sshd -t
       systemctl reload ssh
       systemctl enable --now docker caddy
+      # Read this public fingerprint in the authenticated provider console.
+      ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | tee /dev/tty1 /dev/ttyS0
       install -d -m 0700 /var/lib/lpst-monitoring
       touch /var/lib/lpst-monitoring/bootstrap-complete
 runcmd:

@@ -103,6 +103,14 @@ Use [`infra/Pulumi.prod.yaml.example`](infra/Pulumi.prod.yaml.example) as the op
 
 Retired Cloudflare DNS inputs (`restaurantZoneId`, `housingZoneId`, `webRecords`, `dnsPhase`, `importExistingWebRecords`) are rejected. Remove them when adopting the Task 9 contract; preserve the original OVH exports for cutover and rollback.
 
+Optional `monitoring` configuration provisions a protected CX23 in Nuremberg for
+Uptime Kuma. Provisioning, private owner setup, verified encrypted recovery and
+publication are separate stages; existing production and R2 resources stay intact.
+See the [monitoring runbook](docs/operations/kuma-monitoring.md) for private inputs,
+Telegram activation, MFA, trusted SSH and lifecycle commands. `infra:test` includes
+the real Docker monitoring suite; `infra:test:transport` runs the additional local
+Pulumi/SSH recorder fixture. No cloud credentials are needed by either fixture.
+
 Stack outputs are `publicIpv4`, `serverId`, `menusBucketName`, `backupsBucketName`, `r2Endpoint` and `menusPublicBaseUrl` (`pulumi.Output<string>`), plus `sshUsername` (`deploy`, string). The R2 endpoint is `https://<account-id>.eu.r2.cloudflarestorage.com`, with S3 region `auto`. Both Standard buckets use EU jurisdiction, have no public custom domain and disable `r2.dev` access. Backup objects expire after 30 days. Use separate bucket-scoped S3 runtime credentials for menus and backups.
 
 OVH's `assets.lepetitsaintthomas.com` record points to Hetzner. Caddy forwards only GET/HEAD/OPTIONS under `/menus/` to the backend's `/menu/files/menus/` route, stripping cookies and authorization. That public route streams PDFs from the configured menu bucket, supports byte ranges and cache validators, and applies its own read-only CORS policy before API sessions. It exposes no backup keys or write endpoints. See `tests/presentation/menuFiles.test.ts` in the backend and the real Caddy deployment test for this boundary.
