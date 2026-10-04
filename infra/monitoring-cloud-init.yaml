@@ -50,6 +50,8 @@ write_files:
       set -euo pipefail
       export DEBIAN_FRONTEND=noninteractive
       test "$(dpkg --print-architecture)" = amd64
+      # Establish host trust even if later package/bootstrap work needs recovery.
+      ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | tee /dev/tty1 /dev/ttyS0
       bootstrap_tmp=$(mktemp -d)
       trap 'rm -rf "$bootstrap_tmp"' EXIT
 
@@ -77,11 +79,13 @@ write_files:
 
       install -d -m 0700 -o root -g root /opt/lpst-monitoring /opt/lpst-monitoring/data /opt/lpst-monitoring/state /opt/lpst-monitoring/backups
       printf ':80 {\n respond "Monitoring is private" 503\n}\n' > /etc/caddy/Caddyfile
+      # Ubuntu 24.04 can defer this directory until ssh.socket first activates.
+      install -d -m 0755 /run/sshd
       /usr/sbin/sshd -t
-      systemctl reload ssh
+      systemctl reload-or-restart ssh
       systemctl enable --now docker caddy
-      # Read this public fingerprint in the authenticated provider console.
-      ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | tee /dev/tty1 /dev/ttyS0
+      # Package installation may already have started Caddy with its default page.
+      systemctl reload caddy
       install -d -m 0700 /var/lib/lpst-monitoring
       touch /var/lib/lpst-monitoring/bootstrap-complete
 runcmd:

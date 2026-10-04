@@ -37,9 +37,17 @@ A rejected password or missing MFA fails closed; it never resets the owner.
    Preview must add only four monitoring resources/provider bookkeeping, with no
    production or R2 changes. Apply the reviewed preview; verify cloud protection,
    backups, firewall and retained IP through the authenticated API.
+   Use `preview --refresh` for the next stage: server creation assigns the IP
+   after the IP resource's initial unassigned outputs were recorded. Refresh
+   must remove that stale update; never apply an unexpected IP assignment change.
 3. Obtain the new SSH host key through the authenticated Hetzner console. Compare
    it with keyscan and then pin it; keyscan alone does not establish trust. Verify
    cloud-init completion and `/var/lib/lpst-monitoring/bootstrap-complete`.
+   Ubuntu 24.04 socket activation can leave `/run/sshd` absent before the first
+   SSH connection. The bootstrap explicitly prepares it, activates SSH and
+   reloads Caddy's private route after package installation. If an initial run
+   failed, establish host trust through the authenticated console before
+   installing/rerunning the tested public bootstrap helper on this host only.
 4. Set `sshHostKey`, the already verified `productionSshHostKey`, public
    `ageRecipient`, explicit `reconcileGeneration`, runtime secrets and
    `runtimeEnabled: true`. Keep `published: false` and Telegram initially absent.

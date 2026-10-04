@@ -10,4 +10,4 @@ export LPST_MONITORING_TEST_IMAGE=$image
 shopt -s nullglob
 integration=(deploy/monitoring/tests/*.integration.test.mjs)
 if (( ${#integration[@]} )); then node --test "${integration[@]}"; fi
-docker run --rm --network none -v "$repo:/workspace:ro" -w /workspace "$image" node --test deploy/monitoring/tests/*.linux.test.mjs
+docker run --rm --network none -e LPST_MONITORING_LINUX_FIXTURE=1 -v "$repo:/workspace:ro" -w /workspace "$image" node --test deploy/monitoring/tests/*.linux.test.mjs
