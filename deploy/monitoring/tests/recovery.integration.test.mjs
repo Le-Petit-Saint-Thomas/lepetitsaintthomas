@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, writeFileSync, mkdirSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import {
@@ -19,6 +19,22 @@ import { reconcileKuma } from '../scripts/configure.mjs';
 test('encrypted configured snapshot restores the owner and managed identities in isolation', async () => {
   const f = await startKumaFixture();
   let restored, volume;
+  // Root tools create private archives on Linux. Return only the scratch bind
+  // mount to the runner's UID/GID; the live data volume is never mounted here.
+  const reclaimScratchOwnership = () =>
+    docker(
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '-v',
+      f.root + ':/fixture',
+      toolsImage,
+      'chown',
+      '-Rh',
+      `${process.getuid()}:${process.getgid()}`,
+      '/fixture',
+    );
   try {
     mkdirSync(join(f.root, 'state'));
     mkdirSync(join(f.root, 'runtime'));
@@ -89,7 +105,9 @@ test('encrypted configured snapshot restores the owner and managed identities in
       '/opt/lpst-monitoring/backups',
       recipient,
     );
+    reclaimScratchOwnership();
     const archive = join(f.root, 'backups', snapshot.split('/').pop());
+    assert.equal(statSync(archive).mode & 0o777, 0o600);
     assert.ok(readFileSync(archive).length > 100);
     docker(
       ...base,
@@ -100,6 +118,11 @@ test('encrypted configured snapshot restores the owner and managed identities in
       'mkdir /opt/lpst-monitoring/restore; age -d -i /opt/lpst-monitoring/identity "$1" | tar -C /opt/lpst-monitoring/restore -xf -',
       'bash',
       snapshot,
+    );
+    reclaimScratchOwnership();
+    assert.equal(
+      statSync(join(f.root, 'restore/state/owner-ready.json')).mode & 0o777,
+      0o600,
     );
     assert.equal(
       docker(
@@ -185,6 +208,7 @@ test('encrypted configured snapshot restores the owner and managed identities in
   } finally {
     if (restored) await stopKumaFixture(restored);
     if (volume) docker('volume', 'rm', volume);
+    reclaimScratchOwnership();
     await stopKumaFixture(f);
   }
 });
