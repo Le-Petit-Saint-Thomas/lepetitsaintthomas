@@ -413,9 +413,9 @@ model AlertEvent {
   @@map("alert_event")
 }
 
-/// V2 tables intentionally do not read the V1 ledger or product projection.
+/// Mercurial tables intentionally do not read the V1 ledger or product projection.
 /// Composite foreign keys and immutable export triggers are enforced by SQL migration.
-model V2Document {
+model MercurialDocument {
   id String @id
   establishmentId String
   contentHash String
@@ -431,7 +431,7 @@ model V2Document {
   @@index([establishmentId, createdAt])
   @@map("v2_document")
 }
-model V2DocumentOrigin {
+model MercurialDocumentOrigin {
   id String @id
   establishmentId String
   documentId String
@@ -443,7 +443,7 @@ model V2DocumentOrigin {
   @@index([establishmentId, documentId])
   @@map("v2_document_origin")
 }
-model V2ImportTask {
+model MercurialImportTask {
   id String @id
   establishmentId String
   documentId String
@@ -461,7 +461,7 @@ model V2ImportTask {
   @@index([establishmentId, status, nextAttemptAt])
   @@map("v2_import_task")
 }
-model V2GmailCheckpoint {
+model MercurialGmailCheckpoint {
   id String @id
   establishmentId String
   connectionId String @unique
@@ -482,7 +482,7 @@ model V2GmailCheckpoint {
   @@unique([establishmentId, connectionId])
   @@map("v2_gmail_checkpoint")
 }
-model V2GmailMessage {
+model MercurialGmailMessage {
   id String @id
   establishmentId String
   checkpointId String
@@ -502,7 +502,7 @@ model V2GmailMessage {
   @@index([establishmentId, status, nextAttemptAt])
   @@map("v2_gmail_message")
 }
-model V2Invoice {
+model MercurialInvoice {
   id String @id
   establishmentId String
   documentId String
@@ -523,7 +523,7 @@ model V2Invoice {
   @@index([establishmentId, invoiceDate])
   @@map("v2_invoice")
 }
-model V2InvoiceLine {
+model MercurialInvoiceLine {
   id String @id
   establishmentId String
   invoiceId String
@@ -543,7 +543,7 @@ model V2InvoiceLine {
   @@index([establishmentId, variantKey])
   @@map("v2_invoice_line")
 }
-model V2Inventory {
+model MercurialInventory {
   id String @id
   establishmentId String
   date DateTime @db.Date
@@ -554,7 +554,7 @@ model V2Inventory {
   @@index([establishmentId, date])
   @@map("v2_inventory")
 }
-model V2InventoryLine {
+model MercurialInventoryLine {
   id String @id
   establishmentId String
   inventoryId String
@@ -572,7 +572,7 @@ model V2InventoryLine {
   @@index([establishmentId, inventoryId, position])
   @@map("v2_inventory_line")
 }
-model V2ExportSnapshot {
+model MercurialExportSnapshot {
   id String @id
   establishmentId String
   inventoryId String
@@ -587,7 +587,7 @@ model V2ExportSnapshot {
 }
 
 /// Operator archive identity is a content hash; paths and raw message content stay private.
-model V2ArchiveCheckpoint {
+model MercurialArchiveCheckpoint {
   id String @id
   establishmentId String
   archiveHash String

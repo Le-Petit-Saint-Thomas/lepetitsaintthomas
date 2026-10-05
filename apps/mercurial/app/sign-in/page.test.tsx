@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -9,10 +9,20 @@ const redirect = vi.hoisted(() =>
   })
 );
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 vi.mock("next/navigation", () => ({ redirect }));
 
 import SignInPage from "./page";
+import { SignInButton } from "./sign-in-button";
+
+function callbackIn(node: ReactNode): string | undefined {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement<{ children?: ReactNode; callbackURL?: string }>(child)) continue;
+    if (child.type === SignInButton) return child.props.callbackURL;
+    const nested = callbackIn(child.props.children);
+    if (nested) return nested;
+  }
+}
 
 describe("page de connexion", () => {
   beforeEach(() => {
@@ -44,7 +54,20 @@ describe("page de connexion", () => {
       searchParams: Promise.resolve({ callbackURL: "https://evil.test" }),
     });
     expect(page).toBeTruthy();
+    expect(callbackIn(page)).toBe("/");
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  test.each(["//evil.test", "/\\evil.test", "/sign-in?view=private", "/sign-in/nested", "/\nevil.test"])("empêche une redirection de connexion non sûre: %s", async (callbackURL) => {
+    getSession.mockResolvedValue(null);
+    const page = await SignInPage({ searchParams: Promise.resolve({ callbackURL }) });
+    expect(callbackIn(page)).toBe("/");
+  });
+
+  test("garde une vue locale valide sans recopier le vérificateur OAuth", async () => {
+    getSession.mockResolvedValue(null);
+    const page = await SignInPage({ searchParams: Promise.resolve({ callbackURL: "/?view=inventory&neon_auth_session_verifier=PRIVATE_VERIFIER" }) });
+    expect(callbackIn(page)).toBe("/?view=inventory");
   });
 
   test("affiche une erreur française quand Google renvoie error=", async () => {

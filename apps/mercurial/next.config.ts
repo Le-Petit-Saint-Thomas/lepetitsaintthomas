@@ -15,8 +15,9 @@ const monorepoRoot = findMonorepoRoot(nextConfigDirectory());
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
+  output: "standalone",
   outputFileTracingRoot: monorepoRoot,
-  transpilePackages: ["@repo/auth", "@repo/database", "@repo/design-system"],
+  transpilePackages: ["@lpst/mercurial-auth", "@lpst/mercurial-database", "@lpst/mercurial-design-system"],
   serverExternalPackages: ["@aws-sdk/client-s3", "unpdf", "pdfjs-dist", "@napi-rs/canvas"],
   // The PDF child resolves these at runtime. Native canvas packages are direct
   // optional dependencies so their traced application paths remain resolvable

@@ -1,5 +1,5 @@
-import { sanitizeCaptureEvent, sanitizeCaptureSummary, type CaptureEvent, type CaptureSummary } from "./extraction-v2/provider-attempt-capture";
-import { sanitizeProviderDiagnostic, type ProviderCallDiagnostic } from "./extraction-v2/provider-diagnostics";
+import { sanitizeCaptureEvent, sanitizeCaptureSummary, type CaptureEvent, type CaptureSummary } from "./extraction/provider-attempt-capture";
+import { sanitizeProviderDiagnostic, type ProviderCallDiagnostic } from "./extraction/provider-diagnostics";
 // Server only: never import this module from a client component.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -14,7 +14,7 @@ const stages = ["request", "authorization", "oauth_state", "token_exchange", "pr
 const actions = ["approve-line", "reject-line", "approve-document", "reject-document", "correct-line", "set-stock", "create-product", "update-product", "save-snapshot", "close-snapshot", "reopen-snapshot"] as const;
 const reasons = ["unauthenticated", "forbidden", "not_found", "invalid_input", "too_large", "ocr_unavailable", "encrypted", "corrupt", "empty", "sparse_text", "deadline", "typesafe_unavailable", "upstream", "revision_conflict", "lease_busy", "reconnect_required", "history_expired", "unknown"] as const;
 const counters = ["bytes", "files", "pages", "lines", "reviewLines", "confirmedLines", "processedMessages", "totalMessages", "discoveredDocuments", "importedDocuments", "duplicateDocuments", "failures", "attempted", "completed", "failed", "continued", "deferred", "processed", "matched", "created", "confirmed", "remaining", "counted", "uncounted", "zeroCounts"] as const;
-const routes = ["auth", "auth.guard", "ledger.read", "ledger.write", "ledger.match", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "v2.api"] as const;
+const routes = ["auth", "auth.guard", "ledger.read", "ledger.write", "ledger.match", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "mercurial.api"] as const;
 export type LogFields = {
   outcome: typeof outcomes[number]; stage?: typeof stages[number]; action?: typeof actions[number]; reason?: typeof reasons[number];
   route?: typeof routes[number];
@@ -27,7 +27,7 @@ export type LogFields = {
 
 /** Opaque, deployment-stable reference. No user, mailbox, object key or content hash is logged verbatim. */
 export function logRef(value: string): string {
-  return createHmac("sha256", process.env.BETTER_AUTH_SECRET || ephemeralKey).update(value).digest("hex").slice(0, 24);
+  return createHmac("sha256", process.env.NEON_AUTH_COOKIE_SECRET || ephemeralKey).update(value).digest("hex").slice(0, 24);
 }
 export function setLogContext(values: Partial<Omit<LogContext, "requestId">>): void {
   const current = context.getStore();

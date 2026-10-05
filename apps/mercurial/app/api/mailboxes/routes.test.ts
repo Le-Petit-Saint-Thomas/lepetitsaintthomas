@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
-const listV2GmailConnections = vi.hoisted(() => vi.fn());
-const synchronizeAllMailboxesV2 = vi.hoisted(() => vi.fn());
-const synchronizeMailboxV2 = vi.hoisted(() => vi.fn());
+const listMercurialGmailConnections = vi.hoisted(() => vi.fn());
+const synchronizeAllMailboxesMercurial = vi.hoisted(() => vi.fn());
+const synchronizeMailboxMercurial = vi.hoisted(() => vi.fn());
 const matchEstablishmentLedger = vi.hoisted(() => vi.fn());
 const matchConnectedMailboxLedgers = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
-vi.mock("@/lib/imports-v2/gmail", () => ({
-  listV2GmailConnections,
-  synchronizeAllMailboxesV2,
-  synchronizeMailboxV2,
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
+vi.mock("@/lib/imports/gmail", () => ({
+  listMercurialGmailConnections,
+  synchronizeAllMailboxesMercurial,
+  synchronizeMailboxMercurial,
 }));
 vi.mock("@/lib/auto-match", () => ({
   matchEstablishmentLedger,
@@ -19,8 +19,8 @@ vi.mock("@/lib/auto-match", () => ({
 }));
 vi.mock("@/lib/ai/typesafe", () => ({ matchProductWithTypeSafe: vi.fn() }));
 
-vi.mock("@/lib/v2/data", async (original) => ({
-  ...(await original<typeof import("@/lib/v2/data")>()),
+vi.mock("@/lib/mercurial/data", async (original) => ({
+  ...(await original<typeof import("@/lib/mercurial/data")>()),
   accessContextForUser: async (userId: string) => ({
     userId,
     establishmentId: "tenant",
@@ -33,15 +33,15 @@ import { POST as manualSync } from "./[id]/sync/route";
 
 beforeEach(() => {
   getSession.mockReset();
-  listV2GmailConnections.mockReset().mockResolvedValue([]);
-  synchronizeAllMailboxesV2.mockReset().mockResolvedValue({
+  listMercurialGmailConnections.mockReset().mockResolvedValue([]);
+  synchronizeAllMailboxesMercurial.mockReset().mockResolvedValue({
     attempted: 1,
     completed: 1,
     failed: 0,
     continued: 0,
     deferred: 0,
   });
-  synchronizeMailboxV2.mockReset().mockResolvedValue({
+  synchronizeMailboxMercurial.mockReset().mockResolvedValue({
     connectionId: "connection-1",
     state: "done",
     processedMessages: 1,
@@ -74,7 +74,7 @@ describe("APIs Gmail", () => {
       new Request("http://localhost:3000/api/mailboxes"),
     );
     expect(response.status).toBe(401);
-    expect(listV2GmailConnections).not.toHaveBeenCalled();
+    expect(listMercurialGmailConnections).not.toHaveBeenCalled();
   });
 
   test("expose l'état des boîtes", async () => {
@@ -97,7 +97,7 @@ describe("APIs Gmail", () => {
       }),
     );
     expect(authorized.status).toBe(200);
-    expect(synchronizeAllMailboxesV2).toHaveBeenCalledTimes(1);
+    expect(synchronizeAllMailboxesMercurial).toHaveBeenCalledTimes(1);
   });
 
   test("accepte CRON_SECRET Vercel quand GMAIL_CRON_SECRET est absent", async () => {
@@ -113,7 +113,7 @@ describe("APIs Gmail", () => {
 
   test("le cron expose les échecs et les reprises dans son corps", async () => {
     process.env.GMAIL_CRON_SECRET = "synthetic-cron-secret";
-    synchronizeAllMailboxesV2.mockResolvedValue({
+    synchronizeAllMailboxesMercurial.mockResolvedValue({
       attempted: 2,
       completed: 1,
       failed: 1,
@@ -135,7 +135,7 @@ describe("APIs Gmail", () => {
       deferred: 0,
     });
 
-    synchronizeAllMailboxesV2.mockResolvedValue({
+    synchronizeAllMailboxesMercurial.mockResolvedValue({
       attempted: 1,
       completed: 0,
       failed: 0,
@@ -159,7 +159,7 @@ describe("APIs Gmail", () => {
       }),
     );
     try {
-      synchronizeAllMailboxesV2.mockRejectedValueOnce(
+      synchronizeAllMailboxesMercurial.mockRejectedValueOnce(
         new Error("PRIVATE_PROVIDER_PAYLOAD"),
       );
       const response = await cron(
@@ -196,7 +196,7 @@ describe("APIs Gmail", () => {
       { params: Promise.resolve({ id: "connection-1" }) },
     );
     expect(response.status).toBe(200);
-    expect(synchronizeMailboxV2).toHaveBeenCalledWith(
+    expect(synchronizeMailboxMercurial).toHaveBeenCalledWith(
       "connection-1",
       "user-1",
       { resumeSuspended: true },

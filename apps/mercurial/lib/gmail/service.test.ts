@@ -195,7 +195,7 @@ type MemoryDatabase = ReturnType<typeof memoryDatabase>;
 const importPdf = vi.hoisted(() => vi.fn());
 let memory: MemoryDatabase;
 
-vi.mock("@repo/database", () => ({
+vi.mock("@lpst/mercurial-database", () => ({
   get database() {
     return memory.database;
   },

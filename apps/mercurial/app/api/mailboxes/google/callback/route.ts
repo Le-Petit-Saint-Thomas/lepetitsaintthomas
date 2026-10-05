@@ -2,7 +2,7 @@ import { bindLogContext, logEvent, logRef, observe, setLogContext, withRouteLog 
 import { createGmailApi } from "@/lib/gmail/api";
 import { consumeGmailOAuthState, exchangeGmailAuthorizationCode } from "@/lib/gmail/oauth";
 import { saveGmailConnection } from "@/lib/gmail/service";
-import { synchronizeMailboxV2 } from "@/lib/imports-v2/gmail";
+import { synchronizeMailboxMercurial } from "@/lib/imports/gmail";
 import { GMAIL_REVOKE_ENDPOINT, gmailConfig } from "@/lib/gmail/config";
 import { after, NextResponse } from "next/server";
 
@@ -38,7 +38,7 @@ export const GET = withRouteLog("gmail.callback", async function GET(request: Re
     // before the historical import had run at all; the bounded continuation keeps
     // the callback inside the function's runtime budget and the durable queue lets
     // the cron finish whatever this call cannot.
-    after(bindLogContext(() => synchronizeMailboxV2(connection.id, consumed.userId, {resumeSuspended:true}).catch((error) => {
+    after(bindLogContext(() => synchronizeMailboxMercurial(connection.id, consumed.userId, {resumeSuspended:true}).catch((error) => {
       logEvent("gmail.sync", { outcome: "failed", stage: "initial_sync", error });
     })));
     logEvent("gmail.callback", { outcome: "success", stage: "connection" });

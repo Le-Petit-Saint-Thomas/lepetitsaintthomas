@@ -16,10 +16,11 @@
     "format:check": "oxfmt --check",
     "prepare": "node scripts/prepare-husky.mjs",
     "mercurial:test:database": "bash scripts/mercurial/test-database.sh",
-    "mercurial:test:v2:database": "bash scripts/mercurial/verify-v2-database.sh",
+    "mercurial:verify:database": "bash scripts/mercurial/verify-database.sh",
+    "mercurial:test:screening": "vitest run --config services/mercurial/invoice-screening/vitest.config.mts",
     "mercurial:dev": "pnpm --filter @lpst/mercurial dev",
-    "mercurial:build": "pnpm --filter @repo/database build && pnpm --filter @lpst/mercurial build",
-    "mercurial:typecheck": "pnpm --filter @repo/database build && pnpm --filter @lpst/mercurial typecheck",
+    "mercurial:build": "pnpm --filter @lpst/mercurial-database build && pnpm --filter @lpst/mercurial build",
+    "mercurial:typecheck": "pnpm --filter @lpst/mercurial-database build && pnpm --filter @lpst/mercurial typecheck",
     "mercurial:verify:deployment": "pnpm --filter @lpst/mercurial verify:deployment"
   },
   "devDependencies": {

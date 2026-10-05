@@ -152,7 +152,7 @@ const fake = vi.hoisted(() => {
   };
 });
 
-vi.mock("@repo/database", () => ({ database: fake.database }));
+vi.mock("@lpst/mercurial-database", () => ({ database: fake.database }));
 
 import { applyLedgerAction } from "./actions";
 import { matchEstablishmentLedger } from "./auto-match";

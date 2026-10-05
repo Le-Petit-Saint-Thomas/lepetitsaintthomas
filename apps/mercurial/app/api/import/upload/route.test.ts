@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), importPdf: vi.fn() }));
-vi.mock("@repo/auth/server", () => ({ getSession: mocks.session }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/importer/service", () => ({ importPdf: mocks.importPdf }));
 import { POST, maxDuration } from "./route";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-contract";

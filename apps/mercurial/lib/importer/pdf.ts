@@ -85,7 +85,7 @@ async function embeddedText(pdfPath: string, signal?: AbortSignal): Promise<{ te
   }
 }
 
-/** Pure-JS text layer for hosts without pdftotext (Vercel). Layout is weaker than Poppler. */
+/** Pure-JS text layer for hosts without pdftotext. Layout is weaker than Poppler. */
 export async function javascriptPdfText(pdfPath: string, signal?: AbortSignal): Promise<{ text: string; pages: number; error?: string; state?: "encrypted" | "corrupt" }> {
   signal?.throwIfAborted();
   try {

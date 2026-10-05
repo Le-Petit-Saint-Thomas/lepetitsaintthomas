@@ -51,6 +51,24 @@ jobs:
         if: '!cancelled()'
         run: |
           ssh -F "$LPST_SSH_CONFIG" lpst bash -s < deploy/hetzner/scripts/check-host.sh
+      - name: Check Mercurial HTTPS and authentication boundaries
+        if: '!cancelled()'
+        run: |
+          # Preserve original host checks until Mercurial has a saved digest.
+          configured=0
+          ssh -F "$LPST_SSH_CONFIG" lpst 'test -f /opt/lpst/image-refs.env || exit 2; if grep -q "^MERCURIAL_IMAGE=" /opt/lpst/image-refs.env; then exit 0; else exit 3; fi' || configured=$?
+          case "$configured" in
+            0) ;;
+            3) echo 'Mercurial has no installed digest; optional check skipped.'; exit 0 ;;
+            *) echo 'Unable to verify optional Mercurial image state.' >&2; exit 1 ;;
+          esac
+          origin=https://mercurial.lepetitsaintthomas.com
+          ready=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 15 "$origin/api/auth/ok") || ready=000
+          denied=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 15 "$origin/api/mercurial/inventories") || denied=000
+          echo "Mercurial: auth HTTP $ready, anonymous inventory HTTP $denied"
+          [[ $ready == 200 && $denied == 401 ]]
       - name: Report check latency and Actions usage
         if: always()
         env:
@@ -58,7 +76,7 @@ jobs:
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
-            echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
+            echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all original loopback services, configured Mercurial authentication boundaries and an application database read."
             echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
             echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
           } >> "$GITHUB_STEP_SUMMARY"

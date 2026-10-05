@@ -1,5 +1,5 @@
 {
-  "extends": "@repo/typescript-config/nextjs.json",
+  "extends": "@lpst/mercurial-typescript-config/nextjs.json",
   "compilerOptions": {
     "baseUrl": ".",
     "plugins": [
@@ -8,8 +8,8 @@
       }
     ],
     "paths": {
-      "@repo/*": ["../*"],
-      "@repo/design-system/*": ["./*"]
+      "@lpst/mercurial-*": ["../*"],
+      "@lpst/mercurial-design-system/*": ["./*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],

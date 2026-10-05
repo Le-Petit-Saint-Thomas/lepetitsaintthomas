@@ -75,6 +75,8 @@ allowBuilds:
   '@prisma/engines': true
   '@swc/core': true
   canvas: false
+  # Neon Auth's UI dependency carries core-js's informational postinstall.
+  core-js: false
   esbuild: true
   nx: true
   prisma: true

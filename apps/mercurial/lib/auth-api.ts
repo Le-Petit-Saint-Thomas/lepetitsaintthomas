@@ -1,4 +1,4 @@
-import { getSession, type Session } from "@repo/auth/server";
+import { getSession, type Session } from "@lpst/mercurial-auth/server";
 import { logEvent, logRef, setLogContext } from "./server-log";
 
 export type ApiAuthResult =

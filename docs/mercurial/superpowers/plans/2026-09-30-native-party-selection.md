@@ -31,7 +31,7 @@
 
 ## Task 1: Bounded PDF geometry and whole-region catalog
 
-**Files:** Modify `apps/mercurial/lib/extraction-v2/pdf.ts`, `worker-source.ts`, `contracts.ts`; create `native-party-catalog.ts` and `native-party-catalog.test.ts`; extend reader tests only where behavior changes.
+**Files:** Modify `apps/mercurial/lib/extraction/pdf.ts`, `worker-source.ts`, `contracts.ts`; create `native-party-catalog.ts` and `native-party-catalog.test.ts`; extend reader tests only where behavior changes.
 
 **Interfaces:**
 - Extend `PdfPage` with optional `nativeLayout` using the already reviewed held geometry structure: version/sourceHash/page/viewBox/rotation/viewport/hasRaster and ordered original text items with source index, str, transform, width, height, dir, hasEOL. Add bounded fontName and corresponding PDF.js ascent/descent/vertical styles for font-metric adjacency; missing/unsupported metrics cannot silently become positive geometry.
@@ -73,5 +73,5 @@
 - [ ] **Step 1: Review each task diff against its brief before accepting dependent changes.** Resolve findings through the author and a scoped rereview; preserve private reports and historical failures.
 - [ ] **Step 2: Probe the already-informed original offline through actual reader/catalog and source gate.** A manually authored selection is a structural feasibility test only. Confirm the real buyer/footer stay whole and financial fields are unchanged. Freeze diagnostic source SHA, source/image/catalog hashes, saved financial request/response hashes and one-call budget before network use.
 - [ ] **Step 3: Make at most one new native-selector diagnostic call after reviewed offline success.** No retry, no new visual-prompt tuning, no key cycling. Exact-match replay the saved financial request if compatible; independently inspect unchanged observations and actual ready prices. Preserve first result even on failure. This remains an informed hybrid diagnostic, not independent qualification.
-- [ ] **Step 4: Run `pnpm mercurial:test:v2:database`, `pnpm mercurial:typecheck`, `pnpm mercurial:build` with the existing synthetic CI environment, and `pnpm mercurial:verify:deployment` on the final candidate.** Expected: all tests pass, migrations preserve legacy state, production build and PDF/native packaging pass. Do not repeat broad gates without code changes or a specific unresolved concern.
+- [ ] **Step 4: Run `pnpm mercurial:verify:database`, `pnpm mercurial:typecheck`, `pnpm mercurial:build` with the existing synthetic CI environment, and `pnpm mercurial:verify:deployment` on the final candidate.** Expected: all tests pass, migrations preserve legacy state, production build and PDF/native packaging pass. Do not repeat broad gates without code changes or a specific unresolved concern.
 - [ ] **Step 5: Publish the verified clean tree using sanitized `git commit-tree` with the current public release as parent; privacy-scan tracked content and private credentials before a normal non-force push.** Verify CI on the exact published SHA. State source/Preview differences explicitly; do not claim real corpus or David acceptance from this patch.

@@ -1,13 +1,13 @@
 "use client";
 
-import { Avatar, AvatarFallback } from "@repo/design-system/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@lpst/mercurial-design-system/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@repo/design-system/components/ui/dialog";
+} from "@lpst/mercurial-design-system/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@repo/design-system/components/ui/dropdown-menu";
+} from "@lpst/mercurial-design-system/components/ui/dropdown-menu";
 import {
   Sidebar as SidebarPrimitive,
   SidebarContent,
@@ -34,7 +34,7 @@ import {
   SidebarRail,
   SidebarSeparator,
   useSidebar,
-} from "@repo/design-system/components/ui/sidebar";
+} from "@lpst/mercurial-design-system/components/ui/sidebar";
 import type { LucideIcon } from "lucide-react";
 import { BadgeCheck, ChevronsUpDown, LogOut } from "lucide-react";
 import { type ReactNode, useState } from "react";

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Ledger } from "@/lib/types";
 
 const db = vi.hoisted(() => ({ records: new Map<string, { revision: number; ledger: Ledger }>(), session: vi.fn() }));
-vi.mock("@repo/auth/server", () => ({ getSession: db.session }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession: db.session }));
 vi.mock("@/lib/pg-ledger", () => ({
   LEDGER_ROW_ABSENT: -1,
   ensureEstablishmentForUser: async (userId: string) => `est-${userId}`,
@@ -60,7 +60,7 @@ beforeEach(async () => {
   storage = await mkdtemp(path.join(os.tmpdir(), "invoice-launch-acceptance-"));
   vi.stubEnv("INVOICE_TRACKER_STORAGE", storage);
   vi.stubEnv("INVOICE_LEDGER_BACKEND", "postgres");
-  vi.stubEnv("PATH", ""); // Model Vercel: no Poppler/Tesseract; the real JS subprocess remains available.
+  vi.stubEnv("PATH", ""); // Model the container: no Poppler/Tesseract; the real JS subprocess remains available.
   for (const key of ["VERCEL", "R2_ACCOUNT_ID", "R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "BLOB_READ_WRITE_TOKEN"]) vi.stubEnv(key, "");
   db.records.clear(); db.session.mockResolvedValue({ user: { id: "operator-a" } });
   setTypeSafeClientForTests(syntheticJev());

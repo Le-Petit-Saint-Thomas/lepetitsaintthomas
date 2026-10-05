@@ -1,13 +1,24 @@
-import { afterEach, describe, expect, test } from "vitest";
-import { daysForHistoryMonths, gmailCronSecret, gmailHistoryQuery, gmailInitialSyncDays } from "./config";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { daysForHistoryMonths, gmailConfig, gmailCronSecret, gmailHistoryQuery, gmailInitialSyncDays } from "./config";
 
 afterEach(() => {
   delete process.env.GMAIL_INITIAL_SYNC_DAYS;
   delete process.env.GMAIL_CRON_SECRET;
   delete process.env.CRON_SECRET;
+  vi.unstubAllEnvs();
 });
 
 describe("fenêtre et secret Gmail", () => {
+  test("keeps the Gmail callback on Mercurial when managed auth has another origin", () => {
+    vi.stubEnv("GOOGLE_CLIENT_ID", "synthetic-client");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "synthetic-secret");
+    vi.stubEnv("MERCURIAL_URL", "https://mercurial.lepetitsaintthomas.com");
+    vi.stubEnv("NEON_AUTH_BASE_URL", "https://synthetic.neonauth.example/auth");
+    vi.stubEnv("BETTER_AUTH_URL", "https://retired.example");
+    vi.stubEnv("GMAIL_OAUTH_REDIRECT_URI", "");
+    expect(gmailConfig("https://internal.example/api/cron/mailboxes").redirectURI)
+      .toBe("https://mercurial.lepetitsaintthomas.com/api/mailboxes/google/callback");
+  });
   test("par défaut analyse 12 mois et accepte 8/18/24", () => {
     expect(gmailInitialSyncDays()).toBe(daysForHistoryMonths(12));
     expect(daysForHistoryMonths(12)).toBeGreaterThan(360);

@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 
 import { GET as getLedger } from "./ledger/route";
 import { GET as getExport } from "./export/route";

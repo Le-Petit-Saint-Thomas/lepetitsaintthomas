@@ -6,10 +6,11 @@ These files prepare the target; production activation is Task 10. The migration 
 
 | Path | Purpose |
 | --- | --- |
-| `/opt/lpst/compose.yaml` | Five services in Compose project `lpst` |
+| `/opt/lpst/compose.yaml` | Original five services plus optional Mercurial in Compose project `lpst` |
 | `/opt/lpst/Caddyfile`, `/etc/caddy/Caddyfile` | Shared routing source and host Caddy configuration |
-| `/opt/lpst/image-refs.env` | Four current Docker Hub digest references; parsed as data |
+| `/opt/lpst/image-refs.env` | Four original Docker Hub digests, optionally a fifth `MERCURIAL_IMAGE`; parsed as data |
 | `/opt/lpst/env/{backend,postgres,restaurant,admin,housing}.env` | Private runtime environment files (mode 0600) |
+| `/opt/lpst/env/mercurial.env` | Optional private literal Mercurial runtime settings (mode 0600), installed from Pulumi secret stdin |
 | `/opt/lpst/scripts/` | Installed rollout, health, backup and isolated restore commands |
 | `/opt/lpst/env/backup.env` | Separate private EU R2 credentials and public age recipient, owned by `deploy`, mode 0600 |
 | `/opt/lpst/data/postgres` | Persistent PostgreSQL data, outside configuration/history |
@@ -27,6 +28,7 @@ These files prepare the target; production activation is Task 10. The migration 
 | `https://admin.lepetitsaintthomas.com` | `127.0.0.1:3001` | 80 | 512 MiB |
 | `https://leclosdupetitsaintthomas.com` | `127.0.0.1:3002` | 3000, user `node` | 768 MiB |
 | `https://api.lepetitsaintthomas.com` | `127.0.0.1:4000` | 4000 | 512 MiB |
+| `https://mercurial.lepetitsaintthomas.com` | `127.0.0.1:3003` | 3000, user `node` | 2 GiB, pending measured PDF workload qualification |
 | PostgreSQL | No host port | 5432 | 768 MiB |
 
 `https://assets.lepetitsaintthomas.com` reaches Hetzner through OVH DNS. Caddy forwards only GET/HEAD/OPTIONS `/menus/*` to the backend's read-only PDF route, which streams from private EU R2 with separate CORS and no sessions. It strips Cookie/Authorization/Set-Cookie; other paths and writes cannot reach the backend on this host. During rollback the normal backend stays stopped/NOLOGIN; the runbook's section 8a starts `node dist/assets-server.js` from the reviewed backend image as a separate loopback-only process. It serves PDFs without initializing database sessions, OAuth, SMTP or migrations; application paths remain 503. Rehearse that command before cutover and retain R2/asset routing while URLs need it. R2 has no public custom domain or `r2.dev` access. Caddy retains canonical and legacy domain redirects and website security headers, and supplies proxy headers for backend secure sessions. The restaurant image keeps its `/admin` redirects with path/query intact. Public TLS/auth and database reads are verified during rehearsal/cutover; loopback HTTP health alone does not establish them.
@@ -37,7 +39,7 @@ All services restart unless stopped and rotate three 10 MB JSON logs. PostgreSQL
 
 Task 9's operator installs the reviewed `scripts/apply-config.sh` independently as `/usr/local/sbin/lpst-apply-config` (`root:root`, 0755) and permits `deploy` to sudo only that entrypoint. Keep sudo environment reset enabled; do not grant `SETENV` or preserve `LPST_*`, shell startup variables or arbitrary commands. The helper never updates its privileged copy from staging and never executes staged scripts. Its `LPST_ROOT`, `LPST_CADDY_CONFIG` and `LPST_CONFIG_HISTORY` overrides allow the offline tests to stay within temporary directories; normal sudo uses host defaults.
 
-Transfer filled environment files privately before installation. Copy `compose.yaml`, `Caddyfile` and all five `scripts/*.sh` into a fresh directory created with `mktemp -d /opt/lpst/staging/config.XXXXXXXX`. On the **first** installation only, include `image-refs.env` containing all four real build digests. Subsequent config uploads must omit it; app rollouts own live image references.
+Transfer filled environment files privately before installation. Copy `compose.yaml`, `Caddyfile`, the five rollout/config/health/backup/restore shell scripts and `scripts/check-mercurial-env.py` into a fresh directory created with `mktemp -d /opt/lpst/staging/config.XXXXXXXX`. On the **first** installation only, include `image-refs.env` containing all four real build digests. Subsequent config uploads must omit it; app rollouts own live image references. Four original refs remain valid without Mercurial; five refs require those same four plus a real `lepetitsaintthomas/mercurial@sha256:…` digest. Missing original refs, unknown keys, tags and duplicate refs fail installation.
 
 ```bash
 sudo /usr/local/sbin/lpst-apply-config /opt/lpst/staging/config.UNIQUE_ID
@@ -64,11 +66,31 @@ Do not run this bootstrap step as part of an ordinary configuration update. Keep
 /opt/lpst/scripts/check-service.sh admin
 ```
 
-Only `backend`, `restaurant`, `admin`, `housing` and their exact Docker Hub repositories are accepted. A rollout holds `flock` while reading refs, validating, pulling, committing state, starting just that service and checking health. Image state is replaced atomically and inherited image variables cannot override it. Service startup uses [`up -d --no-deps`](https://docs.docker.com/reference/cli/docker/compose/up/) and retains unrelated services, PostgreSQL, volumes and previous images.
+Only `backend`, `restaurant`, `admin`, `housing`, `mercurial` and their exact Docker Hub repositories are accepted. A rollout holds `flock` while reading refs, validating, pulling, committing state, starting just that service and checking health. Image state is replaced atomically and inherited image variables cannot override it. Service startup uses [`up -d --no-deps`](https://docs.docker.com/reference/cli/docker/compose/up/) and retains unrelated services, PostgreSQL, volumes and previous images.
 
 A failed pull leaves state untouched. Failed startup/health or a handled termination restores previous refs and attempts the previous image; the deployment still exits nonzero. Failed recovery reports operator attention. Image rollback cannot undo database migrations. After pulling the candidate and before changing image refs, a backend rollout requires a new completed encrypted R2 backup, using its inherited lock descriptor. Any dump/encryption/upload failure aborts before startup, even when the existing marker is recent. Website rollouts do not back up the database. Keep migrations compatible with the previous image. SIGKILL/power loss cannot run shell traps; retained config/images and the later recovery runbook cover that case.
 
-Health checks use backend `/health` and each website `/`, accept 2xx/3xx, discard response bodies and never follow redirects to public EC2 targets. The timeout is 120 seconds maximum; `LPST_HEALTH_TIMEOUT_SECONDS=1..120` can shorten diagnostics.
+Health checks use backend `/health` and each original website `/`, accepting 2xx/3xx. Mercurial requires exact 200 from `/api/auth/ok` and exact 401 from an anonymous `/api/mercurial/inventories` request. Checks discard response bodies and never follow redirects. The timeout is 120 seconds maximum; `LPST_HEALTH_TIMEOUT_SECONDS=1..120` can shorten diagnostics.
+
+## Optional Mercurial runtime
+
+Mercurial uses the existing shared host, lock and digest transaction, with its existing Neon database and managed Neon Auth. It has no local database or application data volume. Its `mercurial` Compose profile and optional raw env file leave the original services usable before configuration. The absent-image fallback is a nonrunnable sentinel; the rollout script accepts only a real immutable Mercurial digest. Compose must support `env_file.required` and `env_file.format: raw` (2.30 or newer). The raw environment uses literal `KEY=value` lines, without shell quotes or interpolation; see [the example](env/mercurial.env.example).
+
+`check-mercurial-env.py` validates Neon PostgreSQL with required TLS, HTTPS managed Neon Auth, a cookie secret of at least 32 characters, the existing private R2 account/bucket credentials and an optional complete Clef HTTPS/key pair. It emits field names only. An initial Mercurial rollout requires at least 2 GiB plus 256 MiB of available host memory; later rollouts require 256 MiB available. These checks are capacity preconditions, not PDF workload qualification. Measure peak PDF/import RSS, CPU, OOM and the original applications' health before accepting the 2 GiB limit for production.
+
+`infra/src/mercurial-runtime.ts` reads optional `mercurialRuntime: { enabled, sshHostKey, reconcileGeneration }`, `mercurialRuntimeSshPrivateKey` and the complete `mercurialRuntimeEnv` secret. The host key must be console-verified. The protected retained remote command stages an exact artifact-name/digest set over secret stdin, calls the trusted root installer and keeps stdout/stderr private. It does not start Mercurial or install a scheduler. `reconcileGeneration` explicitly requests another update; the pinned Command provider's replacement triggers are ignored so protected reconciliations remain updates.
+
+Before enabling runtime reconciliation, update `/usr/local/sbin/lpst-apply-config` through an independent trusted root SSH session pinned to the console-verified host key. Transfer the reviewed `scripts/apply-config.sh` from the exact qualified checkout to a root-owned private directory, compare its SHA-256 with the locally reviewed digest, run `bash -n`, then atomically install root:root mode 0755 while holding `/opt/lpst/deploy.lock`. This is a separate operator action; deploy-user configuration staging must never replace the privileged helper. The runtime installer compares the installed helper's SHA-256 with its reviewed artifact before touching environment/configuration and fails if they differ. The reviewed helper supports root-only `--lock-held`, validating inherited FD 9's device/inode before a reentrant flock.
+
+`scripts/install-mercurial-runtime.sh` requires trusted root execution, root-owned protected artifacts and a root-owned mode-0600 secret input. It atomically installs `mercurial.env`, calls the existing privileged config helper under the same lock, and restores the previous environment if configuration installation fails. Reconciliation preserves all live image refs, backup units, privileged entrypoints and PostgreSQL data. It keeps environment data out of configuration history. An unchanged environment/configuration can be reconciled again safely. Container recreation remains an explicit digest rollout.
+
+The first failed Mercurial startup/health check restores the original four refs and removes only its failed container with `compose rm -s -f mercurial`; it never runs the fallback image or recreates an original service. After a successful first rollout, later failure restores the previous Mercurial digest alongside the four original refs. Neither path runs Compose `down`. Host/public health checks include Mercurial only after its digest exists, so an unconfigured optional application does not fail the original production checks.
+
+Mercurial's Neon schema is an independent operator gate. This release retains the eight existing committed migrations; attest that all eight are applied at cutover and take no migration action if they already are. Future changes require applying committed Prisma migrations from the frozen qualified checkout with the protected Neon `DATABASE_URL` before rollout, after reviewing schema compatibility and recovery. The standalone runtime image contains no Prisma development CLI. Local `backup-db.sh` covers only the shared LPST PostgreSQL database and must not be used as a Neon backup or migration gate; rolling back a Mercurial image cannot reverse Neon schema changes.
+
+The persistent Next server continues bounded `after()` import work after sending a response. Interrupted work resumes through the existing durable import receipts/checkpoints; shutdown or rollback cannot establish import completion. No Gmail drain/legacy cron is enabled by Compose, Pulumi or the deployment workflow. Clef remains optional private screening; it does not replace the financial extraction provider or admit business data.
+
+The separate [mailbox workflow](../../.github/workflows/mercurial-mailboxes.yml) calls the current `/api/cron/mailboxes` daily at 03:00 UTC. Both scheduled and manual runs require main and repository variable `MERCURIAL_CRON_ENABLED=true`. Keep that guard off during migration; provision `MERCURIAL_CRON_SECRET` in the `mercurial` environment with the same random value as private `GMAIL_CRON_SECRET`, then enable only after qualified Hetzner cutover. The credential enters curl via stdin, the private response is deleted, and the bounded request fails on transport/auth errors or a reported partial synchronization failure. This workflow neither recreates legacy Vercel scheduling nor changes parsing/business admission rules.
 
 ## Encrypted database backups and isolated recovery
 

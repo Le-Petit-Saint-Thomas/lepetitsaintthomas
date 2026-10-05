@@ -43,6 +43,13 @@ for service in backend restaurant admin housing; do
     problem "$service: unavailable on target loopback"
   fi
 done
+if [[ -f $root/image-refs.env ]] && grep -q '^MERCURIAL_IMAGE=' "$root/image-refs.env"; then
+  if LPST_HEALTH_TIMEOUT_SECONDS=10 bash "$root/scripts/check-service.sh" mercurial; then
+    echo 'mercurial: healthy on target loopback with anonymous access denied'
+  else
+    problem 'mercurial: unavailable or authentication boundary failed'
+  fi
+fi
 # /health is liveness only. This public, single-day read reaches Prisma and
 # PostgreSQL through the backend's configured connection. Discard its body and
 # reject redirects: a reachable login/error page is not database readiness.

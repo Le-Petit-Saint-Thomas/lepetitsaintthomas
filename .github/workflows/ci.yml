@@ -93,23 +93,11 @@ jobs:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile --filter @lpst/mercurial...
       - name: Verify empty migrations, legacy preservation and all app tests
-        run: pnpm mercurial:test:v2:database
+        run: pnpm mercurial:verify:database
       - run: pnpm --filter @lpst/mercurial typecheck
-      - name: Test evidence worker with synthetic fixtures
+      - name: Test Clef Worker and historical evaluation tools with synthetic fixtures
         run: |
-          pip install -r services/mercurial/invoice-evidence/requirements-test.txt
+          pnpm mercurial:test:screening
           python -B -m unittest discover -s tools/mercurial/invoice-evaluation -v
-          python -B -m unittest discover -s services/mercurial/invoice-evidence -v
-      - name: Build production artifact with synthetic environment
-        run: pnpm --filter @lpst/mercurial build
-        env:
-          SKIP_ENV_VALIDATION: 'true'
-          DATABASE_URL: postgresql://user:password@localhost:5432/invoice
-          BETTER_AUTH_SECRET: local-build-secret-please-replace-1234567890
-          BETTER_AUTH_URL: http://localhost:3000
-          BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3000
-          GOOGLE_CLIENT_ID: local-client-id
-          GOOGLE_CLIENT_SECRET: local-client-secret
-          AUTH_ALLOWED_DOMAIN: lepetitsaintthomas.com
-      - name: Verify traced PDF dependencies and authenticated HTTP boundaries
-        run: pnpm mercurial:verify:deployment
+      - name: Build and verify the production Docker artifact with synthetic environment
+        run: docker build --file apps/mercurial/Dockerfile --tag lpst-mercurial-ci .

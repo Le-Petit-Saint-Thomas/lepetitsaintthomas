@@ -50,6 +50,12 @@ leclosdupetitsaintthomas.com {
 	reverse_proxy 127.0.0.1:3002
 }
 
+mercurial.lepetitsaintthomas.com {
+	import security_headers
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 127.0.0.1:3003
+}
+
 www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {
 	redir https://lepetitsaintthomas.com{uri} permanent
 }

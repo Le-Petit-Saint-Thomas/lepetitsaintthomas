@@ -10,11 +10,11 @@ Two connected product changes are necessary: model-aware transport and durable p
 
 Existing paths, established with Graft:
 
-- `lib/extraction-v2/index.ts:230-460`: extraction/recovery orchestration; five provider adapters already accept `fetch`, but orchestration does not forward one common provider fetch/profile.
-- `lib/extraction-v2/index.ts:185-210,403-423`, `native-party-billing.ts:282-312`, `visual-billing.ts:399-441`: model-dependent observation binding/corroboration.
-- `lib/contracts.ts:214-217`, `lib/extraction-v2/response-schema.ts:5-14`: private server-owned source context, already omitted from strict provider schema.
-- `lib/imports-v2/index.ts:210-310,477-515`: tenant-wide expired-task maintenance, atomic claim, worker invocation and drain state. `fingerprint.ts:4-18` intentionally excludes server provenance.
-- `app/api/v2/documents/route.ts:29-82`, `app/api/v2/documents/[id]/retry/route.ts:7-18`: successful mutation currently schedules a whole-tenant drain.
+- `lib/extraction/index.ts:230-460`: extraction/recovery orchestration; five provider adapters already accept `fetch`, but orchestration does not forward one common provider fetch/profile.
+- `lib/extraction/index.ts:185-210,403-423`, `native-party-billing.ts:282-312`, `visual-billing.ts:399-441`: model-dependent observation binding/corroboration.
+- `lib/contracts.ts:214-217`, `lib/extraction/response-schema.ts:5-14`: private server-owned source context, already omitted from strict provider schema.
+- `lib/imports/index.ts:210-310,477-515`: tenant-wide expired-task maintenance, atomic claim, worker invocation and drain state. `fingerprint.ts:4-18` intentionally excludes server provenance.
+- `app/api/mercurial/documents/route.ts:29-82`, `app/api/mercurial/documents/[id]/retry/route.ts:7-18`: successful mutation currently schedules a whole-tenant drain.
 
 All relative source paths above and below are under `apps/mercurial/` unless stated otherwise.
 
@@ -28,7 +28,7 @@ Use HTTP deferred enqueue followed by the existing operator worker with a docume
 
 In `lib/contracts.ts`, export `extractionModelSchema = z.enum(["deepseek-v4.1-flash", "gpt-6-luna"])` and its inferred `ExtractionModel`. Add only `sourceContext.providerModel: extractionModelSchema.optional()` to persisted extraction JSON. No database migration is necessary.
 
-Create `lib/extraction-v2/model-profile.ts` with:
+Create `lib/extraction/model-profile.ts` with:
 
 ```ts
 type ModelProfile = Readonly<{
@@ -54,7 +54,7 @@ All provider options gain `model?: ExtractionModel`. `ExtractionDependencies` ga
 
 ## 2. Protocol adaptation without changing evidence
 
-Create `lib/extraction-v2/provider-protocol.ts` with shared pure helpers:
+Create `lib/extraction/provider-protocol.ts` with shared pure helpers:
 
 ```ts
 type ProviderPart = {type: "text"; text: string}
@@ -103,7 +103,7 @@ Keep the current tenant-wide suspended-task check in `drainImports`, including t
 
 Extend `drainImportsBefore(context, deadline, options?: Pick<ImportDependencies, "documentIds">): Promise<void>`. Upload/retry `after()` passes `{documentIds: [receipt.documentId]}`. Derive this from the server receipt, never a client array, including deduplicated uploads. Maintain the returned callback promise and remaining deadline.
 
-For both POST routes support one optional query parameter, `processing=auto|deferred`; absent means `auto`. More than one value, an empty value or any other literal returns authenticated 422 with code `invalid_processing_mode` before enqueue/retry/R2 mutation. Share parser `importProcessingMode(request: Request): "auto" | "deferred"` in `lib/imports-v2/route-budget.ts`. `deferred` executes the identical bounded authenticated enqueue/retry transaction and returns the unchanged 202 receipt, but never registers `after()` or starts extraction. Browser UI omits the parameter and keeps its current flow. Auth, membership, origin protection, file validation, duplicate semantics and retry eligibility are unchanged.
+For both POST routes support one optional query parameter, `processing=auto|deferred`; absent means `auto`. More than one value, an empty value or any other literal returns authenticated 422 with code `invalid_processing_mode` before enqueue/retry/R2 mutation. Share parser `importProcessingMode(request: Request): "auto" | "deferred"` in `lib/imports/route-budget.ts`. `deferred` executes the identical bounded authenticated enqueue/retry transaction and returns the unchanged 202 receipt, but never registers `after()` or starts extraction. Browser UI omits the parameter and keeps its current flow. Auth, membership, origin protection, file validation, duplicate semantics and retry eligibility are unchanged.
 
 ## 5. Acceptance evidence and operator boundary
 

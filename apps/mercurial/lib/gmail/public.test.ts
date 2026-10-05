@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { PublicGmailConnection } from "./public";
 
 const findMany = vi.hoisted(() => vi.fn());
-vi.mock("@repo/database", () => ({ database: { gmailConnection: { findMany } } }));
+vi.mock("@lpst/mercurial-database", () => ({ database: { gmailConnection: { findMany } } }));
 vi.mock("../importer/service", () => ({ importPdf: vi.fn() }));
 
 import { listGmailConnections } from "./service";

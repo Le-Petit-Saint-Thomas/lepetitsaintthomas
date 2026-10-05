@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assessInvoice } from "./pricing-v2/assessment";
-import { syntheticInvoice } from "./test-fixtures/v2";
+import { assessInvoice } from "./pricing/assessment";
+import { syntheticInvoice } from "./test-fixtures/mercurial";
 
 const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] };
 

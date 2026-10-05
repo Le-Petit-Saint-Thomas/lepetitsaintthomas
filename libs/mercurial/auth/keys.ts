@@ -5,22 +5,56 @@ export const keys = () =>
   createEnv({
     skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
     server: {
-      BETTER_AUTH_SECRET: z.string().min(32).optional(),
-      BETTER_AUTH_URL: z.string().url().optional(),
-      BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
-      GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-      GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+      NEON_AUTH_BASE_URL: z
+        .string()
+        .url()
+        .refine((value) => {
+          try {
+            const url = new URL(value);
+            return (
+              url.protocol === "https:" &&
+              !url.username &&
+              !url.password &&
+              !url.search &&
+              !url.hash
+            );
+          } catch {
+            return false;
+          }
+        }, "Managed auth requires an HTTPS URL without credentials or query parameters"),
+      NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+      MERCURIAL_URL: z
+        .string()
+        .url()
+        .refine((value) => {
+          try {
+            const url = new URL(value);
+            const developmentLoopback =
+              ["development", "test"].includes(process.env.NODE_ENV ?? "") &&
+              url.protocol === "http:" &&
+              ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+            return (
+              (url.protocol === "https:" || developmentLoopback) &&
+              !url.username &&
+              !url.password &&
+              !url.search &&
+              !url.hash &&
+              url.pathname === "/"
+            );
+          } catch {
+            return false;
+          }
+        }, "Mercurial requires a canonical HTTPS origin")
+        .default("https://mercurial.lepetitsaintthomas.com"),
       AUTH_ALLOWED_DOMAIN: z
         .string()
         .regex(/^[a-z0-9.-]+$/i)
         .default("lepetitsaintthomas.com"),
     },
     runtimeEnv: {
-      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-      BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
-      BETTER_AUTH_TRUSTED_ORIGINS: process.env.BETTER_AUTH_TRUSTED_ORIGINS,
-      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
-      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+      NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
+      NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET,
+      MERCURIAL_URL: process.env.MERCURIAL_URL,
       AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     },
   });

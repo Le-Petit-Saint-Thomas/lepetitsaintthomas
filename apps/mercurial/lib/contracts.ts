@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { nativePartyCatalogSchema } from "./extraction-v2/native-source";
-export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction-v2/native-source";
-export type { NativeLayout, NativePartyCatalog } from "./extraction-v2/native-source";
+import { clefScreeningReceiptSchema } from "./extraction/clef-receipt";
+import { nativePartyCatalogSchema } from "./extraction/native-source";
+export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction/native-source";
+export type { NativeLayout, NativePartyCatalog } from "./extraction/native-source";
 
 /** Wire values never pass through binary floating point. Persistence uses Decimal(28,8). */
 export const decimalSchema = z
@@ -167,7 +168,7 @@ const nativePartyAtomIdsSchema = z.array(id).min(1).max(2_000)
 const nativePartyBaselineIdsSchema = z.array(id).max(2_000)
   .refine(values => new Set(values).size === values.length, "Baseline IDs must be unique");
 /** Source-only atom selection. Source existence/exhaustiveness is verified by its consumer. */
-export const nativePartySelectionV2Schema = z.strictObject({
+export const nativePartySelectionMercurialSchema = z.strictObject({
   version: z.literal(2),
   assignments: z.array(z.strictObject({ atomId: id, role: nativePartySelectionSchema.shape.assignments.element.shape.role }))
     .max(2_000).refine(values => new Set(values.map(value => value.atomId)).size === values.length, "Atom assignments must be unique"),
@@ -184,15 +185,15 @@ export const nativePartySelectionV2Schema = z.strictObject({
   judgments: nativePartySelectionSchema.shape.judgments,
   conflicts: panelIssuesSchema, issues: panelIssuesSchema,
 });
-export const nativePartyObservationV2Schema = nativePartyObservationSchema.extend({
-  version: z.literal(2), selection: nativePartySelectionV2Schema,
+export const nativePartyObservationMercurialSchema = nativePartyObservationSchema.extend({
+  version: z.literal(2), selection: nativePartySelectionMercurialSchema,
 });
 /** Strict version-aware contract; legacy JSON is retained without reinterpretation. */
 export const nativePartyObservationAnySchema = z.discriminatedUnion("version", [
-  nativePartyObservationSchema, nativePartyObservationV2Schema,
+  nativePartyObservationSchema, nativePartyObservationMercurialSchema,
 ]);
-export type NativePartySelectionV2 = z.infer<typeof nativePartySelectionV2Schema>;
-export type NativePartyObservationV2 = z.infer<typeof nativePartyObservationV2Schema>;
+export type NativePartySelectionMercurial = z.infer<typeof nativePartySelectionMercurialSchema>;
+export type NativePartyObservationMercurial = z.infer<typeof nativePartyObservationMercurialSchema>;
 export type NativePartyObservationAny = z.infer<typeof nativePartyObservationAnySchema>;
 export const reviewFindingSchema = z.strictObject({
   code: z.string(),
@@ -226,6 +227,7 @@ export const extractedInvoiceSchema = z.strictObject({
   id,
   documentId: id,
   pages: z.array(z.number().int().positive()).min(1),
+  clefScreening: clefScreeningReceiptSchema.optional(),
   // Added only by the server from the complete PDF/assignment result. An
   // exclusive assignment is not proof that the source contains one invoice.
   // Native pages are complete, unaltered and bounded; visual quotes never enter

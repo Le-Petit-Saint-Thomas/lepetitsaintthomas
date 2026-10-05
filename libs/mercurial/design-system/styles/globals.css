@@ -152,7 +152,7 @@
   }
 }
 
-/* This layer is by next-forge */
+/* Shared Mercurial component utilities. */
 @layer base {
   ::after,
   ::before,

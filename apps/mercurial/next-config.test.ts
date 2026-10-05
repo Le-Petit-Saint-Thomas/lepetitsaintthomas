@@ -40,7 +40,7 @@ describe("racine Turbopack de next.config.ts", () => {
 
   test("transpile les packages workspace nécessaires à la connexion", () => {
     expect(nextConfig.transpilePackages).toEqual(
-      expect.arrayContaining(["@repo/auth", "@repo/database", "@repo/design-system"])
+      expect.arrayContaining(["@lpst/mercurial-auth", "@lpst/mercurial-database", "@lpst/mercurial-design-system"])
     );
   });
 

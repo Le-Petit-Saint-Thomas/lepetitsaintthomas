@@ -1,9 +1,9 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
 /** Qualification uses a fixed text-only PDF, so visible ink proves the glyph
- * path ran. A PNG signature alone also accepts an entirely blank page. */
+ * path ran. An image signature alone also accepts an entirely blank page. */
 export async function hasVisibleInk(png: string): Promise<boolean> {
-  if (!png.startsWith("data:image/png;base64,")) return false;
+  if (!/^data:image\/(png|jpeg);base64,/.test(png)) return false;
   try {
     const image = await loadImage(Buffer.from(png.split(",")[1]!, "base64"));
     if (!image.width || !image.height || image.width * image.height > 10_000_000) return false;

@@ -11,7 +11,7 @@ const findUniqueStock = vi.hoisted(() => vi.fn());
 const createProduct = vi.hoisted(() => vi.fn());
 const findUniqueProduct = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/database", () => ({
+vi.mock("@lpst/mercurial-database", () => ({
   database: {
     establishmentLedger: { updateMany, create, findUnique, upsert },
     catalogProduct: { create: createProduct, findUnique: findUniqueProduct },

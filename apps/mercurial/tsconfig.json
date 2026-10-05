@@ -28,7 +28,7 @@
       "@/*": [
         "./*"
       ],
-      "@repo/*": [
+      "@lpst/mercurial-*": [
         "../../libs/mercurial/*"
       ]
     }

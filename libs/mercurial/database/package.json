@@ -1,5 +1,5 @@
 {
-  "name": "@repo/database",
+  "name": "@lpst/mercurial-database",
   "version": "0.0.0",
   "main": "./index.ts",
   "types": "./index.ts",
@@ -18,7 +18,7 @@
     "pg": "8.23.0"
   },
   "devDependencies": {
-    "@repo/typescript-config": "workspace:*",
+    "@lpst/mercurial-typescript-config": "workspace:*",
     "@types/node": "26.6.3",
     "prisma": "7.10.0",
     "typescript": "5.9.3",

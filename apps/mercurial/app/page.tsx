@@ -1,4 +1,4 @@
-import { getSession } from "@repo/auth/server";
+import { getSession } from "@lpst/mercurial-auth/server";
 import { redirect } from "next/navigation";
 import Tracker from "./tracker";
 

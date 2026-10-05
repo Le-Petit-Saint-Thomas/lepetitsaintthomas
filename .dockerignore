@@ -6,6 +6,13 @@
 **/dist
 **/out
 **/*.tsbuildinfo
+**/.local
+**/.env
+**/.env.local
+**/.env.*.local
+.vercel
+apps/mercurial/.env*
+libs/mercurial/database/.env*
 .nx
 .superpowers
 .codex

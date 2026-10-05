@@ -1,199 +1,573 @@
 import "server-only";
 
-import { prismaAdapter } from "@better-auth/prisma-adapter";
-import { database } from "@repo/database";
-import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
-import { nextCookies } from "better-auth/next-js";
-import { headers } from "next/headers";
-import { keys } from "./keys";
+import { database } from "@lpst/mercurial-database";
+import { createNeonAuth } from "@neondatabase/auth/next/server";
 import {
-  DEFAULT_ALLOWED_DOMAIN,
-  isAllowedEmail,
-  isAuthorizedStoredUser,
-  validateGoogleUser,
-} from "./policy";
+  createAuthServer,
+  extractNeonAuthCookies,
+  NEON_AUTH_SESSION_COOKIE_NAME,
+  NEON_AUTH_SESSION_DATA_COOKIE_NAME,
+  parseCookieValue,
+  parseSessionData,
+  resolveNeonAuthLogging,
+  serializeSetCookie,
+  type CookieOptions,
+} from "@neondatabase/auth/server";
+import { headers } from "next/headers";
+import { NextRequest } from "next/server";
+import {
+  runAuthTransport,
+  withAuthDeadline,
+  type AuthDeadline,
+} from "./deadline";
+import { resolveLocalUser, type LocalUser } from "./identity";
+import {
+  beginGoogleAuthorization,
+  completeGoogleAuthorization,
+  type GoogleFlowConfig,
+} from "./google-flow";
+import {
+  GOOGLE_SESSION_PROOF_COOKIE,
+  GOOGLE_STATE_COOKIE,
+  issueGoogleSessionProof,
+  verifyGoogleSessionProof,
+  type GoogleSessionBinding,
+} from "./google-proof";
+import { keys } from "./keys";
+import { managedGoogleIdentity } from "./policy";
 
 const environment = keys();
-const allowedDomain = environment.AUTH_ALLOWED_DOMAIN ?? DEFAULT_ALLOWED_DOMAIN;
+const logging = resolveNeonAuthLogging({ logLevel: "silent" });
+const proofConfiguration = {
+  secret: environment.NEON_AUTH_COOKIE_SECRET,
+  origin: new URL(environment.MERCURIAL_URL).origin,
+  issuer: environment.NEON_AUTH_BASE_URL,
+};
 
-function trustedOrigins(): string[] {
-  const configured = environment.BETTER_AUTH_TRUSTED_ORIGINS
-    ?.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-  const origins = [baseURL, ...(configured ?? [])].map((origin) => {
-    const parsed = new URL(origin);
-    if (!/^https?:$/.test(parsed.protocol) || parsed.pathname !== "/") {
-      throw new Error("BETTER_AUTH_TRUSTED_ORIGINS must contain exact origins");
-    }
-    return parsed.origin;
-  });
-  return [...new Set(origins)];
-}
-
-function requireProductionSetting(value: string | undefined, name: string): string {
-  if (process.env.NODE_ENV === "production" && !value) {
-    throw new Error(`${name} must be configured in production.`);
-  }
-  return value ?? "";
-}
-
-const configuredBaseURL = requireProductionSetting(
-  environment.BETTER_AUTH_URL,
-  "BETTER_AUTH_URL"
-);
-const baseURL = configuredBaseURL || "http://localhost:3000";
-requireProductionSetting(environment.BETTER_AUTH_SECRET, "BETTER_AUTH_SECRET");
-
-const googleClientId = requireProductionSetting(
-  environment.GOOGLE_CLIENT_ID,
-  "GOOGLE_CLIENT_ID"
-);
-const googleClientSecret = requireProductionSetting(
-  environment.GOOGLE_CLIENT_SECRET,
-  "GOOGLE_CLIENT_SECRET"
-);
-
-function isAuthorizedSessionUser(
-  user: { id: string; email: string; emailVerified: boolean } | null | undefined
-): boolean {
-  return Boolean(
-    user &&
-      user.emailVerified &&
-      isAllowedEmail(user.email, allowedDomain)
-  );
-}
-
-async function hasGoogleAccount(userId: string): Promise<boolean> {
-  const account = await database.account.findFirst({
-    where: { userId, providerId: "google" },
-    select: { id: true },
-  });
-  return Boolean(account);
-}
-
-export const auth = betterAuth({
-  appName: "Famille Stock",
-  baseURL,
-  basePath: "/api/auth",
-  secret: environment.BETTER_AUTH_SECRET,
-  database: prismaAdapter(database, { provider: "postgresql" }),
-  socialProviders: {
-    google: {
-      clientId: googleClientId,
-      clientSecret: googleClientSecret,
-      hd: allowedDomain,
-      prompt: "select_account",
-    },
-  },
-  emailAndPassword: { enabled: false },
-  user: {
-    changeEmail: { enabled: false },
-    deleteUser: { enabled: false },
-    validateUserInfo: async ({ user, source }) => {
-      if (source.oauth?.providerId !== "google") {
-        return {
-          error: "provider_not_allowed",
-          errorDescription: "Seul Google est autorisé.",
-        };
-      }
-
-      return validateGoogleUser({
-        email: user.email,
-        emailVerified: user.emailVerified === true,
-        profile: source.oauth.profile,
-        allowedDomain,
-      });
-    },
-  },
-  account: {
-    accountLinking: {
-      enabled: false,
-      disableImplicitLinking: true,
-      allowDifferentEmails: false,
-    },
-    encryptOAuthTokens: true,
-    storeStateStrategy: "database",
-  },
-  session: {
-    storeSessionInDatabase: true,
-    expiresIn: 60 * 60 * 24 * 7,
-    updateAge: 60 * 60 * 24,
-  },
-  rateLimit: {
-    enabled: true,
-    storage: "database",
-    window: 10,
-    max: 100,
-    customRules: {
-      "/sign-in/social": { window: 60, max: 10 },
-      "/callback/:id": { window: 60, max: 20 },
-    },
-  },
-  trustedOrigins: trustedOrigins(),
-  advanced: {
-    useSecureCookies: process.env.NODE_ENV === "production",
-    disableCSRFCheck: false,
-    disableOriginCheck: false,
-    ipAddress: {
-      ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
-    },
-  },
-  databaseHooks: {
-    session: {
-      create: {
-        before: async (session) => {
-          const user = await database.user.findUnique({
-            where: { id: session.userId },
-            select: { email: true, emailVerified: true },
-          });
-          const linkedToGoogle = await hasGoogleAccount(session.userId);
-          return isAuthorizedStoredUser(user, linkedToGoogle, allowedDomain);
-        },
-      },
-    },
-  },
-  hooks: {
-    after: createAuthMiddleware(async (context) => {
-      if (context.path !== "/get-session") return;
-      const session = context.context.session;
-      if (!session) return;
-
-      const user = await database.user.findUnique({
-        where: { id: session.user.id },
-        select: { email: true, emailVerified: true },
-      });
-      const linkedToGoogle = await hasGoogleAccount(session.user.id);
-      if (isAuthorizedStoredUser(user, linkedToGoogle, allowedDomain)) return;
-
-      await context.context.internalAdapter.deleteSession(session.session.token);
-      return context.json(null);
-    }),
-  },
-  plugins: [nextCookies()],
+const auth = createNeonAuth({
+  baseUrl: environment.NEON_AUTH_BASE_URL,
+  cookies: { secret: environment.NEON_AUTH_COOKIE_SECRET, sameSite: "lax" },
+  // The SDK's default metadata includes raw errors. Correlation and bounded
+  // diagnostics are provided by getSession's caller and the route wrapper.
+  logLevel: "silent",
 });
 
 export type Auth = typeof auth;
-export type Session = typeof auth.$Infer.Session;
-export type User = typeof auth.$Infer.Session.user;
+type ManagedSession = NonNullable<
+  Awaited<ReturnType<Auth["getSession"]>>["data"]
+>;
+export type Session = {
+  session: NonNullable<ManagedSession["session"]>;
+  user: LocalUser;
+};
+export type User = LocalUser;
 
-export async function getSession(requestHeaders?: Headers, reportFailure?: (error: unknown) => void): Promise<Session | null> {
-  try {
-    const currentSession = await auth.api.getSession({
-      headers: requestHeaders ?? (await headers()),
+const middleware = auth.middleware({ loginUrl: "/sign-in" });
+const handlers = auth.handler();
+
+/** Keep framework types inside this package across pnpm peer snapshots. */
+export async function managedAuthMiddleware(
+  request: Request,
+  deadline?: AuthDeadline,
+): Promise<Response> {
+  if (!deadline)
+    return withAuthDeadline(request, (scope) =>
+      managedAuthMiddleware(request, scope),
+    );
+  const incoming = new Headers(request.headers);
+  for (const name of ["content-type", "content-length", "transfer-encoding"])
+    incoming.delete(name);
+  // Middleware reads identity only. The app retains its original mutation body.
+  // 0.5.0-beta does not forward this signal to its main upstream fetch. The
+  // local deadline still bounds the response; the SDK's cache-mint fetch has
+  // its own supported three-second abort. Keep the signal for SDK updates.
+  return runAuthTransport(deadline, (signal) =>
+    middleware(
+      new NextRequest(request.url, {
+        method: "GET",
+        headers: incoming,
+        signal,
+      }),
+    ),
+  );
+}
+
+/** Bound the official handler's sign-in, sign-out and OAuth exchange work. */
+export async function managedAuthHandler(
+  request: Request,
+  path: string[],
+  deadline?: AuthDeadline,
+): Promise<Response> {
+  if (!deadline)
+    return withAuthDeadline(request, (scope) =>
+      managedAuthHandler(request, path, scope),
+    );
+  const method = request.method === "GET" ? handlers.GET : handlers.POST;
+  let authRequest = request;
+  if (request.method === "POST" && path.join("/") === "sign-out") {
+    // Sign-out has no user payload. The pinned SDK otherwise buffers an
+    // unbounded request.text() which its unsupported fetch signal cannot cancel.
+    void request.body?.cancel().catch(() => {});
+    const incoming = new Headers(request.headers);
+    for (const name of ["content-type", "content-length", "transfer-encoding"])
+      incoming.delete(name);
+    const url = new URL(request.url);
+    url.search = "";
+    url.hash = "";
+    authRequest = new Request(url, {
+      method: "POST",
+      headers: incoming,
+      signal: request.signal,
     });
-    if (!currentSession || !isAuthorizedSessionUser(currentSession.user)) {
-      return null;
-    }
+  }
+  return runAuthTransport(deadline, async (signal) => {
+    const response = await method(new NextRequest(authRequest, { signal }), {
+      params: Promise.resolve({ path }),
+    });
+    return bufferAuthResponse(response, signal);
+  });
+}
 
-    if (!(await hasGoogleAccount(currentSession.user.id))) return null;
-    return currentSession;
+/** The SDK returns an upstream stream; headers alone must not end its budget. */
+async function bufferAuthResponse(
+  response: Response,
+  signal: AbortSignal,
+): Promise<Response> {
+  if (!response.body) {
+    signal.throwIfAborted();
+    return response;
+  }
+  const reader = response.body.getReader();
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  if (signal.aborted) cancel();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    signal.throwIfAborted();
+    while (true) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 64 * 1024) {
+        cancel();
+        throw Object.assign(
+          new RangeError("Managed authentication response is too large."),
+          { status: 503 },
+        );
+      }
+      chunks.push(value);
+    }
+    const body = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader.releaseLock();
+  }
+}
+
+export function hasManagedSessionCookie(requestHeaders: Headers): boolean {
+  return Boolean(
+    parseCookieValue(
+      requestHeaders.get("cookie") ?? "",
+      NEON_AUTH_SESSION_COOKIE_NAME,
+    ),
+  );
+}
+
+/** Header-bound SDK reader also works in Next's proxy before its RSC context. */
+function requestAuth(requestHeaders: Headers) {
+  return createAuthServer({
+    baseUrl: environment.NEON_AUTH_BASE_URL,
+    cookieSecret: environment.NEON_AUTH_COOKIE_SECRET,
+    sameSite: "lax",
+    log: logging,
+    context: () => ({
+      // Policy must use current server evidence, not the SDK's five-minute
+      // cached profile. The SDK still validates the primary managed session.
+      getCookies: () =>
+        extractNeonAuthCookies(requestHeaders)
+          .split("; ")
+          .filter(
+            (cookie) =>
+              !cookie.startsWith(`${NEON_AUTH_SESSION_DATA_COOKIE_NAME}=`),
+          )
+          .join("; "),
+      // Session refresh cookies are carried by auth.middleware()/handler().
+      setCookie: () => {},
+      getHeader: (name) => requestHeaders.get(name),
+      getOrigin: () =>
+        requestHeaders.get("origin") ||
+        requestHeaders.get("referer")?.split("/").slice(0, 3).join("/") ||
+        "",
+      getFramework: () => "nextjs",
+    }),
+  });
+}
+
+export async function getSession(
+  requestHeaders?: Headers,
+  reportFailure?: (error: unknown) => void,
+  deadline?: AuthDeadline,
+): Promise<Session | null> {
+  if (!deadline)
+    return withAuthDeadline(undefined, (scope) =>
+      getSession(requestHeaders, reportFailure, scope),
+    );
+  try {
+    const incoming =
+      requestHeaders ?? new Headers(await deadline.run(() => headers()));
+    // Anonymous checks and offline deployment qualification never contact Neon.
+    if (!hasManagedSessionCookie(incoming)) return null;
+    const proof = parseCookieValue(
+      incoming.get("cookie") ?? "",
+      GOOGLE_SESSION_PROOF_COOKIE,
+    );
+    // Direct managed OTP/social sessions are not Mercurial Google sign-ins.
+    if (!proof) return null;
+    const reader = requestAuth(incoming);
+    const result = await runAuthTransport(deadline, (signal) =>
+      reader.getSession({
+        query: { disableCookieCache: "true" },
+        fetchOptions: { signal },
+      }),
+    );
+    if (result.error) throw result.error;
+    const managed = parseSessionData(result.data, logging);
+    if (
+      !managed?.user ||
+      !managed.session ||
+      managed.session.userId !== managed.user.id ||
+      !Number.isFinite(new Date(managed.session.expiresAt).getTime()) ||
+      new Date(managed.session.expiresAt).getTime() <= Date.now()
+    )
+      return null;
+    const providers = await runAuthTransport(deadline, (signal) =>
+      reader.listAccounts({ fetchOptions: { signal } }),
+    );
+    if (providers.error) throw providers.error;
+    const identity = managedGoogleIdentity(
+      managed.user,
+      providers.data,
+      environment.AUTH_ALLOWED_DOMAIN,
+    );
+    if (
+      !identity ||
+      !verifyGoogleSessionProof(
+        proof,
+        sessionBinding(managed, identity.googleAccountId, identity.email),
+        proofConfiguration,
+      )
+    )
+      return null;
+    const localUser = await deadline.run((signal) =>
+      resolveLocalUser(
+        {
+          issuer: environment.NEON_AUTH_BASE_URL,
+          user: managed.user,
+          accounts: providers.data,
+          allowedDomain: environment.AUTH_ALLOWED_DOMAIN,
+        },
+        database,
+        { signal },
+      ),
+    );
+    if (!localUser) return null;
+    return {
+      user: localUser,
+      session: { ...managed.session, userId: localUser.id },
+    };
   } catch (error) {
-    // Authentication failures must fail closed without exposing database or token details.
     reportFailure?.(error);
     return null;
   }
 }
 
-export { isAllowedEmail, isAuthorizedStoredUser, validateGoogleUser } from "./policy";
+function sessionBinding(
+  managed: ManagedSession,
+  googleSubject: string,
+  email: string,
+): GoogleSessionBinding {
+  if (!managed.session || !managed.user)
+    throw new Error("Managed Google session is unavailable.");
+  return {
+    userId: managed.user.id,
+    sessionId: managed.session.id,
+    sessionToken: managed.session.token,
+    googleSubject,
+    email,
+    expiresAt: new Date(managed.session.expiresAt),
+  };
+}
+
+function googleConfiguration(): GoogleFlowConfig {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret)
+    throw Object.assign(new Error("Google sign-in is unavailable."), {
+      status: 503,
+    });
+  return {
+    ...proofConfiguration,
+    clientId,
+    clientSecret,
+    allowedDomain: environment.AUTH_ALLOWED_DOMAIN,
+  };
+}
+
+export function clearGoogleCookies(response: Response): Response {
+  for (const name of [GOOGLE_SESSION_PROOF_COOKIE, GOOGLE_STATE_COOKIE]) {
+    response.headers.append(
+      "Set-Cookie",
+      serializeSetCookie({
+        name,
+        value: "",
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      }),
+    );
+  }
+  return response;
+}
+
+export function isTrustedAuthMutation(request: Request): boolean {
+  return (
+    request.method === "POST" &&
+    request.headers.get("origin") === proofConfiguration.origin &&
+    request.headers.get("sec-fetch-site") !== "cross-site"
+  );
+}
+
+/** Only a locally verified, nonce-bound Google token may enter this server-only operation. */
+export async function establishGoogleSession(
+  verified: Awaited<ReturnType<typeof completeGoogleAuthorization>>,
+  deadline: AuthDeadline,
+): Promise<{ session: Session; cookies: string[] }> {
+  const privateCookies = new Map<
+    string,
+    { value: string; options: CookieOptions }
+  >();
+  const reader = createAuthServer({
+    baseUrl: environment.NEON_AUTH_BASE_URL,
+    cookieSecret: environment.NEON_AUTH_COOKIE_SECRET,
+    sameSite: "lax",
+    log: logging,
+    context: () => ({
+      // A pre-existing OTP or managed session can never influence this sign-in.
+      getCookies: () =>
+        [...privateCookies]
+          .filter(([name]) => name !== NEON_AUTH_SESSION_DATA_COOKIE_NAME)
+          .map(([name, cookie]) => `${name}=${cookie.value}`)
+          .join("; "),
+      setCookie: (name, value, options) => {
+        if (
+          !deadline.signal.aborted &&
+          (name === NEON_AUTH_SESSION_COOKIE_NAME ||
+            name === NEON_AUTH_SESSION_DATA_COOKIE_NAME)
+        ) {
+          privateCookies.set(name, { value, options });
+        }
+      },
+      getHeader: () => null,
+      getOrigin: () => proofConfiguration.origin,
+      getFramework: () => "nextjs",
+    }),
+  });
+  const signedIn = await runAuthTransport(deadline, (signal) =>
+    reader.signIn.social({
+      provider: "google",
+      idToken: { token: verified.idToken, nonce: verified.nonce },
+      fetchOptions: { signal },
+    }),
+  );
+  if (signedIn.error) throw signedIn.error;
+  const signedInData = signedIn.data;
+  if (
+    !signedInData ||
+    signedInData.redirect !== false ||
+    !("token" in signedInData) ||
+    !("user" in signedInData) ||
+    typeof signedInData.token !== "string" ||
+    !signedInData.token ||
+    !signedInData.user ||
+    !privateCookies.get(NEON_AUTH_SESSION_COOKIE_NAME)?.value
+  ) {
+    throw new Error("Managed Google sign-in did not establish a session.");
+  }
+  const result = await runAuthTransport(deadline, (signal) =>
+    reader.getSession({
+      query: { disableCookieCache: "true" },
+      fetchOptions: { signal },
+    }),
+  );
+  if (result.error) throw result.error;
+  const managed = parseSessionData(result.data, logging);
+  if (
+    !managed.user ||
+    !managed.session ||
+    managed.session.userId !== managed.user.id ||
+    managed.user.id !== signedInData.user.id ||
+    managed.session.token !== signedInData.token ||
+    !Number.isFinite(new Date(managed.session.expiresAt).getTime()) ||
+    new Date(managed.session.expiresAt).getTime() <= Date.now()
+  ) {
+    throw new Error("Managed Google session evidence did not match.");
+  }
+  const accounts = await runAuthTransport(deadline, (signal) =>
+    reader.listAccounts({ fetchOptions: { signal } }),
+  );
+  if (accounts.error) throw accounts.error;
+  const identity = managedGoogleIdentity(
+    managed.user,
+    accounts.data,
+    environment.AUTH_ALLOWED_DOMAIN,
+  );
+  if (
+    !identity ||
+    identity.googleAccountId !== verified.google.subject ||
+    identity.email !== verified.google.email
+  ) {
+    throw new Error("Managed Google identity evidence did not match.");
+  }
+  const user = await deadline.run((signal) =>
+    resolveLocalUser(
+      {
+        issuer: environment.NEON_AUTH_BASE_URL,
+        user: managed.user,
+        accounts: accounts.data,
+        allowedDomain: environment.AUTH_ALLOWED_DOMAIN,
+      },
+      database,
+      { signal },
+    ),
+  );
+  if (!user)
+    throw Object.assign(new Error("Google identity is not authorized."), {
+      status: 403,
+    });
+  deadline.signal.throwIfAborted();
+  const proof = issueGoogleSessionProof(
+    sessionBinding(managed, identity.googleAccountId, identity.email),
+    proofConfiguration,
+  );
+  const maxAge = Math.min(
+    7 * 24 * 60 * 60,
+    Math.floor(
+      (new Date(managed.session.expiresAt).getTime() - Date.now()) / 1000,
+    ),
+  );
+  return {
+    session: { user, session: { ...managed.session, userId: user.id } },
+    cookies: [
+      ...[...privateCookies].map(([name, cookie]) =>
+        serializeSetCookie({ name, value: cookie.value, ...cookie.options }),
+      ),
+      serializeSetCookie({
+        name: GOOGLE_SESSION_PROOF_COOKIE,
+        value: proof,
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge,
+      }),
+    ],
+  };
+}
+
+/** The app proves Google authentication; Neon remains the sole session authority. */
+export async function googleAuthHandler(
+  request: Request,
+  callbackURL?: unknown,
+  reportFailure?: (error: unknown) => void,
+  deadline?: AuthDeadline,
+): Promise<Response> {
+  if (!deadline)
+    return withAuthDeadline(request, (scope) =>
+      googleAuthHandler(request, callbackURL, reportFailure, scope),
+    );
+  deadline.signal.throwIfAborted();
+  if (request.method === "POST") {
+    if (!isTrustedAuthMutation(request)) {
+      return Response.json({ error: "Accès refusé." }, { status: 403 });
+    }
+    return beginGoogleAuthorization(callbackURL, googleConfiguration());
+  }
+  try {
+    const verified = await completeGoogleAuthorization(
+      request,
+      googleConfiguration(),
+      deadline,
+    );
+    const established = await establishGoogleSession(verified, deadline);
+    const response = new Response(null, {
+      status: 303,
+      headers: {
+        Location: new URL(verified.returnTo, proofConfiguration.origin).href,
+      },
+    });
+    for (const cookie of established.cookies)
+      response.headers.append("Set-Cookie", cookie);
+    response.headers.append(
+      "Set-Cookie",
+      serializeSetCookie({
+        name: GOOGLE_STATE_COOKIE,
+        value: "",
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      }),
+    );
+    return response;
+  } catch (error) {
+    reportFailure?.(error);
+    if (
+      error &&
+      typeof error === "object" &&
+      "status" in error &&
+      error.status === 503
+    ) {
+      return clearGoogleCookies(
+        Response.json(
+          { error: "La connexion Google est temporairement indisponible." },
+          { status: 503 },
+        ),
+      );
+    }
+    return clearGoogleCookies(
+      new Response(null, {
+        status: 303,
+        headers: {
+          Location: new URL(
+            "/sign-in?error=google_sign_in_failed",
+            proofConfiguration.origin,
+          ).href,
+        },
+      }),
+    );
+  }
+}
+
+export {
+  isAllowedEmail,
+  isAuthorizedStoredUser,
+  validateGoogleUser,
+} from "./policy";
+export { withAuthDeadline, type AuthDeadline } from "./deadline";

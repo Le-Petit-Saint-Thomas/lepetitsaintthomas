@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Settings, Warehouse, FileText, ListFilter } from "lucide-react";
 import { describe, expect, test, vi } from "vitest";
 
-vi.mock("@repo/auth/client", () => ({ authClient: { signOut: vi.fn() } }));
+vi.mock("@lpst/mercurial-auth/client", () => ({ authClient: { signOut: vi.fn() } }));
 
 import { Sidebar, SidebarProvider } from "./components/sidebar";
 import type { PublicGmailConnection } from "@/lib/gmail/public";
@@ -15,7 +15,7 @@ const props = {
   onRefreshGmail: () => undefined, onRefreshOneGmail: () => undefined, onDisconnectGmail: () => undefined,
 };
 
-describe("Paramètres V2", () => {
+describe("Paramètres Mercurial", () => {
   test("keeps Documents secondary and Paramètres in the sidebar footer", () => {
     const html = renderToStaticMarkup(createElement(SidebarProvider, null, createElement(Sidebar, {
       current: "parametres",

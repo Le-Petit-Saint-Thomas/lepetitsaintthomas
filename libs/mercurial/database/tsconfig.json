@@ -1,5 +1,5 @@
 {
-  "extends": "@repo/typescript-config/nextjs.json",
+  "extends": "@lpst/mercurial-typescript-config/nextjs.json",
   "compilerOptions": {
     "baseUrl": "."
   },

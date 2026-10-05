@@ -8,8 +8,9 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { syntheticInvoice, syntheticPdf } from "../lib/testing/synthetic-pdf";
 import { hasVisibleInk } from "../lib/testing/rendered-text";
-import { PDF_WORKER_SOURCE } from "../lib/extraction-v2/worker-source";
+import { PDF_WORKER_SOURCE } from "../lib/extraction/worker-source";
 import { verifyRuntimeLogging } from "./verify-runtime-logging";
+import { copyStandaloneRuntime } from "./copy-standalone-runtime";
 
 /** Smoke the files actually traced by Next, without access to the source node_modules. */
 async function main() {
@@ -17,8 +18,8 @@ async function main() {
   const routes = ["import/upload", "mailboxes/[id]/sync", "mailboxes/google/callback", "cron/mailboxes"];
   const required = ["package.json", "dist/index.cjs", "dist/index.mjs", "dist/pdfjs.mjs"];
   const packages = ["unpdf", "pdfjs-dist", "@napi-rs/canvas"];
-  const diagnostic = ".next/server/app/api/v2/diagnostics/pdf/route.js.nft.json";
-  if (existsSync(diagnostic)) routes.push("v2/diagnostics/pdf");
+  const diagnostic = ".next/server/app/api/mercurial/diagnostics/pdf/route.js.nft.json";
+  if (existsSync(diagnostic)) routes.push("mercurial/diagnostics/pdf");
   const tracedAbsolute = new Set<string>();
   for (const route of routes) {
     const trace = path.resolve(".next/server/app/api", route, "route.js.nft.json");
@@ -77,7 +78,7 @@ process.stdout.write("ok");`;
     if (result.stdout !== "ok") throw new Error("Unexpected packaged PDF reader output");
     const anchoredRequire = createRequire(pathToFileURL(path.join(runtimeApp, ".next/server/chunks/entry.cjs")));
     const dependencyPaths = ["unpdf", "pdfjs-dist/legacy/build/pdf.mjs", "@napi-rs/canvas"].map((name) => anchoredRequire.resolve(name));
-    async function runWorker(input: Buffer, mode: "read" | "render") {
+    async function runWorker(input: Buffer, mode: "read" | "render" | "render-jpeg") {
       const child = spawn(process.execPath, ["--max-old-space-size=256", "--input-type=module", "-e", PDF_WORKER_SOURCE, mode, "1", ...dependencyPaths], {
         cwd: runtime, stdio: ["pipe", "pipe", "pipe"],
         env: { PATH: "", NODE_OPTIONS: "", NODE_ENV: "production", DISABLE_SYSTEM_FONTS_LOAD: "1" },
@@ -99,8 +100,14 @@ process.stdout.write("ok");`;
       throw new Error("Packaged scan renderer failed");
     const text = await runWorker(syntheticInvoice(), "render");
     if (!text.image || !await hasVisibleInk(text.image)) throw new Error("Packaged PDF text rendered blank");
-    console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction, scan and visible text rendering; Node ${process.versions.node}.`);
+    const jpeg = await runWorker(syntheticInvoice(), "render-jpeg");
+    if (!jpeg.image?.startsWith("data:image/jpeg;base64,") || Buffer.from(jpeg.image.split(",")[1]!, "base64").subarray(0, 3).toString("hex") !== "ffd8ff")
+      throw new Error("Packaged JPEG renderer failed");
+    if (!await hasVisibleInk(jpeg.image)) throw new Error("Packaged PDF JPEG rendered blank");
+    // Run the same isolated standalone server that the Docker image contains.
+    const standaloneApp = await copyStandaloneRuntime(process.cwd(), runtime);
+    await verifyRuntimeLogging(standaloneApp);
+    console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction, PNG/JPEG rendering and visible text; Node ${process.versions.node}.`);
   } finally { await rm(runtime, { recursive: true, force: true }); }
-  await verifyRuntimeLogging();
 }
 void main().catch((error) => { console.error(error instanceof Error ? error.message : "Packaging check failed"); process.exitCode = 1; });
