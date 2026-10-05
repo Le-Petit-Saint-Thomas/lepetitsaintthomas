@@ -40,6 +40,8 @@ import { financial, sourceAnswer, envelope } from "./native-source-v3.fixture";
 import { resolveNativeSourceV3Context } from "./source-proof-receipts";
 import { assessInvoice } from "../pricing/assessment";
 
+// Two native PDF parses and a cold TypeScript replay need an integration budget.
+// A harness timeout must not strand cleanup while the next case stubs its env.
 test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amounts, independent pack and unknown-unit null through a real child", async aliases => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "native-v3-pipeline-"));
   vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-no-network");
@@ -90,7 +92,7 @@ test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amo
       if (!capability) throw new Error("fresh private replay unavailable");
       const result = (assessment.default ?? assessment).assessInvoice(invoice, identity, capability);
       process.stdout.write(JSON.stringify({ reconciliation: result.reconciliation, lines: result.lines.map(l => ({ amount: l.netAmount, status: l.status, price: l.unitPrice })) }));`;
-    const restarted = await promisify(execFile)(process.execPath, ["--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script, savedInvoice], { cwd: process.cwd(), env: process.env });
+    const restarted = await promisify(execFile)(process.execPath, ["--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script, savedInvoice], { cwd: process.cwd(), env: process.env, timeout: 10_000 });
     expect(JSON.parse(restarted.stdout)).toEqual({ reconciliation: "matched", lines: [{ amount: "20", status: "ready", price: "1.66666667" }, { amount: "12", status: "incomplete", price: null }] });
     const manifestPath = path.join(storage, invoice.nativeSourceV3!.manifestRef!);
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -132,7 +134,7 @@ test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amo
     expect(await resolveNativeSourceV3Context(invoice, identity, { establishmentId: "tenant-synthetic", documentId: invoice.documentId })).toBeNull();
 
   } finally { vi.unstubAllEnvs(); await rm(storage, { recursive: true, force: true }); }
-});
+}, 20_000);
 
 test("V3 amount support cannot create a missing independently observed billed-pack price basis", async () => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-no-basis-"));
