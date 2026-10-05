@@ -1,6 +1,6 @@
 # Le Petit Saint Thomas
 
-Websites, administration interface, and API for Le Petit Saint Thomas restaurant and Le Clos du Petit Saint Thomas holiday accommodation.
+Websites, administration interface, Mercurial inventory, and API for Le Petit Saint Thomas restaurant and Le Clos du Petit Saint Thomas holiday accommodation.
 
 ## Projects
 
@@ -10,13 +10,15 @@ Websites, administration interface, and API for Le Petit Saint Thomas restaurant
 | `apps/website-restaurant` | Le Petit Saint Thomas restaurant website |
 | `apps/website-admin` | Administration interface |
 | `apps/website-housing` | Le Clos du Petit Saint Thomas accommodation website |
+| `apps/mercurial` | Inventory and invoice app at [mercurial.lepetitsaintthomas.com](https://mercurial.lepetitsaintthomas.com) |
 | `libs/api-hooks` | Shared API hooks and types |
 | `libs/shared-ui` | Shared interface components |
+| `libs/mercurial/*` | Mercurial auth, database and interface packages |
 | `infra` | Infrastructure configuration |
 
 ## Development
 
-Use Node.js 24+ and the pnpm version pinned in [package.json](package.json). Run commands from the repository root.
+Use Node.js 24+ for the existing organization apps and Node.js 22 for Mercurial, with the pnpm version pinned in [package.json](package.json). Run commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -44,19 +46,20 @@ pnpm fix          # Apply safe fixes and formatting
 pnpm audit:prod   # Check production dependencies
 ```
 
-Run a single target with `pnpm nx run backend:build`. Infrastructure runtime tests require Docker on macOS.
+Run a single target with `pnpm nx run backend:build`. Infrastructure runtime tests require Docker on macOS. For Mercurial, use `pnpm mercurial:dev`, `pnpm mercurial:typecheck`, `pnpm mercurial:test:v2:database`, `pnpm mercurial:build` and `pnpm mercurial:verify:deployment`. Offline Mercurial builds need command-scoped synthetic variables from CI; see [its README](apps/mercurial/README.md).
 
 Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnpm-workspace.yaml). Review them when updating dependencies. `pnpm audit:prod` verifies the local [braces patch](patches/braces@3.0.3.patch) before auditing; remove the patch and its advisory exception when an upstream fix is available. Dependency update rules live in [renovate.json](renovate.json).
 
 ## CI / deploy
 
-GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy affected apps to the shared Hetzner host after CI passes for the same commit. Manual app deployments bypass that gate.
+GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial deploys to Vercel Production after the same CI gate, with Neon PostgreSQL and Better Auth. Preview deployments are disabled. Manual app deployments bypass that gate.
 
 Set repository variable `DEPLOY_TARGET=hetzner`. Leave `PULUMI_STACK` unset: Pulumi runs locally with the existing encrypted state.
 
 GitHub secrets:
 
 - Repository: `DOCKER_USERNAME`, `DOCKER_PASSWORD`.
+- `mercurial` environment: `VERCEL_TOKEN`, restricted to `main`; database/auth secrets stay in Vercel Production.
 - Each app environment and `infrastructure`: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`. Verify SSH host keys before setting known hosts.
 
 ## Infrastructure commands
@@ -70,6 +73,7 @@ pnpm nx run infra:apply
 
 ## Runbooks
 
+- [Mercurial production, DNS and authentication](docs/operations/mercurial-production.md)
 - [Deployment, backups, and recovery](deploy/hetzner/README.md)
 - [Uptime Kuma monitoring](docs/operations/kuma-monitoring.md)
 - [Gift-card Make integration](docs/operations/gift-card-make.md)

@@ -72,6 +72,44 @@ jobs:
         run: pnpm --filter @lpst/infra test:workflows
 
       - name: Build, test, lint affected projects
-        run: pnpm nx affected -t build,test,lint --base="$NX_BASE" --head="$NX_HEAD"
+        run: pnpm nx affected -t build,test,lint --exclude="mercurial*" --base="$NX_BASE" --head="$NX_HEAD"
         env:
           CI: true
+
+  # Mercurial keeps its qualified Node 22 runtime and needs synthetic build env.
+  # The database suite owns disposable PostgreSQL; no production credentials enter CI.
+  mercurial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile --filter @lpst/mercurial...
+      - name: Verify empty migrations, legacy preservation and all app tests
+        run: pnpm mercurial:test:v2:database
+      - run: pnpm --filter @lpst/mercurial typecheck
+      - name: Test evidence worker with synthetic fixtures
+        run: |
+          pip install -r services/mercurial/invoice-evidence/requirements-test.txt
+          python -B -m unittest discover -s tools/mercurial/invoice-evaluation -v
+          python -B -m unittest discover -s services/mercurial/invoice-evidence -v
+      - name: Build production artifact with synthetic environment
+        run: pnpm --filter @lpst/mercurial build
+        env:
+          SKIP_ENV_VALIDATION: 'true'
+          DATABASE_URL: postgresql://user:password@localhost:5432/invoice
+          BETTER_AUTH_SECRET: local-build-secret-please-replace-1234567890
+          BETTER_AUTH_URL: http://localhost:3000
+          BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3000
+          GOOGLE_CLIENT_ID: local-client-id
+          GOOGLE_CLIENT_SECRET: local-client-secret
+          AUTH_ALLOWED_DOMAIN: lepetitsaintthomas.com
+      - name: Verify traced PDF dependencies and authenticated HTTP boundaries
+        run: pnpm mercurial:verify:deployment

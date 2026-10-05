@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.txt
+!fetch_models.py
+!worker.py
+!convert.py
+!start.sh

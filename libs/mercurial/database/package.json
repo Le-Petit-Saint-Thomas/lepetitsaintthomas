@@ -1,0 +1,33 @@
+{
+  "name": "@repo/database",
+  "version": "0.0.0",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "analyze": "prisma generate --no-hints --schema=./prisma/schema.prisma",
+    "build": "prisma generate --no-hints --schema=./prisma/schema.prisma",
+    "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+  },
+  "dependencies": {
+    "@prisma/client": "7.10.0",
+    "@t3-oss/env-nextjs": "0.13.11",
+    "server-only": "0.0.1",
+    "zod": "4.6.5",
+    "@prisma/adapter-pg": "7.10.0",
+    "pg": "8.23.0"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "26.6.3",
+    "prisma": "7.10.0",
+    "typescript": "5.9.3",
+    "@types/pg": "^8.15.5"
+  },
+  "nx": {
+    "name": "mercurial-database",
+    "tags": [
+      "scope:mercurial"
+    ]
+  }
+}

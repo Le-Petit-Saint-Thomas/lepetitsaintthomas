@@ -1,0 +1,17 @@
+# Local/private deployment CONTRACT only. Do not deploy without separate approval.
+services:
+  evidence:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      INVOICE_EVIDENCE_KEY: ${INVOICE_EVIDENCE_KEY:?required}
+      INVOICE_EVIDENCE_REVISION: ${INVOICE_EVIDENCE_REVISION:?required}
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    mem_limit: 8g
+    cpus: 2
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: "no"

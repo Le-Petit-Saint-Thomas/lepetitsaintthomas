@@ -45,6 +45,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 Keep this file for knowledge useful to almost every future agent session in this project. Do not repeat what the codebase already shows; point to the authoritative file or command instead. Prefer rewriting or pruning existing entries over appending new ones. When updating this file, preserve this bar for all agents and keep entries concise.
 
+## Mercurial
+
+- `apps/mercurial` is the imported inventory app. Follow its `AGENTS.md` for business, tenant and evidence rules. Its `@repo/*` packages live in `libs/mercurial`.
+- Node 22, root-pinned pnpm; use `mercurial:*` scripts. Mercurial's dedicated CI runs disposable PostgreSQL migrations, the entire app suite and artifact tracing. Generic Nx CI excludes `mercurial*` because its build requires a synthetic auth environment.
+- Production is Vercel at `mercurial.lepetitsaintthomas.com`, backed by the existing Neon database and self-managed Better Auth. `docs/operations/mercurial-production.md` owns deployment/DNS/callback setup. No preview deploys or preview credentials. Other apps remain on Hetzner.
+
 <!-- graft:start -->
 
 ## Graft code navigation

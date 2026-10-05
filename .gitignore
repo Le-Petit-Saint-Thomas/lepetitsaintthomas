@@ -18,3 +18,23 @@ coverage/
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 /.graft/
+
+# Mercurial private inputs and regenerated outputs.
+.local/
+.vercel/
+.superpowers/
+*.tsbuildinfo
+**/next-env.d.ts
+libs/mercurial/database/generated/
+apps/mercurial/data/
+__pycache__/
+*.pyc
+.venv/
+**/*.mbox
+**/*.mbox/
+**/*.pdf
+**/*.PDF
+**/*.sqlite
+**/*.sqlite3
+.env*
+!**/.env.example
