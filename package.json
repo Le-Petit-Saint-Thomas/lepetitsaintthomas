@@ -11,6 +11,6 @@
     "graft": "DO_NOT_TRACK=1 tools/graft/node_modules/.bin/graft"
   },
   "devDependencies": {
-    "nx": "23.0.1"
+    "nx": "23.0.2"
   }
 }

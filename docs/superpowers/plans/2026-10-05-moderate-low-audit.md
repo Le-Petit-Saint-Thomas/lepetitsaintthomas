@@ -53,12 +53,17 @@
 **Interfaces:** Consumes Task 1's frozen lockfile; produces patched development resolutions and final whole-workspace verification.
 
 - [x] Run `pnpm audit --json` before edits. Expected: 46 moderate / 6 low, with development high findings recorded separately.
-- [ ] Pin Nx to 23.0.2, `tsx` to 4.23.15 and direct PostCSS to 8.5.23. Scope overrides to exact-pinning parents; use PostCSS 8.5.23 consistently. Refresh other vulnerable children only within supported ranges, including the compatible development high fixes.
-- [ ] Run full and production audits after a frozen install. Expected: zero unmitigated findings; the existing braces regression gate passes.
-- [ ] Run `pnpm nx run-many -t build,test,lint --parallel=3 --skipNxCache --outputStyle=stream` and `pnpm --filter @lpst/infra test:workflows`. Expected: all configured targets pass, including backend, editor, date, infra mocks and real Docker deployment/monitoring tests.
-- [ ] Build the four app Docker images with frozen filtered installs and smoke-test production HTTP/locale/CSS behavior locally. Expected: successful images and existing route behavior.
-- [ ] Update dependency documentation, obtain a fresh Superpowers review, address material findings, commit and open a separate draft PR.
+- [x] Pin Nx to 23.0.2, `tsx` to 4.23.15 and direct PostCSS to 8.5.23. Scope overrides to affected parents where possible; use PostCSS 8.5.23 consistently. Refresh other vulnerable children within their existing major versions, including the compatible development high fixes.
+- [x] Run full and production audits after a frozen install. Expected: zero unmitigated findings; the existing braces regression gate passes.
+- [x] Run `pnpm nx run-many -t build,test,lint --parallel=3 --skipNxCache --outputStyle=stream` and `pnpm --filter @lpst/infra test:workflows`. Expected: all configured targets pass, including backend, editor, date, infra mocks and real Docker deployment/monitoring tests.
+- [x] Build the four app Docker images with frozen filtered installs and smoke-test production HTTP/locale/CSS behavior locally. Expected: successful images and existing route behavior.
+- [x] Update dependency documentation, obtain a fresh Superpowers review and address material findings.
+- [ ] Commit the final changes and open a separate draft PR.
 
 ## Completion evidence
 
 - Task 1: frozen install succeeds; production audit has zero unignored advisories and zero moderate/low findings. Backend build/test/lint passes all 264 tests. The package-set diff contains only the seven targeted version replacements; baseline-browser-mapping reuses the already-installed patched version.
+- Task 2 dependency verification: frozen install, full audit at `--audit-level=low` and `audit:prod` pass; both audit scopes report zero moderate/low and only the ignored, locally patched braces high. The existing 20 brace guard tests and 21 workflow contracts pass. Housing's shadcn 4.13.0 and backend's lint-staged 13.3.0 still execute.
+- Every app/library build, test and lint target passes on the final dependencies: backend 264 tests, admin 2 real-schema list cases, restaurant 4 timezone cases plus both websites' translation parity checks. The first combined run encountered one Kuma protocol timeout in killed-client reconciliation (6/7 monitoring integrations passed). Both regression cases passed in isolation without changes; the complete uncached `infra:test` rerun passed 47 mocks, 79 deployment, 2 workflow-runtime, all 7 monitoring integrations and 19 Linux monitoring tests.
+- Fresh whole-change Superpowers review: no critical, important or minor findings. The reviewer independently verified 11 Paris winter/DST/Sunday service-hour cases against the built backend. Nx reports all eight graph projects affected by the workspace changes; seven have build/test/lint targets.
+- All four production Linux/amd64 images build with their existing frozen filtered installs. Inside the images, the backend's Node 20.6.0 runtime passes all 14 suites / 264 tests and the admin's production dependency closure passes both real-schema editor cases. All three websites serve HTTP 200 and generated Tailwind CSS; marketing sites retain French/English routes and canonical French redirects, and the restaurant's admin redirect preserves the query string.

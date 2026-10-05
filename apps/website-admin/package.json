@@ -37,7 +37,7 @@
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.9",
     "eslint-config-prettier": "10.1.8",
-    "postcss": "8.4.35",
+    "postcss": "8.5.23",
     "prettier": "3.2.5",
     "sass": "1.71.1",
     "tailwindcss": "^4.3.0"
