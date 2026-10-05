@@ -20,6 +20,7 @@ The `@repo/auth`, `@repo/database`, `@repo/design-system` and TypeScript package
 ## Production resources
 
 - Vercel project ID: `prj_sa9ueQCkkRY8fhMXBYq0PALSb7lr` in `maximebrmds-projects`. Root directory: `apps/mercurial`. Node: `22.x`.
+- Production build environment: `ENABLE_EXPERIMENTAL_COREPACK=1`, so Vercel uses the root-pinned pnpm 11.28.4 ([package manager configuration](https://vercel.com/docs/package-managers)). Imported React type definitions match the organization's 19.2.17 baseline; runtime React versions are preserved.
 - Vercel build: `pnpm --filter @repo/database build && pnpm --filter @repo/database exec prisma migrate deploy && pnpm --filter @lpst/mercurial build && pnpm --filter @lpst/mercurial verify:deployment`. Install: `pnpm install --frozen-lockfile --filter @lpst/mercurial...`.
 - Neon project: `restless-bread-12145487`, Frankfurt, PostgreSQL 18. Active branch: `mercurial-production` (`br-misty-wind-b100tfdf`), default, expiration **Never**. The same connection and data are retained from Preview. The old `production` branch is a retained historical baseline, not the live DB.
 - Authentication: existing Better Auth Prisma tables in Neon. Neon-hosted Auth is not required; do not enable it as a substitute for this configuration.
