@@ -133,12 +133,13 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   newer pg-protocol/logform type declarations break its `tsc`; react-hooks
   7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
   only when upgrading that app's toolchain. A second, separately-commented
-  block of overrides (`brace-expansion@1`/`@5`, `fast-uri@3`, `ip-address@10`,
-  `http-cache-semantics@4`, `browserslist@4`) exists
-  for the opposite reason: it *lifts* transitive deps out of high advisories
-  their parents haven't fixed. Each carries its GHSA id and should be deleted
-  once the parent's own range resolves patched versions — don't treat those as
-  toolchain pins.
+  block of security overrides exists for the opposite reason: it *lifts*
+  transitive deps to reviewed patched versions. The authoritative selectors
+  and GHSA IDs live in `pnpm-workspace.yaml`; README's version-pin section
+  explains their scope and removal. Don't treat these as toolchain pins.
+  Avoid broad `pnpm update --depth Infinity` during security refreshes: it also
+  moves unrelated SDK/UI children. Compare the package-set diff and retain
+  the tested resolutions outside the findings being fixed.
 - **backend `test` runs `jest --collectCoverage`** against the real suite in
   `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
   server), configured via `apps/backend/jest.config.js`, typechecked by
@@ -187,8 +188,11 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   and exits without checking remaining findings; CI must use a normal audit.
   The October 2026 47-high/3-critical backlog was remediated with Next 16.3.8
   (which supplies supported Sharp/PostCSS releases), Nodemailer 10, other
-  targeted upgrades, and development-only CLI classification. Lower severities
-  remain outside the high/critical gate; inspect fresh output before reporting.
+  targeted upgrades, and development-only CLI classification. The follow-up
+  plan `docs/superpowers/plans/2026-10-05-moderate-low-audit.md` clears moderate/
+  low findings in both production and development, plus compatible development
+  high fixes. The CI gate stays high/critical; inspect fresh full and production
+  audits before reporting.
 - **backend uses Nodemailer 10's built-in declarations**, verified with its
   existing TS 4.9.5 resolution and Node 18 typings; the obsolete v6 `@types`
   package is removed. Its Node >=20 requirement fits the production Node
