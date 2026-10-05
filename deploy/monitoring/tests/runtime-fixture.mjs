@@ -42,6 +42,8 @@ export async function startKumaFixture({ volume } = {}) {
       'linux/amd64',
       '--name',
       id + '-gateway',
+      // The inherited Kuma self-probe would be mistaken for a test client connection.
+      '--no-healthcheck',
       '--entrypoint',
       'node',
       '-p',
