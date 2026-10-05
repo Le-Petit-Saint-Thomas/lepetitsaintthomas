@@ -10,6 +10,9 @@ import { responseJsonSchema } from "./response-schema";
 import { FINANCIAL_TIMEOUT_MS } from "./timeouts";
 
 const SYSTEM = `Transcribe French supplier PDFs into a single JSON object. Return JSON only, matching this exact output schema; every required key must be present, no extra keys, and nullable fields must use null when absent or unreadable. The schema is authoritative for field types, enum tokens, and nested evidence objects.
+Counted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.
+Issuer-footer VAT belongs to seller; customer-box VAT belongs to buyer. Never swap them.
+Clear name/role; blank taxId: null, no issue alone.
 <OUTPUT_JSON_SCHEMA>
 ${JSON.stringify(responseJsonSchema)}
 </OUTPUT_JSON_SCHEMA>

@@ -1,4 +1,7 @@
-import type { ExtractedInvoice } from "../contracts";
+import type { AssessmentIdentity, ExtractedInvoice } from "../contracts";
+import Decimal from "decimal.js";
+import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
+import { boundedSourceEmail, boundedSourceStreet, invoiceCustomerBox, invoiceFramesAgree } from "./visual-source";
 
 const canonical = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const labels = (text: string) => canonical(text).normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'");
@@ -227,4 +230,155 @@ export function billingIdentityEvidence(invoice: ExtractedInvoice): {
 export function hasSupportedBillingIdentity(invoice: ExtractedInvoice): boolean {
   const evidence = billingIdentityEvidence(invoice);
   return evidence.supported && !evidence.hasUnsupportedBlocks;
+}
+
+// Complete body coverage for the same bounded customer-box template. Unknown
+// lines/cells cannot become neutral metadata merely by following merchandise.
+function nativeCustomerBody(rows: string[], invoice: ExtractedInvoice): boolean {
+  const amount = (text: string) => /^-?\d+(?:[.,]\d+)?(?:\s*€)?$/u.test(text);
+  const printedDate = (text: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(text);
+  const sameAmount = (left: string, right: string | undefined) => {
+    if (!right) return false;
+    try { return new Decimal(left.replace(/\s*€$/u, "").replace(",", ".")).eq(right); } catch { return false; }
+  };
+  const observed = [...invoice.lines, ...invoice.charges];
+  const used = new Set<string>();
+  let index = 0;
+  const take = (check: (text: string) => boolean) => check(rows[index] ?? "") ? (++index, true) : false;
+  const takeWrapped = (check: (text: string) => boolean) => {
+    for (let count = 1; count <= 3 && index + count <= rows.length; count++) {
+      if (check(rows.slice(index, index + count).join(" "))) { index += count; return true; }
+    }
+    return false;
+  };
+  const goods = (text: string) => {
+    const parts = cells(text);
+    if (![5, 6].includes(parts.length) || !parts[0] || !parts.slice(-3).every(amount)
+      || /^(?:client|acheteur|fournisseur|vendeur|supplier|seller|emetteur|buyer|customer|billing|delivery|beneficiaire|titulaire|payee|account holder|affacturage|factoring|factor|societe|association|entreprise|company|commercial|date|n[°o]|tva|siret|siren|rib|iban|bic|banque|contact|attention|facture|adresse|livraison)(?:\s|:|$)/u.test(labels(parts[0]!))) return false;
+    const quantity = parts.length === 6 ? `${parts[1]} ${parts[2]}` : parts[1]!;
+    const measured = quantity.match(/^(-?\d+(?:[.,]\d+)?)\s+(kg|g|l|cl|ml|pi[eè]ces?|bottes?)$/iu);
+    if (measured) {
+      const unit = /^(?:pi[eè]ces?|bottes?)$/iu.test(measured[2]!) ? "piece" : measured[2]!.toLowerCase();
+      const line = observed.find(line => !used.has(line.id) && canonical(line.description.value) === canonical(parts[0]!)
+        && sameAmount(parts.at(-2)!, line.netAmount?.value) && (!line.quantity || sameAmount(measured[1]!, line.quantity.value))
+        && (!line.quantityUnit || line.quantityUnit.value === unit) && (!line.unitPrice || sameAmount(parts.at(-3)!, line.unitPrice.value))
+        && !line.discounts.length && !line.packFactors.length);
+      if (!line) return false;
+      used.add(line.id); return true;
+    }
+    const neutral = parts.slice(1).every(part => /^0(?:[.,]0+)?$/.test(part))
+      && (/^transforme de : bon de livraison n[°o] [a-z\d-]+ du \d{2}\/\s*\d{2}\/\s*\d{4}\.$/iu.test(labels(parts[0]!))
+        || labels(parts[0]!).replace(/\s/g, "") === "receptionatelier");
+    if (!neutral) return false;
+    const selected = observed.find(line => !used.has(line.id)
+      && labels(line.description.value).replace(/\s/g, "") === labels(parts[0]!).replace(/\s/g, ""));
+    if (selected) {
+      if (!sameAmount("0", selected.netAmount?.value)
+        || selected.quantity && !sameAmount("0", selected.quantity.value)
+        || selected.unitPrice && !sameAmount("0", selected.unitPrice.value)
+        || selected.discounts.length || selected.packFactors.length || selected.priceBasis
+        || selected.supplierReference || selected.packaging) return false;
+      used.add(selected.id);
+    }
+    return true;
+  };
+  while (take(goods)) { /* Every aligned financial or zero heading row remains whole. */ }
+  if (!index || used.size !== observed.length) return false;
+  if (labels(rows[index] ?? "") === "recapitulatif des echeances :") {
+    index++;
+    if (!take(text => labels(text) === "montant de")
+      || !take(text => cells(text).map(labels).join("|") === "date d'echeance|mode de paiement|solde du")
+      || !take(text => labels(text) === "l'echeance")) return false;
+    const start = index;
+    while (take(text => { const parts = cells(text); return parts.length === 4 && printedDate(parts[0]!)
+      && /^(?:ch[eè]que|virement)$/iu.test(parts[1]!) && parts.slice(2).every(amount); })) { /* Bounded schedule. */ }
+    if (index === start) return false;
+  }
+  if (/^escompte /iu.test(rows[index] ?? "")) {
+    if (!take(text => /^escompte pour reglement anticipe : \d+(?:[.,]\d+)?%$/u.test(labels(text)))
+      || !takeWrapped(text => /^en cas de retard de paiement, une penalite egale a \d+ fois le taux d'interet legal sera exigible \( arrete du \d{1,2} \p{L}+ \d{4} - article l\. \d+[.-]\d+ du code de commerce\)$/u.test(labels(text)))
+      || !takeWrapped(text => /^pour les professionnels, une indemnite forfaitaire de \d+€ pour frais de recouvrement sera exigible \(article d\. \d+[.-]\d+ du code de commerce\)$/u.test(labels(text)))) return false;
+  }
+  if (!take(text => { const parts = cells(text); return parts.length === 5
+    && parts.slice(0, 4).map(labels).join("|") === "taux|base ht|montant tva|total ht" && amount(parts[4]!)
+    && sameAmount(parts[4]!, invoice.totals.net?.value); })) return false;
+  const otherTaxes = (text: string) => { const parts = cells(text); return parts.length === 2
+    && labels(parts[0]!) === "autres taxes" && sameAmount(parts[1]!, "0"); };
+  const precedingOtherTaxes = take(otherTaxes);
+  const taxes = index;
+  let bases = new Decimal(0), taxAmounts = new Decimal(0);
+  while (take(text => {
+    const parts = cells(text);
+    if (parts.length !== 3 || !parts.every(amount) || !/^\d+(?:[.,]\d+)?$/u.test(parts[0]!)) return false;
+    const rate = new Decimal(parts[0]!.replace(",", "."));
+    const base = new Decimal(parts[1]!.replace(/\s*€$/u, "").replace(",", "."));
+    const tax = new Decimal(parts[2]!.replace(/\s*€$/u, "").replace(",", "."));
+    if (rate.gt(100) || !base.mul(rate).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).eq(tax)) return false;
+    bases = bases.add(base); taxAmounts = taxAmounts.add(tax); return true;
+  })) { /* Whole tax fields must agree with the bound totals. */ }
+  if (index === taxes || !sameAmount(bases.toString(), invoice.totals.net?.value)
+    || !sameAmount(taxAmounts.toString(), invoice.totals.tax?.value) || !precedingOtherTaxes && !take(otherTaxes)) return false;
+  for (const [heading, value] of [["total tva", invoice.totals.tax?.value], ["total ttc", invoice.totals.gross?.value]])
+    if (!take(text => { const parts = cells(text); return parts.length === 2 && labels(parts[0]!) === heading && amount(parts[1]!) && sameAmount(parts[1]!, value); })) return false;
+  if (!take(text => { const parts = cells(text); return parts.length === 3
+    && parts.slice(0, 2).map(labels).join("|") === "coordonnees bancaires societe :|net a payer" && amount(parts[2]!)
+    && sameAmount(parts[2]!, invoice.totals.gross?.value); })) return false;
+  if (/^banque\s*:/iu.test(rows[index] ?? "")) {
+    if (!take(text => /^Banque\s*:\s*\p{L}[\p{L}\s'’.-]*$/iu.test(text))
+      || !take(text => /^RIB\s*:\s*\d{23}$/iu.test(text))
+      || !take(text => /^IBAN\s*:\s*[A-Z]{2}\d{2}[A-Z\d ]{10,30}$/u.test(text))
+      || !take(text => /^BIC\s*:\s*[A-Z\d]{8}(?:[A-Z\d]{3})?$/u.test(text))) return false;
+  }
+  if (/^Produits issus /iu.test(rows[index] ?? ""))
+    if (!take(text => /^Produits issus de l'agriculture biologique - Certifi[eé] par ECOCERT FR-BIO-\d{2}$/iu.test(text))) return false;
+  if (!take(text => {
+    const footer = text.match(/^Siret\s*:\s*(\d{14})\s*-\s*APE\s*:\s*\d{4}[A-Z]\s*-\s*N[°o]\s*TVA intracom\s*:\s*(FR[A-Z\d]{2}\d{9})$/iu);
+    return !!footer && footer[2] === invoice.seller.taxId?.value && footer[1]!.slice(0, 9) === footer[2]!.slice(-9);
+  }) || !take(text => /^1 sur 1$/iu.test(text))) return false;
+  if (index < rows.length && !take(text => cells(text).map(labels).join("|") === "document cree par|logiciels de gestion d'entreprise")) return false;
+  return index === rows.length;
+}
+
+/** Ordinary native customer-box proof never replaces a dispatched inspection.
+ * null means this layout is absent; false preserves a malformed full scope. */
+export function nativeCustomerBoxBilling(invoice: ExtractedInvoice, identity?: AssessmentIdentity): boolean | null {
+  const source = invoice.sourceContext;
+  if (!source?.nativePages.some(page => /(?:^|\n)\s*Num[eé]ro\s*\n\s*Facture\s*(?:\n|$)/iu.test(page.text))) return null;
+  if (!identity || !invoice.number || !invoice.date || !invoice.buyer.name || !invoice.seller.name
+    || invoice.pages.length !== 1 || source.exclusivePages.length !== 1 || source.exclusivePages[0] !== invoice.pages[0]
+    || source.nativePages.length !== 1 || source.nativePages[0]!.page !== invoice.pages[0]) return false;
+  const page = source.nativePages[0]!;
+  const box = invoiceCustomerBox(page.text, invoice.number.value, invoice.date.value);
+  const records = identity.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => canonical(name) === canonical(invoice.buyer.name!.value))) ?? [];
+  if (!box || records.length > 1 || !invoiceFramesAgree(page.text, invoice.number.value, false, invoice.date.value)) return false;
+  const legal = buyerLegalField(box.recipient[3]!);
+  if (canonical(box.recipient[0]!) !== canonical(invoice.buyer.name.value)
+    || !identity.buyerNames.some(name => canonical(name) === canonical(box.recipient[0]!)) || !legal
+    || invoice.buyer.taxId && canonical(invoice.buyer.taxId.value) !== canonical(legal.value)
+    || identity.buyerTaxIds.length && !identity.buyerTaxIds.some(id => id.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "") === legal.value)
+    || invoice.buyer.address && canonical(invoice.buyer.address.value).replace(/,\s*(?=\d{5}\b)/u, " ") !== canonical(box.recipient.slice(1, 3).join("\n"))) return false;
+  // The fixed source layout supplies customer-role evidence, like a complete
+  // Client: field. Additional configured identity constraints still apply.
+  const record = records[0];
+  if (record && (record.addressLines.length !== 2 || record.addressLines.some((address, index) => canonical(address) !== canonical(box.recipient[index + 1]!))
+    || record.legalIds?.length && !buyerLegalFieldsAgree([legal], record))) return false;
+  // Consume the entire issuer prefix too. An unmarked name beside the customer
+  // cannot hide as arbitrary metadata or as a shortened model quote.
+  const issuerEnd = box.prefix.findIndex((line, index) => canonical(box.prefix.slice(0, index + 1).join(" ")) === canonical(invoice.seller.name!.value));
+  if (issuerEnd < 0 || issuerEnd > 2) return false;
+  const prefix = box.prefix.slice(issuerEnd + 1);
+  if (labels(prefix[0] ?? "") === "ventes de fruits et legumes biologiques") prefix.shift();
+  if (!prefix[0] || !boundedSourceStreet(prefix[0])
+    || !/^\d{5}\s+\p{L}[\p{L}\s'’.-]*$/u.test(prefix[1] ?? "")
+    || invoice.seller.address && canonical(invoice.seller.address.value).replace(/,\s*(?=\d{5}\b)/u, " ") !== canonical(prefix.slice(0, 2).join("\n"))) return false;
+  if (prefix.slice(2).some(line => !/^(?:T[eé]l\s*:\s*[+\d .()-]+|Site web\s*:\s*(?:https?:\/\/)?(?:www\.)?[A-Z\d.-]+\.[A-Z]{2,}(?:\/[A-Z\d/_-]*)?)$/iu.test(line)
+    && !(line.startsWith("Email : ") && boundedSourceEmail(line.slice(8))))) return false;
+  // A second recipient/address scope remains ambiguous, including a delivery
+  // Client nested after the goods. Every literal source block keeps its veto.
+  if (box.suffix.some(line => cells(line).some(cell => billingPrefix(cell) !== null || shippingLabel.test(labels(cell))
+    || addressLine.test(labels(cell)) || canonical(cell).includes(canonical(invoice.buyer.name!.value))
+    || /^(?:madame|monsieur|mme|mr|m\.)\s/iu.test(cell) || /^Date\s*:/iu.test(cell)))) return false;
+  if (!nativeCustomerBody(box.suffix, invoice)) return false;
+  const allSource = { ...invoice, evidence: [...invoice.evidence, { page: page.page, text: page.text }] };
+  return !billingIdentityEvidence(allSource).hasUnsupportedBlocks;
 }

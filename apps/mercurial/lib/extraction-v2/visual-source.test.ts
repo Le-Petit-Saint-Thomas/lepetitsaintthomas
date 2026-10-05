@@ -4,6 +4,25 @@ import { printed, syntheticInvoice } from "../test-fixtures/v2";
 import { hasVisualSourceOwnership, invoiceFramesAgree } from "./visual-source";
 
 describe("whole labelled invoice date versus invoice reference", () => {
+  it.each(["-", "–", "—"])("accepts a complete matching date after the reference and %s", separator => {
+    expect(invoiceFramesAgree(`FACTURE N° SYN-2026-001 ${separator} DATE : 01/09/2026`, "SYN-2026-001", true, "2026-09-01")).toBe(true);
+  });
+  it.each([
+    "FACTURE N° SYN-2026-001 - DATE : 02/09/2026",
+    "FACTURE N° SYN-2026-001 - DATE : 31/02/2026",
+    "FACTURE N° OTHER-2026-001 - DATE : 01/09/2026",
+    "FACTURE N° SYN-2026-001 - DATE : 01/09/2026 Client : Camille Autre",
+    "FACTURE N° SYN-2026-001 - DATE : 01/09/2026 | Client : Camille Autre",
+    "FACTURE N° SYN-2026-001 - DATE : 01/09/2026 - Page 1/1",
+    "FACTURE N° SYN-2026-001 - DATE :",
+    "FACTURE N° SYN-2026-001 - 01/09/2026",
+    "Client : Camille Autre | FACTURE N° SYN-2026-001 - DATE : 01/09/2026",
+  ])("retains the whole reference/date conflict in %s", field => {
+    expect(invoiceFramesAgree(field, "SYN-2026-001", true, "2026-09-01")).toBe(false);
+  });
+  it("requires the current date for a date attached to the reference", () => {
+    expect(invoiceFramesAgree("FACTURE N° SYN-2026-001 - DATE : 01/09/2026", "SYN-2026-001", true)).toBe(false);
+  });
   it.each(["Date facture 01/09/26", "Date facture : 01/09/2026", "Date facture\n01/09/26", "Date facture 2026-09-01"])("keeps the complete matching date field %s out of invoice reference comparison", field => {
     expect(invoiceFramesAgree(`Facture SYN-2026-001\n${field}`, "SYN-2026-001", true, "2026-09-01")).toBe(true);
   });
@@ -30,6 +49,11 @@ describe("complete ancillary fields grouped in one visual frame", () => {
         frameEvidence: [...(anchor ? [{ page: 1, quote: `Facture ${invoice.number!.value}`, rectangle }] : []), { page: 1, quote, rectangle }],
         panels: [], selectedIssuerPanelIds: [], selectedBillingPanelIds: [], issues: [] } };
   }
+
+  it("binds a complete reference and date frame without a weaker separate anchor", () => {
+    expect(hasVisualSourceOwnership(invoice, observation("FACTURE N° SYN-2026-001 - DATE : 01/09/2026", false))).toBe(true);
+    expect(hasVisualSourceOwnership(invoice, observation("FACTURE N° SYN-2026-001 - DATE : 02/09/2026", false))).toBe(false);
+  });
 
   it.each([
     "Document parent BDL-2026-001\nEn date du : 01/09/2026",

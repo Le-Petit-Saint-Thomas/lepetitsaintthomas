@@ -130,6 +130,13 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     try { await json(`/api/v2/documents/${encodeURIComponent(id)}/retry`, { method: "POST" }); await loadDocuments(); setNotice("Traitement relancé."); }
     catch (error) { setNotice(error instanceof Error ? error.message : "Nouvelle tentative impossible."); }
   };
+  const reassess = async (id: string) => {
+    try {
+      const result = await json<{ readyPrices: number }>(`/api/v2/documents/${encodeURIComponent(id)}/reassess`, { method: "POST" });
+      await loadDocuments(); await loadMercuriale(date);
+      setNotice(result.readyPrices ? `${result.readyPrices} prix réévalués dans la mercuriale.` : "Réévaluation terminée. Les motifs restants sont affichés.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Réévaluation impossible."); }
+  };
   const syncGmail = async (id?: string) => {
     const targets = id ? connections.filter((connection) => connection.id === id) : connections.filter((connection) => connection.status === "connected");
     if (!targets.length) { setNotice("Connectez d’abord un compte Gmail."); return; }
@@ -159,7 +166,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
       onRefresh={() => void loadDocuments().catch(() => undefined)} onReset={() => void documentController.reset().catch(() => undefined)}
       documentNavigation={{canPrevious:documentController.canPrevious("documents"),onNext:()=>void documentController.next("documents").catch(()=>undefined),onPrevious:()=>void documentController.previous("documents").catch(()=>undefined),onFirst:()=>void documentController.first("documents").catch(()=>undefined)}}
       issueNavigation={{canPrevious:documentController.canPrevious("issues"),onNext:()=>void documentController.next("issues").catch(()=>undefined),onPrevious:()=>void documentController.previous("issues").catch(()=>undefined),onFirst:()=>void documentController.first("issues").catch(()=>undefined)}}
-      onUpload={upload} onRetry={retry} /> : null}
+      onUpload={upload} onRetry={retry} onReassess={reassess} /> : null}
     {view === "parametres" ? <SettingsView user={user} gmailConnections={connections} gmailSyncing={gmailSyncing} gmailLoading={gmailLoading} onRefreshGmail={() => void syncGmail()} onRefreshOneGmail={(id) => void syncGmail(id)} onDisconnectGmail={(connection) => void disconnectGmail(connection)} /> : null}
   </AppChrome>;
 }

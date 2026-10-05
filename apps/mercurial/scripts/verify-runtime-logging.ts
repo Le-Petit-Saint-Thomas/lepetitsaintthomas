@@ -45,6 +45,7 @@ export async function verifyRuntimeLogging(): Promise<void> {
       ["/api/ledger", "GET"], ["/api/import/upload", "POST"], ["/api/documents/synthetic/original", "GET"], ["/api/cron/mailboxes", "GET"],
       ["/api/v2/documents", "GET"], ["/api/v2/documents", "POST"],
       ["/api/v2/documents/synthetic/original", "GET"], ["/api/v2/documents/synthetic/retry", "POST"],
+      ["/api/v2/documents/synthetic/reassess", "POST"],
       ["/api/v2/mercuriale", "GET"], ["/api/v2/mercuriale/history", "GET"],
       ["/api/v2/inventories", "GET"], ["/api/v2/inventories", "POST"],
       ["/api/v2/inventories/synthetic", "GET"], ["/api/v2/inventories/synthetic", "PATCH"],

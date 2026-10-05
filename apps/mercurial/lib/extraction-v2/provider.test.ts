@@ -7,6 +7,10 @@ import { syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { extractInvoices } from "./index";
 import { inferWithDeepSeek } from "./provider";
 
+const countedBunchInstruction = "\nCounted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.";
+const partyVatInstruction = "\nIssuer-footer VAT belongs to seller; customer-box VAT belongs to buyer. Never swap them.";
+const optionalPartyIdentifierInstruction = "\nClear name/role; blank taxId: null, no issue alone.";
+
 const financialEvidenceInstruction = " For a table netAmount, quote the complete own row with its description and the full aligned column headings, retaining every amount/rate column and the explicit printed before-tax context. A detached heading/value pair does not establish row ownership. Never invent an HT label from a generic amount heading, totals or arithmetic. For quantity and quantityUnit, quote the billed quantity cell with its own printed unit/header context. Keep descriptive mass and product sizes separately in description, packaging and rawText with their source evidence. A price denominator cannot establish the billed quantity unit. Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues.";
 
 const pages = [{ page: 1, text: "Facture A", image: null }];
@@ -92,6 +96,10 @@ describe("DeepSeek adapter", () => {
     expect.soft(prompt).toContain("Except for the null-only absences above, explain unresolved fields in issues");
     expect.soft(prompt).toContain("No issue for this absence alone if purchased quantity, unit and net HT amount are clear");
     expect.soft(prompt).toContain("Never copy a recovery code or message into issues as if it were printed evidence");
+    expect.soft(prompt).toContain("Counted produce bunches (botte/bottes) use canonical piece");
+    expect.soft(prompt).toContain("Preserve the bunch spelling; never infer its weight or contents");
+    expect.soft(prompt).toContain(partyVatInstruction.trim());
+    expect.soft(prompt).toContain(optionalPartyIdentifierInstruction.trim());
   });
 
   it("sends a compact shared schema using the Flash Max request profile", async () => {
@@ -110,7 +118,7 @@ describe("DeepSeek adapter", () => {
     const machine = JSON.parse(match![1]!);
     expect(machine.definitions).toBeDefined();
     expect(Buffer.byteLength(match![1]!)).toBeLessThanOrEqual(8_500);
-    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(23_300);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(23_500);
     expect(body).toEqual({
       model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
       response_format: { type: "json_object" }, max_tokens: 48_000,
@@ -284,10 +292,14 @@ describe("selected profile transport", () => {
       for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
     } else {
       // Preserve the BASE 3dd0c8d capture after removing only the approved
-      // prospective evidence clarification. All source/schema bytes stay bound.
+      // prospective evidence, counted-bunch and party-identifier clarifications. Source/schema
+      // bytes and the frozen original capture stay bound.
       expect(request.messages[0].content).toContain(financialEvidenceInstruction);
-      const baseline = body.replace(JSON.stringify(financialEvidenceInstruction).slice(1, -1), "");
-      expect(Buffer.byteLength(body)).toBe(24887);
+      const baseline = body.replace(JSON.stringify(financialEvidenceInstruction).slice(1, -1), "")
+        .replace(JSON.stringify(countedBunchInstruction).slice(1, -1), "")
+        .replace(JSON.stringify(partyVatInstruction).slice(1, -1), "")
+        .replace(JSON.stringify(optionalPartyIdentifierInstruction).slice(1, -1), "");
+      expect(Buffer.byteLength(body)).toBe(25103 + Buffer.byteLength(JSON.stringify(optionalPartyIdentifierInstruction).slice(1, -1)));
       expect(Buffer.byteLength(baseline)).toBe(24146);
       expect(createHash("sha256").update(baseline).digest("hex")).toBe("37817d30dba9aaeb69c9c0bad918aba8fd17998110c534ed722a2004695899e1");
       expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 48000, messages: request.messages }));

@@ -9,13 +9,15 @@ import {
   vi,
 } from "vitest";
 import { createDatabase } from "../../../../packages/database/client";
-import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
+import { printed, syntheticInvoice, syntheticLine, syntheticNativeCustomerIdentity, syntheticNativeCustomerText, withSyntheticCustomerVisualObservation } from "../test-fixtures/v2";
 import { ExtractionError } from "../extraction-v2/errors";
 import * as buyerIdentity from "../extraction-v2/identity";
 import * as data from "../v2/data";
-import { extractedInvoiceSchema, extractionResultSchema, type AssessmentIdentity, type NativePartyCatalog, type NativePartySelectionV2, type NativePartyObservationV2, type AssessedInvoice, type PdfSource } from "../contracts";
+import { extractedInvoiceSchema, extractionResultSchema, type AssessmentIdentity, type NativePartyCatalog, type NativePartySelectionV2, type NativePartyObservationV2, type AssessedInvoice, type ExtractedInvoice, type PdfSource } from "../contracts";
 import { nativePartyPdf } from "../testing/native-party-pdf";
 import { readPdf } from "../extraction-v2/pdf";
+import * as pdfReader from "../extraction-v2/pdf";
+import { nativeCustomerInvoice } from "../extraction-v2/native-customer-invoice";
 import { buildNativePartyCatalog } from "../extraction-v2/native-party-catalog";
 import { nativePartyAtoms } from "../extraction-v2/native-party-atoms";
 import { inferNativePartyAtomSelection } from "../extraction-v2/native-party-atom-provider";
@@ -31,6 +33,7 @@ import {
   listImportIssues,
   readOriginal,
   retryDocument,
+  reassessDocument,
   type ImportDependencies,
 } from "./index";
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
@@ -532,6 +535,77 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     await expect(
       retryDocument(context, r.documentId, deps),
     ).rejects.toMatchObject({ status: 409 });
+  });
+  it("manually retries a failed response only after complete native original qualification, preserving attempts", async () => {
+    const receipt = await enqueuePdf(input(), deps);
+    await processNextImport(context, { ...deps, extract: async () => { throw new ExtractionError("invalid_response", "Synthetic response failure"); } });
+    const reader = vi.spyOn(pdfReader, "readPdf").mockResolvedValueOnce([{ page: 1, text: syntheticNativeCustomerText, image: null }]);
+    try {
+      await expect(retryDocument(context, receipt.documentId, { ...deps, identity: syntheticNativeCustomerIdentity })).resolves.toMatchObject({ ...receipt, status: "queued" });
+      expect((await listDocuments(context, deps))[0]).toMatchObject({ status: "queued", task: { attempts: 1, lastErrorCode: "invalid_response" } });
+      expect((await readOriginal(context, receipt.documentId, deps)).bytes).toEqual(input().bytes);
+    } finally { reader.mockRestore(); }
+  });
+  it.each(["source_hash", "revision", "attempt_cap", "persisted_invoice"])("keeps a native repair fenced by %s", async condition => {
+    const receipt = await enqueuePdf(input(), deps);
+    if (condition === "persisted_invoice") await processNextImport(context, deps);
+    else await processNextImport(context, { ...deps, extract: async () => { throw new ExtractionError("invalid_response", "Synthetic response failure"); } });
+    if (condition === "attempt_cap") await db!.$executeRaw`UPDATE v2_import_task SET attempts=3 WHERE id=${receipt.taskId}`;
+    if (condition === "persisted_invoice") await db!.$executeRaw`UPDATE v2_import_task SET status='failed',"lastErrorCode"='invalid_response' WHERE id=${receipt.taskId}`;
+    const reader = vi.spyOn(pdfReader, "readPdf").mockResolvedValue([{ page: 1, text: syntheticNativeCustomerText, image: null }]);
+    try {
+      await expect(retryDocument(context, receipt.documentId, { ...deps, identity: syntheticNativeCustomerIdentity, read: async locator => {
+        if (condition === "revision") await db!.$executeRaw`UPDATE v2_import_task SET revision=revision+1 WHERE id=${receipt.taskId}`;
+        return condition === "source_hash" ? Buffer.from("%PDF-another-original") : bytes.get(locator.slice(3))!;
+      } })).rejects.toMatchObject({ status: 409 });
+      expect((await listDocuments(context, deps))[0]?.task?.status).toBe("failed");
+    } finally { reader.mockRestore(); }
+  });
+  const savedVisualIdentity: AssessmentIdentity = { ...syntheticNativeCustomerIdentity,
+    buyerPostalIdentities: [{ version: "synthetic", sourceUrl: "https://example.com/identity",
+      buyerNames: ["Restaurant témoin"], addressLines: ["14 rue Fictive", "44000 Exemple"],
+      countryNames: ["France"], legalIds: [{ kind: "fr_vat", value: "FR00111111111" }] }],
+  };
+  async function savedVisualHold(change: (invoice: ExtractedInvoice) => void = () => undefined) {
+    const receipt = await enqueuePdf(input(), deps);
+    const invoice = withSyntheticCustomerVisualObservation(nativeCustomerInvoice({ page: 1, text: syntheticNativeCustomerText, image: null }, receipt.documentId, syntheticNativeCustomerIdentity)!);
+    change(invoice);
+    await processNextImport(context, { ...deps, identity: savedVisualIdentity,
+      extract: async () => ({ documentId: receipt.documentId, invoices: [invoice], pageCount: 1, complete: true, issues: [] }),
+      assess: value => { const result = assessInvoice(value, savedVisualIdentity); return {
+        ...result, status: "indeterminate", reasons: ["buyer_billing_role_unestablished"],
+        lines: result.lines.map(line => ({ ...line, status: "incomplete", unitPrice: null })),
+      }; },
+    });
+    return receipt;
+  }
+  it("reassesses saved held evidence into prices without extraction or changing observations and attempts", async () => {
+    const receipt = await savedVisualHold();
+    const before = await db!.v2Invoice.findFirstOrThrow({ where: { documentId: receipt.documentId } });
+    const extract = vi.fn();
+    const results = await Promise.all([1, 2].map(() => reassessDocument(context, receipt.documentId, { ...deps, extract, identity: savedVisualIdentity })));
+    expect(results.reduce((sum, result) => sum + result.readyPrices, 0)).toBe(2);
+    expect(extract).not.toHaveBeenCalled();
+    const after = await db!.v2Invoice.findFirstOrThrow({ where: { id: before.id } });
+    expect(after).toMatchObject({ status: "accepted", extracted: before.extracted, identityKey: before.identityKey });
+    expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
+    expect((await getMercuriale(context, "2026-09-01", db)).map(row => row.unitPrice).sort()).toEqual(["1.1", "3"]);
+  });
+  it.each(["native_obligation", "missing_visual", "opaque_issue"])("retains saved %s during reassessment", async condition => {
+    const receipt = await savedVisualHold(invoice => {
+      if (condition === "native_obligation") invoice.nativePartyReviewRequested = true;
+      if (condition === "missing_visual") delete invoice.visualPartyObservation;
+      if (condition === "opaque_issue") invoice.issues.push("Unclassified source uncertainty");
+    });
+    const before = await db!.v2Invoice.findFirstOrThrow({ where: { documentId: receipt.documentId } });
+    expect((await reassessDocument(context, receipt.documentId, { ...deps, identity: savedVisualIdentity })).readyPrices).toBe(0);
+    expect((await getMercuriale(context, "2026-09-01", db)).every(row => row.unitPrice === null)).toBe(true);
+    expect((await db!.v2Invoice.findFirstOrThrow({ where: { id: before.id } })).extracted).toEqual(before.extracted);
+  });
+  it("refuses reassessment of an active task and foreign membership", async () => {
+    const receipt = await enqueuePdf(input(), deps);
+    await expect(reassessDocument(context, receipt.documentId, deps)).rejects.toMatchObject({ status: 409 });
+    await expect(reassessDocument({ ...context, establishmentId: randomUUID() }, receipt.documentId, deps)).rejects.toMatchObject({ status: 403 });
   });
   it("persists products and charges with shared printed positions without losing evidence", async () => {
     const receipt = await enqueuePdf(input(), deps);

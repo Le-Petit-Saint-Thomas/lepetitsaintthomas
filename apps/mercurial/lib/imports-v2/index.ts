@@ -2,10 +2,13 @@ import { resolveNativeSourceV3Context } from "../extraction-v2/source-proof-rece
 import { createProviderAttemptCapture, type CaptureCommit, type ProviderAttemptCapture } from "../extraction-v2/provider-attempt-capture";
 import type { ExtractionModel } from "../contracts";
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { PrismaClient } from "@repo/database";
 import { Prisma } from "@repo/database/generated/client";
 import {
   assessedInvoiceSchema,
+  extractedInvoiceSchema,
+  extractedLineSchema,
   extractionResultSchema,
   importOriginSchema,
   type AccessContext,
@@ -24,6 +27,10 @@ import { configuredAssessmentIdentity } from "../extraction-v2/identity";
 import { EXTRACTION_TIMEOUT_MS } from "../extraction-v2/timeouts";
 import type { InvoiceAiProvider, InvoiceAiReasoningEffort } from "../extraction-v2/model-profile";
 import type { ExtractionDependencies } from "../extraction-v2";
+import { nativeCustomerInvoice } from "../extraction-v2/native-customer-invoice";
+import { readPdf } from "../extraction-v2/pdf";
+import { invoiceBillingDiagnostics } from "../extraction-v2/billing-support";
+import { assessInvoice } from "../pricing-v2/assessment";
 import { invoiceFingerprint } from "./fingerprint";
 import type { ProviderDiagnosticObserver } from "../extraction-v2/provider-diagnostics";
 import { logEvent, logRef, observe, setLogContext } from "../server-log";
@@ -707,8 +714,9 @@ export async function listDocumentPage(
           establishmentId: context.establishmentId,
           documentId: { in: ids },
         },
-        select: { id: true, documentId: true, status: true, reasons: true },
+        select: { id: true, documentId: true, status: true, reasons: true, extracted: true },
       });
+      const identity = invoices.some(invoice => invoice.status === "indeterminate") ? await identityFor(deps) : null;
       const summaries = documents.map((d) => {
         const t = tasks.find((t) => t.documentId === d.id);
         return {
@@ -729,7 +737,8 @@ export async function listDocumentPage(
             .map((i) => ({
               id: i.id,
               status: i.status,
-              reasons: codes(i.reasons),
+              reasons: [...new Set([...codes(i.reasons), ...(identity && i.status === "indeterminate" && codes(i.reasons).includes("buyer_billing_role_unestablished")
+                ? (() => { const parsed = extractedInvoiceSchema.safeParse(i.extracted); return parsed.success ? invoiceBillingDiagnostics(parsed.data, identity) : []; })() : [])])],
             })),
         };
       });
@@ -767,17 +776,88 @@ export async function readOriginal(
     filename: filenameOf(document.filename),
   };
 }
+export async function reassessDocument(context: AccessContext, id: string, deps: ImportDependencies = {}): Promise<{ documentId: string; readyPrices: number }> {
+  return withV2Transaction(context, async tx => {
+    const tasks = await tx.$queryRaw<Array<{ id: string; revision: number }>>`SELECT id,revision FROM v2_import_task WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND "leaseToken" IS NULL AND "leaseUntil" IS NULL AND EXISTS(SELECT 1 FROM v2_document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND status='completed') FOR UPDATE`;
+    const task = tasks[0];
+    if (!task) throw new V2HttpError(409, "Ce document ne peut pas être réévalué.", "not_reassessable");
+    const identity = await identityFor(deps);
+    const invoices = await tx.v2Invoice.findMany({ where: { documentId: id, establishmentId: context.establishmentId, status: "indeterminate" }, orderBy: { ordinal: "asc" } });
+    const assessed = invoices.map(invoice => {
+      const parsed = extractedInvoiceSchema.safeParse(invoice.extracted);
+      if (!parsed.success) throw new V2HttpError(409, "L’analyse enregistrée doit être vérifiée.", "not_reassessable");
+      // Always run the current validator. Test extraction overrides, prior
+      // interpretations and a changed provider setting cannot grant admission.
+      return { invoice, result: assessInvoice(parsed.data, identity) };
+    }).filter(({ result }) => result.status === "accepted");
+    const keys = [...new Set(assessed.map(({ result }) => invoiceIdentity(result)).filter((key): key is string => Boolean(key)))].sort();
+    for (const key of keys) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${context.establishmentId}:invoice:${key}`},0))`;
+    let readyPrices = 0;
+    for (const { invoice, result } of assessed) {
+      const key = invoiceIdentity(result);
+      if (!key || key !== invoice.identityKey || result.supplierKey !== invoice.supplierKey
+        || await tx.v2Invoice.count({ where: { establishmentId: context.establishmentId, identityKey: key, id: { not: invoice.id }, status: { notIn: ["duplicate", "conflict"] } } }))
+        throw new V2HttpError(409, "L’identité de cette facture doit être vérifiée.", "invoice_version_conflict");
+      const stored = await tx.v2InvoiceLine.findMany({ where: { invoiceId: invoice.id, establishmentId: context.establishmentId } });
+      const ordered = [...result.lines].sort((a, b) => a.position - b.position);
+      if (stored.length !== ordered.length) throw new V2HttpError(409, "Les lignes enregistrées doivent être vérifiées.", "not_reassessable");
+      const used = new Set<string>();
+      for (const [position, line] of ordered.entries()) {
+        const target = stored.find(row => { const parsed = extractedLineSchema.safeParse(row.printed); return parsed.success && parsed.data.id === line.id && isDeepStrictEqual(parsed.data, line.printed); });
+        if (!target || used.has(target.id) || target.position !== position + 1) throw new V2HttpError(409, "Les lignes enregistrées doivent être vérifiées.", "not_reassessable");
+        used.add(target.id);
+        await tx.v2InvoiceLine.update({ where: { establishmentId_id: { establishmentId: context.establishmentId, id: target.id } }, data: {
+          variantKey: line.variantKey, description: line.description, supplierReference: line.supplierReference, unit: line.unit,
+          baseQuantity: line.baseQuantity, netAmount: line.netAmount, unitPrice: line.unitPrice, status: line.status, reasons: json(line.reasons),
+        } });
+        if (line.status === "ready") readyPrices++;
+      }
+      await tx.v2Invoice.update({ where: { establishmentId_id: { establishmentId: context.establishmentId, id: invoice.id } }, data: {
+        status: result.status, reconciliation: result.reconciliation, reasons: json(result.reasons),
+      } });
+    }
+    if (assessed.length) {
+      const changed = await tx.$executeRaw`UPDATE v2_import_task SET revision=revision+1,"updatedAt"=NOW() WHERE id=${task.id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND revision=${task.revision}`;
+      if (changed !== 1) throw new V2HttpError(409, "Le traitement a changé. Actualisez les documents.", "revision_conflict");
+    }
+    return { documentId: id, readyPrices };
+  }, deps.db);
+}
+
 export async function retryDocument(
   context: AccessContext,
   id: string,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt> {
+  // A malformed model response can be repaired by the new complete native
+  // reader. Inspect the same private original before queueing; never replace a
+  // stored invoice or reset its historical inspection obligation.
+  const repair = await withV2Transaction(context, async tx => {
+    const task = await tx.v2ImportTask.findFirst({ where: { documentId: id, establishmentId: context.establishmentId,
+      status: "failed", lastErrorCode: { in: ["invalid_response", "incomplete"] }, attempts: { lt: MAX_ATTEMPTS } } });
+    if (!task || await tx.v2Invoice.count({ where: { documentId: id, establishmentId: context.establishmentId } })) return null;
+    const document = await tx.v2Document.findFirst({ where: { id, establishmentId: context.establishmentId } });
+    return document ? { task, document } : null;
+  }, deps.db);
+  let nativeRepair = false;
+  if (repair && !(deps.nativeSourceVersion ?? process.env.INVOICE_AI_NATIVE_SOURCE_VERSION)) {
+    try {
+      const bytes = await (deps.read ?? read)(repair.document.storageLocator);
+      if (bytes.byteLength === repair.document.byteSize && bytes.byteLength <= MAX_PDF_BYTES && hashOf(bytes) === repair.document.contentHash) {
+        const pages = await readPdf(bytes);
+        nativeRepair = pages.length === 1 && Boolean(nativeCustomerInvoice(pages[0]!, id, await identityFor(deps)));
+      }
+    } catch (error) {
+      if (!(error instanceof ExtractionError)) throw error;
+      // An unsupported original remains a permanent visible failure.
+    }
+  }
   return withV2Transaction(
     context,
     async (tx) => {
-      const rows = await tx.$queryRaw<
-        Array<{ id: string }>
-      >`UPDATE v2_import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),attempts=0,revision=revision+1,"updatedAt"=NOW() WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status IN ('failed','suspended') AND "lastErrorCode" IN ('network','timeout','suspended') RETURNING id`;
+      const rows = nativeRepair && repair
+        ? await tx.$queryRaw<Array<{ id: string }>>`UPDATE v2_import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${repair.task.id} AND "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='failed' AND revision=${repair.task.revision} AND attempts=${repair.task.attempts} AND attempts<${MAX_ATTEMPTS} AND "lastErrorCode"=${repair.task.lastErrorCode} AND EXISTS(SELECT 1 FROM v2_document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "contentHash"=${repair.document.contentHash}) AND NOT EXISTS(SELECT 1 FROM v2_invoice WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId}) RETURNING id`
+        : await tx.$queryRaw<Array<{ id: string }>>`UPDATE v2_import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),attempts=0,revision=revision+1,"updatedAt"=NOW() WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status IN ('failed','suspended') AND "lastErrorCode" IN ('network','timeout','suspended') RETURNING id`;
       if (!rows[0])
         throw new V2HttpError(
           409,

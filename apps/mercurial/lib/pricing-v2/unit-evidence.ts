@@ -14,8 +14,8 @@ const metricAliases: Record<string, RegExp> = {
   cl: words("cl|centilitres?|centiliters?"),
   ml: words("ml|millilitres?|milliliters?"),
 };
-const pieceAliases = words("pieces?|pces?|pcs?|unites?|units?|u|each|ea");
-const containers = words("packs?|cartons?|colis|caisses?|lots?|sacs?|sachets?|boites?|barquettes?|briques?|bidons?|futs?|pots?|bouteilles?|flacons?|bt|btl|nb\\.?\\s*bout\\.?");
+const pieceAliases = words("pieces?|pces?|pcs?|unites?|units?|u|each|ea|bottes?|bunch(?:es)?");
+const containers = words("packs?|cartons?|colis|caisses?|lots?|sacs?|sachets?|poches?|coffrets?|boites?|barquettes?|briques?|bidons?|futs?|pots?|bouteilles?|flacons?|bt|btl|nb\\.?\\s*bout\\.?");
 const countPack = /\bc\s*\/\s*(\d+(?:[.,]\d+)?(?:\s*[x×*]\s*\d+(?:[.,]\d+)?)*)(?![\d.,]|\s*[x×*])/;
 const parCountPack = /\bpar\s+(\d+(?:[.,]\d+)?(?:\s*[x×*]\s*\d+(?:[.,]\d+)?)*)(?![\d.,]|\s*[x×*])/;
 const hasParCount = (text: string) => /\bpar\s+\d/.test(text);
@@ -170,6 +170,28 @@ function supportsUnit(unit: QuantityUnit, evidence: Evidence, intermediate = fal
 function countNotation(factor: PackFactor): string[] | null {
   if (factor.toUnit !== "piece" && factor.toUnit !== "pack") return null;
   for (const text of texts(factor.evidence)) {
+    if (factor.fromUnit === "pack" && factor.toUnit === "piece") {
+      // A whole outer box/coffret can explicitly count the contained sachets.
+      // The bare word sachet remains a container, never a piece-unit alias.
+      const contained = [...text.matchAll(/\b(?:boites?|coffrets?)\b(?:\s+[a-z]+){0,6}\s+(\d+)\s+sachets?\b/gu)];
+      if (contained.length) {
+        // Finite positive packaging syntax. Unknown labels are not a brand
+        // witness. DAMMANN and Palace are literal product labels documented at
+        // https://www.dammann.fr/fr/c/thes-glaces and
+        // https://www.dammann.fr/fr/coffrets-accessoires/coffrets-cadeaux/ .
+        // Every count still comes solely from the printed observation; catalog
+        // quantities, dimensions, prices and empty-coffret contents are never used.
+        const countField = /^(?:(?:the (?:glace|vert|noir|blanc) (?:touareg|exotic) )?boites? de \d+ sachets?(?: dammann(?: freres)?)?|coffrets? palace bois \d+ sachets? cristal(?: suremballes?)?(?: dammann(?: freres)?)?)$/u;
+        if (contained.length !== 1 || text.match(/\b\d+\s+sachets?\b/gu)?.length !== 1
+          || !countField.test(text.trim())
+          || !/^[a-z '’.-]*\b(?:boites?|coffrets?)\b(?:\s+[a-z]+){0,6}\s+\d+\s+sachets?\b[a-z '’.-]*$/u.test(text.trim())
+          || text.match(/\b(?:packs?|lots?|cartons?|colis|caisses?|sacs?|poches?|coffrets?|boites?)\b/gu)?.length !== 1
+          || /\b(?:sans|sauf|hors|moins|plus|ne|pas|non|inclus|offerts?|gratuits?|bonus|supplements?|double|triple|without|except)\b/u.test(text)
+          || priceHeading.test(text) || /[€$£]/u.test(text) || countPack.test(text) || hasParCount(text)
+          || !new D(contained[0]![1]!).gt(0)) return null;
+        return [new D(contained[0]![1]!).toFixed()];
+      }
+    }
     if (hasParCount(text)) {
       // PAR is a count pack only within one container-description cell. A bare
       // number, pricing expression, second count or metric suffix is ambiguous.

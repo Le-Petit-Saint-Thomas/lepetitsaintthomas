@@ -142,12 +142,22 @@ it("invalidates unexpected scoped activity between provisional seal and commit p
   expect(output.receipt?.status).toBe("completed"); expect(output.records.some(row => row.event === "ai.provider.capture")).toBe(false);
 });
 it("permanently discards a deadline-failed ordinary attempt when its transport later resolves", async () => {
+  const bytes = syntheticPdf(["Document synthetique"]);
+  const pages = await pdf.readPdf(bytes);
+  vi.spyOn(pdf, "readPdf").mockResolvedValue(pages);
+  await import("../extraction-v2");
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   let release!: (response: Response) => void;
-  const output = await run({ deps: { timeLimitMs: 1500, providerFetch: () => new Promise<Response>(resolve => { release = resolve; }) } });
+  let dispatched!: () => void;
+  const started = new Promise<void>(resolve => { dispatched = resolve; });
+  const pending = run({ bytes, deps: { timeLimitMs: 1500, providerFetch: () => new Promise<Response>(resolve => { release = resolve; dispatched(); }) } });
+  await started;
+  await vi.advanceTimersByTimeAsync(1500);
+  const output = await pending;
   expect(output.receipt?.status).toBe("queued");
   expect(release).toBeTypeOf("function");
   release(new Response(envelope({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] })));
-  await new Promise(resolve => setTimeout(resolve, 10));
+  await vi.advanceTimersByTimeAsync(10);
   expect(output.lines.some(line => JSON.parse(line).event === "ai.provider.capture")).toBe(false);
 });
 

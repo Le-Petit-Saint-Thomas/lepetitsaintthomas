@@ -22,6 +22,38 @@ const assess = (line: ExtractedLine) => assessInvoice(syntheticInvoice({
 }), { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] }).lines[0];
 
 describe("source evidence establishes units before price admission", () => {
+  it("supports an observed pouch quantity with its printed metric contents", () => {
+    const row = "Café synthétique poche 2 kg";
+    expect(assess(product({ description: printed(row), quantity: printed("3", "Qté\n3"),
+      quantityUnit: printed("pack", `Qté\n3\n${row}`), packaging: printed("poche 2 kg", row),
+      packFactors: [factor("2", "pack", "kg", row)], netAmount: printed("30") })))
+      .toMatchObject({ status: "ready", unit: "kg", baseQuantity: "6", unitPrice: "5.00000000" });
+  });
+  it.each(["boîte de 4 sachets", "Thé glacé Touareg boîte de 4 sachets Dammann", "Coffret Palace bois 4 sachets cristal Dammann"])("supports a complete contained sachet count: %s", row => {
+    expect(assess(product({ description: printed(row), quantity: printed("2", "Qté\n2"),
+      quantityUnit: printed("pack", `Qté\n2\n${row}`), packaging: printed(row),
+      packFactors: [factor("4", "pack", "piece", row)], netAmount: printed("16") })))
+      .toMatchObject({ status: "ready", unit: "piece", baseQuantity: "8", unitPrice: "2.00000000" });
+  });
+  it.each(["Thé 4 sachets", "boîte de 4 sachets ; coffret de 8 sachets", "prix boîte de 4 sachets 16 €", "boîte de 4 kg",
+    "Lot de 2 coffrets de 4 sachets", "Boîte sans 4 sachets", "Boîte de 4 sachets plus 2 offerts",
+    "Boîte ne contient pas 4 sachets", "Boîte de 4 sachets non inclus", "Boîte de 4 sachets NON INCLUS",
+    "Coffret NON INCLUS 4 sachets", "NE CONTIENT PAS Boîte de 4 sachets", "Boîte de 4 sachets manquants",
+    "Boîte de 4 sachets minimum", "Boîte de 4 sachets Camille", "Coffret Inconnu bois 4 sachets cristal"])("does not create a count from ambiguous %s", row => {
+    expect(assess(product({ description: printed(row), quantity: printed("2", "Qté\n2"),
+      quantityUnit: printed("pack", `Qté\n2\n${row}`), packaging: printed(row),
+      packFactors: [factor("4", "pack", "piece", row)] })).status).toBe("incomplete");
+  });
+  it.each(["botte", "bottes", "bunch", "bunches"])("prices a counted produce bunch without inventing its weight (%s)", (unit) => {
+    const row = `Persil synthétique en bottes | 3 | ${unit} | 1.30 | 3.90`;
+    expect(assess(product({ description: printed("Persil synthétique en bottes", row),
+      quantity: printed("3", row), quantityUnit: printed("piece", row),
+      unitPrice: printed("1.30"), unitPriceColumn: printed("PU HT"), netAmount: printed("3.90"), rawText: row,
+    }))).toMatchObject({ status: "ready", baseQuantity: "3", unit: "piece", unitPrice: "1.30000000" });
+    expect(assess(product({ quantity: printed("3", row), quantityUnit: printed("kg", row) })))
+      .toMatchObject({ status: "incomplete", baseQuantity: null, unitPrice: null });
+  });
+
   it("establishes a quoted quantity from its neighboring numeric and unit columns", () => {
     const row = "Boisson synthétique | 18 | bouteilles | 75 cL par bouteille | 11.70 | 210.60";
     expect(assess(product({ description: printed("Boisson synthétique", row),

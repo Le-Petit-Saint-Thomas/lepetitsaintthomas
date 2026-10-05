@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
-import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/v2";
 import { issuerName, label, neutralInvoiceMetadata, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
@@ -31,6 +31,83 @@ function fixture(): ExtractedInvoice {
 const review = (invoice: ExtractedInvoice) => invoice.visualPartyObservation!.review;
 const buyer = (invoice: ExtractedInvoice) => review(invoice).panels[0]!;
 const native = (invoice: ExtractedInvoice) => invoice.sourceContext!.nativePages[0]!;
+
+function interleavedLayout(kind: "sage" | "farm"): ExtractedInvoice {
+  const invoice = fixture();
+  invoice.lines = [syntheticLine({ id: "line-1", supplierReference: printed("ART-1"), description: printed("Produit synthétique"),
+    quantity: printed("1"), quantityUnit: printed("kg", "1 kg"), unitPrice: printed("10"), netAmount: printed("10"),
+    packaging: null, packFactors: [], discounts: [] })];
+  invoice.totals = { net: printed("10"), tax: null, gross: null };
+  const recipient = [buyerLines[1]!, ...buyerLines.slice(3, 5)];
+  const issuer = kind === "sage" ? [...sellerLines, "Tél : 0123456789", "Tél portable :", "Site web : www.supplier.example", "Email : sales@supplier.example"]
+    : ["Ferme synthétique", "GAEC EXEMPLE", ...sellerLines.slice(1), "Tél : 01 23 45 67 89 / 09 87 65 43 21", "Mail : sales@supplier.example"];
+  if (kind === "farm") invoice.seller.name = printed("Ferme synthétique - GAEC EXEMPLE");
+  review(invoice).panels = [panel("buyer", recipient), panel("issuer", issuer), panel("legal", ["TVA FR00000000000"])];
+  review(invoice).selectedIssuerPanelIds = ["issuer", "legal"];
+  const frame = "Facture SYN-2026-001";
+  const header = kind === "sage" ? [...issuer, "Numéro", recipient[0]!, "Facture", "SYN-2026-001", recipient[1]!,
+    `Date : 01/09/2026 | ${recipient[2]}`, "buyer@restaurant.example", "Code client | Date d'échéance | Mode de règlement",
+    "CL00001 | 30/09/2026 | Chèque", "N° de TVA Intracom :", "Date de livraison : 01/09/2026"]
+    : [`${recipient[0]} - 01/09/2026 - FC_SYN-2026-001`, `${issuer[0]} | ${recipient[0]}`, issuer[1]!, recipient[1]!, issuer[2]!,
+      `${issuer[3]} | ${recipient[2]}`, ...issuer.slice(4), frame, "Date : 01/09/2026", "Facture - septembre 2026",
+      "Echéance : 30/09/2026 | Envoie des factures par courrier", "Bon de livraison concerné : n° 1234"];
+  native(invoice).text = [...header, "Code | Description | Qté | P.U. HT | Montant HT | TVA | % Rem", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", kind === "farm" ? "SIRET 000 000 000 00000 | N°TVA FR00000000000" : "TVA FR00000000000"].join("\n");
+  review(invoice).frameEvidence[0]!.quote = frame;
+  if (kind === "farm") {
+    const footer = ["Nos produits sont tous issus de l'agriculture biologique certifié par Organisme Exemple FR BIO 00. Retrouvez notre certification sur https://certificates.example/",
+      "Modalités de paiement : virement bancaire ou chèque bancaire à 30 jours.", "IBAN : FR7612345987650123456789014 - BIC : SYNHFRPP",
+      "En cas de retard de paiement, indemnité forfaitaire pour frais de recouvrement : 40 euros"];
+    native(invoice).text += `\n${footer.join("\n")}`;
+    review(invoice).panels.push(panel("running", [header[0]!]), panel("terms", [header[10]!, "Échéance : 30/09/2026", header[12]!, "Envoie des factures par courrier"]), panel("footer-payment", footer));
+  }
+  return invoice;
+}
+
+describe("complete interleaved native headers", () => {
+  it.each(["sage", "farm"] as const)("corroborates the complete %s source header without changing observations", kind => {
+    const invoice = interleavedLayout(kind), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-postal-v1", reasons: [] });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["sage", "farm"] as const)("retains a later competing recipient after the %s header", kind => {
+    const invoice = interleavedLayout(kind);
+    native(invoice).text += "\nClient : Autre Entreprise\n98 rue des Tests\n75001 Ville Exemple";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each((["sage", "farm"] as const).flatMap(kind => [
+    "Jean Dupont", "Madame Jean Dupont", "jean dupont", "Jean Dupont\n98 rue Autre\n75002 Autreville", "98 rue Autre\n75002 Autreville",
+    "Jean Dupont | Autre Entreprise", "Jean Dupont : 0123456789", "SARL Société 42",
+  ].map(recipient => ({ kind, recipient }))))("retains an unmarked native remainder recipient in $kind: $recipient", ({ kind, recipient }) => {
+    const invoice = interleavedLayout(kind); native(invoice).text += `\n\n${recipient}`;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["sage", "farm"] as const)("does not turn rawText context into financial role proof in %s", kind => {
+    const invoice = interleavedLayout(kind); native(invoice).text += "\n\nJean Dupont"; invoice.lines[0]!.rawText += "\nJean Dupont";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["SIRET 111 111 111 00000 | N°TVA FR00000000000", "SIRET 000 000 000 00000 | N°TVA FR00000000000 | Jean Dupont"])("binds the whole pipe-separated issuer legal row: %s", row => {
+    const invoice = interleavedLayout("farm"); native(invoice).text = native(invoice).text.replace("SIRET 000 000 000 00000 | N°TVA FR00000000000", row);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each((["sage", "farm"] as const).flatMap(kind => [
+    "12 rue des Tests\nCamille Autre", "12 rue des Tests | Camille Autre", "12 rue des Tests Client : Autre Entreprise",
+  ].map(address => ({ kind, address }))))("retains the entire native recipient in $kind: $address", ({ kind, address }) => {
+    const invoice = interleavedLayout(kind); native(invoice).text = native(invoice).text.replace("12 rue des Tests", address);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["sage", "farm"] as const)("does not hide a second native supplier in the %s header", kind => {
+    const invoice = interleavedLayout(kind); native(invoice).text = native(invoice).text.replace("sales@supplier.example", "sales@supplier.example\nAutre Fournisseur");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["31/02/2026", "30/09/2026 Camille Autre", "30/09/2026 | Client : Autre Entreprise"])("consumes the whole due-date cell: %s", date => {
+    const invoice = interleavedLayout("sage"); native(invoice).text = native(invoice).text.replace("CL00001 | 30/09/2026", `CL00001 | ${date}`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["Camille Autre", "Client : Autre Entreprise", "Bénéficiaire : Restaurant synthétique"])("retains an additional footer recipient: %s", line => {
+    const invoice = interleavedLayout("farm"); review(invoice).panels.at(-1)!.lines.push({ text: line, tag: "other" });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
 
 describe("visual billing corroboration", () => {
   it("preserves the visual issuer-name grammar for a leading role word with a legal suffix", () => {

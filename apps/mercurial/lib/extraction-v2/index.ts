@@ -21,6 +21,7 @@ import { canInspectNativePartyCatalog } from "./native-party-billing";
 import { nativePartyAtoms } from "./native-party-atoms";
 import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
+import { nativeCustomerInvoice } from "./native-customer-invoice";
 
 import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 
@@ -311,8 +312,16 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
     const v3Registry = v3Catalog && dependencies.trustedIdentity && dependencies.establishmentId
       ? buildNativeSourceV3Registry(v3Catalog, dependencies.trustedIdentity) : null;
     const capabilities = new Map<string, NativeSourceV3Capability>();
+    const nativeFinancial = !v3Selected && pages.length === 1 && dependencies.trustedIdentity && sha256(bytes) === source.hash
+      ? nativeCustomerInvoice(pages[0]!, source.id, dependencies.trustedIdentity) : null;
+    const nativeImageReview = Boolean(nativeFinancial && pages[0]!.image);
     let invoices: ExtractedInvoice[];
-    try { invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages, profile.model); }
+    try {
+      if (nativeFinancial) {
+        const { sourceContext: _sourceContext, ...observation } = nativeFinancial;
+        invoices = parseCompleteResponse({ complete: true, processedPages: [1], invoices: [observation] }, source, pages, profile.model);
+      } else invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages, profile.model);
+    }
     catch (error) {
       if (error instanceof UnassignedPageError) {
         const identities = boundedIdentityContext(error.identities);
@@ -347,12 +356,12 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       return { ...merged, priorPartyObservations: proof.audit, issues: [...new Set([...proof.issues, ...merged.issues])] };
     });
     invoices = applyNativeSales(invoices);
-    const needsRetry = v3Selected ? invoices : invoices.filter((invoice) => reviewReasons(invoice, dependencies.trustedIdentity).length);
+    const needsRetry = v3Selected ? invoices : invoices.filter((invoice) => nativeImageReview || reviewReasons(invoice, dependencies.trustedIdentity).length);
     if (needsRetry.length) {
       const before = invoices;
-      const partyEnabled = Boolean(dependencies.inferPartyPanels || dependencies.inferNativeParties)
+      const partyEnabled = nativeImageReview || Boolean(dependencies.inferPartyPanels || dependencies.inferNativeParties)
         || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
-      const partyInvoices = v3Selected ? needsRetry.filter(invoice => invoice.kind === "purchase_invoice") : partyEnabled ? needsRetry.filter(invoice => reviewFindings(invoice, dependencies.trustedIdentity)
+      const partyInvoices = v3Selected ? needsRetry.filter(invoice => invoice.kind === "purchase_invoice") : partyEnabled ? needsRetry.filter(invoice => nativeImageReview || reviewFindings(invoice, dependencies.trustedIdentity)
         .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
       // Billing evidence alone is handled by the bound panel inspection; it
       // does not require retranscribing otherwise unchanged financial fields.

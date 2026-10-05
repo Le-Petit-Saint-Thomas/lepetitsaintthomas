@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   issues: vi.fn(),
   read: vi.fn(),
   retry: vi.fn(),
+  reassess: vi.fn(),
   drain: vi.fn(),
   after: vi.fn(),
 }));
@@ -22,12 +23,14 @@ vi.mock("@/lib/imports-v2", async (original) => ({
   listImportIssues: mocks.issues,
   readOriginal: mocks.read,
   retryDocument: mocks.retry,
+  reassessDocument: mocks.reassess,
   drainImports: mocks.drain,
 }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 import { GET, POST } from "./route";
 import { GET as original } from "./[id]/original/route";
 import { POST as retry } from "./[id]/retry/route";
+import { POST as reassess } from "./[id]/reassess/route";
 const context = { userId: "session", establishmentId: "tenant" };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -60,6 +63,19 @@ beforeEach(() => {
     status: "queued",
   });
   mocks.drain.mockResolvedValue({ processed: 0, pending: 1, suspended: false });
+  mocks.reassess.mockResolvedValue({ documentId: "d", readyPrices: 2 });
+});
+it("reassesses only the authenticated tenant's document without queueing provider work", async () => {
+  const response = await reassess(new Request("https://test/api/v2/documents/d/reassess", { method: "POST" }), { params: Promise.resolve({ id: "d" }) });
+  expect(response.status).toBe(200);
+  expect(mocks.reassess).toHaveBeenCalledWith(context, "d");
+  expect(mocks.after).not.toHaveBeenCalled();
+  expect(mocks.drain).not.toHaveBeenCalled();
+});
+it("rejects cross-origin reassessment before mutation", async () => {
+  const response = await reassess(new Request("https://test/api/v2/documents/d/reassess", { method: "POST", headers: { origin: "https://foreign.test" } }), { params: Promise.resolve({ id: "d" }) });
+  expect(response.status).toBe(403);
+  expect(mocks.reassess).not.toHaveBeenCalled();
 });
 it("accepts one bounded PDF and schedules the durable worker after persistence", async () => {
   const form = new FormData();
