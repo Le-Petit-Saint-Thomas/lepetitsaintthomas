@@ -226,6 +226,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `link: false` or the editor logs a duplicate-extension warning. Separately, a
   shared-ui `Button` rendered as an anchor (`render={<a>}`) needs
   `nativeButton={false}` under base-ui 1.6 or it logs an a11y console error.
+  The workspace's ProseMirror model pin is also load-bearing: mixed versions
+  create incompatible Fragment constructors and break list buttons at runtime.
+  Admin's `scripts/editor-compatibility.test.mjs` tests the real installed schema
+  and list commands; keep it green when updating the editor dependencies.
 
 - **Restaurant service hours live in two enforcement points that must agree**
   with the advertised hours (`apps/website-restaurant/messages/{fr,en}.json` and

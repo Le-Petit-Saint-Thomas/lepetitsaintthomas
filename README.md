@@ -126,10 +126,10 @@ Imported servers also ignore `publicNets` changes. The pinned provider's import 
 
 ## Version pins (`pnpm-workspace.yaml` overrides)
 
-The `overrides:` map holds two separately-commented blocks that pull in opposite directions — don't confuse them.
+The `overrides:` map documents compatibility and security pins:
 
 - **Toolchain pins (hold versions down).** A few transitive dependencies are pinned to what the original per-repo npm lockfiles resolved (`pg-protocol`, `logform`, `@types/pg`, and housing's `eslint-plugin-react-hooks`), because newer patch releases break the backend's TS 4.8 typecheck or housing's lint. Remove the pins when those apps' toolchains are upgraded.
-- **Editor compatibility pins.** Tiptap's optional bubble/floating menus use caret ranges but require exact core/pm peers. Their scoped overrides keep the whole admin editor on the same tested release.
+- **Editor compatibility pins.** Tiptap's optional bubble/floating menus use caret ranges but require exact core/pm peers. Their scoped overrides keep the whole admin editor on the same tested release. All ProseMirror consumers also share one `prosemirror-model` version: mixed Fragment constructors break list formatting. The admin's `test` target exercises real list commands against its installed editor schema.
 - **Security overrides (lift versions up).** `brace-expansion@1` / `@5`, `fast-uri@3`, `ip-address@10`, `http-cache-semantics@4`, and `browserslist@4` lift transitive dependencies to patched versions within their existing majors. Each carries its current GHSA IDs inline and should be deleted once the parent's own range only resolves patched versions.
 
 `patches/braces@3.0.3.patch` bounds parsed brace/parenthesis nesting to 100 groups for [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), which has no published upstream fix. Every Dockerfile copies the patches before installing; pnpm hashes the patch into the lockfile. `pnpm audit:prod` first verifies the real backend Awilix → fast-glob → micromatch → braces dependency, including ordinary globs, quoted/escaped literals, excessive/mixed nesting, and the exact set of locked braces versions, then runs the production high/critical audit. Only this locally mitigated advisory is excluded in `pnpm-workspace.yaml`; all other high/critical findings and registry errors still fail. Remove the patch, exception and dedicated regression tests once a fixed upstream release replaces it. With pnpm 11, `audit --ignore` is a configuration-writing action, so do not use it as a CI check.

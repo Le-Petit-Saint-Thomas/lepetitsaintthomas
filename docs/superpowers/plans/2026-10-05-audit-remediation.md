@@ -23,7 +23,7 @@
 - Frozen filtered installs must include patch files in every Docker dependency stage.
 - Nodemailer 10 must compile and send the existing French email flows on the backend runtime baseline (Node 20.6.0).
 - Next image optimization must still serve AVIF/WebP; locale routes and admin redirects must retain their behavior.
-- Tiptap must retain editing, formatting, links, and HTML output after its coordinated version update.
+- Tiptap must retain editing, formatting, links, and HTML output after its coordinated version update. Exercise bullet and ordered list commands against its real installed schema.
 - The brace guard must bound both brace and parenthesis nesting, including mixed/unclosed groups, while preserving ordinary glob patterns and literal escapes/quotes.
 
 ## Investigation evidence
@@ -37,7 +37,7 @@
 
 ### Task 1: Restore Audit with compatible dependencies
 
-**Files:** App/library manifests, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `package.json`, `patches/braces@3.0.3.patch`, `apps/backend/tests/infrastructure/bracesSecurity.test.ts`, all four app Dockerfiles, `.github/workflows/audit.yml`, `README.md`, `AGENTS.md`.
+**Files:** App/library manifests, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `package.json`, `patches/braces@3.0.3.patch`, `apps/backend/tests/infrastructure/bracesSecurity.test.ts`, `apps/website-admin/scripts/editor-compatibility.test.mjs`, all four app Dockerfiles, `.github/workflows/audit.yml`, `README.md`, `AGENTS.md`.
 
 **Interfaces:** Consumes the existing lockfile and app behavior; produces a frozen install, a tested parser mitigation, and `pnpm audit:prod` (guard tests followed by high/critical production audit with only the locally patched brace advisory excluded).
 
@@ -48,7 +48,7 @@
 - [x] Patch `braces@3.0.3` to reject parsed AST nesting above 100 groups before recursive walkers. Add patch copies before all Docker installs. Run brace regression tests. Expected: adversarial input is bounded and ordinary glob behavior remains intact.
 - [x] Add `audit:prod` and make Audit CI install the backend closure and run its brace mitigation tests before ignoring only GHSA-vfj7-8cjw-p6xm. Run `pnpm audit:prod`. Expected: exit 0; unfiltered audit contains only that mitigated high and no critical.
 - [x] Run a final frozen install and full uncached Nx matrix, deployment workflow contracts, four Linux image builds, backend runtime SMTP tests, and local production website/image/locale/editor smoke checks. Expected: all pass without production access.
-- [ ] Update current Audit documentation and durable compatibility notes, obtain a fresh Superpowers review, resolve substantive findings, and commit the verified change. Record final evidence below.
+- [x] Update current Audit documentation and durable compatibility notes, obtain a fresh Superpowers review, resolve substantive findings, and commit the verified change. Record final evidence below.
 
 ## Completion evidence
 
@@ -59,4 +59,5 @@
 - Browser smoke checks retain FR/EN navigation and the admin Tiptap editor's accented text, bold formatting, links with safe attributes, undo/redo, and exact HTML saved to an in-memory API.
 - Compatibility rulings: preserve ESLint configs and backend/database toolchains; use Nodemailer 10's compiler-verified built-in types. Tiptap optional menu overrides prevent new mismatched peers. The restaurant Docker runner already omits `next.config.js`, so its existing default WebP image format is preserved; changing runtime config packaging is separate work.
 - Local loopback-IP binding produced a false French rewrite loop because Next normalizes the proxy URL to `localhost`. Repeating checks with the production binding and actual Linux images passed without application changes.
-- Fresh whole-change review and final commit: pending.
+- Fresh whole-change review found one ProseMirror model version split that broke list formatting. The real-schema regression reproduced both list failures before the fix, then passed after all model consumers were pinned to 1.25.12. Admin now has a Node `test` target in Nx CI. Its rebuilt amd64 image passes browser checks for text, bold/italic, heading toggling, bullet/ordered lists, links, undo/redo and saved HTML.
+- Post-review frozen install and every app/library build/test/lint target pass, including both new admin tests and the 264 backend tests. The full run hit two monitoring Docker readiness/protocol timeouts while the admin image was rebuilding; the complete uncached `infra:test` rerun passed all suites, including 7 integration and 19 Linux tests. The production audit remains green after the model deduplication. Only pre-existing React observer and Graft parser peer warnings remain.
