@@ -166,8 +166,13 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   `deploy/hetzner/README.md`; never use Compose `down` for an app rollout.
   The four old EC2 instances, 98 GiB of EBS, dedicated security group/key pair
   and twelve per-app `EC2_*` secrets were deleted on 2026-10-04 at the user's
-  request, overriding the planned observation window. S3 was retained. Reverse
-  recovery now needs replacement infrastructure plus current target data/files;
+  request, overriding the planned observation window. On 2026-10-05 the user
+  authorized retiring all remaining AWS services: S3 (including every version),
+  ECR, CDK/test stacks, alarms/SNS and runtime IAM/SSM were removed after all six
+  source PDFs matched R2. The execution log records the 17-region scans and
+  remaining AWS account defaults; resource absence does not settle the invoice.
+  Reverse recovery now needs replacement infrastructure plus current target
+  data/files;
   off-server encrypted source/target recovery material is recorded in the
   migration execution log. Historical app Compose/Caddy files are recovery
   references, not an active deployment path.

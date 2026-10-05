@@ -5,16 +5,20 @@
 > disks are deleted. The seven-day retention and source-host rollback steps
 > below describe the original migration procedure; they are no longer an
 > available live recovery path. Reprovision replacement infrastructure and
-> recover current target data/files before any reverse cutover. S3 and
-> encrypted off-server recovery materials remain retained. See the
+> recover current target data/files before any reverse cutover. Both source/test
+> S3 buckets and remaining AWS service resources were also retired at the user's
+> request on 2026-10-05; reverse recovery requires replacement object storage.
+> Encrypted off-server recovery materials remain retained. See the
 > [retirement evidence](hetzner-migration-execution.md#task-11-ec2-retirement--2026-10-04).
+> [Remaining AWS cleanup evidence](hetzner-migration-execution.md#remaining-aws-service-retirement--2026-10-05)
+> records the broader inventory, deletions and scan limitations.
 
 This procedure moves the four applications to the agreed **CPX22, nbg1,
 Ubuntu 24.04, amd64** and menus to EU R2. It consumes the
 [design](../superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md),
 [plan](../superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md),
 [runtime contract](../../deploy/hetzner/README.md) and
-[workflow gates](../../README.md#staged-hetzner-workflows). Record actual outcomes in
+[workflow gates](../../README.md#production-hetzner-workflows). Record actual outcomes in
 [the sanitized execution log](hetzner-migration-execution.md).
 
 **Task 8 creates and tests this procedure only.** Task 9 authorizes provisioning
