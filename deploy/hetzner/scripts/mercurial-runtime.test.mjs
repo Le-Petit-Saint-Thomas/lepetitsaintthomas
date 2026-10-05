@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
   chmod,
+  chown,
   copyFile,
   mkdir,
   readFile,
@@ -298,20 +299,23 @@ test('literal Mercurial env never executes shell expressions and malformed Clef 
   assert.notEqual(check().status, 0);
 });
 
-const installFixture = async (f) => {
+const payloadFiles = [
+  'compose.yaml',
+  'Caddyfile',
+  'scripts/deploy-service.sh',
+  'scripts/apply-config.sh',
+  'scripts/check-service.sh',
+  'scripts/backup-db.sh',
+  'scripts/restore-db.sh',
+  'scripts/check-mercurial-env.py',
+];
+const installFixture = async (f, { sourceDirectory = runtime } = {}) => {
   const payload = `${f.root}/payload`;
   await mkdir(`${payload}/scripts`, { recursive: true });
-  for (const name of [
-    'compose.yaml',
-    'Caddyfile',
-    'scripts/deploy-service.sh',
-    'scripts/apply-config.sh',
-    'scripts/check-service.sh',
-    'scripts/backup-db.sh',
-    'scripts/restore-db.sh',
-    'scripts/check-mercurial-env.py',
-  ]) {
-    await copyFile(`${runtime}/${name}`, `${payload}/${name}`);
+  for (const name of payloadFiles) {
+    await copyFile(`${sourceDirectory}/${name}`, `${payload}/${name}`);
+    // Match the verified SSH payload writer, regardless of checkout ownership.
+    await chown(`${payload}/${name}`, 0, 0);
     await chmod(`${payload}/${name}`, 0o600);
   }
   await chmod(`${f.root}/scripts/apply-config.sh`, 0o755);
@@ -319,6 +323,85 @@ const installFixture = async (f) => {
   const overrides = { LPST_CONFIG_HELPER: `${f.root}/scripts/apply-config.sh` };
   return { overrides, payload };
 };
+
+test('runner-owned checkout files install through root-owned disposable fixtures without changing the source', async (t) => {
+  const source = await fixture(t);
+  const checkout = `${source.root}/runner-checkout`;
+  await mkdir(`${checkout}/scripts`, { recursive: true });
+  const files = [...payloadFiles, 'scripts/install-mercurial-runtime.sh'];
+  for (const name of files) {
+    await copyFile(`${runtime}/${name}`, `${checkout}/${name}`);
+    await chown(`${checkout}/${name}`, 1001, 1001);
+    await chmod(`${checkout}/${name}`, 0o664);
+  }
+  const f = await fixture(t, { sourceDirectory: checkout });
+  const { overrides, payload } = await installFixture(f, {
+    sourceDirectory: checkout,
+  });
+  const helperStat = await stat(overrides.LPST_CONFIG_HELPER);
+  assert.equal(helperStat.uid, 0);
+  assert.equal(helperStat.gid, 0);
+  assert.equal(helperStat.mode % 0o1000, 0o755);
+  for (const name of payloadFiles) {
+    const stagedStat = await stat(`${payload}/${name}`);
+    assert.equal(stagedStat.uid, 0);
+    assert.equal(stagedStat.gid, 0);
+    assert.equal(stagedStat.mode % 0o1000, 0o600);
+  }
+  const result = await f.run(
+    'install-mercurial-runtime.sh',
+    [payload, `${f.root}/candidate.env`],
+    overrides
+  );
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(
+    await readFile(`${f.root}/env/mercurial.env`, 'utf-8'),
+    environment
+  );
+  assert.deepEqual(await f.refs(), previous);
+  assert.equal(startCalls(await f.calls()).length, 0);
+  for (const name of files) {
+    const sourceStat = await stat(`${checkout}/${name}`);
+    assert.equal(sourceStat.uid, 1001);
+    assert.equal(sourceStat.gid, 1001);
+    assert.equal(sourceStat.mode % 0o1000, 0o664);
+    assert.deepEqual(
+      await readFile(`${checkout}/${name}`),
+      await readFile(`${runtime}/${name}`)
+    );
+  }
+});
+
+test('runtime installer rejects foreign-owned privileged helpers and payload artifacts before mutation', async (t) => {
+  for (const foreignOwned of ['helper', 'payload']) {
+    const f = await fixture(t);
+    const { overrides, payload } = await installFixture(f);
+    const untrusted =
+      foreignOwned === 'helper'
+        ? overrides.LPST_CONFIG_HELPER
+        : `${payload}/compose.yaml`;
+    await chown(untrusted, 1001, 1001);
+    const result = await f.run(
+      'install-mercurial-runtime.sh',
+      [payload, `${f.root}/candidate.env`],
+      overrides
+    );
+    assert.notEqual(result.code, 0);
+    assert.match(
+      result.stderr,
+      foreignOwned === 'helper'
+        ? /Configuration helper must be root-owned/u
+        : /Unsafe Mercurial runtime artifact/u
+    );
+    assert.equal(existsSync(`${f.root}/env/mercurial.env`), false);
+    assert.equal(
+      await readFile(`${f.root}/compose.yaml`, 'utf-8'),
+      'old compose\n'
+    );
+    assert.deepEqual(await f.refs(), previous);
+    assert.deepEqual(await f.calls(), []);
+  }
+});
 
 test('trusted runtime installer is idempotent, keeps the shared lock and never replaces its privileged helper or starts a container', async (t) => {
   const f = await fixture(t);

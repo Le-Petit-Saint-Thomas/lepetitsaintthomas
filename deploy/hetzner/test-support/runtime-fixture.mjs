@@ -9,6 +9,7 @@ import {
   rm,
   copyFile,
   chmod,
+  chown,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -155,7 +156,7 @@ if (COMMAND === 'docker') {
 }
 `;
 
-const fixture = async (t) => {
+const fixture = async (t, { sourceDirectory = runtime } = {}) => {
   assert.equal(
     process.platform,
     'linux',
@@ -212,12 +213,16 @@ const fixture = async (t) => {
     'check-mercurial-env.py',
     'install-mercurial-runtime.sh',
   ]) {
-    const source = path.join(runtime, 'scripts', name);
+    const source = path.join(sourceDirectory, 'scripts', name);
     assert.ok(
       existsSync(source),
       `${name} is required to implement the deployment contract`
     );
-    await copyFile(source, path.join(root, 'scripts', name));
+    const destination = path.join(root, 'scripts', name);
+    await copyFile(source, destination);
+    // Linux copyFile preserves the checkout's runner UID/GID. Model the trusted
+    // root installer only on these disposable copies, never on the source tree.
+    await chown(destination, 0, 0);
   }
   for (const command of [
     'docker',
