@@ -144,6 +144,8 @@ Stable minor and patch updates merge automatically using squash once the PR is c
 
 `platformAutomerge: false` lets Renovate check results and perform the merge itself. The current GitHub plan does not support protected branches for this private repository, so GitHub's native auto-merge cannot enforce the CI gate. Keep `ignoreTests: false` and the unfiltered PR triggers in both check workflows. Validate configuration changes with `npx --yes --package renovate -- renovate-config-validator --strict`.
 
+Hosted lockfile generation uses a 1536 MiB Node heap cap to fit the Community runner's 3 GB memory limit. The workspace's initial full scan exhausted that limit inside `pnpm install --lockfile-only`; [`toolSettings.nodeMaxMemory` is Mend's recommended tuning point](https://docs.renovatebot.com/mend-hosted/faq/#im-hitting-a-timeout-kernel-out-of-memory-limit-with-a-pnpm-yarn-project). This limit is scoped to Renovate's child processes in `renovate.json`.
+
 ## CI / deploy
 
 Root `.github/workflows/` replaces the per-app workflows the standalone repos had (removed in the import; recover any original with `git show bec900f^:apps/<app>/.github/workflows/<file>`).

@@ -145,7 +145,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   overrides, compatibility pins and protected Command/Hetzner providers stay
   manual. The private repository's GitHub plan blocks branch protection, so
   keep `platformAutomerge: false`, `ignoreTests: false` and the unfiltered
-  PR triggers in `ci.yml`/`audit.yml`. README documents app activation.
+  PR triggers in `ci.yml`/`audit.yml`. Hosted pnpm lockfile regeneration hit
+  the Community runner's 3 GB limit; keep its Node heap limit in
+  `renovate.json`. README documents activation and runtime tuning.
 - **backend `test` runs `jest --collectCoverage`** against the real suite in
   `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
   server), configured via `apps/backend/jest.config.js`, typechecked by

@@ -8,6 +8,9 @@
   "ignoreTests": false,
   "rebaseWhen": "behind-base-branch",
   "separateMajorMinor": true,
+  "toolSettings": {
+    "nodeMaxMemory": 1536
+  },
   "packageRules": [
     {
       "description": "Automerge stable minor and patch updates after checks pass",
