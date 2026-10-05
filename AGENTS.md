@@ -133,7 +133,8 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   newer pg-protocol/logform type declarations break its `tsc`; react-hooks
   7.1.x turns `set-state-in-effect` into a housing lint error. Remove each pin
   only when upgrading that app's toolchain. A second, separately-commented
-  block of overrides (`brace-expansion@1`/`@5`, `fast-uri@3`) exists
+  block of overrides (`brace-expansion@1`/`@5`, `fast-uri@3`, `ip-address@10`,
+  `http-cache-semantics@4`, `browserslist@4`) exists
   for the opposite reason: it *lifts* transitive deps out of high advisories
   their parents haven't fixed. Each carries its GHSA id and should be deleted
   once the parent's own range resolves patched versions — don't treat those as
@@ -171,36 +172,24 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   off-server encrypted source/target recovery material is recorded in the
   migration execution log. Historical app Compose/Caddy files are recovery
   references, not an active deployment path.
-- **`pnpm audit` is workspace-wide** (identical output from any app dir), so
-  per-app audit scoping is impossible; `audit.yml` runs one workspace-level
-  `--prod --audit-level=high` pass. Both original Audit workflows were
-  already failing (high advisories) when the monorepo CI was created; the
-  backlog was cleared in July 2026 (next 16.2.9 in housing, nodemailer ^9 in
-  backend — nodemailer <9.0.1 has an unfixable high, GHSA-p6gq-j5cr-w38f).
-  It failed again on 2026-07-22 on five newly-published highs against
-  unchanged deps (axios, sharp, brace-expansion ×2, fast-uri); four were
-  cleared by an axios bump plus the security-override block above. The fifth,
-  `sharp` (GHSA-f88m-g3jw-g9cj), is deliberately still open: lifting it would
-  force next 16.2.9's optional `^0.34.5` onto an untested version on the
-  `/_next/image` request path, so it is being fixed at source by a separate
-  Next.js upgrade task; don't "fix" it with an override. The old one-advisory
-  baseline is stale: the 2026-10-03 main Audit reports 47 high/3 critical against
-  unchanged dependency inputs (Task 8: 45 high/3 critical). The user deferred
-  remediation until after migration; the execution log records that decision.
-  Inspect current Audit output before describing the dependency backlog.
-- **backend runs nodemailer 9 with `@types/nodemailer` pinned at ^6.4.8** —
-  the TS 4.8 toolchain predates the v9 typings, so the compiler checks mail
-  code against the v6 API surface and will not surface v9-only API/option
-  changes to future callers. The jest mail-flow tests in `apps/backend/tests/`
-  (real SMTP round-trip against an in-process server) are what actually
-  verifies runtime behaviour; bump the types together with backend TypeScript.
-- **backend's `@dotenvx/dotenvx` dependency is unused** — no import, script,
-  or Dockerfile references it (env loading uses `dotenv`/`dotenv-cli`). It was
-  kept (bumped to ^2.1.4 to silence its transitive undici/tmp advisories) but
-  is a safe candidate for removal. Same for `nodemailer-express-handlebars`
-  (^6.1.0): no import/require anywhere in backend — mail templates are
-  compiled with plain `handlebars` from `.hbs` files via `fs.readFileSync` —
-  and it is the only package placing a peer constraint on `nodemailer`.
+- **`pnpm audit` is workspace-wide**; `audit.yml` runs `pnpm audit:prod` on
+  PRs and main. README's version-pin section owns the one local mitigation:
+  `patches/braces@3.0.3.patch` bounds parsed AST nesting, and the guard tests
+  in `apps/backend/tests/infrastructure/bracesSecurity.test.ts` must pass
+  before the exact GHSA-vfj7-8cjw-p6xm exception is used. Every Dockerfile
+  must copy `patches/` before its frozen install. Remove the patch/exception
+  when upstream ships a fix. pnpm 11's `audit --ignore` writes configuration
+  and exits without checking remaining findings; CI must use a normal audit.
+  The October 2026 47-high/3-critical backlog was remediated with Next 16.3.8
+  (which supplies supported Sharp/PostCSS releases), Nodemailer 10, other
+  targeted upgrades, and development-only CLI classification. Lower severities
+  remain outside the high/critical gate; inspect fresh output before reporting.
+- **backend uses Nodemailer 10's built-in declarations**, verified with its
+  existing TS 4.9.5 resolution and Node 18 typings; the obsolete v6 `@types`
+  package is removed. Its Node >=20 requirement fits the production Node
+  20.6.0 image. The Jest mail-flow tests in `apps/backend/tests/` exercise
+  real SMTP delivery and TLS settings. Unused dotenvx/express-handlebars mail
+  packages were removed; env loading and templates still use dotenv/Handlebars.
 - **backend's old deploy scp'd `./.env.production`, which never existed in
   its git history** — the box's `/home/ubuntu/backend/.env.production` is the
   real source of truth and the monorepo workflow no longer pretends to copy

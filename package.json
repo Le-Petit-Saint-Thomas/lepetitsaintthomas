@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@11.8.0",
   "scripts": {
+    "audit:prod": "pnpm --filter ./apps/backend exec jest --runInBand tests/infrastructure/bracesSecurity.test.ts && pnpm audit --audit-level=high --prod",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
