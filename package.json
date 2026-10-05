@@ -14,7 +14,13 @@
     "fix": "ultracite fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "prepare": "node scripts/prepare-husky.mjs"
+    "prepare": "node scripts/prepare-husky.mjs",
+    "mercurial:test:database": "bash scripts/mercurial/test-database.sh",
+    "mercurial:test:v2:database": "bash scripts/mercurial/verify-v2-database.sh",
+    "mercurial:dev": "pnpm --filter @lpst/mercurial dev",
+    "mercurial:build": "pnpm --filter @repo/database build && pnpm --filter @lpst/mercurial build",
+    "mercurial:typecheck": "pnpm --filter @repo/database build && pnpm --filter @lpst/mercurial typecheck",
+    "mercurial:verify:deployment": "pnpm --filter @lpst/mercurial verify:deployment"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "5.0.3",

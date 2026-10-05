@@ -9,6 +9,7 @@
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/apps/*/package.json",
       "{workspaceRoot}/libs/*/package.json",
+      "{workspaceRoot}/libs/mercurial/*/package.json",
       "{workspaceRoot}/tools/graft/package.json",
       "{workspaceRoot}/patches/**/*",
       "{workspaceRoot}/scripts/prepare-husky.mjs",

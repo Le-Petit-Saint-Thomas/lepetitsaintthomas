@@ -1,0 +1,13 @@
+# Private evaluation material, operational credentials and agent ledgers.
+**/.local/**
+**/.superpowers/**
+**/.env*
+**/node_modules/**
+**/.next/**
+**/coverage/**
+**/*.mbox
+**/*.mbox/**
+**/*.pdf
+
+# Regenerable local code-context graph.
+**/graft/**

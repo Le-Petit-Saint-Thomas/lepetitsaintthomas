@@ -17,11 +17,16 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches patches
 COPY scripts/prepare-husky.mjs scripts/prepare-husky.mjs
 COPY apps/backend/package.json apps/backend/
+COPY apps/mercurial/package.json apps/mercurial/
 COPY apps/website-admin/package.json apps/website-admin/
 COPY apps/website-restaurant/package.json apps/website-restaurant/
 COPY apps/website-housing/package.json apps/website-housing/
 COPY libs/api-hooks/package.json libs/api-hooks/
 COPY libs/shared-ui/package.json libs/shared-ui/
+COPY libs/mercurial/auth/package.json libs/mercurial/auth/
+COPY libs/mercurial/database/package.json libs/mercurial/database/
+COPY libs/mercurial/design-system/package.json libs/mercurial/design-system/
+COPY libs/mercurial/typescript-config/package.json libs/mercurial/typescript-config/
 COPY infra/package.json infra/
 COPY tools/graft/package.json tools/graft/
 RUN corepack enable pnpm \

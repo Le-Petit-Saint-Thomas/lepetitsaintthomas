@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Use the parallel-agent workflow for the independent backend, website, and infrastructure/monitoring migrations; integrate and review the complete workspace afterward.
 
-**Goal:** Use Vitest for every automated suite and keep test files beside the implementation they exercise.
+**Goal:** Use Vitest for every JavaScript/TypeScript automated suite and keep test files beside the implementation they exercise.
 
 **Architecture:** Keep Nx as the workspace task orchestrator and use explicit Vitest imports with per-package configurations. Deployment suites keep their Linux/Docker execution boundaries, fixture cleanup, and existing assertions. Shared test fixtures may remain in small support directories, but executable test files move beside source, scripts, or configuration.
 
@@ -12,7 +12,7 @@
 
 ## Global constraints
 
-- Use Vitest as the only test runner; remove legacy runner imports, configuration, dependencies, and executable command references.
+- Use Vitest as the only JavaScript/TypeScript test runner; remove legacy runner imports, configuration, dependencies, and executable command references.
 - Colocate `.test.ts` / `.test.mjs` files beside their implementation; shared fixtures are support code.
 - Preserve existing test cases, real SMTP and HTTP verification, Pulumi mocks, Linux permissions, real PostgreSQL, and isolated Kuma recovery.
 - Keep test code and test-only helpers out of backend production output.
@@ -88,4 +88,4 @@
 
 ## Dependency boundary
 
-The legacy test runners, their configuration and direct dependencies are removed. Nx 23 still requires `@jest/diff-sequences` for its internal line-diff utility; removing that unrelated utility would require replacing or patching Nx. Every executable suite uses Vitest.
+The legacy test runners, their configuration and direct dependencies are removed. Nx 23 still requires `@jest/diff-sequences` for its internal line-diff utility; removing that unrelated utility would require replacing or patching Nx. Every executable JavaScript/TypeScript suite uses Vitest. The later Mercurial import retains its existing colocated Vitest suite and dedicated Node 22 CI job; its Python worker tests keep their native runner.

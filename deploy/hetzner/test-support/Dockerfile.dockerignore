@@ -13,6 +13,8 @@
 !libs/
 !libs/*/
 !libs/*/package.json
+!libs/mercurial/*/
+!libs/mercurial/*/package.json
 !infra/
 !infra/package.json
 !tools/
