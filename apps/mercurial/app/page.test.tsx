@@ -7,7 +7,7 @@ const redirect = vi.hoisted(() =>
   })
 );
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 vi.mock("next/navigation", () => ({ redirect }));
 
 import Page from "./page";

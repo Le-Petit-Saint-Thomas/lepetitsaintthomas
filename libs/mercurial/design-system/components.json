@@ -11,11 +11,11 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "@repo/design-system/components",
-    "utils": "@repo/design-system/lib/utils",
-    "hooks": "@repo/design-system/hooks",
-    "lib": "@repo/design-system/lib",
-    "ui": "@repo/design-system/components/ui"
+    "components": "@lpst/mercurial-design-system/components",
+    "utils": "@lpst/mercurial-design-system/lib/utils",
+    "hooks": "@lpst/mercurial-design-system/hooks",
+    "lib": "@lpst/mercurial-design-system/lib",
+    "ui": "@lpst/mercurial-design-system/components/ui"
   },
   "iconLibrary": "lucide"
 }

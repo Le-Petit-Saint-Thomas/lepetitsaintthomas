@@ -19,6 +19,7 @@ const repositories = {
   admin: 'lepetitsaintthomas/web-admin',
   backend: 'lepetitsaintthomas/backend',
   housing: 'lepetitsaintthomas/web-housing',
+  mercurial: 'lepetitsaintthomas/mercurial',
   restaurant: 'lepetitsaintthomas/web-restaurant',
 };
 const image = (service, digit) =>
@@ -45,7 +46,7 @@ const parseRefs = (text) =>
 // Only external commands are faked. The scripts, flock, filesystem transactions,
 // child processes and concurrent writers are real Linux behavior.
 const fakeSource = `
-import { appendFileSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, copyFileSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 const args = process.argv.slice(2);
 const root = process.env.LPST_ROOT;
@@ -102,6 +103,10 @@ if (COMMAND === 'docker') {
     writeFileSync(path.join(root, 'state', 'active-' + service), record.image);
     await pause(process.env.FAKE_UP_DELAY);
     if (record.image === process.env.FAKE_UP_FAILURE) process.exit(1);
+  } else if (args.includes('rm')) {
+    if (service !== 'mercurial' || !args.includes('-s') || !args.includes('-f')) process.exit(97);
+    if (process.env.FAKE_RM_FAILURE) process.exit(1);
+    rmSync(path.join(root, 'state', 'active-' + service), { force: true });
   } else process.exit(97);
 } else if (COMMAND === 'age') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
@@ -120,12 +125,13 @@ if (COMMAND === 'docker') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify({ command: 'upload-complete' }) + '\\n');
 } else if (COMMAND === 'curl') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  const services = { 'http://127.0.0.1:4000/health': 'backend', 'http://127.0.0.1:3000/': 'restaurant', 'http://127.0.0.1:3001/': 'admin', 'http://127.0.0.1:3002/': 'housing' };
+  const services = { 'http://127.0.0.1:4000/health': 'backend', 'http://127.0.0.1:3000/': 'restaurant', 'http://127.0.0.1:3001/': 'admin', 'http://127.0.0.1:3002/': 'housing', 'http://127.0.0.1:3003/api/auth/ok': 'mercurial', 'http://127.0.0.1:3003/api/mercurial/inventories': 'mercurial' };
   const service = services[args.at(-1)];
   if (!service) process.exit(96);
   const filename = path.join(root, 'state', 'active-' + service);
   const active = existsSync(filename) ? readFileSync(filename, 'utf8') : '';
-  process.stdout.write(process.env.FAKE_ALL_UNHEALTHY || active === process.env.FAKE_UNHEALTHY_IMAGE ? '503' : (process.env.FAKE_HTTP_STATUS || '200'));
+  const status = args.at(-1).endsWith('/inventories') ? (process.env.FAKE_INVENTORY_STATUS || '401') : (process.env.FAKE_AUTH_HTTP_STATUS && service === 'mercurial' ? process.env.FAKE_AUTH_HTTP_STATUS : (process.env.FAKE_HTTP_STATUS || '200'));
+  process.stdout.write(process.env.FAKE_ALL_UNHEALTHY || active === process.env.FAKE_UNHEALTHY_IMAGE ? '503' : status);
 } else if (COMMAND === 'caddy') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
   if (!['adapt', 'validate'].includes(args[0])) process.exit(95);
@@ -193,6 +199,7 @@ const fixture = async (t) => {
     'database must survive'
   );
   await writeFile(path.join(root, 'image-refs.env'), refsText(previous));
+  await writeFile(path.join(root, 'meminfo'), 'MemAvailable: 4194304 kB\n');
   await writeFile(path.join(root, 'compose.yaml'), 'old compose\n');
   await writeFile(path.join(root, 'Caddyfile'), 'old Caddy\n');
   await writeFile(path.join(root, 'host-Caddyfile'), 'old Caddy\n');
@@ -202,6 +209,8 @@ const fixture = async (t) => {
     'check-service.sh',
     'backup-db.sh',
     'restore-db.sh',
+    'check-mercurial-env.py',
+    'install-mercurial-runtime.sh',
   ]) {
     const source = path.join(runtime, 'scripts', name);
     assert.ok(
@@ -241,6 +250,7 @@ const fixture = async (t) => {
     LPST_CADDY_CONFIG: `${root}/host-Caddyfile`,
     LPST_CONFIG_HISTORY: `${root}/config-history`,
     LPST_HEALTH_TIMEOUT_SECONDS: '1',
+    LPST_MEMINFO: `${root}/meminfo`,
     LPST_ROOT: root,
     PATH: `${root}/bin:${process.env.PATH}`,
   };
@@ -300,6 +310,7 @@ const stage = async (
     'check-service.sh',
     'backup-db.sh',
     'restore-db.sh',
+    'check-mercurial-env.py',
   ]) {
     await copyFile(`${f.root}/scripts/${name}`, `${directory}/scripts/${name}`);
   }

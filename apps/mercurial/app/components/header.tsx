@@ -6,9 +6,9 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@repo/design-system/components/ui/breadcrumb";
-import { Separator } from "@repo/design-system/components/ui/separator";
-import { SidebarTrigger } from "@repo/design-system/components/ui/sidebar";
+} from "@lpst/mercurial-design-system/components/ui/breadcrumb";
+import { Separator } from "@lpst/mercurial-design-system/components/ui/separator";
+import { SidebarTrigger } from "@lpst/mercurial-design-system/components/ui/sidebar";
 import { Fragment, type ReactNode } from "react";
 
 interface HeaderProps {

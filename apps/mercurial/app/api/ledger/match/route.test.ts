@@ -14,7 +14,7 @@ const persistLedgerIfRevision = vi.hoisted(() => vi.fn());
 const ensureEstablishmentForUser = vi.hoisted(() => vi.fn());
 const matchProductWithTypeSafe = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 vi.mock("@/lib/pg-ledger", () => ({
   LEDGER_ROW_ABSENT: -1,
   loadLedger,

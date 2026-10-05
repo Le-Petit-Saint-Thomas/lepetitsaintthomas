@@ -1,11 +1,11 @@
 import { logEvent, withRouteLog } from "@/lib/server-log";
 import { timingSafeEqual } from "node:crypto";
 import { gmailConfig, gmailCronSecret } from "@/lib/gmail/config";
-import { synchronizeAllMailboxesV2 } from "@/lib/imports-v2/gmail";
+import { synchronizeAllMailboxesMercurial } from "@/lib/imports/gmail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// The whole-request budget inside `synchronizeAllMailboxesV2` continues
+// The whole-request budget inside `synchronizeAllMailboxesMercurial` continues
 // batches within this window instead of stopping at one 500-message batch.
 export const maxDuration = 300;
 
@@ -26,7 +26,7 @@ export const GET = withRouteLog("gmail.cron", async function GET(request: Reques
   }
   try {
     gmailConfig(request.url);
-    const result = await synchronizeAllMailboxesV2();
+    const result = await synchronizeAllMailboxesMercurial();
     const ok = result.failed === 0;
     logEvent("gmail.cron", { outcome: ok ? "success" : "failed", counts: result });
     return Response.json({ ok, ...result }, { status: 200, headers: { "Cache-Control": "no-store" } });

@@ -5,7 +5,7 @@ let records: Record<string, any>[];
 beforeEach(() => {
   records = [];
   for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation((line) => records.push(JSON.parse(line)));
-  vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-operator-log-secret");
+  vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "synthetic-operator-log-secret");
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
@@ -120,9 +120,9 @@ describe("structured operator logs", () => {
 });
 
 async function captureFixture(calls = 1, sink?: (event: any) => boolean) {
-  const { createProviderAttemptCapture } = await import("./extraction-v2/provider-attempt-capture");
-  const { providerDiagnostics } = await import("./extraction-v2/provider-diagnostics");
-  const { resolveModelProfile } = await import("./extraction-v2/model-profile");
+  const { createProviderAttemptCapture } = await import("./extraction/provider-attempt-capture");
+  const { providerDiagnostics } = await import("./extraction/provider-diagnostics");
+  const { resolveModelProfile } = await import("./extraction/model-profile");
   const scope = { tenantRef: logRef("PRIVATE_TENANT"), documentRef: logRef("PRIVATE_DOCUMENT"), taskRef: logRef("PRIVATE_TASK") };
   const emitted: any[] = [];
   const capture = createProviderAttemptCapture({ tenantId: "PRIVATE_TENANT", documentId: "PRIVATE_DOCUMENT", taskId: "PRIVATE_TASK", attempt: 1, claimRevision: 5, scope, eligible: true }, event => {

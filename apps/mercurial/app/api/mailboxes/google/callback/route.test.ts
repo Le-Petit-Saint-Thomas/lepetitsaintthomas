@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ consume: vi.fn(), exchange: vi.fn(), profile: 
 vi.mock("@/lib/gmail/oauth", () => ({ consumeGmailOAuthState: mocks.consume, exchangeGmailAuthorizationCode: mocks.exchange }));
 vi.mock("@/lib/gmail/api", () => ({ createGmailApi: () => ({ getProfile: mocks.profile }) }));
 vi.mock("@/lib/gmail/service", () => ({ saveGmailConnection: mocks.save }));
-vi.mock("@/lib/imports-v2/gmail",()=>({synchronizeMailboxV2:mocks.sync}));
+vi.mock("@/lib/imports/gmail",()=>({synchronizeMailboxMercurial:mocks.sync}));
 vi.mock("next/server", () => ({ after: (work: () => Promise<unknown>) => mocks.callbacks.push(work), NextResponse: { redirect: (url: URL) => Response.redirect(url) } }));
 import { GET } from "./route";
 import { observe } from "@/lib/server-log";

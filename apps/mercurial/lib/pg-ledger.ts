@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { database } from "@repo/database";
+import { database } from "@lpst/mercurial-database";
 import { assertEstablishmentScope } from "./establishment";
 import { postgresLedgerEnabled } from "./ledger-backend";
 import type { Ledger } from "./types";

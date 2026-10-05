@@ -1,4 +1,4 @@
-import { isAllowedEmail } from "@repo/auth/policy";
+import { isAllowedEmail } from "@lpst/mercurial-auth/policy";
 
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -53,7 +53,7 @@ function required(value: string | undefined, name: string): string {
 }
 
 export function gmailConfig(requestURL?: string): GmailRuntimeConfig {
-  const configuredBase = process.env.BETTER_AUTH_URL?.trim() || requestURL || "http://localhost:3000";
+  const configuredBase = process.env.MERCURIAL_URL?.trim() || requestURL || "http://localhost:3000";
   const base = new URL(configuredBase);
   const redirectURI = process.env.GMAIL_OAUTH_REDIRECT_URI?.trim() || new URL("/api/mailboxes/google/callback", base).toString();
   return {

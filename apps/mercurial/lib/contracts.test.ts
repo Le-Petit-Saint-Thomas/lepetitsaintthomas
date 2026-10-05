@@ -8,9 +8,9 @@ import {
   priceBasisSchema,
   unitSchema,
 } from "./contracts";
-import { printed, syntheticLine } from "./test-fixtures/v2";
+import { printed, syntheticLine } from "./test-fixtures/mercurial";
 
-describe("V2 boundary contracts", () => {
+describe("Mercurial boundary contracts", () => {
   it("preserves an evidenced object capacity separately from purchased quantity and conversion factors", () => {
     const measurement = { value: "96", unit: "L", kind: "capacity", evidence: [{ page: 1, text: "Récipient vide, capacité 96 L" }] };
     const line = { ...syntheticLine(), nonContentMeasurements: [measurement] };

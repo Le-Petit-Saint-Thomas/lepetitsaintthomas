@@ -6,8 +6,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Stock & factures",
-  description: "Suivi local des factures, prix historiques et inventaire.",
+  title: "Mercurial · Le Petit Saint Thomas",
+  description: "Factures, mercuriales et inventaire du Petit Saint Thomas.",
 };
 
 interface RootLayoutProperties {

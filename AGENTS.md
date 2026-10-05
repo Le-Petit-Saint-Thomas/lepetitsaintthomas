@@ -47,9 +47,9 @@ Keep this file for knowledge useful to almost every future agent session in this
 
 ## Mercurial
 
-- `apps/mercurial` is the imported inventory app. Follow its `AGENTS.md` for business, tenant and evidence rules. Its `@repo/*` packages live in `libs/mercurial`.
+- `apps/mercurial` is the imported inventory app. Follow its `AGENTS.md` for business, tenant and evidence rules. Its `@lpst/mercurial-*` packages live in `libs/mercurial`.
 - Node 22, root-pinned pnpm; use `mercurial:*` scripts. Mercurial's dedicated CI runs disposable PostgreSQL migrations, the entire app suite and artifact tracing. Generic Nx CI excludes `mercurial*` because its build requires a synthetic auth environment.
-- Production is Vercel at `mercurial.lepetitsaintthomas.com`, backed by the existing Neon database and self-managed Better Auth. `docs/operations/mercurial-production.md` owns deployment/DNS/callback setup. No preview deploys or preview credentials. Other apps remain on Hetzner.
+- Mercurial's target is the shared Hetzner Docker host, retaining Neon PostgreSQL and using managed Neon Auth. `docs/operations/mercurial-production.md` owns activation, DNS, callbacks and recovery; its execution status distinguishes prepared code from a live cutover. Pulumi owns the optional runtime and private Clef Worker; legacy Docling shadow processing is removed. Preserve physical `v2_*` table maps and existing migration SQL while using Mercurial names in code. Managed auth binds verified Google subjects to existing local user IDs so memberships and Gmail connections survive; legacy sessions require a new sign-in.
 
 <!-- graft:start -->
 

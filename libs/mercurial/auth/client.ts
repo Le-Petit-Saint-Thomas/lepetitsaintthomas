@@ -1,9 +1,10 @@
 "use client";
 
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "@neondatabase/auth/next";
 
-export const authClient = createAuthClient({
-  basePath: "/api/auth",
-});
+export type AuthClient = ReturnType<typeof createAuthClient>;
+export const authClient: AuthClient = createAuthClient();
 
-export const { signIn, signOut, useSession } = authClient;
+export const signIn: AuthClient["signIn"] = authClient.signIn;
+export const signOut: AuthClient["signOut"] = authClient.signOut;
+export const useSession: AuthClient["useSession"] = authClient.useSession;

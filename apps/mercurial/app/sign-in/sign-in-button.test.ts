@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
-vi.mock("@repo/auth/client", () => ({
+vi.mock("@lpst/mercurial-auth/client", () => ({
   authClient: { signIn: { social: vi.fn() }, signOut: vi.fn() },
 }));
 
@@ -22,5 +22,11 @@ describe("bouton Google de connexion", () => {
     }, "/");
 
     expect(result.error).toContain("Connexion impossible");
+  });
+
+  test("renvoie les erreurs OAuth gérées vers la page de connexion", async () => {
+    let input: unknown;
+    await beginGoogleSignIn(async (request) => { input = request; return {}; }, "/?view=inventory");
+    expect(input).toEqual({ provider: "google", callbackURL: "/?view=inventory", errorCallbackURL: "/sign-in" });
   });
 });

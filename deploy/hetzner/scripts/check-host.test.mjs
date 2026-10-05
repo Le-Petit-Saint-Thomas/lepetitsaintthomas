@@ -151,3 +151,18 @@ test('monitor reads the database through a bounded anonymous application query',
     /--location|--data|--request (?:POST|PUT|DELETE)/u
   );
 });
+
+test('configured Mercurial joins host checks and its auth failure does not skip original services', (t) => {
+  const f = fixture(t);
+  writeFileSync(
+    join(f.root, 'image-refs.env'),
+    `MERCURIAL_IMAGE=lepetitsaintthomas/mercurial@sha256:${'a'.repeat(64)}\n`
+  );
+  const result = f.run({ FAILED_SERVICE: 'mercurial' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /mercurial.*authentication/u);
+  assert.deepEqual(
+    readFileSync(join(f.root, 'checks'), 'utf-8').trim().split('\n').toSorted(),
+    ['admin', 'backend', 'housing', 'mercurial', 'restaurant']
+  );
+});

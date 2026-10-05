@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import path from "node:path";
 
 /** Exercise the compiled proxy as well as routes; direct route tests bypass it. */
-export async function verifyRuntimeLogging(): Promise<void> {
+export async function verifyRuntimeLogging(runtimeDirectory: string): Promise<void> {
   const reservation = createServer();
   await new Promise<void>((resolve, reject) => { reservation.once("error", reject); reservation.listen(0, "127.0.0.1", resolve); });
   const address = reservation.address();
@@ -12,17 +13,16 @@ export async function verifyRuntimeLogging(): Promise<void> {
   const port = address.port;
   await new Promise<void>((resolve, reject) => reservation.close((error) => error ? reject(error) : resolve()));
   const origin = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
-    cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"],
+  const child = spawn(process.execPath, [path.join(runtimeDirectory, "server.js")], {
+    cwd: runtimeDirectory, stdio: ["ignore", "pipe", "pipe"],
     // Deliberately do not inherit provider credentials from the invoking shell.
-    env: { PATH: process.env.PATH, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", SKIP_ENV_VALIDATION: "true",
+    env: { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1", SKIP_ENV_VALIDATION: "true",
       DATABASE_URL: "postgresql://synthetic:synthetic@127.0.0.1:1/invoice",
-      BETTER_AUTH_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
-      BETTER_AUTH_URL: origin, BETTER_AUTH_TRUSTED_ORIGINS: origin,
+      NEON_AUTH_BASE_URL: "https://synthetic.neonauth.example/auth",
+      NEON_AUTH_COOKIE_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
       GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret", AUTH_ALLOWED_DOMAIN: "lepetitsaintthomas.com",
       INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
       R2_ACCOUNT_ID: "", R2_ENDPOINT: "", R2_ACCESS_KEY_ID: "", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "", BLOB_READ_WRITE_TOKEN: "",
-      INVOICE_SHADOW_ENABLED: "0", INVOICE_EVIDENCE_URL: "", INVOICE_EVIDENCE_KEY: "",
     },
   });
   let output = "";
@@ -43,13 +43,13 @@ export async function verifyRuntimeLogging(): Promise<void> {
     const ids: string[] = [];
     for (const [route, method] of [
       ["/api/ledger", "GET"], ["/api/import/upload", "POST"], ["/api/documents/synthetic/original", "GET"], ["/api/cron/mailboxes", "GET"],
-      ["/api/v2/documents", "GET"], ["/api/v2/documents", "POST"],
-      ["/api/v2/documents/synthetic/original", "GET"], ["/api/v2/documents/synthetic/retry", "POST"],
-      ["/api/v2/documents/synthetic/reassess", "POST"],
-      ["/api/v2/mercuriale", "GET"], ["/api/v2/mercuriale/history", "GET"],
-      ["/api/v2/inventories", "GET"], ["/api/v2/inventories", "POST"],
-      ["/api/v2/inventories/synthetic", "GET"], ["/api/v2/inventories/synthetic", "PATCH"],
-      ["/api/v2/inventories/synthetic/exports", "POST"], ["/api/v2/exports/synthetic", "GET"],
+      ["/api/mercurial/documents", "GET"], ["/api/mercurial/documents", "POST"],
+      ["/api/mercurial/documents/synthetic/original", "GET"], ["/api/mercurial/documents/synthetic/retry", "POST"],
+      ["/api/mercurial/documents/synthetic/reassess", "POST"],
+      ["/api/mercurial/mercuriale", "GET"], ["/api/mercurial/mercuriale/history", "GET"],
+      ["/api/mercurial/inventories", "GET"], ["/api/mercurial/inventories", "POST"],
+      ["/api/mercurial/inventories/synthetic", "GET"], ["/api/mercurial/inventories/synthetic", "PATCH"],
+      ["/api/mercurial/inventories/synthetic/exports", "POST"], ["/api/mercurial/exports/synthetic", "GET"],
     ]) {
       const response = await fetch(origin + route, { method, signal: AbortSignal.timeout(3000) });
       assert.equal(response.status, 401, `${method} ${route} must deny unauthenticated requests`);

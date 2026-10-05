@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
+import { Button } from "@lpst/mercurial-design-system/components/ui/button";
 import { useState } from "react";
-import { authClient } from "@repo/auth/client";
+import { authClient } from "@lpst/mercurial-auth/client";
 import { GoogleIcon } from "../components/vendor-icons";
 
 export async function beginGoogleSignIn(
-  signIn: (input: { provider: "google"; callbackURL: string }) => Promise<{ error?: unknown }>,
+  signIn: (input: { provider: "google"; callbackURL: string; errorCallbackURL: string }) => Promise<{ error?: unknown }>,
   callbackURL: string,
 ): Promise<{ error?: string }> {
   try {
-    const result = await signIn({ provider: "google", callbackURL });
+    const result = await signIn({ provider: "google", callbackURL, errorCallbackURL: "/sign-in" });
     if (result?.error) return { error: "La connexion Google n’a pas pu être démarrée." };
     return {};
   } catch {

@@ -7,16 +7,16 @@ const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const requireFromApp = createRequire(path.join(appRoot, "package.json"));
 
 describe("résolution des modules utilisés à la connexion", () => {
-  test("résout les sous-chemins @repo/auth utilisés à la connexion", () => {
-    expect(requireFromApp.resolve("@repo/auth/client")).toMatch(/client\.ts$/);
-    expect(requireFromApp.resolve("@repo/auth/server")).toMatch(/server\.ts$/);
-    expect(requireFromApp.resolve("@repo/auth/policy")).toMatch(/policy\.ts$/);
+  test("résout les sous-chemins @lpst/mercurial-auth utilisés à la connexion", () => {
+    expect(requireFromApp.resolve("@lpst/mercurial-auth/client")).toMatch(/client\.ts$/);
+    expect(requireFromApp.resolve("@lpst/mercurial-auth/server")).toMatch(/server\.ts$/);
+    expect(requireFromApp.resolve("@lpst/mercurial-auth/policy")).toMatch(/policy\.ts$/);
   });
 
   test("résout les dépendances du layout et du bouton de connexion", () => {
     expect(requireFromApp.resolve("geist/font/sans")).toBeTruthy();
     expect(requireFromApp.resolve("geist/font/mono")).toBeTruthy();
     expect(requireFromApp.resolve("lucide-react")).toBeTruthy();
-    expect(requireFromApp.resolve("@repo/database")).toBeTruthy();
+    expect(requireFromApp.resolve("@lpst/mercurial-database")).toBeTruthy();
   });
 });

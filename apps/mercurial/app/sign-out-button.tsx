@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { authClient } from "@repo/auth/client";
+import { authClient } from "@lpst/mercurial-auth/client";
 
 export async function signOutFromApp(assign: (url: string) => void = (url) => window.location.assign(url)) {
   await authClient.signOut();

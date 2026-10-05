@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { database } from "@repo/database";
+import { database } from "@lpst/mercurial-database";
 import { GMAIL_AUTH_ENDPOINT, GMAIL_READONLY_SCOPE, gmailConfig, sanitizeOAuthRedirectPath } from "./config";
 import { hashOAuthState } from "./crypto";
 

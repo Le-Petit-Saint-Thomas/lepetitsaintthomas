@@ -1,6 +1,6 @@
 /* Product layout and status colors. Do not redefine shadcn/Geist tokens
    (--background, --foreground, --card, --muted, --accent, --primary, --border,
-   --sidebar-*, --radius*) — those live in @repo/design-system/styles/globals.css. */
+   --sidebar-*, --radius*) — those live in @lpst/mercurial-design-system/styles/globals.css. */
 :root {
   color-scheme: light;
   --warning: oklch(0.55 0.12 75);
@@ -985,51 +985,51 @@ tfoot td {
   }
 }
 
-/* Mercurial V2 work surfaces */
-.v2-page { display: flex; flex-direction: column; gap: 22px; max-width: 100%; }
-.v2-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.v2-heading h1 { font-size: clamp(28px, 3vw, 36px); line-height: 1.1; margin-bottom: 8px; }
-.v2-heading h2 { font-size: 19px; margin-bottom: 5px; }
-.v2-heading p { margin-bottom: 0; }
-.v2-eyebrow { color: var(--muted-foreground); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-.v2-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
-.v2-toolbar form, .v2-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.v2-toolbar label, .v2-add-form label, .v2-source-picker label { display: flex; flex-direction: column; gap: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
-.v2-toolbar input, .v2-toolbar select, .v2-add-form input, .v2-add-form select, .v2-source-picker input { height: 36px; min-width: 150px; padding: 0 10px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
-.v2-save-status { margin-left: auto; color: var(--muted-foreground); font-weight: 600; }
-.v2-alert, .v2-notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; border: 1px solid var(--warning-border); border-radius: var(--radius); background: var(--warning-soft); }
-.v2-alert p, .v2-notice p { margin: 0; }
-.v2-notice button { border: 0; background: transparent; font-size: 20px; cursor: pointer; }
-.v2-filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.v2-filter-row button { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; background: var(--background); color: var(--muted-foreground); font: inherit; cursor: pointer; }
-.v2-filter-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); border-color: var(--accent); font-weight: 600; }
-.v2-table-scroll { position: relative; width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.v2-table { border-collapse: collapse; width: 100%; min-width: 1040px; text-align: left; }
-.v2-table th, .v2-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.v2-table thead th { color: var(--muted-foreground); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; background: var(--muted); white-space: nowrap; }
-.v2-table tbody tr:hover { background: color-mix(in oklch, var(--accent) 50%, transparent); }
-.v2-table tfoot { background: var(--muted); font-weight: 700; }
-.v2-table tfoot th { text-align: right; }
-.v2-table td:first-child { min-width: 190px; }
-.v2-table td select { min-width: 72px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
-.v2-cell-input { width: 100%; min-width: 105px; height: 36px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--foreground); font: inherit; }
-.v2-cell-input:hover, .v2-cell-input:focus { border-color: var(--border); background: var(--background); }
-.v2-cell-input[aria-invalid="true"] { border-color: var(--danger); }
-.v2-number { min-width: 92px; width: 112px; font-variant-numeric: tabular-nums; text-align: right; }
-.v2-reason { display: block; color: var(--warning); font-size: 11px; line-height: 1.3; margin-top: 3px; }
-.v2-value { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.v2-blocked { outline: 2px solid var(--danger); outline-offset: -2px; }
-.v2-add-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.v2-source-picker { padding: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.v2-source-list { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; margin-top: 10px; }
-.v2-source-choice { display: flex; justify-content: space-between; gap: 10px; padding: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; cursor: pointer; }
-.v2-source-choice:hover { background: var(--accent); }
-.v2-history { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.v2-history ul { padding-left: 18px; margin-bottom: 0; }
-.v2-document-list { display: flex; flex-direction: column; gap: 9px; }
-.v2-document { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.v2-document h2 { font-size: 16px; margin-bottom: 4px; }
-.v2-document p { margin: 0; }
-.v2-document-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 780px) { .v2-heading, .v2-document { flex-direction: column; } .v2-save-status { margin-left: 0; } .v2-table { min-width: 920px; } .v2-merc-filters label { flex: 1 1 150px; } }
-.v2-document progress { display: block; width: min(220px, 100%); height: 6px; margin-top: 8px; accent-color: var(--primary); }
+/* Mercurial work surfaces */
+.mercurial-page { display: flex; flex-direction: column; gap: 22px; max-width: 100%; }
+.mercurial-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.mercurial-heading h1 { font-size: clamp(28px, 3vw, 36px); line-height: 1.1; margin-bottom: 8px; }
+.mercurial-heading h2 { font-size: 19px; margin-bottom: 5px; }
+.mercurial-heading p { margin-bottom: 0; }
+.mercurial-eyebrow { color: var(--muted-foreground); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.mercurial-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.mercurial-toolbar form, .mercurial-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.mercurial-toolbar label, .mercurial-add-form label, .mercurial-source-picker label { display: flex; flex-direction: column; gap: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.mercurial-toolbar input, .mercurial-toolbar select, .mercurial-add-form input, .mercurial-add-form select, .mercurial-source-picker input { height: 36px; min-width: 150px; padding: 0 10px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+.mercurial-save-status { margin-left: auto; color: var(--muted-foreground); font-weight: 600; }
+.mercurial-alert, .mercurial-notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; border: 1px solid var(--warning-border); border-radius: var(--radius); background: var(--warning-soft); }
+.mercurial-alert p, .mercurial-notice p { margin: 0; }
+.mercurial-notice button { border: 0; background: transparent; font-size: 20px; cursor: pointer; }
+.mercurial-filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.mercurial-filter-row button { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; background: var(--background); color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.mercurial-filter-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); border-color: var(--accent); font-weight: 600; }
+.mercurial-table-scroll { position: relative; width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.mercurial-table { border-collapse: collapse; width: 100%; min-width: 1040px; text-align: left; }
+.mercurial-table th, .mercurial-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.mercurial-table thead th { color: var(--muted-foreground); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; background: var(--muted); white-space: nowrap; }
+.mercurial-table tbody tr:hover { background: color-mix(in oklch, var(--accent) 50%, transparent); }
+.mercurial-table tfoot { background: var(--muted); font-weight: 700; }
+.mercurial-table tfoot th { text-align: right; }
+.mercurial-table td:first-child { min-width: 190px; }
+.mercurial-table td select { min-width: 72px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+.mercurial-cell-input { width: 100%; min-width: 105px; height: 36px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--foreground); font: inherit; }
+.mercurial-cell-input:hover, .mercurial-cell-input:focus { border-color: var(--border); background: var(--background); }
+.mercurial-cell-input[aria-invalid="true"] { border-color: var(--danger); }
+.mercurial-number { min-width: 92px; width: 112px; font-variant-numeric: tabular-nums; text-align: right; }
+.mercurial-reason { display: block; color: var(--warning); font-size: 11px; line-height: 1.3; margin-top: 3px; }
+.mercurial-value { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.mercurial-blocked { outline: 2px solid var(--danger); outline-offset: -2px; }
+.mercurial-add-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.mercurial-source-picker { padding: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.mercurial-source-list { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; margin-top: 10px; }
+.mercurial-source-choice { display: flex; justify-content: space-between; gap: 10px; padding: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; cursor: pointer; }
+.mercurial-source-choice:hover { background: var(--accent); }
+.mercurial-history { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.mercurial-history ul { padding-left: 18px; margin-bottom: 0; }
+.mercurial-document-list { display: flex; flex-direction: column; gap: 9px; }
+.mercurial-document { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.mercurial-document h2 { font-size: 16px; margin-bottom: 4px; }
+.mercurial-document p { margin: 0; }
+.mercurial-document-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 780px) { .mercurial-heading, .mercurial-document { flex-direction: column; } .mercurial-save-status { margin-left: 0; } .mercurial-table { min-width: 920px; } .mercurial-merc-filters label { flex: 1 1 150px; } }
+.mercurial-document progress { display: block; width: min(220px, 100%); height: 6px; margin-top: 8px; accent-color: var(--primary); }

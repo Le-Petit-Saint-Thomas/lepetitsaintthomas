@@ -4,14 +4,14 @@ import { FileText, ListFilter, Settings, Warehouse } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Inventory, InventoryPatch, MercurialeRow } from "@/lib/contracts";
 import type { PublicGmailConnection } from "@/lib/gmail/public";
-import { InventoryController } from "@/lib/ui-v2/inventory-controller";
-import { ExportIncomplete, exportInventory } from "@/lib/ui-v2/export-inventory";
-import { DocumentsController, type DocumentsResponse } from "@/lib/ui-v2/documents-controller";
-import { LatestRows, loadInitialDate } from "@/lib/ui-v2/selection";
+import { InventoryController } from "@/lib/ui/inventory-controller";
+import { ExportIncomplete, exportInventory } from "@/lib/ui/export-inventory";
+import { DocumentsController, type DocumentsResponse } from "@/lib/ui/documents-controller";
+import { LatestRows, loadInitialDate } from "@/lib/ui/selection";
 import { AppChrome } from "./components/sidebar";
-import { DocumentsV2View } from "./views/documents-v2-view";
-import { InventoryV2View } from "./views/inventory-v2-view";
-import { MercurialeV2View } from "./views/mercuriale-v2-view";
+import { DocumentsMercurialView } from "./views/documents-mercurial-view";
+import { InventoryMercurialView } from "./views/inventory-view";
+import { MercurialeMercurialView } from "./views/mercuriale-mercurial-view";
 import { SettingsView } from "./views/settings-view";
 
 type View = "inventaire" | "mercuriale" | "documents" | "parametres";
@@ -52,13 +52,13 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   const [gmailLoading, setGmailLoading] = useState(false);
   const [blockedLineIds, setBlockedLineIds] = useState<string[]>([]);
 
-  const makeController = (inventory: Inventory) => new InventoryController(inventory, (patch: InventoryPatch) => fetch(`/api/v2/inventories/${encodeURIComponent(inventory.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }));
+  const makeController = (inventory: Inventory) => new InventoryController(inventory, (patch: InventoryPatch) => fetch(`/api/mercurial/inventories/${encodeURIComponent(inventory.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }));
   const loadInventories = async (): Promise<string | null> => {
-    const result = await json<{ inventories: Inventory[] }>("/api/v2/inventories", { cache: "no-store" });
+    const result = await json<{ inventories: Inventory[] }>("/api/mercurial/inventories", { cache: "no-store" });
     setInventories(result.inventories);
     if (result.inventories.length) {
       const chosen = result.inventories[0]!;
-      const fresh = await json<Inventory>(`/api/v2/inventories/${encodeURIComponent(chosen.id)}`, { cache: "no-store" });
+      const fresh = await json<Inventory>(`/api/mercurial/inventories/${encodeURIComponent(chosen.id)}`, { cache: "no-store" });
       setController(makeController(fresh));
       setDate(fresh.date);
       return fresh.date;
@@ -67,7 +67,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   };
   const loadMercuriale = async (atDate: string) => {
     setMercurialeRows([]);
-    if (await mercurialeLoader.current.load(atDate, async (value) => (await json<{ rows: MercurialeRow[] }>(`/api/v2/mercuriale?date=${encodeURIComponent(value)}`, { cache: "no-store" })).rows)) {
+    if (await mercurialeLoader.current.load(atDate, async (value) => (await json<{ rows: MercurialeRow[] }>(`/api/mercurial/mercuriale?date=${encodeURIComponent(value)}`, { cache: "no-store" })).rows)) {
       setMercurialeRows(mercurialeLoader.current.rows);
     }
   };
@@ -91,7 +91,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   const selectInventory = async (id: string) => {
     try {
       await controller?.settled();
-      const fresh = await json<Inventory>(`/api/v2/inventories/${encodeURIComponent(id)}`, { cache: "no-store" });
+      const fresh = await json<Inventory>(`/api/mercurial/inventories/${encodeURIComponent(id)}`, { cache: "no-store" });
       setController(makeController(fresh)); setBlockedLineIds([]); setDate(fresh.date);
       await loadMercuriale(fresh.date);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Inventaire indisponible."); }
@@ -99,14 +99,14 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   const createInventory = async (atDate: string) => {
     try {
       await controller?.settled();
-      const fresh = await json<Inventory>("/api/v2/inventories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: atDate }) });
+      const fresh = await json<Inventory>("/api/mercurial/inventories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: atDate }) });
       setController(makeController(fresh)); setInventories((items) => [fresh, ...items]); setBlockedLineIds([]); setDate(fresh.date);
       await loadMercuriale(fresh.date);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Création impossible."); }
   };
   const reapply = async () => {
     if (!controller) return;
-    try { const fresh = await json<Inventory>(`/api/v2/inventories/${encodeURIComponent(controller.draft.id)}`, { cache: "no-store" }); controller.reapply(fresh); setNotice("Saisies réappliquées sur la version récente."); }
+    try { const fresh = await json<Inventory>(`/api/mercurial/inventories/${encodeURIComponent(controller.draft.id)}`, { cache: "no-store" }); controller.reapply(fresh); setNotice("Saisies réappliquées sur la version récente."); }
     catch (error) { setNotice(error instanceof Error ? error.message : "Rechargement impossible."); }
   };
   const performExport = async () => {
@@ -114,7 +114,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     try {
       const id = await exportInventory(controller, fetch);
       setBlockedLineIds([]);
-      const link = document.createElement("a"); link.href = `/api/v2/exports/${encodeURIComponent(id)}`; link.download = `inventaire-${controller.draft.date}.xlsx`; document.body.append(link); link.click(); link.remove();
+      const link = document.createElement("a"); link.href = `/api/mercurial/exports/${encodeURIComponent(id)}`; link.download = `inventaire-${controller.draft.date}.xlsx`; document.body.append(link); link.click(); link.remove();
       setNotice("Export prêt.");
     } catch (error) {
       if (error instanceof ExportIncomplete) { setBlockedLineIds(error.lineIds); setNotice("Complétez les lignes signalées avant d’exporter."); }
@@ -123,16 +123,16 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   };
   const upload = async (file: File) => {
     const form = new FormData(); form.append("files", file);
-    await json("/api/v2/documents", { method: "POST", body: form });
+    await json("/api/mercurial/documents", { method: "POST", body: form });
     await documentController.first("documents");
   };
   const retry = async (id: string) => {
-    try { await json(`/api/v2/documents/${encodeURIComponent(id)}/retry`, { method: "POST" }); await loadDocuments(); setNotice("Traitement relancé."); }
+    try { await json(`/api/mercurial/documents/${encodeURIComponent(id)}/retry`, { method: "POST" }); await loadDocuments(); setNotice("Traitement relancé."); }
     catch (error) { setNotice(error instanceof Error ? error.message : "Nouvelle tentative impossible."); }
   };
   const reassess = async (id: string) => {
     try {
-      const result = await json<{ readyPrices: number }>(`/api/v2/documents/${encodeURIComponent(id)}/reassess`, { method: "POST" });
+      const result = await json<{ readyPrices: number }>(`/api/mercurial/documents/${encodeURIComponent(id)}/reassess`, { method: "POST" });
       await loadDocuments(); await loadMercuriale(date);
       setNotice(result.readyPrices ? `${result.readyPrices} prix réévalués dans la mercuriale.` : "Réévaluation terminée. Les motifs restants sont affichés.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Réévaluation impossible."); }
@@ -159,10 +159,10 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   if (loadError) return <WorkspaceUnavailable error={loadError} onRetry={() => void load()} />;
   const current = tabs.find((tab) => tab.id === view)!;
   return <AppChrome current={view} items={tabs} onSelect={setView} page={current.label} pages={["Suivi"]} user={user}>
-    {notice ? <div className="v2-notice" role="status">{notice}<button aria-label="Fermer le message" type="button" onClick={() => setNotice("")}>×</button></div> : null}
-    {view === "inventaire" ? controller ? <InventoryV2View controller={controller} inventories={inventories} mercurialeRows={mercurialeRows} blockedLineIds={blockedLineIds} onCreate={createInventory} onSelect={selectInventory} onExport={performExport} onReapply={reapply} /> : <section className="v2-page"><h1>Inventaire</h1><p>Créez votre premier inventaire pour commencer à compter.</p><form onSubmit={(event) => { event.preventDefault(); void createInventory(date); }}><label htmlFor="first-inventory-date">Date de l’inventaire</label><input id="first-inventory-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /><button className="button primary" type="submit">Créer l’inventaire</button></form></section> : null}
-    {view === "mercuriale" ? <MercurialeV2View key={date} rows={mercurialeRows} date={date} onDateChange={(value) => { setDate(value); void loadMercuriale(value).catch((error) => setNotice(error instanceof Error ? error.message : "Prix indisponibles.")); }} loadHistory={async (variantKey) => (await json<{ rows: MercurialeRow[] }>(`/api/v2/mercuriale/history?variantKey=${encodeURIComponent(variantKey)}&date=${encodeURIComponent(date)}`)).rows} /> : null}
-    {view === "documents" ? <DocumentsV2View documents={documents} importIssues={importIssues} pagination={pagination} busy={documentController.loading} error={documentController.error}
+    {notice ? <div className="mercurial-notice" role="status">{notice}<button aria-label="Fermer le message" type="button" onClick={() => setNotice("")}>×</button></div> : null}
+    {view === "inventaire" ? controller ? <InventoryMercurialView controller={controller} inventories={inventories} mercurialeRows={mercurialeRows} blockedLineIds={blockedLineIds} onCreate={createInventory} onSelect={selectInventory} onExport={performExport} onReapply={reapply} /> : <section className="mercurial-page"><h1>Inventaire</h1><p>Créez votre premier inventaire pour commencer à compter.</p><form onSubmit={(event) => { event.preventDefault(); void createInventory(date); }}><label htmlFor="first-inventory-date">Date de l’inventaire</label><input id="first-inventory-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /><button className="button primary" type="submit">Créer l’inventaire</button></form></section> : null}
+    {view === "mercuriale" ? <MercurialeMercurialView key={date} rows={mercurialeRows} date={date} onDateChange={(value) => { setDate(value); void loadMercuriale(value).catch((error) => setNotice(error instanceof Error ? error.message : "Prix indisponibles.")); }} loadHistory={async (variantKey) => (await json<{ rows: MercurialeRow[] }>(`/api/mercurial/mercuriale/history?variantKey=${encodeURIComponent(variantKey)}&date=${encodeURIComponent(date)}`)).rows} /> : null}
+    {view === "documents" ? <DocumentsMercurialView documents={documents} importIssues={importIssues} pagination={pagination} busy={documentController.loading} error={documentController.error}
       onRefresh={() => void loadDocuments().catch(() => undefined)} onReset={() => void documentController.reset().catch(() => undefined)}
       documentNavigation={{canPrevious:documentController.canPrevious("documents"),onNext:()=>void documentController.next("documents").catch(()=>undefined),onPrevious:()=>void documentController.previous("documents").catch(()=>undefined),onFirst:()=>void documentController.first("documents").catch(()=>undefined)}}
       issueNavigation={{canPrevious:documentController.canPrevious("issues"),onNext:()=>void documentController.next("issues").catch(()=>undefined),onPrevious:()=>void documentController.previous("issues").catch(()=>undefined),onFirst:()=>void documentController.first("issues").catch(()=>undefined)}}

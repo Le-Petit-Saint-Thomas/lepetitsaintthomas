@@ -30,8 +30,8 @@
 ### Task 1: Separate server findings from provider issues
 
 **Files:**
-- Modify `apps/mercurial/lib/contracts.ts`, `apps/mercurial/lib/extraction-v2/review.ts`, `apps/mercurial/lib/extraction-v2/index.ts`, `apps/mercurial/lib/extraction-v2/response-schema.ts`, `apps/mercurial/lib/pricing-v2/assessment.ts`.
-- Add `apps/mercurial/lib/extraction-v2/review-provenance.test.ts`; update existing extraction/assessment/provider assertions that intentionally describe the old derived-message placement.
+- Modify `apps/mercurial/lib/contracts.ts`, `apps/mercurial/lib/extraction/review.ts`, `apps/mercurial/lib/extraction/index.ts`, `apps/mercurial/lib/extraction/response-schema.ts`, `apps/mercurial/lib/pricing/assessment.ts`.
+- Add `apps/mercurial/lib/extraction/review-provenance.test.ts`; update existing extraction/assessment/provider assertions that intentionally describe the old derived-message placement.
 - Document the new field in the relevant existing V2 API/operations documentation only where needed.
 
 **Interfaces:**
@@ -44,7 +44,7 @@
 - [ ] **Step 2: Run the new focused test file before implementation.** Save the expected behavioral failures in the task report. Existing functions/schema should fail the new provenance assertions; do not accept fixture or import errors as RED evidence.
 - [ ] **Step 3: Implement the interfaces above.** Keep the change local to review provenance; preserve unchanged raw observations, role recovery, source context, admission policy, limits and provider calls.
 - [ ] **Step 4: Run focused extraction/pricing tests and `pnpm mercurial:typecheck`.** Update old assertions only for intentional provenance/reconciliation semantics. Confirm all financial and buyer-policy regressions remain covered.
-- [ ] **Step 5: Run `pnpm mercurial:test:v2:database` once for the finished candidate.** Record fresh/populated migration checks, test count and any failures. Self-review and commit the implementation plus tests. Root owns build, deployment verification and independent final review.
+- [ ] **Step 5: Run `pnpm mercurial:verify:database` once for the finished candidate.** Record fresh/populated migration checks, test count and any failures. Self-review and commit the implementation plus tests. Root owns build, deployment verification and independent final review.
 
 ### Task 2: Verify and publish the reviewed repair
 

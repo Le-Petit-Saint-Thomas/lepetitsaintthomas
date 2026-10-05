@@ -123,3 +123,32 @@ services:
           '-e',
           'const r=require("http").get("http://127.0.0.1:3000/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
         ]
+
+  mercurial:
+    <<: *service-defaults
+    # Optional until its private environment and first digest are installed.
+    # The sentinel cannot run; deploy-service.sh requires the real repository.
+    profiles: ['mercurial']
+    image: ${MERCURIAL_IMAGE:-scratch@sha256:0000000000000000000000000000000000000000000000000000000000000000}
+    mem_limit: 2g
+    user: node
+    env_file:
+      - path: ${LPST_ROOT:-/opt/lpst}/env/mercurial.env
+        required: false
+        format: raw
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+    ports: ['127.0.0.1:3003:3000']
+    # Next's persistent Node server runs bounded after() import work; no local
+    # database/data volume and no legacy Gmail cron are started here.
+    healthcheck:
+      <<: *http-health
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const r=require("http").get("http://127.0.0.1:3000/api/auth/ok",s=>{s.resume();process.exit(s.statusCode===200?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
+        ]

@@ -29,3 +29,18 @@ config:
   #   sshPublicKey: ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 monitoring
   #   runtimeEnabled: false
   #   published: false
+
+  # Optional Mercurial runtime on the existing imported application host.
+  # The trusted root config helper must be upgraded separately before enabling.
+  # lepetitsaintthomas:mercurialRuntime:
+  #   enabled: true
+  #   sshHostKey: ssh-ed25519 REPLACE_CONSOLE_VERIFIED_HOST_KEY
+  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
+  # Supply mercurialRuntimeSshPrivateKey and mercurialRuntimeEnv through
+  # `pulumi config set --secret` using private stdin/files, never shell literals.
+
+  # Optional private Clef screening; use the account's EXISTING Workers subdomain.
+  # lepetitsaintthomas:mercurialScreening:
+  #   enabled: true
+  #   workersDevSubdomain: REPLACE_EXISTING_ACCOUNT_LABEL
+  # Supply mercurialClefKey as a separate secret. It must match the runtime key.

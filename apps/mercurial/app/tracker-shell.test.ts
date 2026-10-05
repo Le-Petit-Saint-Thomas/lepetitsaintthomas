@@ -11,7 +11,7 @@ import { describe, expect, test, vi } from "vitest";
 
 const signOut = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/auth/client", () => ({ authClient: { signOut } }));
+vi.mock("@lpst/mercurial-auth/client", () => ({ authClient: { signOut } }));
 
 import { Header } from "./components/header";
 import {

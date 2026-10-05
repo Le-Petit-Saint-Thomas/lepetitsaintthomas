@@ -1,7 +1,9 @@
-import { getSession } from "@repo/auth/server";
+import { getSession } from "@lpst/mercurial-auth/server";
 import { redirect } from "next/navigation";
 import { BrandLockup } from "../components/brand";
 import { SignInButton } from "./sign-in-button";
+
+export const dynamic = "force-dynamic";
 
 interface SignInPageProperties {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -14,10 +16,13 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 
 function safeCallbackURL(value: string | string[] | undefined): string {
   const candidate = firstParam(value);
-  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) {
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//") || /[\\\u0000-\u0020]/.test(candidate)) {
     return "/";
   }
-  return candidate === "/sign-in" ? "/" : candidate.split("?")[0] || "/";
+  const parsed = new URL(candidate, "https://mercurial.invalid");
+  if (parsed.origin !== "https://mercurial.invalid" || /^\/sign-in(?:\/|$)/.test(parsed.pathname)) return "/";
+  parsed.searchParams.delete("neon_auth_session_verifier");
+  return `${parsed.pathname}${parsed.search}`;
 }
 
 function signInFailureMessage(params: Record<string, string | string[] | undefined>): string | undefined {
@@ -46,7 +51,7 @@ export default async function SignInPage({
         </div>
         <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wider uppercase">Espace privé</p>
         <h1 className="mb-3 text-2xl font-semibold tracking-tight" id="sign-in-title">
-          Connexion à votre suivi
+          Connexion à Mercurial
         </h1>
         <p className="text-muted-foreground mb-6 text-sm leading-relaxed">
           Utilisez votre compte Google professionnel pour accéder aux factures,

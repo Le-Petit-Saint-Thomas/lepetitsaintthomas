@@ -71,6 +71,22 @@ interface ResourceInputs {
   };
   'cloudflare:index/r2CustomDomain:R2CustomDomain': object;
   'cloudflare:index/r2BucketCors:R2BucketCors': object;
+  'cloudflare:index/workersScript:WorkersScript': {
+    accountId: string;
+    scriptName: string;
+    content: string;
+    contentSha256: string;
+    mainModule: string;
+    bindings: SecretValue<{ name: string; type: string; text?: string | SecretValue<string> }[]>;
+    logpush: boolean;
+    observability: object;
+  };
+  'cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain': {
+    accountId: string;
+    scriptName: string;
+    enabled: boolean;
+    previewsEnabled: boolean;
+  };
   'cloudflare:index/zone:Zone': object;
   'cloudflare:index/dnsRecord:DnsRecord': object;
   'command:remote:Command': CommandInputs;
@@ -90,6 +106,7 @@ interface StackOutputs {
   menusBucketName: string;
   menusPublicBaseUrl: string;
   monitoring?: { publicIpv4: string; serverId: string; url: string };
+  mercurialScreening?: { workerName: string; screeningUrl: string };
   publicIpv4: string;
   r2Endpoint: string;
   serverId: string;

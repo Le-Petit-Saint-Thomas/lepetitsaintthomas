@@ -6,7 +6,9 @@ umask 077
 
 fail() { echo "$1" >&2; exit 2; }
 [[ $EUID == 0 ]] || fail 'Configuration installation requires the root-owned sudo helper'
-[[ $# == 1 ]] || fail 'Usage: lpst-apply-config <unique-staging-directory>'
+lock_held=0
+if [[ ${1:-} == --lock-held ]]; then lock_held=1; shift; fi
+[[ $# == 1 ]] || fail 'Usage: lpst-apply-config [--lock-held] <unique-staging-directory>'
 root=$(realpath -e -- "${LPST_ROOT:-/opt/lpst}")
 export LPST_ROOT=$root
 staging=$1
@@ -17,17 +19,23 @@ caddy_config=${LPST_CADDY_CONFIG:-/etc/caddy/Caddyfile}
 history=${LPST_CONFIG_HISTORY:-/var/lib/lpst/config-history}
 [[ $caddy_config == /* && $history == /* && ! -L $caddy_config && ! -L $history ]] || fail 'Unsafe configuration destinations'
 [[ $(realpath -e -- "$(dirname -- "$caddy_config")") == "$(dirname -- "$caddy_config")" ]] || fail 'Caddy directory must be canonical'
-unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE
+unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE MERCURIAL_IMAGE
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 
-exec 9>"$root/deploy.lock"
+if (( lock_held )); then
+  # Only a root caller retaining the actual runtime descriptor can use this.
+  # Reentrant flock on its inherited open-file description retains one lock.
+  [[ -e /proc/self/fd/9 && $(stat -Lc '%d:%i' /proc/self/fd/9) == "$(stat -Lc '%d:%i' "$root/deploy.lock")" ]] || fail 'Missing inherited runtime lock descriptor'
+else
+  exec 9>"$root/deploy.lock"
+fi
 flock -x 9
 install -d -m 0700 -o root -g root -- "$history"
 [[ $(realpath -e -- "$history") == "$history" ]] || fail 'History directory must be canonical'
 transaction=$(mktemp -d "$history/config.XXXXXXXX")
 mkdir "$transaction/candidate" "$transaction/previous"
 mutating=0; keep_history=0; caddy_changed=0; validation_directory=
-files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh scripts/backup-db.sh scripts/restore-db.sh)
+files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh scripts/backup-db.sh scripts/restore-db.sh scripts/check-mercurial-env.py)
 
 atomic_copy() {
   local source=$1 destination=$2 mode=${3:-preserve} temporary
@@ -76,7 +84,7 @@ while IFS= read -r -d '' entry; do
   if [[ -d $entry && ! -L $entry && $relative == scripts ]]; then continue; fi
   [[ -f $entry && ! -L $entry && $(stat -c %s -- "$entry") -le 1048576 ]] || fail 'Staging contains a link, special file or oversized file'
   case "$relative" in
-    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh|scripts/backup-db.sh|scripts/restore-db.sh) ;;
+    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh|scripts/backup-db.sh|scripts/restore-db.sh|scripts/check-mercurial-env.py) ;;
     *) fail 'Unexpected staging content' ;;
   esac
 done < <(find "$transaction/candidate" -mindepth 1 -print0)
@@ -101,13 +109,26 @@ while IFS= read -r line || [[ -n $line ]]; do
     RESTAURANT_IMAGE) expected=lepetitsaintthomas/web-restaurant ;;
     ADMIN_IMAGE) expected=lepetitsaintthomas/web-admin ;;
     HOUSING_IMAGE) expected=lepetitsaintthomas/web-housing ;;
+    MERCURIAL_IMAGE) expected=lepetitsaintthomas/mercurial ;;
     *) fail 'Unknown image state key' ;;
   esac
   [[ ! -v refs[$key] && $value == "$expected"@sha256:* && ${value#*@sha256:} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid or duplicate image state'
   refs[$key]=$value
 done < "$refs_file"
-[[ ${#refs[@]} == 4 ]] || fail 'All four image references are required'
+for key in BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE; do
+  [[ -v refs[$key] ]] || fail 'All four original image references are required'
+done
+[[ ${#refs[@]} == 4 || ${#refs[@]} == 5 ]] || fail 'Expected four original references and optional Mercurial reference'
 for name in deploy-service.sh apply-config.sh check-service.sh backup-db.sh restore-db.sh; do bash -n "$transaction/candidate/scripts/$name"; done
+if ! python3 - "$transaction/candidate/scripts/check-mercurial-env.py" <<'LPST_VALIDATOR_SYNTAX'
+import ast,sys
+from pathlib import Path
+try:
+    ast.parse(Path(sys.argv[1]).read_text(encoding='utf-8'))
+except (OSError, UnicodeError, SyntaxError):
+    sys.exit(1)
+LPST_VALIDATOR_SYNTAX
+then fail 'Mercurial environment validator syntax is invalid'; fi
 docker compose -p lpst -f "$transaction/candidate/compose.yaml" --project-directory "$root" --env-file "$refs_file" config --quiet
 
 # Caddy validation provisions modules (including log writers). Adapt as the

@@ -5,7 +5,7 @@ const getSession = vi.hoisted(() => vi.fn());
 const readLedger = vi.hoisted(() => vi.fn());
 const readPrivateOriginal = vi.hoisted(() => vi.fn());
 
-vi.mock("@repo/auth/server", () => ({ getSession }));
+vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 vi.mock("@/lib/store", () => ({ readLedger }));
 vi.mock("@/lib/private-storage", () => ({ readPrivateOriginal }));
 

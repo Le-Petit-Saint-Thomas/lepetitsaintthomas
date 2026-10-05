@@ -46,7 +46,7 @@ pnpm fix          # Apply safe fixes and formatting
 pnpm audit:prod   # Check production dependencies
 ```
 
-Run a single target with `pnpm nx run backend:build`. Infrastructure runtime tests require Docker on macOS. For Mercurial, use `pnpm mercurial:dev`, `pnpm mercurial:typecheck`, `pnpm mercurial:test:v2:database`, `pnpm mercurial:build` and `pnpm mercurial:verify:deployment`. Offline Mercurial builds need command-scoped synthetic variables from CI; see [its README](apps/mercurial/README.md).
+Run a single target with `pnpm nx run backend:build`. Infrastructure runtime tests require Docker on macOS. For Mercurial, use `pnpm mercurial:dev`, `pnpm mercurial:typecheck`, `pnpm mercurial:verify:database`, `pnpm mercurial:build` and `pnpm mercurial:verify:deployment`. Offline Mercurial builds need command-scoped synthetic variables from CI; see [its README](apps/mercurial/README.md).
 
 Every JavaScript/TypeScript test suite uses Vitest. Put test files beside the implementation, such as `src/lib/arrival-date.test.mjs` beside `arrival-date.ts`; keep reusable fixtures in `test-support/`. Run a project's suite with `pnpm nx run backend:test`, or watch it with `pnpm --filter ./apps/backend test:watch`. Backend tests retain coverage and a separate TypeScript check. `pnpm test:tooling` checks Git hooks and shared configuration; CI also runs the colocated deployment workflow contracts. Deployment and monitoring runners preserve their isolated Linux/Docker fixtures.
 
@@ -54,19 +54,19 @@ Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnp
 
 ## CI / deploy
 
-GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial deploys to Vercel Production after the same CI gate, with Neon PostgreSQL and Better Auth. Preview deployments are disabled. Manual app deployments bypass that gate.
+GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial uses the same Hetzner Docker deployment and CI gate, with Neon PostgreSQL, managed Neon Auth and Pulumi-managed Cloudflare Clef screening. Preview deployments are disabled. Manual app deployments bypass that gate.
 
 Set repository variable `DEPLOY_TARGET=hetzner`. Leave `PULUMI_STACK` unset: Pulumi runs locally with the existing encrypted state.
 
 GitHub secrets:
 
 - Repository: `DOCKER_USERNAME`, `DOCKER_PASSWORD`.
-- `mercurial` environment: `VERCEL_TOKEN`, restricted to `main`; database/auth secrets stay in Vercel Production.
+- `mercurial` environment: the four `HETZNER_*` SSH secrets, restricted to `main`, and optional `MERCURIAL_CRON_SECRET`; runtime secrets are installed privately through Pulumi. See the [Mercurial runbook](docs/operations/mercurial-production.md) for activation and current cutover status.
 - Each app environment and `infrastructure`: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`. Verify SSH host keys before setting known hosts.
 
 ## Infrastructure commands
 
-Pulumi manages Hetzner and private EU R2 buckets; DNS stays at OVH. Use the CLI version required by [infra/Pulumi.yaml](infra/Pulumi.yaml) and the existing stack. Configuration is described in the [stack example](infra/Pulumi.prod.yaml.example) and [operator runbook](docs/operations/hetzner-migration.md).
+Pulumi manages Hetzner, private EU R2 buckets and the optional Mercurial Clef Worker; DNS stays at OVH. Use the CLI version required by [infra/Pulumi.yaml](infra/Pulumi.yaml) and the existing stack. Configuration is described in the [stack example](infra/Pulumi.prod.yaml.example) and [operator runbook](docs/operations/hetzner-migration.md).
 
 ```sh
 pnpm nx run infra:preview

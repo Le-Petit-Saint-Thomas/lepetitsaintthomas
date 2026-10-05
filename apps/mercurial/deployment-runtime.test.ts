@@ -4,39 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
-const availableMajors = [24, 22, 20];
 
-async function readJson<T>(file: string): Promise<T> {
-  return JSON.parse(await readFile(path.join(appRoot, file), "utf8")) as T;
-}
-
-function satisfiesMajor(range: string, major: number): boolean {
-  return range.split("||").some((alternative) =>
-    alternative.trim().split(/\s+/).every((token) => {
-      const match = /^(>=|<=|>|<|=|\^|~)?\s*v?(\d+)(?:\.(?:\d+|x|\*))?(?:\.(?:\d+|x|\*))?$/i.exec(token);
-      if (!match) return false;
-      const target = Number(match[2]);
-      switch (match[1] ?? "=") {
-        case ">=": return major >= target;
-        case ">": return major > target;
-        case "<=": return major <= target;
-        case "<": return major < target;
-        default: return major === target;
-      }
-    })
-  );
-}
-
-describe("Vercel runtime selection", () => {
-  test("keeps functions on the Node.js runtime rather than Bun", async () => {
-    const config = await readJson<Record<string, unknown>>("vercel.json");
-    expect(config).not.toHaveProperty("bunVersion");
-  });
-
-  test("resolves engines#node to Node 22.x under Vercel's selection rule", async () => {
-    const { engines } = await readJson<{ engines?: { node?: string } }>("package.json");
-    expect(engines?.node).toBeTruthy();
-    const resolved = availableMajors.find((major) => satisfiesMajor(engines!.node!, major));
-    expect(resolved).toBe(22);
+describe("Mercurial container runtime", () => {
+  test("keeps the qualified Node 22 runtime in the package and container", async () => {
+    const manifest = JSON.parse(await readFile(path.join(appRoot, "package.json"), "utf8"));
+    const dockerfile = await readFile(path.join(appRoot, "Dockerfile"), "utf8");
+    expect(manifest.engines.node).toBe("22.x");
+    expect(dockerfile).toContain("ARG NODE_VERSION=22.23.3-bookworm-slim");
+    expect(dockerfile).toContain("USER node");
+    expect(dockerfile).toContain('"apps/mercurial/server.js"');
   });
 });

@@ -1,9 +1,9 @@
 import { withRouteLog } from "@/lib/server-log";
-import { authenticatedV2 } from "@/lib/v2/http";
+import { authenticatedMercurial } from "@/lib/mercurial/http";
 import {
-  listV2GmailConnections,
-  synchronizeMailboxV2,
-} from "@/lib/imports-v2/gmail";
+  listMercurialGmailConnections,
+  synchronizeMailboxMercurial,
+} from "@/lib/imports/gmail";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export const POST = withRouteLog(
@@ -12,13 +12,13 @@ export const POST = withRouteLog(
     request: Request,
     route: { params: Promise<{ id: string }> },
   ) {
-    return authenticatedV2(request, async (context) => {
+    return authenticatedMercurial(request, async (context) => {
       const { id } = await route.params;
-      const summary = await synchronizeMailboxV2(id, context.userId, {
+      const summary = await synchronizeMailboxMercurial(id, context.userId, {
         resumeSuspended: true,
       });
       return Response.json(
-        { summary, connections: await listV2GmailConnections(context) },
+        { summary, connections: await listMercurialGmailConnections(context) },
         { status: summary.state === "busy" ? 409 : 200 },
       );
     });

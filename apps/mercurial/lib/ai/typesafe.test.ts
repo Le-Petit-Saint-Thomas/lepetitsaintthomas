@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { digest } from "../invoice-shadow/evidence";
+import { createHash } from "node:crypto";
 import type { InvoiceLine, Product } from "../types";
 import {
   classifyWithTypeSafe,
@@ -77,7 +77,7 @@ describe("TypeSafe / Jev", () => {
   test("builders preserve all four pre-migration synthetic wire payloads", async () => {
     const hashes: string[] = [];
     setTypeSafeClientForTests(mockTypeSafeClient((request) => {
-      hashes.push(digest(JSON.stringify(request)));
+      hashes.push(createHash("sha256").update(JSON.stringify(request)).digest("hex"));
       return { model: "jev-latest", answers: {} };
     }));
     await classifyWithTypeSafe(FLATTENED_OCR_INVOICE);

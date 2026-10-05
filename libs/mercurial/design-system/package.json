@@ -1,5 +1,5 @@
 {
-  "name": "@repo/design-system",
+  "name": "@lpst/mercurial-design-system",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -16,7 +16,7 @@
     "radix-ui": "1.6.7"
   },
   "devDependencies": {
-    "@repo/typescript-config": "workspace:*",
+    "@lpst/mercurial-typescript-config": "workspace:*",
     "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/typography": "0.5.20",
     "@types/node": "26.6.3",

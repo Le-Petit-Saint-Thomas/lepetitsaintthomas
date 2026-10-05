@@ -8,7 +8,7 @@ const database = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@repo/database", () => ({ database }));
+vi.mock("@lpst/mercurial-database", () => ({ database }));
 
 import { consumeGmailOAuthState, createGmailOAuthAuthorizationURL } from "./oauth";
 import { GMAIL_READONLY_SCOPE } from "./config";

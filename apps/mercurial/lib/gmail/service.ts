@@ -1,6 +1,6 @@
 import { logEvent, logRef, observe, setLogContext, type LogFields } from "../server-log";
 import { randomUUID } from "node:crypto";
-import { database } from "@repo/database";
+import { database } from "@lpst/mercurial-database";
 import { importPdf } from "../importer/service";
 import { contentHash } from "../store";
 import type { ImportRun } from "../types";

@@ -155,7 +155,7 @@ export async function matchConnectedMailboxLedgers(
   if (!postgresLedgerEnabled()) {
     return { users: 1, summaries: [await matchEstablishmentLedger(undefined, options)] };
   }
-  const { database } = await import("@repo/database");
+  const { database } = await import("@lpst/mercurial-database");
   const rows = await database.gmailConnection.findMany({
     where: { status: "connected" },
     select: { userId: true },
