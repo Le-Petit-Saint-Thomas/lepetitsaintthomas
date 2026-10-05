@@ -146,6 +146,8 @@ Stable minor and patch updates merge automatically using squash once the PR is c
 
 Hosted lockfile generation uses a 1536 MiB Node heap cap and one pnpm worker to leave room within the Community runner's 3 GB memory limit. The workspace's initial full scans exhausted that limit inside `pnpm install --lockfile-only`, including a run with the heap cap alone. [`toolSettings.nodeMaxMemory` is Mend's recommended tuning point](https://docs.renovatebot.com/mend-hosted/faq/#im-hitting-a-timeout-kernel-out-of-memory-limit-with-a-pnpm-yarn-project), and [`PNPM_MAX_WORKERS` is allowed by Mend's `global:safeEnv` preset](https://docs.renovatebot.com/presets-global/#globalsafeenv). These limits are scoped to Renovate's child processes in `renovate.json`.
 
+Stable pnpm updates take priority over other PRs so Renovate can pick up package-manager memory fixes first. [pnpm 11.11 reduced cold-cache resolution's peak memory](https://github.com/pnpm/pnpm/releases/tag/v11.11.0), which directly affects hosted lockfile generation. These PRs use the same CI/audit and merge rules; pnpm majors remain manual.
+
 ## CI / deploy
 
 Root `.github/workflows/` replaces the per-app workflows the standalone repos had (removed in the import; recover any original with `git show bec900f^:apps/<app>/.github/workflows/<file>`).
