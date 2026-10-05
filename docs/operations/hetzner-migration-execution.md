@@ -6,8 +6,10 @@ live readiness. Tasks 9 and 10 are accepted, including production activation,
 functional checks and all four actual automatic Hetzner deployments. Observation
 began at 2026-10-04 10:55:20 UTC. The user subsequently authorized early EC2
 retirement: all four instances and disks are deleted, with encrypted recovery
-retained off AWS and S3 preserved. Billing settlement and the proposed workflow
-cleanup merge remain pending. The legacy registrar/nameserver transfer is still pending.
+retained off AWS. On 2026-10-05 the user also authorized deleting all remaining
+AWS services, including both S3 buckets and the CDK/test resources; evidence
+follows below. Billing settlement remains pending. The legacy
+registrar/nameserver transfer is still pending.
 
 Use UTC timestamps and public resource identifiers, commit/image digests, workflow
 links, aggregate counts, durations and outcomes only. No env values, credentials,
@@ -331,6 +333,35 @@ There are no source hosts to restart for reverse recovery. Reprovision replaceme
 infrastructure from encrypted off-server configuration, carry current Hetzner
 DB/files from the sole writer and review DNS before any reverse cutover. Preserve
 both the current hourly R2 backup and the encrypted migration recovery material.
+
+## Remaining AWS service retirement — 2026-10-05
+
+The user explicitly requested verifying and shutting down **all** remaining AWS
+services after migration to Hetzner/R2. This superseded the earlier retention of
+S3 and exclusion of CDK/test infrastructure. Operations were restricted to the
+verified migration account `879619422834`; Hetzner/R2 and off-AWS encrypted
+database/runtime recovery material were preserved.
+
+| Verification / operation | Accepted evidence (UTC) |
+| --- | --- |
+| Inventory and billing | 17 enabled regions; 98 primary inventory operations per region, repeated after cleanup. Recent service/region billing corroborated EC2/VPC history plus S3, ECR and CloudWatch leftovers. Global CloudFront, Route 53 zones/domains/health checks and Global Accelerator were empty. No Savings Plans, EC2/RDS/ElastiCache/Redshift reservations, Marketplace purchase agreements or Shield Advanced subscription. |
+| Source object proof | 10:16:09: all six retained S3 PDFs / 2,288,372 bytes matched the live R2-backed PDF route byte for byte, with matching SHA-256, lengths and PDF content types. Active public menu URLs already used `assets.lepetitsaintthomas.com`. |
+| S3 and ECR retirement | `lpst-menus` and `cdk-hnb659fds-assets-879619422834-eu-west-1` deleted, including all seven object versions across both buckets; no delete markers or incomplete uploads remained. `polybot` (five images) and the CDK ECR repository deleted. CDK's retained S3 bucket was explicitly deleted after its stack completed; deleting the stack alone would have left storage behind. Global bucket and regional repository lists confirmed empty. |
+| Stacks and access | `PolybotStack` deleted before `CDKToolkit` so its execution role remained available. Both stacks completed deletion, including their IAM/SSM resources. Retired S3 runtime key first disabled, then user/key/policy deleted. Old LPST EC2 role/profile, `lpst-server` SSM configuration and remaining Ireland EC2 key pair removed. IAM users, custom policies and instance profiles confirmed empty. Root/MFA access retained. |
+| Monitoring/discovery | Four LPST CloudWatch alarms and SNS `LPST-Alerts` deleted. Three Resource Explorer indexes/views deleted; service-linked role deletion `SUCCEEDED`. AWS forbids deletion of default Storage Lens configuration, so it was disabled and verified `IsEnabled=false`. |
+| Final regional scans | Primary sweep completed 10:22:34; supplementary 289 snapshot/database/network/access checks completed 10:23:48. No billable workloads found: compute, databases, disks/snapshots/AMIs, registries, storage, paid network services, application endpoints, logs/alarms and custom schedules/rules were empty. Supplementary DocumentDB/Neptune, cache/Redshift snapshots, FSx backups, private CAs and network appliances were also empty. |
+| Scan exceptions | Primary sweep: 1,601 successful calls, 65 exceptions. Security Hub/Macie were explicitly not enabled; other unavailable regional endpoints were recorded as unavailable. Six Bedrock custom-model lists returned unknown-operation errors; four were retried through AWS MCP with the same result despite catalog availability. These calls do **not** establish empty custom-model inventories. Provisioned Bedrock capacity lists succeeded and were empty across all 17 regions; recent billing showed no Bedrock usage. Supplementary sweep: 288 successful calls, one unavailable Osaka MemoryDB endpoint. |
+| Production continuity | 10:25:32: after S3 deletion, all four public application URLs returned 200 at the Hetzner IPv4 and all six R2 PDFs retained their verified hashes. Final global scan confirmed empty S3, CloudFront, Route 53 zones, alarms/SNS, IAM users and Resource Explorer indexes. |
+
+Remaining objects are account defaults: default VPC security groups/event buses,
+two AWS-managed KMS keys, Support/Trusted Advisor service roles and billing anomaly
+monitoring. The AWS account remains open. No remaining billable workload was found;
+the scan exceptions above bound that statement. Pre-retirement usage and audit
+API calls can still appear on the invoice after
+[Cost Explorer refreshes](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html).
+Reverse recovery now also requires provisioning replacement S3 storage; the
+source bucket no longer exists. Recover current files from R2 and current data
+from Hetzner with the retained encrypted off-AWS recovery material.
 
 Coolify is a separate proposed addition. Its read-only preflight and
 [written design](../superpowers/specs/2026-10-04-coolify-on-lpst-design.md) are
