@@ -10,11 +10,14 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": appRoot,
-      "@repo": path.resolve(appRoot, "../../packages"),
+      "@repo": path.resolve(appRoot, "../../libs/mercurial"),
     },
   },
   test: {
     environment: "node",
+    // Each file can own PostgreSQL clients and bounded PDF child processes.
+    // Keep concurrent suites within local and CI memory/connection budgets.
+    maxWorkers: 2,
     server: {
       deps: {
         inline: [/@repo\/design-system/],

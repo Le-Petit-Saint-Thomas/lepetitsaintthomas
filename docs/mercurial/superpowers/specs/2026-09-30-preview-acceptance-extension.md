@@ -16,7 +16,7 @@ Existing paths, established with Graft:
 - `lib/imports-v2/index.ts:210-310,477-515`: tenant-wide expired-task maintenance, atomic claim, worker invocation and drain state. `fingerprint.ts:4-18` intentionally excludes server provenance.
 - `app/api/v2/documents/route.ts:29-82`, `app/api/v2/documents/[id]/retry/route.ts:7-18`: successful mutation currently schedules a whole-tenant drain.
 
-All relative source paths above and below are under `apps/app/` unless stated otherwise.
+All relative source paths above and below are under `apps/mercurial/` unless stated otherwise.
 
 ## Chosen design and alternatives
 

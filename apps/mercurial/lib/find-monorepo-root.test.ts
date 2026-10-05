@@ -1,5 +1,4 @@
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,7 +8,6 @@ import { findMonorepoRoot, isUsableNpmLockfile } from "./find-monorepo-root";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = path.resolve(appRoot, "../..");
-const requireFromApp = createRequire(path.join(appRoot, "package.json"));
 
 let fixture: string | undefined;
 
@@ -57,16 +55,8 @@ describe("racine du monorepo pnpm", () => {
     expect(() => findMonorepoRoot(path.parse(parent).root)).toThrow(/pnpm-workspace.yaml/);
   });
 
-  test("Next.js choisirait le lockfile parent ; pnpm-workspace.yaml doit gagner", async () => {
-    const { parent, workspace, app } = await nestedLockfileLayout();
-    const { findRootDirAndLockFiles } = requireFromApp("next/dist/lib/find-root.js") as {
-      findRootDirAndLockFiles: (cwd: string) => { rootDir: string; lockFiles: string[] };
-    };
-    const inferred = findRootDirAndLockFiles(app);
-    // Next can walk even farther when TMPDIR has additional ancestor lockfiles.
-    expect(realpathSync(inferred.rootDir)).not.toBe(realpathSync(workspace));
-    expect(path.relative(realpathSync(inferred.rootDir), realpathSync(parent))).not.toMatch(/^\.\.(?:[/\\]|$)/);
-    expect(inferred.lockFiles.map((file) => realpathSync(file))).toContain(realpathSync(path.join(parent, "package-lock.json")));
+  test("reste indépendante de l’inférence Next avec un lockfile parent", async () => {
+    const { workspace, app } = await nestedLockfileLayout();
     expect(realpathSync(findMonorepoRoot(app))).toBe(realpathSync(workspace));
   });
 

@@ -26,7 +26,7 @@ catch(e) { console.log(JSON.stringify({code:e.code,stage:e.stage,retry:e.retry})
 }
 
 describe("PDF dependencies in a traced serverless application", () => {
-  it.each(["", "apps/app"])("resolves packaged dependencies when the bundled source path is virtual (%s)", async (appDirectory) => {
+  it.each(["", "apps/mercurial"])("resolves packaged dependencies when the bundled source path is virtual (%s)", async (appDirectory) => {
     const root = await mkdtemp(path.join(tmpdir(), "mercurial-runtime-"));
     temporary.push(root);
     const dependencies = path.join(root, appDirectory, "node_modules");
@@ -35,7 +35,7 @@ describe("PDF dependencies in a traced serverless application", () => {
     await symlink(path.resolve("node_modules/pdfjs-dist"), path.join(dependencies, "pdfjs-dist"));
     await mkdir(path.join(dependencies, "@napi-rs"));
     await symlink(path.resolve("node_modules/@napi-rs/canvas"), path.join(dependencies, "@napi-rs/canvas"));
-    const resolved = await isolatedResolve("/ROOT/apps/app/lib/extraction-v2/pdf.ts", root);
+    const resolved = await isolatedResolve("/ROOT/apps/mercurial/lib/extraction-v2/pdf.ts", root);
     const require = createRequire(path.join(root, appDirectory, "package.json"));
     expect(resolved.paths).toEqual(["unpdf", "pdfjs-dist/legacy/build/pdf.mjs", "@napi-rs/canvas"].map(name => require.resolve(name)));
   });

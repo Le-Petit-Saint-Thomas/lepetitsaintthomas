@@ -1,0 +1,89 @@
+name: Deploy Mercurial production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mercurial/**'
+      - 'libs/mercurial/**'
+      - 'scripts/mercurial/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.vercelignore'
+      - '.github/workflows/deploy-mercurial.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-mercurial-production
+  cancel-in-progress: false
+
+jobs:
+  wait-for-ci:
+    name: Wait for CI success
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Poll the CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Up to 30 minutes: 90 polls, 20s apart.
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+              --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
+              || echo "pending api-error")
+            status=${state% *}
+            conclusion=${state#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "CI succeeded for ${{ github.sha }}."
+                exit 0
+              fi
+              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              exit 1
+            fi
+            echo "CI not finished (status: $status); retrying in 20s..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          exit 1
+
+  deploy:
+    name: Deploy the verified main commit to production
+    needs: wait-for-ci
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: mercurial
+    env:
+      VERCEL_ORG_ID: team_Sn6asoggptqr2daCAZhz5h2o
+      VERCEL_PROJECT_ID: prj_sa9ueQCkkRY8fhMXBYq0PALSb7lr
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Link the existing project
+        run: |
+          mkdir -p .vercel
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; writeFileSync(".vercel/project.json", JSON.stringify({orgId:process.env.VERCEL_ORG_ID, projectId:process.env.VERCEL_PROJECT_ID}));'
+      # Build remotely with Vercel's production-only env. The project build command
+      # applies committed migrations; database/auth/provider secrets stay in Vercel.
+      - name: Deploy production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@59.1.3 deploy --prod --yes --scope maximebrmds-projects --token "$VERCEL_TOKEN"
+      - name: Verify HTTPS and authentication boundaries
+        run: |
+          origin=https://mercurial.lepetitsaintthomas.com
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --max-time 20 "$origin/api/auth/ok"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 "$origin/api/v2/inventories")
+          test "$status" = 401

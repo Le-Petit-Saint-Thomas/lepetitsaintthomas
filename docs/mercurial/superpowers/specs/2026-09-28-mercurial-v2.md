@@ -45,7 +45,7 @@ Les documents importés et les réglages Gmail restent accessibles depuis une na
 
 ### Socle
 
-- Garder `apps/app`, Next.js, TypeScript, pnpm, Better Auth et le design system existant.
+- Garder `apps/mercurial`, Next.js, TypeScript, pnpm, Better Auth et le design system existant.
 - Utiliser Neon/PostgreSQL avec des tables métier V2, sans ledger JSON mutable ni projections concurrentes.
 - Conserver les comptes et connexions Gmail existants. Isoler les nouveaux checkpoints d’import : un message marqué « traité » dans la V1 doit pouvoir être repris en V2.
 - Garder les originaux dans le stockage privé. Les nouveaux documents utilisent R2 ; les anciens originaux restent lisibles depuis leur emplacement existant.
@@ -86,7 +86,7 @@ Les calculs utilisent des décimaux, avec prix conservés à huit décimales et 
 
 ### Contrats partagés
 
-Le lot 0 fixe les types et schémas Zod dans `apps/app/lib/contracts.ts`. Les autres agents les consomment sans les redéfinir.
+Le lot 0 fixe les types et schémas Zod dans `apps/mercurial/lib/contracts.ts`. Les autres agents les consomment sans les redéfinir.
 
 | Contrat | Contenu et responsabilité |
 |---|---|
@@ -257,7 +257,7 @@ L’agent intégrateur fusionne les lots, arbitre les changements de contrat et 
 - Sur le lot indépendant : aucun document exclu intégré comme achat ; aucun prix incorrect admis automatiquement ; au moins 98 % des lignes attendues retrouvées.
 - Mesurer séparément les prix corrects, les prix laissés à compléter et les données absentes. Ne pas présenter l’abstention comme une extraction réussie.
 - Toute facture échouée ou partiellement exploitable doit être repérable ; aucune omission silencieuse.
-- Tests unitaires et d’intégration, `pnpm typecheck`, `pnpm build` et vérification du déploiement doivent passer. Les tests CI utilisent des doubles des services et des documents synthétiques.
+- Tests unitaires et d’intégration, `pnpm mercurial:typecheck`, `pnpm mercurial:build` et vérification du déploiement doivent passer. Les tests CI utilisent des doubles des services et des documents synthétiques.
 
 ### Hypothèses et prérequis opérationnels
 

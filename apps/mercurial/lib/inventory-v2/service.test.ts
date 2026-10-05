@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import type { AccessContext } from "../contracts";
 import {
   createInventory,

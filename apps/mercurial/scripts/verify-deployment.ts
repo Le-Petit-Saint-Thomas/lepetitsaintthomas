@@ -49,7 +49,7 @@ async function main() {
   }
   const runtime = await mkdtemp(path.join(os.tmpdir(), "invoice-packaging-"));
   try {
-    const runtimeApp = path.join(runtime, "apps/app");
+    const runtimeApp = path.join(runtime, "apps/mercurial");
     const repository = path.resolve("../..");
     for (const source of tracedAbsolute) {
       const relative = path.relative(repository, source);

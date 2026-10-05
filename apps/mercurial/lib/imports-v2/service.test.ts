@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { printed, syntheticInvoice, syntheticLine, syntheticNativeCustomerIdentity, syntheticNativeCustomerText, withSyntheticCustomerVisualObservation } from "../test-fixtures/v2";
 import { ExtractionError } from "../extraction-v2/errors";
 import * as buyerIdentity from "../extraction-v2/identity";

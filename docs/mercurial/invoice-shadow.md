@@ -22,7 +22,7 @@ commit/approval endpoint and no configuration that enables one.
   unchanged. Analysis is explicitly requested on **stored originals**, including failed/review invoices.
   No automatic mailbox-wide replay, new document provider, live deployment or write rollout is included.
 
-Paths below are relative to `apps/app/` unless stated otherwise.
+Paths below are relative to `apps/mercurial/` unless stated otherwise.
 
 ## Implemented path
 
@@ -55,7 +55,7 @@ global allowances, credits/reissues and native e-invoice semantics still need qu
 ## Jev SDK compatibility
 
 Both app integrations use the official [`@typesafe-ai/sdk`](https://docs.typesafe.ai/sdk/javascript),
-pinned to **0.6.0** in `apps/app/package.json` and the lockfile. `choice` / `noul` builders and inferred
+pinned to **0.6.0** in `apps/mercurial/package.json` and the lockfile. `choice` / `noul` builders and inferred
 answers replace the legacy handwritten client/answer shapes; shadow requests/results use SDK types.
 Prompts, candidate/state payloads, thresholds, deterministic normalization and admission gates are unchanged.
 The [versioned client](https://github.com/typesafe-ai/typesafe-sdk-js/blob/v0.6.0/src/client.ts) and
@@ -84,7 +84,7 @@ No SDK migration enables shadow analysis/writes or requires a corpus replay.
 
 ## Private service contract
 
-`services/invoice-evidence/` at the repository root contains the Dockerfile, restricted build context,
+`services/mercurial/invoice-evidence/` at the repository root contains the Dockerfile, restricted build context,
 local/private Compose contract, converter, HTTP server and tests. **Shipping those files does not deploy it.**
 It has no Gmail, database, R2, Blob or Jev credentials. Only the app calls Jev; the worker never sends
 private bytes to a third-party API. No URL/file-path input is accepted by the worker.
@@ -113,7 +113,7 @@ private bytes to a third-party API. No URL/file-path input is accepted by the wo
 Build only, if needed (public dependencies/models are downloaded, no documents):
 
 ```sh
-docker build -t invoice-evidence:shadow services/invoice-evidence
+docker build -t invoice-evidence:shadow services/mercurial/invoice-evidence
 ```
 
 Do **not** run/deploy the container against private documents without the separately approved operator
@@ -189,12 +189,12 @@ same acceptance gate and preserve human correction events. Do not derive write p
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @repo/database build       # Generate client; no DB connection/migration
-pnpm typecheck
+pnpm mercurial:typecheck
 pnpm test
-python3 -B -m unittest discover -s tools/invoice-evaluation -v
+python3 -B -m unittest discover -s tools/mercurial/invoice-evaluation -v
 # Use a disposable Python 3.12 venv for these small HTTP/process-boundary tests:
-python -m pip install -r services/invoice-evidence/requirements-test.txt
-python -B -m unittest discover -s services/invoice-evidence -v
+python -m pip install -r services/mercurial/invoice-evidence/requirements-test.txt
+python -B -m unittest discover -s services/mercurial/invoice-evidence -v
 ```
 
 CI runs those focused Python suites alongside the existing app/typecheck/build job. No paid model,
@@ -211,7 +211,7 @@ public model revisions laid out under `DOCLING_ARTIFACTS_PATH`:
 ```sh
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 DOCLING_ARTIFACTS_PATH=/path/to/preloaded/models \
-python -B services/invoice-evidence/smoke.py
+python -B services/mercurial/invoice-evidence/smoke.py
 ```
 
 This generates a synthetic one-page PDF in a disposable directory and exercises real Docling grid/cell
@@ -222,11 +222,11 @@ qualification steps; a local CPU smoke is not a production latency/accuracy clai
 
 ## Repaired evaluation and reference qualification
 
-`tools/invoice-evaluation/score.py` supports the archived candidate/answer schema and a canonical
+`tools/mercurial/invoice-evaluation/score.py` supports the archived candidate/answer schema and a canonical
 `{"documents":[...]}` prediction schema. It is a new version; predecessor evidence is never overwritten.
 
 ```sh
-python3 -B tools/invoice-evaluation/score.py "$PRIVATE_REFERENCE_DIR" "$PRIVATE_RUN_JSON" \
+python3 -B tools/mercurial/invoice-evaluation/score.py "$PRIVATE_REFERENCE_DIR" "$PRIVATE_RUN_JSON" \
   --output "$NEW_PRIVATE_SCORE_JSON"
 ```
 

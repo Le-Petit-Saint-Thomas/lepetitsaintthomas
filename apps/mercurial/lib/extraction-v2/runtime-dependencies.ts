@@ -5,7 +5,7 @@ import { ExtractionError } from "./errors";
 /** Next can replace source filenames with /ROOT/... virtual build paths. Resolve
  * from the real runtime layout as well as the source anchor used by local CLIs. */
 export function resolvePdfDependencies(moduleAnchor: string, runtimeRoot = process.cwd()): string[] {
-  const anchors = [moduleAnchor, path.join(runtimeRoot, "package.json"), path.join(runtimeRoot, "apps/app/package.json")];
+  const anchors = [moduleAnchor, path.join(runtimeRoot, "package.json"), path.join(runtimeRoot, "apps/mercurial/package.json")];
   for (const anchor of anchors) {
     try {
       const require = createRequire(anchor);

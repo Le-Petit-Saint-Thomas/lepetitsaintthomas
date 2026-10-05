@@ -1,11 +1,9 @@
 packages:
   - apps/*
   - libs/*
+  - libs/mercurial/*
   - infra
   - tools/*
-  - docs/mercurial
-  - scripts/mercurial
-  - services/mercurial
 overrides:
   # pg-protocol >=1.11 ships Buffer<T> generics that need @types/node >=22;
   # backend is on TS 4.8 / @types/node 18 — pin to the version its original
@@ -67,6 +65,10 @@ overrides:
   'hono@4': 4.13.13
   # GHSA-frvp-7c67-39w9 — static route traversal in the CLI's MCP adapter.
   '@modelcontextprotocol/sdk@1>@hono/node-server': 1.19.17
+  # Security fixes in the imported Prisma 7 tooling/optional adapter closure.
+  'lodash@4': 4.18.1
+  '@prisma/config@7>deepmerge-ts': 8.0.0
+  'prisma@7>mysql2': 3.23.1
 allowBuilds:
   '@parcel/watcher': true
   '@prisma/client': true

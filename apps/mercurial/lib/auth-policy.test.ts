@@ -4,7 +4,7 @@ import {
   isAllowedEmail,
   isAuthorizedStoredUser,
   validateGoogleUser,
-} from "../../../packages/auth/policy";
+} from "../../../libs/mercurial/auth/policy";
 
 describe("politique d'accès Google", () => {
   test("accepte le domaine exact sans tenir compte de la casse", () => {

@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, afterAll, describe, expect, it, vi } from "vitest";
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { streamMbox, importMbox } from "./mbox";
 import { listImportIssues } from "./index";
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));

@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { listDocumentPage, listImportIssues } from "./index";
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
 const db = process.env.V2_TEST_DATABASE_URL

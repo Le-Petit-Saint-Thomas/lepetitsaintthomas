@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 container="mercurial-v2-test-${RANDOM}-$$"
 cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -15,11 +15,11 @@ export DATABASE_URL="postgresql://postgres@127.0.0.1:${port}/empty"
 export V2_TEST_DATABASE_URL="$DATABASE_URL"
 pnpm --filter @repo/database build
 pnpm --filter @repo/database exec prisma migrate deploy
-pnpm test:database
+pnpm mercurial:test:database
 # An independent database starts from all legacy migrations, including synthetic
 # sessions, Gmail state, and a ledger. Only the additive V2 migration follows.
 docker exec "$container" createdb -U postgres legacy
-for migration in packages/database/prisma/migrations/2026092{0,1}*/migration.sql; do
+for migration in libs/mercurial/database/prisma/migrations/2026092{0,1}*/migration.sql; do
   docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d legacy < "$migration"
 done
 docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d legacy <<'SQL'
@@ -29,7 +29,7 @@ INSERT INTO session (id,token,"userId","expiresAt","updatedAt") VALUES ('synthet
 INSERT INTO gmail_connection (id,"userId","googleAccountId","emailAddress",scope,"establishmentId","historyId","initialSyncComplete","updatedAt") VALUES ('synthetic-gmail','synthetic-user','synthetic-google','synthetic@example.test','synthetic','synthetic-establishment','123',TRUE,NOW());
 INSERT INTO establishment_ledger (id,"establishmentId",payload,revision,"updatedAt") VALUES ('synthetic-ledger','synthetic-establishment','{"sentinel":"legacy-preserved"}',3,NOW());
 SQL
-for migration in packages/database/prisma/migrations/20260928*/migration.sql; do
+for migration in libs/mercurial/database/prisma/migrations/20260928*/migration.sql; do
   docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d legacy < "$migration"
 done
 docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -U postgres -d legacy <<'SQL'

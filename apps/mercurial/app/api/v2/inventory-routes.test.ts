@@ -4,7 +4,7 @@ const auth = vi.hoisted(() => ({ requireApiSession: vi.fn() }));
 vi.mock("@/lib/auth-api", () => auth);
 vi.mock("@repo/database", async () => {
   const { createDatabase } = await import(
-    "../../../../../packages/database/client"
+    "../../../../../libs/mercurial/database/client"
   );
   return {
     database: process.env.V2_TEST_DATABASE_URL

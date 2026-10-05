@@ -30,8 +30,8 @@
 ### Task 1: Separate server findings from provider issues
 
 **Files:**
-- Modify `apps/app/lib/contracts.ts`, `apps/app/lib/extraction-v2/review.ts`, `apps/app/lib/extraction-v2/index.ts`, `apps/app/lib/extraction-v2/response-schema.ts`, `apps/app/lib/pricing-v2/assessment.ts`.
-- Add `apps/app/lib/extraction-v2/review-provenance.test.ts`; update existing extraction/assessment/provider assertions that intentionally describe the old derived-message placement.
+- Modify `apps/mercurial/lib/contracts.ts`, `apps/mercurial/lib/extraction-v2/review.ts`, `apps/mercurial/lib/extraction-v2/index.ts`, `apps/mercurial/lib/extraction-v2/response-schema.ts`, `apps/mercurial/lib/pricing-v2/assessment.ts`.
+- Add `apps/mercurial/lib/extraction-v2/review-provenance.test.ts`; update existing extraction/assessment/provider assertions that intentionally describe the old derived-message placement.
 - Document the new field in the relevant existing V2 API/operations documentation only where needed.
 
 **Interfaces:**
@@ -43,8 +43,8 @@
 - [ ] **Step 1: Write failing behavioral tests.** Pin unresolved billing to `status: "indeterminate"`, matched arithmetic and zero ready prices while `issues` remains `[]` and billing findings have eligibility scope. Test that matched sums with a tax-inclusive net citation remain non-ready, that raw provider issues (including a review-message lookalike) are preserved, stale findings cannot override recomputed checks, and absent historical metadata parses. Pin a two-row local-unit-gap case to one ready row. Test provider injection rejection and request-schema/recovery-payload parity.
 - [ ] **Step 2: Run the new focused test file before implementation.** Save the expected behavioral failures in the task report. Existing functions/schema should fail the new provenance assertions; do not accept fixture or import errors as RED evidence.
 - [ ] **Step 3: Implement the interfaces above.** Keep the change local to review provenance; preserve unchanged raw observations, role recovery, source context, admission policy, limits and provider calls.
-- [ ] **Step 4: Run focused extraction/pricing tests and `pnpm typecheck`.** Update old assertions only for intentional provenance/reconciliation semantics. Confirm all financial and buyer-policy regressions remain covered.
-- [ ] **Step 5: Run `pnpm test:v2:database` once for the finished candidate.** Record fresh/populated migration checks, test count and any failures. Self-review and commit the implementation plus tests. Root owns build, deployment verification and independent final review.
+- [ ] **Step 4: Run focused extraction/pricing tests and `pnpm mercurial:typecheck`.** Update old assertions only for intentional provenance/reconciliation semantics. Confirm all financial and buyer-policy regressions remain covered.
+- [ ] **Step 5: Run `pnpm mercurial:test:v2:database` once for the finished candidate.** Record fresh/populated migration checks, test count and any failures. Self-review and commit the implementation plus tests. Root owns build, deployment verification and independent final review.
 
 ### Task 2: Verify and publish the reviewed repair
 
@@ -53,6 +53,6 @@
 **Interfaces:** Consume the complete Task 1 commit and independent review. Follow the existing sanitized publication ancestry and Preview release procedure; never push integration history.
 
 - [ ] **Step 1: Obtain one independent whole-change review** covering spec compliance, financial vetoes, provenance and request compatibility. Address material findings and rerun affected checks.
-- [ ] **Step 2: Run `pnpm build` and `pnpm verify:deployment`**, then refresh Graft. Preserve the current release if checks fail.
+- [ ] **Step 2: Run `pnpm mercurial:build` and `pnpm mercurial:verify:deployment`**, then refresh Graft. Preserve the current release if checks fail.
 - [ ] **Step 3: Publish through a scanned sanitized-tree commit and verify CI.** Deployment may be grouped with the next qualified extraction change to avoid implying a real-price improvement from provenance alone; record that decision explicitly.
 - [ ] **Step 4: Update the status accurately.** Report tested provenance repair separately from still-unqualified real extraction. Keep the larger goal active.

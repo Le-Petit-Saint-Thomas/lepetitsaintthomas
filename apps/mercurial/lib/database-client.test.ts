@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from '../../../packages/database/client';
+import { createDatabase } from '../../../libs/mercurial/database/client';
 import { requireAccessContext, withV2Transaction, claimInventoryRevision, accessContextForUser } from './v2/data';
 
 // Real PostgreSQL only: no imitation transaction can satisfy these assertions.

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { enqueuePdf, listImportIssues, MAX_PDF_BYTES } from "./index";
 import { syntheticInvoice } from "../test-fixtures/v2";
 import { GmailApiError, type GmailApi } from "../gmail/api";

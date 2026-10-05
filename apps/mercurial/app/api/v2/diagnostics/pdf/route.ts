@@ -9,9 +9,9 @@ import { authenticatedV2 } from "@/lib/v2/http";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** Explicit preview qualification only; no caller-supplied PDF or model request. */
+/** Explicit production qualification only; no caller-supplied PDF or model request. */
 export async function POST(request: Request): Promise<Response> {
-  if (process.env.VERCEL_ENV !== "preview" || process.env.MERCURIAL_VERIFY_RUNTIME !== "1") {
+  if (process.env.VERCEL_ENV !== "production" || process.env.MERCURIAL_VERIFY_RUNTIME !== "1") {
     return Response.json({ error: "Introuvable." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
   return authenticatedV2(request, async () => {

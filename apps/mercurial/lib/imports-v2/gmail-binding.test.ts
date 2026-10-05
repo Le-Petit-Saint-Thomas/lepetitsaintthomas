@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDatabase } from "../../../../packages/database/client";
+import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { accessContextForUser } from "../v2/data";
 import { encryptMailboxToken } from "../gmail/crypto";
 import { GMAIL_READONLY_SCOPE } from "../gmail/config";

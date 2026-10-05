@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scoreCorpus, type BenchmarkDocument } from './evaluation-v2';
 
-const root = resolve(import.meta.dirname, '../../../tools/mercurial-v2-evaluation');
+const root = resolve(import.meta.dirname, '../../../tools/mercurial/mercurial-v2-evaluation');
 const read = (name: string) => JSON.parse(readFileSync(resolve(root, name), 'utf8')) as BenchmarkDocument[];
 
 describe('synthetic evaluation fixtures', () => {

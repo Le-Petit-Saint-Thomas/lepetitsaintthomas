@@ -29,7 +29,7 @@
         "./*"
       ],
       "@repo/*": [
-        "../../packages/*"
+        "../../libs/mercurial/*"
       ]
     }
   },

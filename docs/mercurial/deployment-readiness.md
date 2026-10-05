@@ -6,9 +6,9 @@ Le détail historique ci-dessous décrit le parcours V1 conservé pour rollback.
 
 ## Préparer le runtime
 
-Racine Vercel : `apps/app`. Installer le workspace avec son lockfile, générer Prisma, puis construire l'app. Utiliser Node 22 (`.nvmrc`, engines de l’app et CI) : le lecteur `unpdf` 1.8.1 exige Node >=22. Côté Vercel, `engines.node` de `apps/app/package.json` (`22.x`) remplace la version choisie dans les réglages du projet ([versions Node](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)) et `vercel.json` ne doit pas définir `bunVersion`, qui basculerait les fonctions sur Bun ([runtime Bun](https://vercel.com/docs/functions/runtimes/bun)). Le sous-processus PDF et `pnpm verify:deployment` ne sont vérifiés que sous Node. La génération Prisma ne migre pas la base. Les fonctions Gmail callback/sync/cron et PDF upload disposent de `maxDuration = 300` ; vérifier que le plan/runtime respecte cette durée. La synchronisation est bornée à 240 s par requête, puis continue au prochain appel ou cron. Un upload accepte **un PDF de 4 000 000 octets** et 64 Kio de marge multipart, avec une échéance de 240 s ; le navigateur refuse les fichiers plus grands avant leur envoi. Cette borne reste sous la [limite Vercel documentée de 4,5 Mo](https://vercel.com/docs/functions/limitations). La fonction vérifie aussi les octets reçus, indépendamment de `Content-Length`.
+Racine Vercel : `apps/mercurial`. Installer le workspace avec son lockfile, générer Prisma, puis construire l'app. Utiliser Node 22 (`.nvmrc`, engines de l’app et CI) : le lecteur `unpdf` 1.8.1 exige Node >=22. Côté Vercel, `engines.node` de `apps/mercurial/package.json` (`22.x`) remplace la version choisie dans les réglages du projet ([versions Node](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)) et `vercel.json` ne doit pas définir `bunVersion`, qui basculerait les fonctions sur Bun ([runtime Bun](https://vercel.com/docs/functions/runtimes/bun)). Le sous-processus PDF et `pnpm mercurial:verify:deployment` ne sont vérifiés que sous Node. La génération Prisma ne migre pas la base. Les fonctions Gmail callback/sync/cron et PDF upload disposent de `maxDuration = 300` ; vérifier que le plan/runtime respecte cette durée. La synchronisation est bornée à 240 s par requête, puis continue au prochain appel ou cron. Un upload accepte **un PDF de 4 000 000 octets** et 64 Kio de marge multipart, avec une échéance de 240 s ; le navigateur refuse les fichiers plus grands avant leur envoi. Cette borne reste sous la [limite Vercel documentée de 4,5 Mo](https://vercel.com/docs/functions/limitations). La fonction vérifie aussi les octets reçus, indépendamment de `Content-Length`.
 
-`next.config.ts` conserve `unpdf` comme dépendance externe et inclut explicitement ses fichiers dans les traces API : son lecteur tourne dans un sous-processus Node interrompu à l’échéance. Ne pas supprimer ce packaging en se fondant uniquement sur les imports du bundle. La lecture intégrée JS fonctionne sans Poppler. Après le build, `pnpm verify:deployment` vérifie les traces de toutes les routes d’import, copie seulement les fichiers `unpdf` tracés dans un runtime temporaire isolé et y lit un PDF synthétique sans le `node_modules` source. Il démarre aussi le serveur compilé sur localhost avec une configuration factice et vérifie les refus d’accès et leurs logs, y compris ceux du proxy avant les routes. Ce contrôle fait partie de CI et détecte un build vert dont le lecteur manquerait en déploiement ou dont les refus resteraient sans diagnostic.
+`next.config.ts` conserve `unpdf` comme dépendance externe et inclut explicitement ses fichiers dans les traces API : son lecteur tourne dans un sous-processus Node interrompu à l’échéance. Ne pas supprimer ce packaging en se fondant uniquement sur les imports du bundle. La lecture intégrée JS fonctionne sans Poppler. Après le build, `pnpm mercurial:verify:deployment` vérifie les traces de toutes les routes d’import, copie seulement les fichiers `unpdf` tracés dans un runtime temporaire isolé et y lit un PDF synthétique sans le `node_modules` source. Il démarre aussi le serveur compilé sur localhost avec une configuration factice et vérifie les refus d’accès et leurs logs, y compris ceux du proxy avant les routes. Ce contrôle fait partie de CI et détecte un build vert dont le lecteur manquerait en déploiement ou dont les refus resteraient sans diagnostic.
 
 ### Scans : limite explicite et récupération
 
@@ -23,7 +23,7 @@ Pour qualifier des scans avec un service hébergé, réutiliser exclusivement le
 
 ## Configuration à vérifier par le propriétaire
 
-Les noms et commentaires de [`.env.example`](../apps/app/.env.example) sont la référence. Ne copier ni valeurs réelles ni captures d'écran de secrets dans un ticket ou un log.
+Les noms et commentaires de [`.env.example`](../apps/mercurial/.env.example) sont la référence. Ne copier ni valeurs réelles ni captures d'écran de secrets dans un ticket ou un log.
 
 | Élément | Exigence |
 | --- | --- |
@@ -66,7 +66,7 @@ jq -c 'select(.event == "gmail.cron" or .event == "ledger.conflict")' runtime.js
 jq -c 'select(.outcome == "failed" or .outcome == "partial")' runtime.jsonl
 ```
 
-Un log drain peut envelopper la ligne JSON dans son champ `message` : décoder ce champ avant ces filtres. Aucun nouveau compte/service de logging n'est nécessaire. Les sources sont [`server-log.ts`](../apps/app/lib/server-log.ts) et ses tests de contrat/redaction.
+Un log drain peut envelopper la ligne JSON dans son champ `message` : décoder ce champ avant ces filtres. Aucun nouveau compte/service de logging n'est nécessaire. Les sources sont [`server-log.ts`](../apps/mercurial/lib/server-log.ts) et ses tests de contrat/redaction.
 
 | Événement | Diagnostic |
 | --- | --- |
@@ -108,11 +108,11 @@ Un restore drill live n'a **pas** été effectué par la suite synthétique. Il 
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @repo/database build
-pnpm typecheck
+pnpm mercurial:typecheck
 pnpm test
 # Avec uniquement les variables factices du job .github/workflows/ci.yml :
-pnpm build
-pnpm verify:deployment
+pnpm mercurial:build
+pnpm mercurial:verify:deployment
 ```
 
 | Cas demandé | Preuve automatique |

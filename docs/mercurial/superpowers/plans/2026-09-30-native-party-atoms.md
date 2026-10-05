@@ -37,11 +37,11 @@
 ### Task 1: Immutable atoms and versioned contracts
 
 **Files:**
-- Create: `apps/app/lib/extraction-v2/native-party-atoms.ts`
-- Create: `apps/app/lib/extraction-v2/native-party-atoms.test.ts`
-- Create: `apps/app/lib/testing/native-party-pdf.ts`
-- Modify: `apps/app/lib/contracts.ts` (new named v2 schemas/types only)
-- Test existing: `apps/app/lib/extraction-v2/native-party-catalog.test.ts`
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atoms.ts`
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atoms.test.ts`
+- Create: `apps/mercurial/lib/testing/native-party-pdf.ts`
+- Modify: `apps/mercurial/lib/contracts.ts` (new named v2 schemas/types only)
+- Test existing: `apps/mercurial/lib/extraction-v2/native-party-catalog.test.ts`
 
 **Interfaces:**
 - Consumes `NativePartyCatalog` v1, `verifyNativePartyCatalog(catalog)` and actual `readPdf` output.
@@ -51,17 +51,17 @@
 
 - [ ] Write RED tests through real `readPdf`: a synthetic invoice heading/date, seller mark and distinct table-header fragments reconnect into one parent; `nativePartyAtoms` exposes their distinct existing row IDs while preserving the catalog/hash. A complete separate buyer and compound legal/payment footer remain in the source. Assert every owned item belongs to exactly one atom, exact baseline association, no mutated catalog and schema/persistence round-trip.
 - [ ] Add negative tests for altered atom source text/items/bounds/parent/baseline, duplicate IDs and nonpositive/ambiguous geometry. Canonical invalid catalog returns null; do not accept a manually repaired catalog. A projection never drops residual inventory; test unsupported nonblank residual text through existing `canInspectNativePartyCatalog` (ordinary supported page counters retain their existing policy). Test shuffled input through canonical reader/catalog construction, not guessed ID parsing.
-- [ ] Run `PATH=/opt/homebrew/opt/node@22/bin:$PATH pnpm --filter app exec vitest run lib/extraction-v2/native-party-atoms.test.ts`; save actual RED output privately. Confirm assertion/import failures arise from missing feature, not malformed synthetic PDF.
+- [ ] Run `PATH=/opt/homebrew/opt/node@22/bin:$PATH pnpm --filter @lpst/mercurial exec vitest run lib/extraction-v2/native-party-atoms.test.ts`; save actual RED output privately. Confirm assertion/import failures arise from missing feature, not malformed synthetic PDF.
 - [ ] Implement the deterministic verified row projection and v2 schemas. V2 selection has version 2, exhaustive atom assignments (max 2000), whole billingRegionId, nonempty unique issuerNameAddressAtomIds/issuerLegalAtomIds/invoiceAnchorAtomIds, table header/body/totals baseline IDs and the existing semantic judgments/conflicts/issues. V2 observation retains all existing binding fields with version 2. Reject extras and unsupported versions; do not widen the old exported v1 type.
 - [ ] Run the new suite plus `native-party-catalog.test.ts` and `native-party-provider.test.ts`; verify GREEN and v1 serialized compatibility. Commit the focused deliverable and report SHA, RED/GREEN receipts and limitations to root. Do not publish it before Tasks 2/3 connect its consumer.
 
 ### Task 2: Atom corroboration with complete contextual proof
 
 **Files:**
-- Create: `apps/app/lib/extraction-v2/native-party-atom-billing.ts`
-- Create: `apps/app/lib/extraction-v2/native-party-atom-billing.test.ts`
-- Modify: `apps/app/lib/extraction-v2/native-party-billing.ts` (union parsing/version dispatch only)
-- Modify: `apps/app/lib/contracts.ts` (native observation extraction field consumes Any union)
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atom-billing.ts`
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atom-billing.test.ts`
+- Modify: `apps/mercurial/lib/extraction-v2/native-party-billing.ts` (union parsing/version dispatch only)
+- Modify: `apps/mercurial/lib/contracts.ts` (native observation extraction field consumes Any union)
 - Reuse: Task 1 synthetic source builder and atoms
 
 **Interfaces:**
@@ -79,11 +79,11 @@
 ### Task 3: Source-only provider and bounded mixed recovery
 
 **Files:**
-- Create: `apps/app/lib/extraction-v2/native-party-atom-provider.ts`
-- Create: `apps/app/lib/extraction-v2/native-party-atom-provider.test.ts`
-- Modify: `apps/app/lib/extraction-v2/index.ts`
-- Modify/test: `apps/app/lib/extraction-v2/native-party-pipeline.test.ts`
-- Test existing: `apps/app/lib/extraction-v2/index.test.ts`, native/visual/role provider deadline and privacy tests
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atom-provider.ts`
+- Create: `apps/mercurial/lib/extraction-v2/native-party-atom-provider.test.ts`
+- Modify: `apps/mercurial/lib/extraction-v2/index.ts`
+- Modify/test: `apps/mercurial/lib/extraction-v2/native-party-pipeline.test.ts`
+- Test existing: `apps/mercurial/lib/extraction-v2/index.test.ts`, native/visual/role provider deadline and privacy tests
 - Update concise durable note: `AGENTS.md`
 
 **Interfaces:**
@@ -101,9 +101,9 @@
 ### Task 4: Coherent quantity-null financial request
 
 **Files:**
-- Modify: `apps/app/lib/extraction-v2/provider.ts` (shared SYSTEM wording only)
-- Modify/test: `apps/app/lib/extraction-v2/provider.test.ts`
-- Test/extend only meaningful gaps: `apps/app/lib/extraction-v2/net-basis-fallback.test.ts`, `review-provenance.test.ts`, and existing pricing assessment tests
+- Modify: `apps/mercurial/lib/extraction-v2/provider.ts` (shared SYSTEM wording only)
+- Modify/test: `apps/mercurial/lib/extraction-v2/provider.test.ts`
+- Test/extend only meaningful gaps: `apps/mercurial/lib/extraction-v2/net-basis-fallback.test.ts`, `review-provenance.test.ts`, and existing pricing assessment tests
 - Update concise durable note: `AGENTS.md`
 
 **Interfaces:**

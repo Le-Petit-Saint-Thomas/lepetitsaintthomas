@@ -2,7 +2,7 @@
 
 All routes use the Node runtime and the existing authenticated Google session. The server resolves the establishment from session membership; a client cannot submit an establishment or user identifier. Every business query must include the resolved establishment. Mutating routes reject foreign origins. Decimal quantities and amounts are strings; business dates are `YYYY-MM-DD`.
 
-Successful objects use the shared contracts in `apps/app/lib/contracts.ts`. Errors return `{ error: string, code?: string, lineIds?: string[] }`. Revision conflicts use HTTP 409. An incomplete export uses HTTP 422 and identifies the affected lines. No error body contains provider output, private storage locators, credentials, or extracted document text.
+Successful objects use the shared contracts in `apps/mercurial/lib/contracts.ts`. Errors return `{ error: string, code?: string, lineIds?: string[] }`. Revision conflicts use HTTP 409. An incomplete export uses HTTP 422 and identifies the affected lines. No error body contains provider output, private storage locators, credentials, or extracted document text.
 
 | Route | Input | Response |
 | --- | --- | --- |
@@ -38,6 +38,6 @@ Stored `ExtractedInvoice` values may include server-owned `reviewFindings` (`cod
 
 The private extraction JSON may also retain `nativePartySource`, `nativePartyObservation` and `nativePartyReviewRequested`. These are server-owned source/provenance and inspection-obligation fields. They are excluded from the financial provider schema and public document summaries; assessment verifies the catalog and recomputes support from the current invoice and trusted server identity. The selector returns region IDs and judgments, never replacement source text, geometry or financial fields.
 
-Duplicate invoice versions compare only business observations (`kind`, parties, number/date/currency, lines, charges and totals); `apps/app/lib/imports-v2/fingerprint.ts` excludes source catalogs, model-run hashes/timestamps, inspection obligations and audit findings from the fingerprint. The private extracted record still retains those fields.
+Duplicate invoice versions compare only business observations (`kind`, parties, number/date/currency, lines, charges and totals); `apps/mercurial/lib/imports-v2/fingerprint.ts` excludes source catalogs, model-run hashes/timestamps, inspection obligations and audit findings from the fingerprint. The private extracted record still retains those fields.
 
 UI mutations run through a serialized save queue. A conflict leaves the unsaved user edit visible and requires an explicit reload/reapplication; it must not overwrite a newer revision automatically. Exports are requested only after pending saves settle.
