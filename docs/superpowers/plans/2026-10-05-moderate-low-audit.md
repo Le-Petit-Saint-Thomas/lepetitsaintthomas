@@ -58,7 +58,7 @@
 - [x] Run `pnpm nx run-many -t build,test,lint --parallel=3 --skipNxCache --outputStyle=stream` and `pnpm --filter @lpst/infra test:workflows`. Expected: all configured targets pass, including backend, editor, date, infra mocks and real Docker deployment/monitoring tests.
 - [x] Build the four app Docker images with frozen filtered installs and smoke-test production HTTP/locale/CSS behavior locally. Expected: successful images and existing route behavior.
 - [x] Update dependency documentation, obtain a fresh Superpowers review and address material findings.
-- [ ] Commit the final changes and open a separate draft PR.
+- [x] Commit the final changes and open a separate draft PR.
 
 ## Completion evidence
 
@@ -67,3 +67,4 @@
 - Every app/library build, test and lint target passes on the final dependencies: backend 264 tests, admin 2 real-schema list cases, restaurant 4 timezone cases plus both websites' translation parity checks. The first combined run encountered one Kuma protocol timeout in killed-client reconciliation (6/7 monitoring integrations passed). Both regression cases passed in isolation without changes; the complete uncached `infra:test` rerun passed 47 mocks, 79 deployment, 2 workflow-runtime, all 7 monitoring integrations and 19 Linux monitoring tests.
 - Fresh whole-change Superpowers review: no critical, important or minor findings. The reviewer independently verified 11 Paris winter/DST/Sunday service-hour cases against the built backend. Nx reports all eight graph projects affected by the workspace changes; seven have build/test/lint targets.
 - All four production Linux/amd64 images build with their existing frozen filtered installs. Inside the images, the backend's Node 20.6.0 runtime passes all 14 suites / 264 tests and the admin's production dependency closure passes both real-schema editor cases. All three websites serve HTTP 200 and generated Tailwind CSS; marketing sites retain French/English routes and canonical French redirects, and the restaurant's admin redirect preserves the query string.
+- Verified dependency commits: `21e3e5d` (production) and `2b230df` (development). Separate [draft PR #27](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/27) contains the complete change.
