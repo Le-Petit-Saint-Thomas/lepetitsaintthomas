@@ -48,7 +48,7 @@ export async function startKumaFixture({ volume } = {}) {
       '127.0.0.1::3001',
       image,
       '-e',
-      `const net=require('net');net.createServer(client=>{const upstream=net.connect(3001,'${id}');client.pipe(upstream).pipe(client);upstream.on('error',()=>client.destroy());client.on('error',()=>upstream.destroy());}).listen(3001,'0.0.0.0')`,
+      `const net=require('net');net.createServer(client=>{console.log('client-connected');const upstream=net.connect(3001,'${id}');client.pipe(upstream).pipe(client);upstream.on('error',()=>client.destroy());client.on('error',()=>upstream.destroy());}).listen(3001,'0.0.0.0')`,
     );
     docker('network', 'connect', network, gatewayId);
     const inspect = JSON.parse(docker('inspect', gatewayId))[0];
