@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startKumaFixture, stopKumaFixture, docker } from './runtime-fixture.mjs';
 import { toolsImage, fixturePassword } from './protocol-fixture.mjs';
@@ -25,6 +25,27 @@ function ownerHash(f) {
   return docker('run', '--rm', '--network', 'none', '-v', f.dataVolume + ':/data:ro',
     toolsImage, 'sqlite3', '/data/kuma.db', 'select password from user where username="maxime";');
 }
+async function waitForWorkerLock(worker, lockFile) {
+  const command = process.platform === 'linux'
+    ? ['flock', ['-n', '-E', '73', lockFile, 'true']]
+    : ['python3', ['-c', [
+      'import fcntl,sys',
+      'with open(sys.argv[1], "r") as lock:',
+      '    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)',
+      '    except BlockingIOError: sys.exit(73)',
+    ].join('\n'), lockFile]];
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    assert.equal(worker.exitCode, null, 'Configuration client exited before acquiring its lock');
+    assert.equal(worker.signalCode, null, 'Configuration client was killed before acquiring its lock');
+    const probe = spawnSync(...command, { encoding: 'utf8', timeout: 1000 });
+    assert.ifError(probe.error);
+    assert.ok(probe.status === 0 || probe.status === 73, probe.stderr);
+    if (probe.status === 73) return;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.fail('Configuration client did not acquire its lock');
+}
 test('a killed configuration client releases its lock without changing managed identities', async () => {
   const f = await startKumaFixture();
   let worker, paused = false;
@@ -34,15 +55,17 @@ test('a killed configuration client releases its lock without changing managed i
     const initialOwner = ownerHash(f);
     docker('pause', f.containerId);
     paused = true;
-    worker = spawn(process.execPath, [new URL('../scripts/configure.mjs', import.meta.url).pathname,
+    // Make slow client startup reproducible instead of relying on CI scheduling.
+    const delayedStartup = 'data:text/javascript,' + encodeURIComponent(
+      'await new Promise(resolve => setTimeout(resolve, 500));');
+    worker = spawn(process.execPath, ['--import', delayedStartup,
+      new URL('../scripts/configure.mjs', import.meta.url).pathname,
       '--url', f.url, '--definitions', definitionsPath, '--manifest', o.manifestFile],
       { stdio: ['pipe', 'ignore', 'ignore'] });
     worker.stdin.on('error', () => {});
     worker.stdin.end(JSON.stringify(o.credentials));
-    for (let n = 0; n < 100 && !existsSync(o.manifestFile + '.lock'); n++)
-      await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(existsSync(o.manifestFile + '.lock'), true);
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // The first reconciliation leaves this file behind; only the kernel lock proves readiness.
+    await waitForWorkerLock(worker, o.manifestFile + '.lock');
     await assert.rejects(reconcileKuma(o), /locked|EEXIST/);
     assert.equal(worker.exitCode, null);
     const exited = once(worker, 'exit');

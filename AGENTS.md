@@ -84,6 +84,8 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   the recovery fixture reclaims only scratch ownership, preserving private modes.
   Node `cpSync` also preserves checkout ownership/modes; installer fixtures must
   stage root-owned inputs without group/other write permission.
+  Configuration lock files persist after release; contention regressions must
+  wait for kernel lock ownership, not file existence or a fixed startup delay.
   The new production pulse installs under the existing deploy lock and preserves
   privileged helpers/backup units. After owner MFA is enabled, runtime updates
   require a fresh `monitoringAdminTotp`; never reset ownership to bypass it.
