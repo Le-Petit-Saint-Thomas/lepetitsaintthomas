@@ -9,8 +9,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 if (!API_URL) {
   throw new Error(
-    "NEXT_PUBLIC_API_URL is not set. Define it in your environment " +
-      "(e.g. .env.production) before building.",
+    'NEXT_PUBLIC_API_URL is not set. Define it in your environment ' +
+      '(e.g. .env.production) before building.'
   );
 }
 

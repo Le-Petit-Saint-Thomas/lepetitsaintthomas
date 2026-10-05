@@ -1,4 +1,4 @@
-import { Category as CategoryModel } from '@prisma/client';
+import type { Category as CategoryModel } from '@prisma/client';
 
 export type Category = CategoryModel;
 

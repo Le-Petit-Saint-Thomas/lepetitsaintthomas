@@ -1,7 +1,6 @@
 # Next.js 16 Best-Practices Audit — Le Clos du Petit Saint Thomas
 
-**Date:** 2026-06-02 · **Next.js:** 16.2.1 (docs verified against 16.2.7)
-**Method:** Next.js DevTools MCP (`init` → `nextjs_index`/`nextjs_call get_routes/get_errors` on a live dev server) + the `next-best-practices` skill reference set + authoritative `nextjs_docs` lookups (proxy, JSON-LD). Docs-first per the MCP mandate.
+**Date:** 2026-06-02 · **Next.js:** 16.2.1 (docs verified against 16.2.7) **Method:** Next.js DevTools MCP (`init` → `nextjs_index`/`nextjs_call get_routes/get_errors` on a live dev server) + the `next-best-practices` skill reference set + authoritative `nextjs_docs` lookups (proxy, JSON-LD). Docs-first per the MCP mandate.
 
 ---
 
@@ -15,7 +14,7 @@
 
 4. **Error/Not-Found boundaries added** (were all missing):
    - `app/[locale]/not-found.tsx` — localized 404 (Nav/Footer + home link).
-   - `app/[locale]/[...rest]/page.tsx` — catch-all calling `notFound()` so *unmatched* URLs render the localized 404 instead of the framework default (next-intl pattern; the root `app/` has no layout, so a root `not-found` can't render here).
+   - `app/[locale]/[...rest]/page.tsx` — catch-all calling `notFound()` so _unmatched_ URLs render the localized 404 instead of the framework default (next-intl pattern; the root `app/` has no layout, so a root `not-found` can't render here).
    - `app/[locale]/error.tsx` — client error boundary with `reset()`.
    - `app/global-error.tsx` — client root fallback with its own `<html>/<body>` (bilingual static copy; i18n provider unavailable at that level).
    - Verified: `/en/random`, `/fr-random`, and invalid housing slugs all return **HTTP 404** with localized custom content.

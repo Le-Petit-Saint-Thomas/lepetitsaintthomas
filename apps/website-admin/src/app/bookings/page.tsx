@@ -1,21 +1,21 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { Download, ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  useBookings,
-  exportBookingEmailsCsv,
-} from "@lpst/api-hooks/booking";
-import { Booking, CATEGORY_LABELS } from "@lpst/api-hooks/types";
-import { AdminGuard } from "@/components/AdminGuard";
-import { AdminPage } from "@/components/AdminPage";
-import { Button } from "@lpst/shared-ui/button";
-import { DateField } from "@lpst/shared-ui/date-field";
-import { Spinner } from "@lpst/shared-ui/spinner";
+import { useBookings, exportBookingEmailsCsv } from '@lpst/api-hooks/booking';
+import type { Booking } from '@lpst/api-hooks/types';
+import { CATEGORY_LABELS } from '@lpst/api-hooks/types';
+import { Button } from '@lpst/shared-ui/button';
+import { DateField } from '@lpst/shared-ui/date-field';
+import { Spinner } from '@lpst/shared-ui/spinner';
+import { Download, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+
+import { AdminGuard } from '@/components/admin-guard';
+import { AdminPage } from '@/components/admin-page';
+import { runSettledAction } from '@/lib/async-action';
 
 const PAGE_SIZE = 50;
-type Category = Booking["category"];
+type Category = Booking['category'];
 
 const isSameDay = (iso: string, d: Date) => {
   const a = new Date(iso);
@@ -26,59 +26,71 @@ const isSameDay = (iso: string, d: Date) => {
   );
 };
 
+const dateOptions: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+};
+const dateTimeOptions: Intl.DateTimeFormatOptions = {
+  ...dateOptions,
+  hour: '2-digit',
+  minute: '2-digit',
+};
 const dt = (date?: string, withTime = true) =>
   date
-    ? new Date(date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-      })
-    : "—";
+    ? new Date(date).toLocaleDateString(
+        'fr-FR',
+        withTime ? dateTimeOptions : dateOptions
+      )
+    : '—';
 
 /** Click-to-copy table cell. */
-function Cell({
+const Cell = ({
   children,
   className,
 }: {
   children: React.ReactNode;
   className?: string;
-}) {
-  return (
-    <td
-      onClick={(e) => {
-        const text = (e.currentTarget as HTMLElement).innerText?.trim();
-        if (text && text !== "—") {
-          navigator.clipboard.writeText(text);
-          toast.success("Copié");
-        }
-      }}
-      className={`cursor-pointer whitespace-nowrap px-3 py-3 align-top ${className ?? ""}`}
-    >
-      {children}
-    </td>
-  );
-}
+}) => (
+  <td
+    onClick={(e) => {
+      const text = e.currentTarget.textContent?.trim();
+      if (text && text !== '—') {
+        navigator.clipboard.writeText(text);
+        toast.success('Copié');
+      }
+    }}
+    className={`cursor-pointer px-3 py-3 align-top whitespace-nowrap ${className ?? ''}`}
+  >
+    {children}
+  </td>
+);
 
-function BookingsContent() {
+const BookingsContent = () => {
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<Category | "">("");
+  const [categoryFilter, setCategoryFilter] = useState<Category | ''>('');
   const [dateFilter, setDateFilter] = useState<Date | undefined>();
-  const [createdDateFilter, setCreatedDateFilter] = useState<Date | undefined>();
+  const [createdDateFilter, setCreatedDateFilter] = useState<
+    Date | undefined
+  >();
   const { data, isLoading, isError, mutate } = useBookings(page, PAGE_SIZE);
 
   const filtered = useMemo(() => {
     let rows = data?.bookings || [];
-    if (categoryFilter) rows = rows.filter((b) => b.category === categoryFilter);
-    if (dateFilter)
+    if (categoryFilter) {
+      rows = rows.filter((b) => b.category === categoryFilter);
+    }
+    if (dateFilter) {
       rows = rows.filter(
         (b) => b.arrivalDate && isSameDay(b.arrivalDate, dateFilter)
       );
-    if (createdDateFilter)
+    }
+    if (createdDateFilter) {
       rows = rows.filter(
         (b) => b.createdAt && isSameDay(b.createdAt, createdDateFilter)
       );
+    }
     return rows;
   }, [data?.bookings, categoryFilter, dateFilter, createdDateFilter]);
 
@@ -87,23 +99,28 @@ function BookingsContent() {
 
   const handleExport = async () => {
     setExporting(true);
-    try {
-      await exportBookingEmailsCsv();
-      toast.success("Export CSV téléchargé");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Erreur lors de l'export"
-      );
-    } finally {
-      setExporting(false);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          await exportBookingEmailsCsv();
+          toast.success('Export CSV téléchargé');
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : "Erreur lors de l'export"
+          );
+        }
+      },
+      () => {
+        setExporting(false);
+      }
+    );
   };
 
   if (isError) {
     return (
       <AdminPage title="Réservations">
         <div className="py-10 text-center">
-          <p className="mb-4 font-barlow text-sm text-destructive">
+          <p className="font-barlow text-destructive mb-4 text-sm">
             Erreur lors du chargement des réservations
           </p>
           <Button variant="outline" size="lg" onClick={() => mutate()}>
@@ -122,7 +139,7 @@ function BookingsContent() {
       action={
         <Button size="lg" onClick={handleExport} disabled={exporting}>
           <Download className="size-4" />
-          {exporting ? "Export…" : "Export CSV"}
+          {exporting ? 'Export…' : 'Export CSV'}
         </Button>
       }
     >
@@ -130,8 +147,17 @@ function BookingsContent() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <select
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value as Category | "")}
-          className="h-11 min-w-44 border border-input bg-background px-3 font-barlow text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          onChange={(e) => {
+            const { value } = e.target;
+            if (
+              value === '' ||
+              value === 'RESTAURANT' ||
+              value === 'CATERING'
+            ) {
+              setCategoryFilter(value);
+            }
+          }}
+          className="border-input bg-background font-barlow focus-visible:border-ring focus-visible:ring-ring/30 h-11 min-w-44 border px-3 text-sm outline-none focus-visible:ring-2"
         >
           <option value="">Toutes catégories</option>
           {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
@@ -164,23 +190,23 @@ function BookingsContent() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto border border-border bg-white">
-            <table className="w-full border-collapse font-barlow text-sm">
+          <div className="border-border overflow-x-auto border bg-white">
+            <table className="font-barlow w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-border bg-cream/60 text-left">
+                <tr className="border-border bg-cream/60 border-b text-left">
                   {[
                     "Date d'arrivée",
-                    "Nom",
-                    "Email",
-                    "Téléphone",
-                    "Couverts",
-                    "Catégorie",
-                    "Commentaire",
-                    "Créée le",
+                    'Nom',
+                    'Email',
+                    'Téléphone',
+                    'Couverts',
+                    'Catégorie',
+                    'Commentaire',
+                    'Créée le',
                   ].map((h) => (
                     <th
                       key={h}
-                      className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-foreground/50"
+                      className="text-foreground/50 px-3 py-3 text-[11px] font-semibold tracking-[0.1em] whitespace-nowrap uppercase"
                     >
                       {h}
                     </th>
@@ -192,7 +218,7 @@ function BookingsContent() {
                   <tr>
                     <td
                       colSpan={8}
-                      className="px-3 py-10 text-center text-foreground/50"
+                      className="text-foreground/50 px-3 py-10 text-center"
                     >
                       Aucune réservation
                     </td>
@@ -201,7 +227,7 @@ function BookingsContent() {
                   filtered.map((b) => (
                     <tr
                       key={b.id}
-                      className="border-b border-border/60 last:border-0 hover:bg-cream/40"
+                      className="border-border/60 hover:bg-cream/40 border-b last:border-0"
                     >
                       <Cell>{dt(b.arrivalDate)}</Cell>
                       <Cell>
@@ -209,11 +235,11 @@ function BookingsContent() {
                       </Cell>
                       <Cell>{b.email}</Cell>
                       <Cell>{b.phone}</Cell>
-                      <Cell className="text-center">{b.seats ?? "—"}</Cell>
+                      <Cell className="text-center">{b.seats ?? '—'}</Cell>
                       <Cell>{CATEGORY_LABELS[b.category] || b.category}</Cell>
                       <Cell>
-                        <span className="block max-w-xs whitespace-normal break-words">
-                          {b.comment || "—"}
+                        <span className="block max-w-xs break-words whitespace-normal">
+                          {b.comment || '—'}
                         </span>
                       </Cell>
                       <Cell>{dt(b.createdAt)}</Cell>
@@ -226,8 +252,8 @@ function BookingsContent() {
 
           {/* Pagination */}
           <div className="mt-5 flex items-center justify-between">
-            <span className="font-barlow text-sm text-foreground/60">
-              {total} réservation{total > 1 ? "s" : ""}
+            <span className="font-barlow text-foreground/60 text-sm">
+              {total} réservation{total > 1 ? 's' : ''}
             </span>
             <div className="flex items-center gap-3">
               <Button
@@ -239,7 +265,7 @@ function BookingsContent() {
               >
                 <ChevronLeft className="size-4" />
               </Button>
-              <span className="font-barlow text-sm text-foreground/60">
+              <span className="font-barlow text-foreground/60 text-sm">
                 {page} / {pages}
               </span>
               <Button
@@ -257,12 +283,11 @@ function BookingsContent() {
       )}
     </AdminPage>
   );
-}
+};
 
-export default function BookingsPage() {
-  return (
-    <AdminGuard>
-      <BookingsContent />
-    </AdminGuard>
-  );
-}
+const BookingsPage = () => (
+  <AdminGuard>
+    <BookingsContent />
+  </AdminGuard>
+);
+export default BookingsPage;

@@ -43,12 +43,22 @@
     {
       "description": "Compatibility and scoped workspace overrides need coordinated review",
       "matchManagers": ["npm"],
-      "matchDepTypes": ["overrides", "pnpm.overrides", "pnpm-workspace.overrides"],
+      "matchDepTypes": [
+        "overrides",
+        "pnpm.overrides",
+        "pnpm-workspace.overrides"
+      ],
       "automerge": false
     },
     {
       "description": "Preserve toolchain and editor compatibility pins",
-      "matchPackageNames": ["pg-protocol", "logform", "@types/pg", "prosemirror-model", "@tiptap/**"],
+      "matchPackageNames": [
+        "pg-protocol",
+        "logform",
+        "@types/pg",
+        "prosemirror-model",
+        "@tiptap/**"
+      ],
       "automerge": false
     },
     {

@@ -14,9 +14,9 @@ export type CreateMenuInput = Omit<Menu, 'id' | 'createdAt' | 'updatedAt'>;
 export type UpdateMenuInput = Partial<Omit<Menu, 'id' | 'type' | 'createdAt' | 'updatedAt'>>;
 
 export const MENU_TYPES: { type: MenuType; name: string }[] = [
-  { type: 'menu', name: 'Menu' },
-  { type: 'takeaway', name: 'À Emporter' },
-  { type: 'valentine_day', name: 'Saint-Valentin' },
-  { type: 'christmas', name: 'Noël' },
-  { type: 'new_year_eve', name: 'Réveillon du Nouvel An' },
+  { name: 'Menu', type: 'menu' },
+  { name: 'À Emporter', type: 'takeaway' },
+  { name: 'Saint-Valentin', type: 'valentine_day' },
+  { name: 'Noël', type: 'christmas' },
+  { name: 'Réveillon du Nouvel An', type: 'new_year_eve' },
 ];

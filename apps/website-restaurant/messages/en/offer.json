@@ -23,7 +23,10 @@
       "alt": "An amuse-bouche from Le Petit Saint Thomas",
       "items": [
         { "title": "2 Muscadet kirs" },
-        { "title": "2 Petit Saint Thomas set menus", "detail": "Starter / Main / Dessert" },
+        {
+          "title": "2 Petit Saint Thomas set menus",
+          "detail": "Starter / Main / Dessert"
+        },
         { "title": "4 glasses of wine" },
         { "title": "2 hot drinks" }
       ]
@@ -34,7 +37,10 @@
       "alt": "A gourmet dish at Le Petit Saint Thomas",
       "items": [
         { "title": "2 homemade aperitifs" },
-        { "title": "2 Maraîchin set menus", "detail": "Starter / Main / Dessert" },
+        {
+          "title": "2 Maraîchin set menus",
+          "detail": "Starter / Main / Dessert"
+        },
         { "title": "4 glasses of wine" },
         { "title": "2 hot drinks" }
       ]
@@ -45,7 +51,10 @@
       "alt": "A dessert from Le Petit Saint Thomas",
       "items": [
         { "title": "2 glasses of Crémant" },
-        { "title": "2 Discovery set menus", "detail": "Starter / Fish / Meat / Cheese / Dessert" },
+        {
+          "title": "2 Discovery set menus",
+          "detail": "Starter / Fish / Meat / Cheese / Dessert"
+        },
         { "title": "4 glasses of wine" },
         { "title": "2 hot drinks" }
       ]

@@ -1,9 +1,39 @@
 [
-  {"key":"restaurant","name":"[LPST] Restaurant","type":"http","url":"https://lepetitsaintthomas.com/","accepted_statuscodes":["200-299","300-399"]},
-  {"key":"admin","name":"[LPST] Admin","type":"http","url":"https://admin.lepetitsaintthomas.com/","accepted_statuscodes":["200-299","300-399"]},
-  {"key":"housing","name":"[LPST] Housing","type":"http","url":"https://leclosdupetitsaintthomas.com/","accepted_statuscodes":["200-299","300-399"]},
-  {"key":"api","name":"[LPST] API","type":"http","url":"https://api.lepetitsaintthomas.com/health","accepted_statuscodes":["200"]},
-  {"key":"database","name":"[LPST] Database read","type":"http","url":"https://api.lepetitsaintthomas.com/blocked-dates?from=2000-01-01&to=2000-01-01","accepted_statuscodes":["200"]},
-  {"key":"ssh","name":"[LPST] Production SSH","type":"port","port":22},
-  {"key":"host-health","name":"[LPST] Host health","type":"push"}
+  {
+    "key": "restaurant",
+    "name": "[LPST] Restaurant",
+    "type": "http",
+    "url": "https://lepetitsaintthomas.com/",
+    "accepted_statuscodes": ["200-299", "300-399"]
+  },
+  {
+    "key": "admin",
+    "name": "[LPST] Admin",
+    "type": "http",
+    "url": "https://admin.lepetitsaintthomas.com/",
+    "accepted_statuscodes": ["200-299", "300-399"]
+  },
+  {
+    "key": "housing",
+    "name": "[LPST] Housing",
+    "type": "http",
+    "url": "https://leclosdupetitsaintthomas.com/",
+    "accepted_statuscodes": ["200-299", "300-399"]
+  },
+  {
+    "key": "api",
+    "name": "[LPST] API",
+    "type": "http",
+    "url": "https://api.lepetitsaintthomas.com/health",
+    "accepted_statuscodes": ["200"]
+  },
+  {
+    "key": "database",
+    "name": "[LPST] Database read",
+    "type": "http",
+    "url": "https://api.lepetitsaintthomas.com/blocked-dates?from=2000-01-01&to=2000-01-01",
+    "accepted_statuscodes": ["200"]
+  },
+  { "key": "ssh", "name": "[LPST] Production SSH", "type": "port", "port": 22 },
+  { "key": "host-health", "name": "[LPST] Host health", "type": "push" }
 ]

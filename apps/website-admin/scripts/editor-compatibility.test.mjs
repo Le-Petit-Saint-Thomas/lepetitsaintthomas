@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getSchema } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+
 import { liftListItem, wrapInList } from '@tiptap/pm/schema-list';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { getSchema } from '@tiptap/react';
+import { StarterKit } from '@tiptap/starter-kit';
 
 // Use the installed editor's real schema and commands: mixed model versions
 // can compile successfully, then throw when a list command creates a Fragment.
@@ -12,16 +13,16 @@ const schema = getSchema([StarterKit.configure({ link: false })]);
 for (const listType of ['bulletList', 'orderedList']) {
   test(`${listType} wraps and unwraps accented announcement content`, () => {
     const doc = schema.nodeFromJSON({
-      type: 'doc',
       content: [
         {
-          type: 'paragraph',
           content: [
-            { type: 'text', text: 'Bonjour Émilie', marks: [{ type: 'bold' }] },
+            { marks: [{ type: 'bold' }], text: 'Bonjour Émilie', type: 'text' },
           ],
+          type: 'paragraph',
         },
-        { type: 'paragraph', content: [{ type: 'text', text: 'À bientôt' }] },
+        { content: [{ text: 'À bientôt', type: 'text' }], type: 'paragraph' },
       ],
+      type: 'doc',
     });
     let state = EditorState.create({
       doc,
@@ -36,7 +37,7 @@ for (const listType of ['bulletList', 'orderedList']) {
     assert.equal(state.doc.firstChild.childCount, 2);
     assert.equal(
       state.doc.firstChild.firstChild.firstChild.firstChild.marks[0].type.name,
-      'bold',
+      'bold'
     );
     assert.equal(state.doc.textContent, 'Bonjour ÉmilieÀ bientôt');
 

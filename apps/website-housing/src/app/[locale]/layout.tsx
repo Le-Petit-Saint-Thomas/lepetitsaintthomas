@@ -1,27 +1,28 @@
-import type { Metadata, Viewport } from "next";
-import { notFound } from "next/navigation";
-import Script from "next/script";
-import { Instrument_Serif } from "next/font/google";
-import { NextIntlClientProvider, hasLocale } from "next-intl";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { CookieConsentBanner } from "@/components/CookieConsent";
-import { StructuredData } from "@/components/StructuredData";
-import { siteLodgingJsonLd, websiteJsonLd } from "@/lib/structured-data";
-import { routing, type Locale } from "@/i18n/routing";
-import "../globals.css";
+import type { Metadata, Viewport } from 'next';
+import { NextIntlClientProvider, hasLocale } from 'next-intl';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
+import { Instrument_Serif } from 'next/font/google';
+import { notFound } from 'next/navigation';
+import Script from 'next/script';
+
+import { CookieConsentBanner } from '@/components/cookie-consent';
+import { SmoothScrollProvider } from '@/components/smooth-scroll-provider';
+import { StructuredData } from '@/components/structured-data';
+import { routing } from '@/i18n/routing';
+import { siteLodgingJsonLd, websiteJsonLd } from '@/lib/structured-data';
+
+import '../globals.css';
 
 const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  display: "swap",
+  display: 'swap',
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  variable: '--font-instrument-serif',
+  weight: ['400'],
 });
 
-export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
-}
+export const generateStaticParams = () =>
+  routing.locales.map((locale) => ({ locale }));
 
 /**
  * viewport-fit=cover is REQUIRED for env(safe-area-inset-*) to resolve — without
@@ -32,55 +33,62 @@ export function generateStaticParams() {
  * the iOS Simulator.
  */
 export const viewport: Viewport = {
-  width: "device-width",
   initialScale: 1,
-  viewportFit: "cover",
+  viewportFit: 'cover',
+  width: 'device-width',
 };
 
-export async function generateMetadata({
+export const generateMetadata = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
+}): Promise<Metadata> => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "meta" });
+  const t = await getTranslations({ locale, namespace: 'meta' });
   return {
-    metadataBase: new URL("https://leclosdupetitsaintthomas.com"),
-    title: t("title"),
-    description: t("description"),
+    description: t('description'),
+    metadataBase: new URL('https://leclosdupetitsaintthomas.com'),
+    openGraph: {
+      description: t('description'),
+      images: [
+        {
+          alt: 'Le Clos du Petit Saint Thomas',
+          url: '/photos/home/banner.jpg',
+        },
+      ],
+      locale: locale === 'fr' ? 'fr_FR' : 'en_GB',
+      siteName: 'Le Clos du Petit Saint Thomas',
+      title: t('title'),
+      type: 'website',
+      url: locale === 'fr' ? '/' : '/en',
+    },
+    title: t('title'),
+    twitter: {
+      card: 'summary_large_image',
+      description: t('description'),
+      images: ['/photos/home/banner.jpg'],
+      title: t('title'),
+    },
     verification: {
       // Google Search Console site verification (meta-tag method).
-      google: "chja_ulQW4iDmxVRxYnEyBgqVLm9RvdACEkaCK7bBJM",
-    },
-    openGraph: {
-      type: "website",
-      siteName: "Le Clos du Petit Saint Thomas",
-      locale: locale === "fr" ? "fr_FR" : "en_GB",
-      url: locale === "fr" ? "/" : "/en",
-      title: t("title"),
-      description: t("description"),
-      images: [{ url: "/photos/home/banner.jpg", alt: "Le Clos du Petit Saint Thomas" }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: t("title"),
-      description: t("description"),
-      images: ["/photos/home/banner.jpg"],
+      google: 'chja_ulQW4iDmxVRxYnEyBgqVLm9RvdACEkaCK7bBJM',
     },
   };
-}
+};
 
-export default async function LocaleLayout({
+const LocaleLayout = async ({
   children,
   params,
 }: {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
-}) {
+}) => {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) notFound();
+  if (!hasLocale(routing.locales, locale)) {
+    notFound();
+  }
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: "meta" });
+  const t = await getTranslations({ locale, namespace: 'meta' });
 
   return (
     <html lang={locale} className={`${instrumentSerif.variable} antialiased`}>
@@ -137,8 +145,8 @@ export default async function LocaleLayout({
         ) : null}
         <StructuredData
           data={[
-            siteLodgingJsonLd(locale as Locale, t("description")),
-            websiteJsonLd(locale as Locale),
+            siteLodgingJsonLd(locale, t('description')),
+            websiteJsonLd(locale),
           ]}
         />
         <NextIntlClientProvider>
@@ -148,4 +156,5 @@ export default async function LocaleLayout({
       </body>
     </html>
   );
-}
+};
+export default LocaleLayout;

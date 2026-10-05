@@ -2,16 +2,14 @@
 
 # Content & Asset Inventory — Le Clos du Petit Saint Thomas
 
-> **Purpose.** Authoritative reference for rebuilding the Le Clos du Petit Saint Thomas website (4★ gîte, La Garnache, Vendée) inside a new design, with **FR (canonical) + EN i18n**.
-> **Rule.** All real French copy below is **verbatim** from the original site. **Do not translate here** — EN comes later. Source typos are **preserved on purpose** and flagged.
-> **Provenance.** Copy/asset extracts come from the original Pages-Router source (`/tmp/lcst-main`). The *current* redesign branch (`feature/redesign`) ships only an optimized gallery (see Photo Folder Map). Where the original asset path differs from what exists in this checkout, it is noted.
+> **Purpose.** Authoritative reference for rebuilding the Le Clos du Petit Saint Thomas website (4★ gîte, La Garnache, Vendée) inside a new design, with **FR (canonical) + EN i18n**. **Rule.** All real French copy below is **verbatim** from the original site. **Do not translate here** — EN comes later. Source typos are **preserved on purpose** and flagged. **Provenance.** Copy/asset extracts come from the original Pages-Router source (`/tmp/lcst-main`). The _current_ redesign branch (`feature/redesign`) ships only an optimized gallery (see Photo Folder Map). Where the original asset path differs from what exists in this checkout, it is noted.
 
 ---
 
 ## 0. Site identity / global facts
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | Brand / site name | **Le Clos du Petit Saint Thomas** (also styled "le clos du petit saint thomas" / "au clos du petit saint thomas !") |
 | Classification | **Meublés de tourisme 4 étoiles** ("classé meublé de tourisme 4*") |
 | Total surface | **plus de 400m2** (whole Clos) |
@@ -32,6 +30,7 @@
 ## 1. Global navigation, header & footer (shared on every page)
 
 ### Header
+
 - Logo: `/logos/logo-white.svg` (single white logo, width 120 in header, clicks → `/`).
 - Nav menu (uppercase via CSS), **verbatim labels in order**:
   - `Hébergements` → `/housing`
@@ -42,18 +41,20 @@
 - Background: `bg-primary` (#D0C4B8 taupe), white text, hamburger (`MenuOutlined`) on small screens.
 
 ### Footer — "Nous rejoindre" band (`transit.tsx`, `bg-primary`)
+
 Heading (h5): **Nous rejoindre**
 
-| Mode | Copy (verbatim) |
-|---|---|
-| **Avion** (h6) | 35 minutes depuis l'aéroport de Nantes |
-| **Train** (h6) | 10 minutes depuis la gare TER de Challans |
-| | 35 minutes depuis la gare TGV de La Roche sur Yon |
-| | 40 minutes depuis la gare TGV de Nantes |
-| **Voiture** (h6) | 4 heures depuis Paris |
-| | 1h30 depuis la Rochelle |
+| Mode             | Copy (verbatim)                                   |
+| ---------------- | ------------------------------------------------- |
+| **Avion** (h6)   | 35 minutes depuis l'aéroport de Nantes            |
+| **Train** (h6)   | 10 minutes depuis la gare TER de Challans         |
+|                  | 35 minutes depuis la gare TGV de La Roche sur Yon |
+|                  | 40 minutes depuis la gare TGV de Nantes           |
+| **Voiture** (h6) | 4 heures depuis Paris                             |
+|                  | 1h30 depuis la Rochelle                           |
 
 Identity block (right column):
+
 - Logo `/logos/logo-white.svg` (width 170, clicks → `/`)
 - `Meublés de tourisme 4 étoiles`
 - `Centre bourg`
@@ -63,6 +64,7 @@ Identity block (right column):
 - Social buttons: Facebook (`https://www.facebook.com/leclosdupetitsaintthomas`), Instagram (`https://www.instagram.com/leclosdupetitsaintthomas/`)
 
 ### Footer — credentials bar (`credentials.tsx`, `bg-[#D2C6BC]`, white text, `font-barlow font-light`)
+
 - **Mentions légales et CGV** → `/cgv`
 - **© Photos: Estelle Greau** → https://greau-photographie.com/
 - **Graphisme & Conception: Sarah Moinard** → https://sarahmoinard.com/
@@ -73,16 +75,19 @@ Identity block (right column):
 ## 2. Home page (`/`)
 
 ### 2.1 Hero / banner
+
 - Full-bleed background image `/photos/home/banner.jpg` (`bg-home-banner bg-center bg-cover`).
 - A transparent copy of the banner is rendered at `opacity-0 max-h-[400px]` **only to set section height** (~400px). Alt text: `Chambre`.
 - **NO overlaid heading, tagline, or text** on the banner. First visible heading is "Bienvenue" below.
 
 ### 2.2 Bienvenue / about-intro (Magali & David Bourmaud)
+
 **Heading (uppercase):**
-> Bienvenue
-> au clos du petit saint thomas !
+
+> Bienvenue au clos du petit saint thomas !
 
 **Body (verbatim):**
+
 > Professionnels de la restauration depuis 30 ans, Magali et David Bourmaud se lancent dans l'aventure de l'hôtellerie dans le village de la Garnache, là où se trouve déjà leur restaurant traiteur.
 >
 > Passionnés par leur métier de restaurateurs, tout autant que par l'art et l'histoire, ils souhaitent transmettre leur amour du partage auprès de leurs hôtes en ouvrant à la réservation le Clos du Petit Saint Thomas.
@@ -90,43 +95,51 @@ Identity block (right column):
 > Véritable offre haut de gamme, pensée comme un hôtel privé, ils souhaitent offrir des prestations hôtelières tout en laissant la possibilité aux hôtes d'être indépendants et de profiter pleinement de tous les espaces et services proposés.
 
 **Quote (bold italic):**
+
 > "Sentez-vous comme chez vous, nous espérons vous transmettre notre amour du partage dans ce lieu unique."
 
 **Signature (right-aligned):**
+
 > Magali & David
 
 Image (right column): `/photos/home/owners.jpg` — alt `David et Magali`.
 
 ### 2.3 Four teaser cards
+
 Each card: lowercase heading (CSS may transform), a larger "lead" line, body, an image, and a `Voir plus` CTA.
 
 **Card — hébergements** → `/housing` · image `/photos/home/room.jpg` (alt `Une chambre du clos`)
-> *Lead:* Un lieu pour se reposer, se retrouver, célébrer.
+
+> _Lead:_ Un lieu pour se reposer, se retrouver, célébrer.
 >
 > Niché au cœur du bourg historique de la Garnache, sur la bande rétro-littorale vendéenne, le Clos du Petit Saint Thomas vous accueille dans un cadre intimiste et haut de gamme de plus de 400m2, classé meublé de tourisme 4*.
 >
 > Les deux bâtisses et leur patio du XVIIème siècle sans vis-à-vis ont été entièrement refaits par deux architectes locaux pour refléter l'équilibre entre charme d'antan et confort moderne à la décoration artistique.
 
 **Card — privatisation** → `/privatisation` · image `/photos/home/table.jpg` (alt `Table dressée`)
-> *Lead:* Besoin d'un lieu privé pour se retrouver ?
+
+> _Lead:_ Besoin d'un lieu privé pour se retrouver ?
 >
 > Le Clos du Petit Saint Thomas, la Villa Arty et l'Atelier d'Artistes se privatisent aussi pour vos évènements, avec ou sans couchage.
 >
 > Réunions de famille, week-end entre amis, mariage en petit comité, séminaires d'entreprises, shooting photo ; nous serions heureux de vous accueillir pour vos évènements privés ou professionnels.
 
 **Card — services** → `/service` · image `/photos/home/sauna.jpg` (alt `Sauna`)
-> *Lead:* Être comme à l'hôtel tout en se sentant chez soi.
+
+> _Lead:_ Être comme à l'hôtel tout en se sentant chez soi.
 >
 > Posez vos valises et profitez. La maison est entièrement équipée (sauna, linge de maison et de toilette, électroménager, wifi...).
 >
 > Nous vous proposons également de nombreux services sur mesure pour que ce moment passé au Clos du Petit Saint Thomas soit une véritable expérience.
 
 **Card — contact & tarifs** → `/contact` · image `/photos/home/phone.jpg` (alt `David et Magali` — **alt-text bug**, image is phone.jpg)
-> *Lead:* Vous souhaitez en savoir plus ?
+
+> _Lead:_ Vous souhaitez en savoir plus ?
 >
 > Consultez nos tarifs et réservez directement sur notre site. Une question ? N'hésitez pas à nous contacter.
 
 ### 2.4 Geo band — "Une situation géographique idéale"
+
 Dark-green band `bg-[#42462F]`, white centered text, `font-goudy`. Heading (uppercase): **Une situation géographique idéale**
 
 > Le Clos du Petit Saint Thomas est situé en plein bourg de la Garnache, dans une rue tranquille et sans vis à vis. **Toutes les commodités sont accessibles à pieds** : supermarché, boulangerie, pharmacie, restaurant, banque, fleuriste, tabac, bureau de poste...
@@ -137,22 +150,24 @@ Dark-green band `bg-[#42462F]`, white centered text, `font-goudy`. Heading (uppe
 >
 > Si vous aimez plutôt l'histoire et la verdure ; sachez que le parc du Puy du Fou est à 1h, et que la ville de la Garnache est d'un côté bordée par le Marais Breton Vendéen, et de l'autre par le bocage avec ses prairies et forêts.
 
-*Formatting notes:* "Toutes les commodités sont accessibles à pieds" is bold (`font-bold!`); the ":" follows directly then `<br />`. Source typographic quirks to keep: "à pieds", "vis à vis", "Saint Jean de Monts", "Saint Gilles Croix de Vie" (no hyphens), "400m2". A zero-width char (`&#8203;`) sits before "Nous vous proposons" in the services card body.
+_Formatting notes:_ "Toutes les commodités sont accessibles à pieds" is bold (`font-bold!`); the ":" follows directly then `<br />`. Source typographic quirks to keep: "à pieds", "vis à vis", "Saint Jean de Monts", "Saint Gilles Croix de Vie" (no hyphens), "400m2". A zero-width char (`&#8203;`) sits before "Nous vous proposons" in the services card body.
 
 ### 2.5 Reviews
+
 **NO reviews/testimonials on the home page.** An `LCSTReview` component (heading "Ils ont adoré...", stars from `/photos/restaurant/stars.png`) exists but is **not rendered** here — it belongs to a restaurant page.
 
 ---
 
 ## 3. Hébergements (`/housing`)
 
-> **Page-level note:** The housing page has **no intro paragraph or hero** in code — it opens directly with three `<h3>` sections (Villa Arty, Atelier d'Artistes, Le Patio). The "hébergements" intro copy lives only on the home teaser (§2.3). There is **no separate "Le Clos" card** on this page; the combined offer is expressed only via the reciprocal closing sentences in the two gîte sections.
-> **No prices, button labels, or CTAs** appear anywhere on the housing page.
+> **Page-level note:** The housing page has **no intro paragraph or hero** in code — it opens directly with three `<h3>` sections (Villa Arty, Atelier d'Artistes, Le Patio). The "hébergements" intro copy lives only on the home teaser (§2.3). There is **no separate "Le Clos" card** on this page; the combined offer is expressed only via the reciprocal closing sentences in the two gîte sections. **No prices, button labels, or CTAs** appear anywhere on the housing page.
 
 ### 3.1 La Villa Arty
+
 Heading (uppercase): **La villa arty** · Lead image alt: **Entrée de la villa arty** (`/photos/housing/entree-arty.jpg`)
 
 **Body (verbatim):**
+
 > La Villa Arty est une maison sur 2 niveaux à louer tout au long de l'année, classée 4 étoiles. Elle peut accueillir jusqu'à 12 personnes et possède son entrée privative. La décoration se veut "Arty", marquée par des touches artistiques fortes et la mise à l'honneur de nos artistes locaux. Profitez des chambres Paul Baudry, Henry Simon, Florelle...
 >
 > Au rez-de-chaussée, trois belles pièces de vie : un salon douillet avec deux canapés doubles convertibles, une salle à manger conviviale, une cuisine entièrement équipée. Dans la pièce où était autrefois le four à bois, vous découvrirez aujourd'hui un sauna quatre places ainsi qu'une salle de douche et wc.
@@ -162,6 +177,7 @@ Heading (uppercase): **La villa arty** · Lead image alt: **Entrée de la villa 
 > La Villa Arty (12 couchages) se réserve seule ou avec l'Atelier d'Artistes (6 couchages) pour totalement privatiser le Clos du Petit Saint Thomas.
 
 **Spec block:**
+
 - **Capacity:** jusqu'à 12 personnes / 12 couchages
 - **Niveaux:** maison sur 2 niveaux
 - **Chambres:** 4 chambres doubles spacieuses (nommées **Paul Baudry, Henry Simon, Florelle**, + a 4th unnamed)
@@ -171,17 +187,18 @@ Heading (uppercase): **La villa arty** · Lead image alt: **Entrée de la villa 
 - **Étage:** 4 chambres doubles, chacune avec sa propre SdB; vieil escalier en bois; palier donne sur le patio intérieur
 - **Entrée:** privative
 - **Classement:** 4 étoiles
-- **m2:** *not specified per unit* (only global 400m2 for the whole Clos)
+- **m2:** _not specified per unit_ (only global 400m2 for the whole Clos)
 - **Équipements (icon row):** wifi · sauna · parking gratuit · terrasse · électroménager
 - **Galerie:** `arty-gallery1.jpg` … `arty-gallery6.jpg`
 
-**Feature icon row (icon → label):**
-`people.png` jusqu'à 12 personnes · `bed.png` 4 chambres / 2 canapés doubles convertibles · `shower.png` 5 salles de bain · `wifi.png` wifi · `sauna.png` sauna · `parking.png` parking gratuit · `terrasse.png` terrasse · `washing.png` électroménager
+**Feature icon row (icon → label):** `people.png` jusqu'à 12 personnes · `bed.png` 4 chambres / 2 canapés doubles convertibles · `shower.png` 5 salles de bain · `wifi.png` wifi · `sauna.png` sauna · `parking.png` parking gratuit · `terrasse.png` terrasse · `washing.png` électroménager
 
 ### 3.2 L'Atelier d'Artistes
-Section background `bg-[#f4f1ed]` (cream). Heading (uppercase): **L'atelier d'artistes** · Lead image alt: **Entrée de la villa artiste** (`/photos/housing/entree-artiste.jpg`) — *minor alt inconsistency: it is an Atelier, not a "villa".*
+
+Section background `bg-[#f4f1ed]` (cream). Heading (uppercase): **L'atelier d'artistes** · Lead image alt: **Entrée de la villa artiste** (`/photos/housing/entree-artiste.jpg`) — _minor alt inconsistency: it is an Atelier, not a "villa"._
 
 **Body (verbatim):**
+
 > L'Atelier d'Artistes est un ancien atelier de peintre aujourd'hui rénové, à louer tout au long de l'année, classé 4 étoiles. Il peut accueillir jusqu'à 6 personnes et bénéficie d'une entrée privative.
 >
 > Au rez-de-chaussée, deux belles pièces de vie vous accueillent: un salon douillet avec un canapé double convertible ainsi qu'une une grande verrière donnant sur le patio pour cuisiner et se réunir. Une salle de douche et son wc ainsi qu'une buanderie complètent l'équipement.
@@ -193,6 +210,7 @@ Section background `bg-[#f4f1ed]` (cream). Heading (uppercase): **L'atelier d'ar
 > ⚠️ **Verbatim typo preserved:** "ainsi qu'une **une** grande verrière" (doubled "une").
 
 **Spec block:**
+
 - **Capacity:** jusqu'à 6 personnes / 6 couchages
 - **Chambres:** 2 (une suite spacieuse + une chambre double)
 - **Salles de bain:** 2 salles de bain
@@ -201,23 +219,27 @@ Section background `bg-[#f4f1ed]` (cream). Heading (uppercase): **L'atelier d'ar
 - **Étage:** une suite spacieuse + une chambre double; donne sur le patio extérieur
 - **Entrée:** privative
 - **Classement:** 4 étoiles
-- **m2:** *not specified*
+- **m2:** _not specified_
 - **Équipements (icon row):** wifi · parking gratuit · terrasse · électroménager — **NO sauna**
 - **Galerie:** `artiste-gallery1.jpg` … `artiste-gallery6.jpg`
 
-**Feature icon row (icon → label):**
-`people.png` jusqu'à 6 personnes · `bed.png` 2 chambres / 1 canapé double convertible · `shower.png` 2 salles de bain · `wifi.png` wifi · `parking.png` parking gratuit · `terrasse.png` terrasse · `washing.png` électroménager
+**Feature icon row (icon → label):** `people.png` jusqu'à 6 personnes · `bed.png` 2 chambres / 1 canapé double convertible · `shower.png` 2 salles de bain · `wifi.png` wifi · `parking.png` parking gratuit · `terrasse.png` terrasse · `washing.png` électroménager
 
-### 3.3 Le Clos (combined) — *no dedicated section on this page*
+### 3.3 Le Clos (combined) — _no dedicated section on this page_
+
 Expressed only via the two reciprocal sentences above. Aggregated facts (sourced from contract/contact, not this page):
+
 - Le Clos = Villa Arty (12) + Atelier d'Artistes (6) = **18 couchages**, exterior fully private.
 - Caution combined: **4000€** (see Contact/Tarifs and Legal).
+
 > ⚠️ **Invented-content flag:** if the redesign wants a real "Le Clos" landing block/card with its own copy, it must be **written later** (no source copy exists beyond the reciprocal sentences).
 
 ### 3.4 Le Patio
+
 Heading (uppercase): **Le patio** · Lead image alt: **Le patio** (`/photos/housing/patio.png`)
 
 **Body (verbatim):**
+
 > Cette cour intérieure de 80m2 et entièrement sans vis-à-vis vous amène à la détente et aux retrouvailles.
 >
 > Pavé et arboré, le Patio permet de se retrouver à l'extérieur pour déjeuner ou dîner, prendre le café ou lire un livre dans un havre de paix entouré d'agapanthes et d'hortensias. Le patio relie la Villa Arty et l'Atelier d'Artistes, on y entrevoit même le clocher de l'Eglise de la Garnache.
@@ -225,18 +247,19 @@ Heading (uppercase): **Le patio** · Lead image alt: **Le patio** (`/photos/hous
 > Plancha électrique et brasero sont à votre disposition pour profiter de l'extérieur, ainsi qu'une grande table de jardin idéale pour se réunir.
 
 **Spec block:**
+
 - **Surface:** cour intérieure de 80m2, entièrement sans vis-à-vis, pavé et arboré
 - **Détails:** entouré d'agapanthes et d'hortensias; relie Villa Arty & Atelier; vue sur le clocher de l'Eglise de la Garnache
 - **Équipements extérieurs:** plancha électrique, brasero, grande table de jardin
 - **Galerie:** `patio-gallery1.jpg` … `patio-gallery6.jpg`
 
 ### 3.5 Gallery alt texts (verbatim — same set repeated per gallery)
+
 - Arty (`arty-gallery1–6`): Réunion / Table à mangé / Amuse-bouche / Travail / Travail / Travail
 - Artiste (`artiste-gallery1–6`): Réunion / Table à mangé / Amuse-bouche / Travail / Travail / Travail
 - Patio (`patio-gallery1–6`): Réunion / Table à mangé / Amuse-bouche / Travail / Travail / Réunion
 
-> ⚠️ **Verbatim typo preserved:** "Table à mangé" (should be "manger").
-> **Gallery layout (`LCSTHousingGallery`):** image 1 spans 3 cols + image 2 spans 1 col (top row); images 3–6 each span 1 col (second row). No captions rendered — alt only.
+> ⚠️ **Verbatim typo preserved:** "Table à mangé" (should be "manger"). **Gallery layout (`LCSTHousingGallery`):** image 1 spans 3 cols + image 2 spans 1 col (top row); images 3–6 each span 1 col (second row). No captions rendered — alt only.
 
 ---
 
@@ -245,7 +268,9 @@ Heading (uppercase): **Le patio** · Lead image alt: **Le patio** (`/photos/hous
 Three sections: **Nos services inclus**, **Nos services en supplément**, **Nos bonnes adresses** (headings uppercased via CSS).
 
 ### 4.1 Nos services inclus
+
 **Body (verbatim):**
+
 > Afin de faciliter votre installation et votre séjour, vous trouverez dès votre arrivée des lits faits, ainsi que des serviettes de bain, shampooing et gel douche éco-responsables à disposition. Nous vous fournissons également torchons et vaisselle. Sur les séjours de 10 jours ou plus, nous incluons un service de ménage pour changer le linge de lit et les serviettes.
 >
 > Vous trouverez également tout ce qu'il vous faut côté électroménager, ainsi qu'une cuisine entièrement équipée. Nous vous laissons également à disposition quelques vélos.
@@ -253,27 +278,31 @@ Three sections: **Nos services inclus**, **Nos services en supplément**, **Nos 
 Image grid (alt verbatim): `/photos/service/shower.jpg` (Douche) · `/photos/service/sink.jpg` (Lavabo) · `/photos/service/kitchen.jpg` (Cuisine) · `/photos/service/table.jpg` (Table)
 
 ### 4.2 Nos services en supplément
+
 **Intro (verbatim):**
+
 > Afin de faire de votre séjour une véritable expérience, nous vous proposons également de nombreuses prestations en supplément. Vous pouvez les réserver avant ou pendant votre séjour. Contactez-nous ou contactez nos prestataires partenaires directement pour toute demande.
 
 **Paid add-ons list (verbatim titles + copy + prices):**
 
 | # | Title (verbatim) | Detail / price (verbatim) |
-|---|---|---|
+| --- | --- | --- |
 | 1 | **Panier petit-déjeuner 100% MAISON** | par le Petit Saint Thomas - commande avant 10h la veille — **12,00€/pers** version sucré / **19,00€/pers** version sucré + salé |
 | 2 | **APERITIFS, REPAS À EMPORTER, GRILLADES 100% MAISON** | par le Restaurant le Petit Saint Thomas - commande avant 12h la veille |
 | 3 | **Livraison d'un panier de courses** | avant votre arrivée - sur commande préalable |
 | 4 | **Dégustation de vin** | créée sur mesure, animée par une professionnelle / contacter **Sarah au 07 87 07 95 09** — **à partir de 30,00€/pers** |
 | 5 | **Coaching sportif** | en solo ou en groupe / contacter **Layla au 06 48 28 57 82** — **1h : 55,00€** pour un groupe d'au moins 2 personnes |
-| 6 | **Massage a domicile** *(sic — lowercase "a")* | réalisée par une professionnelle / contacter **Laurence au 06 75 74 72 20** — **1h (corps entier) : 65,00€** |
+| 6 | **Massage a domicile** _(sic — lowercase "a")_ | réalisée par une professionnelle / contacter **Laurence au 06 75 74 72 20** — **1h (corps entier) : 65,00€** |
 | 7 | **Chauffeur VTC** | contacter **JC au 07 85 50 57 33** |
 
 CTA button: **Voir plus de détails** → `/service/all` (renders PDF `/pdf/all-service.pdf`).
 
-Image grid (alt verbatim): `/photos/service/breakfast.png` (Petit-déjeuner) · `/photos/service/massage.jpg` (Massage) · `/photos/service/wine.jpg` (Vin) · `/photos/service/grocery.jpg` (**grocery** — *sic, English alt*)
+Image grid (alt verbatim): `/photos/service/breakfast.png` (Petit-déjeuner) · `/photos/service/massage.jpg` (Massage) · `/photos/service/wine.jpg` (Vin) · `/photos/service/grocery.jpg` (**grocery** — _sic, English alt_)
 
 ### 4.3 Nos bonnes adresses (Mapstr)
+
 **Body (verbatim):**
+
 > Nous sommes ravis de partager avec vous nos coups de cœur dans la région de La Garnache et ses alentours. Nichée entre Nantes, Challans et Noirmoutier, notre belle contrée regorge de trésors à découvrir.
 >
 > Pour vous aider à profiter pleinement de votre séjour, nous avons rassemblé nos meilleures adresses : restaurants savoureux, boutiques charmantes, musées passionnants, bars conviviaux, activités variées et balades pittoresques.
@@ -287,11 +316,13 @@ Image grid (alt verbatim): `/photos/service/puy-fou.png` (Le puy du fou) · `/ph
 ### 4.4 `/service/all` — full service detail (PDF `/pdf/all-service.pdf`, verbatim)
 
 **LE PETIT DÉJEUNER — FAIT MAISON PAR LE PETIT ST THOMAS**
+
 - **LE CLASSIQUE - 12€** — PAIN / BRIOCHE / BEURRE SALÉ / CONFITURE / PÂTE À TARTINER MAISON / FROMAGE BLANC, MUESLI, FRUITS / JUS DE FRUITS
 - **LE BRUNCHÉ - 19€** — …above + SAUMON GRAVLAX / JAMBON DE VENDÉE / OEUFS CRUS À CUISINER
 - → LIVRÉ SUR PLACE À 8H, 9H OU 10H · COMMANDE AVANT 12H LA VEILLE OBLIGATOIRE · COMMANDE AU 0251490599
 
 **L'APÉRITIF — FAIT MAISON PAR LE PETIT ST THOMAS**
+
 - **TARTINADES + PAIN SUÉDOIS CUMIN MAISON - 20€** — 1 grand pot pour 6/8 pers, au choix : houmous mogette citron confit / rillettes de sardine mogette / rillettes de volaille miso / effiloché d'agneau aux aromates / effiloché de poisson coriandre citron vert / guacamole avocat fromage blanc et herbes
 - **PLATEAU DE CHARCUTERIE ET DE FROMAGES LOCAUX DE QUALITÉ - 50€** — 1 plateau pour 5/6 pers
 - **PLATEAU D'HUÎTRES DE VENDÉE - 36€** — ~30 huîtres ouvertes + beurre aux algues maison + pain citron algues maison + condiments — commande min 24h à l'avance
@@ -299,6 +330,7 @@ Image grid (alt verbatim): `/photos/service/puy-fou.png` (Le puy du fou) · `/ph
 - → COMMANDE AVANT 12H LA VEILLE OBLIGATOIRE · COMMANDE AU 0251490599 · LIVRÉ SUR PLACE
 
 **LES PLATS EN COCOTTE — FAIT MAISON PAR LE PETIT ST THOMAS** (chaque cocotte ~6 pers)
+
 - RATA DE SEICHE, LÉGUMES ET FÉCULENTS - **75€**
 - SAUTÉ DE VEAU AU CITRON CONFIT, OLIVES ET ORIGAN, LÉGUMES ET FÉCULENTS - **75€**
 - CUISSES DE CANETTE CONFIT, SAUCE TERIYAKI, LÉGUMES ET FÉCULENTS - **75€**
@@ -307,40 +339,51 @@ Image grid (alt verbatim): `/photos/service/puy-fou.png` (Le puy du fou) · `/ph
 - → LIVRÉ SUR PLACE (FROID) · COMMANDE AU 0251490599 · COMMANDE AVANT 12H LA VEILLE OBLIGATOIRE · À RÉCHAUFFER SUR PLACE SELON LES CONSIGNES FOURNIES
 
 **PLANCHA ET BARBECUE BIO — PRODUITS ISSUS DE L'AGRICULTURE BIOLOGIQUE LOCALE — PRÉPARÉS MAISON PAR LE PETIT ST THOMAS**
+
 - **PLATEAU À GRILLER POUR 6/8 PERSONNES - 120€** — chorizo à griller bio / saucisses bio / poulet précuit mariné bio label rouge / poitrine de porc marinée bio / légumes marinés (selon saison) bio / sauces maison
 - → LIVRÉ SUR PLACE (CRU) · À CUIRE SUR PLACE (BARBECUE OU BRASERO) · COMMANDE AVANT 12H LA VEILLE OBLIGATOIRE · COMMANDE AU 0251490599
 
 **LE SUCRÉ — FAIT MAISON PAR LE PETIT ST THOMAS**
+
 - LE PARFAIT AU CHOCOLAT JIVHARA - **8€ la part** (biscuit feuilleté chocolat, ganache chocolat au lait Jivhara, crémeux chocolat noir)
 - LE FRAMBOISE PÉPIN - **8€ la part** (biscuit estragon, mousse framboise pépin, coulis de framboise)
 - GÂTEAU (wedding/birthday/number cake etc.) OU PIÈCE MONTÉE — **nous contacter !**
 - → LIVRÉ SUR PLACE · COMMANDE AVANT 12H LA VEILLE OBLIGATOIRE · COMMANDE AU 0251490599
 
 **DÉGUSTATION DE VIN — ANIMÉ PAR SARAH**
+
 > Pourquoi ne pas en apprendre davantage sur le vin autour d'une dégustation à domicile ? Novices, curieux ou amateurs, Sarah s'adapte à tous les profils autour d'une dégustation commentée dans le cadre convivial du Clos du Petit Saint Thomas.
 
 Thèmes : initiation à la dégustation / dégustation à l'aveugle / les vins vendéens / découverte d'une région viticole française / vins blancs / vins rouges / effervescents / vins étrangers
+
 - → DE 2 À 18 PERSONNES · À PARTIR DE 30€/PERSONNE · CONTACTEZ SARAH AU 0787079509 POUR ÉTABLIR UN DEVIS ET RÉSERVER
 
 **COURS DE SPORT — ANIMÉ PAR LAYLA**
+
 > Envie d'un moment sport à domicile ? En solo ou en groupe ? Layla, coach sportive diplômée se déplace au Clos du Petit Saint Thomas pour votre séance.
 
 Cours : renforcement musculaire / cross training / pilates
+
 - EN SOLO : **40€** la séance d'1h
 - EN GROUPE : **55€** la séance d'1h (prix à diviser par le nombre de personnes présentes)
 - → CONTACTEZ LAYLA AU 0648285782 · RÉSERVATION MIN 24H À L'AVANCE
 
 **MASSAGE À DOMICILE — RÉALISÉ PAR LAURENCE**
+
 > Le massage énergétique est un soin d'une heure corps entier qui se pratique sur table, avec des huiles bios exclusivement. […]
+
 - **65€** le massage d'1h · → CONTACTEZ LAURENCE AU 0675747220 · RÉSERVATION MIN 24H À L'AVANCE
 
 > **Discrepancies to reconcile in redesign:**
+>
 > - Coaching sportif price differs: page shows only "1h : 55,00€ pour un groupe d'au moins 2 personnes"; PDF lists **EN SOLO 40€ / EN GROUPE 55€**.
 > - Phone numbers: spaced on page (07 87 07 95 09) vs. unspaced in PDF (0787079509).
 > - Restaurant/food-order phone: **0251490599** (= 02 51 49 05 99).
 
 ### 4.5 Consumables ("papier toilette / tablettes / café") — **lives on the CONTACT page, not /service**
+
 Under contact headings "services inclus" / "menage" (see §6). Verbatim:
+
 > Pour débuter votre séjour, nous mettons à disposition quelques rouleaux de papier wc, pastilles lave-vaisselle, café... Le réassort de ces produits est à la charge du client.
 
 ---
@@ -350,15 +393,19 @@ Under contact headings "services inclus" / "menage" (see §6). Verbatim:
 Heading (h3, uppercase): **Privatisation**
 
 **Intro / tagline (verbatim):**
+
 > Besoin d'un lieu chaleureux et atypique pour vous réunir ?
 >
 > Shooting photo, tournage, séminaire d'entreprise, enterrement de vie de jeune fille ou de garçon, week-end en famille ou entre amis, mariage en petit comité, anniversaire... nous vous accueillons avec plaisir pour vos célébrations privées et professionnelles.
 
 **Rental options (verbatim):**
+
 > Les espaces se louent à la demi-journée, à la journée ou pour une ou plusieurs nuitées.
 
 **Supplementary services (verbatim):**
+
 > N'hésitez pas à faire appel à nos prestations de service en supplément pour compléter votre expérience :
+
 - service traiteur
 - location de vaisselle et de mobilier
 - repas à emporter
@@ -368,13 +415,15 @@ Heading (h3, uppercase): **Privatisation**
 - massage...
 
 **CTA buttons** (background `#42462F`, white text):
+
 - **Découvrez nos services en plus** → `/service`
 - **Vous souhaitez privatiser ? Contactez-nous !** → `mailto:contact@leclosdupetitsaintthomas.com`
 
 **Images (alt verbatim):**
+
 - `/photos/privatisation/sauna.jpg` — Sauna (standalone hero, right column, desktop only)
 - `/photos/privatisation/meeting.jpg` — Réunion
-- `/photos/privatisation/table.jpg` — Table à mangé *(typo, verbatim)*
+- `/photos/privatisation/table.jpg` — Table à mangé _(typo, verbatim)_
 - `/photos/privatisation/appetizer.jpg` — Amuse-bouche
 - `/photos/privatisation/working.jpg` — Travail
 
@@ -387,23 +436,24 @@ Heading (h3, uppercase): **Privatisation**
 ### 6.1 Three booking bands (each pairs a label column with an OpenPro widget — see §10)
 
 **Band 1 — Le clos** (`bg-primary`) · widget `LCSTOpenProClos`
-> = la villa arty + l'atelier d'artistes jusqu'à 18 couchages
-> exterieur privatisé
+
+> = la villa arty + l'atelier d'artistes jusqu'à 18 couchages exterieur privatisé
 
 **Band 2 — La villa / Arty** (`bg-[#A8C5D6]`) · widget `LCSTOpenProArty`
-> Jusqu'à 12 couchages
-> exterieur partagé
+
+> Jusqu'à 12 couchages exterieur partagé
 
 **Band 3 — l'atelier / d'artistes** (`bg-[#397207]`) · widget `LCSTOpenProAtelier`
-> Jusqu'à 6 couchages
-> exterieur partagé
 
-*(Band titles & paragraphs uppercased via CSS, white text.)*
+> Jusqu'à 6 couchages exterieur partagé
+
+_(Band titles & paragraphs uppercased via CSS, white text.)_
 
 ### 6.2 Présentation / galerie
+
 **Intro (text-xl, verbatim):**
-> Le Clos du Petit Saint Thomas est composé de deux bâtiments :
-> La Villa Arty et l'Atelier d'Artistes, reliés par le patio extérieur.
+
+> Le Clos du Petit Saint Thomas est composé de deux bâtiments : La Villa Arty et l'Atelier d'Artistes, reliés par le patio extérieur.
 >
 > **Vous pouvez privatiser l'un, l'autre, ou le tout !**
 
@@ -412,30 +462,33 @@ Gallery (`LCSTGallery`, alt verbatim): `/photos/contact/gallery-1.jpg` (Extérie
 ### 6.3 Conditions et tarifs (h5 uppercase, `font-goudy`)
 
 **SERVICES INCLUS**
-> Les prix indiqués ci-dessus comprennent le linge de maison (draps, serviettes, torchons) ainsi que les produits de bain (gel douche, savon mains, shampooing).
-> Pour débuter votre séjour, nous mettons à disposition quelques rouleaux de papier wc, pastilles lave-vaisselle, café... Le réassort de ces produits est à la charge du client.
+
+> Les prix indiqués ci-dessus comprennent le linge de maison (draps, serviettes, torchons) ainsi que les produits de bain (gel douche, savon mains, shampooing). Pour débuter votre séjour, nous mettons à disposition quelques rouleaux de papier wc, pastilles lave-vaisselle, café... Le réassort de ces produits est à la charge du client.
 
 **MENAGE**
+
 > Les frais de ménage sont à régler en supplément lors de votre réservation. Pour les séjours de plus de 10 jours, un ménage supplémentaire est compris. Si vous souhaitez qu'un ménage supplémentaire (en plus de celui de fin de séjour) soit fait sur les séjours de moins de 10 jours, cela est possible, à votre charge.
 
 **CAUTION**
+
 > Un chèque de caution vous sera demandé lors de votre réservation : 2000€ pour la Villa Arty, 2000€ pour l'Atelier d'Artistes, 4000€ pour les deux.
 
 **EXTERIEUR**
+
 > La Villa Arty et l'Atelier d'Artistes sont reliés par un patio central commun aux deux hébergements. Si vous ne louez que la Villa Arty ou que l'Atelier d'Artistes, il est possible que d'autres clients aient loué l'autre partie de la maison et que de ce fait, vous partagiez le patio central.
 
-**CGV link** → `/contrat`: *Consultez nos conditions générales de vente ici*
+**CGV link** → `/contrat`: _Consultez nos conditions générales de vente ici_
 
 **Closing prompt (bold):**
-> Pour toute question ou autre demande
-> (location à la demi-journée, à la journée, demande d'informations...)
 
-**Button:** *Nous contacter* → `mailto:contact@leclosdupetitsaintthomas.com` (white text, bg `#42462F`)
+> Pour toute question ou autre demande (location à la demi-journée, à la journée, demande d'informations...)
+
+**Button:** _Nous contacter_ → `mailto:contact@leclosdupetitsaintthomas.com` (white text, bg `#42462F`)
 
 ### 6.4 Tarifs / caution summary
 
 | Item | Value |
-|---|---|
+| --- | --- |
 | Caution Villa Arty | 2000€ |
 | Caution Atelier d'Artistes | 2000€ |
 | Caution Le Clos (les deux) | 4000€ |
@@ -454,15 +507,15 @@ The home "geo band" (§2.4) and the Services "Nos bonnes adresses" (§4.3) are t
 
 **Distances (en voiture, sauf indication):**
 
-| Destination | Temps | Type |
-|---|---|---|
-| Challans | 5 min | shopping |
-| Nantes | 45 min | shopping |
-| Saint Jean de Monts | 20 min | plage la plus proche |
-| Saint Gilles Croix de Vie | 25 min | port |
-| Île de Noirmoutier / passage du Gois | 30 min | attraction |
-| Baie des Sables d'Olonne | 1 heure | attraction |
-| Parc du Puy du Fou | 1h | attraction |
+| Destination                          | Temps   | Type                 |
+| ------------------------------------ | ------- | -------------------- |
+| Challans                             | 5 min   | shopping             |
+| Nantes                               | 45 min  | shopping             |
+| Saint Jean de Monts                  | 20 min  | plage la plus proche |
+| Saint Gilles Croix de Vie            | 25 min  | port                 |
+| Île de Noirmoutier / passage du Gois | 30 min  | attraction           |
+| Baie des Sables d'Olonne             | 1 heure | attraction           |
+| Parc du Puy du Fou                   | 1h      | attraction           |
 
 **Contexte paysager:** La Garnache bordée d'un côté par le Marais Breton Vendéen, de l'autre par le bocage (prairies et forêts); bande rétro-littorale vendéenne; région nichée entre Nantes, Challans et Noirmoutier.
 
@@ -475,6 +528,7 @@ The home "geo band" (§2.4) and the Services "Nos bonnes adresses" (§4.3) are t
 ## 8. Legal (`/cgv`, `/contrat`)
 
 Both pages are **PDF-viewer pages** (`LCSTPDFViewer`, react-pdf, `ssr:false`) — **no inline French prose** in the `.tsx`; copy lives in the PDF binaries (text layers, extracted via `pdftotext`). The only English string is the spinner label `Loading`.
+
 - `/cgv` → `/pdf/cgv.pdf` (Mentions légales + CGV)
 - `/contrat` → `/pdf/contrat.pdf` (Contrat de location)
 - (`/service/all` → `/pdf/all-service.pdf` — same mechanism, content in §4.4)
@@ -482,6 +536,7 @@ Both pages are **PDF-viewer pages** (`LCSTPDFViewer`, react-pdf, `ssr:false`) �
 > **i18n action required:** these pages cannot be translated via the React tree. Either regenerate translated PDFs **or** convert content to inline HTML (recommended for i18n).
 
 ### 8.1 Mentions légales (`/pdf/cgv.pdf`) — key verbatim facts
+
 - Operator: **SARL Le Petit Saint Thomas**, capital **7800,00€**, RCS **La Roche sur Yon B 437744196**.
 - Siège: **25 rue de Lattre de Tassigny, 85710 La Garnache, France**. (≠ the "Centre bourg" address used publicly.)
 - Tél. **02 51 49 05 99**, email **restolesaintthomas@gmail.com**. (≠ public contact@… email.)
@@ -491,11 +546,13 @@ Both pages are **PDF-viewer pages** (`LCSTPDFViewer`, react-pdf, `ssr:false`) �
 - RGPD / cookies section with DPO contact (restolesaintthomas@gmail.com), CNIL: 3 Place de Fontenoy – TSA 80715 – 75334 PARIS CEDEX 07, Tél. 01 53 73 22 22, www.cnil.fr.
 
 ### 8.2 Contrat de location (`/pdf/contrat.pdf`) — key verbatim facts
+
 Title: **CONTRAT DE LOCATION — LE CLOS DU PETIT SAINT THOMAS / LA VILLA ARTY / L'ATELIER D'ARTISTES**
+
 - **Paiement:** acompte 50% par virement à la signature; solde au moins **30 jours avant l'arrivée** + taxe de séjour.
 - **Coordonnées bancaires:** MME ET M. BOURMAUD · IBAN **FR76 1444 5004 0004 1274 9913 603** · BIC **CEPAFRPP444**.
 - **Taxe de séjour:** **0,45€ par adulte par jour**, incluse dans le prix; enfants < 18 ans exonérés.
-- **Dépôt de garantie:** chèque de **2000€ par maison** (2 chèques de 2000€ pour le Clos complet). *(Note source inconsistency: text also references a "Dépôt de Garantie (ou caution) d'un montant de 1500€" — both figures appear verbatim in the PDF.)*
+- **Dépôt de garantie:** chèque de **2000€ par maison** (2 chèques de 2000€ pour le Clos complet). _(Note source inconsistency: text also references a "Dépôt de Garantie (ou caution) d'un montant de 1500€" — both figures appear verbatim in the PDF.)_
 - **Capacités (art. 8):** Villa Arty 12 pers., Atelier d'Artistes 6 pers., Clos 18 pers.
 - **Arrivée 15h, départ 10h.** No-show cutoff: **21h** le jour du début annule le contrat.
 - **Annulation par le locataire:** aucun remboursement; séjour écourté = prix complet acquis au propriétaire.
@@ -513,16 +570,17 @@ Title: **CONTRAT DE LOCATION — LE CLOS DU PETIT SAINT THOMAS / LA VILLA ARTY /
 ### 9.1 Typography (3 families)
 
 | Token | Family | Role | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `font-tanMeringue` | **Tan Meringue** | DISPLAY / heading (all h1–h6) | self-hosted `/fonts/tanMeringue.ttf` |
 | `font-goudy` | **Sorts Mill Goudy** (serif) | BODY default on `*`; `<p>` italic | `/fonts/SortsMillGoudy-Regular.ttf` + `-Italic.ttf` |
 | `font-barlow` | **Barlow** (100–900) | accent: buttons (uppercase semibold), footer links, nav | Google Fonts CDN |
 
-*Legacy unused:* `/fonts/goudy-regular.ttf`, `/fonts/goudy-italic.ttf` (active rules use the SortsMillGoudy files).
+_Legacy unused:_ `/fonts/goudy-regular.ttf`, `/fonts/goudy-italic.ttf` (active rules use the SortsMillGoudy files).
 
 ### 9.2 Colors / tokens
+
 | Token / hex | Use |
-|---|---|
+| --- | --- |
 | `--color-primary` **#D0C4B8** | taupe/greige — header, footer band, buttons, antd `colorPrimary` |
 | `--color-secondary` **#414530** | dark olive/khaki |
 | **#42462F** | dark-green geo band + CTA buttons (privatisation/contact) |
@@ -535,11 +593,13 @@ Title: **CONTRAT DE LOCATION — LE CLOS DU PETIT SAINT THOMAS / LA VILLA ARTY /
 Background-image token: `--background-image-home-banner: url('/photos/home/banner.jpg')`.
 
 ### 9.3 Logo
+
 Single file **`/logos/logo-white.svg`** (white, only variant). Header width 120, footer width 170, both click → `/`.
 
 ### 9.4 Amenity icons (`/public/icons/*.png`) — used on Housing page
+
 | Icon | Alt text | Caption (Arty / Atelier) |
-|---|---|---|
+| --- | --- | --- |
 | `people.png` | Icône nombre de personnes | jusqu'à 12 personnes / jusqu'à 6 personnes |
 | `bed.png` | Icône de lit | 4 chambres / 2 canapés doubles convertibles · 2 chambres / 1 canapé double convertible |
 | `shower.png` | Icône de douche | 5 salles de bain / 2 salles de bain |
@@ -549,9 +609,10 @@ Single file **`/logos/logo-white.svg`** (white, only variant). Header width 120,
 | `terrasse.png` | Icône de terrasse | terrasse |
 | `washing.png` | Icône de lave-vaisselle | électroménager |
 
-*Unused legacy badges in `/public/icons/`:* `star.png`, `michelin.png`, `maitres-restaurateurs.png` (not referenced anywhere in source).
+_Unused legacy badges in `/public/icons/`:_ `star.png`, `michelin.png`, `maitres-restaurateurs.png` (not referenced anywhere in source).
 
 ### 9.5 Credits
+
 Photos: **Estelle Greau** (greau-photographie.com) · Graphisme & Conception: **Sarah Moinard** (sarahmoinard.com) · Réalisation: **Maxime Bourmaud** (github.com/maximebrmd).
 
 ---
@@ -561,26 +622,29 @@ Photos: **Estelle Greau** (greau-photographie.com) · Graphisme & Conception: **
 > ⚠️ **Important — two states.** The **current redesign branch** (`feature/redesign`, this checkout) ships **only** `public/photos/gallery/` (optimized + thumbs WebP). The page-specific source folders (`home`, `housing`, `contact`, `privatisation`, `service`, plus the original JPG `gallery`) exist in the **original source** at `/tmp/lcst-main/public/photos/` and are referenced by the original page code. They are **untracked / not yet present** in this branch's `public/photos/` — they will need to be brought in (or re-sourced) for the rebuild.
 
 ### 10.1 Present in THIS branch (`public/photos/`)
+
 | Folder | Contents | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `gallery/optimized/` | 95 `.webp` files | Optimized full-size pro photos (GREAU-PHOTOGRAPHIE shoot) for the `/gallery` page |
 | `gallery/thumbs/` | 95 `.webp` files | Thumbnail variants of the same set |
 
 **Gallery category prefixes (from filenames `N-LABEL-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-*`):** SALON (1, 14, 15, 16), ENTREE (2), SAM (3), CUISINE (4), SAUNA (5), EXT (6), ETAGE (7), CHAMBRE 1 (8), SDB 1 (9), CHAMBRE2 (10), CHAMBRE 3 (11, 12), EXTENSION (13). These map cleanly to room types for captioning/i18n.
 
 ### 10.2 Original source folders (`/tmp/lcst-main/public/photos/`) — referenced by the original page code
+
 | Folder | Files | Apparent purpose |
-|---|---|---|
+| --- | --- | --- |
 | `home/` | banner.jpg, owners.jpg, phone.jpg, room.jpg, sauna.jpg, table.jpg | Home hero + intro portrait + 4 teaser-card images |
-| `housing/` | entree-arty.jpg, entree-artiste.jpg, patio.jpg *(unused dup)*, patio.png, arty-gallery1–6.jpg, artiste-gallery1–6.jpg, patio-gallery1–6.jpg | Housing-page lead images + 3 galleries |
+| `housing/` | entree-arty.jpg, entree-artiste.jpg, patio.jpg _(unused dup)_, patio.png, arty-gallery1–6.jpg, artiste-gallery1–6.jpg, patio-gallery1–6.jpg | Housing-page lead images + 3 galleries |
 | `contact/` | gallery-1.jpg, gallery-2.jpg, gallery-3.jpg | Contact page 3-image gallery |
 | `privatisation/` | appetizer.jpg, meeting.jpg, sauna.jpg, table.jpg, working.jpg | Privatisation hero (sauna) + 4-image grid |
-| `service/` | breakfast.png, dessert.jpg *(unused)*, gois.png, grocery.jpg, kitchen.jpg, mapstr.png *(unused)*, massage.jpg, puy-fou.png, sea.jpg, shower.jpg, sink.jpg, table.jpg, wine.jpg | Services 3 image grids; `dessert.jpg` & `mapstr.png` exist but are not referenced |
+| `service/` | breakfast.png, dessert.jpg _(unused)_, gois.png, grocery.jpg, kitchen.jpg, mapstr.png _(unused)_, massage.jpg, puy-fou.png, sea.jpg, shower.jpg, sink.jpg, table.jpg, wine.jpg | Services 3 image grids; `dessert.jpg` & `mapstr.png` exist but are not referenced |
 | `gallery/` (JPG) | 81 GREAU-PHOTOGRAPHIE JPGs (same SALON/ENTREE/SAM/CUISINE/SAUNA/EXT/ETAGE/CHAMBRE/SDB/EXTENSION set) + galerie.jpg + galerie1–14.jpg + salon-clos.jpg | Original (pre-optimization) gallery source; the `.webp` set in this branch is derived from these |
 
 **Other `/public` assets (original):** `/logos/logo-white.svg`; `/fonts/` (tanMeringue.ttf, SortsMillGoudy-Regular/-Italic.ttf, + legacy goudy-regular/-italic.ttf); `/icons/` (11 PNGs); `/pdf/` (all-service.pdf, cgv.pdf, contrat.pdf); `/favicon.ico`; `/vercel.svg`.
 
 ### 10.3 Asset warnings (flag for compression / cleanup)
+
 - `housing/patio.png` (~37MB) is used; `housing/patio.jpg` (~30MB) is an **unused** duplicate.
 - `housing/patio-gallery1.jpg` (~25MB), `service/breakfast.png` (~15MB), `home/phone.jpg` (~4MB) are large/unoptimized.
 - `service/dessert.jpg` and `service/mapstr.png` exist but are unreferenced.
@@ -590,6 +654,7 @@ Photos: **Estelle Greau** (greau-photographie.com) · Graphisme & Conception: **
 ## 11. SEO / meta — FINDINGS
 
 **The original site has essentially NO SEO/meta.** A grep for `<title|<meta|next/head|og:|description|Head>` returned **zero matches**.
+
 - No `next/head` usage anywhere; **no `<title>`**, **no meta description**, **no Open Graph**, **no Twitter cards**, **no JSON-LD** structured data.
 - No `_document.tsx`; only `_app.tsx` (antd `ConfigProvider` locale `fr_FR`, `colorPrimary` #D0C4B8).
 - No `sitemap.xml`, `robots.txt`, or `manifest.json`. Only SEO asset is `/favicon.ico`. No `apple-touch-icon`, no `/public/seo` dir.
@@ -610,12 +675,13 @@ Provider: **Alliance-Réseaux / Open-System ("OpenPro")**, hosted on `gadget.ope
 - **Init per widget:** `AllianceReseaux.Widget.Instance('Produit', {…})` → `.PreApp('panier.target', '_blank')` → `.Initialise()`.
 
 | Housing | Component | `ui` id | Mount div id |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Le Clos | `LCSTOpenProClos` | OSMB-131925-1 | widget-produit-OSMB-131925-1 |
 | Villa Arty | `LCSTOpenProArty` | OSMB-131925-2 | widget-produit-OSMB-131925-2 |
 | Atelier d'Artistes | `LCSTOpenProAtelier` | OSMB-131925-3 | widget-produit-OSMB-131925-3 |
 
 External assets (loaded on `/contact`):
+
 - CSS: `…/api15/rel/themes/mbp-v2/api.min.css` and `…/api-panier.min.css`
 - JS: `https://gadget.open-system.fr/widgets-libs/rel/noyau-1.0.min.js` (`next/script`, `strategy="lazyOnload"`)
 
@@ -643,6 +709,7 @@ Things that are **thin or missing** in the real source and will need plausible F
 14. **Missing page-specific photos in this branch** — `home/`, `housing/`, `contact/`, `privatisation/`, `service/` folders are not present in the redesign checkout (only the `gallery` WebP set). They must be re-imported from `/tmp/lcst-main` or re-sourced before those pages can render real imagery.
 
 ### Verbatim source typos preserved across this document (do not silently fix)
+
 - "ainsi qu'une **une** grande verrière" (Atelier body)
 - "Table à mangé" (housing + privatisation gallery alt; should be "manger")
 - "Massage **a** domicile" (services list; lowercase "a"); "réalisée par une professionnelle"

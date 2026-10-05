@@ -13,10 +13,6 @@ overrides:
   logform: 2.6.0
   # dedupe @types/pg (direct dep vs @types/connect-pg-simple's ^8 range)
   '@types/pg': 8.16.0
-  # react-hooks 7.1.x turns set-state-in-effect into an error under
-  # website-housing's config; keep the version its original lockfile had
-  # (scoped so website-restaurant keeps its own 7.1.1 resolution)
-  'eslint-config-next@16.2.1>eslint-plugin-react-hooks': 7.0.1
   # Tiptap's optional menus use caret ranges but require exact core/pm peers.
   # Keep them on the same tested release as the admin's editor packages.
   '@tiptap/react@3.30.5>@tiptap/extension-bubble-menu': 3.30.5
@@ -52,9 +48,6 @@ overrides:
   # GHSA-fxqj-rqcc-2cmp and earlier source-map reads/XSS. Tailwind pins an
   # older child exactly; match Next's supported PostCSS release in all builds.
   'postcss@8': 8.5.23
-  # GHSA-952p-6rrq-rcjv / GHSA-48c2-rrv3-qjmp — lint-staged 13 pins both.
-  'lint-staged@13>micromatch': 4.0.8
-  'lint-staged@13>yaml': 2.9.0
   # GHSA-xj6q-8x83-jv6g and later Axios request/prototype advisories.
   'nx@23>axios': 1.20.0
   # GHSA-7w5x-hrqm-74c2 — Nx pins the vulnerable TOML parser exactly.
@@ -103,6 +96,48 @@ allowBuilds:
 minimumReleaseAgeExclude:
   # Exact SDK version required by the reviewed migration design.
   - '@pulumi/pulumi@3.267.0'
+  # Reviewed exact tooling releases and their matching native bindings only.
+  - '@oxfmt/binding-android-arm-eabi@0.72.0'
+  - '@oxfmt/binding-android-arm64@0.72.0'
+  - '@oxfmt/binding-darwin-arm64@0.72.0'
+  - '@oxfmt/binding-darwin-x64@0.72.0'
+  - '@oxfmt/binding-freebsd-x64@0.72.0'
+  - '@oxfmt/binding-linux-arm-gnueabihf@0.72.0'
+  - '@oxfmt/binding-linux-arm-musleabihf@0.72.0'
+  - '@oxfmt/binding-linux-arm64-gnu@0.72.0'
+  - '@oxfmt/binding-linux-arm64-musl@0.72.0'
+  - '@oxfmt/binding-linux-ppc64-gnu@0.72.0'
+  - '@oxfmt/binding-linux-riscv64-gnu@0.72.0'
+  - '@oxfmt/binding-linux-riscv64-musl@0.72.0'
+  - '@oxfmt/binding-linux-s390x-gnu@0.72.0'
+  - '@oxfmt/binding-linux-x64-gnu@0.72.0'
+  - '@oxfmt/binding-linux-x64-musl@0.72.0'
+  - '@oxfmt/binding-openharmony-arm64@0.72.0'
+  - '@oxfmt/binding-win32-arm64-msvc@0.72.0'
+  - '@oxfmt/binding-win32-ia32-msvc@0.72.0'
+  - '@oxfmt/binding-win32-x64-msvc@0.72.0'
+  - '@oxlint/binding-android-arm-eabi@1.87.0'
+  - '@oxlint/binding-android-arm64@1.87.0'
+  - '@oxlint/binding-darwin-arm64@1.87.0'
+  - '@oxlint/binding-darwin-x64@1.87.0'
+  - '@oxlint/binding-freebsd-x64@1.87.0'
+  - '@oxlint/binding-linux-arm-gnueabihf@1.87.0'
+  - '@oxlint/binding-linux-arm-musleabihf@1.87.0'
+  - '@oxlint/binding-linux-arm64-gnu@1.87.0'
+  - '@oxlint/binding-linux-arm64-musl@1.87.0'
+  - '@oxlint/binding-linux-ppc64-gnu@1.87.0'
+  - '@oxlint/binding-linux-riscv64-gnu@1.87.0'
+  - '@oxlint/binding-linux-riscv64-musl@1.87.0'
+  - '@oxlint/binding-linux-s390x-gnu@1.87.0'
+  - '@oxlint/binding-linux-x64-gnu@1.87.0'
+  - '@oxlint/binding-linux-x64-musl@1.87.0'
+  - '@oxlint/binding-openharmony-arm64@1.87.0'
+  - '@oxlint/binding-win32-arm64-msvc@1.87.0'
+  - '@oxlint/binding-win32-ia32-msvc@1.87.0'
+  - '@oxlint/binding-win32-x64-msvc@1.87.0'
+  - oxfmt@0.72.0
+  - oxlint@1.87.0
+  - ultracite@7.12.3
 patchedDependencies:
   # Unpublished GHSA-vfj7-8cjw-p6xm fix; hashed and exercised by audit:prod.
   braces@3.0.3: patches/braces@3.0.3.patch

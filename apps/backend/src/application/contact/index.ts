@@ -1,11 +1,9 @@
-import { Dependencies } from '@infrastructure/di';
+import type { Dependencies } from '@infrastructure/di';
 
-import { buildCreateContactHandler } from './commandHandlers';
+import { buildCreateContactHandler } from './commandHandlers/create-contact';
 
-export const buildContact = (dependencies: Dependencies) => {
-  return {
-    commands: {
-      createContact: buildCreateContactHandler(dependencies),
-    },
-  };
-};
+export const buildContact = (dependencies: Dependencies) => ({
+  commands: {
+    createContact: buildCreateContactHandler(dependencies),
+  },
+});

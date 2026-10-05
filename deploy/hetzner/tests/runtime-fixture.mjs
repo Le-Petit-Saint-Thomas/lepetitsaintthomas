@@ -1,20 +1,46 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm, copyFile, symlink, chmod } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import {
+  mkdtemp,
+  mkdir,
+  writeFile,
+  readFile,
+  rm,
+  copyFile,
+  chmod,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const runtime = fileURLToPath(new URL('../', import.meta.url));
 const repositories = {
-  backend: 'lepetitsaintthomas/backend', restaurant: 'lepetitsaintthomas/web-restaurant',
-  admin: 'lepetitsaintthomas/web-admin', housing: 'lepetitsaintthomas/web-housing',
+  admin: 'lepetitsaintthomas/web-admin',
+  backend: 'lepetitsaintthomas/backend',
+  housing: 'lepetitsaintthomas/web-housing',
+  restaurant: 'lepetitsaintthomas/web-restaurant',
 };
-const image = (service, digit) => `${repositories[service]}@sha256:${digit.repeat(64)}`;
-const previous = { BACKEND_IMAGE: image('backend', '1'), RESTAURANT_IMAGE: image('restaurant', '2'), ADMIN_IMAGE: image('admin', '3'), HOUSING_IMAGE: image('housing', '4') };
-const refsText = refs => Object.entries(refs).map(([key, value]) => `${key}=${value}\n`).join('');
-const parseRefs = text => Object.fromEntries(text.trim().split('\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
+const image = (service, digit) =>
+  `${repositories[service]}@sha256:${digit.repeat(64)}`;
+const previous = {
+  ADMIN_IMAGE: image('admin', '3'),
+  BACKEND_IMAGE: image('backend', '1'),
+  HOUSING_IMAGE: image('housing', '4'),
+  RESTAURANT_IMAGE: image('restaurant', '2'),
+};
+const refsText = (refs) =>
+  Object.entries(refs)
+    .map(([key, value]) => `${key}=${value}\n`)
+    .join('');
+const parseRefs = (text) =>
+  Object.fromEntries(
+    text
+      .trim()
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line) => line.split('='))
+  );
 
 // Only external commands are faked. The scripts, flock, filesystem transactions,
 // child processes and concurrent writers are real Linux behavior.
@@ -123,60 +149,164 @@ if (COMMAND === 'docker') {
 }
 `;
 
-async function fixture(t) {
-  assert.equal(process.platform, 'linux', 'run deployment tests on Linux with real flock (see test-deploy.sh)');
+const fixture = async (t) => {
+  assert.equal(
+    process.platform,
+    'linux',
+    'run deployment tests on Linux with real flock (see test-deploy.sh)'
+  );
   const root = await mkdtemp(path.join(tmpdir(), 'lpst-deploy-test-'));
   const cleanup = [];
   t.after(async () => {
-    for (const callback of cleanup.reverse()) await callback();
-    await rm(root, { recursive: true, force: true });
+    for (const cleanUpFixture of cleanup.toReversed()) {
+      await cleanUpFixture();
+    }
+    await rm(root, { force: true, recursive: true });
   });
   await chmod(root, 0o755);
   await writeFile(`${root}/calls.jsonl`, '', { mode: 0o666 });
   await chmod(`${root}/calls.jsonl`, 0o666);
-  for (const name of ['env', 'scripts', 'state', 'staging', 'bin', 'data/postgres']) await mkdir(path.join(root, name), { recursive: true });
-  for (const service of ['backend', 'postgres', 'restaurant', 'admin', 'housing']) await writeFile(path.join(root, 'env', `${service}.env`), 'FIXTURE_ONLY=not-a-secret\n');
-  await writeFile(path.join(root, 'data/postgres', 'sentinel'), 'database must survive');
+  for (const name of [
+    'env',
+    'scripts',
+    'state',
+    'staging',
+    'bin',
+    'data/postgres',
+  ]) {
+    await mkdir(path.join(root, name), { recursive: true });
+  }
+  for (const service of [
+    'backend',
+    'postgres',
+    'restaurant',
+    'admin',
+    'housing',
+  ]) {
+    await writeFile(
+      path.join(root, 'env', `${service}.env`),
+      'FIXTURE_ONLY=not-a-secret\n'
+    );
+  }
+  await writeFile(
+    path.join(root, 'data/postgres', 'sentinel'),
+    'database must survive'
+  );
   await writeFile(path.join(root, 'image-refs.env'), refsText(previous));
   await writeFile(path.join(root, 'compose.yaml'), 'old compose\n');
   await writeFile(path.join(root, 'Caddyfile'), 'old Caddy\n');
   await writeFile(path.join(root, 'host-Caddyfile'), 'old Caddy\n');
-  for (const name of ['deploy-service.sh', 'apply-config.sh', 'check-service.sh', 'backup-db.sh', 'restore-db.sh']) {
+  for (const name of [
+    'deploy-service.sh',
+    'apply-config.sh',
+    'check-service.sh',
+    'backup-db.sh',
+    'restore-db.sh',
+  ]) {
     const source = path.join(runtime, 'scripts', name);
-    assert.ok(existsSync(source), `${name} is required to implement the deployment contract`);
+    assert.ok(
+      existsSync(source),
+      `${name} is required to implement the deployment contract`
+    );
     await copyFile(source, path.join(root, 'scripts', name));
   }
-  for (const command of ['docker', 'curl', 'caddy', 'systemctl', 'cp', 'age', 'aws']) {
-    await writeFile(path.join(root, 'bin', command), '#!/usr/bin/env node\n' + fakeSource.replaceAll('COMMAND', JSON.stringify(command)), { mode: 0o755 });
+  for (const command of [
+    'docker',
+    'curl',
+    'caddy',
+    'systemctl',
+    'cp',
+    'age',
+    'aws',
+  ]) {
+    await writeFile(
+      path.join(root, 'bin', command),
+      `#!/usr/bin/env node\n${fakeSource.replaceAll('COMMAND', JSON.stringify(command))}`,
+      { mode: 0o755 }
+    );
   }
-  await writeFile(`${root}/env/backup.env`, 'BACKUP_ENDPOINT=https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com\nBACKUP_REGION=auto\nBACKUP_BUCKET=lpst-db-backups\nBACKUP_ACCESS_KEY_ID=backup-fixture-id\nBACKUP_SECRET_ACCESS_KEY=backup-fixture-secret\nAGE_BACKUP_RECIPIENT=age1fixture-only\n', { mode: 0o600 });
+  await writeFile(
+    `${root}/env/backup.env`,
+    'BACKUP_ENDPOINT=https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com\nBACKUP_REGION=auto\nBACKUP_BUCKET=lpst-db-backups\nBACKUP_ACCESS_KEY_ID=backup-fixture-id\nBACKUP_SECRET_ACCESS_KEY=backup-fixture-secret\nAGE_BACKUP_RECIPIENT=age1fixture-only\n',
+    { mode: 0o600 }
+  );
   await writeFile(`${root}/identity`, 'fixture identity', { mode: 0o600 });
-  const env = { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, LPST_ROOT: root, LPST_CADDY_CONFIG: `${root}/host-Caddyfile`, LPST_CONFIG_HISTORY: `${root}/config-history`, LPST_HEALTH_TIMEOUT_SECONDS: '1', FAKE_CALLS: `${root}/calls.jsonl` };
-  for (const key of Object.keys(env)) if (key.startsWith('FAKE_') && key !== 'FAKE_CALLS') delete env[key];
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !key.startsWith('FAKE_') || key === 'FAKE_CALLS'
+      )
+    ),
+    FAKE_CALLS: `${root}/calls.jsonl`,
+    LPST_CADDY_CONFIG: `${root}/host-Caddyfile`,
+    LPST_CONFIG_HISTORY: `${root}/config-history`,
+    LPST_HEALTH_TIMEOUT_SECONDS: '1',
+    LPST_ROOT: root,
+    PATH: `${root}/bin:${process.env.PATH}`,
+  };
+  // Child-process completion is a callback API; keep error and close events on this Promise bridge.
   const start = (name, args = [], overrides = {}) => {
-    const child = spawn('bash', [path.join(root, 'scripts', name), ...args], { env: { ...env, ...overrides }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    let stdout = '', stderr = '';
-    child.stdout.on('data', data => stdout += data);
-    child.stderr.on('data', data => stderr += data);
+    const child = spawn('bash', [path.join(root, 'scripts', name), ...args], {
+      detached: true,
+      env: { ...env, ...overrides },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stderr = '';
+    let stdout = '';
+    child.stdout.on('data', (data) => (stdout += data));
+    child.stderr.on('data', (data) => (stderr += data));
     const result = new Promise((resolve, reject) => {
       child.on('error', reject);
-      child.on('close', (code, signal) => resolve({ code, signal, stdout, stderr }));
+      child.on('close', (code, signal) =>
+        resolve({ code, signal, stderr, stdout })
+      );
     });
     return { child, result };
   };
-  const calls = async () => existsSync(env.FAKE_CALLS) ? (await readFile(env.FAKE_CALLS, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
-  return { root, env, start, beforeCleanup: callback => cleanup.push(callback), run: (name, args, overrides) => start(name, args, overrides).result, calls, refs: async () => parseRefs(await readFile(`${root}/image-refs.env`, 'utf8')) };
-}
+  const calls = async () => {
+    if (!existsSync(env.FAKE_CALLS)) {
+      return [];
+    }
+    const recorded = await readFile(env.FAKE_CALLS, 'utf-8');
+    return recorded
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  };
+  return {
+    beforeCleanup: (callback) => cleanup.push(callback),
+    calls,
+    env,
+    refs: async () =>
+      parseRefs(await readFile(`${root}/image-refs.env`, 'utf-8')),
+    root,
+    run: (name, args, overrides) => start(name, args, overrides).result,
+    start,
+  };
+};
 
-async function stage(f, { refs = false, compose = 'new compose\n', caddy = 'new Caddy\n' } = {}) {
+const stage = async (
+  f,
+  { refs = false, compose = 'new compose\n', caddy = 'new Caddy\n' } = {}
+) => {
   const directory = await mkdtemp(`${f.root}/staging/config.`);
   await mkdir(`${directory}/scripts`);
   await writeFile(`${directory}/compose.yaml`, compose);
   await writeFile(`${directory}/Caddyfile`, caddy);
-  for (const name of ['deploy-service.sh', 'apply-config.sh', 'check-service.sh', 'backup-db.sh', 'restore-db.sh']) await copyFile(`${f.root}/scripts/${name}`, `${directory}/scripts/${name}`);
-  if (refs) await writeFile(`${directory}/image-refs.env`, refsText(previous));
+  for (const name of [
+    'deploy-service.sh',
+    'apply-config.sh',
+    'check-service.sh',
+    'backup-db.sh',
+    'restore-db.sh',
+  ]) {
+    await copyFile(`${f.root}/scripts/${name}`, `${directory}/scripts/${name}`);
+  }
+  if (refs) {
+    await writeFile(`${directory}/image-refs.env`, refsText(previous));
+  }
   return directory;
-}
-
+};
 
 export { runtime, image, previous, refsText, fixture, stage };

@@ -1,5 +1,5 @@
-import nodemailer from 'nodemailer';
-import { IMail } from '@application/interfaces';
+import type { IMail } from '@application/interfaces/i-mail';
+import { createTransport } from 'nodemailer';
 
 export const buildMailSender = (): IMail => {
   // Defaults preserve production behaviour (implicit TLS + auth).
@@ -8,25 +8,25 @@ export const buildMailSender = (): IMail => {
   const requireTLS =
     process.env.MAIL_REQUIRE_TLS === undefined ? secure : process.env.MAIL_REQUIRE_TLS !== 'false';
 
-  const transport = nodemailer.createTransport({
-    host: process.env.MAIL_HOST,
-    port: Number(process.env.MAIL_PORT),
-    secure,
-    requireTLS,
+  const transport = createTransport({
     auth: process.env.MAIL_USER
-      ? { user: process.env.MAIL_USER, pass: process.env.MAIL_PASS }
+      ? { pass: process.env.MAIL_PASS, user: process.env.MAIL_USER }
       : undefined,
+    host: process.env.MAIL_HOST,
     logger: true,
+    port: Number(process.env.MAIL_PORT),
+    requireTLS,
+    secure,
   });
 
   return {
     async send({ to, subject, html, replyTo }) {
       const { response } = await transport.sendMail({
         from: process.env.MAIL_FROM ?? process.env.MAIL_USER,
-        to,
+        html,
         replyTo,
         subject,
-        html,
+        to,
       });
 
       return {

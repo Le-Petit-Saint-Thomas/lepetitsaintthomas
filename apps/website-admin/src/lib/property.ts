@@ -24,15 +24,15 @@ export const PROPERTIES: Property[] = [
     id: 'lpst',
     name: 'Le Petit Saint Thomas',
     shortName: 'Le Petit Saint Thomas',
-    status: 'live',
     siteUrl: 'https://lepetitsaintthomas.com',
+    status: 'live',
   },
   {
     id: 'leclos',
     name: 'Le Clos du Petit Saint Thomas',
     shortName: 'Le Clos',
-    status: 'coming_soon',
     siteUrl: 'https://leclosdupetitsaintthomas.com',
+    status: 'coming_soon',
   },
 ];
 

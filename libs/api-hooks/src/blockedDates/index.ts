@@ -1,7 +1,7 @@
 import useSWR from 'swr';
-import { BlockedDatesResponse } from '../types/blockedDate';
 
 import { API_URL } from '../config/api';
+import type { BlockedDatesResponse } from '../types/blocked-date';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url, { credentials: 'include' });
@@ -27,8 +27,12 @@ export const fromIsoDay = (s: string): Date => {
 
 const buildUrl = (from?: string, to?: string) => {
   const params = new URLSearchParams();
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
+  if (from) {
+    params.set('from', from);
+  }
+  if (to) {
+    params.set('to', to);
+  }
   const qs = params.toString();
   return `${API_URL}/blocked-dates${qs ? `?${qs}` : ''}`;
 };
@@ -37,13 +41,13 @@ const buildUrl = (from?: string, to?: string) => {
 export const useBlockedDates = (from?: string, to?: string) => {
   const { data, error, isLoading, mutate } = useSWR<BlockedDatesResponse>(
     buildUrl(from, to),
-    fetcher,
+    fetcher
   );
 
   return {
     blockedDates: data?.blockedDates || [],
-    isLoading,
     isError: error,
+    isLoading,
     mutate,
   };
 };
@@ -52,13 +56,13 @@ export const useBlockedDates = (from?: string, to?: string) => {
 export const usePublicBlockedDates = (from?: string, to?: string) => {
   const { data, error, isLoading } = useSWR<BlockedDatesResponse>(
     buildUrl(from, to),
-    fetcher,
+    fetcher
   );
 
   return {
     blockedDates: data?.blockedDates || [],
-    isLoading,
     isError: error,
+    isLoading,
   };
 };
 
@@ -74,12 +78,12 @@ export interface BlockDatesInput {
 
 export const blockDates = async (input: BlockDatesInput) => {
   const res = await fetch(`${API_URL}/blocked-dates`, {
-    method: 'POST',
+    body: JSON.stringify(input),
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(input),
+    method: 'POST',
   });
 
   if (!res.ok) {
@@ -92,8 +96,8 @@ export const blockDates = async (input: BlockDatesInput) => {
 
 export const unblockDate = async (date: string): Promise<void> => {
   const res = await fetch(`${API_URL}/blocked-dates/${date}`, {
-    method: 'DELETE',
     credentials: 'include',
+    method: 'DELETE',
   });
 
   if (!res.ok) {

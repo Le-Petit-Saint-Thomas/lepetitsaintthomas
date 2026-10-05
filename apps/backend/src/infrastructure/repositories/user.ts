@@ -1,15 +1,15 @@
-import { PrismaClient } from '@prisma/client';
-import { IUserRepository } from '@application/interfaces';
-import { User, CreateUserInput } from '@domain/entities';
+import type { IUserRepository } from '@application/interfaces/i-user-repository';
+import type { User, CreateUserInput } from '@domain/entities/user';
+import type { PrismaClient } from '@prisma/client';
 
-type Dependencies = {
+interface Dependencies {
   db: PrismaClient;
-};
+}
 
 export const buildUserRepository = ({ db }: Dependencies): IUserRepository => ({
-  findByGoogleId: async (googleId: string): Promise<User | null> => {
-    const user = await db.user.findUnique({
-      where: { googleId },
+  create: async (userData: CreateUserInput): Promise<User> => {
+    const user = await db.user.create({
+      data: userData,
     });
     return user;
   },
@@ -21,6 +21,13 @@ export const buildUserRepository = ({ db }: Dependencies): IUserRepository => ({
     return user;
   },
 
+  findByGoogleId: async (googleId: string): Promise<User | null> => {
+    const user = await db.user.findUnique({
+      where: { googleId },
+    });
+    return user;
+  },
+
   findById: async (id: string): Promise<User | null> => {
     const user = await db.user.findUnique({
       where: { id },
@@ -28,17 +35,10 @@ export const buildUserRepository = ({ db }: Dependencies): IUserRepository => ({
     return user;
   },
 
-  create: async (userData: CreateUserInput): Promise<User> => {
-    const user = await db.user.create({
-      data: userData,
-    });
-    return user;
-  },
-
   update: async (id: string, userData: Partial<CreateUserInput>): Promise<User> => {
     const user = await db.user.update({
-      where: { id },
       data: userData,
+      where: { id },
     });
     return user;
   },

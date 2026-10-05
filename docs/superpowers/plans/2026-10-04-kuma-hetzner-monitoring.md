@@ -57,6 +57,7 @@
 **Files:** Create the config/bootstrap/resource modules and cloud-init above, `infra/tests/monitoring.test.ts` and shared `infra/tests/fixtures/stack.ts`. Modify `infra/index.ts`, `infra/tests/fixtures/run-stack.ts`, `infra/tests/infrastructure.test.ts`, `infra/Pulumi.prod.yaml.example`. Remove only the unused Coolify files introduced by commit `9d8c9cc` and its Dockerfile additions; preserve historical superseded documents.
 
 **Interfaces:**
+
 - Produce `readMonitoringConfig(): MonitoringConfig | undefined`, `renderMonitoringBootstrap(sshPublicKey: string): string`, and `createMonitoringInfrastructure(config: MonitoringConfig): MonitoringHost`.
 - `MonitoringHost = { publicIpv4: pulumi.Output<string>; serverId: pulumi.Output<string> }`.
 - Public `monitoring` config contains `enabled`, `sshPublicKey`, `runtimeEnabled`, `sshHostKey`, `productionSshHostKey`, `published`, `reconcileGeneration`, `ageRecipient`. Fixed server/name/location/image/hostname values come from Global Constraints.
@@ -76,9 +77,16 @@ assert.equal(resource(enabled, 'lpst-kuma-server').inputs.serverType, 'cx23');
 assert.equal(resource(enabled, 'lpst-kuma-server').inputs.location, 'nbg1');
 assert.equal(resource(enabled, 'lpst-kuma-ipv4').inputs.autoDelete, false);
 assert.equal(resource(enabled, 'lpst-kuma-server').inputs.backups, true);
-assert.deepEqual(options(enabled, 'lpst-server').ignoreChanges, ['sshKeys', 'userData', 'publicNets']);
+assert.deepEqual(options(enabled, 'lpst-server').ignoreChanges, [
+  'sshKeys',
+  'userData',
+  'publicNets',
+]);
 assert.equal(commands(provisionOnly).length, 0);
-assert.doesNotMatch(monitoringUserData, /PRIVATE KEY|BOT_TOKEN_SENTINEL|PASSWORD_SENTINEL/);
+assert.doesNotMatch(
+  monitoringUserData,
+  /PRIVATE KEY|BOT_TOKEN_SENTINEL|PASSWORD_SENTINEL/
+);
 ```
 
 - [x] **Step 3: Run the focused tests and record RED.** `pnpm --filter @lpst/infra exec tsx --test tests/monitoring.test.ts`; expected failure is the absent monitoring module/resource graph.
@@ -90,6 +98,7 @@ assert.doesNotMatch(monitoringUserData, /PRIVATE KEY|BOT_TOKEN_SENTINEL|PASSWORD
 **Files:** Create `deploy/monitoring/release-lock.json`, `compose.yaml`, `Caddyfile.template`, `scripts/deploy.sh`, `backup.sh`, `check.sh`, `tests/runtime.test.mjs`, `tests/runtime-fixture.mjs`, `tests/recovery.test.mjs`, `tests/test-monitoring.sh`, `README.md`. Modify `infra/package.json`, `pnpm-lock.yaml` and CI only where needed to run the new test target with Docker.
 
 **Interfaces:**
+
 - `deploy.sh <payload-directory> <payload-sha256> <private|published>` runs as root under the monitoring lock, verifies reviewed bytes and reconciles only project `lpst-monitoring`.
 - `check.sh [--ready]` returns zero for bounded runtime health; `--ready` additionally requires initialized ownership and genuine recovery attestation.
 - `backup.sh <destination-directory> <age-recipient>` returns one completed `.tar.age` pathname on success, with sanitized stderr/nonzero exit on failure. Include a consistent SQLite snapshot, auxiliary data, runtime/managed configuration and release metadata; never the age private identity.
@@ -101,7 +110,10 @@ assert.doesNotMatch(monitoringUserData, /PRIVATE KEY|BOT_TOKEN_SENTINEL|PASSWORD
 ```js
 // Named tests: private persistent runtime; WAL snapshot recovery; failed update.
 assert.equal(compose.services.kuma.ports[0], '127.0.0.1:3001:3001');
-assert.deepEqual(compose.services.kuma.logging.options, { 'max-size': '10m', 'max-file': '3' });
+assert.deepEqual(compose.services.kuma.logging.options, {
+  'max-size': '10m',
+  'max-file': '3',
+});
 assert.equal(await privateRouteStatus(), 503);
 assert.deepEqual(await recoveredMonitorIds(), await sourceMonitorIds());
 assert.equal(await sourceDatabaseHashAfterCorruptRestore(), sourceDatabaseHash);
@@ -117,6 +129,7 @@ assert.equal(await sourceDatabaseHashAfterCorruptRestore(), sourceDatabaseHash);
 **Files:** Create `deploy/monitoring/monitors.json`, `scripts/configure.mjs`, `tests/configuration.test.mjs`. Modify `infra/package.json`, `pnpm-lock.yaml`, monitoring Compose/README and recovery tests for the native configuration client.
 
 **Interfaces:**
+
 - `configure.mjs --url <loopback-or-tunnel-url> --definitions <file> --manifest <private-file>` reads one credentials JSON object on stdin: `{ username: 'maxime', password, productionIpv4, telegram?: { botToken, chatId }, totp?: string }`.
 - Export `reconcileKuma(options: ReconcileOptions): Promise<ReconcileResult>` for the fixture tests; CLI emits only JSON with `{ pushUrl, monitorIds, notificationId, ownerReady }` to a private destination. `pushUrl` is always treated as secret by its caller. `monitorIds` is a stable key-to-ID map; `notificationId` is absent until Telegram is configured.
 - `ReconcileOptions = { url: string; definitions: readonly Record<string, unknown>[]; manifestFile: string; credentials: KumaCredentials }`; `KumaCredentials` is the stdin object above. `ReconcileResult = { pushUrl: string; monitorIds: Record<string, number>; notificationId?: number; ownerReady: boolean }`.
@@ -145,6 +158,7 @@ assert.equal(monitors['host-health'].maxretries, 0);
 **Files:** Create `deploy/monitoring/production/push-host-health.sh`, `install.sh`, `lpst-monitoring-health.service`, `lpst-monitoring-health.timer`, `tests/host-health.test.mjs`, `tests/proxy-secrecy.test.mjs`. Modify only the monitoring Caddy template/tests and monitoring README; existing production scripts/units/installers remain intact.
 
 **Interfaces:**
+
 - Production script invokes `/opt/lpst/scripts/check-host.sh`, sends a generic UP/DOWN result and returns a sanitized failure if delivery fails. Test-only path overrides are supported only in unprivileged fixtures.
 - `production/install.sh <staged-directory> <private-push-input-file> <inactive|active>` installs just `/usr/local/lib/lpst-monitoring/push-host-health.sh`, the two new units and `/etc/lpst-monitoring/health.env` under the shared `/opt/lpst/deploy.lock`. Root owns script/units and mode-0600 input; service runs as `deploy` and systemd reads its private EnvironmentFile. First private installation leaves the new timer inactive; active mode verifies delivery before starting it.
 - Timer runs approximately every 60 seconds; total service timeout is 75 seconds, bounded HTTP delivery timeout 10 seconds. A health failure still attempts a DOWN push; missing delivery is caught by the 180-second push monitor. A public push URL never appears in argv, unit text or raw stdout/stderr.
@@ -156,7 +170,10 @@ assert.equal(monitors['host-health'].maxretries, 0);
 assert.equal((await pulseWithBackupAge(5401)).status, 'down');
 assert.equal((await pulseWithDiskPercent(85)).status, 'down');
 assert.doesNotMatch(capturedArgvAndLogs, /PUSH_TOKEN_SENTINEL/);
-assert.deepEqual(await existingPrivilegedFileHashes(), originalPrivilegedFileHashes);
+assert.deepEqual(
+  await existingPrivilegedFileHashes(),
+  originalPrivilegedFileHashes
+);
 ```
 
 - [x] **Step 2: Run the focused Linux/Caddy tests and record RED.** `bash deploy/monitoring/tests/test-monitoring.sh`; expect absent heartbeat/installer behavior. Existing `check-host.sh` participates with synthetic HTTP/marker/filesystem fixtures, so its real thresholds are exercised.
@@ -169,6 +186,7 @@ assert.deepEqual(await existingPrivilegedFileHashes(), originalPrivilegedFileHas
 **Files:** Create `infra/src/monitoring-artifacts.ts`, `monitoring-runtime.ts`, `infra/tests/monitoring-runtime.test.ts`, `deploy/monitoring/scripts/reconcile.sh`, `docs/operations/kuma-monitoring.md`. Modify config/index/package/lockfile/example, monitoring README and root README/AGENTS only for durable lifecycle commands.
 
 **Interfaces:**
+
 - Consume Tasks 1–4's `MonitoringConfig`, `MonitoringHost`, runtime scripts, configuration CLI and production installer.
 - Produce `readMonitoringArtifacts(): { payloadSha256: string; files: Record<string, string> }` with deterministic hashes and allowlisted public files; no secrets/generated runtime state.
 - Produce `createMonitoringRuntime(config: MonitoringConfig, host: MonitoringHost, productionHost: MonitoringHost): void`. It registers nothing without `config.runtime`; otherwise registers monitoring reconciliation and the production heartbeat installation with an explicit dependency on the secret push result.

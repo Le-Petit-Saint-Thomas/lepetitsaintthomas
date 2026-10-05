@@ -1,97 +1,117 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "./openpro.css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './openpro.css';
 
 @custom-variant dark (&:is(.dark *));
 
 /* Self-hosted Inter (Latin subset) — matches Framer's hosted Inter binary
    so line-wrap counts are identical to bellevoire.framer.website. */
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-400.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-400.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-400-italic.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-400-italic.woff2') format('woff2');
   font-weight: 400;
   font-style: italic;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-500.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-500.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-500-italic.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-500-italic.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-600.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-600.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-600-italic.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-600-italic.woff2') format('woff2');
   font-weight: 600;
   font-style: italic;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-700.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-700.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-700-italic.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-700-italic.woff2') format('woff2');
   font-weight: 700;
   font-style: italic;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-900.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-900.woff2') format('woff2');
   font-weight: 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter/inter-900-italic.woff2") format("woff2");
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-900-italic.woff2') format('woff2');
   font-weight: 900;
   font-style: italic;
   font-display: swap;
-  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Inter Placeholder — Framer's metric-compatible fallback (sourced from Arial)
    to prevent CLS while Inter loads. Used as a sibling fallback in font-family. */
 @font-face {
-  font-family: "Inter Placeholder";
-  src: local("Arial");
+  font-family: 'Inter Placeholder';
+  src: local('Arial');
   size-adjust: 107.89%;
   ascent-override: 89.79%;
   descent-override: 22.36%;
@@ -134,8 +154,9 @@
 
   /* Typography — Inter is self-hosted from Framer's binary (not next/font/google)
      so line-wrap counts match bellevoire.framer.website pixel-for-pixel. */
-  --font-serif: var(--font-instrument-serif), "Times New Roman", serif;
-  --font-sans: "Inter", "Inter Placeholder", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), 'Times New Roman', serif;
+  --font-sans:
+    'Inter', 'Inter Placeholder', ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-serif);
 
   /* Radii — minimal/sharp editorial style */
@@ -251,18 +272,34 @@
 }
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(24px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes char-stagger {
-  from { opacity: 0; transform: translateY(40%); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes marquee-x {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @layer utilities {

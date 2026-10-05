@@ -1,39 +1,41 @@
-import type { Metadata } from "next";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { MenuSection } from "@/components/MenuSection";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { buildAlternates } from "@/config/seo";
+import type { Metadata } from 'next';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
 
-export async function generateMetadata({
+import { Breadcrumbs } from '@/components/breadcrumbs';
+import { MenuSection } from '@/components/menu-section';
+import { buildAlternates } from '@/config/seo';
+
+export const generateMetadata = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
+}): Promise<Metadata> => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "menu" });
+  const t = await getTranslations({ locale, namespace: 'menu' });
   return {
-    title: t("meta.title"),
-    description: t("meta.description"),
-    alternates: buildAlternates(locale, "/menu"),
+    alternates: buildAlternates(locale, '/menu'),
+    description: t('meta.description'),
+    title: t('meta.title'),
   };
-}
+};
 
-export default async function MenuPage({
+const MenuPage = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}) {
+}) => {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("menu");
+  const t = await getTranslations('menu');
 
   return (
     <>
       <Breadcrumbs
         locale={locale}
-        items={[{ name: t("meta.title"), path: "/menu" }]}
+        items={[{ name: t('meta.title'), path: '/menu' }]}
       />
       <MenuSection />
     </>
   );
-}
+};
+export default MenuPage;

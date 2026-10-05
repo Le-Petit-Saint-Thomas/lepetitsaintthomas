@@ -74,7 +74,9 @@
   border-radius: 0;
   font-size: 13px;
   color: #2b2622;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 .lpst-rdp .rdp-day:not(.rdp-disabled):not(.rdp-selected) .rdp-day_button:hover {
   background-color: #f4efe9;

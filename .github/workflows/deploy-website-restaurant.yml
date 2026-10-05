@@ -12,6 +12,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
+      - 'scripts/prepare-husky.mjs'
       - '.dockerignore'
       - '.github/scripts/hetzner-ssh.sh'
       - '.github/workflows/deploy-website-restaurant.yml'

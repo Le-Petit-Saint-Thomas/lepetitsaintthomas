@@ -81,32 +81,10 @@
 
 ## Local verification and operational boundary
 
-Backend: 244 tests across 13 suites, build and lint pass. Gift-card tests also
-pass under America/Los_Angeles (51 cases). Monitoring: focused import 11/11,
-real pinned-container copy 2/2, Linux monitoring 19/19 and infra build pass.
-The full infra run passed 47 TS/mock and 79 Hetzner tests, then failed the
-unchanged killed-client Kuma protocol-timeout test. The same focused test fails
-on archived pre-fix `9abfe25` source, confirming the local baseline limitation.
+Backend: 244 tests across 13 suites, build and lint pass. Gift-card tests also pass under America/Los_Angeles (51 cases). Monitoring: focused import 11/11, real pinned-container copy 2/2, Linux monitoring 19/19 and infra build pass. The full infra run passed 47 TS/mock and 79 Hetzner tests, then failed the unchanged killed-client Kuma protocol-timeout test. The same focused test fails on archived pre-fix `9abfe25` source, confirming the local baseline limitation.
 
-Independent task reviews approved all five local fixes after correcting the
-public route-alias bypass. The final whole-change review found one rollout
-documentation gap: merging to main starts backend deployment. The explicit
-pre-merge credential gate was added in `fc5217c` and its scoped review approved
-the fix with no remaining Critical/Important findings. Local implementation
-and review are complete; the operational work below remains pending.
+Independent task reviews approved all five local fixes after correcting the public route-alias bypass. The final whole-change review found one rollout documentation gap: merging to main starts backend deployment. The explicit pre-merge credential gate was added in `fc5217c` and its scoped review approved the fix with no remaining Critical/Important findings. Local implementation and review are complete; the operational work below remains pending.
 
-Email quotas use rolling windows and reserve on admission, including a later
-validation/transport failure: side effects may already have happened, so rolling
-back could allow repeat mail. A failed legitimate attempt consumes quota and
-can temporarily limit retries. Rejected attempts consume no quota.
+Email quotas use rolling windows and reserve on admission, including a later validation/transport failure: side effects may already have happened, so rolling back could allow repeat mail. A failed legitimate attempt consumes quota and can temporarily limit retries. Rejected attempts consume no quota.
 
-Read-only Make inspection verified the live nine-module pipeline and today's
-successful execution through API201, Sheets, Docs, PDF and Gmail. Its actual
-generated document/PDF has the matching voucher code and expiry. This is
-historical pre-change evidence; local auth and mapping fixtures do not establish
-a new post-change live execution. The protected Make keychain/backend env pair
-and redirect setting must be completed and privately verified **before
-merging into `main`**, which automatically triggers backend deployment after CI.
-CI and `/health` do not verify Make readiness. Deployment and an approved
-controlled run then remain operator work under
-`docs/operations/gift-card-make.md`. No production state was changed.
+Read-only Make inspection verified the live nine-module pipeline and today's successful execution through API201, Sheets, Docs, PDF and Gmail. Its actual generated document/PDF has the matching voucher code and expiry. This is historical pre-change evidence; local auth and mapping fixtures do not establish a new post-change live execution. The protected Make keychain/backend env pair and redirect setting must be completed and privately verified **before merging into `main`**, which automatically triggers backend deployment after CI. CI and `/health` do not verify Make readiness. Deployment and an approved controlled run then remain operator work under `docs/operations/gift-card-make.md`. No production state was changed.

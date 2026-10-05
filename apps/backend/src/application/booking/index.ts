@@ -1,20 +1,17 @@
-import { Dependencies } from '@infrastructure/di';
-import { buildCreateBookingHandler } from './commandHandlers';
-import {
-  buildGetBookingHandler,
-  buildListBookingHandler,
-  buildExportBookingEmailsHandler,
-} from './queryHandlers';
+import type { Dependencies } from '@infrastructure/di';
 
-export const buildBooking = (dependencies: Dependencies) => {
-  return {
-    commands: {
-      createBooking: buildCreateBookingHandler(dependencies),
-    },
-    queries: {
-      getBooking: buildGetBookingHandler(dependencies),
-      listBooking: buildListBookingHandler(dependencies),
-      exportBookingEmails: buildExportBookingEmailsHandler(dependencies),
-    },
-  };
-};
+import { buildCreateBookingHandler } from './commandHandlers/create-booking';
+import { buildExportBookingEmailsHandler } from './queryHandlers/export-booking-emails';
+import { buildGetBookingHandler } from './queryHandlers/get-booking';
+import { buildListBookingHandler } from './queryHandlers/list-booking';
+
+export const buildBooking = (dependencies: Dependencies) => ({
+  commands: {
+    createBooking: buildCreateBookingHandler(dependencies),
+  },
+  queries: {
+    exportBookingEmails: buildExportBookingEmailsHandler(dependencies),
+    getBooking: buildGetBookingHandler(dependencies),
+    listBooking: buildListBookingHandler(dependencies),
+  },
+});

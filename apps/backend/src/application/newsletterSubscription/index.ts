@@ -1,19 +1,15 @@
-import { Dependencies } from '@infrastructure/di';
+import type { Dependencies } from '@infrastructure/di';
 
-import { buildCreateNewsletterSubscriptionHandler } from './commandHandlers';
-import {
-  buildGetNewsletterSubscriptionHandler,
-  buildListNewsletterSubscriptionHandler,
-} from './queryHandlers';
+import { buildCreateNewsletterSubscriptionHandler } from './commandHandlers/create-newsletter-subscription';
+import { buildGetNewsletterSubscriptionHandler } from './queryHandlers/get-newsletter-subscription';
+import { buildListNewsletterSubscriptionHandler } from './queryHandlers/list-newsletter-subscription';
 
-export const buildNewsletterSubscription = (dependencies: Dependencies) => {
-  return {
-    commands: {
-      createNewsletterSubscription: buildCreateNewsletterSubscriptionHandler(dependencies),
-    },
-    queries: {
-      getNewsletterSubscription: buildGetNewsletterSubscriptionHandler(dependencies),
-      listNewsletterSubscription: buildListNewsletterSubscriptionHandler(dependencies),
-    },
-  };
-};
+export const buildNewsletterSubscription = (dependencies: Dependencies) => ({
+  commands: {
+    createNewsletterSubscription: buildCreateNewsletterSubscriptionHandler(dependencies),
+  },
+  queries: {
+    getNewsletterSubscription: buildGetNewsletterSubscriptionHandler(dependencies),
+    listNewsletterSubscription: buildListNewsletterSubscriptionHandler(dependencies),
+  },
+});

@@ -1,15 +1,22 @@
-import net, { AddressInfo, Socket } from 'net';
+import { once } from 'node:events';
+import type { AddressInfo, Socket } from 'node:net';
+import net from 'node:net';
 
-export type CapturedMessage = {
+export interface CapturedMessage {
   mailFrom: string;
   rcptTo: string[];
   /** Raw RFC 5322 message (headers + body), dot-unstuffed, terminator removed. */
   data: string;
-};
+}
+
+const isTcpAddress = (value: AddressInfo | string | null): value is AddressInfo =>
+  value !== null && typeof value === 'object';
 
 const extractAddress = (line: string): string => {
-  const bracketed = line.match(/<([^>]*)>/);
-  if (bracketed) return bracketed[1];
+  const bracketed = line.match(/<(?<address>[^>]*)>/u);
+  if (bracketed) {
+    return bracketed[1];
+  }
   return line.slice(line.indexOf(':') + 1).trim();
 };
 
@@ -34,21 +41,27 @@ export class TestSmtpServer {
   async start(): Promise<number> {
     const server = net.createServer((socket) => this.handleConnection(socket));
     this.server = server;
-    await new Promise<void>((resolve) => {
-      server.listen(0, '127.0.0.1', resolve);
-    });
-    return (server.address() as AddressInfo).port;
+    const listening = once(server, 'listening');
+    server.listen(0, '127.0.0.1');
+    await listening;
+    const address = server.address();
+    if (!isTcpAddress(address)) {
+      throw new Error('SMTP fixture has no TCP address');
+    }
+    return address.port;
   }
 
   async stop(): Promise<void> {
-    this.sockets.forEach((socket) => socket.destroy());
-    await new Promise<void>((resolve, reject) => {
-      if (!this.server) {
-        resolve();
-        return;
-      }
-      this.server.close((err) => (err ? reject(err) : resolve()));
-    });
+    for (const socket of this.sockets) {
+      socket.destroy();
+    }
+    const { server } = this;
+    if (!server) {
+      return;
+    }
+    const closed = once(server, 'close');
+    server.close();
+    await closed;
   }
 
   reset(): void {
@@ -58,7 +71,7 @@ export class TestSmtpServer {
   private handleConnection(socket: Socket): void {
     this.sockets.add(socket);
     socket.on('close', () => this.sockets.delete(socket));
-    socket.setEncoding('utf8');
+    socket.setEncoding('utf-8');
 
     let buffer = '';
     let inData = false;
@@ -72,20 +85,24 @@ export class TestSmtpServer {
           // (empty body) is still found.
           const prefixed = `\r\n${buffer}`;
           const idx = prefixed.indexOf('\r\n.\r\n');
-          if (idx === -1) return;
+          if (idx === -1) {
+            return;
+          }
           const data = prefixed.slice(2, Math.max(2, idx));
           buffer = prefixed.slice(idx + 5);
-          this.messages.push({ mailFrom, rcptTo, data: unstuff(data) });
+          this.messages.push({ data: unstuff(data), mailFrom, rcptTo });
           mailFrom = '';
           rcptTo = [];
           inData = false;
           socket.write('250 OK: queued\r\n');
         } else {
           const eol = buffer.indexOf('\r\n');
-          if (eol === -1) return;
+          if (eol === -1) {
+            return;
+          }
           const line = buffer.slice(0, eol);
           buffer = buffer.slice(eol + 2);
-          const verb = line.split(/[\s:]/)[0].toUpperCase();
+          const verb = line.split(/[\s:]/u)[0].toUpperCase();
           if (verb === 'EHLO' || verb === 'HELO') {
             socket.write('250 test.local\r\n');
           } else if (verb === 'STARTTLS') {
@@ -125,28 +142,35 @@ export class TestSmtpServer {
 const decodeMimeWords = (value: string): string =>
   value
     // RFC 2047: whitespace between two adjacent encoded words is not rendered.
-    .replace(/\?=\s+=\?/g, '?==?')
-    .replace(/=\?[^?]+\?([bqBQ])\?([^?]*)\?=/g, (_match, enc: string, text: string) => {
-      if (enc.toLowerCase() === 'b') return Buffer.from(text, 'base64').toString('utf8');
-      const bytes: number[] = [];
-      for (let i = 0; i < text.length; i += 1) {
-        const c = text[i];
-        if (c === '_') {
-          bytes.push(0x20);
-        } else if (c === '=' && /^[0-9A-Fa-f]{2}$/.test(text.slice(i + 1, i + 3))) {
-          bytes.push(parseInt(text.slice(i + 1, i + 3), 16));
-          i += 2;
-        } else {
-          bytes.push(c.charCodeAt(0));
+    .replaceAll(/\?=\s+=\?/gu, '?==?')
+    .replaceAll(
+      /[=]\?[^?]+\?(?<encoding>[bqBQ])\?(?<text>[^?]*)\?=/gu,
+      (_match, enc: string, text: string) => {
+        if (enc.toLowerCase() === 'b') {
+          return Buffer.from(text, 'base64').toString('utf-8');
         }
+        const bytes: number[] = [];
+        for (let i = 0; i < text.length; i += 1) {
+          const c = text[i];
+          if (c === '_') {
+            bytes.push(0x20);
+          } else if (c === '=' && /^[0-9A-Fa-f]{2}$/u.test(text.slice(i + 1, i + 3))) {
+            bytes.push(Number.parseInt(text.slice(i + 1, i + 3), 16));
+            i += 2;
+          } else {
+            bytes.push(c.codePointAt(0) ?? 0);
+          }
+        }
+        return Buffer.from(bytes).toString('utf-8');
       }
-      return Buffer.from(bytes).toString('utf8');
-    });
+    );
 
-const splitRaw = (raw: string): { headers: string; body: string } => {
+const splitRaw = (raw: string) => {
   const idx = raw.indexOf('\r\n\r\n');
-  if (idx === -1) return { headers: raw, body: '' };
-  return { headers: raw.slice(0, idx), body: raw.slice(idx + 4) };
+  if (idx === -1) {
+    return { body: '', headers: raw };
+  }
+  return { body: raw.slice(idx + 4), headers: raw.slice(0, idx) };
 };
 
 /** Header value with folding unfolded and RFC 2047 encoded words decoded. */
@@ -156,7 +180,7 @@ export const getHeader = (raw: string, name: string): string | undefined => {
   for (let i = 0; i < lines.length; i += 1) {
     if (lines[i].toLowerCase().startsWith(prefix)) {
       let value = lines[i].slice(prefix.length);
-      while (i + 1 < lines.length && /^[ \t]/.test(lines[i + 1])) {
+      while (i + 1 < lines.length && /^[ \t]/u.test(lines[i + 1])) {
         i += 1;
         value += ` ${lines[i].trim()}`;
       }
@@ -167,25 +191,29 @@ export const getHeader = (raw: string, name: string): string | undefined => {
 };
 
 export const decodeQuotedPrintable = (input: string): string => {
-  const joined = input.replace(/=\r\n/g, '');
+  const joined = input.replaceAll('=\r\n', '');
   const bytes: number[] = [];
   for (let i = 0; i < joined.length; i += 1) {
-    if (joined[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(joined.slice(i + 1, i + 3))) {
-      bytes.push(parseInt(joined.slice(i + 1, i + 3), 16));
+    if (joined[i] === '=' && /^[0-9A-Fa-f]{2}$/u.test(joined.slice(i + 1, i + 3))) {
+      bytes.push(Number.parseInt(joined.slice(i + 1, i + 3), 16));
       i += 2;
     } else {
-      bytes.push(joined.charCodeAt(i));
+      bytes.push(joined.codePointAt(i) ?? 0);
     }
   }
-  return Buffer.from(bytes).toString('utf8');
+  return Buffer.from(bytes).toString('utf-8');
 };
 
 /** Message body decoded according to its Content-Transfer-Encoding header. */
 export const decodeBody = (raw: string): string => {
   const { body } = splitRaw(raw);
   const encoding = (getHeader(raw, 'Content-Transfer-Encoding') ?? '7bit').toLowerCase();
-  if (encoding === 'quoted-printable') return decodeQuotedPrintable(body);
-  if (encoding === 'base64') return Buffer.from(body, 'base64').toString('utf8');
+  if (encoding === 'quoted-printable') {
+    return decodeQuotedPrintable(body);
+  }
+  if (encoding === 'base64') {
+    return Buffer.from(body, 'base64').toString('utf-8');
+  }
   return body;
 };
 
@@ -195,8 +223,14 @@ export const decodeBody = (raw: string): string => {
  */
 export const findByRecipient = (
   messages: CapturedMessage[],
-  recipient: string,
-): CapturedMessage | undefined => messages.find((m) => m.rcptTo.includes(recipient));
+  recipient: string
+): CapturedMessage => {
+  const message = messages.find((candidate) => candidate.rcptTo.includes(recipient));
+  if (!message) {
+    throw new Error(`No captured message for ${recipient}`);
+  }
+  return message;
+};
 
 /** Points buildMailSender's env at the given in-process server port. */
 export const configureMailEnv = (port: number): void => {

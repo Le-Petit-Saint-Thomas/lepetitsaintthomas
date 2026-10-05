@@ -59,6 +59,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Validate lint tooling and Git hooks
+        run: pnpm test:tooling
+
+      # Include scripts, deployment tooling and root files outside Nx projects.
+      - name: Check workspace lint and formatting
+        run: pnpm check
+
       # Workflow-only edits can be outside Nx project roots. Always validate
       # their deployment/security contracts without production credentials.
       - name: Validate deployment workflow contracts

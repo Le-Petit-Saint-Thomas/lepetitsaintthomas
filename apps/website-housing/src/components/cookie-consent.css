@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------------------
    vanilla-cookieconsent (orestbida) — Bellevoire re-skin
-   Loaded right after the vendor cookieconsent.css in CookieConsent.tsx, so the
+   Loaded right after the vendor cookieconsent.css in cookie-consent.tsx, so the
    plain `#cc-main` selectors here override the library defaults by cascade
    order (equal specificity, declared later). We map the library's own --cc-*
    theming tokens onto the cream/ink palette + Inter/Instrument-Serif type, then

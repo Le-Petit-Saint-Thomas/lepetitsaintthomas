@@ -1,66 +1,67 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Nav } from "@/components/Nav";
-import { HeroSection } from "@/components/HeroSection";
-import { AboutSection } from "@/components/AboutSection";
-import { HotelsSection } from "@/components/HotelsSection";
-import { ServicesSection } from "@/components/ServicesSection";
-import { BannerSection } from "@/components/BannerSection";
-import { ActivitiesSection } from "@/components/ActivitiesSection";
-import { GallerySection } from "@/components/GallerySection";
-import { ReserveSection } from "@/components/ReserveSection";
-import { Footer } from "@/components/Footer";
-import { StructuredData } from "@/components/StructuredData";
-import { faqJsonLd } from "@/lib/structured-data";
-import { pageMetadata } from "@/lib/seo";
-import type { Locale } from "@/i18n/routing";
-import type { Metadata } from "next";
+import type { Metadata } from 'next';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
-export async function generateMetadata({
+import { AboutSection } from '@/components/about-section';
+import { ActivitiesSection } from '@/components/activities-section';
+import { BannerSection } from '@/components/banner-section';
+import { Footer } from '@/components/footer';
+import { GallerySection } from '@/components/gallery-section';
+import { HeroSection } from '@/components/hero-section';
+import { HotelsSection } from '@/components/hotels-section';
+import { Nav } from '@/components/nav';
+import { ReserveSection } from '@/components/reserve-section';
+import { ServicesSection } from '@/components/services-section';
+import { StructuredData } from '@/components/structured-data';
+import { pageMetadata } from '@/lib/seo';
+import { faqJsonLd } from '@/lib/structured-data';
+
+export const generateMetadata = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
+}): Promise<Metadata> => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "homePage" });
-  return pageMetadata({ locale, path: "", title: t("metaTitle"), description: t("metaDescription") });
-}
+  const t = await getTranslations({ locale, namespace: 'homePage' });
+  return pageMetadata({
+    description: t('metaDescription'),
+    locale,
+    path: '',
+    title: t('metaTitle'),
+  });
+};
 
-export default async function Home({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+const Home = async ({ params }: { params: Promise<{ locale: string }> }) => {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("homePage");
-  const tc = await getTranslations("common");
+  const t = await getTranslations('homePage');
+  const tc = await getTranslations('common');
 
   return (
     <>
-      <StructuredData data={faqJsonLd(locale as Locale)} />
+      <StructuredData data={faqJsonLd(locale)} />
       <Nav />
       <main className="relative w-full">
         <HeroSection />
-        <div className="relative z-[2] flex w-full flex-col gap-[70px] bg-cream pt-[73px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]">
+        <div className="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[73px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]">
           <AboutSection />
           <HotelsSection />
           <ServicesSection />
           <BannerSection
             imageSrc="/photos/gallery/optimized/6- EXT-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-3.webp"
-            imageAlt={t("banner1alt")}
-            bigWords={[t("banner1w1"), t("banner1w2"), t("banner1w3")]}
+            imageAlt={t('banner1alt')}
+            bigWords={[t('banner1w1'), t('banner1w2'), t('banner1w3')]}
             italicWord={2}
-            spacedHeading={t("banner1heading")}
+            spacedHeading={t('banner1heading')}
           />
           <ActivitiesSection />
           <BannerSection
             imageSrc="/photos/gallery/optimized/12-CHAMBRE 3-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-1.webp"
-            imageAlt={t("banner2alt")}
-            bigWords={[t("banner2w1"), t("banner2w2"), t("banner2w3")]}
+            imageAlt={t('banner2alt')}
+            bigWords={[t('banner2w1'), t('banner2w2'), t('banner2w3')]}
             italicWord={1}
-            spacedHeading={t("banner2heading")}
+            spacedHeading={t('banner2heading')}
             subtitleWidth={450}
-            ctaLabel={tc("bookNow")}
+            ctaLabel={tc('bookNow')}
             ctaHref="/book"
           />
           <GallerySection />
@@ -70,4 +71,5 @@ export default async function Home({
       </main>
     </>
   );
-}
+};
+export default Home;

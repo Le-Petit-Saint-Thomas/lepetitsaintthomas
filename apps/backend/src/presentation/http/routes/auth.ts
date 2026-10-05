@@ -1,11 +1,11 @@
-import { IRouter, Request, Response, NextFunction } from 'express';
-import passport from 'passport';
-import { Dependencies } from '@presentation/container';
+import type { User } from '@domain/entities/user';
 import { getGoogleOAuthConfig } from '@infrastructure/auth/config';
-import { User } from '@domain/entities';
+import type { Dependencies } from '@presentation/container';
+import type { IRouter, Request, Response, NextFunction } from 'express';
+import passport from 'passport';
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // oxlint-disable-next-line typescript/no-namespace
   namespace Express {
     interface User {
       id: string;
@@ -36,16 +36,16 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
   router.get(
     '/google',
     passport.authenticate('google', {
-      scope: ['profile', 'email'],
       prompt: 'select_account',
-    }),
+      scope: ['profile', 'email'],
+    })
   );
 
   // Google OAuth callback
   router.get('/google/callback', (req: Request, res: Response, next: NextFunction) => {
     passport.authenticate('google', (err: Error | null, user: User | undefined) => {
       if (err) {
-        logger.error({ message: 'OAuth authentication error', error: err.message });
+        logger.error({ error: err.message, message: 'OAuth authentication error' });
         return res.redirect(`${config.adminClientURL}?error=auth_error`);
       }
 
@@ -55,7 +55,7 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
 
       req.logIn(user, (loginErr) => {
         if (loginErr) {
-          logger.error({ message: 'Error during login', error: loginErr.message });
+          logger.error({ error: loginErr.message, message: 'Error during login' });
           return res.redirect(`${config.adminClientURL}?error=login_error`);
         }
         return res.redirect(`${config.adminClientURL}`);
@@ -65,12 +65,15 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
 
   // Get current user
   router.get('/me', isAuthenticated, (req: Request, res: Response) => {
-    const user = req.user as User;
+    const { user } = req;
+    if (!user) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
     res.json({
-      id: user.id,
-      email: user.email,
       displayName: user.displayName,
+      email: user.email,
       firstName: user.firstName,
+      id: user.id,
       lastName: user.lastName,
       picture: user.picture,
     });
@@ -78,15 +81,15 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
 
   // Check authentication status
   router.get('/status', (req: Request, res: Response) => {
-    if (req.isAuthenticated && req.isAuthenticated()) {
-      const user = req.user as User;
+    if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+      const { user } = req;
       res.json({
         authenticated: true,
         user: {
-          id: user.id,
-          email: user.email,
           displayName: user.displayName,
+          email: user.email,
           firstName: user.firstName,
+          id: user.id,
           lastName: user.lastName,
           picture: user.picture,
         },
@@ -100,12 +103,12 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
   router.post('/logout', (req: Request, res: Response) => {
     req.logout((err) => {
       if (err) {
-        logger.error({ message: 'Error during logout', error: err.message });
+        logger.error({ error: err.message, message: 'Error during logout' });
         return res.status(500).json({ error: 'Logout failed' });
       }
       req.session.destroy((destroyErr) => {
         if (destroyErr) {
-          logger.error({ message: 'Error destroying session', error: destroyErr.message });
+          logger.error({ error: destroyErr.message, message: 'Error destroying session' });
         }
         res.clearCookie('connect.sid');
         return res.json({ success: true });
@@ -116,12 +119,12 @@ export const Auth = ({ dependencies, router }: { dependencies: Dependencies; rou
   router.get('/logout', (req: Request, res: Response) => {
     req.logout((err) => {
       if (err) {
-        logger.error({ message: 'Error during logout', error: err.message });
+        logger.error({ error: err.message, message: 'Error during logout' });
         return res.redirect(`${config.adminClientURL}?error=logout_failed`);
       }
       req.session.destroy((destroyErr) => {
         if (destroyErr) {
-          logger.error({ message: 'Error destroying session', error: destroyErr.message });
+          logger.error({ error: destroyErr.message, message: 'Error destroying session' });
         }
         res.clearCookie('connect.sid');
         return res.redirect(`${config.adminClientURL}`);

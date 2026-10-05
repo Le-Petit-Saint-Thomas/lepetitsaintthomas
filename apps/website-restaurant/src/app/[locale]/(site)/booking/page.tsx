@@ -1,41 +1,43 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { BookingSection } from "@/components/BookingSection";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { buildAlternates } from "@/config/seo";
+import type { Metadata } from 'next';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 
-export async function generateMetadata({
+import { BookingSection } from '@/components/booking-section';
+import { Breadcrumbs } from '@/components/breadcrumbs';
+import { buildAlternates } from '@/config/seo';
+
+export const generateMetadata = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
+}): Promise<Metadata> => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "booking" });
+  const t = await getTranslations({ locale, namespace: 'booking' });
   return {
-    title: t("meta.title"),
-    description: t("meta.description"),
-    alternates: buildAlternates(locale, "/booking"),
+    alternates: buildAlternates(locale, '/booking'),
+    description: t('meta.description'),
+    title: t('meta.title'),
   };
-}
+};
 
-export default async function BookingPage({
+const BookingPage = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}) {
+}) => {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("booking");
+  const t = await getTranslations('booking');
   return (
     <>
       <Breadcrumbs
         locale={locale}
-        items={[{ name: t("meta.title"), path: "/booking" }]}
+        items={[{ name: t('meta.title'), path: '/booking' }]}
       />
       <Suspense>
         <BookingSection />
       </Suspense>
     </>
   );
-}
+};
+export default BookingPage;
