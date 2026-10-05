@@ -1,0 +1,22 @@
+# The fixture image needs dependency manifests and the reviewed patch only.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches/
+!patches/**
+!scripts/
+!scripts/prepare-husky.mjs
+!apps/
+!apps/*/
+!apps/*/package.json
+!libs/
+!libs/*/
+!libs/*/package.json
+!libs/mercurial/*/
+!libs/mercurial/*/package.json
+!infra/
+!infra/package.json
+!tools/
+!tools/graft/
+!tools/graft/package.json

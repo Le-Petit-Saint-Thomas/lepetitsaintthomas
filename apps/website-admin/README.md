@@ -15,6 +15,8 @@ Both are raw-TypeScript workspace packages pulled in via `transpilePackages` (ne
 
 ## Develop
 
+Requires **Node ≥ 22.13** for the workspace's pnpm and Vitest tooling. Volta pins **Node 24.14.1** to match CI and backend workspace checks.
+
 ```sh
 pnpm install                      # repo root
 pnpm nx run website-admin:dev     # http://localhost:3001 (restaurant dev owns 3000)
@@ -30,6 +32,10 @@ pnpm nx run website-admin:start
 ```
 
 `NEXT_PUBLIC_API_URL` is inlined at **build** time and the build fails if it is unset (see `libs/api-hooks/src/config/api.ts`); production uses the committed `.env.production`.
+
+## Tests
+
+`pnpm nx run website-admin:test` runs Vitest in the Node environment; `pnpm nx run website-admin:test:watch` watches the suites. Tests live beside their implementations: `src/lib/async-action.test.mjs` covers pending-state cleanup and final refreshes, and `src/components/tiptapEditor/tiptap-editor.test.mjs` exercises the installed editor schema's bullet and ordered list commands. Keep the editor suite green when updating Tiptap or ProseMirror dependencies.
 
 ## Deploy
 

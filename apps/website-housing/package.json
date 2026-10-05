@@ -26,13 +26,14 @@
     "start": "next start",
     "lint": "ultracite check .",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm run test:i18n && pnpm run test:runtime",
-    "test:i18n": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n-parity.mts",
-    "check": "npm run lint && npm run typecheck && npm run test:i18n && npm run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:i18n": "vitest run src/i18n/messages-parity.test.ts",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "lint:fix": "ultracite fix .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test:runtime": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/runtime-contracts.test.mjs scripts/openpro-polling.test.mjs"
+    "test:runtime": "vitest run src/lib/serialize-json-ld.test.mjs src/lib/gallery-layout.test.mjs src/components/booking/poll-attempt.test.mjs src/components/booking/openpro-embed.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",

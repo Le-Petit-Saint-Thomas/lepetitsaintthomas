@@ -32,7 +32,9 @@ Client identity comes exclusively from Express `req.ip`. Production trusts one p
 
 ## Tests
 
-`pnpm nx run backend:test` runs the jest suite in `tests/` (`jest.config.cjs`): the booking, contact and newsletter mail flows exercised end-to-end against an in-process SMTP server, asserting on the actual messages delivered. These are the real guard on nodemailer runtime behaviour — `@types/nodemailer` is pinned to v6 for the TS 4.8 toolchain while nodemailer itself is v9 (see the root `AGENTS.md` "Sharp edges"). Watch mode: `test:watch`.
+`pnpm nx run backend:test` typechecks the tests, then runs Vitest with V8 coverage (`vitest.config.mts`). Each `.test.ts` lives beside the handler, adapter, route or middleware it exercises; shared HTTP, SMTP and dependency fixtures live in `src/test-support/`. The booking, contact and newsletter mail flows deliver actual messages to an in-process SMTP server, and the mail adapter suite verifies Nodemailer 10's delivery and TLS settings. Watch mode: `pnpm --filter ./apps/backend test:watch`.
+
+Run developer tests on Node 24, as CI does. The workspace TypeScript compiler checks `tsconfig.test.json` independently through `test:typecheck`; production builds retain the backend's TypeScript 4.9 compiler. Tests and support fixtures are excluded from both compilation and asset copying into `dist/`.
 
 ## Deployment
 

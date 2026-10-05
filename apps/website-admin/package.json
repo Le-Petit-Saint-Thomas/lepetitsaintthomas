@@ -6,7 +6,8 @@
     "dev": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "ultracite check .",
     "format": "oxfmt .",
     "lint:fix": "ultracite fix .",
@@ -38,10 +39,10 @@
     "tailwindcss": "^4.3.0"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   },
   "volta": {
-    "node": "22.11.0",
+    "node": "24.14.1",
     "npm": "10.9.9"
   },
   "nx": {

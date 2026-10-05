@@ -37,10 +37,11 @@ The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.
 
 ## Tests
 
-The app has no component test framework — `pnpm test` is just the node scripts in `scripts/`, run in order:
+`pnpm test` runs Vitest in the Node environment. Tests live beside the helpers and i18n configuration they exercise; `pnpm test:watch` watches them during development.
 
-- `pnpm test:i18n` — `scripts/i18n-parity.mts`, FR/EN message-key parity.
-- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrival-date.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. It imports the app's `.ts` source directly, via `--experimental-strip-types` — hence the Node floor below.
+- `pnpm test:i18n` — `src/i18n/messages-parity.test.ts` checks FR/EN keys in the base catalogs and every namespace.
+- `pnpm test:arrival-date` — `src/lib/arrival-date.test.mjs` covers the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. `vitest.config.mts` starts workers with `TZ=America/New_York`: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. The cases also exercise London and Kiritimati devices and both daylight-saving transitions.
+- `pnpm test:runtime` — `src/lib/serialize-json-ld.test.mjs` verifies that JSON-LD data cannot close its script element.
 
 ## SEO
 
@@ -48,13 +49,14 @@ JSON-LD structured data (`src/lib/structured-data.ts`), `src/app/sitemap.ts` (en
 
 ## Development
 
-Requires **Node ≥ 22.6** (`engines.node`) — `pnpm test` strips TypeScript at runtime. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
+Requires **Node ≥ 22.13** (`engines.node`) for the workspace's pnpm and Vitest tooling. Volta pins **Node 24.14.1** to match CI and backend workspace checks. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
 
 ```bash
 pnpm install       # from the repo root
 pnpm dev           # from this directory — http://localhost:3000
 pnpm lint          # Ultracite (Oxlint + Oxfmt)
-pnpm test          # test:i18n + test:arrival-date
+pnpm test          # all colocated Vitest suites
+pnpm test:watch    # watch the suites
 pnpm test:i18n     # FR/EN message-key parity
 pnpm build         # Production build
 pnpm analyze       # Build with the bundle analyzer
@@ -82,12 +84,10 @@ src/
   components/           # nav, footer, page sections, pdfViewer (shared ui primitives live in libs/shared-ui)
   config/               # site.ts, seo.ts (API base URL comes from @lpst/api-hooks)
   hooks/                # newsletter subscription + window hooks (shared SWR data hooks live in libs/api-hooks)
-  i18n/                 # next-intl routing + request config
-  lib/                  # structured data, web vitals, utilities
+  i18n/                 # next-intl routing, request config + message parity test
+  lib/                  # structured data, web vitals, utilities + colocated tests
 messages/{fr,en}/       # per-namespace UI strings (JSON)
 make/                   # Make.com scenario blueprint (PayPal gift-card flow)
 docs/superpowers/       # historical plans/specs
-scripts/
-  i18n-parity.mjs       # FR/EN message-key parity check
-  arrival-date.test.mjs # Paris wall-clock slot → ISO instant (node --test)
+vitest.config.mts       # Node test environment, including non-Paris TZ
 ```

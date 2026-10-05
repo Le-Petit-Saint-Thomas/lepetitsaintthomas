@@ -51,7 +51,7 @@ For behavior changes in Tasks 2–8, run the new focused tests before implementa
 | Infrastructure | `infra/package.json`, `Pulumi.yaml`, `tsconfig.json`, `index.ts`; `src/config.ts`, `src/hetzner.ts`, `src/cloudflare.ts`, `src/bootstrap.ts`; `cloud-init.yaml`; `tests/` |
 | Shared runtime | `deploy/hetzner/compose.yaml`, `Caddyfile`, `image-refs.env.example`, `env/{backend,postgres,restaurant,admin,housing,backup}.env.example` |
 | Host operations | `deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh`; `systemd/lpst-db-backup.{service,timer}` |
-| Backend compatibility | Existing storage adapter, new object-key helper, existing menu routes/mail builder, `.env.example`, focused Jest tests |
+| Backend compatibility | Existing storage adapter, new object-key helper, existing menu routes/mail builder, `.env.example`, focused Vitest tests |
 | Pipelines | Existing four `deploy-*.yml`; new `infra.yml`, `deploy-hetzner-config.yml`, `production-health.yml` |
 | Migration operations | `deploy/hetzner/scripts/{verify-database.sql,rewrite-menu-urls.sql}`; `docs/operations/hetzner-migration.md`; sanitized execution log |
 
@@ -61,9 +61,9 @@ Future file paths below are deliberate deliverables, not claims that those files
 
 **Depends on:** none. **Deliverable:** infrastructure tooling participates in offline CI and all existing app images still install from the single lockfile.
 
-**Files:** Create `infra/package.json`, `infra/Pulumi.yaml`, `infra/tsconfig.json`, `infra/index.ts`, `infra/tests/workspace.test.ts`. Modify `pnpm-workspace.yaml`, `pnpm-lock.yaml`, all four `apps/*/Dockerfile`, `.dockerignore` if needed, and README infrastructure commands.
+**Files:** Create `infra/package.json`, `infra/Pulumi.yaml`, `infra/tsconfig.json`, `infra/index.ts`, `infra/package.test.ts`. Modify `pnpm-workspace.yaml`, `pnpm-lock.yaml`, all four `apps/*/Dockerfile`, `.dockerignore` if needed, and README infrastructure commands.
 
-**Interfaces:** Package name `@lpst/infra`, `nx.name: infra`; scripts `build`/`lint` typecheck, `test` runs `tsx --test tests/*.test.ts`, `preview`/`apply` invoke Pulumi. Preview/apply targets have `cache: false` and no dependency from build/test/lint. `Pulumi.yaml` declares project/runtime without creating a cloud stack.
+**Interfaces:** Package name `@lpst/infra`, `nx.name: infra`; scripts `build`/`lint` typecheck, `test` runs `vitest run`, `preview`/`apply` invoke Pulumi. Preview/apply targets have `cache: false` and no dependency from build/test/lint. `Pulumi.yaml` declares project/runtime without creating a cloud stack.
 
 - [x] **1. Verify baseline and pin tooling.** Inspect resolved Nx projects with `pnpm nx show projects --json` and `pnpm nx show project backend --json`; use the root Node 24/pnpm baseline. Record the starting commit and existing expected audit exception.
 - [x] **2. Add the workspace and scripts.** Include `infra` as a workspace package, install the pinned SDKs/tooling, generate the root lockfile and provide a credential-free initial typecheck/test. Include `infra/package.json` in each app Dockerfile's copied workspace manifests before installation; avoid copying infrastructure secrets/state into images.
@@ -91,7 +91,7 @@ Historical completed scope: the DNS/custom-domain interfaces in this task and it
 
 **Depends on:** Task 1. **Deliverable:** mocked infrastructure tests establish the complete prepare/cutover resource behavior; no real apply.
 
-**Files:** Create `infra/src/{config,hetzner,cloudflare,bootstrap}.ts`, `infra/cloud-init.yaml`, `infra/tests/infrastructure.test.ts`, `infra/Pulumi.prod.yaml.example`. Modify `infra/index.ts`.
+**Files:** Create `infra/src/{config,hetzner,cloudflare,bootstrap}.ts`, `infra/cloud-init.yaml`, `infra/index.test.ts`, `infra/Pulumi.prod.yaml.example`. Modify `infra/index.ts`.
 
 **Interfaces:** `readInfrastructureConfig(): InfrastructureConfig` validates supplied stack configuration. `createHetzner(config: InfrastructureConfig): { publicIpv4: pulumi.Output<string>; serverId: pulumi.Output<string> }`; `createCloudflare(config: InfrastructureConfig, publicIpv4: pulumi.Output<string>): StorageOutputs`; `renderBootstrap(sshPublicKeys: string[]): string`. `StorageOutputs` contains `menusBucketName`, `backupsBucketName`, `r2Endpoint`, `menusPublicBaseUrl`, each a `pulumi.Output<string>`. Export those plus `publicIpv4`, `sshUsername` (`deploy`), `serverId`. `InfrastructureConfig` has exact server defaults, account/active-zone IDs, SSH public keys, optional parallel `sshKeyImportIds` for registered fingerprints, optional import IDs for an already purchased server/Primary IP, existing web record import IDs/types/TTLs/source values, `dnsPhase: 'prepare' | 'cutover'` and initial-adoption flag `importExistingWebRecords` (true initially, false after adoption and during cutover/rollback).
 
@@ -189,7 +189,7 @@ Historical completed scope: the DNS/custom-domain interfaces in this task and it
 
 **Depends on:** Tasks 1–2. **Deliverable:** validated Compose/Caddy files and a deployment command that can update one service, preserve the others and roll back a failed image.
 
-**Files:** Create `deploy/hetzner/compose.yaml`, `Caddyfile`, `image-refs.env.example`, five application/database env examples, scripts `deploy-service.sh`, `apply-config.sh`, `check-service.sh`, and `deploy/hetzner/tests/deployment.test.mjs`. Add an offline script/target to `infra/package.json` for deployment contract checks.
+**Files:** Create `deploy/hetzner/compose.yaml`, `Caddyfile`, `image-refs.env.example`, five application/database env examples, scripts `deploy-service.sh`, `apply-config.sh`, `check-service.sh`, and `deploy/hetzner/scripts/deploy-service.test.mjs`. Add an offline script/target to `infra/package.json` for deployment contract checks.
 
 **Interfaces:** `deploy-service.sh <service> <repository@sha256:digest>` accepts `backend|restaurant|admin|housing`, uses `LPST_ROOT` (default `/opt/lpst`) and the shared lock. `check-service.sh <service>` polls its spec-defined loopback URL for <=120 seconds. `apply-config.sh <unique-staging-directory>` validates and installs shared configuration under that same lock; installed privileged entrypoint is `sudo /usr/local/sbin/lpst-apply-config <unique-staging-directory>`. Image state keys: `BACKEND_IMAGE`, `RESTAURANT_IMAGE`, `ADMIN_IMAGE`, `HOUSING_IMAGE`; Compose uses project `lpst`. Shell scripts run with Bash on the Linux host; test doubles isolate Docker/Caddy/curl calls.
 
@@ -211,7 +211,7 @@ Historical completed scope: the DNS/custom-domain interfaces in this task and it
 
 - [x] **2. Implement runtime files.** Use spec ports, users, limits, health dependencies, persistent DB path and Docker log rotation. Mount backend env read-only at `/repo/apps/backend/.env.production` as well as using `env_file`, and document the exact public URLs from the spec. Preserve Caddy redirects/headers and proxy forwarding for secure sessions. No application secrets in examples; use Compose required-image interpolation so missing image refs fail visibly.
 - [x] **3. Implement scripts.** `flock` covers reading/writing image state, compose update, health and rollback. Stage each invocation uniquely; update refs atomically. Config updates retain prior files, validate Compose/Caddy, avoid unnecessary DB/service recreation, and preserve data. Validate staging paths/content before privileged installation; install the root-owned config helper/sudoers entry during Task 9 bootstrap. One app deploy never installs its old per-app Caddyfile. Bootstrap installation must support PostgreSQL-only startup until data is restored.
-- [x] **4. Validate.** Run `node --test deploy/hetzner/tests/deployment.test.mjs` in a Linux container/runner with `flock`, plus `bash -n` on scripts. Validate populated fake env/image inputs using `docker compose -f deploy/hetzner/compose.yaml --env-file <fixture> config` and `caddy validate --adapter caddyfile --config deploy/hetzner/Caddyfile`. Full production images are built by Task 7/9, not on CPX22.
+- [x] **4. Validate.** Run `pnpm exec vitest run --config deploy/hetzner/vitest.config.mts deploy/hetzner/scripts/deploy-service.test.mjs` in a Linux container/runner with `flock`, plus `bash -n` on scripts. Validate populated fake env/image inputs using `docker compose -f deploy/hetzner/compose.yaml --env-file <fixture> config` and `caddy validate --adapter caddyfile --config deploy/hetzner/Caddyfile`. Full production images are built by Task 7/9, not on CPX22.
 - [x] **5. Commit and hand off.** Suggested commit: `feat(deploy): add shared Hetzner runtime and atomic service rollout`. Record stable on-host file paths and config-install command.
 
 ### Task 6: Add encrypted backups and prove restoration
@@ -240,7 +240,7 @@ Historical completed scope: the DNS/custom-domain interfaces in this task and it
 
 **Depends on:** Tasks 1–6. **Deliverable:** reviewable workflows can deploy either the retained EC2 target or the rehearsed Hetzner host, with automatic target still EC2.
 
-**Files:** Modify `.github/workflows/deploy-{backend,website-restaurant,website-admin,website-housing}.yml`, `ci.yml` only if needed for added offline checks; create `infra.yml`, `deploy-hetzner-config.yml`, `production-health.yml`, `deploy/hetzner/tests/workflows.test.mjs`; update README CI/secrets documentation.
+**Files:** Modify `.github/workflows/deploy-{backend,website-restaurant,website-admin,website-housing}.yml`, `ci.yml` only if needed for added offline checks; create `infra.yml`, `deploy-hetzner-config.yml`, `production-health.yml`, `.github/workflows/deployment.test.mjs`; update README CI/secrets documentation.
 
 **Interfaces:** Repo variable `DEPLOY_TARGET=ec2|hetzner` (absent means EC2); manual app input `target=current|hetzner` defaults `current`. Preserve per-app GitHub environments. Hetzner repo/environment secret names: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`; retain repo-level `DOCKER_USERNAME`/`DOCKER_PASSWORD`. New `infrastructure` environment contains `PULUMI_ACCESS_TOKEN`, `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN`; repo variable `PULUMI_STACK` contains `<owner>/lepetitsaintthomas/prod`. Set `HETZNER_HOST` from verified stack output during setup; verify its SSH fingerprint out of band. Configuration/health jobs must receive the same verified Hetzner connection secrets.
 
@@ -267,7 +267,7 @@ Historical completed scope: the DNS/custom-domain interfaces in this task and it
 
 **Depends on:** Tasks 2–7. **Deliverable:** a reproducible rehearsal/cutover/rollback procedure using the exact code and interfaces above.
 
-**Files:** Create `deploy/hetzner/scripts/verify-database.sql`, `rewrite-menu-urls.sql`, `deploy/hetzner/tests/migration.test.mjs`, `rehearsal.test.mjs`, `docs/operations/hetzner-migration.md`, `docs/operations/hetzner-migration-execution.md`. Update README with runbook entry and infra test inputs with the executable runbook dependency.
+**Files:** Create `deploy/hetzner/scripts/verify-database.sql`, `rewrite-menu-urls.sql`, `deploy/hetzner/scripts/rewrite-menu-urls.test.mjs`, `rehearsal.test.mjs`, `docs/operations/hetzner-migration.md`, `docs/operations/hetzner-migration-execution.md`. Update README with runbook entry and infra test inputs with the executable runbook dependency.
 
 **Interfaces:** URL rewrite SQL accepts psql variables `old_base` and `new_base`, both full approved URL prefixes with trailing `/`; quoted psql variables prevent injection. Run inside one transaction and change only matching `Menu.pdfUrl` values. Verification reports actual counts for every public table, migration history/session coverage and outstanding legacy menu URL count, not customer contents. Run through `docker compose exec -T postgres psql` over SSH; no DB host port is introduced.
 
@@ -361,7 +361,7 @@ Keep detailed sanitized evidence in `docs/operations/hetzner-migration-execution
 ### Task 1 evidence — 2026-10-02
 
 - Started from `e4b7edad40032b7c3dabd04d9dbb4ef5ba2e0259` on `codex/hetzner-migration-plan` in the existing isolated worktree. Used Node 24.14.1 and pnpm 11.8.0; the initial frozen install and root tests passed. Resolved Nx projects/backend targets matched the existing six-project baseline and retained the `prisma:generate` dependencies.
-- `node --test infra/tests/workspace.test.ts` initially failed both assertions for the absent workspace. After implementation, `pnpm nx run-many -t build,test,lint --projects=infra --skipNxCache` passed build/lint typechecks and 2/2 integration tests. They resolve real workspace membership, uncached preview/apply and all three root task graphs without executing cloud targets.
+- `pnpm --filter @lpst/infra exec vitest run package.test.ts` initially failed both assertions for the absent workspace. After implementation, `pnpm nx run-many -t build,test,lint --projects=infra --skipNxCache` passed build/lint typechecks and 2/2 integration tests. They resolve real workspace membership, uncached preview/apply and all three root task graphs without executing cloud targets.
 - `pnpm install --frozen-lockfile` passed. `CI=true NX_DAEMON=false pnpm test --skipNxCache` passed all four test targets: backend 4 suites / 11 tests, restaurant 4 timezone checks plus 304-key i18n parity, housing 222-key parity, infra 2 integration tests. The host's `NO_COLOR` was unset to avoid its conflict with Nx's `FORCE_COLOR`.
 - All four repo-root `docker build --platform linux/amd64` checks exited 0: backend `--target builder`; restaurant/admin `--target BUILD_IMAGE` with `NEXT_PUBLIC_API_URL=https://api.lepetitsaintthomas.com`; housing `--target dependencies`. Both website build stages also passed their production frozen installs. Offline containers inspected each resulting image and found only `infra/package.json` under `/repo/infra`, with no infra source, stack configuration or state.
 - All existing direct dependency versions/specifiers and pnpm overrides are unchanged; the backend lockfile importer is identical and its own compiler remains TypeScript 4.9.5 from the existing `^4.8.4` range. pnpm rebinds Next/next-intl's optional `@opentelemetry/api` peer and Commitlint's transitive cosmiconfig/ts-node TypeScript peer from 5.4.2 to 5.9.3. The existing JavaScript Commitlint configuration accepted the task's commit message. `allowBuilds` adds esbuild for tsx and explicitly disables protobufjs's warning-only postinstall; the release-age exclusion is limited to the exact design-pinned Pulumi SDK.

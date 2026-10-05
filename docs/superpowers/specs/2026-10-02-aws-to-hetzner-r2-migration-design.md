@@ -143,7 +143,7 @@ After at least seven healthy days, one successful automatic deployment per app, 
 
 ## Evidence and completion
 
-Repository tasks prove behavior with Pulumi mocks, existing backend Jest tests, deployment command fakes, Compose/Caddy validation and relevant Docker builds. Operational tasks record sanitized dates, image digests, DNS evidence, row/object counts, delivery/restore outcomes and CI run links in an execution log. Never commit credentials, dumps, customer data, session contents or SMTP transcripts.
+Repository tasks prove behavior with Pulumi mocks, existing backend Vitest tests, deployment command fakes, Compose/Caddy validation and relevant Docker builds. Operational tasks record sanitized dates, image digests, DNS evidence, row/object counts, delivery/restore outcomes and CI run links in an execution log. Never commit credentials, dumps, customer data, session contents or SMTP transcripts.
 
 Completion means all four canonical sites work over HTTPS; auth/cookies/redirects work; booking/contact/newsletter/gift-card/menu functions preserve behavior; automatic deployments target Hetzner; backups restore; monitored memory/disk fit CPX22; rollback is documented; and selected obsolete AWS charges cease. Repository preparation alone is not production migration completion.
 

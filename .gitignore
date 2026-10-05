@@ -6,6 +6,7 @@ node_modules/
 dist/
 .next/
 coverage/
+.vitest/
 .DS_Store
 
 # Hetzner runtime secrets/state are transferred privately, never committed.

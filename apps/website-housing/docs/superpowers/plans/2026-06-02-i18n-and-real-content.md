@@ -42,73 +42,17 @@ git commit -m "chore(i18n): add next-intl dependency"
 
 ### Task 0.2: Message-parity test harness
 
-A guardrail test that fails if `fr.json` and `en.json` have different key sets, or if `content/fr.ts` and `content/en.ts` diverge in shape. This is the TDD anchor for the whole migration.
+The guardrail compares the nested key sets in FR/EN message catalogs. The harness was migrated to colocated Vitest cases on 2026-10-05; its current implementation is `src/i18n/messages-parity.test.ts` and covers the base catalogs plus every namespace pair, including missing English namespace files and invalid message objects.
 
-**Files:**
+**Files:** `src/i18n/messages-parity.test.ts`, `vitest.config.mts`, `package.json`.
 
-- Create: `scripts/i18n-parity.mjs`
-- Modify: `package.json` (add `"test:i18n": "node scripts/i18n-parity.mjs"`)
+- [ ] **Step 1: Write the parity cases beside the i18n configuration**
 
-- [ ] **Step 1: Write the parity checker**
+Use explicit Vitest imports and resolve message files relative to the test's URL. Compare keys in both directions for the base catalogs and each namespace.
 
-```js
-// scripts/i18n-parity.mjs
-import fs from 'node:fs';
-import path from 'node:path';
+- [ ] **Step 2: Run the guardrail**
 
-const ROOT = process.cwd();
-const fail = (m) => {
-  console.error('❌ ' + m);
-  process.exitCode = 1;
-};
-
-function keysOf(obj, prefix = '') {
-  const out = [];
-  for (const [k, v] of Object.entries(obj)) {
-    const key = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v))
-      out.push(...keysOf(v, key));
-    else out.push(key);
-  }
-  return out.sort();
-}
-
-const fr = JSON.parse(
-  fs.readFileSync(path.join(ROOT, 'messages/fr.json'), 'utf8')
-);
-const en = JSON.parse(
-  fs.readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8')
-);
-const fk = keysOf(fr),
-  ek = keysOf(en);
-const missingEn = fk.filter((k) => !ek.includes(k));
-const missingFr = ek.filter((k) => !fk.includes(k));
-if (missingEn.length)
-  fail(`Keys in fr.json missing from en.json: ${missingEn.join(', ')}`);
-if (missingFr.length)
-  fail(`Keys in en.json missing from fr.json: ${missingFr.join(', ')}`);
-if (!process.exitCode)
-  console.log(`✅ message keys in parity (${fk.length} keys)`);
-```
-
-- [ ] **Step 2: Create placeholder message files so the test can run**
-
-```bash
-mkdir -p messages
-echo '{}' > messages/fr.json
-echo '{}' > messages/en.json
-```
-
-- [ ] **Step 3: Add script + run**
-
-Add to `package.json` scripts: `"test:i18n": "node scripts/i18n-parity.mjs"`. Run: `npm run test:i18n` Expected: `✅ message keys in parity (0 keys)`
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add scripts/i18n-parity.mjs package.json messages/fr.json messages/en.json
-git commit -m "test(i18n): add message-key parity guardrail"
-```
+Run: `pnpm test:i18n` Expected: all catalog and namespace cases pass. `pnpm test` also includes this suite.
 
 ---
 
@@ -839,7 +783,7 @@ Update `heroImageOverrides`, `staggeredGalleryOverrides`, `roomsImageOverrides`,
 
 ### After Phase 3 (real FR content + rebrand)
 
-- **Per-namespace message files.** Instead of one `messages/{fr,en}.json`, page/section copy lives in `messages/<locale>/<ns>.json` merged in `request.ts` (`NAMESPACES` list). This let ~18 wiring agents each own one file with zero conflicts. Parity test (`scripts/i18n-parity.mjs`) was upgraded to compare the base + every namespace pair.
+- **Per-namespace message files.** Instead of one `messages/{fr,en}.json`, page/section copy lives in `messages/<locale>/<ns>.json` merged in `request.ts` (`NAMESPACES` list). This let ~18 wiring agents each own one file with zero conflicts. Parity test (`src/i18n/messages-parity.test.ts`) compares the base + every namespace pair.
 - **Wiring fanned out via a Workflow** (one agent per component/page): each replaced hardcoded English with `t()`, wrote `fr/<ns>.json` + `en/<ns>.json` (FR + EN together), and did its structural fixes (logo, hrefs, image overrides). Agents also caught and re-themed extra Bellevoire/Paris strings I hadn't mapped. Two legal namespaces (`legalPagePrivacy`, `legalPageTerms`) had to be registered in `request.ts` after the fact.
 - **Hero + home `page.tsx` + on-site section done by hand** (most layout-delicate). Giant fit-text "Bellevoire" wordmark → the real `logo-white.svg` (width-capped + scrim for legibility). On-site experiences reuse a generalized `ServicesSection({source,ns,ctaHref,ctaLabelKey})` rather than a new component.
 - **Locale-safe Link sweep:** all 11 remaining `next/link` imports → `@/i18n/navigation` (the section components were losing locale on navigation). `notFound` stays on `next/navigation`.

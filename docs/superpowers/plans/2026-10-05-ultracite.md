@@ -4,7 +4,7 @@
 
 **Goal:** Replace package-local ESLint/Prettier and abandoned hooks with Ultracite, Oxlint, Oxfmt, and root Git hooks.
 
-**Architecture:** A root Oxlint config extends core, React, Next, and anti-slop; backend tests also receive scoped Jest rules. A root Oxfmt config and pinned root dependencies serve package scripts, CI, and Husky/lint-staged. Keep existing typechecks and Prisma formatting.
+**Architecture:** A root Oxlint config extends core, React, Next, and anti-slop; backend tests also receive scoped Vitest rules. A root Oxfmt config and pinned root dependencies serve package scripts, CI, and Husky/lint-staged. Keep existing typechecks and Prisma formatting.
 
 **Tech stack:** pnpm 11, Nx 23, Ultracite 7, Oxlint, Oxfmt, Husky, lint-staged.
 
@@ -23,7 +23,7 @@
 - Hooks must fix only staged files and preserve partially staged changes through lint-staged.
 - Root prepare must succeed for production/CI and filtered Docker installs without Git or dev dependencies.
 - Shared config changes must invalidate Nx lint caches.
-- Next and Jest rules must apply to their intended source files without linting generated output.
+- Next and Vitest rules must apply to their intended source files without linting generated output.
 - The initial migration must expose remaining lint debt honestly instead of silently disabling the requested presets.
 
 ### Task 1: Shared tooling and package migration

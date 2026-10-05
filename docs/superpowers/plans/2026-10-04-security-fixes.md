@@ -6,7 +6,7 @@
 
 **Architecture:** Keep the current runtime and application boundaries. Treat container output as untrusted input, bind OAuth callbacks to the initiating session, serialize spreadsheet cells safely, and bound public email side effects before executing handlers. Choose the gift-card authorization contract only after inspecting the live Make.com scenario.
 
-**Tech Stack:** Bash/Python, Docker, Express/Passport, TypeScript 4.8, Prisma, Jest, pnpm/Nx.
+**Tech Stack:** Bash/Python, Docker, Express/Passport, TypeScript 4.8, Prisma, Vitest, pnpm/Nx.
 
 **Spec:** User's five requested fixes; supporting source analysis is in `/Users/maximebourmaud/.codex/visualizations/2026/10/04/01a10802-6f7a-7b43-ba73-67f9f88b13c1/security-review/review.md`.
 
@@ -29,7 +29,7 @@
 
 ### Task 1: Monitoring container output boundary
 
-**Files:** Modify `deploy/monitoring/scripts/reconcile.sh`; create a focused safe-import helper under the same directory if needed; add `deploy/monitoring/tests/manifest-import.linux.test.mjs`; update payload allowlists/tests only when required.
+**Files:** Modify `deploy/monitoring/scripts/reconcile.sh`; create a focused safe-import helper under the same directory if needed; add `deploy/monitoring/scripts/import-managed.linux.test.mjs`; update payload allowlists/tests only when required.
 
 **Interfaces:** Consume the existing managed manifest emitted by `configure.mjs`. Produce a validated regular host `state/managed.json` via atomic replacement, mode `0600`, without following source or destination symlinks.
 
@@ -39,7 +39,7 @@
 
 ### Task 2: OAuth login CSRF
 
-**Files:** Modify `apps/backend/src/infrastructure/auth/passport.ts`; add `apps/backend/tests/presentation/oauth.test.ts` and local fixture helpers if necessary.
+**Files:** Modify `apps/backend/src/infrastructure/auth/passport.ts`; add `apps/backend/src/presentation/http/routes/auth.test.ts` and local fixture helpers if necessary.
 
 **Interfaces:** Enable Passport's session-backed OAuth state. Keep `/auth/google`, callback redirects, domain checks and authenticated UI response formats unchanged.
 
@@ -49,7 +49,7 @@
 
 ### Task 3: CSV formula injection
 
-**Files:** Modify `apps/backend/src/application/booking/queryHandlers/exportBookingEmails.ts`; create a focused CSV helper if useful; add `apps/backend/tests/application/exportBookingEmails.test.ts`.
+**Files:** Modify `apps/backend/src/application/booking/queryHandlers/exportBookingEmails.ts`; create a focused CSV helper if useful; add `apps/backend/src/application/booking/queryHandlers/export-booking-emails.test.ts`.
 
 **Interfaces:** Keep `email,firstName,lastName` and the authenticated CSV download contract. Quote CSV fields and escape doubled quotes; prefix spreadsheet formula-triggering cells with an apostrophe, including full-width formula characters and triggers after leading whitespace/control characters.
 
@@ -59,7 +59,7 @@
 
 ### Task 4: Public email abuse
 
-**Files:** Add `apps/backend/src/presentation/http/middlewares/publicEmailLimit.ts` (follow actual middleware directory convention); wire it into the app/routes for POST contact, booking and newsletter subscription; add `apps/backend/tests/presentation/publicEmailLimit.test.ts`; document single-instance behavior and thresholds in the backend README.
+**Files:** Add `apps/backend/src/presentation/http/middlewares/publicEmailLimit.ts` (follow actual middleware directory convention); wire it into the app/routes for POST contact, booking and newsletter subscription; add `apps/backend/src/presentation/http/middlewares/public-email-limit.test.ts`; document single-instance behavior and thresholds in the backend README.
 
 **Interfaces:** One limiter instance per app. Shared quotas across the three public routes: 10 accepted submissions per IP per 15 minutes, 100 per IP per 24 hours, 3 per normalized recipient per hour, 10 per recipient per 24 hours, and 200 accepted submissions globally per hour. Return `429` with `Retry-After` before command side effects. Bound distinct active key storage to 10,000 entries and fail closed when full; expire stale keys. Derive IP from the trusted Express proxy configuration, never directly from client headers. Suppress identical repeat submissions in the same 15-minute interval.
 
