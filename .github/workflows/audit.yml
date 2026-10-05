@@ -9,7 +9,8 @@
 # parser depth guard through pnpm's hashed patch; audit:prod verifies that
 # mitigation against the installed production dependency before excluding
 # only this advisory. Remove the backport/exception once upstream ships a fix.
-# It gates nothing: PR CI and the deploy workflows do not depend on it.
+# Renovate waits for this check before automerging. PR CI and the deploy
+# workflows do not depend on it.
 name: Audit
 
 on:
