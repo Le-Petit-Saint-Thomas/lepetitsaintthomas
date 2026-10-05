@@ -2,7 +2,7 @@
   "name": "lepetitsaintthomas",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "pnpm@11.8.0",
+  "packageManager": "pnpm@11.28.4",
   "scripts": {
     "audit:prod": "pnpm --filter ./apps/backend exec jest --runInBand tests/infrastructure/bracesSecurity.test.ts && pnpm audit --audit-level=high --prod",
     "build": "nx run-many -t build",
