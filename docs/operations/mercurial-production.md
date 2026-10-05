@@ -61,6 +61,8 @@ The domain is attached to the Vercel project. Check its domain configuration for
 
 `.github/workflows/deploy-mercurial.yml` publishes only `main` to Vercel Production after this exact commit passes `ci.yml`. No Git integration runs Preview deployments; `apps/mercurial/vercel.json` disables automatic Git deploys. The deployment environment is `mercurial`; only its `VERCEL_TOKEN` secret is needed in GitHub. Database/auth/provider secrets stay in Vercel. Manual dispatch is restricted to `main` and is an operator override of the CI gate.
 
+Use a [Vercel API token scoped to this project](https://vercel.com/docs/rest-api/authentication/create-an-auth-token) for `VERCEL_TOKEN`, with an explicit expiration and documented rotation date. Do not copy the interactive CLI's rotating OAuth bearer token: a local refresh invalidates the copied credential, and GitHub cannot refresh it.
+
 From the root, with Node 22:
 
 ```sh
@@ -83,3 +85,5 @@ Keep the previous working Vercel deployment for rollback. Roll back the app arti
 ## Migration verification (2026-10-05)
 
 The imported candidate passed 3,739 tests across 150 files on Node 22, with all conditional PostgreSQL suites enabled. Fresh migrations and populated legacy preservation passed on disposable PostgreSQL 17. Typecheck and Next production build passed. The artifact verifier passed five route traces, isolated PDF extraction/scan/text rendering and 17 unauthenticated HTTP boundaries. Evidence tools passed 12 worker tests and the scoring suite; root tooling (5 tests), deployment contracts (21 tests), workspace check and production dependency audit passed. The audit retains only the existing locally patched braces exception, verified by 20 security regression tests. Test concurrency is capped at two files because each can own database clients and bounded PDF child processes. These checks are synthetic and do not assert live model/business qualification.
+
+The merged commit `8e042fd87165a8d6352a85bc8b852985e5c17d4a` passed CI and was published as Production deployment `dpl_5xHrYTEcGcouzG48FXfsZjwG7KJL`. Its build connected to the retained Neon database and found all eight committed migrations applied. Strict HTTPS returned 200 from `/api/auth/ok`; anonymous inventory access returned 401. Normal Google sign-in with the existing business account succeeded, and authenticated inventory access returned 200. The authenticated PDF diagnostic returned 200 on Vercel Linux Node `22.23.2`, with `pageCount: 1`, `scanRendered: true`, `textRendered: true` and `nativeLayoutVerified: true`. These live checks qualify the deployed auth/database connection and synthetic PDF runtime; they do not measure provider accuracy or real business admission. After qualification, set `MERCURIAL_VERIFY_RUNTIME=0` and redeploy before retiring the previous working deployment.
