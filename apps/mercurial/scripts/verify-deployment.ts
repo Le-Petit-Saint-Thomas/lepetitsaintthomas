@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ import { syntheticInvoice, syntheticPdf } from "../lib/testing/synthetic-pdf";
 import { hasVisibleInk } from "../lib/testing/rendered-text";
 import { PDF_WORKER_SOURCE } from "../lib/extraction/worker-source";
 import { verifyRuntimeLogging } from "./verify-runtime-logging";
+import { copyStandaloneRuntime } from "./copy-standalone-runtime";
 
 /** Smoke the files actually traced by Next, without access to the source node_modules. */
 async function main() {
@@ -104,10 +105,8 @@ process.stdout.write("ok");`;
       throw new Error("Packaged JPEG renderer failed");
     if (!await hasVisibleInk(jpeg.image)) throw new Error("Packaged PDF JPEG rendered blank");
     // Run the same isolated standalone server that the Docker image contains.
-    await cp(path.resolve(".next/standalone"), runtime, { recursive: true, dereference: true });
-    await cp(path.resolve(".next/static"), path.join(runtimeApp, ".next/static"), { recursive: true });
-    if (existsSync("public")) await cp(path.resolve("public"), path.join(runtimeApp, "public"), { recursive: true });
-    await verifyRuntimeLogging(runtimeApp);
+    const standaloneApp = await copyStandaloneRuntime(process.cwd(), runtime);
+    await verifyRuntimeLogging(standaloneApp);
     console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction, PNG/JPEG rendering and visible text; Node ${process.versions.node}.`);
   } finally { await rm(runtime, { recursive: true, force: true }); }
 }

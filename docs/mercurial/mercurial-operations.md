@@ -4,7 +4,7 @@
 
 The hosting/auth migration preserves existing Neon business tables, local users, memberships and Google/Gmail connections. Managed Neon Auth binds fresh Google sessions to the retained local user IDs; old browser sessions require sign-in again. Code models use Mercurial names while physical `v2_*` maps and all committed migrations remain unchanged. Apply future schema changes with Prisma migrations, never `db push`.
 
-All interactive business access uses an authenticated establishment membership. Jobs also verify membership. Use separate preview and production databases, storage credentials and Gmail consent. The Mercurial collector maintains its own checkpoint so messages processed by the old application can be revisited.
+All interactive business access uses an authenticated establishment membership. Jobs also verify membership. Any future isolated qualification needs disposable resources and separate storage/Gmail consent; the current production deployment has no preview origins or credentials. The Mercurial collector maintains its own checkpoint so messages processed by the old application can be revisited.
 
 Current hosting, managed Auth, Worker activation and actual cutover status are owned by [production operations](../operations/mercurial-production.md). The development qualification records below describe their historical environments.
 
@@ -12,7 +12,7 @@ Current hosting, managed Auth, Worker activation and actual cutover status are o
 
 Use Node 22 and the root-pinned pnpm 11.28.4. The server requires PostgreSQL through `@prisma/adapter-pg`; transaction simulation is not supported. Keep `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, Google client credentials, Gmail encryption key, R2 credentials and the extraction provider key in server-side secret storage.
 
-Register `{NEON_AUTH_BASE_URL}/callback/google` for managed sign-in in Neon, and `{MERCURIAL_URL}/api/mailboxes/google/callback` for separate Gmail read-only consent. Configure Google only and disable email/password in Neon. `MERCURIAL_URL` is the canonical app origin. The default sign-in domain remains `lepetitsaintthomas.com`. Preserve `GMAIL_TOKEN_ENCRYPTION_KEY` when retaining existing connections. A fresh isolated preview with no copied connections can use its own key.
+Keep the managed `{NEON_AUTH_BASE_URL}/callback/google` registered, plus the app's `{MERCURIAL_URL}/api/auth/callback/google` proof exchange and `{MERCURIAL_URL}/api/mailboxes/google/callback` for separate Gmail read-only consent. Configure only Google and disable password methods in Neon. Valid OTP still creates a managed session despite those flags, so the app also requires its signed Google proof bound to the exact fresh managed session before local binding or business access; [production operations](../operations/mercurial-production.md) owns that contract. `MERCURIAL_URL` is the canonical app origin. The default sign-in domain remains `lepetitsaintthomas.com`. Preserve `GMAIL_TOKEN_ENCRYPTION_KEY` when retaining existing connections. A disposable qualification environment with no copied connections can use its own key.
 
 New originals require private R2 storage. Existing legacy locators remain readable through the compatibility reader. Do not configure a public bucket or expose object locators in client responses. A missing storage or provider credential is an operational failure, not permission to discard a PDF or silently advance a Gmail cursor.
 
@@ -106,7 +106,7 @@ For application rollback, redeploy the recorded legacy application revision agai
 
 An isolated Preview recovery exercise on 29 September 2026 passed: a read-only PostgreSQL 18 snapshot restored into a new disposable local PostgreSQL 18 instance with matching counts for all 34 public tables, 340 column definitions, eight migration records and the saved synthetic export payload hash. A known synthetic R2 original was copied to a unique private restore prefix, read back with the same hash, then only that new copy was deleted. The source object and Preview database were untouched. This verifies backup restoration; it does not claim an executed legacy application rollback or a production recovery.
 
-## Isolated qualification environment
+## Historical isolated qualification environment
 
 The development qualification uses Neon branch `br-misty-wind-b100tfdf` (`mercurial-v2-preview`), created from schema only, with expiry on 15 October 2026. All eight migrations were applied there. Earlier real adapter/import assertions and synthetic inventory checks passed against that branch; it now also contains a real preview account, Gmail connection and collected private documents. Treat this branch and its R2 bucket as sensitive and keep them separate from production. At integration revision `035f9c5`, the full local PostgreSQL qualification passed 1,114 tests with zero skips, including fresh and populated legacy migration paths. Typecheck, the optimized build and deployment verification also passed. These checks do not establish real-invoice accuracy.
 
