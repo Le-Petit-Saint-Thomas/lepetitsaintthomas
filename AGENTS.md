@@ -140,6 +140,12 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   Avoid broad `pnpm update --depth Infinity` during security refreshes: it also
   moves unrelated SDK/UI children. Compare the package-set diff and retain
   the tested resolutions outside the findings being fixed.
+- **Renovate's automerge policy lives in `renovate.json`.** Stable minor/patch
+  PRs merge after checks pass; majors, breaking/pre-1.0 updates, workspace
+  overrides, compatibility pins and protected Command/Hetzner providers stay
+  manual. The private repository's GitHub plan blocks branch protection, so
+  keep `platformAutomerge: false`, `ignoreTests: false` and the unfiltered
+  PR triggers in `ci.yml`/`audit.yml`. README documents app activation.
 - **backend `test` runs `jest --collectCoverage`** against the real suite in
   `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP
   server), configured via `apps/backend/jest.config.js`, typechecked by

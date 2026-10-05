@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "rebaseWhen": "behind-base-branch",
+  "separateMajorMinor": true,
+  "packageRules": [
+    {
+      "description": "Automerge stable minor and patch updates after checks pass",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "/^v?[1-9][0-9]*(\\.|$)/",
+      "matchIsBreaking": false,
+      "automerge": true
+    },
+    {
+      "description": "Keep breaking updates for manual review",
+      "matchIsBreaking": true,
+      "automerge": false
+    },
+    {
+      "description": "Pre-1.0 releases can break compatibility at any version",
+      "matchCurrentVersion": "/^0/",
+      "automerge": false
+    },
+    {
+      "description": "Compatibility and scoped workspace overrides need coordinated review",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["overrides", "pnpm.overrides", "pnpm-workspace.overrides"],
+      "automerge": false
+    },
+    {
+      "description": "Preserve toolchain and editor compatibility pins",
+      "matchPackageNames": ["pg-protocol", "logform", "@types/pg", "prosemirror-model", "@tiptap/**"],
+      "automerge": false
+    },
+    {
+      "description": "Protected production resources require provider upgrade review",
+      "matchPackageNames": ["@pulumi/command", "@pulumi/hcloud"],
+      "automerge": false
+    }
+  ]
+}
