@@ -1,21 +1,22 @@
-# Dependency audit on pushes to main — successor of the old backend and
+# Dependency audit on PRs and pushes to main — successor of the old backend and
 # website-restaurant audit.yml workflows (npm audit --audit-level=high).
 #
 # pnpm audit always covers the whole workspace lockfile (it cannot be scoped
 # to one app), so this runs once with website-restaurant's semantics:
 # production dependencies only, fail on high or critical advisories.
 #
-# NOTE: this job is EXPECTED TO BE RED on exactly one known high advisory —
-# GHSA-f88m-g3jw-g9cj (sharp <0.35.0), reached only through next 16.2.9's
-# optional dependency. Leaving it open is a deliberate, approved decision, not
-# an oversight: it clears when the separate Next.js upgrade task lands. Any
-# ADDITIONAL finding in the output is the actionable signal — see AGENTS.md
-# "Sharp edges" for the full context. It gates nothing: PR CI and the deploy
-# workflows do not depend on it.
+# GHSA-vfj7-8cjw-p6xm has no published braces fix. The workspace applies a
+# parser depth guard through pnpm's hashed patch; audit:prod verifies that
+# mitigation against the installed production dependency before excluding
+# only this advisory. Remove the backport/exception once upstream ships a fix.
+# It gates nothing: PR CI and the deploy workflows do not depend on it.
 name: Audit
 
 on:
   push:
+    branches:
+      - main
+  pull_request:
     branches:
       - main
   workflow_dispatch:
@@ -36,9 +37,10 @@ jobs:
         with:
           node-version: '24'
 
-      - name: pnpm audit (production deps, high+)
-        # No install needed: pnpm audit reads the lockfile and queries the
-        # registry's advisory database.
-        run: pnpm audit --audit-level=high --prod
+      - name: Install backend closure for brace mitigation verification
+        run: pnpm install --frozen-lockfile --filter ./apps/backend
+
+      - name: Verify brace mitigation and audit production dependencies (high+)
+        run: pnpm audit:prod
         env:
           CI: true
