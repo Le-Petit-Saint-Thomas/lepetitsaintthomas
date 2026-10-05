@@ -10,7 +10,7 @@ Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a BIB Michelin 
 - **Animations:** framer-motion; smooth scroll via Lenis
 - **Data:** SWR + axios via `@lpst/api-hooks` (`libs/api-hooks`) against the backend API (`apps/backend`)
 - **Menus:** PDF rendering via react-pdf / pdfjs-dist (see `AGENTS.md` for the `pdfjs-dist` sharp edge)
-- **Analytics:** GA4 (gtag.js), consent-gated via vanilla-cookieconsent; Core Web Vitals reported with attribution (`src/lib/webVitals.ts`)
+- **Analytics:** GA4 (gtag.js), consent-gated via vanilla-cookieconsent; Core Web Vitals reported with attribution (`src/lib/web-vitals.ts`)
 
 ## Routes
 
@@ -20,7 +20,7 @@ Localized — French at the root, English under `/en`.
 - `/restaurant` — The restaurant
 - `/menu` — Menus (PDF viewer, regular/takeaway toggle)
 - `/takeaway` — Takeaway menu
-- `/booking` — Table reservation (localized date picker; Monday/Tuesday, past and admin-blocked dates hidden). Slots follow the published service hours — lunch 12:15–13:45 and dinner 19:30–21:00, except Sunday which is lunch only, so the dinner slots render disabled for a Sunday. Slots are Europe/Paris wall-clock times (`src/lib/arrivalDate.ts`), which is also how the API validates them.
+- `/booking` — Table reservation (localized date picker; Monday/Tuesday, past and admin-blocked dates hidden). Slots follow the published service hours — lunch 12:15–13:45 and dinner 19:30–21:00, except Sunday which is lunch only, so the dinner slots render disabled for a Sunday. Slots are Europe/Paris wall-clock times (`src/lib/arrival-date.ts`), which is also how the API validates them.
 - `/catering` — Catering (traiteur)
 - `/offer` — Gift boxes & gift cards
 - `/about` — About
@@ -28,7 +28,7 @@ Localized — French at the root, English under `/en`.
 
 ### Admin
 
-The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.com). This app's `next.config.js` permanently redirects `/admin` and `/admin/:path*` there, query strings preserved — the backend's OAuth callback relies on that until `ADMIN_CLIENT_URL` is set on the backend box.
+The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.com). This app's `next.config.mjs` permanently redirects `/admin` and `/admin/:path*` there, query strings preserved — the backend's OAuth callback relies on that until `ADMIN_CLIENT_URL` is set on the backend box.
 
 ## Content & i18n
 
@@ -39,12 +39,12 @@ The `/admin` backoffice moved to `apps/website-admin` (admin.lepetitsaintthomas.
 
 The app has no component test framework — `pnpm test` is just the node scripts in `scripts/`, run in order:
 
-- `pnpm test:i18n` — `scripts/i18n-parity.mjs`, FR/EN message-key parity.
-- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrivalDate.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. It imports the app's `.ts` source directly, via `--experimental-strip-types` — hence the Node floor below.
+- `pnpm test:i18n` — `scripts/i18n-parity.mts`, FR/EN message-key parity.
+- `pnpm test:arrival-date` — `scripts/arrival-date.test.mjs` (`node --test`) covers `src/lib/arrival-date.ts`, the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. It runs under `TZ=America/New_York` on purpose: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. It imports the app's `.ts` source directly, via `--experimental-strip-types` — hence the Node floor below.
 
 ## SEO
 
-JSON-LD structured data (`src/lib/structuredData.ts`), `src/app/sitemap.ts` (entries stamped with `lastModified`), `src/app/robots.ts`. Site-wide constants live in `src/config/{site,seo}.ts`. The committed `Caddyfile` serves the canonical apex host with security headers and 301s `www` to apex.
+JSON-LD structured data (`src/lib/structured-data.ts`), `src/app/sitemap.ts` (entries stamped with `lastModified`), `src/app/robots.ts`. Site-wide constants live in `src/config/{site,seo}.ts`. The committed `Caddyfile` serves the canonical apex host with security headers and 301s `www` to apex.
 
 ## Development
 
@@ -53,7 +53,7 @@ Requires **Node ≥ 22.6** (`engines.node`) — `pnpm test` strips TypeScript at
 ```bash
 pnpm install       # from the repo root
 pnpm dev           # from this directory — http://localhost:3000
-pnpm lint          # ESLint
+pnpm lint          # Ultracite (Oxlint + Oxfmt)
 pnpm test          # test:i18n + test:arrival-date
 pnpm test:i18n     # FR/EN message-key parity
 pnpm build         # Production build

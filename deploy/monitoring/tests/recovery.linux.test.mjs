@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   mkdtempSync,
   mkdirSync,
@@ -7,22 +8,24 @@ import {
   readFileSync,
   readdirSync,
   lstatSync,
-  chmodSync,
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import nodePath from 'node:path';
 import test from 'node:test';
-import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const { join } = nodePath;
+
 const scripts = new URL('../scripts/', import.meta.url).pathname;
-function run(cmd, args = [], options = {}) {
-  return spawnSync(cmd, args, { encoding: 'utf8', ...options });
-}
+const run = (cmd, args = [], options = {}) =>
+  spawnSync(cmd, args, { encoding: 'utf-8', ...options });
 test('WAL snapshot decrypts with committed records and plaintext is cleaned', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kuma-wal-'));
   try {
-    for (const name of ['data', 'runtime', 'state', 'backups'])
+    for (const name of ['data', 'runtime', 'state', 'backups']) {
       mkdirSync(join(root, name));
+    }
     writeFileSync(join(root, 'runtime', 'release-lock.json'), '{}');
     writeFileSync(join(root, 'compose.yaml'), 'services: {}');
     const key = run('age-keygen', [], { input: '' });
@@ -38,8 +41,8 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     assert.ok(lstatSync(join(root, 'data/kuma.db-wal')).size > 0);
     const result = run(
       'bash',
-      [scripts + 'backup.sh', join(root, 'backups'), recipient],
-      { env: { ...process.env, LPST_MONITORING_ROOT: root } },
+      [`${scripts}backup.sh`, join(root, 'backups'), recipient],
+      { env: { ...process.env, LPST_MONITORING_ROOT: root } }
     );
     assert.equal(result.status, 0, result.stderr);
     const archive = result.stdout.trim();
@@ -53,10 +56,10 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     mkdirSync(restore);
     assert.equal(
       run('tar', ['-C', restore, '-xf', '-'], {
-        input: decrypted.stdout,
         encoding: null,
+        input: decrypted.stdout,
       }).status,
-      0,
+      0
     );
     const sql = run('sqlite3', [
       join(restore, 'data/kuma.db'),
@@ -65,19 +68,19 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     assert.equal(sql.stdout.trim(), 'ok\ncommitted-in-wal');
     assert.equal(
       readdirSync(join(root, 'state')).some((name) =>
-        name.startsWith('snapshot.'),
+        name.startsWith('snapshot.')
       ),
-      false,
+      false
     );
     assert.equal(readdirSync(join(root, 'backups')).length, 1);
     const before = readFileSync(join(root, 'data/kuma.db'));
     writeFileSync(
       join(root, 'broken.age'),
-      readFileSync(archive).subarray(0, 60),
+      readFileSync(archive).subarray(0, 60)
     );
     assert.notEqual(
       run('age', ['-d', '-i', identity, join(root, 'broken.age')]).status,
-      0,
+      0
     );
     assert.deepEqual(readFileSync(join(root, 'data/kuma.db')), before);
     const bin = join(root, 'bin');
@@ -86,28 +89,30 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     writeFileSync(
       join(bin, 'age'),
       '#!/bin/bash\ncat >/dev/null\nprintf partial\ntouch "$READY"\nsleep 60\n',
-      { mode: 0o755 },
+      { mode: 0o755 }
     );
     const interrupted = spawn(
       'bash',
-      [scripts + 'backup.sh', join(root, 'backups'), recipient],
+      [`${scripts}backup.sh`, join(root, 'backups'), recipient],
       {
         detached: true,
         env: {
           ...process.env,
-          PATH: bin + ':' + process.env.PATH,
           LPST_MONITORING_ROOT: root,
+          PATH: `${bin}:${process.env.PATH}`,
           READY: signal,
         },
         stdio: 'ignore',
-      },
+      }
     );
-    for (let n = 0; n < 100; n++) {
+    for (let n = 0; n < 100; n += 1) {
       try {
         lstatSync(signal);
         break;
-      } catch {}
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      } catch {
+        // The fixture can be unavailable during startup; retry until the bounded deadline.
+      }
+      await delay(50);
     }
     assert.ok(lstatSync(signal));
     const exited = once(interrupted, 'exit');
@@ -115,18 +120,18 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     await exited;
     assert.equal(
       readdirSync(join(root, 'state')).some((name) =>
-        name.startsWith('snapshot.'),
+        name.startsWith('snapshot.')
       ),
-      false,
+      false
     );
     assert.equal(
       readdirSync(join(root, 'backups')).some((name) =>
-        name.startsWith('.snapshot.'),
+        name.startsWith('.snapshot.')
       ),
-      false,
+      false
     );
     assert.equal(readdirSync(join(root, 'backups')).length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });

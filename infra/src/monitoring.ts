@@ -1,71 +1,69 @@
-import * as pulumi from '@pulumi/pulumi';
 import * as hcloud from '@pulumi/hcloud';
-import type { MonitoringConfig } from './monitoring-config.js';
+import type * as pulumi from '@pulumi/pulumi';
+
 import { renderMonitoringBootstrap } from './monitoring-bootstrap.js';
-export type MonitoringHost = {
+import type { MonitoringConfig } from './monitoring-config.js';
+
+export interface MonitoringHost {
   publicIpv4: pulumi.Output<string>;
   serverId: pulumi.Output<string>;
-};
-export function createMonitoringInfrastructure(
-  config: MonitoringConfig,
-): MonitoringHost {
+}
+export const createMonitoringInfrastructure = (config: MonitoringConfig): MonitoringHost => {
   const userData = renderMonitoringBootstrap(config.sshPublicKey);
   const labels = {
-    project: 'lepetitsaintthomas',
     environment: 'prod',
+    project: 'lepetitsaintthomas',
     role: 'monitoring',
   };
   const ssh = new hcloud.SshKey(
     'lpst-kuma-ssh',
-    { name: 'lpst-kuma-ssh', publicKey: config.sshPublicKey, labels },
-    { protect: true },
+    { labels, name: 'lpst-kuma-ssh', publicKey: config.sshPublicKey },
+    { protect: true }
   );
   const ip = new hcloud.PrimaryIp(
     'lpst-kuma-ipv4',
     {
-      name: config.primaryIpName,
-      type: 'ipv4',
       assigneeType: 'server',
-      location: config.location,
       autoDelete: false,
       deleteProtection: true,
       labels,
+      location: config.location,
+      name: config.primaryIpName,
+      type: 'ipv4',
     },
-    { protect: true },
+    { protect: true }
   );
   const firewall = new hcloud.Firewall(
     'lpst-kuma-firewall',
     {
-      name: 'lpst-kuma',
       labels,
+      name: 'lpst-kuma',
       rules: ['22', '80', '443'].map((port) => ({
         direction: 'in',
-        protocol: 'tcp',
         port,
+        protocol: 'tcp',
         sourceIps: ['0.0.0.0/0', '::/0'],
       })),
     },
-    { protect: true },
+    { protect: true }
   );
   const server = new hcloud.Server(
     'lpst-kuma-server',
     {
-      name: config.serverName,
-      serverType: config.serverType,
-      location: config.location,
-      image: config.image,
       backups: true,
       deleteProtection: true,
-      rebuildProtection: true,
-      publicNets: [
-        { ipv4: ip.id.apply(Number), ipv4Enabled: true, ipv6Enabled: false },
-      ],
-      sshKeys: [ssh.id],
       firewallIds: [firewall.id.apply(Number)],
-      userData,
+      image: config.image,
       labels,
+      location: config.location,
+      name: config.serverName,
+      publicNets: [{ ipv4: ip.id.apply(Number), ipv4Enabled: true, ipv6Enabled: false }],
+      rebuildProtection: true,
+      serverType: config.serverType,
+      sshKeys: [ssh.id],
+      userData,
     },
-    { protect: true, ignoreChanges: ['sshKeys', 'userData'] },
+    { ignoreChanges: ['sshKeys', 'userData'], protect: true }
   );
   return { publicIpv4: ip.ipAddress, serverId: server.id };
-}
+};

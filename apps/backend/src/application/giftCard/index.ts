@@ -1,10 +1,9 @@
-import { Dependencies } from '@infrastructure/di';
-import { buildCreateGiftCardHandler } from './commandHandlers';
+import type { Dependencies } from '@infrastructure/di';
 
-export const buildGiftCard = (dependencies: Dependencies) => {
-  return {
-    commands: {
-      createGiftCard: buildCreateGiftCardHandler(dependencies),
-    },
-  };
-};
+import { buildCreateGiftCardHandler } from './commandHandlers/create-gift-card';
+
+export const buildGiftCard = (dependencies: Dependencies) => ({
+  commands: {
+    createGiftCard: buildCreateGiftCardHandler(dependencies),
+  },
+});

@@ -1,7 +1,7 @@
 import useSWR from 'swr';
-import { Announcement, PublicAnnouncement } from '../types/announcement';
 
 import { API_URL } from '../config/api';
+import type { Announcement, PublicAnnouncement } from '../types/announcement';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url, { credentials: 'include' });
@@ -20,8 +20,8 @@ export const useAnnouncement = () => {
 
   return {
     announcement: data,
-    isLoading,
     isError: error,
+    isLoading,
     mutate,
   };
 };
@@ -35,8 +35,8 @@ export const usePublicAnnouncement = () => {
 
   return {
     announcement: data,
-    isLoading,
     isError: error,
+    isLoading,
   };
 };
 
@@ -46,12 +46,12 @@ export const updateAnnouncement = async (
   isActive: boolean
 ): Promise<Announcement> => {
   const res = await fetch(`${API_URL}/announcement`, {
-    method: 'PUT',
+    body: JSON.stringify({ content, isActive, title }),
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ title, content, isActive }),
+    method: 'PUT',
   });
 
   if (!res.ok) {
@@ -64,8 +64,8 @@ export const updateAnnouncement = async (
 
 export const toggleAnnouncement = async (): Promise<Announcement> => {
   const res = await fetch(`${API_URL}/announcement/toggle`, {
-    method: 'PATCH',
     credentials: 'include',
+    method: 'PATCH',
   });
 
   if (!res.ok) {

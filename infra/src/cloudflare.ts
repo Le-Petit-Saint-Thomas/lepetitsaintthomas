@@ -1,5 +1,6 @@
-import * as pulumi from '@pulumi/pulumi';
 import * as cloudflare from '@pulumi/cloudflare';
+import * as pulumi from '@pulumi/pulumi';
+
 import type { InfrastructureConfig } from './config.js';
 
 export interface StorageOutputs {
@@ -9,33 +10,60 @@ export interface StorageOutputs {
   menusPublicBaseUrl: pulumi.Output<string>;
 }
 
-export function createCloudflare(config: InfrastructureConfig): StorageOutputs {
+export const createCloudflare = (config: InfrastructureConfig): StorageOutputs => {
   const accountId = config.cloudflareAccountId;
   const jurisdiction = 'eu';
-  const menus = new cloudflare.R2Bucket('lpst-menus', {
-    accountId, jurisdiction, name: 'lpst-menus', storageClass: 'Standard',
-  }, { protect: true });
-  const backups = new cloudflare.R2Bucket('lpst-db-backups', {
-    accountId, jurisdiction, name: 'lpst-db-backups', storageClass: 'Standard',
-  }, { protect: true });
+  const menus = new cloudflare.R2Bucket(
+    'lpst-menus',
+    {
+      accountId,
+      jurisdiction,
+      name: 'lpst-menus',
+      storageClass: 'Standard',
+    },
+    { protect: true }
+  );
+  const backups = new cloudflare.R2Bucket(
+    'lpst-db-backups',
+    {
+      accountId,
+      jurisdiction,
+      name: 'lpst-db-backups',
+      storageClass: 'Standard',
+    },
+    { protect: true }
+  );
   new cloudflare.R2ManagedDomain('lpst-menus-r2-dev', {
-    accountId, jurisdiction, bucketName: menus.name, enabled: false,
+    accountId,
+    bucketName: menus.name,
+    enabled: false,
+    jurisdiction,
   });
   new cloudflare.R2ManagedDomain('lpst-backups-r2-dev', {
-    accountId, jurisdiction, bucketName: backups.name, enabled: false,
+    accountId,
+    bucketName: backups.name,
+    enabled: false,
+    jurisdiction,
   });
   new cloudflare.R2BucketLifecycle('lpst-backups-retention', {
-    accountId, jurisdiction, bucketName: backups.name,
-    rules: [{
-      id: 'expire-encrypted-backups-after-30-days', enabled: true, conditions: { prefix: '' },
-      deleteObjectsTransition: { condition: { type: 'Age', maxAge: 30 * 24 * 60 * 60 } },
-      abortMultipartUploadsTransition: { condition: { type: 'Age', maxAge: 7 * 24 * 60 * 60 } },
-    }],
+    accountId,
+    bucketName: backups.name,
+    jurisdiction,
+    rules: [
+      {
+        abortMultipartUploadsTransition: { condition: { maxAge: 7 * 24 * 60 * 60, type: 'Age' } },
+        conditions: { prefix: '' },
+        deleteObjectsTransition: { condition: { maxAge: 30 * 24 * 60 * 60, type: 'Age' } },
+        enabled: true,
+        id: 'expire-encrypted-backups-after-30-days',
+      },
+    ],
   });
 
   return {
-    menusBucketName: menus.name, backupsBucketName: backups.name,
-    r2Endpoint: pulumi.output(`https://${accountId}.eu.r2.cloudflarestorage.com`),
+    backupsBucketName: backups.name,
+    menusBucketName: menus.name,
     menusPublicBaseUrl: pulumi.output('https://assets.lepetitsaintthomas.com'),
+    r2Endpoint: pulumi.output(`https://${accountId}.eu.r2.cloudflarestorage.com`),
   };
-}
+};

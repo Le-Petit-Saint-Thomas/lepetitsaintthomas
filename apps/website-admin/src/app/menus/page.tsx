@@ -1,23 +1,26 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { toast } from 'sonner';
-import { Upload, FileText, Trash2, Eye } from 'lucide-react';
 import {
   useMenus,
   uploadMenuPdf,
   toggleMenuActive,
   deleteMenu,
 } from '@lpst/api-hooks/menu';
-import { Menu, MENU_TYPE_LABELS, MenuType } from '@lpst/api-hooks/types';
-import { AdminGuard } from '@/components/AdminGuard';
-import { AdminPage } from '@/components/AdminPage';
+import type { Menu, MenuType } from '@lpst/api-hooks/types';
+import { MENU_TYPE_LABELS } from '@lpst/api-hooks/types';
 import { Button } from '@lpst/shared-ui/button';
-import { Switch } from '@lpst/shared-ui/switch';
-import { Spinner } from '@lpst/shared-ui/spinner';
 import { ConfirmDialog } from '@lpst/shared-ui/confirm-dialog';
+import { Spinner } from '@lpst/shared-ui/spinner';
+import { Switch } from '@lpst/shared-ui/switch';
+import { Upload, FileText, Trash2, Eye } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { toast } from 'sonner';
 
-function MenuCard({
+import { AdminGuard } from '@/components/admin-guard';
+import { AdminPage } from '@/components/admin-page';
+import { runSettledAction } from '@/lib/async-action';
+
+const MenuCard = ({
   menu,
   onToggle,
   onUpload,
@@ -29,7 +32,7 @@ function MenuCard({
   onUpload: (file: File) => void;
   onDelete: () => void;
   isLoading: boolean;
-}) {
+}) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,24 +48,26 @@ function MenuCard({
       }
       onUpload(file);
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
     <div
-      className={`border border-border p-5 ${menu.pdfUrl ? 'bg-white' : 'bg-cream/40'}`}
+      className={`border-border border p-5 ${menu.pdfUrl ? 'bg-white' : 'bg-cream/40'}`}
     >
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h3 className="font-serif text-xl italic text-foreground">
+          <h3 className="text-foreground font-serif text-xl italic">
             {MENU_TYPE_LABELS[menu.type]}
           </h3>
-          <span className="font-barlow text-xs text-foreground/40">
+          <span className="font-barlow text-foreground/40 text-xs">
             {menu.type}
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <span className="font-barlow text-xs text-foreground/50">
+          <span className="font-barlow text-foreground/50 text-xs">
             {menu.isActive ? 'Actif' : 'Inactif'}
           </span>
           <Switch
@@ -76,7 +81,7 @@ function MenuCard({
       <div className="flex flex-wrap items-center gap-3">
         {menu.pdfUrl ? (
           <>
-            <span className="flex flex-1 items-center gap-2 font-barlow text-sm text-emerald-700">
+            <span className="font-barlow flex flex-1 items-center gap-2 text-sm text-emerald-700">
               <FileText className="size-4" />
               PDF téléchargé
             </span>
@@ -86,6 +91,7 @@ function MenuCard({
               nativeButton={false}
               render={
                 <a
+                  aria-label="Voir le menu PDF"
                   href={menu.pdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -135,86 +141,103 @@ function MenuCard({
       />
 
       {menu.updatedAt && (
-        <p className="mt-3 font-barlow text-xs text-foreground/40">
+        <p className="font-barlow text-foreground/40 mt-3 text-xs">
           Dernière mise à jour:{' '}
           {new Date(menu.updatedAt).toLocaleDateString('fr-FR', {
             day: 'numeric',
-            month: 'long',
-            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
+            month: 'long',
+            year: 'numeric',
           })}
         </p>
       )}
     </div>
   );
-}
+};
 
-function MenusContent() {
+const MenusContent = () => {
   const { menus, isLoading, isError, mutate } = useMenus();
   const [loadingType, setLoadingType] = useState<MenuType | null>(null);
   const [confirmType, setConfirmType] = useState<MenuType | null>(null);
 
   const handleToggle = async (type: MenuType) => {
     setLoadingType(type);
-    try {
-      await toggleMenuActive(type);
-      await mutate();
-      toast.success('Statut du menu mis à jour');
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erreur lors de la mise à jour',
-      );
-    } finally {
-      setLoadingType(null);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          await toggleMenuActive(type);
+          await mutate();
+          toast.success('Statut du menu mis à jour');
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Erreur lors de la mise à jour'
+          );
+        }
+      },
+      () => {
+        setLoadingType(null);
+      }
+    );
   };
 
   const handleUpload = async (type: MenuType, file: File) => {
     setLoadingType(type);
-    try {
-      const current = menus.find((m) => m.type === type);
-      await uploadMenuPdf(type, file, current?.isActive || false);
-      await mutate();
-      toast.success('PDF téléchargé avec succès');
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erreur lors du téléchargement',
-      );
-    } finally {
-      setLoadingType(null);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          const current = menus.find((m) => m.type === type);
+          await uploadMenuPdf(type, file, current?.isActive || false);
+          await mutate();
+          toast.success('PDF téléchargé avec succès');
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Erreur lors du téléchargement'
+          );
+        }
+      },
+      () => {
+        setLoadingType(null);
+      }
+    );
   };
 
   const handleDelete = async () => {
-    if (!confirmType) return;
+    if (!confirmType) {
+      return;
+    }
     const type = confirmType;
     setLoadingType(type);
-    try {
-      await deleteMenu(type);
-      await mutate();
-      toast.success('Menu supprimé');
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erreur lors de la suppression',
-      );
-    } finally {
-      setLoadingType(null);
-      setConfirmType(null);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          await deleteMenu(type);
+          await mutate();
+          toast.success('Menu supprimé');
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Erreur lors de la suppression'
+          );
+        }
+      },
+      () => {
+        setLoadingType(null);
+        setConfirmType(null);
+      }
+    );
   };
 
   if (isError) {
     return (
       <AdminPage title="Gestion des Menus">
         <div className="py-10 text-center">
-          <p className="mb-4 font-barlow text-sm text-destructive">
+          <p className="font-barlow text-destructive mb-4 text-sm">
             Erreur lors du chargement des menus
           </p>
           <Button variant="outline" size="lg" onClick={() => mutate()}>
@@ -266,12 +289,11 @@ function MenusContent() {
       />
     </AdminPage>
   );
-}
+};
 
-export default function MenusPage() {
-  return (
-    <AdminGuard>
-      <MenusContent />
-    </AdminGuard>
-  );
-}
+const MenusPage = () => (
+  <AdminGuard>
+    <MenusContent />
+  </AdminGuard>
+);
+export default MenusPage;

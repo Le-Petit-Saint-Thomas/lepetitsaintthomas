@@ -1,1 +1,0 @@
-export { LPSTPDFViewer } from './pdfViewer';

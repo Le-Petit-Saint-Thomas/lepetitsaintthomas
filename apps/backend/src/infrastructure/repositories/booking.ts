@@ -1,84 +1,82 @@
-import { Booking as BookingModel } from '@prisma/client';
-import { IBookingRepository } from '@application/interfaces';
-import { Dependencies } from '@infrastructure/di';
-import { Booking } from '@domain/entities';
+import type { IBookingRepository } from '@application/interfaces/i-booking-repository';
+import { Booking } from '@domain/entities/booking';
+import type { Dependencies } from '@infrastructure/di';
+import type { Booking as BookingModel } from '@prisma/client';
 
-export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBookingRepository => {
-  const toEntity = (booking: BookingModel) => {
-    const { comment, seats, arrivalDate, eventLocation } = booking;
+const toEntity = (booking: BookingModel) => {
+  const { comment, seats, arrivalDate, eventLocation } = booking;
 
-    return new Booking({
-      ...booking,
-      seats: seats ?? undefined,
-      arrivalDate: arrivalDate ?? undefined,
-      eventLocation: eventLocation ?? undefined,
-      comment: comment ?? undefined,
-    });
-  };
+  return new Booking({
+    ...booking,
+    arrivalDate: arrivalDate ?? undefined,
+    comment: comment ?? undefined,
+    eventLocation: eventLocation ?? undefined,
+    seats: seats ?? undefined,
+  });
+};
 
-  return {
-    async create({ booking }) {
-      const {
+export const buildBookingRepository = ({ db }: Pick<Dependencies, 'db'>): IBookingRepository => ({
+  async create({ booking }) {
+    const {
+      firstName,
+      lastName,
+      email,
+      phone,
+      seats,
+      eventLocation,
+      arrivalDate,
+      comment,
+      category,
+    } = booking;
+
+    const { id } = await db.booking.create({
+      data: {
+        arrivalDate,
+        category,
+        comment,
+        email,
+        eventLocation,
         firstName,
         lastName,
-        email,
         phone,
         seats,
-        eventLocation,
-        arrivalDate,
-        comment,
-        category,
-      } = booking;
+      },
+    });
 
-      const { id } = await db.booking.create({
-        data: {
-          firstName,
-          lastName,
-          email,
-          phone,
-          seats,
-          eventLocation,
-          arrivalDate,
-          comment,
-          category,
-        },
-      });
+    return {
+      id,
+    };
+  },
+  async getById({ id }) {
+    const booking = await db.booking.findFirst({ where: { id } });
 
-      return {
-        id,
-      };
-    },
-    async getById({ id }) {
-      const booking = await db.booking.findFirst({ where: { id } });
+    if (!booking) {
+      return null;
+    }
 
-      if (!booking) {
-        return null;
-      }
+    return toEntity(booking);
+  },
+  async list({ pageNumber, pageSize }) {
+    const count = await db.booking.count();
 
-      return toEntity(booking);
-    },
-    async list({ pageNumber, pageSize }) {
-      const count = await db.booking.count();
+    const bookings = await db.booking.findMany({
+      orderBy: { createdAt: 'desc' },
+      skip: (pageNumber - 1) * pageSize,
+      take: pageSize,
+    });
 
-      const bookings = await db.booking.findMany({
-        skip: (pageNumber - 1) * pageSize,
-        take: pageSize,
-        orderBy: { createdAt: 'desc' },
-      });
+    return {
+      bookings: bookings.map(toEntity),
+      count,
+    };
+  },
+  async listAllEmails() {
+    const bookings = await db.booking.findMany({
+      distinct: ['email'],
+      orderBy: { createdAt: 'desc' },
+      select: { email: true, firstName: true, lastName: true },
+    });
 
-      return {
-        count,
-        bookings: bookings.map(toEntity),
-      };
-    },
-    async listAllEmails() {
-      const bookings = await db.booking.findMany({
-        select: { email: true, firstName: true, lastName: true },
-        distinct: ['email'],
-        orderBy: { createdAt: 'desc' },
-      });
-
-      return bookings;
-    },
-  };
-};
+    return bookings;
+  },
+});

@@ -1,52 +1,62 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import nodePath from 'node:path';
+import test from 'node:test';
+
+import { toolsImage } from './protocol-fixture.mjs';
 import {
   startKumaFixture,
   stopKumaFixture,
   docker,
 } from './runtime-fixture.mjs';
-import { toolsImage } from './protocol-fixture.mjs';
+
+const { join } = nodePath;
+
 const require = createRequire(
-  new URL('../../../infra/package.json', import.meta.url),
+  new URL('../../../infra/package.json', import.meta.url)
 );
 const { io } = require('socket.io-client');
 const definitionsUrl = new URL('../monitors.json', import.meta.url);
-async function login(f, password = 'Fixture-long-unique-Password-384!') {
+const login = async (f, password = 'Fixture-long-unique-Password-384!') => {
   const s = io(f.url, {
     autoConnect: false,
-    transports: ['websocket'],
     reconnection: false,
+    transports: ['websocket'],
   });
-  const event = (name) => new Promise((resolve) => s.once(name, resolve));
+  const event = (name) =>
+    new Promise((resolve) => {
+      s.once(name, resolve);
+    });
   const monitors = event('monitorList');
   const notifications = event('notificationList');
-  const connected = event('connect'),
-    ready = event('loginRequired');
+  const connected = event('connect');
+  const ready = event('loginRequired');
   s.connect();
   await connected;
   await ready;
-  const result = await new Promise((resolve) =>
-    s.emit('login', { username: 'maxime', password }, resolve),
-  );
+  const result = await new Promise((resolve) => {
+    s.emit('login', { password, username: 'maxime' }, resolve);
+  });
   assert.equal(result.ok, true);
-  return { s, monitors: await monitors, notifications: await notifications };
-}
+  return { monitors: await monitors, notifications: await notifications, s };
+};
+// The protocol and process APIs expose callbacks; Promise bridges preserve their completion and error events.
 const ack = (s, name, ...args) =>
-  new Promise((resolve) =>
-    s.timeout(10000).emit(name, ...args, (error, result) => {
-      if (error) throw error;
+  new Promise((resolve) => {
+    s.timeout(10_000).emit(name, ...args, (error, result) => {
+      if (error) {
+        throw error;
+      }
       resolve(result);
-    }),
-  );
+    });
+  });
 test('stable managed identities preserve owner and unrelated monitors across reconciliation', async () => {
   const { reconcileKuma } = await import('../scripts/configure.mjs');
-  const definitions = JSON.parse(readFileSync(definitionsUrl, 'utf8'));
+  const definitions = JSON.parse(readFileSync(definitionsUrl, 'utf-8'));
   assert.deepEqual(
     definitions.map((x) => x.key),
-    ['restaurant', 'admin', 'housing', 'api', 'database', 'ssh', 'host-health'],
+    ['restaurant', 'admin', 'housing', 'api', 'database', 'ssh', 'host-health']
   );
   assert.deepEqual(
     definitions.slice(0, 5).map((x) => x.url),
@@ -56,19 +66,19 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       'https://leclosdupetitsaintthomas.com/',
       'https://api.lepetitsaintthomas.com/health',
       'https://api.lepetitsaintthomas.com/blocked-dates?from=2000-01-01&to=2000-01-01',
-    ],
+    ]
   );
   const f = await startKumaFixture();
   try {
     const options = {
-      url: f.url,
-      definitions,
-      manifestFile: join(f.root, 'managed.json'),
       credentials: {
-        username: 'maxime',
         password: 'Fixture-long-unique-Password-384!',
         productionIpv4: '203.0.113.10',
+        username: 'maxime',
       },
+      definitions,
+      manifestFile: join(f.root, 'managed.json'),
+      url: f.url,
     };
     const first = await reconcileKuma(options);
     assert.equal(first.ownerReady, true);
@@ -80,11 +90,11 @@ test('stable managed identities preserve owner and unrelated monitors across rec
         '--network',
         'none',
         '-v',
-        f.dataVolume + ':/data:ro',
+        `${f.dataVolume}:/data:ro`,
         toolsImage,
         'sqlite3',
         '/data/kuma.db',
-        query,
+        query
       );
     const ownerHash = sql('select password from user where username="maxime";');
     assert.ok(ownerHash);
@@ -94,9 +104,9 @@ test('stable managed identities preserve owner and unrelated monitors across rec
         f.containerId,
         'node',
         '-e',
-        "const net=require('net');let s=net.connect(443,'1.1.1.1');s.on('connect',()=>process.exit(1));s.on('error',()=>process.exit(0));setTimeout(()=>process.exit(0),2000)",
+        "const net=require('net');let s=net.connect(443,'1.1.1.1');s.on('connect',()=>process.exit(1));s.on('error',()=>process.exit(0));setTimeout(()=>process.exit(0),2000)"
       ),
-      '',
+      ''
     );
     let session = await login(f);
     for (const d of definitions) {
@@ -111,23 +121,23 @@ test('stable managed identities preserve owner and unrelated monitors across rec
           m.accepted_statuscodes,
           d.key === 'api' || d.key === 'database'
             ? ['200']
-            : ['200-299', '300-399'],
+            : ['200-299', '300-399']
         );
       }
     }
     const unmanaged = await ack(session.s, 'add', {
-      name: 'Owner custom check',
-      type: 'http',
-      url: 'http://offline-fixture/',
-      interval: 60,
-      retryInterval: 60,
-      maxretries: 2,
       accepted_statuscodes: ['200-299'],
-      notificationIDList: {},
       conditions: [],
+      interval: 60,
       kafkaProducerBrokers: [],
       kafkaProducerSaslOptions: {},
+      maxretries: 2,
+      name: 'Owner custom check',
+      notificationIDList: {},
       rabbitmqNodes: [],
+      retryInterval: 60,
+      type: 'http',
+      url: 'http://offline-fixture/',
     });
     assert.equal(unmanaged.ok, true);
     const rename = await ack(session.s, 'editMonitor', {
@@ -140,13 +150,13 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     assert.deepEqual(second.monitorIds, first.monitorIds);
     assert.equal(
       sql('select password from user where username="maxime";'),
-      ownerHash,
+      ownerHash
     );
     session = await login(f);
     assert.ok(session.monitors[unmanaged.monitorID]);
     assert.equal(
       session.monitors[first.monitorIds.restaurant].name,
-      '[LPST] Restaurant',
+      '[LPST] Restaurant'
     );
     session.s.disconnect();
     rmSync(options.manifestFile);
@@ -162,7 +172,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       }),
       (error) =>
         !error.message.includes('WRONG_PASSWORD_SENTINEL') &&
-        /authentication/i.test(error.message),
+        /authentication/iu.test(error.message)
     );
     session = await login(f);
     assert.equal(Object.keys(session.monitors).length, 8);
@@ -188,30 +198,34 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     session = await login(f);
     assert.equal(
       session.notifications.filter((n) => n.name === '[LPST] Telegram').length,
-      1,
+      1
     );
-    for (const id of Object.values(first.monitorIds))
+    for (const id of Object.values(first.monitorIds)) {
       assert.equal(
         session.monitors[id].notificationIDList[configured.notificationId],
-        true,
+        true
       );
+    }
     // Two indistinguishable reserved names must not be adopted after an interrupted add.
-    const existing = (
-      await ack(session.s, 'getMonitor', first.monitorIds.restaurant)
-    ).monitor;
+    const acknowledgment1 = await ack(
+      session.s,
+      'getMonitor',
+      first.monitorIds.restaurant
+    );
+    const existing = acknowledgment1.monitor;
     const duplicate = {
-      name: existing.name,
-      type: 'http',
-      url: 'http://offline-fixture/',
-      interval: 60,
-      retryInterval: 60,
-      maxretries: 2,
       accepted_statuscodes: ['200-299'],
-      notificationIDList: {},
       conditions: [],
+      interval: 60,
       kafkaProducerBrokers: [],
       kafkaProducerSaslOptions: {},
+      maxretries: 2,
+      name: existing.name,
+      notificationIDList: {},
       rabbitmqNodes: [],
+      retryInterval: 60,
+      type: 'http',
+      url: 'http://offline-fixture/',
     };
     const dupe = await ack(session.s, 'add', duplicate);
     assert.equal(dupe.ok, true);
@@ -219,29 +233,31 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     const ambiguous = join(f.root, 'ambiguous.json');
     await assert.rejects(
       reconcileKuma({ ...options, manifestFile: ambiguous }),
-      /Ambiguous managed monitor/,
+      /Ambiguous managed monitor/u
     );
     session = await login(f);
     await ack(session.s, 'deleteMonitor', dupe.monitorID);
     const prepare = await ack(
       session.s,
       'prepare2FA',
-      options.credentials.password,
+      options.credentials.password
     );
     assert.equal(prepare.ok, true);
     const encoded = new URL(prepare.uri).searchParams.get('secret');
-    assert.equal(
-      (await ack(session.s, 'save2FA', options.credentials.password)).ok,
-      true,
+    const acknowledgment2 = await ack(
+      session.s,
+      'save2FA',
+      options.credentials.password
     );
+    assert.equal(acknowledgment2.ok, true);
     session.s.disconnect();
-    await assert.rejects(reconcileKuma(options), /requires current MFA/);
+    await assert.rejects(reconcileKuma(options), /requires current MFA/u);
     const totp = docker(
       'exec',
       f.containerId,
       'node',
       '-e',
-      `process.stdout.write(require('notp').totp.gen(require('thirty-two').decode(${JSON.stringify(encoded)})))`,
+      `process.stdout.write(require('notp').totp.gen(require('thirty-two').decode(${JSON.stringify(encoded)})))`
     );
     const withMfa = await reconcileKuma({
       ...options,
@@ -250,7 +266,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     assert.deepEqual(withMfa.monitorIds, first.monitorIds);
     assert.equal(
       sql('select password from user where username="maxime";'),
-      ownerHash,
+      ownerHash
     );
   } finally {
     await stopKumaFixture(f);

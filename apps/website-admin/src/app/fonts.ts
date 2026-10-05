@@ -8,24 +8,24 @@
 // distinct name avoids a same-element collision with the @theme --font-goudy /
 // --font-barlow keys. Weights are limited to the ones actually used
 // (Barlow 300/400/500/600/700; Goudy italic 400 only).
-import { Barlow, Sorts_Mill_Goudy } from "next/font/google";
+import { Barlow, Sorts_Mill_Goudy } from 'next/font/google';
 
 // Editorial display face — the hero wordmark and all headings. Ships italic-400
 // only, matching the legacy site. Preloaded (it's above the fold).
 export const goudy = Sorts_Mill_Goudy({
-  subsets: ["latin", "latin-ext"],
-  weight: "400",
-  style: "italic",
-  display: "swap",
-  variable: "--font-goudy-loaded",
+  display: 'swap',
+  style: 'italic',
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-goudy-loaded',
+  weight: '400',
 });
 
 // Body face. preload:false avoids emitting a preload link per weight; swap +
 // fallback metrics keep it smooth without competing with the LCP for bandwidth.
 export const barlow = Barlow({
-  subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-barlow-loaded",
+  display: 'swap',
   preload: false,
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-barlow-loaded',
+  weight: ['300', '400', '500', '600', '700'],
 });

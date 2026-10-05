@@ -1,46 +1,78 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { startKumaFixture, stopKumaFixture, docker } from './runtime-fixture.mjs';
-import { toolsImage, fixturePassword } from './protocol-fixture.mjs';
+import nodePath from 'node:path';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { reconcileKuma } from '../scripts/configure.mjs';
+import { toolsImage, fixturePassword } from './protocol-fixture.mjs';
+import {
+  startKumaFixture,
+  stopKumaFixture,
+  docker,
+} from './runtime-fixture.mjs';
+
+const { join } = nodePath;
 
 const definitionsPath = new URL('../monitors.json', import.meta.url).pathname;
-const definitions = JSON.parse(readFileSync(definitionsPath, 'utf8'));
-function options(f) {
-  return {
-    url: f.url,
-    definitions,
-    manifestFile: join(f.root, 'managed.json'),
-    credentials: {
-      username: 'maxime', password: fixturePassword, productionIpv4: '203.0.113.10',
-      telegram: { botToken: '123456:ISOLATED_TOKEN_SENTINEL', chatId: '999999' },
+const definitions = JSON.parse(readFileSync(definitionsPath, 'utf-8'));
+const options = (f) => ({
+  credentials: {
+    password: fixturePassword,
+    productionIpv4: '203.0.113.10',
+    telegram: {
+      botToken: '123456:ISOLATED_TOKEN_SENTINEL',
+      chatId: '999999',
     },
-  };
-}
-function ownerHash(f) {
-  return docker('run', '--rm', '--network', 'none', '-v', f.dataVolume + ':/data:ro',
-    toolsImage, 'sqlite3', '/data/kuma.db', 'select password from user where username="maxime";');
-}
-function gatewayConnections(f) {
-  return docker('logs', f.gatewayId).split('\n').filter(line => line === 'client-connected').length;
-}
-async function waitForWorkerConnection(worker, f, previousConnections) {
-  const deadline = Date.now() + 10000;
+    username: 'maxime',
+  },
+  definitions,
+  manifestFile: join(f.root, 'managed.json'),
+  url: f.url,
+});
+const ownerHash = (f) =>
+  docker(
+    'run',
+    '--rm',
+    '--network',
+    'none',
+    '-v',
+    `${f.dataVolume}:/data:ro`,
+    toolsImage,
+    'sqlite3',
+    '/data/kuma.db',
+    'select password from user where username="maxime";'
+  );
+const gatewayConnections = (f) =>
+  docker('logs', f.gatewayId)
+    .split('\n')
+    .filter((line) => line === 'client-connected').length;
+const waitForWorkerConnection = async (worker, f, previousConnections) => {
+  const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    assert.equal(worker.exitCode, null, 'Configuration client exited before connecting');
-    assert.equal(worker.signalCode, null, 'Configuration client was killed before connecting');
-    if (gatewayConnections(f) > previousConnections) return;
-    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(
+      worker.exitCode,
+      null,
+      'Configuration client exited before connecting'
+    );
+    assert.equal(
+      worker.signalCode,
+      null,
+      'Configuration client was killed before connecting'
+    );
+    if (gatewayConnections(f) > previousConnections) {
+      return;
+    }
+    await delay(20);
   }
   assert.fail('Configuration client did not reach the fixture gateway');
-}
+};
 test('a killed configuration client releases its lock without changing managed identities', async () => {
   const f = await startKumaFixture();
-  let worker, paused = false;
+  let paused = false;
+  let worker;
   try {
     const o = options(f);
     const initial = await reconcileKuma(o);
@@ -49,17 +81,29 @@ test('a killed configuration client releases its lock without changing managed i
     paused = true;
     const connectionsBefore = gatewayConnections(f);
     // Make slow client startup reproducible instead of relying on CI scheduling.
-    const delayedStartup = 'data:text/javascript,' + encodeURIComponent(
-      'await new Promise(resolve => setTimeout(resolve, 500));');
-    worker = spawn(process.execPath, ['--import', delayedStartup,
-      new URL('../scripts/configure.mjs', import.meta.url).pathname,
-      '--url', f.url, '--definitions', definitionsPath, '--manifest', o.manifestFile],
-      { stdio: ['pipe', 'ignore', 'ignore'] });
+    const delayedStartup = `data:text/javascript,${encodeURIComponent(
+      'await new Promise(resolve => setTimeout(resolve, 500));'
+    )}`;
+    worker = spawn(
+      process.execPath,
+      [
+        '--import',
+        delayedStartup,
+        new URL('../scripts/configure.mjs', import.meta.url).pathname,
+        '--url',
+        f.url,
+        '--definitions',
+        definitionsPath,
+        '--manifest',
+        o.manifestFile,
+      ],
+      { stdio: ['pipe', 'ignore', 'ignore'] }
+    );
     worker.stdin.on('error', () => {});
     worker.stdin.end(JSON.stringify(o.credentials));
     // reconcileKuma acquires the kernel lock before opening this connection.
     await waitForWorkerConnection(worker, f, connectionsBefore);
-    await assert.rejects(reconcileKuma(o), /locked|EEXIST/);
+    await assert.rejects(reconcileKuma(o), /locked|EEXIST/u);
     assert.equal(worker.exitCode, null);
     const exited = once(worker, 'exit');
     worker.kill('SIGKILL');
@@ -71,8 +115,12 @@ test('a killed configuration client releases its lock without changing managed i
     assert.equal(retried.notificationId, initial.notificationId);
     assert.equal(ownerHash(f), initialOwner);
   } finally {
-    if (worker?.exitCode === null && worker.signalCode === null) worker.kill('SIGKILL');
-    if (paused) docker('unpause', f.containerId);
+    if (worker?.exitCode === null && worker.signalCode === null) {
+      worker.kill('SIGKILL');
+    }
+    if (paused) {
+      docker('unpause', f.containerId);
+    }
     await stopKumaFixture(f);
   }
 });
@@ -81,25 +129,51 @@ test('same-ID managed changes invalidate the effective configuration fingerprint
   try {
     const o = options(f);
     const initial = await reconcileKuma(o);
-    const fingerprint = () => JSON.parse(readFileSync(o.manifestFile, 'utf8')).configurationSha256;
+    const fingerprint = () =>
+      JSON.parse(readFileSync(o.manifestFile, 'utf-8')).configurationSha256;
     const first = fingerprint();
-    assert.match(first, /^[a-f0-9]{64}$/);
+    assert.match(first, /^[a-f0-9]{64}$/u);
     await reconcileKuma(o);
     assert.equal(fingerprint(), first);
-    const changed = await reconcileKuma({ ...o, definitions: definitions.map(d => d.key === 'restaurant'
-      ? { ...d, url: 'http://offline-fixture/reconfigured', accepted_statuscodes: ['200'] } : d),
-      credentials: { ...o.credentials, productionIpv4: '203.0.113.20' } });
+    const changed = await reconcileKuma({
+      ...o,
+      credentials: { ...o.credentials, productionIpv4: '203.0.113.20' },
+      definitions: definitions.map((d) =>
+        d.key === 'restaurant'
+          ? {
+              ...d,
+              accepted_statuscodes: ['200'],
+              url: 'http://offline-fixture/reconfigured',
+            }
+          : d
+      ),
+    });
     assert.deepEqual(changed.monitorIds, initial.monitorIds);
     const second = fingerprint();
     assert.notEqual(second, first);
-    const rotated = await reconcileKuma({ ...o, credentials: { ...o.credentials,
-      telegram: { botToken: '123456:ROTATED_TOKEN_SENTINEL', chatId: '888888' } } });
+    const rotated = await reconcileKuma({
+      ...o,
+      credentials: {
+        ...o.credentials,
+        telegram: {
+          botToken: '123456:ROTATED_TOKEN_SENTINEL',
+          chatId: '888888',
+        },
+      },
+    });
     assert.equal(rotated.notificationId, initial.notificationId);
     const third = fingerprint();
     assert.notEqual(third, first);
-    const { telegram, ...withoutTelegram } = o.credentials;
+    const withoutTelegram = Object.fromEntries(
+      Object.entries(o.credentials).filter(([name]) => name !== 'telegram')
+    );
     await reconcileKuma({ ...o, credentials: withoutTelegram });
     assert.equal(fingerprint(), third);
-    assert.doesNotMatch(readFileSync(o.manifestFile, 'utf8'), /TOKEN_SENTINEL|Fixture-long|\/api\/push\//);
-  } finally { await stopKumaFixture(f); }
+    assert.doesNotMatch(
+      readFileSync(o.manifestFile, 'utf-8'),
+      /TOKEN_SENTINEL|Fixture-long|\/api\/push\//u
+    );
+  } finally {
+    await stopKumaFixture(f);
+  }
 });

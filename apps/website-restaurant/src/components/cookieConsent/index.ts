@@ -1,1 +1,0 @@
-export { CookieConsent } from './cookieConsent';

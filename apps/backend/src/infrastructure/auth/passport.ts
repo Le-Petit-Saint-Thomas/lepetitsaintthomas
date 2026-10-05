@@ -1,7 +1,10 @@
+import type { ILogger } from '@application/interfaces/i-logger';
+import type { IUserRepository } from '@application/interfaces/i-user-repository';
+import type { User } from '@domain/entities/user';
 import passport from 'passport';
-import { Strategy as GoogleStrategy, Profile } from 'passport-google-oauth20';
-import { IUserRepository, ILogger } from '@application/interfaces';
-import { User } from '@domain/entities';
+import type { Profile } from 'passport-google-oauth20';
+import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+
 import { getGoogleOAuthConfig } from './config';
 
 interface PassportDependencies {
@@ -11,16 +14,42 @@ interface PassportDependencies {
 
 // Convert Prisma user to plain object to avoid serialization issues
 const toPlainUser = (user: User): User => ({
-  id: user.id,
-  googleId: user.googleId,
-  email: user.email,
+  createdAt: user.createdAt,
   displayName: user.displayName,
+  email: user.email,
   firstName: user.firstName,
+  googleId: user.googleId,
+  id: user.id,
   lastName: user.lastName,
   picture: user.picture,
-  createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
+
+const resolveProfileUser = async (
+  profile: Profile,
+  email: string,
+  { userRepository, logger }: PassportDependencies
+): Promise<User> => {
+  const user = await userRepository.findByGoogleId(profile.id);
+  if (user) {
+    return userRepository.update(user.id, {
+      displayName: profile.displayName || user.displayName,
+      firstName: profile.name?.givenName || user.firstName,
+      lastName: profile.name?.familyName || user.lastName,
+      picture: profile.photos?.[0]?.value ?? user.picture,
+    });
+  }
+  const created = await userRepository.create({
+    displayName: profile.displayName || `${profile.name?.givenName} ${profile.name?.familyName}`,
+    email,
+    firstName: profile.name?.givenName || '',
+    googleId: profile.id,
+    lastName: profile.name?.familyName || '',
+    picture: profile.photos?.[0]?.value ?? null,
+  });
+  logger.info({ context: { email }, message: 'New user created via Google OAuth' });
+  return created;
+};
 
 export const configurePassport = ({ userRepository, logger }: PassportDependencies): void => {
   const config = getGoogleOAuthConfig();
@@ -28,9 +57,9 @@ export const configurePassport = ({ userRepository, logger }: PassportDependenci
   passport.use(
     new GoogleStrategy(
       {
+        callbackURL: config.callbackURL,
         clientID: config.clientId,
         clientSecret: config.clientSecret,
-        callbackURL: config.callbackURL,
         scope: ['profile', 'email'],
         state: true,
       },
@@ -40,54 +69,33 @@ export const configurePassport = ({ userRepository, logger }: PassportDependenci
 
           if (!email) {
             logger.error({ message: 'No email found in Google profile' });
-            return done(null, undefined);
+            return done(null);
           }
 
           // Check if email domain is allowed
-          const emailDomain = email.split('@')[1];
+          const [, emailDomain] = email.split('@');
           if (emailDomain !== config.allowedDomain) {
             logger.warn({ message: `Unauthorized domain attempt: ${emailDomain}` });
-            return done(null, undefined);
+            return done(null);
           }
 
-          // Find or create user
-          let user = await userRepository.findByGoogleId(profile.id);
-
-          if (!user) {
-            user = await userRepository.create({
-              googleId: profile.id,
-              email,
-              displayName:
-                profile.displayName || `${profile.name?.givenName} ${profile.name?.familyName}`,
-              firstName: profile.name?.givenName || '',
-              lastName: profile.name?.familyName || '',
-              picture: profile.photos?.[0]?.value ?? null,
-            });
-            logger.info({ message: 'New user created via Google OAuth', context: { email } });
-          } else {
-            user = await userRepository.update(user.id, {
-              displayName: profile.displayName || user.displayName,
-              firstName: profile.name?.givenName || user.firstName,
-              lastName: profile.name?.familyName || user.lastName,
-              picture: profile.photos?.[0]?.value ?? user.picture,
-            });
-          }
+          const user = await resolveProfileUser(profile, email, { logger, userRepository });
 
           return done(null, toPlainUser(user));
         } catch (error) {
           logger.error({
-            message: 'Error in Google OAuth strategy',
             error: error instanceof Error ? error.message : String(error),
+            message: 'Error in Google OAuth strategy',
           });
-          return done(error as Error);
+          return done(error instanceof Error ? error : new Error(String(error)));
         }
-      },
-    ),
+      }
+    )
   );
 
   // Serialize user ID to session
   passport.serializeUser((user: Express.User, done) => {
-    done(null, (user as User).id);
+    done(null, user.id);
   });
 
   // Deserialize user from session
@@ -95,13 +103,13 @@ export const configurePassport = ({ userRepository, logger }: PassportDependenci
     try {
       const user = await userRepository.findById(id);
       if (!user) {
-        return done(null, undefined);
+        return done(null);
       }
       done(null, toPlainUser(user));
     } catch (error) {
       logger.error({
-        message: 'Error deserializing user',
         error: error instanceof Error ? error.message : String(error),
+        message: 'Error deserializing user',
       });
       done(error);
     }

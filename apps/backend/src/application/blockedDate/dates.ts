@@ -15,7 +15,7 @@ export const formatDate = (date: Date): string => date.toISOString().slice(0, 10
 /** Zod schema for a well-formed ISO calendar date (`YYYY-MM-DD`), rejecting nonsense like 2025-02-30. */
 export const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+  .regex(/^\d{4}-\d{2}-\d{2}$/u, 'Date must be in YYYY-MM-DD format')
   .refine((value) => {
     const parsed = toUtcDate(value);
     // Reject non-existent calendar dates (e.g. 2025-02-30, 2025-13-01), which parse

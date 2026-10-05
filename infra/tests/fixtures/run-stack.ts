@@ -1,22 +1,20 @@
 import * as pulumi from '@pulumi/pulumi';
 
+import { isString } from '../../src/config.js';
+import type { FixtureConfiguration } from './stack-types.js';
+
 // Execute the real entrypoint in a fresh runtime; only the engine/provider
 // boundary is mocked. No cloud CLI, provider plugin or credentials are needed.
-const config = JSON.parse(process.env.LPST_TEST_CONFIG ?? '{}') as Record<
-  string,
-  unknown
->;
-type FixtureState = {
+const config: FixtureConfiguration = JSON.parse(process.env.LPST_TEST_CONFIG ?? '{}');
+interface FixtureState {
   previous?: {
     resources: pulumi.runtime.MockResourceArgs[];
     providerIds: Record<string, string>;
   };
   existingDns?: string[];
   existingSshKeys?: Record<string, string>;
-};
-const fixture = JSON.parse(
-  process.env.LPST_PROVIDER_FIXTURE ?? '{}',
-) as FixtureState;
+}
+const fixture: FixtureState = JSON.parse(process.env.LPST_PROVIDER_FIXTURE ?? '{}');
 const resources: pulumi.runtime.MockResourceArgs[] = [];
 const providerIds: Record<string, string> = {};
 const options: Record<string, pulumi.CustomResourceOptions> = {};
@@ -30,8 +28,7 @@ await pulumi.runtime.setMocks(
       // Model the engine's already-managed URNs and provider-side existence.
       // A removed AAAA has neither a managed URN nor a valid original import ID.
       const previous = fixture.previous?.resources.find(
-        (resource) =>
-          resource.name === args.name && resource.type === args.type,
+        (resource) => resource.name === args.name && resource.type === args.type
       );
       if (
         !previous &&
@@ -44,62 +41,63 @@ await pulumi.runtime.setMocks(
       }
       if (!previous && args.type === 'hcloud:index/sshKey:SshKey') {
         const existingId = fixture.existingSshKeys?.[args.inputs.publicKey];
-        if (existingId && args.id !== existingId)
+        if (existingId && args.id !== existingId) {
           throw new Error('ssh_key_fingerprint_already_exists');
+        }
       }
-      const id =
-        (previous && fixture.previous?.providerIds[args.name]) ||
-        args.id ||
-        (args.type === 'hcloud:index/primaryIp:PrimaryIp'
-          ? '101'
-          : args.type === 'cloudflare:index/dnsRecord:DnsRecord'
-            ? `new-dns-${args.name}`
-            : '201');
+      let fallbackId = '201';
+      if (args.type === 'hcloud:index/primaryIp:PrimaryIp') {
+        fallbackId = '101';
+      } else if (args.type === 'cloudflare:index/dnsRecord:DnsRecord') {
+        fallbackId = `new-dns-${args.name}`;
+      }
+      const id = (previous && fixture.previous?.providerIds[args.name]) || args.id || fallbackId;
       providerIds[args.name] = id;
       return {
         id,
         state: {
           ...args.inputs,
+          ipAddress: '203.0.113.10',
+          ipv4Address: '203.0.113.10',
+          stderr: '',
           stdout: JSON.stringify({
             pushUrl:
               'https://monitoring.lepetitsaintthomas.com/api/push/FIXTURE_PRIVATE_PUSH_TOKEN',
           }),
-          stderr: '',
-          ipAddress: '203.0.113.10',
-          ipv4Address: '203.0.113.10',
         },
       };
     },
   },
   'lepetitsaintthomas',
   'prod',
-  false,
+  false
 );
 pulumi.runtime.setAllConfig(
   Object.fromEntries(
     Object.entries(config).map(([key, value]) => [
       `lepetitsaintthomas:${key}`,
-      typeof value === 'string' ? value : JSON.stringify(value),
-    ]),
-  ),
+      isString(value) ? value : JSON.stringify(value),
+    ])
+  )
 );
 
 const outputs = await pulumi.runtime.runInPulumiStack(async () => {
-  pulumi.runtime.registerStackTransformation((args) => {
+  pulumi.runtime.registerStackTransformation((args): undefined => {
+    // SAFETY: CustomResource instances receive CustomResourceOptions from the Pulumi engine; component resources have no custom provider options.
+    const resourceOptions =
+      args.resource instanceof pulumi.CustomResource
+        ? (args.opts as pulumi.CustomResourceOptions)
+        : undefined;
     options[args.name] = {
-      protect: args.opts.protect,
-      ignoreChanges: args.opts.ignoreChanges,
-      import: (args.opts as pulumi.CustomResourceOptions).import,
-      retainOnDelete: args.opts.retainOnDelete,
-      additionalSecretOutputs: (args.opts as pulumi.CustomResourceOptions)
-        .additionalSecretOutputs,
+      additionalSecretOutputs: resourceOptions?.additionalSecretOutputs,
       customTimeouts: args.opts.customTimeouts,
+      ignoreChanges: args.opts.ignoreChanges,
+      import: resourceOptions?.import,
+      protect: args.opts.protect,
+      retainOnDelete: args.opts.retainOnDelete,
     };
-    return undefined;
   });
   return await import('../../index.js');
 });
 await pulumi.runtime.disconnect();
-console.log(
-  `LPST_MOCK_RESULT=${JSON.stringify({ resources, options, outputs, providerIds })}`,
-);
+console.log(`LPST_MOCK_RESULT=${JSON.stringify({ options, outputs, providerIds, resources })}`);

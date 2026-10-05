@@ -2,16 +2,15 @@
   "name": "lpst-website-admin",
   "version": "1.0.0",
   "private": true,
-  "nx": {
-    "name": "website-admin"
-  },
   "scripts": {
     "dev": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
-    "test": "node --test scripts/editor-compatibility.test.mjs",
-    "lint": "eslint .",
-    "format": "prettier --write ."
+    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs",
+    "lint": "ultracite check .",
+    "format": "oxfmt .",
+    "lint:fix": "ultracite fix .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -34,11 +33,7 @@
     "@types/node": "20.11.25",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
-    "eslint": "9.39.4",
-    "eslint-config-next": "16.2.9",
-    "eslint-config-prettier": "10.1.8",
     "postcss": "8.5.23",
-    "prettier": "3.2.5",
     "sass": "1.71.1",
     "tailwindcss": "^4.3.0"
   },
@@ -48,5 +43,8 @@
   "volta": {
     "node": "22.11.0",
     "npm": "10.9.0"
+  },
+  "nx": {
+    "name": "website-admin"
   }
 }

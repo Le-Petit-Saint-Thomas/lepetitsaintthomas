@@ -1,15 +1,15 @@
-import { Dependencies } from '@infrastructure/di';
-import { buildBlockDatesHandler, buildUnblockDateHandler } from './commandHandlers';
-import { buildListBlockedDatesHandler } from './queryHandlers';
+import type { Dependencies } from '@infrastructure/di';
 
-export const buildBlockedDate = (dependencies: Dependencies) => {
-  return {
-    commands: {
-      blockDates: buildBlockDatesHandler(dependencies),
-      unblockDate: buildUnblockDateHandler(dependencies),
-    },
-    queries: {
-      listBlockedDates: buildListBlockedDatesHandler(dependencies),
-    },
-  };
-};
+import { buildBlockDatesHandler } from './commandHandlers/block-dates';
+import { buildUnblockDateHandler } from './commandHandlers/unblock-date';
+import { buildListBlockedDatesHandler } from './queryHandlers/list-blocked-dates';
+
+export const buildBlockedDate = (dependencies: Dependencies) => ({
+  commands: {
+    blockDates: buildBlockDatesHandler(dependencies),
+    unblockDate: buildUnblockDateHandler(dependencies),
+  },
+  queries: {
+    listBlockedDates: buildListBlockedDatesHandler(dependencies),
+  },
+});

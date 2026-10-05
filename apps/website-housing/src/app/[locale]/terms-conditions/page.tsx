@@ -1,32 +1,44 @@
-import { pageMetadata } from "@/lib/seo";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
-import { LegalPage } from "@/components/LegalPage";
-import type { LegalSection } from "@/components/LegalPage";
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+import { Footer } from '@/components/footer';
+import { LegalPage } from '@/components/legal-page';
+import type { LegalSection } from '@/components/legal-page';
+import { Nav } from '@/components/nav';
+import { pageMetadata } from '@/lib/seo';
+
+export const generateMetadata = async ({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "legalPageTerms" });
-  return pageMetadata({ locale, path: "/terms-conditions", title: t("metaTitle"), description: t("metaDescription") });
-}
+  const t = await getTranslations({ locale, namespace: 'legalPageTerms' });
+  return pageMetadata({
+    description: t('metaDescription'),
+    locale,
+    path: '/terms-conditions',
+    title: t('metaTitle'),
+  });
+};
 
-export default async function CGVPage({ params }: { params: Promise<{ locale: string }> }) {
+const CGVPage = async ({ params }: { params: Promise<{ locale: string }> }) => {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("legalPageTerms");
-  const sections = t.raw("sections") as LegalSection[];
+  const t = await getTranslations('legalPageTerms');
+  // SAFETY: the committed fr/en sections in this namespace contain titles and LegalBlock arrays (p, ul, or link), matching LegalPage's owner contract.
+  const sections = t.raw('sections') as LegalSection[];
 
   return (
     <>
       <Nav />
       <LegalPage
-        title={t("title")}
-        lastUpdate={t("lastUpdateDate")}
-        intro={t("intro")}
+        title={t('title')}
+        lastUpdate={t('lastUpdateDate')}
+        intro={t('intro')}
         sections={sections}
       />
       <Footer />
     </>
   );
-}
+};
+export default CGVPage;

@@ -1,21 +1,24 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { DayPicker, type Matcher } from "react-day-picker";
-import "react-day-picker/style.css";
-import "./date-field.css";
-import { Calendar as CalendarIcon, X } from "lucide-react";
-import { cn } from "./utils";
+import { Calendar as CalendarIcon, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DayPicker } from 'react-day-picker';
+
+import 'react-day-picker/style.css';
+import './date-field.css';
+import type { Matcher } from 'react-day-picker';
+
+import { cn } from './utils';
 
 // Built-in strings, keyed by language. `locale` is a BCP-47 tag; the admin tree
 // renders outside next-intl's provider so it relies on the "fr-FR" default,
 // while the public booking form passes the active locale (see ReservationForm).
 const STRINGS = {
-  fr: { placeholder: "Choisir une date", clear: "Effacer la date" },
-  en: { placeholder: "Choose a date", clear: "Clear date" },
+  en: { clear: 'Clear date', placeholder: 'Choose a date' },
+  fr: { clear: 'Effacer la date', placeholder: 'Choisir une date' },
 } as const;
 
-export function DateField({
+export const DateField = ({
   value,
   onChange,
   placeholder,
@@ -23,7 +26,7 @@ export function DateField({
   invalid,
   disabled,
   clearable,
-  locale = "fr-FR",
+  locale = 'fr-FR',
 }: {
   value?: Date;
   onChange: (date?: Date) => void;
@@ -35,37 +38,50 @@ export function DateField({
   clearable?: boolean;
   /** BCP-47 tag driving Intl date formatting + the built-in strings. */
   locale?: string;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const strings = locale.toLowerCase().startsWith("en") ? STRINGS.en : STRINGS.fr;
+  const strings = locale.toLowerCase().startsWith('en')
+    ? STRINGS.en
+    : STRINGS.fr;
 
   // Intl formatters follow the active locale (no date-fns/dayjs dependency).
   const { capFmt, dowFmt, valueFmt } = useMemo(
     () => ({
-      capFmt: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
-      dowFmt: new Intl.DateTimeFormat(locale, { weekday: "narrow" }),
+      capFmt: new Intl.DateTimeFormat(locale, {
+        month: 'long',
+        year: 'numeric',
+      }),
+      dowFmt: new Intl.DateTimeFormat(locale, { weekday: 'narrow' }),
       valueFmt: new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
       }),
     }),
-    [locale],
+    [locale]
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (
+        ref.current &&
+        e.target instanceof Node &&
+        !ref.current.contains(e.target)
+      ) {
+        setOpen(false);
+      }
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
@@ -73,9 +89,9 @@ export function DateField({
     <div className="relative" ref={ref}>
       <div
         className={cn(
-          "flex h-11 w-full items-center border border-input bg-background transition-colors",
-          "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
-          invalid && "border-destructive ring-2 ring-destructive/20"
+          'border-input bg-background flex h-11 w-full items-center border transition-colors',
+          'focus-within:border-ring focus-within:ring-ring/30 focus-within:ring-2',
+          invalid && 'border-destructive ring-destructive/20 ring-2'
         )}
       >
         <button
@@ -83,21 +99,23 @@ export function DateField({
           id={id}
           onClick={() => setOpen((v) => !v)}
           className={cn(
-            "flex h-full flex-1 items-center justify-between gap-2 px-3.5 font-barlow text-sm outline-none",
-            value ? "text-foreground" : "text-muted-foreground"
+            'font-barlow flex h-full flex-1 items-center justify-between gap-2 px-3.5 text-sm outline-none',
+            value ? 'text-foreground' : 'text-muted-foreground'
           )}
         >
           <span className="truncate">
-            {value ? valueFmt.format(value) : (placeholder ?? strings.placeholder)}
+            {value
+              ? valueFmt.format(value)
+              : (placeholder ?? strings.placeholder)}
           </span>
-          <CalendarIcon className="size-4 shrink-0 text-foreground/40" />
+          <CalendarIcon className="text-foreground/40 size-4 shrink-0" />
         </button>
         {clearable && value && (
           <button
             type="button"
             aria-label={strings.clear}
-            onClick={() => onChange(undefined)}
-            className="flex h-full items-center px-2 text-foreground/40 transition-colors hover:text-foreground"
+            onClick={() => onChange()}
+            className="text-foreground/40 hover:text-foreground flex h-full items-center px-2 transition-colors"
           >
             <X className="size-4" />
           </button>
@@ -105,7 +123,7 @@ export function DateField({
       </div>
 
       {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-50 border border-border bg-popover p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]">
+        <div className="border-border bg-popover absolute top-[calc(100%+6px)] left-0 z-50 border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]">
           <DayPicker
             className="lpst-rdp"
             mode="single"
@@ -124,4 +142,4 @@ export function DateField({
       )}
     </div>
   );
-}
+};

@@ -1,10 +1,17 @@
 import axios from 'axios';
+import { useCallback } from 'react';
 import useSWR from 'swr';
 
 import { API_URL } from '../config/api';
 
-const fetcher = (url: string) =>
-  axios.get(url, { withCredentials: true }).then((res) => res.data);
+const fetcher = async (url: string) => {
+  const response = await axios.get<AuthStatus>(url, { withCredentials: true });
+  return response.data;
+};
+
+const login = () => {
+  window.location.href = `${API_URL}/auth/google`;
+};
 
 export interface AuthUser {
   id: string;
@@ -27,30 +34,25 @@ export const useGoogleAuth = () => {
     {
       revalidateOnFocus: true,
       shouldRetryOnError: false,
-    },
+    }
   );
 
-  const login = () => {
-    // Redirect to Google OAuth endpoint
-    window.location.href = `${API_URL}/auth/google`;
-  };
-
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await axios.post(`${API_URL}/auth/logout`, {}, { withCredentials: true });
       mutate({ authenticated: false });
-    } catch (err) {
-      console.error('Logout failed:', err);
+    } catch (logoutError) {
+      console.error('Logout failed:', logoutError);
     }
-  };
+  }, [mutate]);
 
   return {
-    user: data?.user,
     isAuthenticated: data?.authenticated ?? false,
-    isLoading,
     isError: error,
+    isLoading,
     login,
     logout,
     mutate,
+    user: data?.user,
   };
 };

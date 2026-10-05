@@ -1,6 +1,16 @@
+import type { IMail } from '@application/interfaces/i-mail';
+import { buildMailSender } from '@infrastructure/mail/index';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import nodemailer from 'nodemailer';
-import { buildMailSender } from '@infrastructure/mail';
-import { IMail } from '@application/interfaces';
 
 import { TestSmtpServer, configureMailEnv, decodeBody, getHeader } from '../helpers/smtp';
 
@@ -19,40 +29,46 @@ describe('buildMailSender TLS configuration', () => {
 
   it.each([
     {
+      expected: { requireTLS: true, secure: true },
+      mailRequireTLS: undefined,
+      mailSecure: undefined,
       name: 'retains default implicit TLS when both settings are absent',
-      mailSecure: undefined,
-      mailRequireTLS: undefined,
-      expected: { secure: true, requireTLS: true },
     },
     {
+      expected: { requireTLS: false, secure: false },
+      mailRequireTLS: undefined,
+      mailSecure: 'false',
       name: 'retains plaintext mode when MAIL_REQUIRE_TLS is absent',
-      mailSecure: 'false',
-      mailRequireTLS: undefined,
-      expected: { secure: false, requireTLS: false },
     },
     {
-      name: 'requires STARTTLS on port 587 without implicit TLS',
-      mailSecure: 'false',
+      expected: { requireTLS: true, secure: false },
       mailRequireTLS: 'true',
-      expected: { secure: false, requireTLS: true },
-    },
-    {
-      name: 'honors explicit false for MAIL_REQUIRE_TLS independently of implicit TLS',
-      mailSecure: undefined,
-      mailRequireTLS: 'false',
-      expected: { secure: true, requireTLS: false },
-    },
-    {
-      name: 'allows explicitly disabled TLS for a local plaintext catcher',
       mailSecure: 'false',
+      name: 'requires STARTTLS on port 587 without implicit TLS',
+    },
+    {
+      expected: { requireTLS: false, secure: true },
       mailRequireTLS: 'false',
-      expected: { secure: false, requireTLS: false },
+      mailSecure: undefined,
+      name: 'honors explicit false for MAIL_REQUIRE_TLS independently of implicit TLS',
+    },
+    {
+      expected: { requireTLS: false, secure: false },
+      mailRequireTLS: 'false',
+      mailSecure: 'false',
+      name: 'allows explicitly disabled TLS for a local plaintext catcher',
     },
   ])('$name', ({ mailSecure, mailRequireTLS, expected }) => {
-    if (mailSecure === undefined) delete process.env.MAIL_SECURE;
-    else process.env.MAIL_SECURE = mailSecure;
-    if (mailRequireTLS === undefined) delete process.env.MAIL_REQUIRE_TLS;
-    else process.env.MAIL_REQUIRE_TLS = mailRequireTLS;
+    if (mailSecure === undefined) {
+      delete process.env.MAIL_SECURE;
+    } else {
+      process.env.MAIL_SECURE = mailSecure;
+    }
+    if (mailRequireTLS === undefined) {
+      delete process.env.MAIL_REQUIRE_TLS;
+    } else {
+      process.env.MAIL_REQUIRE_TLS = mailRequireTLS;
+    }
 
     // Observe the options passed to the real transport; no socket is opened
     // until send(), which the SMTP delivery tests below exercise separately.
@@ -60,7 +76,7 @@ describe('buildMailSender TLS configuration', () => {
     buildMailSender();
 
     expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ host: '127.0.0.1', port: 587, ...expected }),
+      expect.objectContaining({ host: '127.0.0.1', port: 587, ...expected })
     );
   });
 });
@@ -76,10 +92,6 @@ describe('buildMailSender (nodemailer SMTP transport)', () => {
     port = await server.start();
   });
 
-  afterAll(async () => {
-    await server.stop();
-  });
-
   beforeEach(() => {
     process.env = { ...originalEnv };
     configureMailEnv(port);
@@ -91,38 +103,42 @@ describe('buildMailSender (nodemailer SMTP transport)', () => {
     process.env = { ...originalEnv };
   });
 
+  afterAll(async () => {
+    await server.stop();
+  });
+
   it('delivers an HTML message with envelope, headers and UTF-8 body intact', async () => {
     const html = '<h1>Bonjour Émilie</h1><p>Votre séjour est confirmé.</p>';
 
     const { response } = await mail.send({
-      to: 'emilie@example.com',
+      html,
       replyTo: 'visiteur@example.com',
       subject: 'Votre réservation est confirmée',
-      html,
+      to: 'emilie@example.com',
     });
 
-    expect(response).toMatch(/^250/);
+    expect(response).toMatch(/^250/u);
     expect(server.messages).toHaveLength(1);
 
-    const message = server.messages[0];
+    const [message] = server.messages;
     expect(message.mailFrom).toBe('no-reply@test.local');
-    expect(message.rcptTo).toEqual(['emilie@example.com']);
+    expect(message.rcptTo).toStrictEqual(['emilie@example.com']);
 
     expect(getHeader(message.data, 'From')).toContain('no-reply@test.local');
     expect(getHeader(message.data, 'To')).toContain('emilie@example.com');
     expect(getHeader(message.data, 'Reply-To')).toContain('visiteur@example.com');
     expect(getHeader(message.data, 'Subject')).toBe('Votre réservation est confirmée');
-    expect(getHeader(message.data, 'Content-Type')).toMatch(/text\/html/i);
-    expect(getHeader(message.data, 'Content-Type')).toMatch(/charset=utf-?8/i);
+    expect(getHeader(message.data, 'Content-Type')).toMatch(/text\/html/iu);
+    expect(getHeader(message.data, 'Content-Type')).toMatch(/charset=utf-?8/iu);
 
     expect(decodeBody(message.data)).toContain(html);
   });
 
   it('omits Reply-To when not provided', async () => {
     await mail.send({
-      to: 'dest@example.com',
-      subject: 'Sans reply-to',
       html: '<p>ok</p>',
+      subject: 'Sans reply-to',
+      to: 'dest@example.com',
     });
 
     expect(server.messages).toHaveLength(1);
@@ -134,10 +150,10 @@ describe('buildMailSender (nodemailer SMTP transport)', () => {
 
     await expect(
       buildMailSender().send({
-        to: 'dest@example.com',
-        subject: 'TLS test',
         html: '<p>test</p>',
-      }),
+        subject: 'TLS test',
+        to: 'dest@example.com',
+      })
     ).rejects.toMatchObject({ code: 'ETLS', command: 'STARTTLS' });
     expect(server.messages).toHaveLength(0);
   });
@@ -146,12 +162,12 @@ describe('buildMailSender (nodemailer SMTP transport)', () => {
     process.env.MAIL_REQUIRE_TLS = 'false';
 
     const { response } = await buildMailSender().send({
-      to: 'dest@example.com',
-      subject: 'Plaintext test',
       html: '<p>test</p>',
+      subject: 'Plaintext test',
+      to: 'dest@example.com',
     });
 
-    expect(response).toMatch(/^250/);
+    expect(response).toMatch(/^250/u);
     expect(server.messages).toHaveLength(1);
   });
 
@@ -160,12 +176,12 @@ describe('buildMailSender (nodemailer SMTP transport)', () => {
     configureMailEnv(port);
 
     const { response } = await buildMailSender().send({
-      to: 'dest@example.com',
-      subject: 'Isolated catcher test',
       html: '<p>test</p>',
+      subject: 'Isolated catcher test',
+      to: 'dest@example.com',
     });
 
-    expect(response).toMatch(/^250/);
+    expect(response).toMatch(/^250/u);
     expect(server.messages).toHaveLength(1);
   });
 });

@@ -1,86 +1,88 @@
-import type { Metadata } from "next";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { HomeHero } from "@/components/home/HomeHero";
-import { FeatureCards } from "@/components/home/FeatureCards";
-import { FeatureRow, type FeatureRowProps } from "@/components/home/FeatureRow";
-import { ReservationFormSection } from "@/components/ReservationFormSection";
-import { JsonLd } from "@/components/JsonLd";
-import { restaurantSchema, websiteSchema } from "@/lib/structuredData";
-import { buildAlternates } from "@/config/seo";
+import type { Metadata } from 'next';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
 
-export async function generateMetadata({
+import { FeatureCards } from '@/components/home/feature-cards';
+import { FeatureRow } from '@/components/home/feature-row';
+import type { FeatureRowProps } from '@/components/home/feature-row';
+import { HomeHero } from '@/components/home/home-hero';
+import { JsonLd } from '@/components/json-ld';
+import { ReservationFormSection } from '@/components/reservation-form-section';
+import { buildAlternates } from '@/config/seo';
+import { restaurantSchema, websiteSchema } from '@/lib/structured-data';
+
+export const generateMetadata = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
+}): Promise<Metadata> => {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "meta" });
+  const t = await getTranslations({ locale, namespace: 'meta' });
   // `meta.title` already carries the brand ("… — Restaurant gastronomique …"),
   // so emit it as `absolute` to bypass the `%s — SITE_NAME` template the root
   // layout would otherwise append, which doubled the brand in the home <title>.
   return {
-    title: { absolute: t("title") },
-    alternates: buildAlternates(locale, "/"),
+    alternates: buildAlternates(locale, '/'),
+    title: { absolute: t('title') },
   };
-}
+};
 
-export default async function HomePage({
+const HomePage = async ({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}) {
+}) => {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("home");
-  const tc = await getTranslations("common");
+  const t = await getTranslations('home');
+  const tc = await getTranslations('common');
 
   const ROWS: FeatureRowProps[] = [
     {
-      title: t("rows.restaurant.title"),
-      image: {
-        src: "/photos/home/david-magali.jpg",
-        alt: t("rows.restaurant.alt"),
-        width: 496,
-        height: 467,
-      },
-      paragraphs: [t("rows.restaurant.p1"), t("rows.restaurant.p2")],
       ctas: [
         {
-          label: tc("learnMore"),
-          context: tc("learnMoreContext", {
-            subject: t("rows.restaurant.title"),
+          context: tc('learnMoreContext', {
+            subject: t('rows.restaurant.title'),
           }),
-          href: "/about",
+          href: '/about',
+          label: tc('learnMore'),
         },
         {
-          label: t("rows.restaurant.book"),
-          href: "/booking?type=restaurant",
+          href: '/booking?type=restaurant',
+          label: t('rows.restaurant.book'),
           primary: true,
         },
       ],
+      image: {
+        alt: t('rows.restaurant.alt'),
+        height: 467,
+        src: '/photos/home/david-magali.jpg',
+        width: 496,
+      },
+      paragraphs: [t('rows.restaurant.p1'), t('rows.restaurant.p2')],
       reverse: false,
       tinted: true,
+      title: t('rows.restaurant.title'),
     },
     {
-      title: t("rows.catering.title"),
-      image: {
-        src: "/photos/home/catering.jpg",
-        alt: t("rows.catering.alt"),
-        width: 491,
-        height: 466,
-      },
-      paragraphs: [t("rows.catering.p1")],
       ctas: [
         {
-          label: tc("learnMore"),
-          context: tc("learnMoreContext", {
-            subject: t("rows.catering.title"),
+          context: tc('learnMoreContext', {
+            subject: t('rows.catering.title'),
           }),
-          href: "/catering",
+          href: '/catering',
+          label: tc('learnMore'),
         },
       ],
+      image: {
+        alt: t('rows.catering.alt'),
+        height: 466,
+        src: '/photos/home/catering.jpg',
+        width: 491,
+      },
+      paragraphs: [t('rows.catering.p1')],
       reverse: true,
       tinted: false,
+      title: t('rows.catering.title'),
     },
   ];
 
@@ -95,4 +97,5 @@ export default async function HomePage({
       <ReservationFormSection />
     </>
   );
-}
+};
+export default HomePage;

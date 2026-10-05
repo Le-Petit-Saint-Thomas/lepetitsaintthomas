@@ -13,9 +13,9 @@ export interface Booking {
   updatedAt: string;
 }
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  RESTAURANT: 'Restaurant',
+export const CATEGORY_LABELS: Partial<Record<Booking['category'], string>> = {
   CATERING: 'Traiteur',
+  RESTAURANT: 'Restaurant',
 };
 
 export interface BookingListResponse {
@@ -24,3 +24,19 @@ export interface BookingListResponse {
   pageNumber: number;
   pageSize: number;
 }
+
+/** Fields consumed by POST /booking, before the server adds its identity. */
+export type CreateBookingRequest = Pick<
+  Booking,
+  | 'arrivalDate'
+  | 'category'
+  | 'comment'
+  | 'email'
+  | 'eventLocation'
+  | 'firstName'
+  | 'lastName'
+  | 'phone'
+  | 'seats'
+>;
+
+export type CreateBookingResponse = Pick<Booking, 'id'>;

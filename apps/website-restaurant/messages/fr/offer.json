@@ -23,7 +23,10 @@
       "alt": "Une amuse-bouche du Petit Saint Thomas",
       "items": [
         { "title": "2 kirs au Muscadet" },
-        { "title": "2 menus Petit Saint Thomas", "detail": "Entrée / Plat / Dessert" },
+        {
+          "title": "2 menus Petit Saint Thomas",
+          "detail": "Entrée / Plat / Dessert"
+        },
         { "title": "4 verres de vin" },
         { "title": "2 boissons chaudes" }
       ]
@@ -45,7 +48,10 @@
       "alt": "Un dessert du Petit Saint Thomas",
       "items": [
         { "title": "2 coupes de Crémant" },
-        { "title": "2 menus Découverte", "detail": "Entrée / Poisson / Viande / Fromage / Dessert" },
+        {
+          "title": "2 menus Découverte",
+          "detail": "Entrée / Poisson / Viande / Fromage / Dessert"
+        },
         { "title": "4 verres de vin" },
         { "title": "2 boissons chaudes" }
       ]

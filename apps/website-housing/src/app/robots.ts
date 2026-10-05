@@ -1,8 +1,7 @@
-import type { MetadataRoute } from "next";
+import type { MetadataRoute } from 'next';
 
-export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: { userAgent: "*", allow: "/" },
-    sitemap: "https://leclosdupetitsaintthomas.com/sitemap.xml",
-  };
-}
+const robots = (): MetadataRoute.Robots => ({
+  rules: { allow: '/', userAgent: '*' },
+  sitemap: 'https://leclosdupetitsaintthomas.com/sitemap.xml',
+});
+export default robots;

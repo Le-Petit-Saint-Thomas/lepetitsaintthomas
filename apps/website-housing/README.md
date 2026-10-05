@@ -1,6 +1,6 @@
 # Le Clos du Petit Saint Thomas — Website
 
-Bilingual (FR/EN) Next.js 16 site for **Le Clos du Petit Saint Thomas**, a 4★ *meublé de tourisme* (gîte) in La Garnache, Vendée. It comprises two adjoining houses — **La Villa Arty** and **L'Atelier d'Artistes** — rentable separately or together as the full *Clos*. Part of the [lepetitsaintthomas.com](https://lepetitsaintthomas.com) family.
+Bilingual (FR/EN) Next.js 16 site for **Le Clos du Petit Saint Thomas**, a 4★ _meublé de tourisme_ (gîte) in La Garnache, Vendée. It comprises two adjoining houses — **La Villa Arty** and **L'Atelier d'Artistes** — rentable separately or together as the full _Clos_. Part of the [lepetitsaintthomas.com](https://lepetitsaintthomas.com) family.
 
 ## Stack
 
@@ -33,7 +33,7 @@ Localized — French at the root, English under `/en` (e.g. `/en/services`).
 
 - **UI strings:** `messages/{fr,en}/*.json`, split per namespace (one file per page/section).
 - **Page content data** (accommodations, services, copy): per-locale TypeScript modules in `src/content/{fr,en}.ts`, accessed via `getContent(locale)`.
-- `pnpm test:i18n` (`scripts/i18n-parity.mjs`) checks FR/EN message-key parity.
+- `pnpm test:i18n` (`scripts/i18n-parity.mts`) checks FR/EN message-key parity.
 
 ## SEO
 
@@ -46,7 +46,7 @@ Requires **Node ≥ 24**. This app lives in the monorepo's pnpm workspace: depen
 ```bash
 pnpm install       # from the repo root
 pnpm dev           # from this directory — http://localhost:3000
-pnpm lint          # ESLint
+pnpm lint          # Ultracite (Oxlint + Oxfmt)
 pnpm typecheck     # tsc --noEmit
 pnpm test:i18n     # FR/EN message-key parity
 pnpm build         # Production build

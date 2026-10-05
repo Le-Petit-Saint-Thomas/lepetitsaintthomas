@@ -1,19 +1,50 @@
-import express, { ErrorRequestHandler, Router } from 'express';
-import { request, Server } from 'http';
-import { AddressInfo } from 'net';
-import { IMenuRepository, IStorageService } from '@application/interfaces';
-import { Menu as MenuEntity } from '@domain/entities';
-import { Dependencies } from '@presentation/container';
+import type { Server } from 'node:http';
+
+import type { IMenuRepository } from '@application/interfaces/i-menu-repository';
+import type { IStorageService } from '@application/interfaces/i-storage-service';
+import type { Menu as MenuEntity } from '@domain/entities/menu';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Menu } from '@presentation/http/routes/menu';
+import type { ErrorRequestHandler } from 'express';
+import express, { Router } from 'express';
+import passport from 'passport';
+
+import { buildTestDependencies } from '../helpers/dependencies';
+import { sendHttpRequest, startHttpServer, stopHttpServer } from '../helpers/http';
+
+const errors: ErrorRequestHandler = (error, _req, res, _next) => {
+  res.status(400).json({ error: error.message });
+};
+
+const multipart = (contentType = 'application/pdf', buffer = Buffer.from('%PDF-test')) =>
+  Buffer.concat([
+    Buffer.from(
+      `--menu-test\r\nContent-Disposition: form-data; name="pdf"; filename="menu.pdf"\r\nContent-Type: ${contentType}\r\n\r\n`
+    ),
+    buffer,
+    Buffer.from('\r\n--menu-test--\r\n'),
+  ]);
+
+const testAdmin: Express.User = {
+  createdAt: new Date('2026-01-01'),
+  displayName: 'Fixture Admin',
+  email: 'admin@example.invalid',
+  firstName: 'Fixture',
+  googleId: 'fixture-google-id',
+  id: 'fixture-user-id',
+  lastName: 'Admin',
+  picture: null,
+  updatedAt: new Date('2026-01-01'),
+};
 
 const originalEnv = { ...process.env };
 const oldMenu: MenuEntity = {
-  id: 'menu-id',
-  type: 'menu',
-  name: 'Menu',
-  isActive: true,
-  pdfUrl: 'https://assets.lepetitsaintthomas.com/menus/menu%20%C3%A9t%C3%A9%2520.pdf',
   createdAt: new Date('2026-01-01'),
+  id: 'menu-id',
+  isActive: true,
+  name: 'Menu',
+  pdfUrl: 'https://assets.lepetitsaintthomas.com/menus/menu%20%C3%A9t%C3%A9%2520.pdf',
+  type: 'menu',
   updatedAt: new Date('2026-01-01'),
 };
 
@@ -25,105 +56,70 @@ describe('menu storage routes (real HTTP and multipart)', () => {
   beforeEach(async () => {
     process.env = {
       ...originalEnv,
-      STORAGE_PUBLIC_BASE_URL: 'https://assets.lepetitsaintthomas.com/',
       STORAGE_BUCKET: 'lpst-menus',
+      STORAGE_PUBLIC_BASE_URL: 'https://assets.lepetitsaintthomas.com/',
     };
     delete process.env.AWS_S3_BUCKET;
     repository = {
-      findAll: jest.fn(),
-      findById: jest.fn(),
-      findByType: jest.fn().mockResolvedValue(oldMenu),
-      create: jest.fn(),
+      create: jest.fn<IMenuRepository['create']>(),
+      delete: jest.fn<IMenuRepository['delete']>(() => Promise.resolve()),
+      findAll: jest.fn<IMenuRepository['findAll']>(),
+      findById: jest.fn<IMenuRepository['findById']>(),
+      findByType: jest.fn<IMenuRepository['findByType']>().mockResolvedValue(oldMenu),
       update: jest
-        .fn()
+        .fn<IMenuRepository['update']>()
         .mockResolvedValue({ ...oldMenu, pdfUrl: 'https://assets.lepetitsaintthomas.com/new.pdf' }),
-      delete: jest.fn().mockResolvedValue(undefined),
     };
     storage = {
-      uploadFile: jest.fn().mockResolvedValue('https://assets.lepetitsaintthomas.com/new.pdf'),
-      deleteFile: jest.fn().mockResolvedValue(undefined),
-      getSignedUrl: jest.fn(),
-      getFile: jest.fn(),
+      deleteFile: jest.fn<IStorageService['deleteFile']>(() => Promise.resolve()),
+      getFile: jest.fn<IStorageService['getFile']>(),
+      getSignedUrl: jest.fn<IStorageService['getSignedUrl']>(),
+      uploadFile: jest
+        .fn<IStorageService['uploadFile']>()
+        .mockResolvedValue('https://assets.lepetitsaintthomas.com/new.pdf'),
     };
     const app = express();
+    app.use(passport.initialize());
     app.use((req, _res, next) => {
-      req.isAuthenticated = (() =>
-        req.headers.authorization === 'Bearer test-admin') as typeof req.isAuthenticated;
+      if (req.headers.authorization === 'Bearer test-admin') {
+        req.user = testAdmin;
+      }
       next();
     });
-    const dependencies = {
+    const dependencies = buildTestDependencies({
+      logger: { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() },
       menuRepository: repository,
       storageService: storage,
-      logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
-    } as unknown as Dependencies;
-    app.use('/menus', Menu({ dependencies, router: Router() }));
-    const errors: ErrorRequestHandler = (error, _req, res, _next) => {
-      res.status(400).json({ error: error.message });
-    };
-    app.use(errors);
-    await new Promise<void>((resolve) => {
-      server = app.listen(0, '127.0.0.1', resolve);
     });
+    app.use('/menus', Menu({ dependencies, router: Router() }));
+
+    app.use(errors);
+    server = await startHttpServer(app);
   });
 
   afterEach(async () => {
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+    await stopHttpServer(server);
     process.env = { ...originalEnv };
   });
 
-  const send = (method: string, body?: Buffer, authenticated = true) =>
-    new Promise<{ status: number; json: unknown }>((resolve, reject) => {
-      const req = request(
-        {
-          hostname: '127.0.0.1',
-          port: (server.address() as AddressInfo).port,
-          path: '/menus/menu',
-          method,
-          headers: {
-            ...(authenticated ? { Authorization: 'Bearer test-admin' } : {}),
-            ...(body
-              ? {
-                  'Content-Type': 'multipart/form-data; boundary=menu-test',
-                  'Content-Length': body.length,
-                }
-              : {}),
-            Connection: 'close',
-          },
-        },
-        (res) => {
-          const chunks: Buffer[] = [];
-          res.on('data', (chunk) => chunks.push(chunk));
-          res.on('end', () =>
-            resolve({
-              status: res.statusCode!,
-              json: JSON.parse(Buffer.concat(chunks).toString()),
-            }),
-          );
-        },
-      );
-      req.on('error', reject);
-      req.end(body);
-    });
-
-  const multipart = (contentType = 'application/pdf', buffer = Buffer.from('%PDF-test')) =>
-    Buffer.concat([
-      Buffer.from(
-        `--menu-test\r\nContent-Disposition: form-data; name="pdf"; filename="menu.pdf"\r\nContent-Type: ${contentType}\r\n\r\n`,
-      ),
-      buffer,
-      Buffer.from('\r\n--menu-test--\r\n'),
-    ]);
+  const send = async (method: string, body?: Buffer, authenticated = true) => {
+    const headers = {
+      'Content-Type': 'multipart/form-data; boundary=menu-test',
+      ...(authenticated && { Authorization: 'Bearer test-admin' }),
+      ...(body && { 'Content-Length': body.length }),
+    };
+    const response = await sendHttpRequest(server, { body, headers, method, path: '/menus/menu' });
+    return { json: JSON.parse(response.body.toString()), status: response.status };
+  };
 
   it('replacement upload removes the old R2 object with its key decoded once', async () => {
     const response = await send('PUT', multipart());
     expect(response.status).toBe(200);
     expect(storage.deleteFile).toHaveBeenCalledWith('menus/menu été%20.pdf');
     expect(storage.uploadFile).toHaveBeenCalledWith(
-      expect.stringMatching(/^menus\/menu\/\d+\.pdf$/),
+      expect.stringMatching(/^menus\/menu\/\d+\.pdf$/u),
       Buffer.from('%PDF-test'),
-      'application/pdf',
+      'application/pdf'
     );
     expect(repository.update).toHaveBeenCalledWith('menu-id', {
       pdfUrl: 'https://assets.lepetitsaintthomas.com/new.pdf',
@@ -131,7 +127,8 @@ describe('menu storage routes (real HTTP and multipart)', () => {
   });
 
   it('menu deletion removes the R2 object and its database record', async () => {
-    expect((await send('DELETE')).json).toEqual({ success: true });
+    const awaitedResult1 = await send('DELETE');
+    expect(awaitedResult1.json).toStrictEqual({ success: true });
     expect(storage.deleteFile).toHaveBeenCalledWith('menus/menu été%20.pdf');
     expect(repository.delete).toHaveBeenCalledWith('menu-id');
   });
@@ -143,9 +140,10 @@ describe('menu storage routes (real HTTP and multipart)', () => {
         ...oldMenu,
         pdfUrl: 'https://lpst-menus.s3.eu-west-2.amazonaws.com/menus/menu%20%C3%A9t%C3%A9.pdf',
       });
-      expect((await send(method, method === 'PUT' ? multipart() : undefined)).status).toBe(200);
+      const awaitedResult2 = await send(method, method === 'PUT' ? multipart() : undefined);
+      expect(awaitedResult2.status).toBe(200);
       expect(storage.deleteFile).toHaveBeenCalledWith('menus/menu été.pdf');
-    },
+    }
   );
 
   it.each(['PUT', 'DELETE'])(
@@ -155,33 +153,36 @@ describe('menu storage routes (real HTTP and multipart)', () => {
         ...oldMenu,
         pdfUrl: 'https://other.example.amazonaws.com/menus/foreign.pdf',
       });
-      expect((await send(method, method === 'PUT' ? multipart() : undefined)).status).toBe(200);
+      const awaitedResult3 = await send(method, method === 'PUT' ? multipart() : undefined);
+      expect(awaitedResult3.status).toBe(200);
       expect(storage.deleteFile).not.toHaveBeenCalled();
-    },
+    }
   );
 
   it.each(['PUT', 'DELETE'])(
     '%s still rejects an unauthenticated request before storage changes',
     async (method) => {
-      expect((await send(method, method === 'PUT' ? multipart() : undefined, false)).status).toBe(
-        401,
-      );
+      const awaitedResult4 = await send(method, method === 'PUT' ? multipart() : undefined, false);
+      expect(awaitedResult4.status).toBe(401);
       expect(storage.uploadFile).not.toHaveBeenCalled();
       expect(storage.deleteFile).not.toHaveBeenCalled();
       expect(repository.findByType).not.toHaveBeenCalled();
-    },
+    }
   );
 
   it('rejects a non-PDF upload before storage changes', async () => {
-    expect((await send('PUT', multipart('text/plain'))).status).toBe(400);
+    const awaitedResult5 = await send('PUT', multipart('text/plain'));
+    expect(awaitedResult5.status).toBe(400);
     expect(storage.uploadFile).not.toHaveBeenCalled();
     expect(storage.deleteFile).not.toHaveBeenCalled();
   });
 
   it('retains the 10 MiB PDF upload limit', async () => {
-    expect(
-      (await send('PUT', multipart('application/pdf', Buffer.alloc(10 * 1024 * 1024 + 1)))).status,
-    ).toBe(400);
+    const awaitedResult6 = await send(
+      'PUT',
+      multipart('application/pdf', Buffer.alloc(10 * 1024 * 1024 + 1))
+    );
+    expect(awaitedResult6.status).toBe(400);
     expect(storage.uploadFile).not.toHaveBeenCalled();
     expect(storage.deleteFile).not.toHaveBeenCalled();
   });

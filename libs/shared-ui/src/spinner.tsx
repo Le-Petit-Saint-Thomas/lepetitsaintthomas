@@ -1,21 +1,18 @@
-import { cn } from "./utils";
+import { cn } from './utils';
 
 /** Brand CSS spinner (terracotta). */
-export function Spinner({
+export const Spinner = ({
   className,
-  label = "Chargement",
+  label = 'Chargement',
 }: {
   className?: string;
   label?: string;
-}) {
-  return (
-    <div
-      role="status"
-      aria-label={label}
-      className={cn(
-        "size-8 animate-spin rounded-full border-2 border-primary/25 border-t-primary",
-        className
-      )}
-    />
-  );
-}
+}) => (
+  <output
+    aria-label={label}
+    className={cn(
+      'border-primary/25 border-t-primary size-8 animate-spin rounded-full border-2',
+      className
+    )}
+  />
+);

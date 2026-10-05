@@ -1,16 +1,25 @@
-import { PrismaClient } from '@prisma/client';
-import { IAnnouncementRepository } from '@application/interfaces';
-import { Announcement, CreateAnnouncementInput, UpdateAnnouncementInput } from '@domain/entities';
+import type { IAnnouncementRepository } from '@application/interfaces/i-announcement-repository';
+import type {
+  Announcement,
+  CreateAnnouncementInput,
+  UpdateAnnouncementInput,
+} from '@domain/entities/announcement';
+import type { PrismaClient } from '@prisma/client';
 
-type Dependencies = {
+interface Dependencies {
   db: PrismaClient;
-};
+}
 
 export const buildAnnouncementRepository = ({ db }: Dependencies): IAnnouncementRepository => ({
+  create: async (input: CreateAnnouncementInput): Promise<Announcement> => {
+    const announcement = await db.announcement.create({ data: input });
+    return announcement;
+  },
+
   findActive: async (): Promise<Announcement | null> => {
     const announcement = await db.announcement.findFirst({
-      where: { isActive: true },
       orderBy: { updatedAt: 'desc' },
+      where: { isActive: true },
     });
     return announcement;
   },
@@ -27,15 +36,10 @@ export const buildAnnouncementRepository = ({ db }: Dependencies): IAnnouncement
     return announcement;
   },
 
-  create: async (input: CreateAnnouncementInput): Promise<Announcement> => {
-    const announcement = await db.announcement.create({ data: input });
-    return announcement;
-  },
-
   update: async (id: string, input: UpdateAnnouncementInput): Promise<Announcement> => {
     const announcement = await db.announcement.update({
-      where: { id },
       data: input,
+      where: { id },
     });
     return announcement;
   },

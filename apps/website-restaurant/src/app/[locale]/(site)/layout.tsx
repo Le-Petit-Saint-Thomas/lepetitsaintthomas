@@ -1,23 +1,18 @@
-import { Nav } from "@/components/Nav";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { CookieConsentMount } from "@/components/CookieConsentMount";
-import { AnnouncementModal } from "@/components/AnnouncementModal";
+import { AnnouncementModal } from '@/components/announcement-modal';
+import { CookieConsentMount } from '@/components/cookie-consent-mount';
+import { Nav } from '@/components/nav';
+import { SiteFooter } from '@/components/site-footer';
+import { SmoothScrollProvider } from '@/components/smooth-scroll-provider';
 
 // Public marketing chrome: smooth scroll, fixed nav, footer, cookie consent and
 // the site-wide announcement modal. The admin tree deliberately omits all of it.
-export default function SiteLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <SmoothScrollProvider>
-      <Nav />
-      <main>{children}</main>
-      <SiteFooter />
-      <CookieConsentMount />
-      <AnnouncementModal />
-    </SmoothScrollProvider>
-  );
-}
+const SiteLayout = ({ children }: { children: React.ReactNode }) => (
+  <SmoothScrollProvider>
+    <Nav />
+    <main>{children}</main>
+    <SiteFooter />
+    <CookieConsentMount />
+    <AnnouncementModal />
+  </SmoothScrollProvider>
+);
+export default SiteLayout;

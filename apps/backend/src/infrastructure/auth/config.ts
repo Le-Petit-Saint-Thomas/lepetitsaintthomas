@@ -29,11 +29,11 @@ export const getGoogleOAuthConfig = (): GoogleOAuthConfig => {
   console.log('serverURL', serverURL);
 
   return {
+    adminClientURL,
+    allowedDomain: 'lepetitsaintthomas.com',
+    callbackURL: `${serverURL}/auth/google/callback`,
     clientId,
     clientSecret,
-    callbackURL: `${serverURL}/auth/google/callback`,
-    allowedDomain: 'lepetitsaintthomas.com',
     clientURL,
-    adminClientURL,
   };
 };

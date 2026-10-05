@@ -23,6 +23,9 @@ pnpm install                          # install everything (root)
 
 pnpm nx run-many -t build,test,lint   # full matrix, all projects
 pnpm build / pnpm test / pnpm lint    # same, via root scripts
+pnpm check                           # lint + format check, whole workspace
+pnpm fix                             # safe lint fixes + formatting
+pnpm format / pnpm format:check       # formatting only
 
 pnpm nx run backend:build             # one app, one target
 pnpm nx run website-restaurant:dev    # dev server (restaurant, :3000)
@@ -37,13 +40,19 @@ Nx infers targets from each project's `package.json` scripts and caches build/te
 
 Nx project names are `backend`, `website-restaurant`, `website-admin`, `website-housing`, `api-hooks`, `shared-ui`, `infra` and `graft-tooling` (set via `nx.name`, independent of package names). The developer-only `graft-tooling` package has no build/test/lint targets.
 
+## Linting, formatting, and Git hooks
+
+[Ultracite](https://www.ultracite.ai/docs) is installed once at the root with Oxlint and Oxfmt. `oxlint.config.ts` extends core, React, Next, and anti-slop; backend Jest tests also receive the Jest preset. `oxfmt.config.ts` shares the formatter settings across apps, libraries, infrastructure, and deployment tools. Generated outputs and lockfiles are excluded. Handlebars email templates stay excluded because formatting can damage their HTML; `pnpm --filter ./apps/backend format` still runs Prisma's own formatter after Oxfmt.
+
+`pnpm lint` runs each package's lint target through Nx, retaining backend and infra typechecks. `pnpm check` also checks root files, docs, scripts, and deployment tools; CI runs it on every change. `pnpm fix` applies safe fixes and formatting. Package-local `lint`, `lint:fix`, `format`, and `format:check` scripts use the same root configs. Shared configs are Nx inputs, so changes invalidate cached results; mutating targets are never cached.
+
+A root [Husky/lint-staged pre-commit hook](https://www.ultracite.ai/docs/git-hooks) runs the locked local Ultracite on staged source, config, and documentation files. lint-staged re-stages fixes and preserves partially staged edits. `pnpm install` installs hooks automatically in a developer checkout; CI, production, and Git-less Docker installs skip hook installation. Set `HUSKY=0` to disable hooks for an installation or commit. App-local Husky/commitlint and ESLint/Prettier configs were removed during this migration.
+
+Use Node 24 or newer for workspace development. The root VS Code settings and extension recommendation enable Oxc fixes and formatting on save.
+
 ## Code navigation with Graft
 
-[Graft](https://github.com/trailhq/Graft) is pinned in the `tools/graft` workspace.
-The root command runs its local CLI; isolating it keeps native parsers out of
-filtered application Docker installs (pnpm includes root dependencies there).
-Its structural graph covers all apps, shared libraries and infrastructure using
-local tree-sitter parsing; no model key is needed. After a frozen install:
+[Graft](https://github.com/trailhq/Graft) is pinned in the `tools/graft` workspace. The root command runs its local CLI; isolating it keeps native parsers out of filtered application Docker installs (pnpm includes root dependencies there). Its structural graph covers all apps, shared libraries and infrastructure using local tree-sitter parsing; no model key is needed. After a frozen install:
 
 ```sh
 pnpm graft build
@@ -52,23 +61,13 @@ pnpm graft map
 pnpm graft ask "menu upload and deletion" --source
 ```
 
-Run these from the repository root. Queries automatically refresh changed source
-files. `graft/` and `.graft/` are ignored local caches, excluded from Docker contexts.
-Keep the graph out of Git and rebuild it in each checkout. Root `AGENTS.md` records
-the navigation workflow, and `.codex/config.toml` registers the pinned MCP server
-for this trusted project. Restart Codex after installing to load its six tools.
-The MCP command resolves the workspace root even when a chat starts inside an app.
+Run these from the repository root. Queries automatically refresh changed source files. `graft/` and `.graft/` are ignored local caches, excluded from Docker contexts. Keep the graph out of Git and rebuild it in each checkout. Root `AGENTS.md` records the navigation workflow, and `.codex/config.toml` registers the pinned MCP server for this trusted project. Restart Codex after installing to load its six tools. The MCP command resolves the workspace root even when a chat starts inside an app.
 
-To refresh the generated agent instructions, run
-`pnpm graft init --agents agents --no-global --no-mcp --no-hooks --no-build`. This keeps setup local to
-the repository. Structural commands do not use an LLM; `--deep` is optional and
-requires separately configured provider credentials.
+To refresh the generated agent instructions, run `pnpm graft init --agents agents --no-global --no-mcp --no-hooks --no-build`. This keeps setup local to the repository. Structural commands do not use an LLM; `--deep` is optional and requires separately configured provider credentials.
 
 ## Shared Hetzner runtime
 
-[Deployment runtime and commands](deploy/hetzner/README.md) document the shared
-Compose/Caddy files, locked service rollouts, configuration installer and offline
-checks. Live provisioning and activation remain gated by the migration plan.
+[Deployment runtime and commands](deploy/hetzner/README.md) document the shared Compose/Caddy files, locked service rollouts, configuration installer and offline checks. Live provisioning and activation remain gated by the migration plan.
 
 ## Infrastructure commands
 
@@ -79,7 +78,7 @@ pnpm install --frozen-lockfile
 pnpm nx run-many -t build,test,lint --projects=infra
 ```
 
-Build and lint typecheck without emitting files; tests inspect the resolved Nx task graphs and execute the real infrastructure program against Pulumi mocks without cloud credentials. Root build/test/lint automatically include `infra` and never depend on its uncached cloud targets:
+Build typechecks without emitting files; lint also runs Ultracite; tests inspect the resolved Nx task graphs and execute the real infrastructure program against Pulumi mocks without cloud credentials. Root build/test/lint automatically include `infra` and never depend on its uncached cloud targets:
 
 ```sh
 pnpm nx run infra:preview             # pulumi preview (requires CLI + configured stack)
@@ -103,17 +102,11 @@ Use [`infra/Pulumi.prod.yaml.example`](infra/Pulumi.prod.yaml.example) as the op
 
 Retired Cloudflare DNS inputs (`restaurantZoneId`, `housingZoneId`, `webRecords`, `dnsPhase`, `importExistingWebRecords`) are rejected. Remove them when adopting the Task 9 contract; preserve the original OVH exports for cutover and rollback.
 
-Optional `monitoring` configuration provisions a protected CX23 in Nuremberg for
-Uptime Kuma. Provisioning, private owner setup, verified encrypted recovery and
-publication are separate stages; existing production and R2 resources stay intact.
-See the [monitoring runbook](docs/operations/kuma-monitoring.md) for private inputs,
-Telegram activation, MFA, trusted SSH and lifecycle commands. `infra:test` includes
-the real Docker monitoring suite; `infra:test:transport` runs the additional local
-Pulumi/SSH recorder fixture. No cloud credentials are needed by either fixture.
+Optional `monitoring` configuration provisions a protected CX23 in Nuremberg for Uptime Kuma. Provisioning, private owner setup, verified encrypted recovery and publication are separate stages; existing production and R2 resources stay intact. See the [monitoring runbook](docs/operations/kuma-monitoring.md) for private inputs, Telegram activation, MFA, trusted SSH and lifecycle commands. `infra:test` includes the real Docker monitoring suite; `infra:test:transport` runs the additional local Pulumi/SSH recorder fixture. No cloud credentials are needed by either fixture.
 
 Stack outputs are `publicIpv4`, `serverId`, `menusBucketName`, `backupsBucketName`, `r2Endpoint` and `menusPublicBaseUrl` (`pulumi.Output<string>`), plus `sshUsername` (`deploy`, string). The R2 endpoint is `https://<account-id>.eu.r2.cloudflarestorage.com`, with S3 region `auto`. Both Standard buckets use EU jurisdiction, have no public custom domain and disable `r2.dev` access. Backup objects expire after 30 days. Use separate bucket-scoped S3 runtime credentials for menus and backups.
 
-OVH's `assets.lepetitsaintthomas.com` record points to Hetzner. Caddy forwards only GET/HEAD/OPTIONS under `/menus/` to the backend's `/menu/files/menus/` route, stripping cookies and authorization. That public route streams PDFs from the configured menu bucket, supports byte ranges and cache validators, and applies its own read-only CORS policy before API sessions. It exposes no backup keys or write endpoints. See `tests/presentation/menuFiles.test.ts` in the backend and the real Caddy deployment test for this boundary.
+OVH's `assets.lepetitsaintthomas.com` record points to Hetzner. Caddy forwards only GET/HEAD/OPTIONS under `/menus/` to the backend's `/menu/files/menus/` route, stripping cookies and authorization. That public route streams PDFs from the configured menu bucket, supports byte ranges and cache validators, and applies its own read-only CORS policy before API sessions. It exposes no backup keys or write endpoints. See `tests/presentation/menu-files.test.ts` in the backend and the real Caddy deployment test for this boundary.
 
 Server SSH keys and cloud-init are creation-only inputs ignored on later updates so rotation/template edits cannot replace the data-bearing server. Apply key rotation to the running host explicitly. Cloud-init installs host tools, 2 GiB swap, log rotation and persistent `/opt/lpst` directories; Task 9 separately installs environment files, runtime configuration and the root-owned configuration helper. The `deploy` account has Docker access and no sudo permissions until that narrowly scoped helper is installed. Confirm `/var/lib/lpst/bootstrap-complete` and the actual host state during rehearsal; offline schema tests do not prove successful package installation on Hetzner.
 
@@ -128,9 +121,9 @@ Imported servers also ignore `publicNets` changes. The pinned provider's import 
 
 The `overrides:` map documents compatibility and security pins:
 
-- **Toolchain pins (hold versions down).** A few transitive dependencies are pinned to what the original per-repo npm lockfiles resolved (`pg-protocol`, `logform`, `@types/pg`, and housing's `eslint-plugin-react-hooks`), because newer patch releases break the backend's TS 4.8 typecheck or housing's lint. Remove the pins when those apps' toolchains are upgraded.
+- **Toolchain pins (hold versions down).** A few transitive dependencies are pinned to what the original per-repo npm lockfiles resolved (`pg-protocol`, `logform`, and `@types/pg`), because newer patch releases break the backend's TS 4.9 typecheck. Remove the pins when those apps' toolchains are upgraded.
 - **Editor compatibility pins.** Tiptap's optional bubble/floating menus use caret ranges but require exact core/pm peers. Their scoped overrides keep the whole admin editor on the same tested release. All ProseMirror consumers also share one `prosemirror-model` version: mixed Fragment constructors break list formatting. The admin's `test` target exercises real list commands against its installed editor schema.
-- **Security overrides (lift versions up).** The glob, query/IP parser, browser mapping, CSS/source-map and development CLI dependencies resolve to reviewed patched versions. Parent selectors scope Express's body parser, Moment Timezone's Moment, Next's baseline mapping, lint-staged's parsers, Nx's Axios/TOML and the MCP HTTP adapter. Shared child selectors retain their current major versions. Each entry in `pnpm-workspace.yaml` carries its GHSA IDs and should be removed when the parent requires patched versions itself. PostCSS 8.5.23 matches Next's supported release across all website builds; `tsx` 4.23.15 supplies its own supported esbuild 0.28 dependency.
+- **Security overrides (lift versions up).** The glob, query/IP parser, browser mapping, CSS/source-map and development CLI dependencies resolve to reviewed patched versions. Parent selectors scope Express's body parser, Moment Timezone's Moment, Next's baseline mapping, Nx's Axios/TOML and the MCP HTTP adapter. Shared child selectors retain their current major versions. Each entry in `pnpm-workspace.yaml` carries its GHSA IDs and should be removed when the parent requires patched versions itself. PostCSS 8.5.23 matches Next's supported release across all website builds; `tsx` 4.23.15 supplies its own supported esbuild 0.28 dependency.
 
 Prefer targeted manifest/override edits followed by a reviewed lockfile regeneration. `pnpm update --depth Infinity` can also refresh unrelated SDK/UI children; compare the resolved package set before accepting an audit update. The [2026-10-05 follow-up](docs/superpowers/plans/2026-10-05-moderate-low-audit.md) clears the moderate/low findings in both production and development, including compatible development high fixes, while preserving application major versions and the compatibility pins above.
 
@@ -152,7 +145,7 @@ Stable pnpm updates take priority over other PRs so Renovate can pick up package
 
 Root `.github/workflows/` replaces the per-app workflows the standalone repos had (removed in the import; recover any original with `git show bec900f^:apps/<app>/.github/workflows/<file>`).
 
-- **`ci.yml`** — on PRs and every push to main: frozen install, credential-free workflow contracts, then `nx affected -t build,test,lint` with base/head SHAs from `nrwl/nx-set-shas`. Workflow contracts run even when an edit is outside Nx project roots; infra runtime test cache inputs also include `.github/**`. This is the PR gate and the same-commit gate for automatic deployments. Workspace manifest/lockfile changes affect all projects.
+- **`ci.yml`** — on PRs and every push to main: frozen install, full-workspace Ultracite checks, credential-free workflow contracts, then `nx affected -t build,test,lint` with base/head SHAs from `nrwl/nx-set-shas`. Workflow contracts run even when an edit is outside Nx project roots; infra runtime test cache inputs also include `.github/**`. This is the PR gate and the same-commit gate for automatic deployments. Workspace manifest/lockfile changes affect all projects.
 - **`audit.yml`** — on PRs and pushes to main: install the backend closure with a frozen lockfile, then `pnpm audit:prod` over the whole workspace (production dependencies, high/critical threshold). The 2026-10-05 remediations clear the production and development findings apart from the single tested local braces mitigation documented above. The CI threshold remains high/critical; use `pnpm audit --audit-level=low` to check all severities and development dependencies manually. Renovate waits for it before automerging; the separate CI and deploy workflows do not depend on it.
 - **The four `deploy-*.yml` app workflows** — retain main-only app/workspace path filters, shared-library filters for restaurant/admin, and housing's documentation exclusions. A missing, failed or cancelled same-commit CI run fails the automatic gate. Main-only manual dispatch deliberately bypasses it for recovery. Build amd64 images on the runner, publish both `latest` and `sha-<commit>` in the existing Docker Hub repositories, then deploy only to Hetzner. The four migrated EC2 instances and their disks were retired on 2026-10-04. Hetzner passes the build output's exact digest to `/opt/lpst/scripts/deploy-service.sh`, which locks, updates one service, checks its loopback health and rolls back failures. App jobs never install shared Hetzner config or invoke Pulumi.
 

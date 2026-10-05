@@ -1,28 +1,29 @@
-import { getRequestConfig } from "next-intl/server";
-import { hasLocale } from "next-intl";
-import { routing } from "./routing";
+import { hasLocale } from 'next-intl';
+import { getRequestConfig } from 'next-intl/server';
+
+import { routing } from './routing';
 
 // Per-page/section namespaces, each in messages/<locale>/<ns>.json, merged on top
 // of the shared base catalog messages/<locale>.json (nav, common, footer, …).
 const NAMESPACES = [
-  "heroSection",
-  "aboutSection",
-  "hotelsSection",
-  "servicesSection",
-  "activitiesSection",
-  "gallerySection",
-  "reserveSection",
-  "homePage",
-  "aboutPage",
-  "servicesPage",
-  "activitiesPage",
-  "contactPage",
-  "galleryPage",
-  "bookPage",
-  "privatisationPage",
-  "legalPagePrivacy",
-  "legalPageTerms",
-  "legalPageContrat",
+  'heroSection',
+  'aboutSection',
+  'hotelsSection',
+  'servicesSection',
+  'activitiesSection',
+  'gallerySection',
+  'reserveSection',
+  'homePage',
+  'aboutPage',
+  'servicesPage',
+  'activitiesPage',
+  'contactPage',
+  'galleryPage',
+  'bookPage',
+  'privatisationPage',
+  'legalPagePrivacy',
+  'legalPageTerms',
+  'legalPageContrat',
 ] as const;
 
 export default getRequestConfig(async ({ requestLocale }) => {
@@ -31,16 +32,20 @@ export default getRequestConfig(async ({ requestLocale }) => {
     ? requested
     : routing.defaultLocale;
 
-  const base = (await import(`../../messages/${locale}.json`)).default;
+  const baseModule = await import(`../../messages/${locale}.json`);
+  const base = baseModule.default;
 
   const nsEntries = await Promise.all(
     NAMESPACES.map(async (ns) => {
       try {
-        return [ns, (await import(`../../messages/${locale}/${ns}.json`)).default] as const;
+        const namespaceModule = await import(
+          `../../messages/${locale}/${ns}.json`
+        );
+        return [ns, namespaceModule.default] as const;
       } catch {
         return [ns, {}] as const;
       }
-    }),
+    })
   );
 
   return {

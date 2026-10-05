@@ -1,4 +1,4 @@
-export type Housing = {
+export interface Housing {
   slug: string;
   name: string;
   /** Optional shorter label used in compact contexts like the footer. Falls back to `name`. */
@@ -7,9 +7,9 @@ export type Housing = {
   href: string;
   thumbImage: string;
   mainImage: string;
-};
+}
 
-export type Service = {
+export interface Service {
   number: string;
   title: string;
   description: string;
@@ -21,27 +21,27 @@ export type Service = {
    * en.ts to the EN pages. Cards without this render no popup trigger.
    */
   detailImages?: string[];
-};
+}
 
-export type Activity = {
+export interface Activity {
   slug: string;
   title: string;
   image: string;
   /** CSS object-position for the cover crop; defaults to centered. */
   imagePosition?: string;
-};
+}
 
-export type GalleryImage = {
+export interface GalleryImage {
   src: string;
   alt: string;
   /** Natural width/height of the photo. When set, the gallery renders the cell at the
    *  photo's real aspect ratio so nothing is cropped (object-cover with a matching
    *  ratio = no zoom). Omit to fall back to the layout's designed aspect. */
   aspect?: number;
-};
+}
 
-export type FooterLink = {
+export interface FooterLink {
   label: string;
   href: string;
   external?: boolean;
-};
+}

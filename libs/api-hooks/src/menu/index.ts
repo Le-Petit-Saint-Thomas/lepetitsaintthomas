@@ -1,7 +1,7 @@
 import useSWR from 'swr';
-import { Menu, MenuType } from '../types/menu';
 
 import { API_URL } from '../config/api';
+import type { Menu, MenuType } from '../types/menu';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url, { credentials: 'include' });
@@ -15,13 +15,13 @@ const fetcher = async (url: string) => {
 export const useMenus = () => {
   const { data, error, isLoading, mutate } = useSWR<Menu[]>(
     `${API_URL}/menu`,
-    fetcher,
+    fetcher
   );
 
   return {
-    menus: data || [],
-    isLoading,
     isError: error,
+    isLoading,
+    menus: data || [],
     mutate,
   };
 };
@@ -30,13 +30,13 @@ export const useMenus = () => {
 export const usePublicMenus = () => {
   const { data, error, isLoading } = useSWR<Menu[]>(
     `${API_URL}/menu/public`,
-    fetcher,
+    fetcher
   );
 
   return {
-    menus: data || [],
-    isLoading,
     isError: error,
+    isLoading,
+    menus: data || [],
   };
 };
 
@@ -44,33 +44,30 @@ export const usePublicMenus = () => {
 export const usePublicMenu = (type: MenuType) => {
   const { data, error, isLoading } = useSWR<Menu>(
     `${API_URL}/menu/public/${type}`,
-    fetcher,
+    fetcher
   );
 
   return {
-    menu: data,
-    isLoading,
     isError: error,
+    isLoading,
+    menu: data,
   };
 };
 
 export const uploadMenuPdf = async (
   type: MenuType,
   file: File,
-  isActive: boolean,
+  isActive: boolean
 ): Promise<Menu> => {
   const formData = new FormData();
   formData.append('pdf', file);
   formData.append('isActive', String(isActive));
 
-  const res = await fetch(
-    `${API_URL}/menu/${type}`,
-    {
-      method: 'PUT',
-      credentials: 'include',
-      body: formData,
-    },
-  );
+  const res = await fetch(`${API_URL}/menu/${type}`, {
+    body: formData,
+    credentials: 'include',
+    method: 'PUT',
+  });
 
   if (!res.ok) {
     const error = await res.json();
@@ -81,13 +78,10 @@ export const uploadMenuPdf = async (
 };
 
 export const toggleMenuActive = async (type: MenuType): Promise<Menu> => {
-  const res = await fetch(
-    `${API_URL}/menu/${type}/toggle`,
-    {
-      method: 'PATCH',
-      credentials: 'include',
-    },
-  );
+  const res = await fetch(`${API_URL}/menu/${type}/toggle`, {
+    credentials: 'include',
+    method: 'PATCH',
+  });
 
   if (!res.ok) {
     const error = await res.json();
@@ -98,13 +92,10 @@ export const toggleMenuActive = async (type: MenuType): Promise<Menu> => {
 };
 
 export const deleteMenu = async (type: MenuType): Promise<void> => {
-  const res = await fetch(
-    `${API_URL}/menu/${type}`,
-    {
-      method: 'DELETE',
-      credentials: 'include',
-    },
-  );
+  const res = await fetch(`${API_URL}/menu/${type}`, {
+    credentials: 'include',
+    method: 'DELETE',
+  });
 
   if (!res.ok) {
     const error = await res.json();

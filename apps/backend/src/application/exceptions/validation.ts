@@ -1,3 +1,5 @@
 import { ZodError } from 'zod';
 
-export class ValidationException extends ZodError {}
+export class ValidationError extends ZodError {
+  override name = 'ValidationError';
+}

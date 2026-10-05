@@ -1,38 +1,40 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { CalendarOff, Trash2 } from "lucide-react";
 import {
   useBlockedDates,
   blockDates,
   unblockDate,
   toIsoDay,
   fromIsoDay,
-} from "@lpst/api-hooks/blocked-dates";
-import type { BlockedDate } from "@lpst/api-hooks/types";
-import { AdminGuard } from "@/components/AdminGuard";
-import { AdminPage } from "@/components/AdminPage";
-import { Button } from "@lpst/shared-ui/button";
-import { Input } from "@lpst/shared-ui/input";
-import { Label } from "@lpst/shared-ui/label";
-import { DateField } from "@lpst/shared-ui/date-field";
-import { Spinner } from "@lpst/shared-ui/spinner";
-import { ConfirmDialog } from "@lpst/shared-ui/confirm-dialog";
+} from '@lpst/api-hooks/blocked-dates';
+import type { BlockedDate } from '@lpst/api-hooks/types';
+import { Button } from '@lpst/shared-ui/button';
+import { ConfirmDialog } from '@lpst/shared-ui/confirm-dialog';
+import { DateField } from '@lpst/shared-ui/date-field';
+import { Input } from '@lpst/shared-ui/input';
+import { Label } from '@lpst/shared-ui/label';
+import { Spinner } from '@lpst/shared-ui/spinner';
+import { CalendarOff, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+
+import { AdminGuard } from '@/components/admin-guard';
+import { AdminPage } from '@/components/admin-page';
+import { runSettledAction } from '@/lib/async-action';
 
 /** Midnight today — pickers only offer future days (blocking a past day is pointless). */
-function startOfToday() {
+const startOfToday = () => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   return d;
-}
+};
 
 const fmtLong = (iso: string) =>
-  fromIsoDay(iso).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
+  fromIsoDay(iso).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+    year: 'numeric',
   });
 
 /** A maximal run of consecutive blocked days that share the same reason. */
@@ -55,21 +57,113 @@ const isNextDay = (prevIso: string, nextIso: string) => {
  * days sharing the same reason merge into one entry (a lone day is a period of
  * one). Days with different reasons stay separate even when adjacent.
  */
-function groupIntoPeriods(sorted: BlockedDate[]): BlockedPeriod[] {
+const groupIntoPeriods = (sorted: BlockedDate[]): BlockedPeriod[] => {
   const periods: BlockedPeriod[] = [];
   for (const b of sorted) {
-    const last = periods[periods.length - 1];
+    const last = periods.at(-1);
     if (last && last.reason === b.reason && isNextDay(last.to, b.date)) {
       last.to = b.date;
       last.dates.push(b.date);
     } else {
-      periods.push({ from: b.date, to: b.date, dates: [b.date], reason: b.reason });
+      periods.push({
+        dates: [b.date],
+        from: b.date,
+        reason: b.reason,
+        to: b.date,
+      });
     }
   }
   return periods;
-}
+};
 
-function AvailabilityContent() {
+const unblockDescription = (period: BlockedPeriod | null) => {
+  if (!period) {
+    return;
+  }
+  if (period.dates.length > 1) {
+    return `La période du ${fmtLong(period.from)} au ${fmtLong(period.to)} (${period.dates.length} jours) redeviendra réservable sur le site.`;
+  }
+  return `Le ${fmtLong(period.from)} redeviendra réservable sur le site.`;
+};
+
+const BlockedPeriodsList = ({
+  isError,
+  isLoading,
+  periods,
+  onRetry,
+  onUnblock,
+}: {
+  isError: boolean;
+  isLoading: boolean;
+  periods: BlockedPeriod[];
+  onRetry: () => void;
+  onUnblock: (period: BlockedPeriod) => void;
+}) => {
+  if (isError) {
+    return (
+      <div className="py-10 text-center">
+        <p className="font-barlow text-destructive mb-4 text-sm">
+          Erreur lors du chargement des dates bloquées
+        </p>
+        <Button variant="outline" size="lg" onClick={onRetry}>
+          Réessayer
+        </Button>
+      </div>
+    );
+  }
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner />
+      </div>
+    );
+  }
+  if (periods.length === 0) {
+    return (
+      <p className="font-barlow text-foreground/50 py-10 text-center text-sm">
+        Aucune date bloquée sur cette période.
+      </p>
+    );
+  }
+  return (
+    <ul className="border-border border bg-white">
+      {periods.map((p) => {
+        const isPeriod = p.dates.length > 1;
+        return (
+          <li
+            key={p.from}
+            className="border-border/60 flex items-center justify-between gap-4 border-b px-4 py-3 last:border-0"
+          >
+            <div className="min-w-0">
+              <p className="font-barlow text-foreground text-sm capitalize">
+                {isPeriod
+                  ? `Du ${fmtLong(p.from)} au ${fmtLong(p.to)}`
+                  : fmtLong(p.from)}
+              </p>
+              {(isPeriod || p.reason) && (
+                <p className="font-barlow text-foreground/50 truncate text-xs">
+                  {isPeriod && `${p.dates.length} jours`}
+                  {isPeriod && p.reason && ' · '}
+                  {p.reason}
+                </p>
+              )}
+            </div>
+            <Button
+              variant="destructive"
+              size="lg"
+              onClick={() => onUnblock(p)}
+            >
+              <Trash2 className="size-4" />
+              {isPeriod ? 'Débloquer la période' : 'Débloquer'}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const AvailabilityContent = () => {
   const today = useMemo(() => startOfToday(), []);
 
   // List is filtered to an upcoming range; defaults to "from today onwards".
@@ -77,18 +171,18 @@ function AvailabilityContent() {
   const [filterTo, setFilterTo] = useState<Date | undefined>();
   const { blockedDates, isLoading, isError, mutate } = useBlockedDates(
     filterFrom ? toIsoDay(filterFrom) : undefined,
-    filterTo ? toIsoDay(filterTo) : undefined,
+    filterTo ? toIsoDay(filterTo) : undefined
   );
 
   // Block a single day.
   const [singleDate, setSingleDate] = useState<Date | undefined>();
-  const [singleReason, setSingleReason] = useState("");
+  const [singleReason, setSingleReason] = useState('');
   const [blockingSingle, setBlockingSingle] = useState(false);
 
   // Block a range (holiday period).
   const [rangeFrom, setRangeFrom] = useState<Date | undefined>();
   const [rangeTo, setRangeTo] = useState<Date | undefined>();
-  const [rangeReason, setRangeReason] = useState("");
+  const [rangeReason, setRangeReason] = useState('');
   const [blockingRange, setBlockingRange] = useState(false);
 
   // Unblock confirmation — a single day is just a one-day period.
@@ -96,88 +190,107 @@ function AvailabilityContent() {
   const [unblocking, setUnblocking] = useState(false);
 
   const sorted = useMemo(
-    () => [...blockedDates].sort((a, b) => a.date.localeCompare(b.date)),
-    [blockedDates],
+    () => blockedDates.toSorted((a, b) => a.date.localeCompare(b.date)),
+    [blockedDates]
   );
 
   const periods = useMemo(() => groupIntoPeriods(sorted), [sorted]);
 
   const handleBlockSingle = async () => {
     if (!singleDate) {
-      toast.error("Veuillez choisir une date");
+      toast.error('Veuillez choisir une date');
       return;
     }
     setBlockingSingle(true);
-    try {
-      await blockDates({
-        date: toIsoDay(singleDate),
-        reason: singleReason.trim() || undefined,
-      });
-      await mutate();
-      toast.success("Date bloquée");
-      setSingleDate(undefined);
-      setSingleReason("");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Erreur lors du blocage",
-      );
-    } finally {
-      setBlockingSingle(false);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          await blockDates({
+            date: toIsoDay(singleDate),
+            reason: singleReason.trim() || undefined,
+          });
+          await mutate();
+          toast.success('Date bloquée');
+          setSingleDate(undefined);
+          setSingleReason('');
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : 'Erreur lors du blocage'
+          );
+        }
+      },
+      () => {
+        setBlockingSingle(false);
+      }
+    );
   };
 
   const handleBlockRange = async () => {
     if (!rangeFrom || !rangeTo) {
-      toast.error("Veuillez choisir une date de début et de fin");
+      toast.error('Veuillez choisir une date de début et de fin');
       return;
     }
     if (rangeFrom > rangeTo) {
-      toast.error("La date de début doit précéder la date de fin");
+      toast.error('La date de début doit précéder la date de fin');
       return;
     }
     setBlockingRange(true);
-    try {
-      const result = await blockDates({
-        from: toIsoDay(rangeFrom),
-        to: toIsoDay(rangeTo),
-        reason: rangeReason.trim() || undefined,
-      });
-      await mutate();
-      const count = result?.dates?.length ?? 0;
-      toast.success(
-        count > 0 ? `${count} date${count > 1 ? "s" : ""} bloquée${count > 1 ? "s" : ""}` : "Période bloquée",
-      );
-      setRangeFrom(undefined);
-      setRangeTo(undefined);
-      setRangeReason("");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Erreur lors du blocage",
-      );
-    } finally {
-      setBlockingRange(false);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          const result = await blockDates({
+            from: toIsoDay(rangeFrom),
+            reason: rangeReason.trim() || undefined,
+            to: toIsoDay(rangeTo),
+          });
+          await mutate();
+          const count = result?.dates?.length ?? 0;
+          toast.success(
+            count > 0
+              ? `${count} date${count > 1 ? 's' : ''} bloquée${count > 1 ? 's' : ''}`
+              : 'Période bloquée'
+          );
+          setRangeFrom(undefined);
+          setRangeTo(undefined);
+          setRangeReason('');
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : 'Erreur lors du blocage'
+          );
+        }
+      },
+      () => {
+        setBlockingRange(false);
+      }
+    );
   };
 
   const handleUnblock = async () => {
-    if (!toUnblock) return;
+    if (!toUnblock) {
+      return;
+    }
     const isPeriod = toUnblock.dates.length > 1;
     setUnblocking(true);
-    try {
-      // No range-delete endpoint — issue one DELETE per day in the run.
-      await Promise.all(toUnblock.dates.map((iso) => unblockDate(iso)));
-      toast.success(isPeriod ? "Période débloquée" : "Date débloquée");
-      setToUnblock(null);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Erreur lors du déblocage",
-      );
-    } finally {
-      // Refresh so the list reflects whatever actually got removed, even on
-      // partial failure.
-      await mutate();
-      setUnblocking(false);
-    }
+    await runSettledAction(
+      async () => {
+        try {
+          // No range-delete endpoint — issue one DELETE per day in the run.
+          await Promise.all(toUnblock.dates.map((iso) => unblockDate(iso)));
+          toast.success(isPeriod ? 'Période débloquée' : 'Date débloquée');
+          setToUnblock(null);
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : 'Erreur lors du déblocage'
+          );
+        }
+      },
+      async () => {
+        // Refresh so the list reflects whatever actually got removed, even on
+        // partial failure.
+        await mutate();
+        setUnblocking(false);
+      }
+    );
   };
 
   return (
@@ -190,8 +303,8 @@ function AvailabilityContent() {
         {/* Block forms */}
         <div className="grid gap-5 md:grid-cols-2">
           {/* Single day */}
-          <div className="flex flex-col gap-4 border border-border bg-white p-5">
-            <h2 className="font-serif text-xl italic text-foreground">
+          <div className="border-border flex flex-col gap-4 border bg-white p-5">
+            <h2 className="text-foreground font-serif text-xl italic">
               Bloquer une date
             </h2>
             <div className="flex flex-col gap-2">
@@ -216,16 +329,20 @@ function AvailabilityContent() {
               />
             </div>
             <div>
-              <Button size="lg" onClick={handleBlockSingle} disabled={blockingSingle}>
+              <Button
+                size="lg"
+                onClick={handleBlockSingle}
+                disabled={blockingSingle}
+              >
                 <CalendarOff className="size-4" />
-                {blockingSingle ? "Blocage…" : "Bloquer"}
+                {blockingSingle ? 'Blocage…' : 'Bloquer'}
               </Button>
             </div>
           </div>
 
           {/* Range */}
-          <div className="flex flex-col gap-4 border border-border bg-white p-5">
-            <h2 className="font-serif text-xl italic text-foreground">
+          <div className="border-border flex flex-col gap-4 border bg-white p-5">
+            <h2 className="text-foreground font-serif text-xl italic">
               Bloquer une période
             </h2>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -263,9 +380,13 @@ function AvailabilityContent() {
               />
             </div>
             <div>
-              <Button size="lg" onClick={handleBlockRange} disabled={blockingRange}>
+              <Button
+                size="lg"
+                onClick={handleBlockRange}
+                disabled={blockingRange}
+              >
                 <CalendarOff className="size-4" />
-                {blockingRange ? "Blocage…" : "Bloquer la période"}
+                {blockingRange ? 'Blocage…' : 'Bloquer la période'}
               </Button>
             </div>
           </div>
@@ -273,8 +394,8 @@ function AvailabilityContent() {
 
         {/* Blocked list */}
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-            <h2 className="font-serif text-2xl italic text-foreground">
+          <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-4">
+            <h2 className="text-foreground font-serif text-2xl italic">
               Dates bloquées
             </h2>
             <div className="flex flex-wrap items-end gap-3">
@@ -301,59 +422,13 @@ function AvailabilityContent() {
             </div>
           </div>
 
-          {isError ? (
-            <div className="py-10 text-center">
-              <p className="mb-4 font-barlow text-sm text-destructive">
-                Erreur lors du chargement des dates bloquées
-              </p>
-              <Button variant="outline" size="lg" onClick={() => mutate()}>
-                Réessayer
-              </Button>
-            </div>
-          ) : isLoading ? (
-            <div className="flex justify-center py-16">
-              <Spinner />
-            </div>
-          ) : sorted.length === 0 ? (
-            <p className="py-10 text-center font-barlow text-sm text-foreground/50">
-              Aucune date bloquée sur cette période.
-            </p>
-          ) : (
-            <ul className="border border-border bg-white">
-              {periods.map((p) => {
-                const isPeriod = p.dates.length > 1;
-                return (
-                  <li
-                    key={p.from}
-                    className="flex items-center justify-between gap-4 border-b border-border/60 px-4 py-3 last:border-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-barlow text-sm capitalize text-foreground">
-                        {isPeriod
-                          ? `Du ${fmtLong(p.from)} au ${fmtLong(p.to)}`
-                          : fmtLong(p.from)}
-                      </p>
-                      {(isPeriod || p.reason) && (
-                        <p className="truncate font-barlow text-xs text-foreground/50">
-                          {isPeriod && `${p.dates.length} jours`}
-                          {isPeriod && p.reason && " · "}
-                          {p.reason}
-                        </p>
-                      )}
-                    </div>
-                    <Button
-                      variant="destructive"
-                      size="lg"
-                      onClick={() => setToUnblock(p)}
-                    >
-                      <Trash2 className="size-4" />
-                      {isPeriod ? "Débloquer la période" : "Débloquer"}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <BlockedPeriodsList
+            isError={Boolean(isError)}
+            isLoading={isLoading}
+            periods={periods}
+            onRetry={() => mutate()}
+            onUnblock={setToUnblock}
+          />
         </div>
       </div>
 
@@ -361,20 +436,14 @@ function AvailabilityContent() {
         open={toUnblock !== null}
         title={
           toUnblock && toUnblock.dates.length > 1
-            ? "Débloquer la période ?"
-            : "Débloquer cette date ?"
+            ? 'Débloquer la période ?'
+            : 'Débloquer cette date ?'
         }
-        description={
-          toUnblock
-            ? toUnblock.dates.length > 1
-              ? `La période du ${fmtLong(toUnblock.from)} au ${fmtLong(toUnblock.to)} (${toUnblock.dates.length} jours) redeviendra réservable sur le site.`
-              : `Le ${fmtLong(toUnblock.from)} redeviendra réservable sur le site.`
-            : undefined
-        }
+        description={unblockDescription(toUnblock)}
         confirmLabel={
           toUnblock && toUnblock.dates.length > 1
-            ? "Débloquer la période"
-            : "Débloquer"
+            ? 'Débloquer la période'
+            : 'Débloquer'
         }
         danger
         loading={unblocking}
@@ -383,12 +452,11 @@ function AvailabilityContent() {
       />
     </AdminPage>
   );
-}
+};
 
-export default function AvailabilityPage() {
-  return (
-    <AdminGuard>
-      <AvailabilityContent />
-    </AdminGuard>
-  );
-}
+const AvailabilityPage = () => (
+  <AdminGuard>
+    <AvailabilityContent />
+  </AdminGuard>
+);
+export default AvailabilityPage;

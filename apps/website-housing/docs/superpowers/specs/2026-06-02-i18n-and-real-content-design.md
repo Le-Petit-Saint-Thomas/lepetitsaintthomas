@@ -1,32 +1,30 @@
 # Le Clos du Petit Saint Thomas — i18n + Real Content Migration
 
-**Date:** 2026-06-02
-**Branch:** `feature/redesign`
-**Status:** Design — awaiting user approval
+**Date:** 2026-06-02 **Branch:** `feature/redesign` **Status:** Design — awaiting user approval
 
 ---
 
 ## 1. Goal
 
-Take the current polished "Bellevoire" boutique-hotel clone (English, 3 fictional Paris hotels) and turn it into the **real Le Clos du Petit Saint Thomas** site — a 4★ *meublé de tourisme* gîte in La Garnache (Vendée), run by Magali & David Bourmaud — by:
+Take the current polished "Bellevoire" boutique-hotel clone (English, 3 fictional Paris hotels) and turn it into the **real Le Clos du Petit Saint Thomas** site — a 4★ _meublé de tourisme_ gîte in La Garnache (Vendée), run by Magali & David Bourmaud — by:
 
 1. Adding **i18n** (French default + English) via locale routing.
 2. Replacing all **content** (text + images) with the real site's content, sourced from the live site (`leclosdupetitsaintthomas.com`) and the original code on the `main` branch.
 3. Mapping the **3 hotel pages → the 3 housings**: La Villa Arty, L'Atelier d'Artistes, and Le Clos du Petit Saint Thomas (the combined property).
 
-**Hard constraint:** Do **not** break the redesigned UI/UX — keep the layout, animations, spacing, palette, and pixel-matched typography intact. This is a *content + i18n + brand-identity* migration, not a visual redesign.
+**Hard constraint:** Do **not** break the redesigned UI/UX — keep the layout, animations, spacing, palette, and pixel-matched typography intact. This is a _content + i18n + brand-identity_ migration, not a visual redesign.
 
 ---
 
 ## 2. Locked decisions
 
 | # | Decision | Choice |
-|---|---|---|
+| --- | --- | --- |
 | 1 | i18n method | **next-intl, locale-routed.** `app/` moves under `app/[locale]/`; `/` = French (default, no prefix), `/en` = English. |
 | 2 | Languages / default | **French default + English** (`localePrefix: 'as-needed'`). |
 | 3 | Content fidelity | **Adapt richly, grounded in reality.** Keep the template's rich sections; fill with real facts. Any invented filler flagged in §13. |
 | 4 | Booking flow | **Deferred.** Keep the styled Reserve/Book placeholder → points to contact. OpenPro re-integration is a separate follow-up (§12). |
-| 5 | "Activities" reframing | **Both:** an *"Alentours / The area"* section (nearby beaches, Puy du Fou, cycling, towns) **and** an *"On-site experiences"* section (sauna, patio XVIIᵉ, art, privatisation). |
+| 5 | "Activities" reframing | **Both:** an _"Alentours / The area"_ section (nearby beaches, Puy du Fou, cycling, towns) **and** an _"On-site experiences"_ section (sauna, patio XVIIᵉ, art, privatisation). |
 | 6 | Wordmark | **Real logo.** Use `public/logos/logo-white.svg` (from `main`) / `.ttf` brand fonts. Replace the "Bellovoire" text wordmark in nav + footer. |
 
 ---
@@ -36,7 +34,7 @@ Take the current polished "Bellevoire" boutique-hotel clone (English, 3 fictiona
 The original site lives on `main` (Pages Router) and is a goldmine of authentic assets. A read-only worktree is at `/tmp/lcst-main`. We will copy across:
 
 - **Logo:** `public/logos/logo-white.svg` (+ derive a dark variant if needed for cream backgrounds).
-- **Brand fonts** (available, optional brand pass — *not* swapped globally to protect pixel-match): `SortsMillGoudy-Regular/Italic.ttf`, `goudy-*.ttf`, `tanMeringue.ttf` (display).
+- **Brand fonts** (available, optional brand pass — _not_ swapped globally to protect pixel-match): `SortsMillGoudy-Regular/Italic.ttf`, `goudy-*.ttf`, `tanMeringue.ttf` (display).
 - **Branded amenity icons:** `public/icons/{bed,sauna,shower,parking,people,wifi,terrasse,washing,star,michelin,maitres-restaurateurs}.png`.
 - **Real photos:** `main:public/photos/{home,housing,gallery,contact,privatisation,service}/*.jpg` (full-size). The current branch already has `public/photos/gallery/` (webp thumbs). We'll bring over full-size sets and organize per housing.
 - **Real French copy:** from `main:src/pages/{index,housing,service,service/all,privatisation,contact,cgv,contrat}/index.tsx`.
@@ -82,6 +80,7 @@ src/
 - All internal `<Link href>` and `useRouter` swapped to the `i18n/navigation` wrappers so locale prefixing is automatic.
 
 ### Content model
+
 - **Short UI chrome** (nav, buttons, section eyebrows, footer labels, FAQ heading, form labels, aria-labels) → `messages/{fr,en}.json`, consumed via `useTranslations()` / `getTranslations()`.
 - **Rich structured content** (housings, services, alentours, gallery, about, contact, FAQ items, privatisation) → typed TS, refactored from `src/lib/content.ts` into `src/content/fr.ts` + `src/content/en.ts` (identical shape) with `getContent(locale)`. **FR is canonical/real; EN is its translation.** Image paths are shared (language-independent).
 - **Type rename** `Hotel → Housing`, `HotelDetail → HousingDetail` across the ~10 referencing files (mechanical clarity improvement). Field names stay generic so component shapes don't change (`rooms`, `amenities`, etc. now hold real spaces).
@@ -107,7 +106,7 @@ All hardcoded English strings to move into `messages/*`:
 ## 6. Content mapping — Home (`/`)
 
 | Section | Real content |
-|---|---|
+| --- | --- |
 | Hero | "Bienvenue au Clos du Petit Saint Thomas" + tagline "Sentez-vous comme chez vous — nous espérons vous transmettre notre amour du partage dans ce lieu unique." Hero photo from `photos/home`. |
 | About | Magali & David Bourmaud, restaurateurs depuis 30 ans à La Garnache; partage, art & histoire; hébergements haut de gamme en toute autonomie. CTA → À propos. |
 | Hébergements (×3) | Villa Arty · Atelier d'Artistes · Le Clos (combined). Cards link to `/hebergements/[slug]`. |
@@ -123,24 +122,28 @@ All hardcoded English strings to move into `messages/*`:
 
 ## 7. Per-housing data (`/hebergements/[slug]`)
 
-Intro shared across all: *deux bâtisses et leur patio du XVIIᵉ siècle, entièrement rénovées par des architectes locaux; classées meublé de tourisme 4★; plus de 400 m²; charme historique + confort moderne + décor artistique.*
+Intro shared across all: _deux bâtisses et leur patio du XVIIᵉ siècle, entièrement rénovées par des architectes locaux; classées meublé de tourisme 4★; plus de 400 m²; charme historique + confort moderne + décor artistique._
 
 ### La Villa Arty — `la-villa-arty`
+
 - **Capacité:** jusqu'à 12 personnes · **4 chambres** doubles spacieuses · **5 salles de bain** · 2 canapés doubles convertibles.
 - **Rez-de-chaussée:** salon douillet (2 canapés convertibles), salle à manger conviviale, cuisine entièrement équipée; ancienne fournil → **sauna 4 places** + salle de douche & WC.
 - **Étage:** 4 chambres doubles, chacune avec sa propre salle de bain, accès par un vieil escalier en bois.
 - **Équipements:** WiFi, sauna, parking gratuit, terrasse, électroménager. Entrée privative, toute l'année.
 
 ### L'Atelier d'Artistes — `l-atelier-d-artistes`
+
 - **Capacité:** jusqu'à 6 personnes · **2 chambres** · **2 salles de bain** · 1 canapé double convertible.
 - **Rez-de-chaussée:** salon douillet (1 canapé convertible), grande **verrière** donnant sur le patio, salle de douche, WC, buanderie.
 - **Étage:** une suite spacieuse + une chambre double.
 - **Équipements:** WiFi, parking gratuit, terrasse, électroménager. Entrée privative, toute l'année.
 
 ### Le Clos du Petit Saint Thomas (combiné) — `le-clos-du-petit-saint-thomas`
+
 - Villa Arty **+** Atelier d'Artistes = **jusqu'à 18 couchages**, extérieur privatif (sans vis-à-vis). Idéal grandes tablées / événements.
 
 ### Le Patio (shared space, surfaced on each housing + privatisation)
+
 - Cour intérieure de **80 m²**, entièrement sans vis-à-vis. Plancha électrique, brasero, grande table de jardin. Relie les deux bâtisses.
 
 > The template's `rooms[]` becomes real spaces; `amenities[]` becomes real équipements (mapped to the branded icons in §3); `roomFeatures[]` becomes the included-on-arrival list (§8); `location`/`story` become the gîte's history + La Garnache setting.
@@ -223,7 +226,7 @@ The extraction workflow produced `2026-06-02-content-inventory.md` (authoritativ
 3. **Three brand fonts** (for the optional later brand pass): **Tan Meringue** (display/headings), **Sorts Mill Goudy** (body serif), **Barlow** (accent/buttons). Brand color **#D0C4B8** taupe; CTA green **#42462F**.
 4. **Legal pages are PDFs** (`cgv.pdf`, `contrat.pdf`). For i18n we **convert to inline HTML** (FR + EN) using the verbatim text extracted in inventory §8 (operator: **SARL Le Petit Saint Thomas**), rather than embedding untranslatable PDFs. Confirm with owner before publishing legal text.
 5. **Real footer details to use:** Facebook `facebook.com/leclosdupetitsaintthomas`, Instagram `instagram.com/leclosdupetitsaintthomas`; credits — Photos **Estelle Greau**, Graphisme **Sarah Moinard**, Réalisation **Maxime Bourmaud**; transport "Nous rejoindre" block (avion/train/voiture).
-6. **Hero tagline:** the real banner has no headline. The new design's hero needs one — use the real owners' quote *"Sentez-vous comme chez vous…"* (genuine copy) rather than inventing.
+6. **Hero tagline:** the real banner has no headline. The new design's hero needs one — use the real owners' quote _"Sentez-vous comme chez vous…"_ (genuine copy) rather than inventing.
 7. **Expanded invented-content flags** (supersedes §13) — see inventory §13. Notably **no nightly tariffs** (OpenPro-managed), **no "Le Clos" combined landing copy**, **address/email inconsistency** (public `contact@…` + "Centre bourg" vs legal `restolesaintthomas@gmail` + "25 rue de Lattre de Tassigny"), **deposit 2000€/4000€ vs a stray 1500€ in the contract PDF**, **coaching price 55€ page vs 40€/55€ PDF**. These require **owner confirmation** — flag, don't guess.
 8. **Page-specific photo folders** (`home/`, `housing/`, `contact/`, `privatisation/`, `service/`) are **not in this branch** — import from `/tmp/lcst-main` (plan Task 3.1). Several originals are huge (`patio.png` ~37 MB, `breakfast.png` ~15 MB); optimize on import.
 

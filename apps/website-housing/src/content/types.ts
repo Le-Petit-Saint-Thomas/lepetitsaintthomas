@@ -4,7 +4,7 @@ import type {
   GalleryImage,
   Housing,
   Service,
-} from "@/types/content";
+} from '@/types/content';
 
 export type HousingDetail = Housing & {
   /** Optional hero overrides (e.g. "Bienvenue au" + "Clos du Petit Saint Thomas"). Fall back to the shared welcomeTo label + name. */
@@ -32,25 +32,25 @@ export type ActivityDetail = Activity & {
   description: string;
 };
 
-export type GalleryGroup = {
+export interface GalleryGroup {
   slug: string;
   anchor: string;
   label: string;
   /** Main axis the room belongs to (groups the gallery + nav into the 3 housings). */
   axis: string;
   images: GalleryImage[];
-};
+}
 
-export type Contact = {
+export interface Contact {
   address: string;
   email: string;
   emailHref: string;
   phone: string;
   phoneHref: string;
-};
+}
 
 /** Full set of locale-dependent structured content for the site. */
-export type SiteContent = {
+export interface SiteContent {
   housings: Housing[];
   housingDetails: Record<string, HousingDetail>;
   services: Service[];
@@ -67,4 +67,4 @@ export type SiteContent = {
   contact: Contact;
   sitemapLinks: FooterLink[];
   socialLinks: FooterLink[];
-};
+}

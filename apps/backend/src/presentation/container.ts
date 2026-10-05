@@ -1,9 +1,8 @@
+import type { Dependencies as ApplicationDependencies } from '@application/di';
+import { buildApplication } from '@application/di';
+import type { Dependencies as InfrastructureDependencies } from '@infrastructure/di';
+import { buildInfrastructure } from '@infrastructure/di';
 import { createContainer } from 'awilix';
-import { buildApplication, Dependencies as ApplicationDependencies } from '@application/di';
-import {
-  buildInfrastructure,
-  Dependencies as InfrastructureDependencies,
-} from '@infrastructure/di';
 
 export type Dependencies = Pick<
   InfrastructureDependencies,

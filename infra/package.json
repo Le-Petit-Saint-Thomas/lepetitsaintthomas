@@ -4,6 +4,33 @@
   "private": true,
   "type": "module",
   "main": "index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit && ultracite check .",
+    "test": "tsx --test tests/*.test.ts && pnpm run test:deploy && pnpm run test:monitoring",
+    "test:deploy": "bash ../deploy/hetzner/tests/test-deploy.sh",
+    "test:workflows": "node --test ../deploy/hetzner/tests/workflows.test.mjs",
+    "preview": "pulumi preview",
+    "apply": "pulumi up",
+    "test:monitoring": "bash ../deploy/monitoring/tests/test-monitoring.sh",
+    "test:transport": "node --test ../deploy/monitoring/tests/transport.test.mjs",
+    "lint:fix": "ultracite fix .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
+  },
+  "dependencies": {
+    "@pulumi/cloudflare": "6.21.0",
+    "@pulumi/command": "1.2.1",
+    "@pulumi/hcloud": "1.42.0",
+    "@pulumi/pulumi": "3.267.0",
+    "socket.io-client": "4.8.3",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
   "engines": {
     "node": ">=24"
   },
@@ -53,29 +80,5 @@
         ]
       }
     }
-  },
-  "scripts": {
-    "build": "tsc --noEmit",
-    "lint": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts && pnpm run test:deploy && pnpm run test:monitoring",
-    "test:deploy": "bash ../deploy/hetzner/tests/test-deploy.sh",
-    "test:workflows": "node --test ../deploy/hetzner/tests/workflows.test.mjs",
-    "preview": "pulumi preview",
-    "apply": "pulumi up",
-    "test:monitoring": "bash ../deploy/monitoring/tests/test-monitoring.sh",
-    "test:transport": "node --test ../deploy/monitoring/tests/transport.test.mjs"
-  },
-  "dependencies": {
-    "@pulumi/cloudflare": "6.21.0",
-    "@pulumi/command": "1.2.1",
-    "@pulumi/hcloud": "1.42.0",
-    "@pulumi/pulumi": "3.267.0",
-    "socket.io-client": "4.8.3",
-    "yaml": "2.9.0"
-  },
-  "devDependencies": {
-    "@types/node": "24.13.2",
-    "tsx": "4.23.15",
-    "typescript": "5.9.3"
   }
 }

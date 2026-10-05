@@ -1,9 +1,1 @@
-export { LPSTTiptapEditor } from './tiptapEditor';
-
-
-
-
-
-
-
-
+export { LPSTTiptapEditor } from './tiptap-editor';

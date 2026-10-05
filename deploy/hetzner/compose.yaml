@@ -57,7 +57,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *http-health
-      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:4000/health",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const r=require("http").get("http://127.0.0.1:4000/health",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
+        ]
 
   restaurant:
     <<: *service-defaults
@@ -70,7 +76,13 @@ services:
     ports: ['127.0.0.1:3000:80']
     healthcheck:
       <<: *http-health
-      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
+        ]
 
   admin:
     <<: *service-defaults
@@ -83,7 +95,13 @@ services:
     ports: ['127.0.0.1:3001:80']
     healthcheck:
       <<: *http-health
-      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
+        ]
 
   housing:
     <<: *service-defaults
@@ -98,4 +116,10 @@ services:
     ports: ['127.0.0.1:3002:3000']
     healthcheck:
       <<: *http-health
-      test: ['CMD', 'node', '-e', 'const r=require("http").get("http://127.0.0.1:3000/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const r=require("http").get("http://127.0.0.1:3000/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
+        ]

@@ -15,6 +15,7 @@ WORKDIR /repo
 # check, even though only this app's dependency closure is installed.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches patches
+COPY scripts/prepare-husky.mjs scripts/prepare-husky.mjs
 COPY apps/backend/package.json apps/backend/
 COPY apps/website-admin/package.json apps/website-admin/
 COPY apps/website-housing/package.json apps/website-housing/

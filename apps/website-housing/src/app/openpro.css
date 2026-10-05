@@ -29,7 +29,7 @@
 /* ======================================================================
    CSS custom properties OpenPro reads for its own theming
    ====================================================================== */
-.lcst-booking-panel [id^="widget-produit-"] {
+.lcst-booking-panel [id^='widget-produit-'] {
   --os-btn-primary: var(--lcst-ink);
   --os-btn-primary-hover: var(--lcst-ink-85);
   --os-btn-text-color-primary: var(--lcst-cream);
@@ -63,11 +63,18 @@
 /* ======================================================================
    Single-column layout — kill the vendor 50/50 flex split
    ====================================================================== */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning.OptPlanningLigne {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning.OptPlanningLigne {
   display: block !important;
 }
 
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningDatePicker {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningDatePicker {
   flex: none !important;
   width: 100% !important;
   display: block !important;
@@ -75,7 +82,11 @@
   margin: 0 !important;
 }
 
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningForm {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningForm {
   flex: none !important;
 }
 
@@ -86,7 +97,7 @@
 /* Enforce border-box + strip intermediate padding/margin in the widget chain */
 .lcst-booking-panel,
 .lcst-booking-panel *,
-.lcst-booking-panel [id^="widget-produit-"] {
+.lcst-booking-panel [id^='widget-produit-'] {
   box-sizing: border-box !important;
 }
 
@@ -94,7 +105,7 @@
 .lcst-booking-panel .OsProduit,
 .lcst-booking-panel .OsProduitPlanning,
 .lcst-booking-panel .OsPlanning,
-.lcst-booking-panel [id^="widget-produit-"] {
+.lcst-booking-panel [id^='widget-produit-'] {
   padding: 0 !important;
   margin: 0 !important;
   width: 100% !important;
@@ -139,15 +150,28 @@
    It arrives async, so on iOS Safari the header settles to white once it lands
    (Chrome hadn't applied it during earlier inspection, hence "WebKit-only").
    Re-assert transparency at the full vendor-chain specificity so we always win. */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningDatePicker .PlanningEntete {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningDatePicker
+  .PlanningEntete {
   background: transparent !important;
   background-color: transparent !important;
 }
 
 .lcst-booking-panel .PlanningEntete .PlanningMoisPrec,
 .lcst-booking-panel .PlanningEntete .PlanningMoisSuiv,
-.lcst-booking-panel .api .OsPlanningDatePicker .PlanningEntete .PlanningMoisPrec,
-.lcst-booking-panel .api .OsPlanningDatePicker .PlanningEntete .PlanningMoisSuiv {
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisPrec,
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisSuiv {
   width: 28px !important;
   height: 28px !important;
   min-width: 28px !important;
@@ -200,20 +224,28 @@
 .lcst-booking-panel .PlanningEntete .PlanningMoisPrec {
   order: 1 !important;
   &::after {
-    content: "←" !important;
+    content: '←' !important;
   }
 }
 
 .lcst-booking-panel .PlanningEntete .PlanningMoisSuiv {
   order: 3 !important;
   &::after {
-    content: "→" !important;
+    content: '→' !important;
   }
 }
 
 /* Kill OpenPro's SVG ::before arrows at their own specificity */
-.lcst-booking-panel .api .OsPlanningDatePicker .PlanningEntete .PlanningMoisSuiv::before,
-.lcst-booking-panel .api .OsPlanningDatePicker .PlanningEntete .PlanningMoisPrec::before {
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisSuiv::before,
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisPrec::before {
   display: none !important;
   content: none !important;
   background-image: none !important;
@@ -283,15 +315,27 @@
    (Chrome computes them transparent), producing a white band behind the
    weekday header / month nav on iOS Safari. Force them transparent so the
    cream page shows through. The `th` cells are already transparent below. */
-.lcst-booking-panel .OsDatePicker.OsDatePickerInline .ui-datepicker-calendar thead,
-.lcst-booking-panel .OsDatePicker.OsDatePickerInline .ui-datepicker-calendar tbody,
-.lcst-booking-panel .OsDatePicker.OsDatePickerInline .ui-datepicker-calendar tr {
+.lcst-booking-panel
+  .OsDatePicker.OsDatePickerInline
+  .ui-datepicker-calendar
+  thead,
+.lcst-booking-panel
+  .OsDatePicker.OsDatePickerInline
+  .ui-datepicker-calendar
+  tbody,
+.lcst-booking-panel
+  .OsDatePicker.OsDatePickerInline
+  .ui-datepicker-calendar
+  tr {
   background: transparent !important;
   background-color: transparent !important;
 }
 
 /* Day-of-week headers */
-.lcst-booking-panel .OsDatePicker.OsDatePickerInline .ui-datepicker-calendar th {
+.lcst-booking-panel
+  .OsDatePicker.OsDatePickerInline
+  .ui-datepicker-calendar
+  th {
   font-size: 10px !important;
   text-transform: uppercase !important;
   letter-spacing: 0.12em !important;
@@ -319,7 +363,11 @@
 
 /* Base style for every date link + disabled span (square cells) */
 .lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td span {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td
+  span {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -343,21 +391,41 @@
   opacity: 1 !important;
 }
 
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td span {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td
+  span {
   opacity: 0.2 !important;
 }
 
 /* Hover on any available date — show border */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a:hover {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td
+  a:hover {
   border-color: var(--lcst-ink) !important;
   background: transparent !important;
   color: var(--lcst-ink) !important;
 }
 
 /* etat0: unavailable → very faded + strikethrough */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat0 a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat0 a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-state-disabled.etat0 span {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat0
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat0
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-state-disabled.etat0
+  span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
   opacity: 0.18 !important;
@@ -366,16 +434,32 @@
 }
 
 /* etat1 / dispo: available → full opacity, semibold */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1 a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo a {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo
+  a {
   background: transparent !important;
   color: var(--lcst-ink) !important;
   opacity: 1 !important;
   font-weight: 600 !important;
 }
 
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1 a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo a:hover {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo
+  a:hover {
   background: rgba(225, 216, 204, 0.5) !important;
   border-color: var(--lcst-ink) !important;
   color: var(--lcst-ink) !important;
@@ -383,17 +467,61 @@
 }
 
 /* Selected day (current-day / en-cours) — filled ink square, cream text */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a.ui-state-active,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-datepicker-current-day a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-datepicker-current-day a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1.ui-datepicker-current-day a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1.ui-datepicker-current-day a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1.DatepickerDateEnCours a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1.DatepickerDateEnCours a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo.ui-datepicker-current-day a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo.ui-datepicker-current-day a:hover,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo.DatepickerDateEnCours a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.DatepickerDateDispo.DatepickerDateEnCours a:hover {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td
+  a.ui-state-active,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-datepicker-current-day
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-datepicker-current-day
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1.ui-datepicker-current-day
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1.ui-datepicker-current-day
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1.DatepickerDateEnCours
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1.DatepickerDateEnCours
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo.ui-datepicker-current-day
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo.ui-datepicker-current-day
+  a:hover,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo.DatepickerDateEnCours
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo.DatepickerDateEnCours
+  a:hover {
   background: var(--lcst-ink) !important;
   background-image: none !important;
   color: var(--lcst-cream) !important;
@@ -405,7 +533,11 @@
 }
 
 /* etat1 available-but-not-an-arrival-day (disabled span) — medium opacity */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-state-disabled.etat1 span {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-state-disabled.etat1
+  span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
   opacity: 0.4 !important;
@@ -413,11 +545,31 @@
 }
 
 /* etat2 / past / generic-disabled / closed / full → faded, no vendor red */
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat2 a,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat2 span,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-state-disabled:not(.etat1) span,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-state-disabled.DatepickerDateFermee span,
-.lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.ui-state-disabled.DatepickerDateComplet span {
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat2
+  a,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat2
+  span,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-state-disabled:not(.etat1)
+  span,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-state-disabled.DatepickerDateFermee
+  span,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-state-disabled.DatepickerDateComplet
+  span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
   opacity: 0.16 !important;
@@ -426,7 +578,11 @@
 /* ======================================================================
    Form — arrival/duration/capacity selects, price, reserve button
    ====================================================================== */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningForm {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningForm {
   display: flex !important;
   /* Declare direction explicitly: the vendor mbp-v2 theme's mobile media query
      flips this form to `flex-direction: column`, and because we never set it
@@ -446,15 +602,31 @@
 
 /* Loading state: OpenPro adds .Attente while re-fetching after a date change.
    Its ::after overlay (absolute, z-index) blocks all clicks — neutralise it. */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningDatePicker.Attente,
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningForm.Attente {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningDatePicker.Attente,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningForm.Attente {
   opacity: 0.5 !important;
   background: transparent !important;
   min-height: 0 !important;
 }
 
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning.OptPlanningLigne .OsPlanningDatePicker.Attente::after,
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningForm.Attente::after {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning.OptPlanningLigne
+  .OsPlanningDatePicker.Attente::after,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanning
+  .OsPlanningForm.Attente::after {
   display: none !important;
   content: none !important;
   background: none !important;
@@ -462,9 +634,21 @@
 }
 
 /* Each labelled control block */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixDuree,
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixCapacite,
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixArrivee {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .ChoixDuree,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .ChoixCapacite,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .ChoixArrivee {
   flex: 1 1 140px !important;
   min-width: 0 !important;
   padding: 0 !important;
@@ -486,8 +670,16 @@
 }
 
 /* The OsWrapSelect/OsSelect wrappers → full-width blocks, no vendor chrome */
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .OsWrapSelect,
-.lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .OsSelect {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .OsWrapSelect,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .OsSelect {
   display: block !important;
   width: 100% !important;
   background: none !important;
@@ -594,7 +786,11 @@
 .lcst-booking-panel .OsProduit.api .OsPlanningForm .BtnReserver,
 .lcst-booking-panel .OsProduit.api .OsPlanningForm .BtnReserver a,
 .lcst-booking-panel .OsProduit.api .OsPlanningForm .BtnReserver button,
-.lcst-booking-panel .OsProduit.api .OsPlanningForm .BtnReserver input[type="submit"] {
+.lcst-booking-panel
+  .OsProduit.api
+  .OsPlanningForm
+  .BtnReserver
+  input[type='submit'] {
   display: block !important;
   flex: 1 1 100% !important;
   width: 100% !important;
@@ -632,7 +828,11 @@
    content-height fields. Matches the site's Tailwind `md` (768px) breakpoint.
    ====================================================================== */
 @media (max-width: 767px) {
-  .lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanning .OsPlanningForm {
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanning
+    .OsPlanningForm {
     display: flex !important;
     flex-direction: column !important;
     flex-wrap: nowrap !important;
@@ -642,10 +842,26 @@
 
   /* Each labelled field → a full-width, content-height block (kills the
      140px flex-basis that became a tall row in column mode). */
-  .lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixArrivee,
-  .lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixDuree,
-  .lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .ChoixCapacite,
-  .lcst-booking-panel .OsProduit.api .OsProduitPlanning .OsPlanningForm .FormBox {
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanningForm
+    .ChoixArrivee,
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanningForm
+    .ChoixDuree,
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanningForm
+    .ChoixCapacite,
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanningForm
+    .FormBox {
     flex: 0 0 auto !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -662,10 +878,18 @@
   }
 
   .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .PrixValeur,
-  .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .BlocInfosPrix,
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsPlanningForm
+    .FormBox.Prix
+    .BlocInfosPrix,
   .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .BlocPrixStd,
   .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .osw-prix,
-  .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .osw-prix-std {
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsPlanningForm
+    .FormBox.Prix
+    .osw-prix-std {
     text-align: left !important;
   }
 }
@@ -705,8 +929,8 @@
 .OsPanierPopIn,
 .osw-popup,
 .OsPopup,
-[class*="OsPopup"],
-[class*="osw-popup"] {
+[class*='OsPopup'],
+[class*='osw-popup'] {
   font-family: var(--font-sans) !important;
   color: var(--color-ink, #170f0b) !important;
   --os-btn-primary: var(--color-ink, #170f0b);
@@ -882,7 +1106,9 @@
     text-indent: 0 !important;
     opacity: 1 !important;
     overflow: visible !important;
-    transition: border-color 0.2s ease, background-color 0.2s ease !important;
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease !important;
   }
   & .close:hover {
     background-color: var(--color-ink, #170f0b) !important;
@@ -901,7 +1127,7 @@
     white-space: nowrap !important;
   }
   & .close::before {
-    content: "\00d7" !important;
+    content: '\00d7' !important;
     font-family: var(--font-sans) !important;
     font-size: 20px !important;
     line-height: 1 !important;
@@ -999,7 +1225,7 @@
      noise), leaving just the line total. display:none keeps the row-reverse
      order intact where flex-wrap would scramble it. */
   & .SupplementObligatoire td.Libelle::after {
-    content: "Obligatoire" !important;
+    content: 'Obligatoire' !important;
     display: inline-block !important;
     margin-left: 8px !important;
     padding: 2px 7px !important;
@@ -1027,7 +1253,7 @@
     margin-top: 22px !important;
   }
   & .SupplementObligatoire + .SupplementOptionnel::before {
-    content: "En option" !important;
+    content: 'En option' !important;
     display: block !important;
     padding: 0 0 8px !important;
     font-family: var(--font-sans) !important;
@@ -1141,7 +1367,10 @@
     line-height: 1 !important;
     text-decoration: none !important;
     cursor: pointer !important;
-    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease !important;
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease !important;
   }
   & .Info:hover {
     background: var(--color-ink, #170f0b) !important;
@@ -1150,7 +1379,7 @@
   }
   /* Invisible 40px touch target (WCAG 2.5.8) around the 18px chip. */
   & .Info::after {
-    content: "" !important;
+    content: '' !important;
     position: absolute !important;
     inset: -11px !important;
   }
@@ -1199,11 +1428,11 @@
     white-space: nowrap !important;
   }
   & .LibellePrixOption::before {
-    content: "Sous-total suppléments" !important;
+    content: 'Sous-total suppléments' !important;
     color: rgba(23, 15, 11, 0.5) !important;
   }
   & .LibellePrixTotal::before {
-    content: "Total du séjour" !important;
+    content: 'Total du séjour' !important;
     color: var(--color-ink, #170f0b) !important;
   }
   & .BlocPrixTotal {

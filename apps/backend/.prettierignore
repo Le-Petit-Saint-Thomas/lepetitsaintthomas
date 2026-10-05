@@ -1,7 +1,0 @@
-## Build artifacts
-dist/
-coverage/
-
-## Handlebars email templates — prettier's glimmer parser mangles them
-## (drops <!doctype html>, reflows inline CSS)
-*.hbs

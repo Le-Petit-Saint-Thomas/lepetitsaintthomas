@@ -22,9 +22,9 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 @layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
-@import "tw-animate-css";
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
 
 /* Scan the whole src tree (app + legacy pages + components) for class usage,
    plus the shared UI lib the app imports components from. */
@@ -33,12 +33,12 @@
 
 @theme {
   /* Brand palette (charte graphique — Pantone references) */
-  --color-primary: #c25e1c;        /* Pantone 2429 C — rust */
-  --color-gold: #c89407;           /* Pantone 10123 C — secondary gold */
-  --color-sage: #778d6c;           /* Pantone 2263 — secondary sage green */
-  --color-cream: #f4efe9;          /* warm cream */
-  --color-neutral-grey: #f4efe9;   /* legacy utility alias (bg-neutral-grey) */
-  --color-ink: #2b2622;            /* warm near-black text */
+  --color-primary: #c25e1c; /* Pantone 2429 C — rust */
+  --color-gold: #c89407; /* Pantone 10123 C — secondary gold */
+  --color-sage: #778d6c; /* Pantone 2263 — secondary sage green */
+  --color-cream: #f4efe9; /* warm cream */
+  --color-neutral-grey: #f4efe9; /* legacy utility alias (bg-neutral-grey) */
+  --color-ink: #2b2622; /* warm near-black text */
 
   /* shadcn semantic tokens mapped onto the brand */
   --color-background: #ffffff;
@@ -63,7 +63,8 @@
      --font-*-loaded vars on <html>. Goudy ships italic-400 only, so the
      editorial display style is inherently italic, matching the legacy site. */
   --font-goudy: var(--font-goudy-loaded), serif;
-  --font-barlow: var(--font-barlow-loaded), ui-sans-serif, system-ui, sans-serif;
+  --font-barlow:
+    var(--font-barlow-loaded), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-goudy);
   --font-sans: var(--font-barlow);
   --font-display: var(--font-goudy);
@@ -82,12 +83,24 @@
 /* Legacy background-image utilities (used by booking / footer sections on the
    Ant pages). Ported from the old tailwind.config.js so those pages keep
    rendering until they're migrated. */
-@utility bg-booking-restaurant-form { background-image: url("/photos/booking/form-restaurant.jpg"); }
-@utility bg-booking-catering-form { background-image: url("/photos/booking/form-catering.jpg"); }
-@utility bg-about-footer { background-image: url("/photos/about/footer.jpg"); }
-@utility bg-wine-footer { background-image: url("/photos/wine/footer.jpg"); }
-@utility bg-catering-footer { background-image: url("/photos/catering/footer.jpg"); }
-@utility bg-restaurant-footer { background-image: url("/photos/restaurant/footer.jpg"); }
+@utility bg-booking-restaurant-form {
+  background-image: url('/photos/booking/form-restaurant.jpg');
+}
+@utility bg-booking-catering-form {
+  background-image: url('/photos/booking/form-catering.jpg');
+}
+@utility bg-about-footer {
+  background-image: url('/photos/about/footer.jpg');
+}
+@utility bg-wine-footer {
+  background-image: url('/photos/wine/footer.jpg');
+}
+@utility bg-catering-footer {
+  background-image: url('/photos/catering/footer.jpg');
+}
+@utility bg-restaurant-footer {
+  background-image: url('/photos/restaurant/footer.jpg');
+}
 
 @layer base {
   /* ── Lenis smooth-scroll integration ──────────────────────────────────── */
@@ -202,12 +215,22 @@
 }
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(24px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes marquee-x {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @layer utilities {

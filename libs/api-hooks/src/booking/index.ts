@@ -1,2 +1,2 @@
 export { useCreateBooking } from './booking';
-export { useBookings, exportBookingEmailsCsv } from './bookingAdmin';
+export { useBookings, exportBookingEmailsCsv } from './booking-admin';

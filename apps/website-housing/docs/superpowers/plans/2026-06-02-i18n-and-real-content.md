@@ -11,6 +11,7 @@
 **Source of truth for content:** `docs/superpowers/specs/2026-06-02-i18n-and-real-content-design.md` (verbatim French copy per section) and its companion `docs/superpowers/specs/2026-06-02-content-inventory.md` (full extraction). Real assets: `/tmp/lcst-main/public/{logos,icons,fonts,photos}`.
 
 **Conventions:**
+
 - Run all commands from repo root `/Users/maximebourmaud/LePetitSaintThomas/website-housing`.
 - After each task: `npm run typecheck` must pass; commit with the message shown.
 - Housing slugs (locale-agnostic): `la-villa-arty`, `l-atelier-d-artistes`, `le-clos-du-petit-saint-thomas`.
@@ -26,13 +27,11 @@
 
 - [ ] **Step 1: Install**
 
-Run: `npm install next-intl`
-Expected: `next-intl` added to dependencies; lockfile updated.
+Run: `npm install next-intl` Expected: `next-intl` added to dependencies; lockfile updated.
 
 - [ ] **Step 2: Verify**
 
-Run: `node -e "require('next-intl/package.json') && console.log('ok')"`
-Expected: `ok`
+Run: `node -e "require('next-intl/package.json') && console.log('ok')"` Expected: `ok`
 
 - [ ] **Step 3: Commit**
 
@@ -46,6 +45,7 @@ git commit -m "chore(i18n): add next-intl dependency"
 A guardrail test that fails if `fr.json` and `en.json` have different key sets, or if `content/fr.ts` and `content/en.ts` diverge in shape. This is the TDD anchor for the whole migration.
 
 **Files:**
+
 - Create: `scripts/i18n-parity.mjs`
 - Modify: `package.json` (add `"test:i18n": "node scripts/i18n-parity.mjs"`)
 
@@ -57,26 +57,38 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const fail = (m) => { console.error('❌ ' + m); process.exitCode = 1; };
+const fail = (m) => {
+  console.error('❌ ' + m);
+  process.exitCode = 1;
+};
 
 function keysOf(obj, prefix = '') {
   const out = [];
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v)) out.push(...keysOf(v, key));
+    if (v && typeof v === 'object' && !Array.isArray(v))
+      out.push(...keysOf(v, key));
     else out.push(key);
   }
   return out.sort();
 }
 
-const fr = JSON.parse(fs.readFileSync(path.join(ROOT, 'messages/fr.json'), 'utf8'));
-const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8'));
-const fk = keysOf(fr), ek = keysOf(en);
+const fr = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'messages/fr.json'), 'utf8')
+);
+const en = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8')
+);
+const fk = keysOf(fr),
+  ek = keysOf(en);
 const missingEn = fk.filter((k) => !ek.includes(k));
 const missingFr = ek.filter((k) => !fk.includes(k));
-if (missingEn.length) fail(`Keys in fr.json missing from en.json: ${missingEn.join(', ')}`);
-if (missingFr.length) fail(`Keys in en.json missing from fr.json: ${missingFr.join(', ')}`);
-if (!process.exitCode) console.log(`✅ message keys in parity (${fk.length} keys)`);
+if (missingEn.length)
+  fail(`Keys in fr.json missing from en.json: ${missingEn.join(', ')}`);
+if (missingFr.length)
+  fail(`Keys in en.json missing from fr.json: ${missingFr.join(', ')}`);
+if (!process.exitCode)
+  console.log(`✅ message keys in parity (${fk.length} keys)`);
 ```
 
 - [ ] **Step 2: Create placeholder message files so the test can run**
@@ -89,9 +101,7 @@ echo '{}' > messages/en.json
 
 - [ ] **Step 3: Add script + run**
 
-Add to `package.json` scripts: `"test:i18n": "node scripts/i18n-parity.mjs"`.
-Run: `npm run test:i18n`
-Expected: `✅ message keys in parity (0 keys)`
+Add to `package.json` scripts: `"test:i18n": "node scripts/i18n-parity.mjs"`. Run: `npm run test:i18n` Expected: `✅ message keys in parity (0 keys)`
 
 - [ ] **Step 4: Commit**
 
@@ -125,8 +135,7 @@ export type Locale = (typeof routing.locales)[number];
 
 - [ ] **Step 2: Typecheck**
 
-Run: `npm run typecheck`
-Expected: PASS (no usages yet).
+Run: `npm run typecheck` Expected: PASS (no usages yet).
 
 - [ ] **Step 3: Commit**
 
@@ -144,6 +153,7 @@ git commit -m "feat(i18n): add routing config (fr default, en)"
 ```ts
 // src/i18n/navigation.ts
 import { createNavigation } from 'next-intl/navigation';
+
 import { routing } from './routing';
 
 export const { Link, redirect, usePathname, useRouter, getPathname } =
@@ -164,9 +174,10 @@ git commit -m "feat(i18n): add locale-aware navigation wrappers"
 - [ ] **Step 1: Write request config**
 
 ```ts
+import { hasLocale } from 'next-intl';
 // src/i18n/request.ts
 import { getRequestConfig } from 'next-intl/server';
-import { hasLocale } from 'next-intl';
+
 import { routing } from './routing';
 
 export default getRequestConfig(async ({ requestLocale }) => {
@@ -198,6 +209,7 @@ git commit -m "feat(i18n): add request config / message loader"
 ```ts
 // src/middleware.ts
 import createMiddleware from 'next-intl/middleware';
+
 import { routing } from './i18n/routing';
 
 export default createMiddleware(routing);
@@ -223,13 +235,13 @@ git commit -m "feat(i18n): add locale middleware"
 
 ```ts
 // next.config.ts
-import type { NextConfig } from "next";
-import createNextIntlPlugin from "next-intl/plugin";
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
 
-const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: 'standalone',
 };
 
 export default withNextIntl(nextConfig);
@@ -247,6 +259,7 @@ git commit -m "feat(i18n): wire next-intl plugin into next.config"
 Move every route folder/file under a new `[locale]` segment. The root `layout.tsx` becomes the locale layout. Keep `globals.css`, `favicon.ico` location working.
 
 **Files:**
+
 - Move: `src/app/{page.tsx,about,activities,book,contact,gallery,hotels,privacy-policy,services,terms-conditions}` → `src/app/[locale]/...`
 - Move + edit: `src/app/layout.tsx` → `src/app/[locale]/layout.tsx`
 - Create: `src/app/[locale]/layout.tsx` (rewritten, below)
@@ -267,21 +280,23 @@ cd ../..
 
 ```tsx
 // src/app/[locale]/layout.tsx
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Instrument_Serif } from "next/font/google";
-import { NextIntlClientProvider, hasLocale } from "next-intl";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { routing } from "@/i18n/routing";
-import "../globals.css";
+import type { Metadata } from 'next';
+import { NextIntlClientProvider, hasLocale } from 'next-intl';
+import { setRequestLocale, getTranslations } from 'next-intl/server';
+import { Instrument_Serif } from 'next/font/google';
+import { notFound } from 'next/navigation';
+
+import { SmoothScrollProvider } from '@/components/smooth-scroll-provider';
+import { routing } from '@/i18n/routing';
+
+import '../globals.css';
 
 const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  display: "swap",
+  variable: '--font-instrument-serif',
+  subsets: ['latin'],
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  display: 'swap',
 });
 
 export function generateStaticParams() {
@@ -294,12 +309,12 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "meta" });
+  const t = await getTranslations({ locale, namespace: 'meta' });
   return {
-    title: t("title"),
-    description: t("description"),
+    title: t('title'),
+    description: t('description'),
     alternates: {
-      languages: { fr: "/", en: "/en" },
+      languages: { fr: '/', en: '/en' },
     },
   };
 }
@@ -330,12 +345,25 @@ export default async function LocaleLayout({
 - [ ] **Step 3: Add `meta` messages so layout compiles**
 
 Add to `messages/fr.json`:
+
 ```json
-{ "meta": { "title": "Le Clos du Petit Saint Thomas", "description": "Deux gîtes de charme 4★ dans deux bâtisses du XVIIᵉ siècle à La Garnache, en Vendée." } }
+{
+  "meta": {
+    "title": "Le Clos du Petit Saint Thomas",
+    "description": "Deux gîtes de charme 4★ dans deux bâtisses du XVIIᵉ siècle à La Garnache, en Vendée."
+  }
+}
 ```
+
 Add to `messages/en.json`:
+
 ```json
-{ "meta": { "title": "Le Clos du Petit Saint Thomas", "description": "Two 4★ character gîtes in 17th-century buildings in La Garnache, Vendée, France." } }
+{
+  "meta": {
+    "title": "Le Clos du Petit Saint Thomas",
+    "description": "Two 4★ character gîtes in 17th-century buildings in La Garnache, Vendée, France."
+  }
+}
 ```
 
 - [ ] **Step 4: Enable static rendering for child routes**
@@ -344,8 +372,7 @@ For each page under `src/app/[locale]/` that is a Server Component, add `params:
 
 - [ ] **Step 5: Build**
 
-Run: `npm run build`
-Expected: builds; routes now emitted under `/[locale]`. (Some pages still render English Bellevoire copy — that's fine; content comes later.)
+Run: `npm run build` Expected: builds; routes now emitted under `/[locale]`. (Some pages still render English Bellevoire copy — that's fine; content comes later.)
 
 - [ ] **Step 6: Commit**
 
@@ -357,20 +384,22 @@ git commit -m "feat(i18n): move app routes under [locale] + locale layout"
 ### Task 1.7: Language switcher component
 
 **Files:**
-- Create: `src/components/LocaleSwitcher.tsx`
-- Modify: `src/components/Nav.tsx` (render it; swap `next/link` → `@/i18n/navigation`)
+
+- Create: `src/components/locale-switcher.tsx`
+- Modify: `src/components/nav.tsx` (render it; swap `next/link` → `@/i18n/navigation`)
 
 - [ ] **Step 1: Write the switcher**
 
 ```tsx
-// src/components/LocaleSwitcher.tsx
-"use client";
+// src/components/locale-switcher.tsx
+'use client';
 
-import { useLocale } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { routing } from "@/i18n/routing";
+import { useLocale } from 'next-intl';
 
-export function LocaleSwitcher({ className = "" }: { className?: string }) {
+import { usePathname, useRouter } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
+
+export function LocaleSwitcher({ className = '' }: { className?: string }) {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -381,11 +410,11 @@ export function LocaleSwitcher({ className = "" }: { className?: string }) {
         <button
           key={loc}
           type="button"
-          aria-label={loc === "fr" ? "Français" : "English"}
+          aria-label={loc === 'fr' ? 'Français' : 'English'}
           aria-current={loc === locale}
           onClick={() => router.replace(pathname, { locale: loc })}
-          className={`font-sans text-[12px] font-semibold uppercase tracking-[-0.01em] transition-opacity ${
-            loc === locale ? "opacity-100" : "opacity-50 hover:opacity-100"
+          className={`font-sans text-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity ${
+            loc === locale ? 'opacity-100' : 'opacity-50 hover:opacity-100'
           }`}
         >
           {loc}
@@ -398,17 +427,16 @@ export function LocaleSwitcher({ className = "" }: { className?: string }) {
 
 - [ ] **Step 2: Render switcher in Nav**
 
-In `src/components/Nav.tsx`: change `import Link from "next/link"` → `import { Link } from "@/i18n/navigation"`. Place `<LocaleSwitcher />` in the top nav bar next to the hamburger (e.g. inside the `<nav>`, before the menu button), and also inside the open menu's "Stay Connected" block. Inherit `text-cream` so it respects `mix-blend-difference`.
+In `src/components/nav.tsx`: change `import Link from "next/link"` → `import { Link } from "@/i18n/navigation"`. Place `<LocaleSwitcher />` in the top nav bar next to the hamburger (e.g. inside the `<nav>`, before the menu button), and also inside the open menu's "Stay Connected" block. Inherit `text-cream` so it respects `mix-blend-difference`.
 
 - [ ] **Step 3: Build + manual check**
 
-Run: `npm run build && npm run dev` then visit `/` and `/en`; clicking `fr`/`en` swaps locale and preserves path.
-Expected: switcher works; no console errors.
+Run: `npm run build && npm run dev` then visit `/` and `/en`; clicking `fr`/`en` swaps locale and preserves path. Expected: switcher works; no console errors.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/components/LocaleSwitcher.tsx src/components/Nav.tsx
+git add src/components/locale-switcher.tsx src/components/nav.tsx
 git commit -m "feat(i18n): add locale switcher in nav"
 ```
 
@@ -430,8 +458,7 @@ Replace `Hotel`→`Housing`, `HotelDetail`→`HousingDetail`, `hotels`→`housin
 
 - [ ] **Step 3: Typecheck**
 
-Run: `npm run typecheck`
-Expected: PASS.
+Run: `npm run typecheck` Expected: PASS.
 
 - [ ] **Step 4: Commit**
 
@@ -445,6 +472,7 @@ git commit -m "refactor(content): rename Hotel→Housing across codebase"
 Split `src/lib/content.ts` into a shared shape plus `fr`/`en` data, selected by locale. Image paths live in the data (shared values, repeated per locale — language-independent).
 
 **Files:**
+
 - Create: `src/content/types.ts` (the `SiteContent` shape — move/extend `HousingDetail` etc.)
 - Create: `src/content/fr.ts` (export `const fr: SiteContent`)
 - Create: `src/content/en.ts` (export `const en: SiteContent`)
@@ -456,7 +484,13 @@ Split `src/lib/content.ts` into a shared shape plus `fr`/`en` data, selected by 
 
 ```ts
 // src/content/types.ts
-import type { Housing, Service, Activity, GalleryImage, FooterLink } from "@/types/content";
+import type {
+  Housing,
+  Service,
+  Activity,
+  GalleryImage,
+  FooterLink,
+} from '@/types/content';
 
 export type HousingDetail = Housing & {
   tagline: string;
@@ -481,14 +515,25 @@ export type SiteContent = {
   housingDetails: Record<string, HousingDetail>;
   services: Service[];
   extraServices: Service[];
-  onsiteExperiences: Service[];     // NEW — sauna, patio, art, privatisation teaser
-  activities: Activity[];           // repurposed → Alentours items
+  onsiteExperiences: Service[]; // NEW — sauna, patio, art, privatisation teaser
+  activities: Activity[]; // repurposed → Alentours items
   activityDetails: (Activity & { tagline: string; description: string })[];
   galleryImages: GalleryImage[];
   fullGallery: GalleryImage[];
-  galleryByHousing: { slug: string; anchor: string; label: string; images: GalleryImage[] }[];
+  galleryByHousing: {
+    slug: string;
+    anchor: string;
+    label: string;
+    images: GalleryImage[];
+  }[];
   faqs: { q: string; a: string }[];
-  contact: { address: string; email: string; emailHref: string; phone: string; phoneHref: string };
+  contact: {
+    address: string;
+    email: string;
+    emailHref: string;
+    phone: string;
+    phoneHref: string;
+  };
   sitemapLinks: FooterLink[];
   socialLinks: FooterLink[];
 };
@@ -502,10 +547,11 @@ Seed `src/content/fr.ts` and `src/content/en.ts` with the CURRENT (Bellevoire) d
 
 ```ts
 // src/content/index.ts
-import type { Locale } from "@/i18n/routing";
-import type { SiteContent } from "./types";
-import { fr } from "./fr";
-import { en } from "./en";
+import type { Locale } from '@/i18n/routing';
+
+import { en } from './en';
+import { fr } from './fr';
+import type { SiteContent } from './types';
 
 const BY_LOCALE: Record<Locale, SiteContent> = { fr, en };
 
@@ -513,7 +559,7 @@ export function getContent(locale: Locale): SiteContent {
   return BY_LOCALE[locale] ?? fr;
 }
 
-export type { SiteContent, HousingDetail } from "./types";
+export type { SiteContent, HousingDetail } from './types';
 ```
 
 - [ ] **Step 4: Migrate consumers to locale-aware content**
@@ -522,8 +568,7 @@ Server components: read `const { locale } = await params` then `const c = getCon
 
 - [ ] **Step 5: Typecheck + build**
 
-Run: `npm run typecheck && npm run build`
-Expected: PASS; site renders identical Bellevoire content under `/` and `/en`.
+Run: `npm run typecheck && npm run build` Expected: PASS; site renders identical Bellevoire content under `/` and `/en`.
 
 - [ ] **Step 6: Remove old module**
 
@@ -541,15 +586,31 @@ git commit -m "refactor(content): split into per-locale modules with getContent(
 Create the full message catalog and replace the ~60 hardcoded strings (inventory in spec §5) with `useTranslations`/`getTranslations`.
 
 **Files:**
+
 - Modify: `messages/fr.json`, `messages/en.json` (add namespaces: `nav`, `footer`, `home`, `housing`, `services`, `alentours`, `gallery`, `contact`, `book`, `privatisation`, `faq`, `legal`, `common`)
 - Modify: all components/pages in spec §5
 
 - [ ] **Step 1: Author message namespaces**
 
 Populate `messages/fr.json` and `messages/en.json` with one key per string in spec §5 (FR real labels; EN translations). Example for `nav`/`common`:
+
 ```json
-{ "nav": { "housings": "Hébergements", "menu": "Menu", "stayConnected": "Restons en contact" },
-  "common": { "book": "Réserver", "learnMore": "En savoir plus", "viewGallery": "Voir la galerie", "viewAllServices": "Tous les services", "viewAllActivities": "Voir les alentours", "send": "Envoyer", "moreAboutUs": "À propos" } }
+{
+  "nav": {
+    "housings": "Hébergements",
+    "menu": "Menu",
+    "stayConnected": "Restons en contact"
+  },
+  "common": {
+    "book": "Réserver",
+    "learnMore": "En savoir plus",
+    "viewGallery": "Voir la galerie",
+    "viewAllServices": "Tous les services",
+    "viewAllActivities": "Voir les alentours",
+    "send": "Envoyer",
+    "moreAboutUs": "À propos"
+  }
+}
 ```
 
 - [ ] **Step 2: Replace strings in client components**
@@ -562,8 +623,7 @@ Use `const t = await getTranslations("<namespace>")`.
 
 - [ ] **Step 4: Parity + build**
 
-Run: `npm run test:i18n && npm run build`
-Expected: parity ✅; build PASS; FR build shows French chrome.
+Run: `npm run test:i18n && npm run build` Expected: parity ✅; build PASS; FR build shows French chrome.
 
 - [ ] **Step 5: Commit**
 
@@ -599,8 +659,7 @@ cp -n /tmp/lcst-main/public/photos/gallery/*.jpg public/photos/gallery/ 2>/dev/n
 
 - [ ] **Step 2: Verify counts**
 
-Run: `ls public/logos public/icons; find public/photos -type d`
-Expected: logo svg + 11 icons present; photo folders home/housing/gallery/contact/privatisation/service exist.
+Run: `ls public/logos public/icons; find public/photos -type d` Expected: logo svg + 11 icons present; photo folders home/housing/gallery/contact/privatisation/service exist.
 
 - [ ] **Step 3: Commit**
 
@@ -611,7 +670,7 @@ git commit -m "assets: import real logo, icons, fonts, photos from main"
 
 ### Task 3.2: Rebrand the wordmark (logo) + site name
 
-**Files:** Modify `src/components/Nav.tsx`, `src/components/Footer.tsx`, `src/components/HeroSection.tsx`, any `aria-label="Bellevoire…"`.
+**Files:** Modify `src/components/nav.tsx`, `src/components/footer.tsx`, `src/components/hero-section.tsx`, any `aria-label="Bellevoire…"`.
 
 - [ ] **Step 1: Nav logo**
 
@@ -623,8 +682,7 @@ Update Footer brand text and `HeroSection` giant wordmark to "Le Clos du Petit S
 
 - [ ] **Step 3: Grep for residue**
 
-Run: `grep -rniE "bellevoire|bellovoire" src public/seo`
-Expected: no results (or only in spec/docs).
+Run: `grep -rniE "bellevoire|bellovoire" src public/seo` Expected: no results (or only in spec/docs).
 
 - [ ] **Step 4: Build + commit**
 
@@ -651,6 +709,7 @@ git commit -m "feat(brand): replace Bellevoire wordmark with real Le Clos logo"
 ```bash
 git mv "src/app/[locale]/hotels" "src/app/[locale]/hebergements"
 ```
+
 Update internal links/hrefs (`/hotels/` → `/hebergements/`) and `housings[].href`.
 
 - [ ] **Step 2: Real housing data**
@@ -765,29 +824,34 @@ Update `heroImageOverrides`, `staggeredGalleryOverrides`, `roomsImageOverrides`,
 ## Execution addendum — deviations log
 
 ### After Phase 1 (i18n infra)
+
 - **Stale `.next/dev` types:** a prior `next dev` left `.next/dev/types/validator.ts` referencing pre-move paths; `tsconfig` includes that dir, so `tsc` fails until `rm -rf .next/dev`. `next build` regenerates `.next/types` (prod) but not the dev copy. Workaround: clear `.next/dev` before `typecheck`. Not committed (`.next` is gitignored).
 - Switcher placed in the top nav bar (wraps the hamburger in a flex row, color flips to `text-ink` when the cream menu is open). No in-menu duplicate — keeps menu-open state logic untouched.
 
 ### After Phase 2 (content model)
+
 - **Client components read `getContent(useLocale() as Locale)` directly** instead of prop-drilling (Task 2.2 Step 4's two options → chose the simpler one). `getContent` is a pure function over static fr/en data, so it's client-safe; avoids threading content through `Nav`/`Footer`. Both locale bundles ship to the client (text-only, negligible).
 - **`content/en.ts` re-exports `fr`** as an interim (`export { fr as en }`) so the site builds bilingually; Phase 4 replaces it with a real English `SiteContent`.
 - **`hotels/[slug]/generateStaticParams` uses `getContent("en")`** to enumerate slugs — safe while en=fr; revisit in Phase 4 if EN slugs ever diverge (they won't; slugs are locale-agnostic).
-- **Phase 2.3 split:** the message *catalogs* (`messages/{fr,en}.json`, 54 stable chrome keys) are created now, but **per-component string wiring is folded into Phase 3**. Rationale: Phase 3 already edits every section/page for real content, so wiring `t()` calls there means **one edit per component** instead of two. Page-specific headings/taglines are externalized **with their real French values in Phase 3**, not as throwaway English in 2.3.
+- **Phase 2.3 split:** the message _catalogs_ (`messages/{fr,en}.json`, 54 stable chrome keys) are created now, but **per-component string wiring is folded into Phase 3**. Rationale: Phase 3 already edits every section/page for real content, so wiring `t()` calls there means **one edit per component** instead of two. Page-specific headings/taglines are externalized **with their real French values in Phase 3**, not as throwaway English in 2.3.
 - Static `export const metadata` (Bellevoire) still present on `contact`/`gallery`/`services` pages — left for Phase 3/5 localization (converted to `generateMetadata`).
 - Type move: `HousingDetail`/`ActivityDetail`/`SiteContent` now live in `src/content/types.ts`; `src/lib/utils.ts` (the `cn` helper) stays put.
 
 ### After Phase 3 (real FR content + rebrand)
+
 - **Per-namespace message files.** Instead of one `messages/{fr,en}.json`, page/section copy lives in `messages/<locale>/<ns>.json` merged in `request.ts` (`NAMESPACES` list). This let ~18 wiring agents each own one file with zero conflicts. Parity test (`scripts/i18n-parity.mjs`) was upgraded to compare the base + every namespace pair.
 - **Wiring fanned out via a Workflow** (one agent per component/page): each replaced hardcoded English with `t()`, wrote `fr/<ns>.json` + `en/<ns>.json` (FR + EN together), and did its structural fixes (logo, hrefs, image overrides). Agents also caught and re-themed extra Bellevoire/Paris strings I hadn't mapped. Two legal namespaces (`legalPagePrivacy`, `legalPageTerms`) had to be registered in `request.ts` after the fact.
 - **Hero + home `page.tsx` + on-site section done by hand** (most layout-delicate). Giant fit-text "Bellevoire" wordmark → the real `logo-white.svg` (width-capped + scrim for legibility). On-site experiences reuse a generalized `ServicesSection({source,ns,ctaHref,ctaLabelKey})` rather than a new component.
 - **Locale-safe Link sweep:** all 11 remaining `next/link` imports → `@/i18n/navigation` (the section components were losing locale on navigation). `notFound` stays on `next/navigation`.
-- **Asset import:** logo (white + derived ink), 11 amenity icons, Goudy/tanMeringue fonts, and page photos from `main`; the 4 oversized originals (`patio.png` 35 MB, etc.) optimized with `sips` *before* `git add` so git never saw them.
+- **Asset import:** logo (white + derived ink), 11 amenity icons, Goudy/tanMeringue fonts, and page photos from `main`; the 4 oversized originals (`patio.png` 35 MB, etc.) optimized with `sips` _before_ `git add` so git never saw them.
 - **`/privatisation` page created** (was a live-site nav item, linked from nav/sitemap/on-site CTA).
 - **Deferred/known:** the about-page "spotlight" abstract logo SVGs remain as decorative shapes (no real press logos exist — flagged); booking still a placeholder (OpenPro is a separate follow-up); the brand-font/`#D0C4B8` pass remains optional.
 
 ### After Phase 3.5 — humaniseur-fr (user request)
+
 - Installed the `humaniseur-fr` skill (`~/.claude/skills/`) and ran it over all generated French (`content/fr.ts` + `messages/fr/*`). Removed the clear AI tells (« Plongez dans l'univers… escapade inoubliable », negative parallelism in Reserve, « prestations d'exception », false ranges « de X à Y, de A à B », em-dash incidental clauses, « au cœur de », Oxford comma) and aligned the EN where meaning shifted. **The owners' verbatim copy and legal facts were left untouched** (already human).
 
 ### After Phase 5+6 (SEO + verification)
+
 - SEO: `src/app/sitemap.ts` (per-URL hreflang alternates across both locales) + `src/app/robots.ts` + `metadataBase`. Removed the layout's blanket `alternates.languages` (it pointed every page at home).
 - **Verification evidence:** `npm run check` → 0 errors (2 acceptable warnings: pre-existing `.cmp` tooling + intentional `<img>` logo). `npm run test:i18n` → parity across base + namespaces. Production smoke test (14 routes incl. sitemap/robots) → all HTTP 200, zero `IntlError`/`MISSING_MESSAGE`, `<html lang>` correct per locale, real content present, no English-in-FR or FR-in-EN leakage. No user-facing "Bellevoire" residue (only internal provenance comments remain).

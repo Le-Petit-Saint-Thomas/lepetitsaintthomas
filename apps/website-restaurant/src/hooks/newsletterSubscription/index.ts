@@ -1,1 +1,0 @@
-export { useCreateNewsletterSubscription } from './newsletterSubscription';
