@@ -1,0 +1,320 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import type { ExtractedInvoice, PdfSource, VisualPartyObservation } from "../contracts";
+import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { assessInvoice } from "../pricing-v2/assessment";
+import { extractInvoices, ExtractionError, type ExtractionDependencies } from "./index";
+
+const bytes = new TextEncoder().encode("%PDF synthetic party pipeline fixture");
+const hash = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
+const imageBytes = new TextEncoder().encode("synthetic rendered page");
+const image = `data:image/png;base64,${Buffer.from(imageBytes).toString("base64")}`;
+const source: PdfSource = { id: "document-synthetic", hash: hash(bytes),
+  origin: { kind: "upload", externalId: null, connectionId: null }, readBytes: async () => bytes };
+const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] };
+const rectangle = { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.8 };
+const makeInvoice = () => syntheticInvoice({ buyer: {
+  name: printed("Restaurant synthétique"), address: null, taxId: null,
+} });
+const makeObservation = (): VisualPartyObservation => ({
+  version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-29T06:00:00.000Z",
+  sourceHash: source.hash, requestHash: "b".repeat(64), responseHash: "c".repeat(64),
+  images: [{ page: 1, sha256: hash(imageBytes) }], complete: true, issues: [],
+  review: { invoiceId: "invoice-synthetic", documentId: source.id, pages: [1], invoiceNumber: "SYN-2026-001",
+    frameEvidence: [{ page: 1, quote: "FACTURE SYN-2026-001", rectangle }],
+    panels: [{ id: "buyer", page: 1, rectangle, roleHypothesis: "billing_recipient", issues: [],
+      lines: [{ text: "Restaurant synthétique", tag: "name" }] }],
+    selectedBillingPanelIds: ["buyer"], selectedIssuerPanelIds: [], issues: [] },
+});
+function dependencies(overrides: Partial<ExtractionDependencies> = {}): ExtractionDependencies {
+  return { trustedIdentity: identity,
+    readPdf: async () => [{ page: 1, text: "Native page retained by the server", image: null }],
+    renderPage: async () => image,
+    infer: async () => ({ complete: true, processedPages: [1], invoices: [makeInvoice()] }),
+    ...overrides };
+}
+
+function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoice {
+  const assigned = structuredClone(invoice);
+  assigned.pages = [page];
+  const moveEvidence = (value: unknown): void => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { value.forEach(moveEvidence); return; }
+    const record = value as Record<string, unknown>;
+    if (typeof record.page === "number" && typeof record.text === "string") record.page = page;
+    Object.values(record).forEach(moveEvidence);
+  };
+  moveEvidence(assigned);
+  return assigned;
+}
+
+describe("bounded visual party stage in canonical extraction", () => {
+  it.each([
+    { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
+    { label: "120-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 120_000, completes: false },
+    { label: "70 seconds remaining of the global budget", timeBudgetMs: undefined, financialMs: 170_000, visualMs: 70_000, completes: false },
+    { label: "40 seconds remaining of a shorter caller budget", timeBudgetMs: 150_000, financialMs: 110_000, visualMs: 40_000, completes: false },
+  ])("uses the canonical adapters for $label", async ({ timeBudgetMs, financialMs, visualMs, completes }) => {
+    vi.useFakeTimers(); vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-test-key");
+    let calls = 0; let settled = false; let cancelled = false;
+    let panelSignal: AbortSignal | null | undefined;
+    let bodyController!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { bodyController = controller; }, cancel() { cancelled = true; } });
+    const envelope = (content: unknown) => JSON.stringify({ model: "deepseek-v4.1-flash",
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] });
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      if (++calls === 1) {
+        await new Promise(resolve => setTimeout(resolve, financialMs));
+        return new Response(envelope({ complete: true, processedPages: [1], invoices: [makeInvoice()] }));
+      }
+      if (calls !== 2) throw new Error("Unexpected provider request");
+      panelSignal = init?.signal;
+      return new Response(body);
+    };
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
+      const outcome = extractInvoices(source, {
+        timeBudgetMs, readPdf: async () => [{ page: 1, text: "", image: png }],
+        trustedIdentity: { ...identity, buyerPostalIdentities: [{ version: "synthetic-v1", sourceUrl: "https://example.org/registry",
+          buyerNames: identity.buyerNames, addressLines: ["12 rue des Tests", "75001 Ville Exemple"], countryNames: ["France"] }] },
+      }).then(value => ({ value, error: undefined }), error => ({ value: undefined, error })).finally(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(financialMs + visualMs - 1);
+      expect(calls).toBe(2); expect(settled).toBe(false); expect(panelSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      if (completes) {
+        bodyController.enqueue(new TextEncoder().encode(envelope({ complete: true, inspectedPages: [1], invoices: [makeObservation().review], issues: [] })));
+        bodyController.close();
+        const result = await outcome;
+        expect(result.error).toBeUndefined();
+        expect(result.value?.invoices[0]?.visualPartyObservation?.review).toEqual(makeObservation().review);
+      } else {
+        expect((await outcome).error).toMatchObject({ code: "timeout" });
+        expect(cancelled).toBe(true); expect(panelSignal?.aborted).toBe(true);
+      }
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); }
+  });
+
+  it("allows a slow financial read followed by a complete visual inspection within the total budget", async () => {
+    vi.useFakeTimers();
+    try {
+      const result = extractInvoices(source, dependencies({
+        infer: async () => {
+          await new Promise(resolve => setTimeout(resolve, 150_000));
+          return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+        },
+        inferPartyPanels: async () => {
+          await new Promise(resolve => setTimeout(resolve, 55_000));
+          return [makeObservation()];
+        },
+      })).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+      await vi.advanceTimersByTimeAsync(205_000);
+      const settled = await result;
+      expect(settled.error).toBeUndefined();
+      expect(settled.value?.complete).toBe(true);
+      expect(settled.value?.invoices[0]?.visualPartyObservation).toEqual(makeObservation());
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not repeat a valid scan transcription when only billing evidence needs visual review", async () => {
+    const original = makeInvoice();
+    let financialCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      readPdf: async () => [{ page: 1, text: "", image }],
+      infer: async () => {
+        if (++financialCalls > 1) throw new ExtractionError("timeout", "Unnecessary financial reread");
+        return { complete: true, processedPages: [1], invoices: [original] };
+      },
+      inferPartyPanels: async () => [],
+    }));
+    expect(financialCalls).toBe(1);
+    expect(result.invoices[0]!.lines).toEqual(original.lines);
+    expect(result.invoices[0]!.buyer).toEqual(original.buyer);
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBe(true);
+    expect(assessInvoice(result.invoices[0]!, identity).status).toBe("indeterminate");
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it("retains financial recovery for unsupported billing when no panel reader is available", async () => {
+    let financialCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      infer: async () => {
+        financialCalls++;
+        return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+      },
+    }));
+    expect(financialCalls).toBe(2);
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBeUndefined();
+  });
+
+  it("preserves protected role recovery when the additional panel request abstains", async () => {
+    const initial = makeInvoice();
+    initial.buyer.name = printed("Restaurant synthétique", "Emetteur : Restaurant synthétique");
+    let fullCalls = 0, roleCalls = 0, panelCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      readPdf: async () => [{ page: 1, text: "FACTURE SYN-2026-001\nEmetteur : Restaurant synthétique\n1 rue synthétique", image: null }],
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [++fullCalls === 1 ? initial : syntheticInvoice()] }),
+      inferRoles: async () => { roleCalls++; return {}; },
+      inferPartyPanels: async () => { panelCalls++; return []; },
+    }));
+    const assessed = assessInvoice(result.invoices[0]!, identity);
+    expect(assessed.status).toBe("indeterminate");
+    expect(assessed.lines[0]!.unitPrice).toBeNull();
+    expect(result.invoices[0]!.buyer).toEqual(initial.buyer);
+    expect([fullCalls, roleCalls, panelCalls]).toEqual([1, 1, 1]);
+  });
+
+  it("recovers financial fields without erasing an unresolved prior party conflict", async () => {
+    const initial = makeInvoice();
+    initial.buyer.name = printed("Restaurant synthétique", "Emetteur : Restaurant synthétique");
+    initial.lines[0]!.quantity = null;
+    let fullCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      readPdf: async () => [{ page: 1, text: "", image }],
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [++fullCalls === 1 ? initial : syntheticInvoice()] }),
+      inferPartyPanels: async () => [],
+    }));
+    const assessed = assessInvoice(result.invoices[0]!, identity);
+    expect(result.invoices[0]!.lines[0]!.quantity?.value).toBe("8");
+    expect(result.invoices[0]!.buyer).toEqual(initial.buyer);
+    expect(assessed.status).toBe("indeterminate");
+    expect(assessed.lines[0]!.unitPrice).toBeNull();
+    expect(fullCalls).toBe(2);
+  });
+
+  it("rejects a financial page swap that would move preserved party conflict evidence onto another invoice", async () => {
+    const initialA = makeInvoice();
+    initialA.buyer.name = printed("Restaurant synthétique", "Emetteur : Restaurant synthétique");
+    initialA.lines[0]!.quantity = null;
+    initialA.evidence = [{ page: 1, text: "FACTURE SYN-2026-001" }];
+    const initialB = assignedToPage(syntheticInvoice({ id: "invoice-b", number: printed("SYN-2026-002"),
+      lines: [{ ...makeInvoice().lines[0]!, id: "line-b" }] }), 2);
+    const recoveredA = assignedToPage(makeInvoice(), 2);
+    const recoveredB = assignedToPage(initialB, 1);
+    let fullCalls = 0;
+    await expect(extractInvoices(source, dependencies({
+      readPdf: async () => [{ page: 1, text: "", image }, { page: 2, text: "", image }],
+      infer: async () => ({ complete: true, processedPages: [1, 2],
+        invoices: ++fullCalls === 1 ? [initialA, initialB] : [recoveredA, recoveredB] }),
+      inferPartyPanels: async () => [],
+    }))).rejects.toMatchObject({ code: "invalid_response",
+      message: expect.stringContaining("reassigned a conflicted invoice") });
+    expect(fullCalls).toBe(2);
+  });
+
+  it("attaches server observations without replacing parties, financial rows or native source", async () => {
+    const original = makeInvoice();
+    const before = structuredClone(original);
+    let financialCalls = 0;
+    let partyCalls = 0;
+    const observation = makeObservation();
+    const result = await extractInvoices(source, dependencies({
+      infer: async () => { financialCalls++; return { complete: true, processedPages: [1], invoices: [original] }; },
+      inferPartyPanels: async (pages, sourceHash, locators) => {
+        partyCalls++;
+        expect(pages).toEqual([{ page: 1, text: "", image }]);
+        expect(sourceHash).toBe(source.hash);
+        expect(locators).toEqual([{ id: original.id, pages: [1], observedNumber: "SYN-2026-001" }]);
+        return [observation];
+      },
+    }));
+    expect(result.invoices[0]!.visualPartyObservation).toEqual(observation);
+    expect(result.invoices[0]!.sourceContext!.nativePages).toEqual([{ page: 1, text: "Native page retained by the server" }]);
+    expect(result.invoices[0]!.seller).toEqual(original.seller);
+    expect(result.invoices[0]!.lines).toEqual(original.lines);
+    expect(original).toEqual(before);
+    expect([financialCalls, partyCalls]).toEqual([1, 1]);
+  });
+
+  it("starts independent financial and panel readings in the same visual stage", async () => {
+    let startFinancial!: () => void;
+    let startPanels!: () => void;
+    const financialStarted = new Promise<void>(resolve => { startFinancial = resolve; });
+    const panelsStarted = new Promise<void>(resolve => { startPanels = resolve; });
+    let calls = 0;
+    const result = await extractInvoices(source, dependencies({ timeBudgetMs: 3000,
+      infer: async () => {
+        if (++calls > 1) { startFinancial(); await panelsStarted; }
+        const invoice = makeInvoice();
+        if (calls === 1) invoice.lines[0]!.quantity = null;
+        return { complete: true, processedPages: [1], invoices: [invoice] };
+      },
+      inferPartyPanels: async () => { startPanels(); await financialStarted; return [makeObservation()]; },
+    }));
+    expect(result.invoices[0]!.visualPartyObservation?.sourceHash).toBe(source.hash);
+    expect(calls).toBe(2);
+  });
+
+  it.each([
+    ["foreign PDF", (observation: VisualPartyObservation) => { observation.sourceHash = "f".repeat(64); }],
+    ["foreign image", (observation: VisualPartyObservation) => { observation.images[0]!.sha256 = "f".repeat(64); }],
+    ["foreign document", (observation: VisualPartyObservation) => { observation.review.documentId = "other"; }],
+    ["foreign invoice", (observation: VisualPartyObservation) => { observation.review.invoiceId = "other"; }],
+    ["foreign page", (observation: VisualPartyObservation) => { observation.review.pages = [2]; }],
+    ["missing image", (observation: VisualPartyObservation) => { observation.images = []; }],
+    ["duplicate image", (observation: VisualPartyObservation) => { observation.images.push(observation.images[0]!); }],
+  ] as const)("does not attach an observation bound to %s", async (_label, change) => {
+    const observation = makeObservation(); change(observation);
+    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [observation] }));
+    expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
+  });
+
+  it("does not attach duplicate or incomplete invoice batches", async () => {
+    for (const observations of [[], [makeObservation(), makeObservation()]]) {
+      const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => observations }));
+      expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
+    }
+  });
+
+  it("retains a complete:false observation and its uncertainty for audit", async () => {
+    const observation = { ...makeObservation(), complete: false, issues: ["Unclear recipient panel"] };
+    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => [observation] }));
+    expect(result.invoices[0]!.visualPartyObservation).toEqual(observation);
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
+  });
+
+  it.each(["invalid_response", "incomplete", "limit"] as const)("withholds a %s panel reply while preserving the financial observation", async code => {
+    const result = await extractInvoices(source, dependencies({ inferPartyPanels: async () => { throw new ExtractionError(code, "Synthetic review failure"); } }));
+    expect(result.invoices[0]!.lines).toEqual(makeInvoice().lines);
+    expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
+    expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
+  });
+
+  it.each(["suspended", "network", "timeout"] as const)("propagates %s and cancels the other visual request", async code => {
+    let financialCalls = 0;
+    let financialSignal: AbortSignal | undefined;
+    await expect(extractInvoices(source, dependencies({
+      infer: async (_pages, _hash, _reason, signal) => {
+        if (++financialCalls > 1) {
+          financialSignal = signal;
+          await new Promise<void>(resolve => signal!.addEventListener("abort", () => resolve(), { once: true }));
+        }
+        const invoice = makeInvoice();
+        if (financialCalls === 1) invoice.lines[0]!.quantity = null;
+        return { complete: true, processedPages: [1], invoices: [invoice] };
+      },
+      inferPartyPanels: async () => { throw new ExtractionError(code, "Synthetic provider failure"); },
+    }))).rejects.toMatchObject({ code });
+    expect(financialSignal?.aborted).toBe(true);
+  });
+
+  it("rejects a PDF hash that does not describe the actual source bytes before any panel request", async () => {
+    let partyCalls = 0;
+    await expect(extractInvoices({ ...source, hash: "f".repeat(64) }, dependencies({
+      inferPartyPanels: async () => { partyCalls++; return [makeObservation()]; },
+    }))).rejects.toMatchObject({ code: "invalid_response" });
+    expect(partyCalls).toBe(0);
+  });
+
+  it("does not ask for party panels when the invoice has no party review finding", async () => {
+    let partyCalls = 0;
+    const result = await extractInvoices(source, dependencies({
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [syntheticInvoice()] }),
+      inferPartyPanels: async () => { partyCalls++; return [makeObservation()]; },
+    }));
+    expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
+    expect(partyCalls).toBe(0);
+  });
+});

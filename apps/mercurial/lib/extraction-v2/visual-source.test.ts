@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import type { VisualPartyObservation } from "../contracts";
+import { printed, syntheticInvoice } from "../test-fixtures/v2";
+import { hasVisualSourceOwnership, invoiceFramesAgree } from "./visual-source";
+
+describe("whole labelled invoice date versus invoice reference", () => {
+  it.each(["Date facture 01/09/26", "Date facture : 01/09/2026", "Date facture\n01/09/26", "Date facture 2026-09-01"])("keeps the complete matching date field %s out of invoice reference comparison", field => {
+    expect(invoiceFramesAgree(`Facture SYN-2026-001\n${field}`, "SYN-2026-001", true, "2026-09-01")).toBe(true);
+  });
+  it.each([
+    "Date facture 02/09/26", "Date facture 31/02/26", "Date facture 01/09/25", "Date facture 01/09/2025",
+    "Date facture", "Date facture unreadable", "Date facture 01/09/26 Camille Autre", "Date facture 01/09/26 | Client : Camille Autre",
+    "Date facture 01/09/26 ; Facture OTHER-123", "Date facture 01/09/26\nFacture OTHER-123",
+    "Client : Camille Autre | Date facture 01/09/26", "Date facture | 01/09/26", "Date facture\n01/09/26 | Client : Camille Autre",
+  ])("retains the mismatch or unconsumed content in %s", field => {
+    expect(invoiceFramesAgree(`Facture SYN-2026-001\n${field}`, "SYN-2026-001", true, "2026-09-01")).toBe(false);
+  });
+  it("requires the current invoice date before neutralizing a labelled date", () => {
+    expect(invoiceFramesAgree("Facture SYN-2026-001\nDate facture 01/09/26", "SYN-2026-001", true)).toBe(false);
+  });
+});
+
+describe("complete ancillary fields grouped in one visual frame", () => {
+  const invoice = syntheticInvoice({ date: printed("2026-09-01"), sourceContext: { exclusivePages: [1], nativePages: [] } });
+  const rectangle = { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.3 };
+  function observation(quote: string, anchor = true): VisualPartyObservation {
+    return { version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z",
+      sourceHash: "a".repeat(64), requestHash: "b".repeat(64), responseHash: "c".repeat(64), images: [{ page: 1, sha256: "d".repeat(64) }], complete: true, issues: [],
+      review: { invoiceId: invoice.id, documentId: invoice.documentId, pages: [1], invoiceNumber: invoice.number!.value,
+        frameEvidence: [...(anchor ? [{ page: 1, quote: `Facture ${invoice.number!.value}`, rectangle }] : []), { page: 1, quote, rectangle }],
+        panels: [], selectedIssuerPanelIds: [], selectedBillingPanelIds: [], issues: [] } };
+  }
+
+  it.each([
+    "Document parent BDL-2026-001\nEn date du : 01/09/2026",
+    "Document parent : BDL-2026-001\nDate : 2026-09-01\nPage 1/1",
+    "Date facture 01/09/26\nDocument parent BDL-2026-001",
+    "Document parent BDL-2026-001\nDate facture\n01/09/26",
+    "Facture\nDocument parent BDL-2026-001\nEn date du 01/09/2026",
+    "Page 1/1\r\n\r\nDocument parent BDL-2026-001\r\nDate facture :\r\n2026-09-01",
+  ])("accepts fully consumed grouped fields with a separate invoice anchor: %s", quote => {
+    expect(hasVisualSourceOwnership(invoice, observation(quote))).toBe(true);
+  });
+
+  it.each([
+    "Document parent BDL-2026-001\nEn date du 02/09/2026",
+    "Document parent BDL-2026-001\nDate 2025-09-01",
+    "Document parent BDL-2026-001\nDate facture\n02/09/26",
+    "Document parent BDL-2026-001\nDate facture 31/02/26",
+    "Document parent BDL-2026-001\nFacture OTHER-2026-999",
+    "Document parent BDL-2026-001\nEn date du 01/09/2026 unknown tail",
+    "Document parent BDL-2026-001\nEn date du 01/09/2026\nUnknown trailing content",
+    "Document parent BDL-2026-001\nDate facture\n01/09/26 | Client : Autre",
+    "Document parent BDL-2026-001\nClient : Autre | Date facture 01/09/26",
+    "Document parent BDL-2026-001\nDate facture | 01/09/26",
+  ])("rejects a conflicting, ambiguous or incomplete grouped field: %s", quote => {
+    expect(hasVisualSourceOwnership(invoice, observation(quote))).toBe(false);
+  });
+
+  it.each([
+    "Document parent BDL-2026-001\nEn date du 01/09/2026",
+    "Facture\nPage 1/1\nEn date du 01/09/2026",
+    "Document parent SYN-2026-001\nDate 2026-09-01",
+    "\n\nDocument parent SYN-2026-001\nDate 2026-09-01\n",
+  ])("does not use grouped metadata as a page's invoice anchor: %s", quote => {
+    expect(hasVisualSourceOwnership(invoice, observation(quote, false))).toBe(false);
+  });
+
+  it("does not use a current invoice number in an unknown trailing field as an anchor", () => {
+    for (const prefix of ["", "\n\n"]) {
+      expect(hasVisualSourceOwnership(invoice, observation(`${prefix}Document parent BDL-2026-001\nUnknown SYN-2026-001`))).toBe(false);
+    }
+  });
+
+  it("does not let another page's exact invoice anchor establish a metadata-only page", () => {
+    const multipage = { ...invoice, pages: [1, 2], sourceContext: { exclusivePages: [1, 2], nativePages: [] } };
+    const visual = observation("Document parent SYN-2026-001\nDate 2026-09-01");
+    visual.review.pages = [1, 2]; visual.images.push({ page: 2, sha256: "e".repeat(64) });
+    visual.review.frameEvidence[1]!.page = 2;
+    expect(hasVisualSourceOwnership(multipage, visual)).toBe(false);
+  });
+
+  it("does not require a current invoice date for unrelated standalone metadata", () => {
+    const undated = { ...invoice, date: null };
+    expect(hasVisualSourceOwnership(undated, observation("Document parent BDL-2026-001"))).toBe(true);
+    expect(hasVisualSourceOwnership(undated, observation("Document parent BDL-2026-001\nEn date du 01/09/2026"))).toBe(false);
+  });
+});
