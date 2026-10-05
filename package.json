@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "audit:prod": "pnpm --filter ./apps/backend exec jest --runInBand tests/infrastructure/braces-security.test.ts && pnpm audit --audit-level=high --prod",
+    "audit:prod": "pnpm --filter ./apps/backend exec vitest run src/infrastructure/braces-security.test.ts && pnpm audit --audit-level=high --prod",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
-    "test:tooling": "node --test scripts/tooling.test.mjs",
+    "test:tooling": "vitest run scripts/prepare-husky.test.mjs",
     "lint": "nx run-many -t lint",
     "graft": "DO_NOT_TRACK=1 tools/graft/node_modules/.bin/graft",
     "check": "ultracite check",
@@ -17,12 +17,15 @@
     "prepare": "node scripts/prepare-husky.mjs"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "5.0.3",
     "husky": "9.1.7",
     "lint-staged": "17.6.0",
     "nx": "23.0.2",
     "oxfmt": "0.72.0",
     "oxlint": "1.87.0",
-    "ultracite": "7.12.3"
+    "typescript": "5.9.3",
+    "ultracite": "7.12.3",
+    "vitest": "5.0.3"
   },
   "packageManager": "pnpm@11.28.4"
 }

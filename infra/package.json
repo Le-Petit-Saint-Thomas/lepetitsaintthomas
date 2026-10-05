@@ -7,16 +7,17 @@
   "scripts": {
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit && ultracite check .",
-    "test": "tsx --test tests/*.test.ts && pnpm run test:deploy && pnpm run test:monitoring",
-    "test:deploy": "bash ../deploy/hetzner/tests/test-deploy.sh",
-    "test:workflows": "node --test ../deploy/hetzner/tests/workflows.test.mjs",
+    "test": "vitest run --config vitest.config.mts && pnpm run test:deploy && pnpm run test:monitoring",
+    "test:deploy": "bash ../deploy/hetzner/test-support/test-deploy.sh",
+    "test:workflows": "vitest run --config ../deploy/hetzner/vitest.config.mts .github/workflows/deployment.test.mjs",
     "preview": "pulumi preview",
     "apply": "pulumi up",
-    "test:monitoring": "bash ../deploy/monitoring/tests/test-monitoring.sh",
-    "test:transport": "node --test ../deploy/monitoring/tests/transport.test.mjs",
+    "test:monitoring": "bash ../deploy/monitoring/test-support/test-monitoring.sh",
+    "test:transport": "bash ../deploy/monitoring/test-support/test-transport.sh",
     "lint:fix": "ultracite fix .",
     "format": "oxfmt .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "test:watch": "vitest --config vitest.config.mts"
   },
   "dependencies": {
     "@pulumi/cloudflare": "6.21.0",
@@ -43,16 +44,14 @@
       "test": {
         "inputs": [
           "default",
-          "{workspaceRoot}/package.json",
-          "{workspaceRoot}/pnpm-workspace.yaml",
+          "linuxTestRuntime",
           "{workspaceRoot}/nx.json",
           "{workspaceRoot}/deploy/hetzner/**/*",
           "{workspaceRoot}/docs/operations/hetzner-migration.md",
           "{workspaceRoot}/.github/**/*",
-          "{workspaceRoot}/apps/*/package.json",
-          "{workspaceRoot}/libs/*/package.json",
           "{workspaceRoot}/deploy/monitoring/**/*",
-          "{workspaceRoot}/docs/operations/kuma-monitoring.md"
+          "{workspaceRoot}/docs/operations/kuma-monitoring.md",
+          "{workspaceRoot}/vitest.config.mts"
         ]
       },
       "preview": {
@@ -64,20 +63,44 @@
       "test:deploy": {
         "inputs": [
           "default",
+          "linuxTestRuntime",
           "{workspaceRoot}/deploy/hetzner/**/*",
           "{workspaceRoot}/docs/operations/hetzner-migration.md",
-          "{workspaceRoot}/.github/**/*"
+          "{workspaceRoot}/.github/**/*",
+          "{workspaceRoot}/vitest.config.mts"
         ]
       },
       "test:monitoring": {
         "inputs": [
           "default",
+          "linuxTestRuntime",
           "{workspaceRoot}/deploy/monitoring/**/*",
           "{workspaceRoot}/docs/operations/kuma-monitoring.md",
-          "{workspaceRoot}/deploy/hetzner/tests/Dockerfile",
           "{workspaceRoot}/deploy/hetzner/scripts/check-host.sh",
-          "{workspaceRoot}/deploy/hetzner/scripts/check-service.sh"
+          "{workspaceRoot}/deploy/hetzner/scripts/check-service.sh",
+          "{workspaceRoot}/vitest.config.mts"
         ]
+      },
+      "test:workflows": {
+        "inputs": [
+          "default",
+          "{workspaceRoot}/.github/**/*",
+          "{workspaceRoot}/deploy/hetzner/vitest.config.mts",
+          "{workspaceRoot}/package.json",
+          "{workspaceRoot}/pnpm-lock.yaml",
+          "{workspaceRoot}/vitest.config.mts"
+        ]
+      },
+      "test:transport": {
+        "inputs": [
+          "default",
+          "linuxTestRuntime",
+          "{workspaceRoot}/deploy/monitoring/**/*",
+          "{workspaceRoot}/vitest.config.mts"
+        ]
+      },
+      "test:watch": {
+        "cache": false
       }
     }
   }

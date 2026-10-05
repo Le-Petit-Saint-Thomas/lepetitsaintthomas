@@ -6,7 +6,7 @@
 
 **Architecture:** Refresh vulnerable lockfile resolutions within supported parent ranges. Use scoped overrides to hold safe child versions without refreshing unrelated dependencies, and refresh the existing security overrides. Keep the application frameworks, backend compiler, database providers and editor compatibility pins.
 
-**Tech stack:** pnpm 11.8.0, Nx 23, Node 24 validation, Express 4, Next 16.3.8, Jest and Docker.
+**Tech stack:** pnpm 11.8.0, Nx 23, Node 24 validation, Express 4, Next 16.3.8, Vitest and Docker.
 
 **Spec:** The user's request to fix medium and low package findings following PR #25, and the compatibility constraints in [AGENTS.md](../../../AGENTS.md).
 

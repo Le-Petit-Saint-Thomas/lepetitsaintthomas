@@ -33,7 +33,11 @@ Localized — French at the root, English under `/en` (e.g. `/en/services`).
 
 - **UI strings:** `messages/{fr,en}/*.json`, split per namespace (one file per page/section).
 - **Page content data** (accommodations, services, copy): per-locale TypeScript modules in `src/content/{fr,en}.ts`, accessed via `getContent(locale)`.
-- `pnpm test:i18n` (`scripts/i18n-parity.mts`) checks FR/EN message-key parity.
+- `pnpm test:i18n` (`src/i18n/messages-parity.test.ts`) checks FR/EN message-key parity.
+
+## Tests
+
+`pnpm test` runs all colocated Vitest suites in the Node environment; `pnpm test:watch` watches them. Translation parity lives beside the i18n configuration. JSON-LD serialization and gallery layout tests live in `src/lib/`; OpenPro polling, effect replay and cleanup tests live beside the booking components in `src/components/booking/`. `pnpm test:runtime` runs those runtime checks without the translation suite.
 
 ## SEO
 
@@ -48,9 +52,11 @@ pnpm install       # from the repo root
 pnpm dev           # from this directory — http://localhost:3000
 pnpm lint          # Ultracite (Oxlint + Oxfmt)
 pnpm typecheck     # tsc --noEmit
+pnpm test          # all colocated Vitest suites
+pnpm test:watch    # watch the suites
 pnpm test:i18n     # FR/EN message-key parity
 pnpm build         # Production build
-pnpm check         # lint + typecheck + i18n + build
+pnpm check         # lint + typecheck + tests + build
 ```
 
 The contact form posts to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000` in dev; see `.env.example`). This is a `NEXT_PUBLIC_*` value inlined at build time.
@@ -77,13 +83,13 @@ docker compose up dev           # hot-reload dev container
 src/
   app/[locale]/      # localized App Router pages (FR at /, EN at /en)
   components/        # Nav, Footer, page sections, motion helpers
-    booking/         # OpenPro / Alliance-Réseaux reservation widget
+    booking/         # OpenPro / Alliance-Réseaux widget + colocated polling tests
     motion/          # framer-motion wrappers (AnimatedFadeUp, MotionH2, …)
     ui/              # shadcn primitives
   content/           # per-locale content data (fr.ts, en.ts) + getContent()
   hooks/             # custom React hooks
-  i18n/              # next-intl routing + request config
-  lib/               # SEO, structured data, utilities
+  i18n/              # next-intl routing, request config + message parity test
+  lib/               # SEO, structured data, utilities + colocated tests
   types/             # TypeScript interfaces
 messages/{fr,en}/    # per-namespace UI strings (JSON)
 public/
@@ -91,6 +97,5 @@ public/
   photos/            # site photography (housing, gallery, services, activities)
   images/            # press logos (about spotlight)
   logos/ docs/ seo/  # wordmarks, press PDF, favicons/OG
-scripts/
-  i18n-parity.mjs    # FR/EN message-key parity check
+vitest.config.mts    # Node test environment
 ```

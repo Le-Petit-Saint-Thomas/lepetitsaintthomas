@@ -46,6 +46,8 @@ pnpm audit:prod   # Check production dependencies
 
 Run a single target with `pnpm nx run backend:build`. Infrastructure runtime tests require Docker on macOS.
 
+Every test suite uses Vitest. Put test files beside the implementation, such as `src/lib/arrival-date.test.mjs` beside `arrival-date.ts`; keep reusable fixtures in `test-support/`. Run a project's suite with `pnpm nx run backend:test`, or watch it with `pnpm --filter ./apps/backend test:watch`. Backend tests retain coverage and a separate TypeScript check. `pnpm test:tooling` checks Git hooks and shared configuration; CI also runs the colocated deployment workflow contracts. Deployment and monitoring runners preserve their isolated Linux/Docker fixtures.
+
 Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnpm-workspace.yaml). Review them when updating dependencies. `pnpm audit:prod` verifies the local [braces patch](patches/braces@3.0.3.patch) before auditing; remove the patch and its advisory exception when an upstream fix is available. Dependency update rules live in [renovate.json](renovate.json).
 
 ## CI / deploy

@@ -23,7 +23,7 @@ Admins can block specific calendar days (holidays, e.g. "Noël"); the booking fr
 - Wired as a zod `.refine` on the RESTAURANT schema's `arrivalDate`, so an out-of-service instant rejects through the usual zod → `ValidationError` path and the API answers **400**, not 500. Closed weekdays are simply absent from the table.
 - Evaluated with the already-imported `moment-timezone` in `Europe/Paris`, so the submitted instant is judged as Paris wall-clock time — clients must build it that way (the restaurant site uses `src/lib/arrival-date.ts` for exactly this).
 - The CATERING schema is deliberately unrestricted: traiteur events are off-site, so no `arrivalDate` is required and no day/time limit applies.
-- Covered by the `service hours` block in `tests/application/create-booking.test.ts`.
+- Covered by the `service hours` block in the colocated `src/application/booking/commandHandlers/create-booking.test.ts`.
 
 ## Admin auth flow (admin.lepetitsaintthomas.com)
 
@@ -31,13 +31,14 @@ The admin UI lives in `apps/website-admin` on its own subdomain. Cookies are sam
 
 ## Menu storage during migration
 
-`Menu.pdfUrl` can contain legacy S3 and R2 asset URLs at the same time. Use `src/infrastructure/storage/object-key.ts` when deriving a deletion key: it checks the storage origin and decodes exactly once (literal `%20` in a key must survive). Keep `AWS_S3_BUCKET` for recognizing old URLs when enabling the complete `STORAGE_*` configuration documented in `.env.example`. The adapter/signing and authenticated HTTP route contracts are covered by `tests/infrastructure/{storage,object-key}.test.ts` and `tests/presentation/menu.test.ts`.
+`Menu.pdfUrl` can contain legacy S3 and R2 asset URLs at the same time. Use `src/infrastructure/storage/object-key.ts` when deriving a deletion key: it checks the storage origin and decodes exactly once (literal `%20` in a key must survive). Keep `AWS_S3_BUCKET` for recognizing old URLs when enabling the complete `STORAGE_*` configuration documented in `.env.example`. The adapter/signing and authenticated HTTP route contracts are covered by `src/infrastructure/storage/{s3,object-key}.test.ts` and `src/presentation/http/routes/menu.test.ts`.
 
-`/menu/files/menus/*.pdf` is the public read-only delivery route for private R2 menus behind the assets Caddy host. Mount it before API CORS/session middleware: PDF CORS permits GET/HEAD without credentials and exposes range/cache headers. Keep key decoding exactly once, stream backpressure/client-abort cleanup and the fixed menu-bucket boundary. `tests/presentation/menu-files.test.ts` exercises the real HTTP app and S3 commands; `deploy/hetzner/tests/assets.test.mjs` exercises the actual Caddy route and credential stripping.
+`/menu/files/menus/*.pdf` is the public read-only delivery route for private R2 menus behind the assets Caddy host. Mount it before API CORS/session middleware: PDF CORS permits GET/HEAD without credentials and exposes range/cache headers. Keep key decoding exactly once, stream backpressure/client-abort cleanup and the fixed menu-bucket boundary. `src/presentation/http/routes/menu-files.test.ts` exercises the real HTTP app and S3 commands; the colocated Hetzner assets suite exercises the actual Caddy route and credential stripping.
 
-Rollback asset reads use `node dist/assets-server.js`, not the normal migration/ application startup. `src/presentation/assets-app.ts` initializes only storage and logging; business paths return 503 while the app role stays NOLOGIN. The runbook's section 8a defines the separate loopback-only process and shared-lock procedure. `tests/presentation/assets-app.test.ts` blocks application-container/OAuth/SMTP imports and proves PDF reads still work without those credentials or a database.
+Rollback asset reads use `node dist/assets-server.js`, not the normal migration/ application startup. `src/presentation/assets-app.ts` initializes only storage and logging; business paths return 503 while the app role stays NOLOGIN. The runbook's section 8a defines the separate loopback-only process and shared-lock procedure. Its colocated `assets-app.test.ts` blocks application-container/OAuth/SMTP imports and proves PDF reads still work without those credentials or a database.
 
 ## HTTP handlers and integration fixtures
 
 - Express 4 does not handle returned promises. Register asynchronous routes through `src/presentation/http/handle-async-route.ts`; its real HTTP regression tests verify rejection forwarding and successful responses.
-- `buildApp` accepts an optional `sessionStore` for integration tests. Production defaults to PostgreSQL; fixtures inject a real `express-session` MemoryStore while retaining Passport/routes. `tests/helpers/dependencies.ts` supplies complete typed contracts and throws if an unconfigured dependency is called.
+- `buildApp` accepts an optional `sessionStore` for integration tests. Production defaults to PostgreSQL; fixtures inject a real `express-session` MemoryStore while retaining Passport/routes. `src/test-support/dependencies.ts` supplies complete typed contracts and throws if an unconfigured dependency is called.
+- `test` runs Vitest coverage after `test:typecheck` uses the workspace TypeScript compiler. Production keeps TS 4.9; `tsconfig.json` and `postbuild` exclude colocated tests and every `test-support` directory from `dist/`. Keep support assets under that directory name so both exclusions apply.

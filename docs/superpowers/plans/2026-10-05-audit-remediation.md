@@ -6,7 +6,7 @@
 
 **Architecture:** Upgrade the affected direct dependencies within their existing majors where possible and keep the backend compiler/database compatibility pins. Remove unused backend packages and classify development CLIs correctly. Mitigate the one unpublished upstream fix with a small pnpm patch and exercise the installed production dependency before allowing its specific advisory in Audit.
 
-**Tech stack:** Nx 23, pnpm 11.8.0, Node 24 validation, Next.js 16, backend TypeScript 4.9.5 resolved from `^4.8.4`, Jest, Docker.
+**Tech stack:** Nx 23, pnpm 11.8.0, Node 24 validation, Next.js 16, backend TypeScript 4.9.5 resolved from `^4.8.4`, Vitest, Docker.
 
 **Spec:** The user's request, “Let's tackle those audit CI failures, without breaking existing apps,” and the compatibility/deployment constraints in [AGENTS.md](../../../AGENTS.md).
 
@@ -37,7 +37,7 @@
 
 ### Task 1: Restore Audit with compatible dependencies
 
-**Files:** App/library manifests, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `package.json`, `patches/braces@3.0.3.patch`, `apps/backend/tests/infrastructure/bracesSecurity.test.ts`, `apps/website-admin/scripts/editor-compatibility.test.mjs`, all four app Dockerfiles, `.github/workflows/audit.yml`, `README.md`, `AGENTS.md`.
+**Files:** App/library manifests, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `package.json`, `patches/braces@3.0.3.patch`, `apps/backend/src/infrastructure/braces-security.test.ts`, `apps/website-admin/src/components/tiptapEditor/tiptap-editor.test.mjs`, all four app Dockerfiles, `.github/workflows/audit.yml`, `README.md`, `AGENTS.md`.
 
 **Interfaces:** Consumes the existing lockfile and app behavior; produces a frozen install, a tested parser mitigation, and `pnpm audit:prod` (guard tests followed by high/critical production audit with only the locally patched brace advisory excluded).
 

@@ -49,12 +49,12 @@
 | `deploy/monitoring/monitors.json`, `scripts/configure.mjs` | Native Kuma ownership/login, monitor and notification reconciliation; private push endpoint output. |
 | `deploy/monitoring/production/push-host-health.sh`, `install.sh`, `lpst-monitoring-health.service`, `lpst-monitoring-health.timer` | Separate production heartbeat and narrowly scoped installation. |
 | `infra/src/monitoring-artifacts.ts`, `monitoring-runtime.ts`; `deploy/monitoring/scripts/reconcile.sh` | Deterministic public payload, secret stdin transport, trusted Pulumi remote reconciliation. |
-| `infra/tests/monitoring.test.ts`, `monitoring-runtime.test.ts`; `deploy/monitoring/tests/*` | Offline graph, real Linux behavior, pinned Kuma protocol/persistence/recovery tests. |
+| `infra/src/monitoring.test.ts`, `monitoring-runtime.test.ts`; `deploy/monitoring/**/*.test.mjs` | Offline graph, real Linux behavior, pinned Kuma protocol/persistence/recovery tests. |
 | `deploy/monitoring/README.md`, `docs/operations/kuma-monitoring.md`, `README.md`, `AGENTS.md` | File/secret contract, operator lifecycle and sanitized live evidence. |
 
 ## Task 1: Optional protected monitoring infrastructure
 
-**Files:** Create the config/bootstrap/resource modules and cloud-init above, `infra/tests/monitoring.test.ts` and shared `infra/tests/fixtures/stack.ts`. Modify `infra/index.ts`, `infra/tests/fixtures/run-stack.ts`, `infra/tests/infrastructure.test.ts`, `infra/Pulumi.prod.yaml.example`. Remove only the unused Coolify files introduced by commit `9d8c9cc` and its Dockerfile additions; preserve historical superseded documents.
+**Files:** Create the config/bootstrap/resource modules and cloud-init above, `infra/src/monitoring.test.ts` and shared `infra/test-support/stack.ts`. Modify `infra/index.ts`, `infra/test-support/run-stack.ts`, `infra/index.test.ts`, `infra/Pulumi.prod.yaml.example`. Remove only the unused Coolify files introduced by commit `9d8c9cc` and its Dockerfile additions; preserve historical superseded documents.
 
 **Interfaces:**
 
@@ -89,7 +89,7 @@ assert.doesNotMatch(
 );
 ```
 
-- [x] **Step 3: Run the focused tests and record RED.** `pnpm --filter @lpst/infra exec tsx --test tests/monitoring.test.ts`; expected failure is the absent monitoring module/resource graph.
+- [x] **Step 3: Run the focused tests and record RED.** `pnpm --filter @lpst/infra exec vitest run src/monitoring.test.ts`; expected failure is the absent monitoring module/resource graph.
 - [x] **Step 4: Implement the interfaces.** Read/validate both infrastructure and monitoring config before registration. Create named resources `lpst-kuma-ssh`, `lpst-kuma-ipv4`, `lpst-kuma-firewall`, `lpst-kuma-server`, using location-based APIs and the retained IP ID. Bootstrap installs Docker/Compose, Caddy, SQLite CLI and age, key-only SSH, persistent directories and no application/DB stack. Export one optional public `monitoring` object with server ID/IP/URL; undefined means no new output when disabled. No remote commands in this task.
 - [x] **Step 5: Verify GREEN and commit.** Run focused tests, the existing infrastructure tests, `pnpm nx run-many -t build,lint --projects=infra --skipNxCache`, and `git diff --check`; expected PASS and no real provider activity. Commit `feat(infra): add protected optional Kuma server`.
 
@@ -119,7 +119,7 @@ assert.deepEqual(await recoveredMonitorIds(), await sourceMonitorIds());
 assert.equal(await sourceDatabaseHashAfterCorruptRestore(), sourceDatabaseHash);
 ```
 
-- [x] **Step 2: Run the focused suite and record RED.** `bash deploy/monitoring/tests/test-monitoring.sh`; expect missing runtime scripts/release lock, not a silent Docker skip. Fixture port assignments are random loopback ports on an internal network; never use production paths or host Docker mounts inside Kuma.
+- [x] **Step 2: Run the focused suite and record RED.** `bash deploy/monitoring/test-support/test-monitoring.sh`; expect missing runtime scripts/release lock, not a silent Docker skip. Fixture port assignments are random loopback ports on an internal network; never use production paths or host Docker mounts inside Kuma.
 - [x] **Step 3: Implement the runtime interfaces.** Validate before mutation, stage atomically and preserve `/opt/lpst-monitoring/data`; deploy with bounded waits and per-project commands. Capture a fresh consistent encrypted snapshot before changes to an initialized database. Caddy returns a closed maintenance response initially and supports dashboard WebSockets when published. Publication requires Task 3 ownership plus a root-owned recovery attestation; failed reload retains the previous route. No automatic image downgrade or destructive cleanup on failure.
 - [x] **Step 4: Implement snapshot completion and recovery fixtures.** Use SQLite's backup API/CLI for the live WAL database, encrypt to the supplied public age recipient, atomically publish only a complete archive and remove partial plaintext on failures/signals. Restore into a different isolated directory/volume and internal network with outbound traffic blocked. Check owner login and exact managed definitions after Task 3 is available; these assertions become required final-suite checks.
 - [x] **Step 5: Verify GREEN and commit.** Run the new Docker/Linux suite, real `docker compose config`, `caddy validate`, `bash -n` for scripts and the affected existing deployment tests. Expected PASS with recovered fixture data matching the source. Commit `feat(ops): deploy and recover pinned private Kuma runtime`.
@@ -176,14 +176,14 @@ assert.deepEqual(
 );
 ```
 
-- [x] **Step 2: Run the focused Linux/Caddy tests and record RED.** `bash deploy/monitoring/tests/test-monitoring.sh`; expect absent heartbeat/installer behavior. Existing `check-host.sh` participates with synthetic HTTP/marker/filesystem fixtures, so its real thresholds are exercised.
+- [x] **Step 2: Run the focused Linux/Caddy tests and record RED.** `bash deploy/monitoring/test-support/test-monitoring.sh`; expect absent heartbeat/installer behavior. Existing `check-host.sh` participates with synthetic HTTP/marker/filesystem fixtures, so its real thresholds are exercised.
 - [x] **Step 3: Implement the heartbeat/install interfaces.** Do not log the full health output or push request. Use private curl configuration/stdin and generic messages, validate the fixed HTTPS dashboard origin, bound the checker and avoid overlapping runs. Install only reviewed new files, with child stdin detached from streamed SSH input. In inactive mode stage the first installation without requiring DNS/public routing; in active mode start the new timer after a manual pulse passes. Never replace the existing config installer or backup timer.
 - [x] **Step 4: Implement and verify proxy redaction.** Suppress/redact secret push paths in both access and upstream-error logging, including query strings. Keep dashboard/WebSocket routing and generic failures usable. Validate real systemd units and real Caddy behavior; assert no sentinel secret appears anywhere in captured output.
 - [x] **Step 5: Verify GREEN and commit.** Run the monitoring suite and existing production deployment/workflow contracts, `systemd-analyze verify` in Linux, `bash -n`, infra build/lint and diff checks. Commit `feat(ops): push private production health into Kuma`.
 
 ## Task 5: Trusted Pulumi runtime orchestration
 
-**Files:** Create `infra/src/monitoring-artifacts.ts`, `monitoring-runtime.ts`, `infra/tests/monitoring-runtime.test.ts`, `deploy/monitoring/scripts/reconcile.sh`, `docs/operations/kuma-monitoring.md`. Modify config/index/package/lockfile/example, monitoring README and root README/AGENTS only for durable lifecycle commands.
+**Files:** Create `infra/src/monitoring-artifacts.ts`, `monitoring-runtime.ts`, `infra/src/monitoring-runtime.test.ts`, `deploy/monitoring/scripts/reconcile.sh`, `docs/operations/kuma-monitoring.md`. Modify config/index/package/lockfile/example, monitoring README and root README/AGENTS only for durable lifecycle commands.
 
 **Interfaces:**
 
@@ -206,7 +206,7 @@ assert.equal(await recordedMutationsWithWrongHostKey(), 0);
 assert.equal(await publishedStatusWithoutRecoveryAttestation(), 503);
 ```
 
-- [x] **Step 2: Run tests and record RED.** `pnpm --filter @lpst/infra exec tsx --test tests/monitoring-runtime.test.ts`; expected absent artifact/runtime module. Run the local SSH recording fixture with a mismatched verified key; assert zero recorded remote mutations.
+- [x] **Step 2: Run tests and record RED.** `pnpm --filter @lpst/infra exec vitest run src/monitoring-runtime.test.ts`; expected absent artifact/runtime module. Run the local SSH recording fixture with a mismatched verified key; assert zero recorded remote mutations.
 - [x] **Step 3: Implement the pure artifact reader and remote resources.** Assemble only reviewed files without invoking shells during evaluation/preview. Pass credentials via encrypted stdin, never command interpolation. Stage/execute the reconciliation file safely so children cannot consume remaining SSH script input. Use Task 3's private result to install Task 4's production pulse. A failed operation keeps persistent data and routing, reports a generic failure and remains retryable.
 - [x] **Step 4: Implement publication/lifecycle gates and documentation.** `published: true` requires authenticated initialized ownership and a genuine isolated-recovery attestation bound to the current installation/release. Reject before opening the route when either is missing. Document secret-file handoff, two-stage apply, encrypted checkpoint/config recovery, manual incident response, explicit pinned upgrades and fresh operator authentication after MFA is enabled. Document Telegram pending versus confirmed API/phone delivery separately.
 - [x] **Step 5: Verify GREEN and commit.** Run infra build/lint/test, real monitoring fixtures, existing workflow contracts and `git diff --check`; expected all PASS, including early publication rejection and stable repeat reconciliation. If CI changes are needed run actionlint and maintain Nx cache inputs. Commit `feat(infra): reconcile Kuma through trusted Pulumi commands`.
