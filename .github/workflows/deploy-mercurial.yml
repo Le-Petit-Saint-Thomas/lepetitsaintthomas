@@ -25,6 +25,10 @@ on:
         type: choice
         default: current
         options: [current, hetzner]
+      publish_only:
+        description: 'Publish the qualified image only for initial operator activation; skip deployment'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -84,6 +88,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: mercurial
+    outputs:
+      image_ref: ${{ steps.release.outputs.image_ref }}
 
     steps:
       - name: Checkout
@@ -94,6 +100,8 @@ jobs:
         env:
           DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'hetzner' }}
           REQUESTED_TARGET: ${{ inputs.target || 'current' }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUBLISH_ONLY: ${{ inputs.publish_only == true && 'true' || 'false' }}
         run: |
           automatic=${DEPLOY_TARGET:-hetzner}
           case "$automatic" in hetzner) ;; *) echo 'Invalid DEPLOY_TARGET' >&2; exit 2 ;; esac
@@ -102,8 +110,16 @@ jobs:
             hetzner) target=hetzner ;;
             *) echo 'Invalid manual deployment target' >&2; exit 2 ;;
           esac
-          verify_public=true
-          printf 'target=%s\nverify_public=%s\n' "$target" "$verify_public" >> "$GITHUB_OUTPUT"
+          case "$PUBLISH_ONLY" in
+            false) activate=true ;;
+            true)
+              [[ $EVENT_NAME == workflow_dispatch ]] || { echo 'Publication-only mode requires manual dispatch' >&2; exit 2; }
+              activate=false
+              ;;
+            *) echo 'Invalid publication-only mode' >&2; exit 2 ;;
+          esac
+          verify_public=$activate
+          printf 'target=%s\nactivate=%s\nverify_public=%s\n' "$target" "$activate" "$verify_public" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -128,8 +144,20 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Record qualified immutable image
+        id: release
+        env:
+          IMAGE_REPOSITORY: lepetitsaintthomas/mercurial
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Invalid published image digest' >&2; exit 2; }
+          image_ref=$IMAGE_REPOSITORY@$IMAGE_DIGEST
+          printf 'image_ref=%s\n' "$image_ref" >> "$GITHUB_OUTPUT"
+          printf 'Qualified immutable image: `%s`\n' "$image_ref" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Qualified immutable image: %s\n' "$image_ref"
+
       - name: Prepare verified Hetzner SSH
-        if: steps.target.outputs.target == 'hetzner'
+        if: steps.target.outputs.activate == 'true' && steps.target.outputs.target == 'hetzner'
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
           HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
@@ -138,10 +166,10 @@ jobs:
         run: bash .github/scripts/hetzner-ssh.sh
 
       - name: Deploy digest to Hetzner
-        if: steps.target.outputs.target == 'hetzner'
+        if: steps.target.outputs.activate == 'true' && steps.target.outputs.target == 'hetzner'
         env:
           IMAGE_REPOSITORY: lepetitsaintthomas/mercurial
-          IMAGE_REF: lepetitsaintthomas/mercurial@${{ steps.image.outputs.digest }}
+          IMAGE_REF: ${{ steps.release.outputs.image_ref }}
         run: |
           [[ $IMAGE_REF == "$IMAGE_REPOSITORY"@sha256:* && ${IMAGE_REF#*@sha256:} =~ ^[0-9a-f]{64}$ ]]
           ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh mercurial "$IMAGE_REF"
@@ -149,7 +177,7 @@ jobs:
       # The helper checks target loopback health. Also verify public HTTPS
       # from the runner so routing or proxy failures fail the deployment.
       - name: Verify HTTPS and authentication boundaries
-        if: steps.target.outputs.verify_public == 'true'
+        if: steps.target.outputs.activate == 'true' && steps.target.outputs.verify_public == 'true'
         run: |
           origin=https://mercurial.lepetitsaintthomas.com
           # Require real auth readiness and a denied anonymous business read.
@@ -169,6 +197,6 @@ jobs:
           exit 1
 
       - name: Remove Hetzner SSH credentials
-        if: ${{ always() && steps.target.outputs.target == 'hetzner' }}
+        if: ${{ always() && steps.target.outputs.activate == 'true' && steps.target.outputs.target == 'hetzner' }}
         run: |
           if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi

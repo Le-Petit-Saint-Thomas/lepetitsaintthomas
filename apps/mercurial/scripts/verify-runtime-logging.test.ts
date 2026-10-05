@@ -56,12 +56,15 @@ describe("standalone verification diagnostics", () => {
     expect(message.length).toBeLessThanOrEqual(8_500);
   });
 
-  test("keeps the successful boundary and correlated logging checks", async () => {
+  test("provides an explicit synthetic origin while keeping boundaries and correlated logs", async () => {
     vi.stubEnv("MERCURIAL_RUNTIME_PARENT_SECRET", "parent-credential-canary");
     const directory = await server(`
       const { createServer } = require("node:http");
       const { randomUUID } = require("node:crypto");
       if (process.env.MERCURIAL_RUNTIME_PARENT_SECRET) throw new Error("Inherited parent credentials");
+      const origin = new URL(process.env.MERCURIAL_URL);
+      if (origin.origin !== "https://mercurial.synthetic.example" || origin.pathname !== "/" ||
+          origin.username || origin.password || origin.search || origin.hash) throw new Error("Invalid synthetic origin");
       createServer((request, response) => {
         if (request.url === "/sign-in") {
           response.writeHead(200).end("Synthetic sign-in");

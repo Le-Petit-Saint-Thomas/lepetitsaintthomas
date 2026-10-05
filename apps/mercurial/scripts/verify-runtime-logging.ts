@@ -25,10 +25,11 @@ export async function verifyRuntimeLogging(runtimeDirectory: string): Promise<vo
   await new Promise<void>((resolve, reject) => reservation.close((error) => error ? reject(error) : resolve()));
   const origin = `http://127.0.0.1:${port}`;
   // Deliberately do not inherit provider credentials from the invoking shell.
-  const environment = { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1", SKIP_ENV_VALIDATION: "true",
+  const environment: NodeJS.ProcessEnv = { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1", SKIP_ENV_VALIDATION: "true",
       DATABASE_URL: "postgresql://synthetic:synthetic@127.0.0.1:1/invoice",
       NEON_AUTH_BASE_URL: "https://synthetic.neonauth.example/auth",
       NEON_AUTH_COOKIE_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
+      MERCURIAL_URL: "https://mercurial.synthetic.example",
       GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret", AUTH_ALLOWED_DOMAIN: "lepetitsaintthomas.com",
       INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
       R2_ACCOUNT_ID: "", R2_ENDPOINT: "", R2_ACCESS_KEY_ID: "", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "", BLOB_READ_WRITE_TOKEN: "",
