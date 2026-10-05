@@ -11,6 +11,9 @@
   "toolSettings": {
     "nodeMaxMemory": 1536
   },
+  "env": {
+    "PNPM_MAX_WORKERS": "1"
+  },
   "packageRules": [
     {
       "description": "Automerge stable minor and patch updates after checks pass",
