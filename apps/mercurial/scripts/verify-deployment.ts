@@ -106,7 +106,7 @@ process.stdout.write("ok");`;
     // Run the same isolated standalone server that the Docker image contains.
     await cp(path.resolve(".next/standalone"), runtime, { recursive: true, dereference: true });
     await cp(path.resolve(".next/static"), path.join(runtimeApp, ".next/static"), { recursive: true });
-    await cp(path.resolve("public"), path.join(runtimeApp, "public"), { recursive: true });
+    if (existsSync("public")) await cp(path.resolve("public"), path.join(runtimeApp, "public"), { recursive: true });
     await verifyRuntimeLogging(runtimeApp);
     console.info(`Deployment packaging verified: ${routes.length} route traces; isolated PDF extraction, PNG/JPEG rendering and visible text; Node ${process.versions.node}.`);
   } finally { await rm(runtime, { recursive: true, force: true }); }

@@ -6,6 +6,8 @@ Mercurial is an LPST service at **https://mercurial.lepetitsaintthomas.com**. Th
 
 The 2026-10-05 repository migration prepares the new container, managed-auth adapter, Pulumi runtime/Worker resources and deployment workflows. It does **not** establish that production has switched. At preflight, the canonical hostname still used Vercel and Neon Auth was not configured on the retained branch. Record actual resource IDs, image digest, saved-plan outcome, Google sign-in, DNS and HTTPS checks below only after execution. The previous Vercel deployment remains the rollback artifact until Hetzner qualification succeeds.
 
+On 2026-10-05, Pulumi created the protected `lpst-mercurial-invoice-screening` Worker and its production endpoint in Cloudflare account `d25599071664f759e06d5b4d57a6e15b`. The saved plan excluded the existing Kuma commands and created only those two resources; all other resources stayed unchanged. The endpoint is `https://lpst-mercurial-invoice-screening.maxime-brmd.workers.dev/screen`, with preview URLs and source logging disabled. Live checks returned health 200, invalid method 405, anonymous POST 401, authenticated invalid input 400 and query-bearing URL 404. These checks performed no inference. Updated state/configuration and the private Worker key are retained in the owner's encrypted `mercurial-20261005/worker-state-recovery.tar.age` recovery archive. Application cutover and managed-auth qualification remain pending.
+
 ## Retained resources and data
 
 - Neon project `restless-bread-12145487`, Frankfurt, PostgreSQL 18; default branch `mercurial-production` (`br-misty-wind-b100tfdf`), no expiration. Retain its database, private originals, local users, establishment memberships and Gmail connections.
@@ -20,6 +22,8 @@ Enable Neon Auth on the retained branch and existing database. Configure **Googl
 ```text
 {NEON_AUTH_BASE_URL}/callback/google
 ```
+
+Neon's current API has no separate email-OTP disable switch; its documented prerequisite is enabled email sign-in. Set `email_and_password.enabled=false`, disable magic-link and phone-number plugins, and qualify denial at the managed origin before claiming Google-only sign-in. Inspect only safe configuration fields: plugin/OAuth responses can contain stored credentials. Disable automatic localhost trust. Anonymous Data API tokens are separate from authenticated app sessions; verify anonymous sign-in cannot produce an accepted Mercurial identity. See [Neon Auth API management](https://neon.com/docs/auth/guides/manage-auth-api) and [email OTP prerequisites](https://neon.com/docs/auth/guides/plugins/email-otp).
 
 Neon supplies `NEON_AUTH_BASE_URL` including its `/auth` path. Set a private random `NEON_AUTH_COOKIE_SECRET` of at least 32 characters and `AUTH_ALLOWED_DOMAIN=lepetitsaintthomas.com`. The app validates fresh managed sessions, verified email/domain and an exclusive Google account. Managed issuer+subject bindings map to existing local users only when their verified email and recorded Google account ID agree. New managed identities never replace existing memberships or Gmail state. Legacy Better Auth browser sessions require Google sign-in again; do not reset local users, delete legacy tables or replace the Gmail encryption key.
 

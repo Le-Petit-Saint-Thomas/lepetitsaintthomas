@@ -35,7 +35,8 @@ RUN pnpm --filter @lpst/mercurial-database build && \
     AUTH_ALLOWED_DOMAIN=lepetitsaintthomas.com \
     GOOGLE_CLIENT_ID=synthetic-client GOOGLE_CLIENT_SECRET=synthetic-secret \
     pnpm --filter @lpst/mercurial build
-RUN pnpm --filter @lpst/mercurial verify:deployment
+RUN mkdir -p /repo/apps/mercurial/public && \
+    pnpm --filter @lpst/mercurial verify:deployment
 
 FROM node:${NODE_VERSION} AS runner
 WORKDIR /repo
