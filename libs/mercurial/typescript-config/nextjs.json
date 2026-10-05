@@ -11,7 +11,7 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./*"],
-      "@repo/*": ["../../libs/mercurial/*"]
+      "@repo/*": ["../*"]
     }
   },
   "exclude": ["node_modules"]
