@@ -147,7 +147,8 @@ This file is the project's committed home for project-intrinsic agent knowledge:
   keep `platformAutomerge: false`, `ignoreTests: false` and the unfiltered
   PR triggers in `ci.yml`/`audit.yml`. Hosted pnpm lockfile regeneration hit
   the Community runner's 3 GB limit; keep its Node heap/worker limits in
-  `renovate.json`. Local validation needs Mend's matching env allowlist;
+  `renovate.json`. Stable pnpm updates take priority for cold-cache memory
+  fixes. Local validation needs Mend's matching env allowlist;
   README documents the command, activation and runtime tuning.
 - **backend `test` runs `jest --collectCoverage`** against the real suite in
   `apps/backend/tests/` (mail flows end-to-end against an in-process SMTP

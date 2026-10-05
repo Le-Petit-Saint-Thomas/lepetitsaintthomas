@@ -23,6 +23,14 @@
       "automerge": true
     },
     {
+      "description": "Prioritize pnpm fixes needed by hosted lockfile generation",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["packageManager"],
+      "matchPackageNames": ["pnpm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "prPriority": 10
+    },
+    {
       "description": "Keep breaking updates for manual review",
       "matchIsBreaking": true,
       "automerge": false
