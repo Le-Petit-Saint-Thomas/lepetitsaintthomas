@@ -161,22 +161,24 @@ test('uses literal Compose raw values so multiline quotes cannot hide a differen
   ).toEqual([]);
 });
 
-test('Neon reconciliation patches only the retained Google provider, sends secrets on stdin and checks readback', () => {
-  const stack = runStack({
-    ...baseConfig,
-    mercurialGoogle: google,
-    mercurialGoogleOAuthClient: JSON.stringify(client),
-    mercurialRuntime: runtime,
-    mercurialRuntimeEnv: 'AUTH_ALLOWED_DOMAIN=lepetitsaintthomas.com\n',
-    mercurialRuntimeSshPrivateKey: 'PRIVATE_SSH_SENTINEL',
-  });
-  const auth = stack.resources.find((resource) => resource.type === 'command:local:Command');
-  assert.ok(auth);
-  const root = mkdtempSync(path.join(tmpdir(), 'mercurial-google-'));
-  const calls = path.join(root, 'calls.jsonl');
-  writeFileSync(
-    path.join(root, 'neon'),
-    `#!/usr/bin/env node\n${String.raw`
+test.each([false, true])(
+  'Neon reconciliation checks full or masked secret readback (masked=%s)',
+  (masked) => {
+    const stack = runStack({
+      ...baseConfig,
+      mercurialGoogle: google,
+      mercurialGoogleOAuthClient: JSON.stringify(client),
+      mercurialRuntime: runtime,
+      mercurialRuntimeEnv: 'AUTH_ALLOWED_DOMAIN=lepetitsaintthomas.com\n',
+      mercurialRuntimeSshPrivateKey: 'PRIVATE_SSH_SENTINEL',
+    });
+    const auth = stack.resources.find((resource) => resource.type === 'command:local:Command');
+    assert.ok(auth);
+    const root = mkdtempSync(path.join(tmpdir(), 'mercurial-google-'));
+    const calls = path.join(root, 'calls.jsonl');
+    writeFileSync(
+      path.join(root, 'neon'),
+      `#!/usr/bin/env node\n${String.raw`
       const fs = require('node:fs');
       const args = process.argv.slice(2);
       if (process.env.LPST_NEON_FAIL === '1') {
@@ -189,60 +191,63 @@ test('Neon reconciliation patches only the retained Google provider, sends secre
       if (args.includes('PATCH')) {
         process.stdout.write('{}');
       } else {
-        process.stdout.write(JSON.stringify({ providers: [{ id: 'google', client_id: previous.includes('PATCH') ? '961596795254-synthetic.apps.googleusercontent.com' : 'old-client', client_secret: process.env.LPST_NEON_BAD_SECRET === '1' ? 'wrong-secret' : 'PRIVATE_GOOGLE_SECRET_SENTINEL' }] }));
+        const secret = process.env.LPST_NEON_BAD_SECRET === '1' ? 'wrong-secret' : 'PRIVATE_GOOGLE_SECRET_SENTINEL';
+        process.stdout.write(JSON.stringify({ providers: [{ id: 'google', client_id: previous.includes('PATCH') ? '961596795254-synthetic.apps.googleusercontent.com' : 'old-client', client_secret: process.env.LPST_NEON_MASK_SECRET === '1' ? '****' + secret.slice(-4) : secret }] }));
       }
     `}`,
-    { mode: 0o700 }
-  );
-  const env = {
-    ...process.env,
-    LPST_NEON_CALLS: calls,
-    PATH: `${root}:${path.dirname(process.execPath)}:${process.env.PATH}`,
-  };
-  try {
-    const result = spawnSync('bash', ['-c', auth.inputs.create], {
-      encoding: 'utf-8',
-      env,
-      input: auth.inputs.stdin.value,
-      timeout: 30_000,
-    });
-    expect(result.status).toBe(0);
-    const records = readFileSync(calls, 'utf-8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
-    expect(records).toHaveLength(3);
-    expect(records[1]).toEqual({
-      args: [
-        'api',
-        '/projects/frosty-mode-72245750/branches/br-orange-flower-b2tm5oea/auth/oauth_providers/google',
-        '-X',
-        'PATCH',
-        '-d',
-        '-',
-      ],
-      body: { client_id: client.web.client_id, client_secret: client.web.client_secret },
-    });
-    expect(result.stdout).not.toContain(client.web.client_secret);
-    const mismatch = spawnSync('bash', ['-c', auth.inputs.create], {
-      encoding: 'utf-8',
-      env: { ...env, LPST_NEON_BAD_SECRET: '1' },
-      input: auth.inputs.stdin.value,
-      timeout: 30_000,
-    });
-    expect(mismatch.status).not.toBe(0);
-    expect(mismatch.stderr).not.toContain(client.web.client_secret);
-    const rejected = spawnSync('bash', ['-c', auth.inputs.create], {
-      encoding: 'utf-8',
-      env: { ...env, LPST_NEON_FAIL: '1' },
-      input: auth.inputs.stdin.value,
-      timeout: 30_000,
-    });
-    expect(rejected.status).not.toBe(0);
-    expect(rejected.stderr).toContain('Mercurial Neon Google reconciliation failed');
-    expect(rejected.stderr).not.toContain('PRIVATE_PROVIDER_ERROR_SENTINEL');
-    expect(rejected.stderr).not.toContain(client.web.client_secret);
-  } finally {
-    rmSync(root, { force: true, recursive: true });
+      { mode: 0o700 }
+    );
+    const env = {
+      ...process.env,
+      LPST_NEON_CALLS: calls,
+      LPST_NEON_MASK_SECRET: masked ? '1' : '0',
+      PATH: `${root}:${path.dirname(process.execPath)}:${process.env.PATH}`,
+    };
+    try {
+      const result = spawnSync('bash', ['-c', auth.inputs.create], {
+        encoding: 'utf-8',
+        env,
+        input: auth.inputs.stdin.value,
+        timeout: 30_000,
+      });
+      expect(result.status).toBe(0);
+      const records = readFileSync(calls, 'utf-8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(records).toHaveLength(3);
+      expect(records[1]).toEqual({
+        args: [
+          'api',
+          '/projects/frosty-mode-72245750/branches/br-orange-flower-b2tm5oea/auth/oauth_providers/google',
+          '-X',
+          'PATCH',
+          '-d',
+          '-',
+        ],
+        body: { client_id: client.web.client_id, client_secret: client.web.client_secret },
+      });
+      expect(result.stdout).not.toContain(client.web.client_secret);
+      const mismatch = spawnSync('bash', ['-c', auth.inputs.create], {
+        encoding: 'utf-8',
+        env: { ...env, LPST_NEON_BAD_SECRET: '1' },
+        input: auth.inputs.stdin.value,
+        timeout: 30_000,
+      });
+      expect(mismatch.status).not.toBe(0);
+      expect(mismatch.stderr).not.toContain(client.web.client_secret);
+      const rejected = spawnSync('bash', ['-c', auth.inputs.create], {
+        encoding: 'utf-8',
+        env: { ...env, LPST_NEON_FAIL: '1' },
+        input: auth.inputs.stdin.value,
+        timeout: 30_000,
+      });
+      expect(rejected.status).not.toBe(0);
+      expect(rejected.stderr).toContain('Mercurial Neon Google reconciliation failed');
+      expect(rejected.stderr).not.toContain('PRIVATE_PROVIDER_ERROR_SENTINEL');
+      expect(rejected.stderr).not.toContain(client.web.client_secret);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   }
-});
+);

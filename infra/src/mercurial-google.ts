@@ -156,7 +156,11 @@ try {
   if (!Array.isArray(providers) || providers.length !== 1 || providers[0].id !== 'google') fail();
   call('/google', 'PATCH', { client_id: client.clientId, client_secret: client.clientSecret });
   const { providers: after } = call('', 'GET');
-  if (!Array.isArray(after) || after.length !== 1 || after[0].id !== 'google' || after[0].client_id !== client.clientId || after[0].client_secret !== client.clientSecret) fail();
+  if (!Array.isArray(after) || after.length !== 1 || after[0].id !== 'google' || after[0].client_id !== client.clientId) fail();
+  // Neon masks stored secrets as four stars plus their final four characters.
+  // Check the exposed suffix after the successful write; real Google sign-in
+  // remains the activation gate for the complete credential configuration.
+  if (![client.clientSecret, '****' + client.clientSecret.slice(-4)].includes(after[0].client_secret)) fail();
   process.stdout.write('Mercurial managed Google provider reconciled\n');
 } catch { fail(); }
 `;
