@@ -1,0 +1,43 @@
+[Unit]
+Description=LPST disposable Hetzner Actions runner controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lpst-runner-controller
+Group=lpst-runner-controller
+ExecStart=/usr/bin/python3 -B /usr/local/lib/lpst-runners/controller.py /etc/lpst-runners/config.json
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=90
+UMask=0077
+StateDirectory=lpst-runners
+StateDirectoryMode=0700
+ReadWritePaths=/var/lib/lpst-runners
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+InaccessiblePaths=-/opt/lpst-monitoring -/opt/lpst -/run/docker.sock
+MemoryMax=256M
+CPUQuota=20%
+TasksMax=32
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

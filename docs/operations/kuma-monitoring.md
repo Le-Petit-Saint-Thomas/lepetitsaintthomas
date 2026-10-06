@@ -25,6 +25,8 @@ Runtime secrets are `monitoringSshPrivateKey`, `monitoringAdminPassword` and `pr
 
 ## Runtime and incident response
 
+The optional disposable Actions runner controller has its own restricted account, configuration/state, locks and units; its lifecycle is documented in [`deploy/github-runners/README.md`](../../deploy/github-runners/README.md). Workflow jobs never execute on the monitoring host. Controller installation or updates must preserve Kuma/Caddy/Docker identity and monitoring checks.
+
 Runtime files live at `/opt/lpst-monitoring/runtime`; data at `data/kuma.db`; private diagnostics and identity manifests at `state/`. The Compose project is `lpst-monitoring`, using the exact image in `deploy/monitoring/release-lock.json`. Port 3001 binds to `127.0.0.1`; Kuma receives no Docker socket. Docker logs retain three 10 MB files. Caddy suppresses secret push paths in access logs and all reverse-proxy error logging; root-private validation diagnostics remain available.
 
 `deploy.sh PAYLOAD_DIRECTORY SHA256 private|published` verifies reviewed bytes before changes and serializes on `monitoring.lock`. Initial owner setup is allowed only when the pinned server reports an empty installation. Managed checks use durable IDs, with exact reserved names supporting interrupted-add recovery; ambiguous matches fail and unrelated checks survive. Reconciliation preserves the previous route until authentication and the publication gate succeed.
