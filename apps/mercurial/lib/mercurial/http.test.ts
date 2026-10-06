@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), context: vi.fn(), log: vi.fn() }));
 vi.mock("../auth-api", () => ({ requireApiSession: mocks.auth }));
@@ -15,9 +15,11 @@ import { authenticatedMercurial, MercurialHttpError } from "./http";
 const context = { userId: "session-user", establishmentId: "session-establishment" };
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("MERCURIAL_URL", "https://stock.example");
   mocks.auth.mockResolvedValue({ session: { user: { id: context.userId } } });
   mocks.context.mockResolvedValue(context);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("Mercurial authenticated HTTP boundary", () => {
   it("denies unauthenticated access before resolving or querying business data", async () => {
@@ -47,6 +49,38 @@ describe("Mercurial authenticated HTTP boundary", () => {
     expect(result.status).toBe(403);
     expect(handler).not.toHaveBeenCalled();
     expect(mocks.context).not.toHaveBeenCalled();
+  });
+
+  it("accepts the configured public origin behind a reverse proxy", async () => {
+    const handler = vi.fn(async () => Response.json({ saved: true }));
+    const result = await authenticatedMercurial(new Request("http://0.0.0.0:3000/api/mercurial/inventories", {
+      method: "POST", headers: { origin: "https://stock.example" },
+    }), handler);
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ saved: true });
+    expect(handler).toHaveBeenCalledExactlyOnceWith(context);
+  });
+
+  it.each([
+    "http://0.0.0.0:3000",
+    "https://untrusted.example",
+  ])("rejects %s despite internal or forwarded host headers", async (origin) => {
+    const handler = vi.fn();
+    const result = await authenticatedMercurial(new Request("http://0.0.0.0:3000/api/mercurial/inventories", {
+      method: "POST", headers: { origin, "x-forwarded-host": new URL(origin).host, "x-forwarded-proto": new URL(origin).protocol.slice(0, -1) },
+    }), handler);
+    expect(result.status).toBe(403);
+    expect(await result.json()).toMatchObject({ code: "origin_denied" });
+    expect(handler).not.toHaveBeenCalled();
+    expect(mocks.context).not.toHaveBeenCalled();
+  });
+
+  it("retains same-origin requests when no public URL is configured", async () => {
+    vi.stubEnv("MERCURIAL_URL", undefined);
+    const result = await authenticatedMercurial(new Request("http://localhost:3000/api/mercurial/inventories", {
+      method: "POST", headers: { origin: "http://localhost:3000" },
+    }), async () => Response.json({ saved: true }));
+    expect(result.status).toBe(200);
   });
 
   it.each([
