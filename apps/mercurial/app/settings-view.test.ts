@@ -42,7 +42,7 @@ describe("Paramètres Mercurial", () => {
       lastSuccessfulSyncAt: "2026-09-28T10:00:00.000Z",
     };
     const html = renderToStaticMarkup(createElement(SettingsView, { ...props, gmailConnections: [connection] }));
-    expect(html).toContain("/api/mailboxes/google/connect?returnTo=/&amp;months=12");
+    expect(html).toContain("/api/mailboxes/google/connect?returnTo=/");
     expect(html).toContain("Actualiser les prix");
     expect(html).toContain("Dernière réussite");
     expect(html).toContain("achats@example.com");

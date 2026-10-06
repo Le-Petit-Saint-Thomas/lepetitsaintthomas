@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { daysForHistoryMonths, gmailConfig, gmailCronSecret, gmailHistoryQuery, gmailInitialSyncDays, sanitizeOAuthRedirectPath } from "./config";
+import { gmailConfig, gmailCronSecret, gmailHistoryQuery, sanitizeOAuthRedirectPath } from "./config";
 
 afterEach(() => {
-  delete process.env.GMAIL_INITIAL_SYNC_DAYS;
   delete process.env.GMAIL_CRON_SECRET;
   delete process.env.CRON_SECRET;
   vi.unstubAllEnvs();
@@ -19,10 +18,7 @@ describe("fenêtre et secret Gmail", () => {
     expect(gmailConfig("https://internal.example/api/cron/mailboxes").redirectURI)
       .toBe("https://mercurial.lepetitsaintthomas.com/api/mailboxes/google/callback");
   });
-  test("par défaut analyse 12 mois et accepte 8/18/24", () => {
-    expect(gmailInitialSyncDays()).toBe(daysForHistoryMonths(12));
-    expect(daysForHistoryMonths(12)).toBeGreaterThan(360);
-    expect(daysForHistoryMonths(24)).toBeGreaterThan(700);
+  test("builds a spam/trash-free bounded initial history query", () => {
     expect(gmailHistoryQuery({ days: 365 })).toContain("newer_than:365d");
     expect(gmailHistoryQuery({ days: 365 })).toContain("-in:spam");
   });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ consume: vi.fn(), exchange: vi.fn(), profile: vi.fn(), save: vi.fn(), sync: vi.fn(), callbacks: [] as Array<() => Promise<unknown>> }));
 vi.mock("@/lib/gmail/oauth", () => ({ consumeGmailOAuthState: mocks.consume, exchangeGmailAuthorizationCode: mocks.exchange }));
 vi.mock("@/lib/gmail/api", () => ({ createGmailApi: () => ({ getProfile: mocks.profile }) }));
-vi.mock("@/lib/gmail/service", () => ({ saveGmailConnection: mocks.save }));
+vi.mock("@/lib/gmail/connections", () => ({ saveGmailConnection: mocks.save }));
 vi.mock("@/lib/imports/gmail",()=>({synchronizeMailboxMercurial:mocks.sync}));
 vi.mock("next/server", () => ({ after: (work: () => Promise<unknown>) => mocks.callbacks.push(work), NextResponse: { redirect: (url: URL) => Response.redirect(url) } }));
 import { GET } from "./route";

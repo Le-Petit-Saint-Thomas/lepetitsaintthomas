@@ -40,16 +40,12 @@ export async function accessContextForUser(userId:string, db?:PrismaClient):Prom
     const users = await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
     if (users.length !== 1) throw new MercurialAccessError();
     const member = await tx.establishmentMember.findFirst({where:{userId},orderBy:[{createdAt:'asc'},{id:'asc'}],select:{establishmentId:true}});
-    // Same deterministic identity as historical account bootstrap, without reading V1 prices.
+    // Stable identity for concurrent authenticated first access.
     const establishmentId = member?.establishmentId ?? `est_${createHash('sha256').update(userId).digest('hex').slice(0,32)}`;
     if (!member) {
       await tx.establishment.upsert({where:{id:establishmentId},create:{id:establishmentId,name:'Établissement'},update:{}});
       await tx.establishmentMember.create({data:{id:randomUUID(),userId,establishmentId,role:'owner'}});
     }
-    // Legacy OAuth saves retain nullable tenancy. Adopt only this authenticated
-    // owner's unbound connections, preserving consent and all V1 import state.
-    // Keep the NULL predicate atomic: an already-bound connection must never move.
-    await tx.$executeRaw`UPDATE gmail_connection SET "establishmentId"=${establishmentId}, "updatedAt"=NOW() WHERE "userId"=${userId} AND "establishmentId" IS NULL`;
     return Object.freeze({userId,establishmentId});
   },{maxWait:10_000,timeout:30_000});
 }
