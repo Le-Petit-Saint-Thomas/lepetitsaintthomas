@@ -62,7 +62,18 @@ export const createMercurialMailboxSchedule = (
   const operation = `# LPST Mercurial mailbox reconciliation generation ${config.reconcileGeneration}
 set -eu
 umask 077
-work=$(mktemp -d /opt/lpst/state/pulumi-mailboxes.XXXXXX)
+work=$(python3 - <<'LPST_MAILBOX_STAGE_ROOT'
+import stat,tempfile
+from pathlib import Path
+base=Path('/var/lib/lpst')
+for ancestor in [*reversed(base.parents),base]:
+ try: metadata=ancestor.lstat()
+ except OSError: raise RuntimeError('unsafe staging ancestor') from None
+ if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid!=0 or metadata.st_mode&0o022:
+  raise RuntimeError('unsafe staging ancestor')
+print(tempfile.mkdtemp(prefix='pulumi-mailboxes.',dir=base))
+LPST_MAILBOX_STAGE_ROOT
+)
 trap 'rm -rf "$work"' EXIT
 cat > "$work/bundle.json"
 python3 - "$work/bundle.json" "$work" <<'LPST_MAILBOX_STAGE'

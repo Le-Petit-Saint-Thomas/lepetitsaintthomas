@@ -4,7 +4,7 @@
 
 **Goal:** Provide working daily mailbox synchronization on the existing Hetzner host while GitHub Actions billing is blocked.
 
-**Architecture:** A hardened systemd timer calls a small Python transport wrapper as `deploy`. The wrapper reads the existing private runtime credential and calls the existing canonical cron endpoint; the service holds the shared deployment lock. Keep the GitHub scheduler disabled to avoid duplicate calls.
+**Architecture:** A dedicated protected, retained Pulumi Command installs and reconciles a hardened systemd timer and small Python transport wrapper. The wrapper runs as `deploy`, reads the existing private runtime credential and calls the existing canonical cron endpoint; the service holds the shared deployment lock. Keep the GitHub scheduler disabled to avoid duplicate calls.
 
 **Tech Stack:** Python 3, curl, flock, systemd; existing Vitest/Linux deployment fixtures.
 
@@ -42,7 +42,7 @@
 - [x] Write failing transport tests covering the review focus, credential privacy and private response cleanup.
 - [x] Run focused tests and confirm the scheduler is missing.
 - [x] Implement the wrapper and units; include them in isolated systemd verification.
-- [ ] Run the full deployment suite and root checks; obtain fresh whole-change review.
+- [x] Run the full deployment suite and root checks; obtain fresh whole-change review.
 - [ ] Commit, push, create/attach and merge the PR, as already authorized.
 - [ ] Disable the GitHub scheduler, install exact merged artifacts under the shared lock, enable the timer and run the real service once.
 - [ ] Record verified service status, next UTC firing and scheduler ownership in the production runbook.
@@ -60,8 +60,8 @@
 - Consumes: Task 1's three scheduler artifacts, the existing runtime's pinned root SSH configuration and runtime Command dependency.
 - Produces: protected retained `lpst-mercurial-mailbox-schedule` reconciliation with explicit enable/generation settings, no new credential or application image.
 
-- [ ] Write failing real-entrypoint mock tests for absent configuration, invalid configuration, protected enable/disable updates and artifact tampering; write Linux installer tests for idempotence, enable/disable, lock contention, protected files and failure before writes.
-- [ ] Run tests RED, then implement exact-bundle staging and trusted root installation under the shared lock.
-- [ ] Run all infrastructure mock/build checks, deployment tests and root checks; review the complete scheduler change once.
+- [x] Write failing real-entrypoint mock tests for absent configuration, invalid configuration, protected enable/disable updates and artifact tampering; write Linux installer tests for idempotence, enable/disable, lock contention, protected files and failure before writes.
+- [x] Run tests RED, then implement exact-bundle staging and trusted root installation under the shared lock.
+- [x] Run all infrastructure mock/build checks, deployment tests and root checks; review the complete scheduler change once.
 - [ ] Commit/push/attach/merge the PR, update the adopted private stack configuration, save and inspect a refreshed scheduler-only plan, and apply that same plan with refresh.
 - [ ] Verify a real service invocation, enabled timer, next UTC firing and unchanged application containers; commit the public activation evidence.

@@ -71,11 +71,12 @@ Increment the runtime reconciliation generation for reviewed environment changes
 
 ## Pulumi and runtime installation
 
-Use the existing passphrase-encrypted local `prod` state and provider credentials; leave `PULUMI_STACK` unset. The [stack example](../../infra/Pulumi.prod.yaml.example) describes three optional settings:
+Use the existing passphrase-encrypted local `prod` state and provider credentials; leave `PULUMI_STACK` unset. The [stack example](../../infra/Pulumi.prod.yaml.example) describes four optional settings:
 
 - `mercurialScreening` enables the protected `lpst-mercurial-invoice-screening` Worker and its production `workers.dev` endpoint. Provide the account's **existing** Workers subdomain and the separate secret `mercurialClefKey`. Pulumi never creates/replaces the account subdomain; previews and source logging are disabled.
 - `mercurialRuntime` enables the protected retained SSH Command on the existing Hetzner host. Supply its independently verified pinned host key, a reconciliation generation, secret `mercurialRuntimeSshPrivateKey`, and full literal secret `mercurialRuntimeEnv`. It installs `/opt/lpst/env/mercurial.env` through secret stdin under the shared deploy lock.
 - `mercurialGoogle` enables Gmail in the verified organization-owned project. Its optional secret `mercurialGoogleOAuthClient` drives runtime credentials as described above. Runtime installation must already be configured before supplying that client.
+- `mercurialMailboxSchedule` owns daily synchronization on the existing host through its protected retained Command. Its explicit `enabled` switch and reconciliation generation control the timer; runtime installation and provider qualification must precede activation. See [schedules and recovery](#dns-schedules-and-recovery).
 
 The runtime command checks the trusted root config helper's exact reviewed SHA before making changes. Upgrade that root-owned privileged helper separately through trusted operator SSH, as specified by [Hetzner deployment](../../deploy/hetzner/README.md); staged configuration cannot replace it. Preview with `--refresh`, save an exact plan, inspect it for only the intended optional resources/command update, then apply that same plan with `--refresh`. Verify protected server/Primary IP assignments before and after. Save encrypted off-server recovery of updated state/configuration and runtime secrets.
 

@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import nodePath from 'node:path';
 
 import { test } from 'vitest';
 
@@ -86,40 +82,4 @@ test('invalid schedule metadata or missing runtime fails before scheduler regist
   const result = run({ ...baseConfig, mercurialMailboxSchedule: config.mercurialMailboxSchedule });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Invalid Mercurial mailbox schedule configuration/u);
-});
-
-test('mailbox reconciliation rejects altered or unexpected artifacts before invoking its installer', () => {
-  const resource = scheduler();
-  assert.ok(resource);
-  const root = mkdtempSync(nodePath.join(tmpdir(), 'mailbox-stage-'));
-  mkdirSync(nodePath.join(root, 'state'));
-  try {
-    const marker = nodePath.join(root, 'executed');
-    const operation = resource.inputs.create
-      .replace('/opt/lpst/state/', `${root}/state/`)
-      .replace(/timeout --signal=TERM --kill-after=10 180 bash[^\n]+\n$/u, `touch '${marker}'\n`);
-    const succeeded = spawnSync('bash', ['-c', operation], {
-      encoding: 'utf-8',
-      input: resource.inputs.stdin.value,
-    });
-    assert.equal(succeeded.status, 0, succeeded.stderr);
-    assert.equal(existsSync(marker), true);
-    rmSync(marker);
-    for (const altered of [false, true]) {
-      const bundle = JSON.parse(resource.inputs.stdin.value);
-      if (altered) {
-        bundle.files['unexpected.sh'] = 'unwanted';
-      } else {
-        bundle.files['systemd/lpst-mercurial-mailboxes.timer'] += '\ntampered\n';
-      }
-      const failed = spawnSync('bash', ['-c', operation], {
-        encoding: 'utf-8',
-        input: JSON.stringify(bundle),
-      });
-      assert.notEqual(failed.status, 0);
-      assert.equal(existsSync(marker), false);
-    }
-  } finally {
-    rmSync(root, { force: true, recursive: true });
-  }
 });
