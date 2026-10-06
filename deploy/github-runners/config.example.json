@@ -1,0 +1,16 @@
+{
+  "repository": "Le-Petit-Saint-Thomas/lepetitsaintthomas",
+  "githubTokenFile": "/etc/lpst-runners/github-token",
+  "hcloudTokenFile": "/etc/lpst-runners/hcloud-token",
+  "stateDirectory": "/var/lib/lpst-runners",
+  "location": "nbg1",
+  "pollSeconds": 60,
+  "pools": {
+    "build": { "serverType": "cx33", "maxWorkers": 2, "lifetimeSeconds": 5400 },
+    "control": {
+      "serverType": "cx23",
+      "maxWorkers": 1,
+      "lifetimeSeconds": 2700
+    }
+  }
+}
