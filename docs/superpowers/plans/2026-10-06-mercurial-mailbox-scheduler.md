@@ -43,9 +43,9 @@
 - [x] Run focused tests and confirm the scheduler is missing.
 - [x] Implement the wrapper and units; include them in isolated systemd verification.
 - [x] Run the full deployment suite and root checks; obtain fresh whole-change review.
-- [ ] Commit, push, create/attach and merge the PR, as already authorized.
-- [ ] Disable the GitHub scheduler, install exact merged artifacts under the shared lock, enable the timer and run the real service once.
-- [ ] Record verified service status, next UTC firing and scheduler ownership in the production runbook.
+- [x] Commit, push, create/attach and merge the PR, as already authorized.
+- [x] Disable the GitHub scheduler, install exact merged artifacts under the shared lock, enable the timer and run the real service once.
+- [x] Record verified service status, next UTC firing and scheduler ownership in the production runbook.
 
 ### Task 2: Pulumi ownership requested during execution
 
@@ -63,5 +63,5 @@
 - [x] Write failing real-entrypoint mock tests for absent configuration, invalid configuration, protected enable/disable updates and artifact tampering; write Linux installer tests for idempotence, enable/disable, lock contention, protected files and failure before writes.
 - [x] Run tests RED, then implement exact-bundle staging and trusted root installation under the shared lock.
 - [x] Run all infrastructure mock/build checks, deployment tests and root checks; review the complete scheduler change once.
-- [ ] Commit/push/attach/merge the PR, update the adopted private stack configuration, save and inspect a refreshed scheduler-only plan, and apply that same plan with refresh.
-- [ ] Verify a real service invocation, enabled timer, next UTC firing and unchanged application containers; commit the public activation evidence.
+- [x] Commit/push/attach/merge the PR, update the adopted private stack configuration, save and inspect a refreshed scheduler-only plan, and apply that same plan with refresh.
+- [x] Verify a real service invocation, enabled timer, next UTC firing and unchanged application containers; commit the public activation evidence.
