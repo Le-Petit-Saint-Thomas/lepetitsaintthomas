@@ -72,6 +72,6 @@ export function normalizeMailboxEmail(email: string): string {
 }
 
 export function sanitizeOAuthRedirectPath(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\u0000-\u001f\u007f]/u.test(value)) return "/";
   return value.slice(0, 200);
 }
