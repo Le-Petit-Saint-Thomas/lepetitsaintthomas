@@ -133,7 +133,7 @@ export async function importMbox(
       });
       if (cp.complete) return cp;
       if (
-        (await tx.$executeRaw`UPDATE v2_archive_checkpoint SET "leaseToken"=${token},"leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1,"updatedAt"=NOW() WHERE id=${cp.id} AND "establishmentId"=${context.establishmentId} AND ("leaseUntil" IS NULL OR "leaseUntil"<=NOW())`) !==
+        (await tx.$executeRaw`UPDATE archive_checkpoint SET "leaseToken"=${token},"leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1,"updatedAt"=NOW() WHERE id=${cp.id} AND "establishmentId"=${context.establishmentId} AND ("leaseUntil" IS NULL OR "leaseUntil"<=NOW())`) !==
         1
       )
         throw new ArchiveBusy();
@@ -199,7 +199,7 @@ export async function importMbox(
                     ...deps,
                     beforeEnqueueCommit: async (tx) => {
                       if (
-                        (await tx.$executeRaw`UPDATE v2_archive_checkpoint SET "leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1 WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
+                        (await tx.$executeRaw`UPDATE archive_checkpoint SET "leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1 WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
                         1
                       )
                         throw new ArchiveBusy();
@@ -224,7 +224,7 @@ export async function importMbox(
         context,
         async (tx) => {
           const n =
-            await tx.$executeRaw`UPDATE v2_archive_checkpoint SET "byteOffset"=${BigInt(record.nextOffset)},"messageCount"="messageCount"+1,issues=issues || ${JSON.stringify(issues)}::jsonb,"leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`;
+            await tx.$executeRaw`UPDATE archive_checkpoint SET "byteOffset"=${BigInt(record.nextOffset)},"messageCount"="messageCount"+1,issues=issues || ${JSON.stringify(issues)}::jsonb,"leaseUntil"=NOW()+INTERVAL '90 seconds',revision=revision+1,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`;
           if (n !== 1) throw new ArchiveBusy();
         },
         deps.db,
@@ -244,7 +244,7 @@ export async function importMbox(
       context,
       async (tx) => {
         if (
-          (await tx.$executeRaw`UPDATE v2_archive_checkpoint SET complete=TRUE,revision=revision+1,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
+          (await tx.$executeRaw`UPDATE archive_checkpoint SET complete=TRUE,revision=revision+1,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
           1
         )
           throw new ArchiveBusy();
@@ -256,7 +256,7 @@ export async function importMbox(
     await withMercurialTransaction(
       context,
       (tx) =>
-        tx.$executeRaw`UPDATE v2_archive_checkpoint SET "leaseToken"=NULL,"leaseUntil"=NULL,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token}`,
+        tx.$executeRaw`UPDATE archive_checkpoint SET "leaseToken"=NULL,"leaseUntil"=NULL,"updatedAt"=NOW() WHERE id=${checkpoint.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token}`,
       deps.db,
     );
   }

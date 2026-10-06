@@ -48,10 +48,10 @@ async function observations(
       l.description, l.unit, l."unitPrice"::text AS "unitPrice",
       to_char(i."invoiceDate", 'YYYY-MM-DD') AS "invoiceDate", i.id AS "invoiceId",
       i."documentId", l.id AS "lineId", l.position, l.status, l.reasons
-    FROM v2_invoice_line l
-    JOIN v2_invoice i ON i.id=l."invoiceId" AND i."establishmentId"=l."establishmentId"
-    JOIN v2_document d ON d.id=i."documentId" AND d."establishmentId"=i."establishmentId"
-    JOIN v2_import_task t ON t."documentId"=d.id AND t."establishmentId"=d."establishmentId"
+    FROM invoice_line l
+    JOIN invoice i ON i.id=l."invoiceId" AND i."establishmentId"=l."establishmentId"
+    JOIN document d ON d.id=i."documentId" AND d."establishmentId"=i."establishmentId"
+    JOIN import_task t ON t."documentId"=d.id AND t."establishmentId"=d."establishmentId"
     WHERE l."establishmentId"=${context.establishmentId}
       AND i.status='accepted' AND t.status='completed' AND d.status IN ('completed','conflict')
       AND i."invoiceDate" <= ${until} AND i."supplierKey" IS NOT NULL AND i."supplierName" IS NOT NULL
@@ -120,7 +120,7 @@ async function readInventory(
   // Hold a row lock through both reads: a concurrent patch cannot mix old metadata with new lines.
   const lock = await tx.$queryRaw<
     Array<{ id: string }>
-  >`SELECT id FROM v2_inventory WHERE id=${id} AND "establishmentId"=${context.establishmentId} FOR SHARE`;
+  >`SELECT id FROM inventory WHERE id=${id} AND "establishmentId"=${context.establishmentId} FOR SHARE`;
   if (!lock.length) throw notFound();
   const header = await tx.mercurialInventory.findFirstOrThrow({
     where: { id, establishmentId: context.establishmentId },
@@ -297,7 +297,7 @@ export function exportInventory(
       // Serialize against edits AND other exports before examining the requested revision.
       const locked = await tx.$queryRaw<
         Array<{ revision: number }>
-      >`SELECT revision FROM v2_inventory WHERE id=${id} AND "establishmentId"=${context.establishmentId} FOR UPDATE`;
+      >`SELECT revision FROM inventory WHERE id=${id} AND "establishmentId"=${context.establishmentId} FOR UPDATE`;
       if (!locked.length) throw notFound();
       if (locked[0].revision !== revision) throw new MercurialConflictError();
       const existing = await tx.mercurialExportSnapshot.findFirst({

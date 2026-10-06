@@ -41,10 +41,6 @@ suite("Mercurial Gmail durable collection", () => {
         googleAccountId: id,
         emailAddress: `${id}@example.test`,
         scope: "https://www.googleapis.com/auth/gmail.readonly",
-        initialSyncComplete: true,
-        historyId: "v1-ignored",
-        syncImportedDocuments: 900,
-        lastSuccessfulSyncAt: new Date(),
       },
     });
     api = {
@@ -178,7 +174,7 @@ suite("Mercurial Gmail durable collection", () => {
       items: [{ kind: "gmail", code: "attachment_missing" }],
     });
     await db!
-      .$executeRaw`UPDATE v2_gmail_message SET "nextAttemptAt"=NOW() WHERE "establishmentId"=${context.establishmentId}`;
+      .$executeRaw`UPDATE gmail_message SET "nextAttemptAt"=NOW() WHERE "establishmentId"=${context.establishmentId}`;
     await processNextGmailMessage(context, connectionId, deps);
     expect(
       await db!.mercurialImportTask.count({
@@ -280,7 +276,7 @@ suite("Mercurial Gmail durable collection", () => {
       ],
     });
     await db!
-      .$executeRaw`UPDATE v2_gmail_message SET status='suspended',"lastErrorCode"='gmail_authorization' WHERE id=${own.id}`;
+      .$executeRaw`UPDATE gmail_message SET status='suspended',"lastErrorCode"='gmail_authorization' WHERE id=${own.id}`;
     expect(
       await resumeSuspendedGmailMessages(context, connectionId, deps),
     ).toBe(1);
@@ -419,7 +415,7 @@ suite("Mercurial Gmail durable collection", () => {
     };
     await processNextGmailMessage(context, connectionId, deps);
     await db!
-      .$executeRaw`UPDATE v2_gmail_message SET "nextAttemptAt"=NOW() WHERE "establishmentId"=${context.establishmentId}`;
+      .$executeRaw`UPDATE gmail_message SET "nextAttemptAt"=NOW() WHERE "establishmentId"=${context.establishmentId}`;
     await processNextGmailMessage(context, connectionId, deps);
     expect(downloaded).toEqual(["one", "two", "two"]);
     expect(
@@ -477,7 +473,7 @@ suite("Mercurial Gmail durable collection", () => {
   it("surfaces an abandoned final message attempt instead of leaving it processing forever", async () => {
     await collectGmailPage(context, connectionId, deps);
     await db!
-      .$executeRaw`UPDATE v2_gmail_message SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE "establishmentId"=${context.establishmentId}`;
+      .$executeRaw`UPDATE gmail_message SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE "establishmentId"=${context.establishmentId}`;
     expect(await processNextGmailMessage(context, connectionId, deps)).toBe(
       false,
     );
@@ -497,7 +493,7 @@ suite("Mercurial Gmail durable collection", () => {
     });
     expect(result.failures).toBe(1);
   });
-  it("rebuilds expired history from a fixed date without reusing V1 processed flags", async () => {
+  it("rebuilds expired history from a fixed date with independent durable message state", async () => {
     await collectGmailPage(context, connectionId, deps);
     api.listHistory = async () => {
       throw new GmailApiError(404);
@@ -542,7 +538,7 @@ suite("Mercurial Gmail durable collection", () => {
     });
     await entry;
     await db!
-      .$executeRaw`UPDATE v2_gmail_checkpoint SET "leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${before.id}`;
+      .$executeRaw`UPDATE gmail_checkpoint SET "leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${before.id}`;
     await collectGmailPage(context, connectionId, deps);
     release();
     await stale;

@@ -28,7 +28,7 @@ export async function withMercurialTransaction<T>(context:AccessContext, operati
 export async function claimInventoryRevision(tx:MercurialTransaction,context:AccessContext,id:string,revision:number):Promise<void> {
   if (!Number.isSafeInteger(revision) || revision < 0) throw new MercurialConflictError();
   // relationMode=prisma may preselect ids for updateMany; use one atomic SQL predicate.
-  const count = await tx.$executeRaw`UPDATE v2_inventory SET revision = revision + 1, "updatedAt" = NOW() WHERE id = ${id} AND "establishmentId" = ${context.establishmentId} AND revision = ${revision}`;
+  const count = await tx.$executeRaw`UPDATE inventory SET revision = revision + 1, "updatedAt" = NOW() WHERE id = ${id} AND "establishmentId" = ${context.establishmentId} AND revision = ${revision}`;
   if (count !== 1) throw new MercurialConflictError();
 }
 

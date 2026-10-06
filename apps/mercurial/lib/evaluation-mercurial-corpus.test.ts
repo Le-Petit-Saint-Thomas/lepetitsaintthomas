@@ -8,7 +8,7 @@ import { loadCorpus, loadRawTranscription } from './evaluation-mercurial-corpus'
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'benchmark-v2-')); roots.push(root);
+  const root = mkdtempSync(join(tmpdir(), 'benchmark-mercurial-')); roots.push(root);
   mkdirSync(join(root, 'pdf'));
   const bytes = Buffer.from('%PDF-1.4 synthetic\n');
   const hash = createHash('sha256').update(bytes).digest('hex');

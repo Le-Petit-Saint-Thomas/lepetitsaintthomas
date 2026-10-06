@@ -34,7 +34,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 
 describe('evaluation command', () => {
   it('requires a separate raw reference for the identity-corrected initial set before loading providers', () => {
-    const root = mkdtempSync(join(tmpdir(), 'corrected-v2-')); roots.push(root);
+    const root = mkdtempSync(join(tmpdir(), 'corrected-mercurial-')); roots.push(root);
     mkdirSync(join(root, 'pdf'));
     const bytes = Buffer.from('%PDF-1.4 synthetic\n');
     const hash = createHash('sha256').update(bytes).digest('hex');

@@ -20,7 +20,7 @@ const message = (n: number) =>
   Buffer.from(`%PDF-1.7 synthetic${n}`).toString("base64") +
   "\n";
 async function file(content: string) {
-  const dir = await mkdtemp(join(tmpdir(), "v2-mbox-"));
+  const dir = await mkdtemp(join(tmpdir(), "mercurial-mbox-"));
   dirs.push(dir);
   const path = join(dir, "synthetic.mbox");
   await writeFile(path, content);

@@ -150,9 +150,9 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const target = await enqueuePdf(input("target"), deps);
     const foreign = await enqueuePdf({ ...input("foreign-target"), context: foreignContext }, deps);
     const foreignExpired = await enqueuePdf({ ...input("foreign-expired"), context: foreignContext }, deps);
-    await db!.$executeRaw`UPDATE v2_import_task SET "nextAttemptAt"=NOW()-INTERVAL '1 day' WHERE id=${older.taskId}`;
+    await db!.$executeRaw`UPDATE import_task SET "nextAttemptAt"=NOW()-INTERVAL '1 day' WHERE id=${older.taskId}`;
     for (const receipt of [exhausted, reclaimable, foreignExpired]) {
-      await db!.$executeRaw`UPDATE v2_import_task SET status='processing', attempts=${receipt === reclaimable ? 1 : 3}, "leaseToken"='expired', "leaseUntil"=NOW()-INTERVAL '1 second', "nextAttemptAt"=NOW()-INTERVAL '1 hour' WHERE id=${receipt.taskId}`;
+      await db!.$executeRaw`UPDATE import_task SET status='processing', attempts=${receipt === reclaimable ? 1 : 3}, "leaseToken"='expired', "leaseUntil"=NOW()-INTERVAL '1 second', "nextAttemptAt"=NOW()-INTERVAL '1 hour' WHERE id=${receipt.taskId}`;
       await db!.mercurialDocument.update({ where: { id: receipt.documentId }, data: { status: "processing", issues: ["synthetic_prior_issue"] } });
     }
     const tenantIds = [context.establishmentId, foreignId];
@@ -216,7 +216,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const fixture = await queueIsolationFixture();
     const before = await fixture.snapshot();
     const extractor = vi.fn(extract);
-    for (const documentIds of [[], [fixture.foreign.documentId], ["nonexistent"], ["x'); UPDATE v2_import_task SET status='failed'; --"]]) {
+    for (const documentIds of [[], [fixture.foreign.documentId], ["nonexistent"], ["x'); UPDATE import_task SET status='failed'; --"]]) {
       expect(await processNextImport(context, { ...deps, extract: extractor, documentIds })).toBeNull();
       expect(await drainImports(context, { ...deps, extract: extractor, documentIds })).toEqual({ processed: 0, pending: 0, suspended: false });
       for (const run of [processNextImport, drainImports]) await expect(run({ ...context, userId: "not-a-member" }, { ...deps, extract: extractor, documentIds })).rejects.toMatchObject({ status: 403 });
@@ -500,7 +500,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     });
     await pending;
     await db!
-      .$executeRaw`UPDATE v2_import_task SET "leaseUntil" = NOW() - INTERVAL '1 second' WHERE id=${receipt.taskId}`;
+      .$executeRaw`UPDATE import_task SET "leaseUntil" = NOW() - INTERVAL '1 second' WHERE id=${receipt.taskId}`;
     await processNextImport(context, deps);
     release();
     await old;
@@ -550,12 +550,12 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const receipt = await enqueuePdf(input(), deps);
     if (condition === "persisted_invoice") await processNextImport(context, deps);
     else await processNextImport(context, { ...deps, extract: async () => { throw new ExtractionError("invalid_response", "Synthetic response failure"); } });
-    if (condition === "attempt_cap") await db!.$executeRaw`UPDATE v2_import_task SET attempts=3 WHERE id=${receipt.taskId}`;
-    if (condition === "persisted_invoice") await db!.$executeRaw`UPDATE v2_import_task SET status='failed',"lastErrorCode"='invalid_response' WHERE id=${receipt.taskId}`;
+    if (condition === "attempt_cap") await db!.$executeRaw`UPDATE import_task SET attempts=3 WHERE id=${receipt.taskId}`;
+    if (condition === "persisted_invoice") await db!.$executeRaw`UPDATE import_task SET status='failed',"lastErrorCode"='invalid_response' WHERE id=${receipt.taskId}`;
     const reader = vi.spyOn(pdfReader, "readPdf").mockResolvedValue([{ page: 1, text: syntheticNativeCustomerText, image: null }]);
     try {
       await expect(retryDocument(context, receipt.documentId, { ...deps, identity: syntheticNativeCustomerIdentity, read: async locator => {
-        if (condition === "revision") await db!.$executeRaw`UPDATE v2_import_task SET revision=revision+1 WHERE id=${receipt.taskId}`;
+        if (condition === "revision") await db!.$executeRaw`UPDATE import_task SET revision=revision+1 WHERE id=${receipt.taskId}`;
         return condition === "source_hash" ? Buffer.from("%PDF-another-original") : bytes.get(locator.slice(3))!;
       } })).rejects.toMatchObject({ status: 409 });
       expect((await listDocuments(context, deps))[0]?.task?.status).toBe("failed");
@@ -730,7 +730,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     for (let i = 0; i < 3; i++) {
       await processNextImport(context, fail);
       await db!
-        .$executeRaw`UPDATE v2_import_task SET "nextAttemptAt"=NOW() WHERE id=${r.taskId}`;
+        .$executeRaw`UPDATE import_task SET "nextAttemptAt"=NOW() WHERE id=${r.taskId}`;
     }
     expect((await listDocuments(context, deps))[0].task).toMatchObject({
       status: "failed",
@@ -816,7 +816,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   it("expires an abandoned final attempt to a visible failure", async () => {
     const r = await enqueuePdf(input(), deps);
     await db!
-      .$executeRaw`UPDATE v2_import_task SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${r.taskId}`;
+      .$executeRaw`UPDATE import_task SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${r.taskId}`;
     expect(await processNextImport(context, deps)).toBeNull();
     expect((await listDocuments(context, deps))[0]).toMatchObject({
       status: "failed",

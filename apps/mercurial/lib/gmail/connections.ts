@@ -47,10 +47,10 @@ export async function disconnectGmailConnection(context: AccessContext, connecti
       status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null,
       accessTokenExpiresAt: null, disconnectedAt: new Date(),
     } });
-    await tx.$executeRaw`UPDATE v2_gmail_checkpoint SET "leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "connectionId"=${owned.id} AND "establishmentId"=${context.establishmentId}`;
+    await tx.$executeRaw`UPDATE gmail_checkpoint SET "leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "connectionId"=${owned.id} AND "establishmentId"=${context.establishmentId}`;
     // A cancelled active attempt is retryable after consent repair. Old workers
     // lose their tokens and cannot enqueue or finish against these revisions.
-    await tx.$executeRaw`UPDATE v2_gmail_message SET status='queued',attempts=GREATEST(attempts-1,0),"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "checkpointId" IN (SELECT id FROM v2_gmail_checkpoint WHERE "connectionId"=${owned.id} AND "establishmentId"=${context.establishmentId})`;
+    await tx.$executeRaw`UPDATE gmail_message SET status='queued',attempts=GREATEST(attempts-1,0),"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "checkpointId" IN (SELECT id FROM gmail_checkpoint WHERE "connectionId"=${owned.id} AND "establishmentId"=${context.establishmentId})`;
     return owned;
   }, { maxWait: 10_000, timeout: 30_000 });
   if (!connection) return false;
