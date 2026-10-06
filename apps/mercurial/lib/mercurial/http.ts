@@ -29,7 +29,9 @@ export async function authenticatedMercurial(
       const authorization = await requireApiSession();
       if (authorization.response) return privateResponse(authorization.response);
       const origin = request.headers.get("origin");
-      if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin && origin !== new URL(request.url).origin) {
+      // Standalone Next sees an internal URL behind Caddy; only server configuration defines the public origin.
+      if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin
+        && origin !== new URL(process.env.MERCURIAL_URL ?? request.url).origin) {
         throw new MercurialHttpError(403, "Origine non autorisée.", "origin_denied");
       }
       const context = await accessContextForUser(authorization.session.user.id);
