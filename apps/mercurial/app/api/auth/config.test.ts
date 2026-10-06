@@ -5,11 +5,7 @@ let logs: string[];
 beforeEach(() => {
   logs = [];
   vi.stubEnv(
-    "NEON_AUTH_BASE_URL",
-    "https://synthetic.neonauth.example/neondb/auth",
-  );
-  vi.stubEnv(
-    "NEON_AUTH_COOKIE_SECRET",
+    "BETTER_AUTH_SECRET",
     "synthetic-cookie-secret-at-least-thirty-two-characters",
   );
   vi.stubEnv("AUTH_ALLOWED_DOMAIN", "lepetitsaintthomas.com");
@@ -31,7 +27,7 @@ test.each([
 ])(
   "une configuration invalide ferme l’accès sans transmettre son contenu: %s",
   (url) => {
-    vi.stubEnv("NEON_AUTH_BASE_URL", url);
+    vi.stubEnv("MERCURIAL_URL", url);
     let rejected: unknown;
     try {
       keys();
@@ -44,17 +40,15 @@ test.each([
   },
 );
 
-test("la lecture des sessions gérées n’exige pas les credentials Google ou de l’ancien serveur", () => {
+test("local session reads require no managed Neon Auth endpoint or credentials", () => {
   for (const name of [
-    "BETTER_AUTH_URL",
-    "BETTER_AUTH_SECRET",
+    "NEON_AUTH_BASE_URL",
+    "NEON_AUTH_COOKIE_SECRET",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
   ])
     vi.stubEnv(name, undefined);
-  expect(keys().NEON_AUTH_BASE_URL).toBe(
-    "https://synthetic.neonauth.example/neondb/auth",
-  );
+  expect(keys().BETTER_AUTH_SECRET).toBe("synthetic-cookie-secret-at-least-thirty-two-characters");
 });
 
 test.each(["development", "test"])(

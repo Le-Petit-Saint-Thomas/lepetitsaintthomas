@@ -45,9 +45,9 @@ config:
   #   enabled: true
   #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
   # Supply the one-time Google Web OAuth client JSON as the separately encrypted
-  # mercurialGoogleOAuthClient. All three canonical callbacks are validated.
-  # When present it configures retained Neon Auth and the runtime from one secret;
-  # keep the operator's Neon CLI authenticated and corporate Google ADC available.
+  # mercurialGoogleOAuthClient. Both canonical callbacks are validated.
+  # When present it configures the runtime from one secret, without calling Neon Auth;
+  # keep corporate Google ADC available for the existing project's Gmail API.
 
   # Optional private Clef screening; use the account's EXISTING Workers subdomain.
   # lepetitsaintthomas:mercurialScreening:

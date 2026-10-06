@@ -5,24 +5,7 @@ export const keys = () =>
   createEnv({
     skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
     server: {
-      NEON_AUTH_BASE_URL: z
-        .string()
-        .url()
-        .refine((value) => {
-          try {
-            const url = new URL(value);
-            return (
-              url.protocol === "https:" &&
-              !url.username &&
-              !url.password &&
-              !url.search &&
-              !url.hash
-            );
-          } catch {
-            return false;
-          }
-        }, "Managed auth requires an HTTPS URL without credentials or query parameters"),
-      NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+      BETTER_AUTH_SECRET: z.string().min(32),
       MERCURIAL_URL: z
         .string()
         .url()
@@ -52,8 +35,7 @@ export const keys = () =>
         .default("lepetitsaintthomas.com"),
     },
     runtimeEnv: {
-      NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
-      NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET,
+      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       MERCURIAL_URL: process.env.MERCURIAL_URL,
       AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     },

@@ -25,8 +25,8 @@ import {
 
 const environment = `${[
   'DATABASE_URL=postgresql://fixture:secret@fixture.neon.tech/mercurial?sslmode=require',
-  'NEON_AUTH_BASE_URL=https://fixture.neon.tech/auth',
-  `NEON_AUTH_COOKIE_SECRET=COOKIE_SENTINEL_${'a'.repeat(40)}`,
+  'MERCURIAL_URL=https://mercurial.lepetitsaintthomas.com',
+  `BETTER_AUTH_SECRET=COOKIE_SENTINEL_${'a'.repeat(40)}`,
   `R2_ACCOUNT_ID=${'a'.repeat(32)}`,
   'R2_ACCESS_KEY_ID=R2_KEY_SENTINEL',
   'R2_SECRET_ACCESS_KEY=R2_SECRET_SENTINEL',
@@ -226,11 +226,28 @@ test('Mercurial fails before Docker for missing/private-invalid env, insufficien
     (f) =>
       prepare(
         f,
+        environment.replace('BETTER_AUTH_SECRET=', 'MISSING_COOKIE_SECRET=')
+      ),
+    (f) =>
+      prepare(
+        f,
+        `${environment}\nNEON_AUTH_BASE_URL=https://retired.example.test\n`
+      ),
+    (f) =>
+      prepare(
+        f,
+        `${environment}\nNEON_AUTH_COOKIE_SECRET=COOKIE_SENTINEL_RETIRED\n`
+      ),
+    (f) =>
+      prepare(
+        f,
         environment.replace(
-          'NEON_AUTH_COOKIE_SECRET=',
-          'MISSING_COOKIE_SECRET='
+          'MERCURIAL_URL=https://mercurial.lepetitsaintthomas.com',
+          'MERCURIAL_URL=https://other.example.test'
         )
       ),
+    (f) =>
+      prepare(f, `${environment}\nAUTH_ALLOWED_DOMAIN=other.example.test\n`),
     async (f) => {
       await prepare(f);
       await chmod(`${f.root}/env/mercurial.env`, 0o644);

@@ -31,7 +31,7 @@ export const mercurialScreening = mercurialScreeningConfig
   : undefined;
 const google = createMercurialGoogle(mercurialGoogleConfig, mercurialRuntimeConfig);
 export const mercurialGoogle = google.outputs;
-createMercurialRuntime(google.runtime, host, google.auth);
+createMercurialRuntime(google.runtime, host, google.gmailApi);
 
 const monitoringHost = monitoringConfig
   ? createMonitoringInfrastructure(monitoringConfig)

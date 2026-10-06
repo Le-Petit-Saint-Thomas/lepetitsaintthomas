@@ -23,7 +23,7 @@ describe("standalone verification diagnostics", () => {
     const directory = await server(`
       console.error("Error: Cannot find module 'next/dist/server/lib/start-server'");
       console.error("code: 'MODULE_NOT_FOUND'");
-      console.error("cookie=" + process.env.NEON_AUTH_COOKIE_SECRET);
+      console.error("cookie=" + process.env.BETTER_AUTH_SECRET);
       console.error("database=" + process.env.DATABASE_URL);
       console.error("postgresql://synthetic:password-canary@127.0.0.1:1/example");
       process.exitCode = 78;

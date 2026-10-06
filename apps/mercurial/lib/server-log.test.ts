@@ -5,7 +5,7 @@ let records: Record<string, any>[];
 beforeEach(() => {
   records = [];
   for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation((line) => records.push(JSON.parse(line)));
-  vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "synthetic-operator-log-secret");
+  vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-operator-log-secret");
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 

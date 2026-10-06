@@ -1,4 +1,3 @@
-import * as command from '@pulumi/command';
 import * as gcp from '@pulumi/gcp';
 import * as pulumi from '@pulumi/pulumi';
 
@@ -10,11 +9,9 @@ const projectId = 'mercurial-510806';
 const projectNumber = '961596795254';
 const organizationId = '751760237350';
 const applicationOrigin = 'https://mercurial.lepetitsaintthomas.com';
-const authOrigin = 'https://ep-blue-bar-b2hoxcib.neonauth.c-6.eu-central-1.aws.neon.tech';
 const requiredRedirectUris = [
   `${applicationOrigin}/api/auth/callback/google`,
   `${applicationOrigin}/api/mailboxes/google/callback`,
-  `${authOrigin}/neondb/auth/callback/google`,
 ];
 
 interface GoogleClient {
@@ -136,36 +133,6 @@ const withClient = (environment: string, client: GoogleClient): string => {
   return merged;
 };
 
-// The authenticated operator's Neon CLI owns its API credential. Client secrets
-// enter only through stdin; CLI stdout/stderr never reach Pulumi logs or errors.
-const neonOperation = String.raw`
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-const path = '/projects/frosty-mode-72245750/branches/br-orange-flower-b2tm5oea/auth/oauth_providers';
-const fail = () => { throw new Error('Mercurial Neon Google reconciliation failed; provider details withheld'); };
-const call = (suffix, method, body) => {
-  const result = spawnSync('neon', ['api', path + suffix, '-X', method, ...(body ? ['-d', '-'] : [])], {
-    input: body && JSON.stringify(body), encoding: 'utf8', timeout: 45000, maxBuffer: 1024 * 1024,
-  });
-  if (result.status !== 0) fail();
-  try { return JSON.parse(result.stdout); } catch { fail(); }
-};
-try {
-  const client = JSON.parse(readFileSync(0, 'utf8'));
-  const { providers } = call('', 'GET');
-  if (!Array.isArray(providers) || providers.length !== 1 || providers[0].id !== 'google') fail();
-  call('/google', 'PATCH', { client_id: client.clientId, client_secret: client.clientSecret });
-  const { providers: after } = call('', 'GET');
-  if (!Array.isArray(after) || after.length !== 1 || after[0].id !== 'google' || after[0].client_id !== client.clientId) fail();
-  // Neon masks stored secrets as four stars plus their final four characters.
-  // Check the exposed suffix after the successful write; real Google sign-in
-  // remains the activation gate for the complete credential configuration.
-  if (![client.clientSecret, '****' + client.clientSecret.slice(-4)].includes(after[0].client_secret)) fail();
-  process.stdout.write('Mercurial managed Google provider reconciled\n');
-} catch { fail(); }
-`;
-const shellQuote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`;
-
 export const createMercurialGoogle = (
   config: MercurialGoogleConfig | undefined,
   runtime: MercurialRuntimeConfig | undefined
@@ -209,35 +176,9 @@ export const createMercurialGoogle = (
     },
     { protect: true, provider, retainOnDelete: true }
   );
-  let auth: command.local.Command | undefined;
-  let configuredRuntime = runtime;
-  if (config.client && runtime && environment) {
-    const operation = `# LPST Mercurial Google reconciliation ${config.reconcileGeneration}\nnode --input-type=module -e ${shellQuote(neonOperation)}`;
-    auth = new command.local.Command(
-      'lpst-mercurial-neon-google',
-      {
-        addPreviousOutputInEnv: false,
-        create: operation,
-        logging: 'none',
-        stdin: pulumi.secret(
-          pulumi.all([config.client, environment]).apply(([client]) => JSON.stringify(client))
-        ),
-        triggers: [config.reconcileGeneration],
-        update: operation,
-      },
-      {
-        additionalSecretOutputs: ['stdout', 'stderr'],
-        customTimeouts: { create: '3m', update: '3m' },
-        dependsOn: [gmailApi],
-        ignoreChanges: ['triggers'],
-        protect: true,
-        retainOnDelete: true,
-      }
-    );
-    configuredRuntime = { ...runtime, environment };
-  }
+  const configuredRuntime = runtime && environment ? { ...runtime, environment } : runtime;
   return {
-    auth,
+    gmailApi,
     outputs: {
       audience: 'External',
       clientConfigured: Boolean(config.client),

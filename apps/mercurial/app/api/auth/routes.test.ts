@@ -31,18 +31,18 @@ vi.mock("@lpst/mercurial-auth/server", async () => ({
     if (request.method === "GET") return Response.json({ upstream: true });
     return Response.json({ accepted: "google" });
   },
-  managedAuthHandler: async (request: Request) => {
+  localAuthHandler: async (request: Request) => {
     mocks.requests.push(request.url);
     if (request.method === "GET") return Response.json({ upstream: true });
     if (new URL(request.url).pathname.endsWith("/sign-out")) {
       const headers = new Headers();
       headers.append(
         "Set-Cookie",
-        "__Secure-neon-auth.session_token=; Secure; HttpOnly; Path=/; Max-Age=0",
+        "__Secure-better-auth.session_token=; Secure; HttpOnly; Path=/; Max-Age=0",
       );
       headers.append(
         "Set-Cookie",
-        "__Secure-neon-auth.local.session_data=; Secure; HttpOnly; Path=/; Max-Age=0",
+        "__Secure-better-auth.session_data=; Secure; HttpOnly; Path=/; Max-Age=0",
       );
       return Response.json({ success: true }, { headers });
     }
@@ -86,7 +86,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("proxy Neon Auth limité au parcours Google", () => {
+describe("Mercurial auth routes limited to browser Google sign-in", () => {
   test("la santé locale ne dépend pas de Neon et retourne 200", async () => {
     const { input, context } = request("ok");
     const result = await GET(input, context);
@@ -209,8 +209,8 @@ describe("proxy Neon Auth limité au parcours Google", () => {
     expect(result.status).toBe(200);
     expect(result.headers.getSetCookie()).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("__Secure-neon-auth.session_token=;"),
-        expect.stringContaining("__Secure-neon-auth.local.session_data=;"),
+        expect.stringContaining("__Secure-better-auth.session_token=;"),
+        expect.stringContaining("__Secure-better-auth.session_data=;"),
         expect.stringContaining("__Host-mercurial.google_session=;"),
         expect.stringContaining("__Host-mercurial.google_state=;"),
       ]),
