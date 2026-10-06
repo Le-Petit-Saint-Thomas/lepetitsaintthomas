@@ -6,7 +6,7 @@ import re
 import stat
 
 REPOSITORY = 'Le-Petit-Saint-Thomas/lepetitsaintthomas'
-POOL_LIMITS = {'build': ('cx33', 2, 5400), 'control': ('cx23', 1, 2700)}
+POOL_LIMITS = {'build': (('cx33', 'cpx32'), 2, 5400), 'control': (('cx23', 'cpx22'), 1, 2700)}
 STARTUP_SECONDS = 900
 LABELS = {'managed-by': 'lpst-runners', 'repository': 'lpst-monorepo'}
 NAME_PATTERN = re.compile(r'^lpst-ci-(build|control)-[0-9a-f]{16}$')
@@ -52,9 +52,9 @@ def validate_config(config):
         raise ValueError('unsupported location or poll interval')
     if not isinstance(config['pools'], dict) or set(config['pools']) != set(POOL_LIMITS):
         raise ValueError('both worker pools are required')
-    for name, (server_type, cap, lifetime) in POOL_LIMITS.items():
+    for name, (server_types, cap, lifetime) in POOL_LIMITS.items():
         pool = config['pools'][name]
-        if set(pool) != {'serverType', 'maxWorkers', 'lifetimeSeconds'} or pool['serverType'] != server_type:
+        if set(pool) != {'serverType', 'maxWorkers', 'lifetimeSeconds'} or pool['serverType'] not in server_types:
             raise ValueError('unsupported pool configuration')
         if type(pool['maxWorkers']) is not int or not 1 <= pool['maxWorkers'] <= cap or pool['lifetimeSeconds'] != lifetime:
             raise ValueError('worker capacity/lifetime exceeds the reviewed limit')

@@ -8,6 +8,8 @@ A Python 3.12 standard-library controller polls this repository's queued Actions
 
 Two pools prevent deploy polling from occupying build capacity: `lpst-build` uses CX33 (4 shared vCPUs, 8 GB, 80 GB), with two workers; `lpst-control` uses CX23, with one worker. Both use Ubuntu 24.04/x64. Build jobs have a 60-minute Actions timeout and a 90-minute cloud lifetime; control jobs have a 35-minute Actions timeout and a 45-minute lifetime. Existing shorter timeouts stay shorter. Startup/idle registrations expire after 15 minutes. VMs power off after their single job; the controller deletes them and their automatically deleted IPv4s.
 
+Capacity is checked before activation. When CX is unavailable, the operator may explicitly select same-size CPX32/CPX22 in a supported EU location after checking the higher price. The default configuration remains CX; the controller never changes types automatically or retries an ambiguous creation. Worker counts and lifetimes remain identical.
+
 ## Boundaries and failure handling
 
 - The controller runs as a dedicated account without Docker, sudo or login, with systemd `MemoryMax=256M`, `CPUQuota=20%`, private home/tmp and a read-only filesystem except its own state. No inbound service or webhook is introduced.
@@ -36,3 +38,4 @@ Rollback disables `LPST_RUNNERS_ENABLED`, stops provisioning, and drains/deletes
 - [GitHub runner security](https://docs.github.com/en/actions/reference/security/secure-use)
 - [Cyclenerd architecture](https://github.com/Cyclenerd/hcloud-github-runner)
 - [Hetzner Cloud API](https://docs.hetzner.cloud/reference/cloud)
+- [Hetzner 2026 price adjustment](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/)

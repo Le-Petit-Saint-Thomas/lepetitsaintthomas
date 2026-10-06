@@ -57,6 +57,23 @@ class ConfigurationTests(unittest.TestCase):
             with self.assertRaises((ValueError, OSError)):
                 self.config.read_private(link)
 
+    def test_explicit_same_size_cpx_selection_keeps_the_original_limits(self):
+        selected = copy.deepcopy(self.sample)
+        selected['pools']['build']['serverType'] = 'cpx32'
+        selected['pools']['control']['serverType'] = 'cpx22'
+        self.assertEqual(self.config.validate_config(selected), selected)
+        self.assertEqual(self.sample['pools']['build']['serverType'], 'cx33')
+        self.assertEqual(self.sample['pools']['control']['serverType'], 'cx23')
+        for pool, key, value in [
+            ('build', 'serverType', 'cpx42'), ('control', 'serverType', 'cpx32'),
+            ('build', 'serverType', 'cpx22'), ('control', 'serverType', 'cpx21'),
+            ('build', 'maxWorkers', 3), ('control', 'lifetimeSeconds', 5400),
+        ]:
+            invalid = copy.deepcopy(selected)
+            invalid['pools'][pool][key] = value
+            with self.assertRaises(ValueError):
+                self.config.validate_config(invalid)
+
     def test_private_reads_refuse_symlinked_parent_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

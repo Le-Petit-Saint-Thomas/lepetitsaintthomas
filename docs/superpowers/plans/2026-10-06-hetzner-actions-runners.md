@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Repository: `Le-Petit-Saint-Thomas/lepetitsaintthomas`, private; Kuma: `lpst-kuma`, protected server 168645401.
-- Pools: `lpst-build` CX33/max 2/lifetime 90 minutes; `lpst-control` CX23/max 1/lifetime 45 minutes; startup/idle timeout 15 minutes.
+- Pools: `lpst-build` CX33/max 2/lifetime 90 minutes; `lpst-control` CX23/max 1/lifetime 45 minutes; startup/idle timeout 15 minutes. Explicit operator selection can use same-size CPX32/CPX22 when CX capacity is unavailable, after checking the price; no automatic type fallback or increased limits.
 - Never execute workflow code, expose a Docker socket, or give the controller sudo on Kuma.
 - Preserve every deployment gate, trigger, protected resource and existing runtime identity.
 - No long-lived tokens in worker user data, logs, Git, PRs or process arguments.
@@ -89,3 +89,4 @@
 - The mandatory fresh branch review runs before service installation to catch lifecycle faults before provisioning billable workers. Service installation and live qualification remain pending.
 
 - Fresh whole-branch review found four Important issues plus a credential-rotation lock conflict, regraded Important. The single fix pass installs/verifies GitHub CLI, exercises the real gate API in Audit/smoke, decouples conclusive cloud cleanup from GitHub, persists observed startup before treating off as completion, verifies source/credential directory ancestry, and makes access preflight lock-free. All fixes were reproduced RED→GREEN: 36 Python tests, 41 YAML contracts and 116 Linux deployment tests pass; root lint/format passes. No unresolved Important findings or deferred minors remain.
+- Capacity changed before activation: the live provider inventory reports CX23/CX33 unavailable in every EU location. Bounded, explicit CPX32/CPX22 selection was added after two failing regressions; all 38 Python tests pass. CX defaults and all concurrency/lifetime limits remain unchanged. The owner's activation preference is pending; no workers have been created.

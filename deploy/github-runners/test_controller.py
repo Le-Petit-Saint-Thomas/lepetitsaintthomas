@@ -115,6 +115,16 @@ class LifecycleTests(unittest.TestCase):
         self.controller.tick()
         self.assertEqual(sum(method == 'POST' and path == '/firewalls' for method, path, _ in self.cloud.calls), 1)
 
+    def test_explicit_cpx_selection_is_used_without_automatic_type_retries(self):
+        self.config['pools']['build']['serverType'] = 'cpx32'
+        self.config['pools']['control']['serverType'] = 'cpx22'
+        self.controller = self.new()
+        self.github.jobs = [job(), job('control')]
+        self.controller.tick()
+        creates = [body for method, path, body in self.cloud.calls if method == 'POST' and path == '/servers']
+        self.assertEqual([body['server_type'] for body in creates], ['cpx32', 'cpx22'])
+        self.assertEqual(len(self.cloud.servers), 2)
+
     def test_busy_workers_do_not_hide_new_queued_demand(self):
         self.allocate()
         self.github.runners[0]['busy'] = True
