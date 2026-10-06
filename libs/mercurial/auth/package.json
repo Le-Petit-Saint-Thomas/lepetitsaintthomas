@@ -13,9 +13,11 @@
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
   "dependencies": {
+    "@better-auth/core": "1.6.23",
+    "@better-auth/prisma-adapter": "1.6.23",
     "@lpst/mercurial-database": "workspace:*",
-    "@neondatabase/auth": "0.5.0-beta",
     "@t3-oss/env-nextjs": "0.13.11",
+    "better-auth": "1.6.23",
     "jose": "6.2.5",
     "next": "16.3.8",
     "react": "19.2.4",

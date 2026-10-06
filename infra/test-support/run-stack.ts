@@ -7,6 +7,7 @@ import type { FixtureConfiguration } from './stack-types.js';
 // boundary is mocked. No cloud CLI, provider plugin or credentials are needed.
 const config: FixtureConfiguration = JSON.parse(process.env.LPST_TEST_CONFIG ?? '{}');
 interface FixtureState {
+  googleProject?: { projectId: string; number: string; orgId: string };
   previous?: {
     resources: pulumi.runtime.MockResourceArgs[];
     providerIds: Record<string, string>;
@@ -21,6 +22,18 @@ const options: Record<string, pulumi.CustomResourceOptions> = {};
 await pulumi.runtime.setMocks(
   {
     call(args) {
+      if (args.token === 'gcp:organizations/getProject:getProject') {
+        if (args.inputs.projectId !== 'mercurial-510806') {
+          throw new Error('Unexpected Google project');
+        }
+        return (
+          fixture.googleProject ?? {
+            number: '961596795254',
+            orgId: '751760237350',
+            projectId: 'mercurial-510806',
+          }
+        );
+      }
       throw new Error(`Unexpected provider invocation: ${args.token}`);
     },
     newResource(args) {

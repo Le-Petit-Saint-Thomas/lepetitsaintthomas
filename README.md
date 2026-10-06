@@ -54,7 +54,7 @@ Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnp
 
 ## CI / deploy
 
-GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial uses the same Hetzner Docker deployment and CI gate, with Neon PostgreSQL, managed Neon Auth and Pulumi-managed Cloudflare Clef screening. Preview deployments are disabled. Manual app deployments bypass that gate.
+GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial uses the same Hetzner Docker deployment and CI gate, with Neon PostgreSQL, app-managed Google/Better Auth and Pulumi-managed Cloudflare Clef screening. Preview deployments are disabled. Manual app deployments bypass that gate.
 
 Set repository variable `DEPLOY_TARGET=hetzner`. Leave `PULUMI_STACK` unset: Pulumi runs locally with the existing encrypted state.
 

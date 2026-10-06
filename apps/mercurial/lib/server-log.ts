@@ -27,7 +27,7 @@ export type LogFields = {
 
 /** Opaque, deployment-stable reference. No user, mailbox, object key or content hash is logged verbatim. */
 export function logRef(value: string): string {
-  return createHmac("sha256", process.env.NEON_AUTH_COOKIE_SECRET || ephemeralKey).update(value).digest("hex").slice(0, 24);
+  return createHmac("sha256", process.env.BETTER_AUTH_SECRET || ephemeralKey).update(value).digest("hex").slice(0, 24);
 }
 export function setLogContext(values: Partial<Omit<LogContext, "requestId">>): void {
   const current = context.getStore();

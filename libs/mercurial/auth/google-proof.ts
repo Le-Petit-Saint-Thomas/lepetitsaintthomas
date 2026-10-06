@@ -46,11 +46,11 @@ function canonicalConfig(config: GoogleProofConfig): GoogleProofConfig {
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if ((origin.protocol !== "https:" && !(origin.protocol === "http:" && local))
     || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash
-    || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash) fail();
+    || (issuer.protocol !== "https:" && !(issuer.protocol === "http:" && issuer.origin === origin.origin && local)) || issuer.username || issuer.password || issuer.search || issuer.hash) fail();
   return { secret: config.secret, origin: origin.origin, issuer: issuer.href };
 }
 function purposeKey(config: GoogleProofConfig, purpose: "session-proof" | "oauth-state"): Buffer {
-  // Neither purpose uses Neon's raw SDK key, and they never share a signing key.
+  // Neither purpose uses the raw authentication key, and they never share a signing key.
   return Buffer.from(hkdfSync("sha256", config.secret, "mercurial/google-auth/v1", `mercurial/google-auth/${purpose}/v1`, 32));
 }
 function decode(value: unknown, maximum: number, exact?: number): Buffer {
@@ -82,7 +82,7 @@ function lifetime(value: Record<string, unknown>, now: number, maximum: number):
     && Number.isSafeInteger(issuedAt) && issuedAt >= 0 && Number.isSafeInteger(expiresAt)
     && issuedAt <= now && expiresAt > now && expiresAt > issuedAt && expiresAt - issuedAt <= maximum;
 }
-function managedBinding(binding: GoogleSessionBinding) {
+function sessionBinding(binding: GoogleSessionBinding) {
   if (!record(binding) || !text(binding.userId, 512) || !text(binding.sessionId, 512)
     || !text(binding.googleSubject, 512) || !text(binding.sessionToken, 16_384)
     || typeof binding.email !== "string" || CONTROL.test(binding.email)
@@ -105,7 +105,7 @@ export function issueGoogleSessionProof(binding: GoogleSessionBinding, config: G
   try {
     clock(now);
     const canonical = canonicalConfig(config);
-    const current = managedBinding(binding);
+    const current = sessionBinding(binding);
     const expiresAt = Math.min(current.expiresAt, now + PROOF_LIFETIME_MS);
     if (expiresAt <= now || !Number.isSafeInteger(expiresAt)) fail();
     const payload = payloadBytes({
@@ -128,7 +128,7 @@ export function verifyGoogleSessionProof(value: string | undefined, binding: Goo
   try {
     clock(now);
     const canonical = canonicalConfig(config);
-    const current = managedBinding(binding);
+    const current = sessionBinding(binding);
     if (current.expiresAt <= now) return false;
     const parts = cookieParts(value, PROOF_PREFIX, 3);
     const signature = decode(parts[2], 32, 32);

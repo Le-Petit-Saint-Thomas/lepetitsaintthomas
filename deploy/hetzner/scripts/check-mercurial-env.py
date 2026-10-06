@@ -46,11 +46,15 @@ def validate(filename):
     if parse_qs(database.query).get("sslmode", [""])[0] not in ("require", "verify-ca", "verify-full"):
         fail("DATABASE_URL sslmode")
 
-    auth = https("NEON_AUTH_BASE_URL")
-    if not auth.hostname.endswith(".neon.tech"):
-        fail("NEON_AUTH_BASE_URL")
-    if len(required("NEON_AUTH_COOKIE_SECRET")) < 32:
-        fail("NEON_AUTH_COOKIE_SECRET")
+    if "NEON_AUTH_BASE_URL" in values or "NEON_AUTH_COOKIE_SECRET" in values:
+        fail("retired managed auth configuration")
+    if len(required("BETTER_AUTH_SECRET")) < 32:
+        fail("BETTER_AUTH_SECRET")
+    application = https("MERCURIAL_URL")
+    if application.hostname != "mercurial.lepetitsaintthomas.com" or application.path not in ("", "/"):
+        fail("MERCURIAL_URL")
+    if values.get("AUTH_ALLOWED_DOMAIN", "lepetitsaintthomas.com") != "lepetitsaintthomas.com":
+        fail("AUTH_ALLOWED_DOMAIN")
 
     account = required("R2_ACCOUNT_ID")
     if not re.fullmatch(r"[a-f0-9]{32}", account):
@@ -84,7 +88,7 @@ if __name__ == "__main__":
     except (OSError, UnicodeError, ValueError) as error:
         field = str(error) if type(error) is ValueError and str(error) in {
             "file format", "duplicate or invalid key", "DATABASE_URL", "DATABASE_URL sslmode",
-            "NEON_AUTH_BASE_URL", "NEON_AUTH_COOKIE_SECRET", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
+            "BETTER_AUTH_SECRET", "MERCURIAL_URL", "AUTH_ALLOWED_DOMAIN", "retired managed auth configuration", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
             "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "MERCURIAL_CLEF_URL",
             "MERCURIAL_CLEF_KEY", "MERCURIAL_CLEF_URL/MERCURIAL_CLEF_KEY pair", "file argument"
         } else "file format"

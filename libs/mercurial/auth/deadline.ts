@@ -5,27 +5,27 @@ export type AuthDeadline = {
   run<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
 };
 
-const MAX_SDK_OPERATIONS = 8;
-let sdkOperations = 0;
+const MAX_AUTH_OPERATIONS = 8;
+let authOperations = 0;
 
 /**
- * SDK 0.5.0-beta cannot cancel its main fetch. Keep its slot until the actual
+ * Database operations may outlive cancellation. Keep the slot until the actual
  * promise settles, including after a response timeout, to bound stalled
  * sockets/work per process. No queue: saturation fails closed immediately.
  */
 export function runAuthTransport<T>(deadline: AuthDeadline, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return deadline.run(async (signal) => {
-    if (sdkOperations >= MAX_SDK_OPERATIONS) {
-      throw Object.assign(new Error("Managed authentication capacity is unavailable."), { status: 503 });
+    if (authOperations >= MAX_AUTH_OPERATIONS) {
+      throw Object.assign(new Error("Authentication capacity is unavailable."), { status: 503 });
     }
-    sdkOperations++;
+    authOperations++;
     try { return await work(signal); }
-    finally { sdkOperations--; }
+    finally { authOperations--; }
   });
 }
 
 function failure(name: "TimeoutError" | "AbortError") {
-  return Object.assign(new Error(name === "TimeoutError" ? "Managed authentication exceeded its deadline." : "Managed authentication was cancelled."), {
+  return Object.assign(new Error(name === "TimeoutError" ? "Authentication exceeded its deadline." : "Authentication was cancelled."), {
     name, code: name === "TimeoutError" ? "ETIMEDOUT" : "ABORT_ERR", status: 503,
   });
 }
@@ -44,7 +44,7 @@ export async function withAuthDeadline<T>(request: Pick<Request, "signal"> | und
       const aborted = () => reject(signal.reason);
       if (signal.aborted) { aborted(); return; }
       signal.addEventListener("abort", aborted, { once: true });
-      // Attach both handlers even when the deadline wins: a late SDK rejection
+      // Attach both handlers even when the deadline wins: a late operation rejection
       // must not become an unhandled rejection or resume authorization work.
       Promise.resolve().then(() => {
         signal.throwIfAborted();

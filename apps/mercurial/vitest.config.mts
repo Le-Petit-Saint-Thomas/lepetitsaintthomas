@@ -22,7 +22,7 @@ export default defineConfig({
     maxWorkers: process.env.MERCURIAL_TEST_WORKERS === "1" ? 1 : 2,
     server: {
       deps: {
-        inline: [/@lpst\/mercurial-design-system/, /@neondatabase\/auth/],
+        inline: [/@lpst\/mercurial-design-system/],
       },
     },
   },

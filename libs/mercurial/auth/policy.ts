@@ -38,7 +38,7 @@ export function isAuthorizedStoredUser(
   );
 }
 
-export type ManagedGoogleIdentity = {
+export type GoogleIdentity = {
   subject: string;
   googleAccountId: string;
   email: string;
@@ -46,21 +46,20 @@ export type ManagedGoogleIdentity = {
   image: string | null;
 };
 
-/** Trust only server-fetched Neon evidence, never client identity fields. */
-export function managedGoogleIdentity(
+/** Trust only current database evidence, never client identity fields. */
+export function googleIdentity(
   user: unknown,
   accounts: unknown,
   allowedDomain = DEFAULT_ALLOWED_DOMAIN,
-): ManagedGoogleIdentity | null {
+): GoogleIdentity | null {
   if (!user || typeof user !== "object") return null;
   const candidate = user as Record<string, unknown>;
   if (candidate.emailVerified !== true || typeof candidate.email !== "string" ||
     !isAllowedEmail(candidate.email, allowedDomain) || typeof candidate.id !== "string" ||
     !candidate.id.trim() || candidate.id.length > 512 || candidate.id.includes("\0")) return null;
 
-  // Only exclusively linked Google identities are eligible. Managed Auth must
-  // separately disable every other sign-in method: account links cannot prove
-  // whether a Google-linked user signed in through an OTP or magic link.
+  // Google is the sole account type. The separate browser/session proof is
+  // still required; an account link alone does not prove a fresh Google login.
   if (!Array.isArray(accounts) || accounts.length !== 1) return null;
   const account = accounts[0] as Record<string, unknown> | null;
   if (!account || account.providerId !== "google" || typeof account.accountId !== "string" ||

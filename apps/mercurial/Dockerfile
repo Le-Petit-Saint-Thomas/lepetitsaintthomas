@@ -30,8 +30,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @lpst/mercurial-database build && \
     SKIP_ENV_VALIDATION=true \
     DATABASE_URL=postgresql://synthetic:synthetic@127.0.0.1:1/mercurial \
-    NEON_AUTH_BASE_URL=https://synthetic.neonauth.example/auth \
-    NEON_AUTH_COOKIE_SECRET=synthetic-cookie-secret-please-replace-1234567890 \
+    BETTER_AUTH_SECRET=synthetic-cookie-secret-please-replace-1234567890 \
     MERCURIAL_URL=https://mercurial.synthetic.example \
     AUTH_ALLOWED_DOMAIN=lepetitsaintthomas.com \
     GOOGLE_CLIENT_ID=synthetic-client GOOGLE_CLIENT_SECRET=synthetic-secret \

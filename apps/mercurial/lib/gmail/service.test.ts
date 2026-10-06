@@ -202,7 +202,7 @@ vi.mock("@lpst/mercurial-database", () => ({
 }));
 vi.mock("../importer/service", () => ({ importPdf }));
 
-import { encryptMailboxToken } from "./crypto";
+import { decryptMailboxToken, encryptMailboxToken } from "./crypto";
 import { disconnectGmailConnection, saveGmailConnection, synchronizeAllGmailMailboxes, synchronizeMailbox, synchronizeMailboxUntilIdle } from "./service";
 
 function jsonResponse(value: unknown, status = 200): Response {
@@ -417,12 +417,29 @@ describe("synchronisation Gmail idempotente", () => {
     expect(finalConnectionUpdate()).toMatchObject({ historyId: null, initialSyncPageToken: "page-2", initialSyncComplete: false });
   });
 
-  test("refuse une boîte hors domaine ou une portée plus large", async () => {
+  test.each([" Personal@Gmail.com ", "outside@example.test"])("lie la boîte Google %s à son propriétaire sans appliquer le domaine de connexion", async (emailAddress) => {
+    process.env.GOOGLE_CLIENT_ID = "synthetic-client";
+    process.env.GOOGLE_CLIENT_SECRET = "synthetic-secret";
+    process.env.AUTH_ALLOWED_DOMAIN = "lepetitsaintthomas.com";
+    const tokens = { access_token: "synthetic-access", refresh_token: "synthetic-refresh", scope: "https://www.googleapis.com/auth/gmail.readonly" };
+    const connected = await saveGmailConnection("user-1", { emailAddress }, tokens);
+    const normalized = emailAddress.trim().toLowerCase();
+    expect(connected.emailAddress).toBe(normalized);
+    expect(memory.database.gmailConnection.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId_googleAccountId: { userId: "user-1", googleAccountId: normalized } },
+      create: expect.objectContaining({ userId: "user-1", emailAddress: normalized, scope: tokens.scope }),
+    }));
+    const createCall = memory.database.gmailConnection.upsert.mock.calls[0]?.[0] as Row;
+    expect(decryptMailboxToken((createCall.create as Row).encryptedAccessToken as string)).toBe(tokens.access_token);
+    expect(decryptMailboxToken((createCall.create as Row).encryptedRefreshToken as string)).toBe(tokens.refresh_token);
+  });
+
+  test("refuse un profil Gmail sans adresse ou une portée plus large, quel que soit le domaine", async () => {
     process.env.GOOGLE_CLIENT_ID = "synthetic-client";
     process.env.GOOGLE_CLIENT_SECRET = "synthetic-secret";
     const tokens = { access_token: "synthetic-access", refresh_token: "synthetic-refresh", scope: "https://www.googleapis.com/auth/gmail.readonly" };
-    await expect(saveGmailConnection("user-1", { emailAddress: "outside@example.test" }, tokens)).rejects.toThrow("domaine autorisé");
-    await expect(saveGmailConnection("user-1", { emailAddress: memory.connection.emailAddress as string }, { ...tokens, scope: "https://www.googleapis.com/auth/gmail.modify" })).rejects.toThrow("lecture");
+    await expect(saveGmailConnection("user-1", { emailAddress: " " }, tokens)).rejects.toThrow("adresse");
+    await expect(saveGmailConnection("user-1", { emailAddress: "outside@example.test" }, { ...tokens, scope: "https://www.googleapis.com/auth/gmail.modify" })).rejects.toThrow("lecture");
     expect(memory.database.gmailConnection.upsert).not.toHaveBeenCalled();
   });
 });

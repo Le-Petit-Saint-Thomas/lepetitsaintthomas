@@ -52,26 +52,11 @@ test("session failures retain safe causal diagnostics and still fail closed", as
   expect(JSON.stringify(records)).not.toContain("PRIVATE_");
 });
 
-test("managed OAuth exchange returns its session cookies before local authorization", async () => {
-  const exchange = NextResponse.redirect("https://example.test/?view=inventory");
-  exchange.headers.append("Set-Cookie", "__Secure-neon-auth.session_token=PRIVATE_SESSION; Secure; HttpOnly; Path=/");
-  mocks.middleware.mockResolvedValueOnce(exchange);
-  const response = await proxy(new NextRequest("https://example.test/?view=inventory&neon_auth_session_verifier=PRIVATE_VERIFIER"));
-  expect(response.headers.get("location")).toBe("https://example.test/?view=inventory");
-  expect(response.headers.get("set-cookie")).toContain("__Secure-neon-auth.session_token=");
-  expect(response.headers.get("X-Request-Id")).toBeTruthy();
-  expect(JSON.stringify(records)).not.toContain("PRIVATE_");
-});
-
-test("authorized requests retain managed session refresh cookies", async () => {
-  mocks.session.mockResolvedValueOnce({ user: { id: "local-user" } });
-  const refreshed = NextResponse.next();
-  refreshed.headers.append("Set-Cookie", "__Secure-neon-auth.local.session_data=PRIVATE_CACHE; Secure; HttpOnly; Path=/");
-  mocks.middleware.mockResolvedValueOnce(refreshed);
-  const response = await proxy(new NextRequest("https://example.test/api/ledger"));
-  expect(response.headers.get("x-middleware-next")).toBe("1");
-  expect(response.headers.get("set-cookie")).toContain("__Secure-neon-auth.local.session_data=");
-  expect(response.headers.has("X-Request-Id")).toBe(false);
+test("a managed verifier cannot exchange a session or publish cookies", async () => {
+  const response = await proxy(new NextRequest("https://example.test/?neon_auth_session_verifier=PRIVATE_VERIFIER"));
+  expect(response.headers.get("location")).toContain("/sign-in");
+  expect(response.headers.get("set-cookie")).toBeNull();
+  expect(mocks.middleware).not.toHaveBeenCalled();
 });
 
 test("a failed managed verifier is removed from the login callback", async () => {

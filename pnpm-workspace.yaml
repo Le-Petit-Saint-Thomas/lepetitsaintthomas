@@ -49,6 +49,12 @@ overrides:
   # GHSA-fxqj-rqcc-2cmp and earlier source-map reads/XSS. Tailwind pins an
   # older child exactly; match Next's supported PostCSS release in all builds.
   'postcss@8': 8.5.23
+  # GHSA-68fv-2mgg-jv7q — bound indexed source-map offsets across PostCSS.
+  'source-map-js@1': 1.2.2
+  # GHSA-jqcg-44mw-7w3h — correct Express's mapped IPv6 trust handling.
+  'proxy-addr@2': 2.0.8
+  # GHSA-c8x8-7fp4-3x9w — validate pasted HTML in the admin editor.
+  'prosemirror-view@1': 1.42.3
   # GHSA-xj6q-8x83-jv6g and later Axios request/prototype advisories.
   'nx@23>axios': 1.20.0
   # GHSA-7w5x-hrqm-74c2 — Nx pins the vulnerable TOML parser exactly.

@@ -62,6 +62,11 @@ export default async function SignInPage({
         <p className="text-muted-foreground mt-6 text-center text-xs leading-relaxed">
           Accès réservé aux adresses vérifiées en @lepetitsaintthomas.com.
         </p>
+        <p className="text-muted-foreground mt-3 text-center text-xs">
+          <a href="https://lepetitsaintthomas.com/mentions-legales" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+            Politique de confidentialité
+          </a>
+        </p>
       </section>
     </main>
   );

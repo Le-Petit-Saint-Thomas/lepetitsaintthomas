@@ -14,7 +14,6 @@ import {
   daysForHistoryMonths,
   gmailHistoryQuery,
   gmailInitialSyncDays,
-  isAllowedMailboxEmail,
   normalizeMailboxEmail,
 } from "./config";
 import {
@@ -949,9 +948,8 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export async function saveGmailConnection(userId: string, profile: { emailAddress?: string; historyId?: string }, tokens: GmailOAuthTokens): Promise<PublicGmailConnection> {
-  const config = gmailConfig();
   const emailAddress = normalizeMailboxEmail(profile.emailAddress ?? "");
-  if (!emailAddress || !isAllowedMailboxEmail(emailAddress, config.allowedDomain)) throw new Error("Cette boîte Gmail n'appartient pas au domaine autorisé.");
+  if (!emailAddress) throw new Error("Google n'a pas fourni d'adresse pour cette boîte Gmail.");
   if (!hasOnlyGmailReadonlyScope(tokens.scope)) throw new Error("Le consentement Gmail doit rester limité à la lecture des messages.");
 
   const existing = await database.gmailConnection.findUnique({

@@ -4,7 +4,7 @@ import {
   getSession,
   googleAuthHandler,
   isTrustedAuthMutation,
-  managedAuthHandler,
+  localAuthHandler,
   withAuthDeadline,
   type AuthDeadline,
 } from "@lpst/mercurial-auth/server";
@@ -121,7 +121,7 @@ export const POST = withRouteLog(
     if (path === "sign-out") {
       try {
         return clearGoogleCookies(
-          await managedAuthHandler(request, path.split("/")),
+          await localAuthHandler(request, path.split("/")),
         );
       } catch (error) {
         logEvent("authorization.denied", {

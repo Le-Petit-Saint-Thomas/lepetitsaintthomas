@@ -27,8 +27,7 @@ export async function verifyRuntimeLogging(runtimeDirectory: string): Promise<vo
   // Deliberately do not inherit provider credentials from the invoking shell.
   const environment: NodeJS.ProcessEnv = { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1", SKIP_ENV_VALIDATION: "true",
       DATABASE_URL: "postgresql://synthetic:synthetic@127.0.0.1:1/invoice",
-      NEON_AUTH_BASE_URL: "https://synthetic.neonauth.example/auth",
-      NEON_AUTH_COOKIE_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
+      BETTER_AUTH_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
       MERCURIAL_URL: "https://mercurial.synthetic.example",
       GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret", AUTH_ALLOWED_DOMAIN: "lepetitsaintthomas.com",
       INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",

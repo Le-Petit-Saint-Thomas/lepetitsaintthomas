@@ -14,7 +14,7 @@ const envelope = (content: unknown) => JSON.stringify({ model: "deepseek-flash",
 
 async function run(options: { deps?: ImportDependencies; failure?: "fence" | "rollback" | "commit"; conflict?: boolean; loggerFailure?: boolean; commitMetadata?: object; bytes?: Uint8Array; beforeCommit?: () => Promise<void> } = {}) {
   vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-only");
-  vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "synthetic-mapping-key");
+  vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-mapping-key");
   const lines: string[] = []; const writes: any[] = []; const sql: string[] = [];
   let committed = false; let transaction = 0; let query = 0;
   for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation(line => {
