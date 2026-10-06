@@ -20,11 +20,11 @@ interface MercurialArtifacts {
   payloadSha256: string;
 }
 
-export const readMercurialArtifacts = (): MercurialArtifacts => {
+export const readHetznerArtifacts = (names: readonly string[]): MercurialArtifacts => {
   const root = fileURLToPath(new URL('../../deploy/hetzner/', import.meta.url));
   const files: Record<string, string> = {};
   let rows = '';
-  for (const name of [...mercurialRuntimeFiles].toSorted()) {
+  for (const name of [...names].toSorted()) {
     const path = nodePath.join(root, name);
     if (!lstatSync(path).isFile() || realpathSync(path) !== path) {
       throw new Error(`Unsafe Mercurial runtime artifact: ${name}`);
@@ -35,3 +35,6 @@ export const readMercurialArtifacts = (): MercurialArtifacts => {
   }
   return { files, payloadSha256: createHash('sha256').update(rows).digest('hex') };
 };
+
+export const readMercurialArtifacts = (): MercurialArtifacts =>
+  readHetznerArtifacts(mercurialRuntimeFiles);
