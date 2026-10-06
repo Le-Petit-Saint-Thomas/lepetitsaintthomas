@@ -44,7 +44,7 @@ import { assessInvoice } from "../pricing/assessment";
 // A harness timeout must not strand cleanup while the next case stubs its env.
 test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amounts, independent pack and unknown-unit null through a real child", async aliases => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "native-v3-pipeline-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-no-network");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-no-network");
   try {
     const { bytes, catalog } = await fixture(undefined, aliases ? fields => {
       fields.splice(fields.findIndex(f => f[0] === "brut"), 1);
@@ -138,7 +138,7 @@ test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amo
 
 test("V3 amount support cannot create a missing independently observed billed-pack price basis", async () => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-no-basis-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
   try {
     const { bytes, catalog } = await fixture(); const observed = financial(); observed.lines[0]!.priceBasis = null;
     const result = await extractInvoices({ id: observed.documentId, hash: catalog.sourceHash, origin: { kind: "upload", externalId: null, connectionId: null }, readBytes: async () => bytes }, {
@@ -156,8 +156,8 @@ test("V3 amount support cannot create a missing independently observed billed-pa
 
 test.each(["default-off", "unsupported", "storage-failure", "four-calls", "stale-recovery", "role"] as const)("keeps dispatch and authority boundaries for %s", async mode => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-boundary-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
-  if (mode === "storage-failure") vi.stubEnv("BLOB_READ_WRITE_TOKEN", "synthetic-unsupported-receipt-backend");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  if (mode === "storage-failure") vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", "/dev/null/unsupported-receipts");
   try {
     const { bytes, catalog } = await fixture(mode === "unsupported" ? ["Montant", "Montant TTC"] : undefined);
     const requests: any[] = []; let financialCalls = 0;
@@ -196,7 +196,7 @@ import type { ExtractionDependencies } from "./index";
 
 test.each([0, 1, 2])("optional observer descendants (%i calls) cannot enter the business V3 receipt or diagnostic scopes", async extraCalls => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-observer-context-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
   try {
     const { bytes, catalog } = await fixture(); const observed = financial();
     let businessCalls = 0, observerCalls = 0, observerWork: Promise<void> | undefined;
@@ -253,7 +253,7 @@ test.each([
   { mode: "getter", entry: undefined, later: "native-source-v3" },
 ] as const)("native source entry snapshot survives $mode mutation from $entry to $later", async ({ mode, entry, later }) => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-entry-snapshot-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
   try {
     const { bytes, catalog } = await fixture(); let nativeCalls = 0, getterReads = 0;
     const observed = financial();

@@ -61,7 +61,7 @@ describe("structured operator logs", () => {
     a.cause = b;
     expect(JSON.stringify(errorDiagnostic(a)).length).toBeLessThan(1000);
     vi.spyOn(console, "info").mockImplementation(() => { throw new Error("logging unavailable"); });
-    await expect(observe("ledger.mutation", {}, async () => 42)).resolves.toBe(42);
+    await expect(observe("pdf.import", {}, async () => 42)).resolves.toBe(42);
   });
 
   test("classifies migration errors and correlates retry failures without private text", async () => {

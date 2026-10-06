@@ -143,7 +143,7 @@ it.each([
   { version: "", fenceSucceeds: true },
 ])("V3 environment selection on the default worker ($version, fence $fenceSucceeds) preserves stock", async ({ version, fenceSucceeds }) => {
   const storage = await mkdtemp(path.join(os.tmpdir(), "v3-worker-"));
-  vi.stubEnv("INVOICE_TRACKER_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
+  vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", storage); vi.stubEnv("DEEPSEEK_API_KEY", "synthetic");
   vi.stubEnv("INVOICE_AI_NATIVE_SOURCE_VERSION", version);
   vi.spyOn(console, "info").mockImplementation(() => {});
   try {

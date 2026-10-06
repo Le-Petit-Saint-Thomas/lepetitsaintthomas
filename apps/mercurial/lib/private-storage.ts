@@ -1,17 +1,13 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Readable } from "node:stream";
-import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { absoluteStoragePath, storeDocument } from "./store";
+import { absoluteReceiptPath } from "./receipt-storage";
 
-export type PrivateStorageBackend = "r2" | "blob" | "fs";
+export type PrivateStorageBackend = "r2";
 
 const R2_PREFIX = "r2:";
-const BLOB_PREFIX = "blob:";
 const OBJECT_PREFIX = "invoice-docs/";
 
 function trimEnv(name: string): string | undefined {
@@ -48,25 +44,6 @@ function r2KeyFromStoragePath(storagePath: string): string {
     throw new Error("Chemin de stockage R2 invalide.");
   }
   return key;
-}
-
-export function isRemotePrivateStoragePath(storagePath: string): boolean {
-  return storagePath.startsWith(R2_PREFIX) || blobLocator(storagePath) !== undefined || /^https?:\/\//i.test(storagePath);
-}
-
-function blobLocator(storagePath: string): string | undefined {
-  if (storagePath.startsWith(BLOB_PREFIX)) {
-    const pathname = storagePath.slice(BLOB_PREFIX.length);
-    if (!/^invoice-docs\/[a-zA-Z0-9_-]+\.bin$/.test(pathname)) throw new Error("Chemin de stockage Blob invalide.");
-    return pathname;
-  }
-  // Older uploads stored the SDK pathname without a backend prefix.
-  if (/^invoice-docs\/[a-zA-Z0-9_-]+\.bin$/.test(storagePath)) return storagePath;
-  if (/^https:\/\//i.test(storagePath)) {
-    const url = new URL(storagePath);
-    if (url.hostname.endsWith(".blob.vercel-storage.com") && !url.username && !url.password && !url.port) return storagePath;
-  }
-  return undefined;
 }
 
 function createR2Client(): S3Client {
@@ -156,84 +133,18 @@ async function getR2Object(storagePath: string, signal?: AbortSignal, maxBytes =
   }
 }
 
-async function storeBlobOriginal(data: Buffer, hash: string, signal?: AbortSignal): Promise<string | undefined> {
-  const token = trimEnv("BLOB_READ_WRITE_TOKEN");
-  if (!token) return undefined;
-  try {
-    const { put } = await import("@vercel/blob");
-    const stored = await put(`invoice-docs/${hash}.bin`, data, { access: "private", token, addRandomSuffix: false, abortSignal: signal });
-    return `${BLOB_PREFIX}${stored.pathname}`;
-  } catch {
-    signal?.throwIfAborted();
-    return undefined;
-  }
-}
-
-async function readBlobOriginal(locator: string, signal?: AbortSignal, maxBytes = Infinity): Promise<Buffer> {
-  const token = trimEnv("BLOB_READ_WRITE_TOKEN");
-  if (!token) throw new Error("Stockage Blob non configuré.");
-  const { get } = await import("@vercel/blob");
-  const result = await get(locator, { access: "private", token, abortSignal: signal });
-  if (!result || result.statusCode !== 200) throw new Error("Original Blob indisponible.");
-  // The SDK types this as a DOM stream; its Node transport returns a native web stream.
-  const body = Readable.fromWeb(result.stream as NodeReadableStream<Uint8Array>);
-  if (result.blob.size > maxBytes) {
-    body.destroy();
-    throw new Error("original_byte_limit");
-  }
-  return bodyToBuffer(body, signal, maxBytes);
-}
-
-export async function storePrivateOriginal(data: Buffer, hash: string, filename: string, signal?: AbortSignal): Promise<{ storagePath: string; backend: PrivateStorageBackend }> {
+export async function storePrivateOriginal(data: Buffer, hash: string, _filename: string, signal?: AbortSignal): Promise<{ storagePath: string; backend: PrivateStorageBackend }> {
   signal?.throwIfAborted();
-  if (r2Configured()) {
-    return { storagePath: await putR2Object(data, hash, signal), backend: "r2" };
-  }
-
-  const blobPath = await storeBlobOriginal(data, hash, signal);
-  if (blobPath) return { storagePath: blobPath, backend: "blob" };
-
-  if (process.env.VERCEL) {
-    throw new Error("Stockage privé durable requis en production. Configurer R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY et R2_BUCKET, ou BLOB_READ_WRITE_TOKEN pour Vercel Blob.");
-  }
-
-  return { storagePath: await storeDocument(data, hash, filename), backend: "fs" };
+  if (!r2Configured()) throw new Error("Stockage privé R2 requis pour les originaux.");
+  return { storagePath: await putR2Object(data, hash, signal), backend: "r2" };
 }
 
 export async function readPrivateOriginal(storagePath: string, signal?: AbortSignal, maxBytes?: number): Promise<Buffer> {
   signal?.throwIfAborted();
   if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) throw new Error("invalid_original_byte_limit");
-  if (storagePath.startsWith(R2_PREFIX)) {
-    if (!r2Configured()) throw new Error("Stockage R2 non configuré.");
-    return getR2Object(storagePath, signal, maxBytes);
-  }
-  const locator = blobLocator(storagePath);
-  if (locator !== undefined) return readBlobOriginal(locator, signal, maxBytes);
-  if (/^https?:\/\//i.test(storagePath)) {
-    const response = await fetch(storagePath, { signal });
-    if (!response.ok) throw new Error("Original distant indisponible.");
-    if (maxBytes !== undefined) return bodyToBuffer(response.body, signal, maxBytes);
-    return Buffer.from(await response.arrayBuffer());
-  }
-  if (maxBytes !== undefined) return bodyToBuffer(createReadStream(absoluteStoragePath(storagePath), { signal, end: maxBytes }), signal, maxBytes);
-  return readFile(absoluteStoragePath(storagePath), { signal });
-}
-
-export async function localFileForPrivateOriginal(storagePath: string, signal?: AbortSignal): Promise<{ filePath: string; cleanup: () => Promise<void> }> {
-  if (!isRemotePrivateStoragePath(storagePath)) {
-    return { filePath: absoluteStoragePath(storagePath), cleanup: async () => undefined };
-  }
-  const data = await readPrivateOriginal(storagePath, signal);
-  signal?.throwIfAborted();
-  const dir = await mkdtemp(path.join(os.tmpdir(), "invoice-original-"));
-  const filePath = path.join(dir, "original.pdf");
-  await writeFile(filePath, data);
-  return {
-    filePath,
-    cleanup: async () => {
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
+  if (!storagePath.startsWith(R2_PREFIX)) throw new Error("Seuls les originaux privés R2 sont pris en charge.");
+  if (!r2Configured()) throw new Error("Stockage R2 non configuré.");
+  return getR2Object(storagePath, signal, maxBytes);
 }
 
 function cancelBody(body: unknown): void {
@@ -292,8 +203,8 @@ export async function readPrivateReceiptObject(scope: PrivateReceiptScope, locat
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > RECEIPT_OBJECT_LIMIT) throw new Error("receipt_byte_limit");
   const { key, remote } = receiptKey(scope, locator);
   if (!remote) {
-    if (r2Configured() || trimEnv("BLOB_READ_WRITE_TOKEN") || process.env.VERCEL) throw new Error("receipt_backend_mismatch");
-    return bodyToBuffer(createReadStream(absoluteStoragePath(key), { signal, end: maxBytes }), signal, maxBytes);
+    if (r2Configured() || process.env.VERCEL) throw new Error("receipt_backend_mismatch");
+    return bodyToBuffer(createReadStream(absoluteReceiptPath(key), { signal, end: maxBytes }), signal, maxBytes);
   }
   if (!r2Configured()) throw new Error("receipt_backend_unavailable");
   const client = createR2Client();
@@ -311,7 +222,7 @@ export async function createPrivateReceiptObject(scope: PrivateReceiptScope, obj
   const remote = r2Configured();
   const locator = remote ? `r2:${key}` : key;
   receiptKey(scope, locator);
-  if (!remote && (trimEnv("BLOB_READ_WRITE_TOKEN") || process.env.VERCEL)) throw new Error("immutable_receipt_backend_unavailable");
+  if (!remote && (process.env.VERCEL)) throw new Error("immutable_receipt_backend_unavailable");
   try {
     if (remote) {
       const client = createR2Client();
@@ -319,7 +230,7 @@ export async function createPrivateReceiptObject(scope: PrivateReceiptScope, obj
         ContentLength: bytes.length, ContentType: "application/octet-stream", IfNoneMatch: "*" }), { abortSignal: signal }); }
       finally { client.destroy(); }
     } else {
-      const file = absoluteStoragePath(key);
+      const file = absoluteReceiptPath(key);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, bytes, { flag: "wx", mode: 0o600, signal });
     }
