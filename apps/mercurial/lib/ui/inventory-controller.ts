@@ -1,4 +1,6 @@
+import Decimal from "decimal.js";
 import type { Inventory, InventoryLine, InventoryPatch, MercurialeRow, Unit } from "../contracts";
+import { assessInventoryExport } from "../inventory/export-validation";
 
 export function normalizeDecimalInput(value: string): string | null | undefined {
   const normalized = value.replace(/[\s\u00a0\u202f]/gu, "").replace(",", ".");
@@ -8,6 +10,16 @@ export function normalizeDecimalInput(value: string): string | null | undefined 
 
 export function comparableHistory<T extends { unit: Unit | null }>(rows: T[], unit: Unit | null): T[] {
   return unit ? rows.filter((row) => row.unit === unit) : [];
+}
+
+export function lineReasons(line: InventoryLine): string[] {
+  if (line.quantity === null) return ["Quantité non comptée"];
+  if (new Decimal(line.quantity).isZero()) return [];
+  const reasons: string[] = [];
+  if (!line.description.trim()) reasons.push("Désignation manquante");
+  if (!line.unit) reasons.push("Unité manquante");
+  if (line.unitPrice === null) reasons.push("Prix manquant");
+  return reasons;
 }
 
 type Change = Partial<Pick<InventoryLine, "supplierName" | "supplierReference" | "description" | "unit" | "unitPrice" | "quantity">>;
@@ -41,10 +53,15 @@ export class InventoryController {
   private running: Promise<void> | null = null;
   private listeners = new Set<() => void>();
   private cellDrafts = new Map<string, string>();
+  private exportBlockedLines = new Map<string, InventoryLine>();
+  private exportBlockedIds: string[] = [];
+  private exportTotalBlocked = false;
+  private latestExportAttempt = 0;
   private save: (patch: InventoryPatch) => Promise<Response>;
   draft: Inventory;
   status: "saving" | "saved" | "error" | "conflict" = "saved";
   error: string | null = null;
+  exportFeedbackVersion = 0;
 
   constructor(inventory: Inventory, save: (patch: InventoryPatch) => Promise<Response>) {
     this.confirmed = inventory;
@@ -60,7 +77,10 @@ export class InventoryController {
   private notify() { for (const listener of this.listeners) listener(); }
 
   setCellDraft(key: string, value: string | null): void {
-    if (value === null) this.cellDrafts.delete(key);
+    if (value === null) {
+      this.cellDrafts.delete(key);
+      this.reconcileExportBlockedLines();
+    }
     else this.cellDrafts.set(key, value);
     this.notify();
   }
@@ -68,6 +88,44 @@ export class InventoryController {
   cellDraft(key: string): string | undefined { return this.cellDrafts.get(key); }
   get hasCellDrafts(): boolean { return this.cellDrafts.size > 0; }
   get firstCellDraftKey(): string | undefined { return this.cellDrafts.keys().next().value; }
+
+  get blockedLineIds(): readonly string[] { return this.exportBlockedIds; }
+
+  beginExportAttempt(): number { return ++this.latestExportAttempt; }
+
+  setExportBlockedLines(lineIds: readonly string[], exported: Inventory = this.confirmed, attempt = this.latestExportAttempt): void {
+    if (attempt !== this.latestExportAttempt) return;
+    const lines = new Map(exported.lines.map((line) => [line.id, line]));
+    const exportedAssessment = lineIds.length ? assessInventoryExport(exported) : null;
+    this.exportTotalBlocked = exportedAssessment !== null && !exportedAssessment.ok && exportedAssessment.code === "excel_precision";
+    this.exportBlockedLines = new Map();
+    for (const id of lineIds) {
+      const line = lines.get(id);
+      if (line) this.exportBlockedLines.set(id, { ...line });
+    }
+    this.exportBlockedIds = [...this.exportBlockedLines.keys()];
+    this.reconcileExportBlockedLines();
+    this.exportFeedbackVersion++;
+    this.notify();
+  }
+
+  private reconcileExportBlockedLines(): void {
+    // A rejection stays attached to the exported fields until a complete correction is confirmed.
+    if (!this.exportBlockedLines.size) return;
+    const confirmed = new Map(this.confirmed.lines.map((line) => [line.id, line]));
+    const assessment = assessInventoryExport(this.confirmed);
+    const invalidIds = new Set(assessment.ok ? [] : assessment.lineIds);
+    for (const [id, exported] of this.exportBlockedLines) {
+      const line = confirmed.get(id);
+      const corrected = line && (line.quantity !== exported.quantity || line.description !== exported.description || line.unit !== exported.unit || line.unitPrice !== exported.unitPrice);
+      const hasDraft = [...this.cellDrafts.keys()].some((key) => key.startsWith(`${id}:`));
+      const resolved = this.exportTotalBlocked ? assessment.ok : corrected && !invalidIds.has(id);
+      if (!line || (resolved && !hasDraft)) {
+        this.exportBlockedLines.delete(id);
+      }
+    }
+    if (this.exportBlockedIds.length !== this.exportBlockedLines.size) this.exportBlockedIds = [...this.exportBlockedLines.keys()];
+  }
 
   private enqueue(operation: Operation): void {
     this.operations.push(operation);
@@ -131,6 +189,7 @@ export class InventoryController {
         this.confirmed = payload;
         this.operations.shift();
         this.draft = project(this.confirmed, this.operations);
+        this.reconcileExportBlockedLines();
         this.notify();
       } catch (error) {
         if (this.status === "saving") {
@@ -157,6 +216,7 @@ export class InventoryController {
   reapply(fresh: Inventory): void {
     this.confirmed = fresh;
     this.draft = project(fresh, this.operations);
+    this.reconcileExportBlockedLines();
     this.status = "saved";
     this.error = null;
     this.notify();

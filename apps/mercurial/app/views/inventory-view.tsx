@@ -3,30 +3,21 @@
 import Decimal from "decimal.js";
 import { useEffect, useState } from "react";
 import type { Inventory, InventoryLine, MercurialeRow, Unit } from "@/lib/contracts";
-import { InventoryController, normalizeDecimalInput } from "@/lib/ui/inventory-controller";
+import { InventoryController, lineReasons, normalizeDecimalInput } from "@/lib/ui/inventory-controller";
+
+export { lineReasons };
 
 type Props = {
   controller: InventoryController;
   inventories: Inventory[];
   mercurialeRows: MercurialeRow[];
-  blockedLineIds?: string[];
   onCreate: (date: string) => Promise<void>;
   onSelect: (id: string) => Promise<void>;
   onExport: () => Promise<void>;
   onReapply: () => Promise<void>;
 };
 
-export function lineReasons(line: InventoryLine): string[] {
-  if (line.quantity === null) return ["Quantité non comptée"];
-  if (new Decimal(line.quantity).isZero()) return [];
-  const reasons: string[] = [];
-  if (!line.description.trim()) reasons.push("Désignation manquante");
-  if (!line.unit) reasons.push("Unité manquante");
-  if (line.unitPrice === null) reasons.push("Prix manquant");
-  return reasons;
-}
-
-export function filterInventoryLines(lines: InventoryLine[], filter: "all" | "count" | "complete", blockedLineIds: string[]): InventoryLine[] {
+export function filterInventoryLines(lines: InventoryLine[], filter: "all" | "count" | "complete", blockedLineIds: readonly string[]): InventoryLine[] {
   return lines.filter((line) => filter === "all" || (filter === "count" ? line.quantity === null : lineReasons(line).length > 0 || blockedLineIds.includes(line.id)));
 }
 
@@ -53,24 +44,28 @@ function valueOf(line: InventoryLine): string {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(new Decimal(line.quantity).mul(line.unitPrice).toDecimalPlaces(2).toNumber());
 }
 
-export function InventoryMercurialView({ controller, inventories, mercurialeRows, blockedLineIds = [], onCreate, onSelect, onExport, onReapply }: Props) {
+export function InventoryMercurialView({ controller, inventories, mercurialeRows, onCreate, onSelect, onExport, onReapply }: Props) {
   const [filter, setFilter] = useState<"all" | "count" | "complete">("all");
   const [date, setDate] = useState(controller.draft.date);
   const [creating, setCreating] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addSource, setAddSource] = useState(false);
   const [sourceSearch, setSourceSearch] = useState("");
-  useEffect(() => { if (blockedLineIds.length) setFilter("complete"); }, [blockedLineIds]);
+  const blockedLineIds = controller.blockedLineIds;
+  const exportFeedbackVersion = controller.exportFeedbackVersion;
+  // Route focus on export feedback; acknowledging a correction must not interrupt another cell.
+  useEffect(() => { if (controller.blockedLineIds.length) setFilter("complete"); }, [controller, exportFeedbackVersion]);
   useEffect(() => {
-    if (!blockedLineIds.length) return;
-    const target = document.getElementById(`inventory-line-${blockedLineIds[0]}`);
+    const firstBlockedId = controller.blockedLineIds[0];
+    if (!firstBlockedId) return;
+    const target = document.getElementById(`inventory-line-${firstBlockedId}`);
     target?.scrollIntoView({ block: "center" });
     target?.querySelector<HTMLElement>("input,select,button")?.focus();
-  }, [blockedLineIds, filter]);
+  }, [controller, exportFeedbackVersion, filter]);
   const lines = filterInventoryLines(controller.draft.lines, filter, blockedLineIds);
   const total = controller.draft.lines.reduce((sum, line) => line.quantity !== null && line.unitPrice !== null ? sum.plus(new Decimal(line.quantity).mul(line.unitPrice).toDecimalPlaces(2)) : sum, new Decimal(0));
   const uncounted = controller.draft.lines.filter((line) => line.quantity === null).length;
-  const incomplete = controller.draft.lines.filter((line) => lineReasons(line).length > 0).length;
+  const incomplete = filterInventoryLines(controller.draft.lines, "complete", blockedLineIds).length;
   const selectable = mercurialeRows.filter((row) => `${row.description} ${row.supplierName} ${row.supplierReference ?? ""}`.toLocaleLowerCase("fr-FR").includes(sourceSearch.toLocaleLowerCase("fr-FR")));
   const focusDraft = () => { const key = controller.firstCellDraftKey; if (key) document.getElementById(key)?.focus(); return !!key; };
   return <section className="mercurial-page" aria-labelledby="inventory-title">

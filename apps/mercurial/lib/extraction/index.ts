@@ -24,6 +24,7 @@ import { nativePartyAtoms } from "./native-party-atoms";
 import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 import { nativeCustomerInvoice } from "./native-customer-invoice";
+import { assessInvoice } from "../pricing/assessment";
 
 import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 
@@ -343,6 +344,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       ? nativeCustomerInvoice(pages[0]!, source.id, dependencies.trustedIdentity) : null;
     const nativeImageReview = Boolean(nativeFinancial && pages[0]!.image);
     let invoices: ExtractedInvoice[];
+    let repairedFinancial = false;
     try {
       if (nativeFinancial) {
         const { sourceContext: _sourceContext, ...observation } = nativeFinancial;
@@ -350,6 +352,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       } else invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash, undefined, controller.signal)), source, pages, profile.model);
     }
     catch (error) {
+      repairedFinancial = true;
       if (error instanceof UnassignedPageError) {
         const identities = boundedIdentityContext(error.identities);
         invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
@@ -424,10 +427,57 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         && partyInvoices[0]!.sourceContext?.nativePages[0]?.text === pages[0]!.text
         ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
       const nativeCatalog = nativeCandidate && canInspectNativePartyCatalog(nativeCandidate) && nativePartyAtoms(nativeCandidate) ? nativeCandidate : null;
+      const localCodes = new Set(["quantity_missing", "unit_missing", "quantity_support", "price_basis_support", "package_missing"]);
+      const initialFindings = before.flatMap(invoice => reviewFindings(invoice, dependencies.trustedIdentity));
+      // Only complete first observations with line-local uncertainties can
+      // survive an optional reread timeout. Required repairs and invoice-wide
+      // doubts still fail, and the bound party inspection must finish below.
+      const localRecoveryCandidate = !v3Selected && !repairedFinancial && !nativeFinancial
+        && before.length === 1 && partyInvoices.length === 1 && before[0]!.kind === "purchase_invoice"
+        && before[0]!.currency === "EUR" && before[0]!.lines.every(line => line.kind === "product")
+        && samePages(before[0]!.pages, pages.map(page => page.page))
+        && samePages(before[0]!.sourceContext!.exclusivePages, before[0]!.pages)
+        && initialFindings.some(finding => finding.code === "billing_role")
+        && initialFindings.some(finding => localCodes.has(finding.code))
+        && initialFindings.every(finding => finding.code === "billing_role"
+          || (localCodes.has(finding.code) && finding.scope === "financial" && !finding.blocksInvoice
+            && before[0]!.lines.some(line => line.kind === "product" && line.id === finding.lineId)));
+      const baselineAssessment = localRecoveryCandidate ? assessInvoice(before[0]!, dependencies.trustedIdentity) : null;
+      const optionalRecovery = baselineAssessment?.status === "indeterminate" && baselineAssessment.reconciliation === "matched"
+        && baselineAssessment.reasons.length === 1 && baselineAssessment.reasons[0] === "buyer_billing_role_unestablished";
       const readFinancial = async () => {
-        const financial = parseCompleteResponse(await withinBudget(() => infer(visual, source.hash,
-        `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`,
-        controller.signal)), source, pages, profile.model);
+        const reason = `Recheck the listed observation problems on the supplied images. Read the actual billing/issuer blocks and complete payment instructions across continuation pages, table column headers, shared product headings and each row's quantity, unit, complete compound conditionnement, unit rate and net HT amount. Resolve units and non-content roles only from printed evidence. Do not change a printed number to force arithmetic to balance. The review findings are inspection requests, not source issues to copy: retain only unresolved source uncertainties in issues. A missing optional price basis alone is not an issue when quantity, unit and net HT amount are clear, including for a printed NET rate; preserve the rate and leave an unestablished basis null. Keep any genuinely unresolved value absent or flagged. Preserve every previous invoice and row ID exactly, including repeated rows; additional observed rows may be added. Prior identities and review reasons: ${identityText}`;
+        const recovery = optionalRecovery ? new AbortController() : controller;
+        const relayAbort = () => recovery.abort();
+        const cutoffError = new ExtractionError("timeout", "Optional financial recovery time budget exhausted");
+        let cutoff: ReturnType<typeof setTimeout> | undefined;
+        let raw: unknown;
+        try {
+          if (optionalRecovery) {
+            controller.signal.addEventListener("abort", relayAbort, { once: true });
+            const remaining = deadline - Date.now();
+            const reserve = Math.min(5_000, Math.max(1, Math.floor(remaining * 0.05)));
+            const expired = new Promise<never>((_resolve, reject) => {
+              cutoff = setTimeout(() => {
+                // Reject our own race before aborting transport, so only this
+                // cutoff (never a provider timeout) permits the baseline.
+                reject(cutoffError);
+                recovery.abort();
+              }, Math.max(1, remaining - reserve));
+            });
+            raw = await withinBudget(() => Promise.race([infer(visual, source.hash, reason, recovery.signal), expired]));
+          } else raw = await withinBudget(() => infer(visual, source.hash, reason, controller.signal));
+        } catch (error) {
+          if (optionalRecovery && error === cutoffError && !controller.signal.aborted) {
+            assertBudget();
+            return before;
+          }
+          throw error;
+        } finally {
+          if (cutoff) clearTimeout(cutoff);
+          if (optionalRecovery) controller.signal.removeEventListener("abort", relayAbort);
+        }
+        const financial = parseCompleteResponse(raw, source, pages, profile.model);
         preserveIdentities(priorIdentities(before), financial);
         return applyNativeSales(partyInvoices.length ? preservePartyConflicts(before, financial, dependencies.trustedIdentity) : financial);
       };

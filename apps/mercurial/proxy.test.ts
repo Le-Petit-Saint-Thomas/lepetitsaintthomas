@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 test("proxy denials have a support reference before the API route executes", async () => {
-  const response = await proxy(new NextRequest("https://example.test/api/ledger?token=PRIVATE_QUERY"));
+  const response = await proxy(new NextRequest("https://example.test/api/mercurial/inventories?token=PRIVATE_QUERY"));
   expect(response.status).toBe(401);
   expect(response.headers.get("cache-control")).toBe("no-store");
   const body = await response.json();
@@ -36,7 +36,7 @@ test("page redirects preserve their callback without placing it in logs", async 
 
 test("authorized requests reach the route without an overriding support reference", async () => {
   mocks.session.mockResolvedValueOnce({ user: { id: "private-user" } });
-  const response = await proxy(new NextRequest("https://example.test/api/ledger"));
+  const response = await proxy(new NextRequest("https://example.test/api/mercurial/inventories"));
   expect(response.headers.get("x-middleware-next")).toBe("1");
   expect(response.headers.has("X-Request-Id")).toBe(false);
   expect(records).toEqual([]);
@@ -47,7 +47,7 @@ test("session failures retain safe causal diagnostics and still fail closed", as
     report(new Error("PRIVATE_PROVIDER_PAYLOAD", { cause: Object.assign(new Error("PRIVATE_DATABASE_CREDENTIAL"), { code: "P1001" }) }));
     return null;
   });
-  expect((await proxy(new NextRequest("https://example.test/api/ledger"))).status).toBe(401);
+  expect((await proxy(new NextRequest("https://example.test/api/mercurial/inventories"))).status).toBe(401);
   expect(records).toContainEqual(expect.objectContaining({ event: "authorization.denied", outcome: "failed", error: expect.objectContaining({ cause: expect.objectContaining({ code: "P1001" }) }) }));
   expect(JSON.stringify(records)).not.toContain("PRIVATE_");
 });

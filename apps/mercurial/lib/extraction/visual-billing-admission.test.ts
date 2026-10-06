@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractedInvoiceSchema, type AssessmentIdentity, type ExtractedInvoice, type PdfSource, type VisualPartyObservation } from "../contracts";
 import { assessInvoice } from "../pricing/assessment";
 import { printed, syntheticInvoice } from "../test-fixtures/mercurial";
-import { extractInvoices, type ExtractionDependencies } from "./index";
+import { extractInvoices, ExtractionError, type ExtractionDependencies } from "./index";
 import { responseJsonSchema, responseSchema } from "./response-schema";
 import { reviewFindings } from "./review";
 
@@ -51,6 +51,153 @@ function assigned(invoice: ExtractedInvoice, page: number): ExtractedInvoice {
 }
 const hasBillingFinding = (invoice: ExtractedInvoice, configured = identity) =>
   reviewFindings(invoice, configured).some(finding => finding.code === "billing_role");
+
+describe("complete financial observations when a local reread reaches its deadline", () => {
+  afterEach(() => vi.useRealTimers());
+  const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+  function baseline() {
+    const invoice = uncorroborated();
+    invoice.lines.push({ ...structuredClone(invoice.lines[0]!), id: "line-uncertain", position: 2, quantity: null });
+    invoice.totals = { net: printed("390.72"), tax: printed("78.14"), gross: printed("468.86") };
+    return invoice;
+  }
+  async function run(original: ExtractedInvoice, overrides: Partial<ExtractionDependencies> = {}) {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    let calls = 0;
+    const pending = extractInvoices(source, dependencies({ timeBudgetMs: 200, partyReviewMode: "visual",
+      infer: async (_pages, _hash, _reason, signal) => {
+        signals.push(signal!);
+        if (++calls === 1) { await wait(100); return { complete: true, processedPages: [1], invoices: [structuredClone(original)] }; }
+        return new Promise(() => {});
+      }, inferPartyPanels: async () => { await wait(30); return [observation()]; }, ...overrides,
+    })).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+    await vi.advanceTimersByTimeAsync(201);
+    return { ...await pending, signals, calls };
+  }
+  it.each(["quantity_missing", "unit_missing", "quantity_support", "price_basis_support", "package_missing"])(
+    "preserves the original observations and pricing guards for %s", async code => {
+      const original = baseline(), line = original.lines[1]!;
+      if (code !== "quantity_missing") line.quantity = printed("8");
+      if (code === "unit_missing") line.quantityUnit = null;
+      if (code === "quantity_support") line.quantityUnit = printed("kg", "8 bouteilles");
+      if (code === "price_basis_support") line.priceBasis!.evidence = [{ page: 1, text: "Unclear column" }];
+      if (code === "package_missing") { line.quantityUnit = printed("pack", "8 colis"); line.priceBasis = null; }
+      expect(reviewFindings(original, identity).map(finding => finding.code)).toContain(code);
+      const normallyCompleted = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+        infer: async () => ({ complete: true, processedPages: [1], invoices: [structuredClone(original)] }),
+      }));
+      const guarded = assessInvoice(normallyCompleted.invoices[0]!, identity);
+      const { value, error, signals, calls } = await run(original);
+      expect(error).toBeUndefined();
+      expect(calls).toBe(2);
+      expect(signals[1]!.aborted).toBe(true);
+      expect(signals[0]!.aborted).toBe(false);
+      const invoice = value!.invoices[0]!;
+      expect(invoice.lines).toEqual(original.lines);
+      expect(invoice.totals).toEqual(original.totals);
+      expect(invoice.issues).toEqual(original.issues);
+      expect(invoice.visualPartyReviewRequested).toBe(true);
+      expect(invoice.visualPartyObservation).toEqual(observation());
+      expect(assessInvoice(invoice, identity).lines).toEqual(guarded.lines);
+      expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("24.42000000");
+    });
+  it.each(["opaque issue", "unreconciled total", "negative net", "uncertain charge", "unknown product role", "missing currency", "blank number", "blank supplier", "foreign buyer", "restaurant seller", "source conflict", "no buyer inspection"])(
+    "retains required financial failure for %s", async mode => {
+      const original = baseline();
+      if (mode === "opaque issue") original.issues.push("Uncertain source field");
+      if (mode === "blank number") original.number = printed(" ");
+      if (mode === "blank supplier") original.seller.name = printed(" ");
+      if (mode === "foreign buyer") original.buyer.name = printed("Autre Entreprise");
+      if (mode === "restaurant seller") original.seller.name = printed("Restaurant synthétique");
+      if (mode === "negative net") {
+        original.lines.forEach(line => { line.netAmount = printed("-195.36"); line.quantity = null; });
+        original.totals = { net: printed("-390.72"), tax: printed("-78.14"), gross: printed("-468.86") };
+      }
+      if (mode === "missing currency") original.currency = null;
+      if (mode === "unknown product role") original.lines[0]!.kind = "unknown";
+      if (mode === "source conflict") original.buyer.name = printed("Restaurant synthétique", "Fournisseur : Restaurant synthétique");
+      if (mode === "unreconciled total") original.totals.net = printed("390.75");
+      if (mode === "uncertain charge") original.charges.push({ ...structuredClone(original.lines[0]!), id: "charge-uncertain", kind: "unknown", netAmount: printed("0") });
+      if (mode === "source conflict") expect(reviewFindings(original, identity).map(finding => finding.code)).toContain("party_role");
+      const { value, error } = await run(original, mode === "no buyer inspection" ? { inferPartyPanels: undefined } : {});
+      expect(value).toBeUndefined();
+      expect(error).toMatchObject({ code: "timeout" });
+    });
+  it.each(["missing", "foreign"])("keeps the buyer hold after %s mandatory inspection", async mode => {
+    const candidate = observation();
+    if (mode === "foreign") candidate.sourceHash = "e".repeat(64);
+    const { value, error } = await run(baseline(), { inferPartyPanels: async () => mode === "missing" ? [] : [candidate] });
+    expect(error).toBeUndefined();
+    expect(value!.invoices[0]!.visualPartyReviewRequested).toBe(true);
+    expect(assessInvoice(value!.invoices[0]!, identity).lines.every(line => line.unitPrice === null)).toBe(true);
+  });
+  it("still fails when the mandatory inspection reaches the global deadline", async () => {
+    const { value, error } = await run(baseline(), { inferPartyPanels: async () => new Promise(() => {}) });
+    expect(value).toBeUndefined();
+    expect(error).toMatchObject({ code: "timeout" });
+  });
+  it.each(["invalid_response", "incomplete", "network", "suspended", "timeout"] as const)(
+    "does not turn an ordinary %s provider failure into a completed import", async code => {
+      let calls = 0;
+      const original = baseline();
+      const { value, error } = await run(original, { infer: async () => {
+        if (++calls === 1) { await wait(100); return { complete: true, processedPages: [1], invoices: [structuredClone(original)] }; }
+        throw new ExtractionError(code, "Synthetic provider failure");
+      } });
+      expect(value).toBeUndefined();
+      expect(error).toMatchObject({ code });
+    });
+  it("fails on caller cancellation while optional recovery is running", async () => {
+    const controller = new AbortController();
+    const result = run(baseline(), { signal: controller.signal, inferPartyPanels: async () => { await wait(180); return [observation()]; } });
+    setTimeout(() => controller.abort(), 198);
+    const { value, error } = await result;
+    expect(value).toBeUndefined();
+    expect(error).toMatchObject({ code: "timeout" });
+  });
+  it("cannot merge a late recovery that ignores cancellation", async () => {
+    const original = baseline();
+    let calls = 0, completeRecovery: (value: unknown) => void = () => {};
+    const { value, error } = await run(original, { infer: async () => {
+      if (++calls === 1) { await wait(100); return { complete: true, processedPages: [1], invoices: [structuredClone(original)] }; }
+      return new Promise(resolve => { completeRecovery = resolve; });
+    } });
+    expect(error).toBeUndefined();
+    const retained = JSON.stringify(value);
+    const revised = structuredClone(original);
+    revised.issues.push("Late conflicting source observation");
+    completeRecovery({ complete: true, processedPages: [1], invoices: [revised] });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(JSON.stringify(value)).toBe(retained);
+    expect(value!.invoices[0]!.issues).toEqual([]);
+  });
+  it("uses a successful reread rather than the incomplete first row", async () => {
+    const original = baseline(), revised = structuredClone(original);
+    revised.lines[1]!.quantity = printed("8");
+    let calls = 0;
+    const { value, error } = await run(original, { infer: async () => {
+      await wait(++calls === 1 ? 100 : 30);
+      return { complete: true, processedPages: [1], invoices: [structuredClone(calls === 1 ? original : revised)] };
+    } });
+    expect(error).toBeUndefined();
+    expect(value!.invoices[0]!.lines).toEqual(revised.lines);
+    expect(assessInvoice(value!.invoices[0]!, identity).lines.map(line => line.unitPrice)).toEqual(["24.42000000", "24.42000000"]);
+  });
+  it("does not promote a repaired malformed response into an optional baseline", async () => {
+    const original = baseline();
+    let calls = 0;
+    const { value, error } = await run(original, { infer: async () => {
+      if (++calls === 1) { await wait(100); return { broken: true }; }
+      if (calls === 2) return { complete: true, processedPages: [1], invoices: [structuredClone(original)] };
+      return new Promise(() => {});
+    } });
+    expect(calls).toBe(3);
+    expect(value).toBeUndefined();
+    expect(error).toMatchObject({ code: "timeout" });
+  });
+});
 
 describe("visual corroboration through extraction and assessment", () => {
   it.each(["whole buyer", "missing buyer", "partial buyer", "unmarked person", "conflicting legal ID", "foreign invoice", "historical native obligation"])(

@@ -4,29 +4,15 @@ export const GMAIL_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 export const GMAIL_REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
 export const GMAIL_API_BASE = "https://gmail.googleapis.com/gmail/v1";
 
-export const HISTORY_MONTH_OPTIONS = [8, 12, 18, 24] as const;
-export type HistoryMonths = (typeof HISTORY_MONTH_OPTIONS)[number];
-
 export interface GmailRuntimeConfig {
   clientId: string;
   clientSecret: string;
   redirectURI: string;
   cronSecret: string;
-  initialSyncDays: number;
 }
 
 export function gmailCronSecret(): string {
   return process.env.GMAIL_CRON_SECRET?.trim() || process.env.CRON_SECRET?.trim() || "";
-}
-
-export function daysForHistoryMonths(months: number): number {
-  const bounded = Number.isFinite(months) ? Math.min(24, Math.max(1, months)) : 12;
-  return Math.round(bounded * 30.4375);
-}
-
-export function gmailInitialSyncDays(): number {
-  const parsedDays = Number.parseInt(process.env.GMAIL_INITIAL_SYNC_DAYS ?? String(daysForHistoryMonths(12)), 10);
-  return Number.isInteger(parsedDays) ? Math.min(daysForHistoryMonths(24), Math.max(7, parsedDays)) : daysForHistoryMonths(12);
 }
 
 export function formatGmailDate(value: Date): string {
@@ -58,7 +44,6 @@ export function gmailConfig(requestURL?: string): GmailRuntimeConfig {
     clientSecret: required(process.env.GOOGLE_CLIENT_SECRET, "GOOGLE_CLIENT_SECRET"),
     redirectURI,
     cronSecret: gmailCronSecret(),
-    initialSyncDays: gmailInitialSyncDays(),
   };
 }
 

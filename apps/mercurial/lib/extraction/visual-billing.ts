@@ -15,6 +15,7 @@ export const label = (text: string) => normalized(text).normalize("NFKD").replac
 const exactName = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const rows = (text: string) => text.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length;
+const D = Decimal.clone({ precision: 120, rounding: Decimal.ROUND_HALF_UP });
 export const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
 export const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
 const billingRoles = "adresse (?:de )?facturation|facture a|facturation|bill(?:ed)? to|billing (?:address|recipient)|client|acheteur|buyer|customer";
@@ -232,6 +233,7 @@ function consumeFields(lines: string[]): { rest: string[]; count: number } | nul
 /** Every field and remaining literal row must be accounted for. Explicit
  * contacts need no bank context; unexplained names and roles still veto. */
 export function neutralPayment(lines: string[]): boolean {
+  if (settlementTerms(lines)) return true;
   if (lines.length === 4) {
     const certification = lines[0]!.match(/^Nos produits sont tous issus de l'agriculture biologique certifi[eé] par [\p{L} ]{1,64} FR BIO \d{2}\. Retrouvez notre certification sur (https?:\/\/[^\s<>]+)$/u);
     const bank = lines[2]!.match(/^(IBAN\s*:\s*[^\n]+?)\s+(?:-|\/)\s+(BIC\s*:\s*[A-Z\d]{8,11})$/u);
@@ -250,6 +252,12 @@ export function neutralPayment(lines: string[]): boolean {
       || /^(?:(?:objet si vous n'etes pas en mandat sepa )?attention changement de banque pour les virements|pour les prelevements vous n'avez rien a faire)$/.test(value)
       || contactLine(line);
   });
+}
+
+/** The whole standard settlement notice has no recipient or bank ownership
+ * authority. Any appended identity or unexplained clause remains unsupported. */
+function settlementTerms(lines: string[]): boolean {
+  return /^Escompte pour règlement anticipé : \d+(?:[.,]\d+)?% En cas de retard de paiement, une pénalité égale à \d+ fois le taux d'intérêt légal sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\. Pour les professionnels, une indemnité minimum forfaitaire de \d+ euros pour frais de recouvrement sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\.$/u.test(lines.join(" "));
 }
 
 export function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean {
@@ -318,6 +326,15 @@ function nativeCustomerMetadataPanel(panel: Panel, invoice: ExtractedInvoice): b
   return panel.lines.length > 0 && panel.lines.every(line => allowed.includes(label(line.text)));
 }
 
+/** A counter inside a whole legal footer is metadata only when its complete
+ * literal row and invoice-relative position match that same native page. */
+function nativeIssuerPageCounter(text: string, page: number, invoice: ExtractedInvoice): boolean {
+  const counter = text.trim().match(/^(?:Page\s*)?(\d+)\s*(?:\/|sur|of)\s*(\d+)$/iu);
+  if (!counter || Number(counter[1]) !== invoice.pages.indexOf(page) + 1 || Number(counter[2]) !== invoice.pages.length) return false;
+  return Boolean(invoice.sourceContext?.exclusivePages.includes(page)
+    && invoice.sourceContext.nativePages.some(native => native.page === page && rows(native.text).some(line => label(line) === label(text))));
+}
+
 function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames: readonly string[], nativeIssuerRows?: string[]): boolean {
   const name = label(invoice.seller.name!.value);
   const named = (line: string) => issuerName(line, name);
@@ -376,7 +393,8 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
       return true;
     });
   };
-  if (!panels.every(panel => businessParts(panel.lines.map(line => line.text)).every(supportedBusinessLine) || branded(panel) || issuerBrandPanel(panel, invoice, buyerNames))) return false;
+  if (!panels.every(panel => panel.lines.every(line => nativeIssuerPageCounter(line.text, panel.page, invoice)
+    || businessParts([line.text]).every(supportedBusinessLine)) || branded(panel) || issuerBrandPanel(panel, invoice, buyerNames))) return false;
   const nativeNamedBlocks = nativeIssuerRows ? [nativeIssuerRows] : (invoice.sourceContext?.nativePages ?? []).flatMap(page => page.text.split(/\n\s*\n/)
     .flatMap(text => splitNativeBillingScope(rows(text))).filter(block => block.some(named)));
   // Positive native support is narrower than source contradiction checking.
@@ -399,16 +417,18 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   return true;
 }
 
-type InterleavedHeader = { end: number; metadata: string[]; brand?: string; buyerIds: BuyerLegalIdentifier[] };
+type InterleavedHeader = { end: number; metadata: string[]; pairedMetadata?: string[]; brand?: string; buyerIds: BuyerLegalIdentifier[] };
 
 /** Consume a complete bounded source layout, not a selection of convenient
  * cells. The visual issuer is independently checked before this is used.
  * Source text and every later recipient scope remain unchanged. */
 function nativeInterleavedHeader(invoice: ExtractedInvoice, record: BuyerPostalIdentity, issuers: Panel[]): InterleavedHeader | null {
   const context = invoice.sourceContext;
-  if (!context || context.exclusivePages.length !== 1 || context.nativePages.length !== 1
-    || context.exclusivePages[0] !== context.nativePages[0]!.page || invoice.pages.length !== 1
-    || invoice.pages[0] !== context.nativePages[0]!.page || context.nativePages[0]!.text.length > 8192) return null;
+  if (!context || !invoice.pages.length || context.exclusivePages.length !== invoice.pages.length
+    || context.nativePages.length !== invoice.pages.length || !unique(invoice.pages)
+    || !unique(context.nativePages.map(page => page.page))
+    || context.nativePages.some((page, index) => page.page !== invoice.pages[index]
+      || !context.exclusivePages.includes(page.page) || page.text.length > 8192)) return null;
   const source = context.nativePages[0]!.text.split(/\r?\n/u).map(line => line.trim());
   const cells = (line: string) => line.split("|").map(value => value.trim());
   const sameIssuer = (lines: string[]) => issuers.some(panel => panel.lines.length === lines.length
@@ -430,8 +450,9 @@ function nativeInterleavedHeader(invoice: ExtractedInvoice, record: BuyerPostalI
       || (!vat && (!/^n[°o]\s*de tva intracom\s*:\s*$/iu.test(header[9]!) || invoice.buyer.taxId))
       || !/^date de livraison\s*:\s*\d{2}\/\d{2}\/\d{4}$/u.test(headingText(header[10]!))
       || !validDate(header[10]!.slice(header[10]!.indexOf(":") + 1).trim()) || !table(source[start + 11]!)) return null;
-    return { end: start + 11, buyerIds, metadata: [header[0]!, header[2]!, header[3]!, datePostal[0]!, header[7]!, ...controls,
-      header[9]!, header[10]!] };
+    return { end: start + 11, buyerIds, metadata: [header[0]!, header[2]!, header[3]!, datePostal[0]!, header[7]!, ...cells(header[7]!), ...controls,
+      header[9]!, header[10]!], pairedMetadata: [`Numéro : ${header[3]}`, `Code client : ${controls[0]}`,
+      `Date d'échéance : ${controls[1]}`, `Mode de règlement : ${controls[2]}`] };
   }
   if (source.length < 14 || !table(source[13]!)) return null;
   const names = cells(source[1]!), localities = cells(source[5]!), terms = cells(source[11]!);
@@ -457,7 +478,23 @@ function nativeInterleavedHeader(invoice: ExtractedInvoice, record: BuyerPostalI
 /** Only complete known rows partition the native financial remainder. A raw
  * quote, a coincident number, or a person-like spelling never proves row role. */
 function nativeInterleavedRemainder(invoice: ExtractedInvoice, header: InterleavedHeader, issuers: Panel[], ancillary: Panel[]): boolean {
-  const source = invoice.sourceContext!.nativePages[0]!.text.split(/\r?\n/u).map(line => line.trim()).slice(header.end);
+  const pages = invoice.sourceContext!.nativePages;
+  const sources: string[][] = [];
+  for (const [index, page] of pages.entries()) {
+    const lines = rows(page.text);
+    if (pages.length > 1) {
+      const counters = lines.filter(line => /^(?:page\s*)?\d+\s*(?:\/|sur|of)\s*\d+$/iu.test(line));
+      if (counters.length !== 1 || !new RegExp(`^(?:page\\s*)?${index + 1}\\s*(?:/|sur|of)\\s*${pages.length}$`, "iu").test(counters[0]!)) return false;
+    }
+    if (index > 0) {
+      // A continuation owns a complete invoice frame and repeats the goods
+      // table. A matching number elsewhere cannot hide an unrelated page.
+      if (!/^(?:facture|invoice)\s+(?:n[°o.]\s*)?[\p{L}\d/_.-]+$/iu.test(lines[0] ?? "")
+        || !invoiceFramesAgree(lines[0]!, invoice.number!.value, true, invoice.date?.value)
+        || label(lines[1] ?? "") !== label(rows(pages[0]!.text)[header.end] ?? "")) return false;
+    }
+    sources.push(index === 0 ? page.text.split(/\r?\n/u).map(line => line.trim()).slice(header.end) : lines.slice(2));
+  }
   const cells = (line: string) => line.split("|").map(value => value.trim());
   const decimal = (text: string) => {
     const match = text.trim().match(/^(-?\d+)(?:[.,](\d+))?(?:\s*€)?$/u);
@@ -472,60 +509,67 @@ function nativeInterleavedRemainder(invoice: ExtractedInvoice, header: Interleav
     const field = text.match(/^(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g|l|piece)$/iu);
     if (!field || !product.quantity || !product.quantityUnit) return false;
     if (label(product.quantityUnit.value) === label(field[3]!))
-      return new Decimal(decimal(field[1]!)!).mul(decimal(field[2]!)!).eq(product.quantity.value);
+      return new D(decimal(field[1]!)!).mul(decimal(field[2]!)!).eq(product.quantity.value);
     return product.quantityUnit.value === "pack" && amount(field[1]!, product.quantity.value)
       && product.packFactors.length === 1 && product.packFactors[0]!.fromUnit === "pack"
       && label(product.packFactors[0]!.toUnit) === label(field[3]!) && amount(field[2]!, product.packFactors[0]!.factor);
   };
   const used = new Set<string>();
-  let closed = false;
-  for (let index = 0; index < source.length; index++) {
-    const line = source[index]!;
-    if (!line) continue;
-    const fields = cells(line), value = label(line);
-    if (index === 0 && /^(?:code \| description \| qte \| p u ht \| montant ht \| tva \| % rem|ref \| designation \| bio \| prix ht \| quantite \| montant € ht tva)$/u.test(value)) continue;
-    if (!closed && fields.length >= 5 && products.some(product => product.supplierReference?.value === fields[0])) {
-      const candidate = products.find(product => !used.has(product.id) && product.supplierReference?.value === fields[0]
-        && (fields.length === 6 || fields.length === 7
-          ? amount(fields[2]!, product.quantity?.value) && amount(fields[3]!, product.unitPrice?.value) && amount(fields[4]!, product.netAmount?.value)
-            && decimal(fields[5]!) !== null && (fields.length === 6 ? !product.discounts.length
-              : product.discounts.length === 1 && product.discounts[0]!.kind === "percent" && amount(fields[6]!, product.discounts[0]!.value))
-          : fields.length === 5 && /^(?:oui|non)$/u.test(label(fields[1]!))
-            && /^\d+(?:[.,]\d+)?\s*€\s*\/\s*(?:kg|g|l|piece)$/u.test(headingText(fields[2]!))
-            && amount(fields[2]!.split("€")[0]!, product.unitPrice?.value)
-            && farmQuantity(fields[3]!, product)
-            && /^\d+(?:[.,]\d+)?\s+\d+(?:[.,]\d+)?$/u.test(fields[4]!)
-            && amount(fields[4]!.split(/\s/u)[0]!, product.netAmount?.value)));
-      if (!candidate) return false;
-      let description = fields.length === 5 ? source[++index] ?? "" : fields[1]!;
-      for (let continuation = 0; label(description) !== label(candidate.description.value) && continuation < 3; continuation++) {
-        if (!label(candidate.description.value).startsWith(`${label(description)} `) || !source[index + 1] || source[index + 1]!.includes("|")) return false;
-        description += ` ${source[++index]}`;
+  // Wrapped fields own only rows printed on their page. Stripping a repeated
+  // frame must not give an unmarked continuation a label from another page.
+  for (const source of sources) {
+    let closed = false;
+    for (let index = 0; index < source.length; index++) {
+      const line = source[index]!;
+      if (!line) continue;
+      const fields = cells(line), value = label(line);
+      if (index === 0 && /^(?:code \| description \| qte \| p u ht \| montant ht \| tva \| % rem|ref \| designation \| bio \| prix ht \| quantite \| montant € ht tva)$/u.test(value)) continue;
+      if (!closed && fields.length >= 5 && products.some(product => product.supplierReference?.value === fields[0])) {
+        const candidate = products.find(product => !used.has(product.id) && product.supplierReference?.value === fields[0]
+          && (fields.length === 6 || fields.length === 7
+            ? amount(fields[2]!, product.quantity?.value) && amount(fields[3]!, product.unitPrice?.value) && amount(fields[4]!, product.netAmount?.value)
+              && decimal(fields[5]!) !== null && (fields.length === 6 ? !product.discounts.length
+                : product.discounts.length === 1 && product.discounts[0]!.kind === "percent" && amount(fields[6]!, product.discounts[0]!.value))
+            : fields.length === 5 && /^(?:oui|non)$/u.test(label(fields[1]!))
+              && /^\d+(?:[.,]\d+)?\s*€\s*\/\s*(?:kg|g|l|piece)$/u.test(headingText(fields[2]!))
+              && amount(fields[2]!.split("€")[0]!, product.unitPrice?.value)
+              && farmQuantity(fields[3]!, product)
+              && /^\d+(?:[.,]\d+)?\s+\d+(?:[.,]\d+)?$/u.test(fields[4]!)
+              && amount(fields[4]!.split(/\s/u)[0]!, product.netAmount?.value)));
+        if (!candidate) return false;
+        let description = fields.length === 5 ? source[++index] ?? "" : fields[1]!;
+        for (let continuation = 0; label(description) !== label(candidate.description.value) && continuation < 3; continuation++) {
+          if (!label(candidate.description.value).startsWith(`${label(description)} `) || !source[index + 1] || source[index + 1]!.includes("|")) return false;
+          description += ` ${source[++index]}`;
+        }
+        if (label(description) !== label(candidate.description.value)) return false;
+        used.add(candidate.id);
+        continue;
       }
-      if (label(description) !== label(candidate.description.value)) return false;
-      used.add(candidate.id);
-      continue;
+      if (!closed && /^livraison du\s+\d{2}\/\d{2}\/\d{4}$/u.test(headingText(line)) && date(line.slice(-10))) continue;
+      if (!closed && fields.length === 5 && /^transforme de\s*:\s*bon de livraison n[°o]\s+[a-z\d._/-]+ du$/u.test(headingText(fields[0]!))
+        && fields.slice(1).every(field => decimal(field) === "0") && date((source[index + 1] ?? "").replace(/\.$/u, ""))) { index++; continue; }
+      closed = true;
+      if (neutralPayment(source.slice(index, index + 4))) { index += 3; continue; }
+      if (known.some(observed => label(observed) === value) || issuerLegalLine(line, invoice)) continue;
+      if (/^(?:page\s*1\s*\/\s*1|1 sur 1|document cree par \| logiciels de gestion d'entreprise|base ht \| taux \| tva)$/u.test(value)
+        || pages.length > 1 && /^(?:page\s*)?\d+\s*(?:\/|sur|of)\s*\d+$/iu.test(line)) continue;
+      if (fields.length === 5 && label(fields[0]!) === "sous total" && [fields[1], fields[2], fields[4]].every(field => decimal(field!) === "0")
+        && amount(fields[3]!, products.filter(product => used.has(product.id)).reduce((sum, product) => sum.plus(product.netAmount!.value), new D(0)).toFixed())) continue;
+      if (fields.length === 3 && fields.every(field => decimal(field.replace(/%$/u, "")) !== null)) continue;
+      if (fields.length === 5 && value.startsWith("taux | base ht | montant tva | total ht |") && amount(fields[4]!, invoice.totals.net?.value)) continue;
+      if (fields.length === 2 && /^(?:total ht|total net ht)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.net?.value)) continue;
+      if (fields.length === 2 && /^(?:tva|total tva)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.tax?.value)) continue;
+      if (fields.length === 2 && /^(?:total ttc|net a payer)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.gross?.value)) continue;
+      if (fields.length === 2 && /^sous.total livraison \d+ \d+(?:[.,]\d+)? (?:kg|g|l|piece)$/u.test(headingText(fields[0]!)) && decimal(fields[1]!) !== null) continue;
+      if (fields.length === 2 && /^(?:remise \d+(?:[.,]\d+)?%|port ht)$/u.test(headingText(fields[0]!))
+        && invoice.charges.some(charge => label(charge.description.value).startsWith(label(fields[0]!)) && amount(fields[1]!, charge.netAmount?.value))) continue;
+      const notice = `${line} ${source[index + 1] ?? ""}`;
+      if (settlementTerms([notice])) { index++; continue; }
+      const quality = line.match(/^L'ensemble des cafés torréfiés par ([\p{L} &]+) sont des cafés de spécialité \(\d+% de la production mondiale, cafés traçables, qualité gustative riche\)$/u);
+      if (quality && label(quality[1]!) === label(invoice.seller.name!.value).replace(/^(?:sarl|sas|sasu|eurl|sa)\s+/u, "")) continue;
+      return false;
     }
-    if (!closed && /^livraison du\s+\d{2}\/\d{2}\/\d{4}$/u.test(headingText(line)) && date(line.slice(-10))) continue;
-    if (!closed && fields.length === 5 && /^transforme de\s*:\s*bon de livraison n[°o]\s+[a-z\d._/-]+ du$/u.test(headingText(fields[0]!))
-      && fields.slice(1).every(field => decimal(field) === "0") && date((source[index + 1] ?? "").replace(/\.$/u, ""))) { index++; continue; }
-    closed = true;
-    if (neutralPayment(source.slice(index, index + 4))) { index += 3; continue; }
-    if (known.some(observed => label(observed) === value) || issuerLegalLine(line, invoice)) continue;
-    if (/^(?:page\s*1\s*\/\s*1|1 sur 1|document cree par \| logiciels de gestion d'entreprise|base ht \| taux \| tva)$/u.test(value)) continue;
-    if (fields.length === 3 && fields.every(field => decimal(field.replace(/%$/u, "")) !== null)) continue;
-    if (fields.length === 5 && value.startsWith("taux | base ht | montant tva | total ht |") && amount(fields[4]!, invoice.totals.net?.value)) continue;
-    if (fields.length === 2 && /^(?:total ht|total net ht)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.net?.value)) continue;
-    if (fields.length === 2 && /^(?:tva|total tva)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.tax?.value)) continue;
-    if (fields.length === 2 && /^(?:total ttc|net a payer)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.gross?.value)) continue;
-    if (fields.length === 2 && /^sous.total livraison \d+ \d+(?:[.,]\d+)? (?:kg|g|l|piece)$/u.test(headingText(fields[0]!)) && decimal(fields[1]!) !== null) continue;
-    if (fields.length === 2 && /^(?:remise \d+(?:[.,]\d+)?%|port ht)$/u.test(headingText(fields[0]!))
-      && invoice.charges.some(charge => label(charge.description.value).startsWith(label(fields[0]!)) && amount(fields[1]!, charge.netAmount?.value))) continue;
-    const notice = `${line} ${source[index + 1] ?? ""}`;
-    if (/^Escompte pour règlement anticipé : \d+(?:[.,]\d+)?% En cas de retard de paiement, une pénalité égale à \d+ fois le taux d'intérêt légal sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\. Pour les professionnels, une indemnité minimum forfaitaire de \d+ euros pour frais de recouvrement sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\.$/u.test(notice)) { index++; continue; }
-    const quality = line.match(/^L'ensemble des cafés torréfiés par ([\p{L} &]+) sont des cafés de spécialité \(\d+% de la production mondiale, cafés traçables, qualité gustative riche\)$/u);
-    if (quality && label(quality[1]!) === label(invoice.seller.name!.value).replace(/^(?:sarl|sas|sasu|eurl|sa)\s+/u, "")) continue;
-    return false;
   }
   return products.length > 0 && used.size === products.length;
 }
@@ -562,11 +606,11 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
       && !record.buyerNames.some(name => normalized(name) === normalized(line))
       && !record.countryNames.some(country => normalized(country) === normalized(line)))) return false;
   }
-  for (const page of pages) {
+  const header = requireNativeBilling ? null : nativeInterleavedHeader(invoice, record, issuers);
+  if (header && !nativeInterleavedRemainder(invoice, header, issuers, ancillary)) return false;
+  if (header) observedIds.push(...header.buyerIds);
+  for (const [pageIndex, page] of pages.entries()) {
     if (!invoiceFramesAgree(page.text, invoice.number!.value, false, invoice.date?.value)) return false;
-    const header = requireNativeBilling ? null : nativeInterleavedHeader(invoice, record, issuers);
-    if (header && !nativeInterleavedRemainder(invoice, header, issuers, ancillary)) return false;
-    if (header) observedIds.push(...header.buyerIds);
     // Literal printed scope boundaries work even when a PDF has no blank
     // paragraphs. Table rows are never used as party proof, but every later
     // buyer/shipping scope is still inspected, including its trailing names.
@@ -575,7 +619,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
       || line.split("|").some(cell => /^(?:description|designation)$/.test(label(cell)));
     const sections: string[][] = [];
     let section: string[] = [];
-    for (const line of page.text.split(/\r?\n/).slice(header?.end ?? 0)) {
+    for (const line of page.text.split(/\r?\n/).slice(pageIndex === 0 ? header?.end ?? 0 : 0)) {
       const boundary = !line.trim() || goods(line) || shippingHeading.test(headingText(line)) || billingHeading.test(headingText(line))
         || issuerName(line, label(invoice.seller.name!.value))
         || /^(?:notes|objet|moyen de reglement|banque)\s*:/.test(headingText(line));
@@ -681,6 +725,14 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
       || issuerBrandPanel(panel, invoice, identity.buyerNames)
       || nativeCustomer === true && nativeCustomerMetadataPanel(panel, invoice)
       || interleaved && lines.length > 0 && lines.every(line => interleaved.metadata.some(source => label(source) === label(line)))
+      // The complete native header binds these labels to their adjacent values.
+      // Joined visual fields remain metadata only on that header's own page.
+      || interleaved && panel.page === invoice.pages[0] && lines.length > 0
+        && lines.every(line => [...interleaved.metadata, ...interleaved.pairedMetadata ?? []].some(source => label(source) === label(line)))
+      // The complete remainder already checked this page's repeated frame.
+      // It accounts for metadata only on that continuation, never a new party.
+      || interleaved && panel.page !== invoice.pages[0] && lines.length === 1
+        && invoice.sourceContext!.nativePages.some(page => page.page === panel.page && label(rows(page.text)[0]!) === label(lines[0]!))
       || interleaved?.brand && lines.length === 1 && label(lines[0]!) === label(interleaved.brand)
       || lines.length > 0 && lines.every(line => neutralInvoiceMetadata(line, invoice))
       || lines.every(line => attention(line) || contactLine(line)) || issuerSupported([panel], invoice, identity.buyerNames)) continue;

@@ -1,16 +1,17 @@
 import { logEvent, logRef, setLogContext, withRouteLog } from "@/lib/server-log";
-import { requireApiSession } from "@/lib/auth-api";
-import { disconnectGmailConnection, listGmailConnections } from "@/lib/gmail/service";
+import { authenticatedMercurial, MercurialHttpError } from "@/lib/mercurial/http";
+import { disconnectGmailConnection } from "@/lib/gmail/connections";
+import { listMercurialGmailConnections } from "@/lib/imports/gmail";
 
 export const runtime = "nodejs";
 
 export const DELETE = withRouteLog("gmail.disconnect", async function DELETE(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
-  const authorization = await requireApiSession();
-  if (authorization.response) return authorization.response;
-  const { id } = await context.params;
-  setLogContext({ connectionRef: logRef(id) });
-  const removed = await disconnectGmailConnection(authorization.session.user.id, id);
-  logEvent("gmail.disconnect", { outcome: removed ? "success" : "denied", stage: "connection", reason: removed ? undefined : "not_found" });
-  if (!removed) return Response.json({ error: "Connexion Gmail introuvable." }, { status: 404 });
-  return Response.json({ connections: await listGmailConnections(authorization.session.user.id) }, { headers: { "Cache-Control": "no-store" } });
+  return authenticatedMercurial(request, async owner => {
+    const { id } = await context.params;
+    setLogContext({ connectionRef: logRef(id) });
+    const removed = await disconnectGmailConnection(owner, id);
+    logEvent("gmail.disconnect", { outcome: removed ? "success" : "denied", stage: "connection", reason: removed ? undefined : "not_found" });
+    if (!removed) throw new MercurialHttpError(404, "Connexion Gmail introuvable.", "not_found");
+    return Response.json({ connections: await listMercurialGmailConnections(owner) });
+  });
 });

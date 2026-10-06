@@ -4,8 +4,7 @@ const getSession = vi.hoisted(() => vi.fn());
 const listMercurialGmailConnections = vi.hoisted(() => vi.fn());
 const synchronizeAllMailboxesMercurial = vi.hoisted(() => vi.fn());
 const synchronizeMailboxMercurial = vi.hoisted(() => vi.fn());
-const matchEstablishmentLedger = vi.hoisted(() => vi.fn());
-const matchConnectedMailboxLedgers = vi.hoisted(() => vi.fn());
+const disconnectGmailConnection = vi.hoisted(() => vi.fn());
 
 vi.mock("@lpst/mercurial-auth/server", () => ({ getSession }));
 vi.mock("@/lib/imports/gmail", () => ({
@@ -13,12 +12,7 @@ vi.mock("@/lib/imports/gmail", () => ({
   synchronizeAllMailboxesMercurial,
   synchronizeMailboxMercurial,
 }));
-vi.mock("@/lib/auto-match", () => ({
-  matchEstablishmentLedger,
-  matchConnectedMailboxLedgers,
-}));
-vi.mock("@/lib/ai/typesafe", () => ({ matchProductWithTypeSafe: vi.fn() }));
-
+vi.mock("@/lib/gmail/connections", () => ({ disconnectGmailConnection }));
 vi.mock("@/lib/mercurial/data", async (original) => ({
   ...(await original<typeof import("@/lib/mercurial/data")>()),
   accessContextForUser: async (userId: string) => ({
@@ -30,10 +24,12 @@ vi.mock("@/lib/mercurial/data", async (original) => ({
 import { GET as getConnections } from "./route";
 import { GET as cron } from "../cron/mailboxes/route";
 import { POST as manualSync } from "./[id]/sync/route";
+import { DELETE as disconnect } from "./[id]/route";
 
 beforeEach(() => {
   getSession.mockReset();
   listMercurialGmailConnections.mockReset().mockResolvedValue([]);
+  disconnectGmailConnection.mockReset().mockResolvedValue(true);
   synchronizeAllMailboxesMercurial.mockReset().mockResolvedValue({
     attempted: 1,
     completed: 1,
@@ -52,22 +48,39 @@ beforeEach(() => {
     failures: 0,
     historyExpired: false,
   });
-  matchEstablishmentLedger.mockReset().mockResolvedValue({
-    processed: 0,
-    matched: 0,
-    created: 0,
-    confirmed: 0,
-    remaining: 0,
-  });
-  matchConnectedMailboxLedgers
-    .mockReset()
-    .mockResolvedValue({ users: 0, summaries: [] });
   process.env.GMAIL_CRON_SECRET = "synthetic-cron-secret";
   process.env.GOOGLE_CLIENT_ID = "synthetic-client";
   process.env.GOOGLE_CLIENT_SECRET = "synthetic-secret";
 });
 
 describe("APIs Gmail", () => {
+  test("disconnect uses tenant-scoped ownership and the current progress projection", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-1" } });
+    const response = await disconnect(new Request("http://localhost:3000/api/mailboxes/connection-1", { method: "DELETE" }),
+      { params: Promise.resolve({ id: "connection-1" }) });
+    expect(response.status).toBe(200);
+    expect(disconnectGmailConnection).toHaveBeenCalledWith({ userId: "user-1", establishmentId: "tenant" }, "connection-1");
+    expect(listMercurialGmailConnections).toHaveBeenCalledWith({ userId: "user-1", establishmentId: "tenant" });
+    expect(await response.json()).toEqual({ connections: [] });
+  });
+
+  test("disconnect denies an untrusted mutation origin before revocation", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-1" } });
+    const response = await disconnect(new Request("http://localhost:3000/api/mailboxes/connection-1", {
+      method: "DELETE", headers: { origin: "https://untrusted.example.test" },
+    }), { params: Promise.resolve({ id: "connection-1" }) });
+    expect(response.status).toBe(403);
+    expect(disconnectGmailConnection).not.toHaveBeenCalled();
+  });
+
+  test("disconnect keeps an unknown or foreign mailbox private", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-1" } });
+    disconnectGmailConnection.mockResolvedValue(false);
+    const response = await disconnect(new Request("http://localhost:3000/api/mailboxes/unknown", { method: "DELETE" }),
+      { params: Promise.resolve({ id: "unknown" }) });
+    expect(response.status).toBe(404);
+    expect(listMercurialGmailConnections).not.toHaveBeenCalled();
+  });
   test("refuse l'état des boîtes sans session", async () => {
     getSession.mockResolvedValue(null);
     const response = await getConnections(
@@ -201,7 +214,5 @@ describe("APIs Gmail", () => {
       "user-1",
       { resumeSuspended: true },
     );
-    expect(matchEstablishmentLedger).not.toHaveBeenCalled();
-    expect(matchConnectedMailboxLedgers).not.toHaveBeenCalled();
   });
 });

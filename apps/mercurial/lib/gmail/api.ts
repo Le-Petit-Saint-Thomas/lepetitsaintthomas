@@ -52,14 +52,6 @@ export interface GmailPage<T> {
   nextPageToken?: string;
 }
 
-export interface GmailAttachmentPart {
-  partPath: string;
-  filename: string;
-  mimeType: string;
-  attachmentId?: string;
-  data?: string;
-}
-
 async function request<T>(fetcher: typeof fetch, accessToken: string, path: string, init?: RequestInit): Promise<T> {
   const response = await fetcher(`${GMAIL_API_BASE}${path}`, {
     ...init,
@@ -95,31 +87,6 @@ export function createGmailApi(fetcher: typeof fetch = fetch): GmailApi {
   };
 }
 
-function normalizeFilename(value: string | undefined, fallback: string): string {
-  const basename = (value ?? "").split(/[\\/]/u).at(-1)?.trim() ?? "";
-  return basename.replace(/[\u0000-\u001f<>:"|?*]/gu, "_").slice(0, 180) || fallback;
-}
-
-export function collectPdfParts(payload: GmailMessagePart | undefined): GmailAttachmentPart[] {
-  const parts: GmailAttachmentPart[] = [];
-  function visit(part: GmailMessagePart, path: string): void {
-    const filename = normalizeFilename(part.filename, `piece-${path.replace(/\./gu, "-")}.pdf`);
-    const mimeType = (part.mimeType ?? "").toLocaleLowerCase("en-US");
-    const isPdf = mimeType === "application/pdf" || (typeof part.filename === "string" && filename.toLocaleLowerCase("en-US").endsWith(".pdf"));
-    if (isPdf && (part.body?.attachmentId || part.body?.data)) {
-      parts.push({ partPath: path, filename, mimeType: part.mimeType ?? "application/pdf", attachmentId: part.body?.attachmentId, data: part.body?.data });
-    }
-    for (const [index, child] of (part.parts ?? []).entries()) visit(child, child.partId || `${path}.${index + 1}`);
-  }
-  if (payload) visit(payload, payload.partId || "0");
-  return parts;
-}
-
 export function decodeGmailData(value: string): Buffer {
   return Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
-}
-
-export function headerValue(payload: GmailMessagePart | undefined, name: string): string | undefined {
-  const header = payload?.headers?.find((candidate) => candidate.name?.toLocaleLowerCase("en-US") === name.toLocaleLowerCase("en-US"));
-  return header?.value?.slice(0, 1000);
 }

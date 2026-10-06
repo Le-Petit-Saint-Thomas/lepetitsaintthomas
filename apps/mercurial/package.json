@@ -10,7 +10,6 @@
     "start": "next start",
     "test": "NODE_ENV=test vitest run",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
-    "ledger:migrate": "node --conditions=react-server --import tsx scripts/migrate-ledger.ts",
     "verify:deployment": "node --import tsx scripts/verify-deployment.ts"
   },
   "dependencies": {
@@ -19,8 +18,6 @@
     "@lpst/mercurial-auth": "workspace:*",
     "@lpst/mercurial-database": "workspace:*",
     "@lpst/mercurial-design-system": "workspace:*",
-    "@typesafe-ai/sdk": "0.6.0",
-    "@vercel/blob": "2.8.0",
     "decimal.js": "10.6.0",
     "geist": "1.7.2",
     "lucide-react": "1.48.0",

@@ -30,8 +30,8 @@ export async function verifyRuntimeLogging(runtimeDirectory: string): Promise<vo
       BETTER_AUTH_SECRET: "synthetic-runtime-secret-please-replace-1234567890",
       MERCURIAL_URL: "https://mercurial.synthetic.example",
       GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret", AUTH_ALLOWED_DOMAIN: "lepetitsaintthomas.com",
-      INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", TYPESAFE_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
-      R2_ACCOUNT_ID: "", R2_ENDPOINT: "", R2_ACCESS_KEY_ID: "", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "", BLOB_READ_WRITE_TOKEN: "",
+      INVOICE_AI_PROVIDER: "opencode-go", OPENCODE_GO_API_KEY: "", DEEPSEEK_API_KEY: "", GMAIL_CRON_SECRET: "synthetic-cron-secret", CRON_SECRET: "", GMAIL_TOKEN_ENCRYPTION_KEY: "",
+      R2_ACCOUNT_ID: "", R2_ENDPOINT: "", R2_ACCESS_KEY_ID: "", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "",
     };
   const child = spawn(process.execPath, [path.join(runtimeDirectory, "server.js")], {
     cwd: runtimeDirectory, stdio: ["ignore", "pipe", "pipe"], env: environment,
@@ -54,7 +54,7 @@ export async function verifyRuntimeLogging(runtimeDirectory: string): Promise<vo
     assert(ready, "Production sign-in page must be reachable");
     const ids: string[] = [];
     for (const [route, method] of [
-      ["/api/ledger", "GET"], ["/api/import/upload", "POST"], ["/api/documents/synthetic/original", "GET"], ["/api/cron/mailboxes", "GET"],
+      ["/api/mailboxes", "GET"], ["/api/mailboxes/synthetic", "DELETE"], ["/api/mailboxes/synthetic/sync", "POST"], ["/api/cron/mailboxes", "GET"],
       ["/api/mercurial/documents", "GET"], ["/api/mercurial/documents", "POST"],
       ["/api/mercurial/documents/synthetic/original", "GET"], ["/api/mercurial/documents/synthetic/retry", "POST"],
       ["/api/mercurial/documents/synthetic/reassess", "POST"],

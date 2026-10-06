@@ -231,7 +231,7 @@ async function fence(
   token: string,
 ) {
   const count =
-    await tx.$executeRaw`UPDATE v2_import_task SET revision=revision+1, "updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND status='processing' AND "leaseUntil">NOW()`;
+    await tx.$executeRaw`UPDATE import_task SET revision=revision+1, "updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND status='processing' AND "leaseUntil">NOW()`;
   if (count !== 1) throw new LostLease();
 }
 function invoiceIdentity(invoice: AssessedInvoice) {
@@ -264,7 +264,7 @@ export async function processNextImport(
     async (tx) => {
       const abandoned = await tx.$queryRaw<
         Array<{ documentId: string }>
-      >`UPDATE v2_import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
+      >`UPDATE import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
       for (const row of abandoned)
         await tx.mercurialDocument.update({
           where: {
@@ -277,7 +277,7 @@ export async function processNextImport(
         });
       const rows = await tx.$queryRaw<
         Array<{ id: string; documentId: string; attempts: number; revision: number }>
-      >`UPDATE v2_import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
+      >`UPDATE import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
       if (!rows[0]) return null;
       const document = await tx.mercurialDocument.findFirstOrThrow({
         where: {
@@ -691,7 +691,7 @@ export async function listDocumentPage(
         WITH ranked AS (
           SELECT id,filename,status,issues,"createdAt",COUNT(*) OVER() AS total,
             ROW_NUMBER() OVER(ORDER BY "createdAt" DESC,id DESC) AS rank
-          FROM v2_document WHERE "establishmentId"=${context.establishmentId}
+          FROM document WHERE "establishmentId"=${context.establishmentId}
         )
         SELECT * FROM ranked WHERE ${!cursor} OR "createdAt"<${cursor ? new Date(cursor[2]) : new Date(0)}
           OR ("createdAt"=${cursor ? new Date(cursor[2]) : new Date(0)} AND id<${cursor?.[3] ?? ""})
@@ -778,7 +778,7 @@ export async function readOriginal(
 }
 export async function reassessDocument(context: AccessContext, id: string, deps: ImportDependencies = {}): Promise<{ documentId: string; readyPrices: number }> {
   return withMercurialTransaction(context, async tx => {
-    const tasks = await tx.$queryRaw<Array<{ id: string; revision: number }>>`SELECT id,revision FROM v2_import_task WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND "leaseToken" IS NULL AND "leaseUntil" IS NULL AND EXISTS(SELECT 1 FROM v2_document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND status='completed') FOR UPDATE`;
+    const tasks = await tx.$queryRaw<Array<{ id: string; revision: number }>>`SELECT id,revision FROM import_task WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND "leaseToken" IS NULL AND "leaseUntil" IS NULL AND EXISTS(SELECT 1 FROM document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND status='completed') FOR UPDATE`;
     const task = tasks[0];
     if (!task) throw new MercurialHttpError(409, "Ce document ne peut pas être réévalué.", "not_reassessable");
     const identity = await identityFor(deps);
@@ -817,7 +817,7 @@ export async function reassessDocument(context: AccessContext, id: string, deps:
       } });
     }
     if (assessed.length) {
-      const changed = await tx.$executeRaw`UPDATE v2_import_task SET revision=revision+1,"updatedAt"=NOW() WHERE id=${task.id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND revision=${task.revision}`;
+      const changed = await tx.$executeRaw`UPDATE import_task SET revision=revision+1,"updatedAt"=NOW() WHERE id=${task.id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND revision=${task.revision}`;
       if (changed !== 1) throw new MercurialHttpError(409, "Le traitement a changé. Actualisez les documents.", "revision_conflict");
     }
     return { documentId: id, readyPrices };
@@ -856,8 +856,8 @@ export async function retryDocument(
     context,
     async (tx) => {
       const rows = nativeRepair && repair
-        ? await tx.$queryRaw<Array<{ id: string }>>`UPDATE v2_import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${repair.task.id} AND "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='failed' AND revision=${repair.task.revision} AND attempts=${repair.task.attempts} AND attempts<${MAX_ATTEMPTS} AND "lastErrorCode"=${repair.task.lastErrorCode} AND EXISTS(SELECT 1 FROM v2_document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "contentHash"=${repair.document.contentHash}) AND NOT EXISTS(SELECT 1 FROM v2_invoice WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId}) RETURNING id`
-        : await tx.$queryRaw<Array<{ id: string }>>`UPDATE v2_import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),attempts=0,revision=revision+1,"updatedAt"=NOW() WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status IN ('failed','suspended') AND "lastErrorCode" IN ('network','timeout','suspended') RETURNING id`;
+        ? await tx.$queryRaw<Array<{ id: string }>>`UPDATE import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${repair.task.id} AND "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='failed' AND revision=${repair.task.revision} AND attempts=${repair.task.attempts} AND attempts<${MAX_ATTEMPTS} AND "lastErrorCode"=${repair.task.lastErrorCode} AND EXISTS(SELECT 1 FROM document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "contentHash"=${repair.document.contentHash}) AND NOT EXISTS(SELECT 1 FROM invoice WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId}) RETURNING id`
+        : await tx.$queryRaw<Array<{ id: string }>>`UPDATE import_task SET status='queued',"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=NOW(),attempts=0,revision=revision+1,"updatedAt"=NOW() WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status IN ('failed','suspended') AND "lastErrorCode" IN ('network','timeout','suspended') RETURNING id`;
       if (!rows[0])
         throw new MercurialHttpError(
           409,
@@ -948,11 +948,11 @@ export async function listImportIssues(
         }>
       >`
    WITH errors AS (
-    SELECT 'archive' AS kind,cp.id,cp.id AS "sourceId",issue->>'code' AS code,(issue->>'offset')::float8 AS offset,ordinal,cp."createdAt" FROM v2_archive_checkpoint cp CROSS JOIN LATERAL jsonb_array_elements(cp.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE cp."establishmentId"=${context.establishmentId}
+    SELECT 'archive' AS kind,cp.id,cp.id AS "sourceId",issue->>'code' AS code,(issue->>'offset')::float8 AS offset,ordinal,cp."createdAt" FROM archive_checkpoint cp CROSS JOIN LATERAL jsonb_array_elements(cp.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE cp."establishmentId"=${context.establishmentId}
     UNION ALL
-    SELECT 'gmail',m.id,m.id || ':' || (issue->>'partPath'),issue->>'code',NULL,ordinal,m."createdAt" FROM v2_gmail_message m CROSS JOIN LATERAL jsonb_array_elements(m.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId}
+    SELECT 'gmail',m.id,m.id || ':' || (issue->>'partPath'),issue->>'code',NULL,ordinal,m."createdAt" FROM gmail_message m CROSS JOIN LATERAL jsonb_array_elements(m.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId}
     UNION ALL
-    SELECT 'gmail',m.id,m.id,m."lastErrorCode",NULL,0::bigint,m."createdAt" FROM v2_gmail_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode")
+    SELECT 'gmail',m.id,m.id,m."lastErrorCode",NULL,0::bigint,m."createdAt" FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode")
    ), ranked AS (SELECT *,COUNT(*) OVER() AS total,ROW_NUMBER() OVER(ORDER BY "createdAt" DESC,kind,id,ordinal) AS rank FROM errors)
    SELECT * FROM ranked WHERE ${!cursor} OR "createdAt"<${cursor ? new Date(cursor[2]) : new Date(0)} OR ("createdAt"=${cursor ? new Date(cursor[2]) : new Date(0)} AND (kind,id,ordinal)>(${cursor?.[4] ?? ""},${cursor?.[3] ?? ""},${BigInt(cursor?.[5] ?? 0)})) ORDER BY "createdAt" DESC,kind,id,ordinal LIMIT ${PAGE_SIZE + 1}`;
       const visible = rows.slice(0, PAGE_SIZE),
@@ -962,7 +962,7 @@ export async function listImportIssues(
       if (cursor && !rows.length) {
         const count = await tx.$queryRaw<
           Array<{ total: bigint }>
-        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM v2_archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM v2_gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
+        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
         total = Number(count[0].total);
       }
       return {

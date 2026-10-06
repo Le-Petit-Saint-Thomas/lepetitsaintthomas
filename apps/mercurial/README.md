@@ -3,7 +3,7 @@
 Mercurial is the restaurant inventory and invoice application at
 [mercurial.lepetitsaintthomas.com](https://mercurial.lepetitsaintthomas.com).
 Its deployment uses Docker on the shared Hetzner host, Pulumi, Neon PostgreSQL,
-managed Neon Auth (Better Auth), and an authenticated Cloudflare Clef Worker.
+app-managed Google OAuth and Better Auth sessions, and an authenticated Cloudflare Clef Worker.
 This app uses Node 22 and the root-pinned pnpm.
 
 From the repository root:
@@ -23,3 +23,10 @@ See [production operations](../../docs/operations/mercurial-production.md),
 packages live in `libs/mercurial`; their package names are `@lpst/mercurial-*`.
 Private original documents and credentials belong in ignored `.local` paths.
 CI uses synthetic data; passing CI does not qualify live extraction accuracy.
+
+The current schema has twenty application tables with unversioned names. Apply
+committed Prisma migrations; never use `db push`. The eight historical migrations
+retain their original names and checksums. The ninth cleanup migration requires
+empty retired tables and a matching application image; older images cannot serve
+this schema. Private originals use R2, and separate Gmail consent immediately
+binds a mailbox to the authenticated owner workspace.

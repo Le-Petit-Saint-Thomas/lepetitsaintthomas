@@ -41,7 +41,7 @@ suite("local Better Auth with the real Prisma adapter", () => {
     await database!.establishmentMember.create({ data: { id: `${prefix}-membership`, establishmentId: `${prefix}-establishment`, userId: localId, role: "owner" } });
     await database!.gmailConnection.create({ data: { id: `${prefix}-gmail`, userId: localId, googleAccountId: subject,
       establishmentId: `${prefix}-establishment`, emailAddress: email, scope: "synthetic-readonly",
-      encryptedAccessToken: "synthetic-retained-gmail", encryptedRefreshToken: "synthetic-retained-gmail-refresh", historyId: "synthetic-history" } });
+      encryptedAccessToken: "synthetic-retained-gmail", encryptedRefreshToken: "synthetic-retained-gmail-refresh" } });
     server = await import("../../../../../libs/mercurial/auth/server");
   });
   afterAll(async () => { vi.unstubAllEnvs(); await database!.$disconnect(); });
@@ -101,13 +101,29 @@ suite("local Better Auth with the real Prisma adapter", () => {
     expect(await database!.session.count({ where: { userId: localId } })).toBe(before);
   });
 
-  test("creates a fresh corporate user with only its Google account and no tenant membership", async () => {
+  test("a fresh corporate login creates one empty owner workspace on concurrent first access", async () => {
     const input = await verified({ subject: `${prefix}-fresh-google`, email: `${prefix}-fresh@lepetitsaintthomas.com` });
     const result = await server.withAuthDeadline(undefined, deadline => server.establishGoogleSession(input, deadline));
     expect(result.session.user.email).toBe(input.google.email);
     const accounts = await database!.account.findMany({ where: { userId: result.session.user.id } });
     expect(accounts.map(account => [account.providerId, account.accountId])).toEqual([["google", input.google.subject]]);
     expect(await database!.establishmentMember.count({ where: { userId: result.session.user.id } })).toBe(0);
+    const cookieHeaders = new Headers({ cookie: result.cookies.map(cookie => cookie.split(";", 1)[0]).join("; ") });
+    const session = await server.getSession(cookieHeaders);
+    expect(session?.user.id).toBe(result.session.user.id);
+    const { accessContextForUser } = await import("../../../lib/mercurial/data");
+    const contexts = await Promise.all(Array.from({ length: 6 }, () => accessContextForUser(session!.user.id, database!)));
+    expect(new Set(contexts.map(context => context.establishmentId)).size).toBe(1);
+    const context = contexts[0]!;
+    expect(await database!.establishmentMember.findMany({ where: { userId: session!.user.id }, select: { establishmentId: true, role: true } }))
+      .toEqual([{ establishmentId: context.establishmentId, role: "owner" }]);
+    const { getMercuriale, listInventories } = await import("../../../lib/inventory");
+    const { listDocuments } = await import("../../../lib/imports");
+    const { listMercurialGmailConnections } = await import("../../../lib/imports/gmail");
+    expect(await getMercuriale(context, "2026-10-06", database!)).toEqual([]);
+    expect(await listInventories(context, database!)).toEqual([]);
+    expect(await listDocuments(context, { db: database! })).toEqual([]);
+    expect(await listMercurialGmailConnections(context, { db: database! })).toEqual([]);
   });
 
   test("accepts a mixed-case Google email for the retained identity", async () => {

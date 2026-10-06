@@ -11,7 +11,7 @@ const countedBunchInstruction = "\nCounted produce bunches (botte/bottes) use ca
 const partyVatInstruction = "\nIssuer-footer VAT belongs to seller; customer-box VAT belongs to buyer. Never swap them.";
 const optionalPartyIdentifierInstruction = "\nClear name/role; blank taxId: null, no issue alone.";
 
-const financialEvidenceInstruction = " For a table netAmount, quote the complete own row with its description and the full aligned column headings, retaining every amount/rate column and the explicit printed before-tax context. A detached heading/value pair does not establish row ownership. Never invent an HT label from a generic amount heading, totals or arithmetic. For quantity and quantityUnit, quote the billed quantity cell with its own printed unit/header context. Keep descriptive mass and product sizes separately in description, packaging and rawText with their source evidence. A price denominator cannot establish the billed quantity unit. Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues.";
+const financialEvidenceInstruction = " For a table netAmount, quote the complete own row with its description and the full aligned column headings, retaining every amount/rate column and the explicit printed before-tax context. A detached heading/value pair does not establish row ownership. Never invent an HT label from a generic amount heading, totals or arithmetic. For quantity, cite the complete own quantity cell with its aligned printed quantity heading; keep inner package counts and sizes in separate packaging evidence. For quantityUnit and pack factors, cite their complete printed unit or packaging expression with its container/item words, separate from rate columns. Never insert ellipses or explanations into evidence or reduce packaging to an isolated 'par' count. A plain P.U./NET HT heading does not establish a price denominator: leave priceBasis null unless the source states that basis. Administrative order/delivery-reference headings with zero placeholder cells are context, not billed rows; preserve their references/dates as evidence, genuine zero-priced billed rows and any unresolved billed-role issues. Keep descriptive mass and product sizes separately in description, packaging and rawText with their source evidence. A price denominator cannot establish the billed quantity unit. Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues.";
 
 const pages = [{ page: 1, text: "Facture A", image: null }];
 function response(status: number, content: string, finish = "stop") {
@@ -85,6 +85,13 @@ describe("DeepSeek adapter", () => {
     expect.soft(prompt).toContain("Never invent an HT label from a generic amount heading, totals or arithmetic");
     expect.soft(prompt).toContain("Keep descriptive mass and product sizes separately in description, packaging and rawText");
     expect.soft(prompt).toContain("A price denominator cannot establish the billed quantity unit");
+    expect.soft(prompt).toContain("Never insert ellipses or explanations into evidence");
+    expect.soft(prompt).toContain("For quantity, cite the complete own quantity cell with its aligned printed quantity heading");
+    expect.soft(prompt).toContain("keep inner package counts and sizes in separate packaging evidence");
+    expect.soft(prompt).toContain("For quantityUnit and pack factors, cite their complete printed unit or packaging expression with its container/item words");
+    expect.soft(prompt).toContain("leave priceBasis null unless the source states that basis");
+    expect.soft(prompt).toContain("Administrative order/delivery-reference headings with zero placeholder cells are context, not billed rows");
+    expect.soft(prompt).toContain("genuine zero-priced billed rows and any unresolved billed-role issues");
     expect.soft(prompt).toContain("Do not truncate contrary source text to make evidence pass; retain unresolved measurement or amount-role conflicts in issues");
     expect.soft(prompt).toContain("Never derive quantity/unit from prices, arithmetic, customary packaging or trusted identity");
     expect.soft(prompt).toContain("conflicting observations, uncertain measurement/conversion roles, incomplete packaging, uncertain asserted price bases, amounts/tax roles, omitted or mixed rows, acquired-item roles and party identities");
@@ -118,7 +125,7 @@ describe("DeepSeek adapter", () => {
     const machine = JSON.parse(match![1]!);
     expect(machine.definitions).toBeDefined();
     expect(Buffer.byteLength(match![1]!)).toBeLessThanOrEqual(8_500);
-    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(23_500);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(24_300);
     expect(body).toEqual({
       model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
       response_format: { type: "json_object" }, max_tokens: 48_000,
@@ -299,7 +306,7 @@ describe("selected profile transport", () => {
         .replace(JSON.stringify(countedBunchInstruction).slice(1, -1), "")
         .replace(JSON.stringify(partyVatInstruction).slice(1, -1), "")
         .replace(JSON.stringify(optionalPartyIdentifierInstruction).slice(1, -1), "");
-      expect(Buffer.byteLength(body)).toBe(25103 + Buffer.byteLength(JSON.stringify(optionalPartyIdentifierInstruction).slice(1, -1)));
+      expect(Buffer.byteLength(body)).toBe(24146 + [financialEvidenceInstruction, countedBunchInstruction, partyVatInstruction, optionalPartyIdentifierInstruction].reduce((sum, instruction) => sum + Buffer.byteLength(JSON.stringify(instruction).slice(1, -1)), 0));
       expect(Buffer.byteLength(baseline)).toBe(24146);
       expect(createHash("sha256").update(baseline).digest("hex")).toBe("37817d30dba9aaeb69c9c0bad918aba8fd17998110c534ed722a2004695899e1");
       expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 48000, messages: request.messages }));

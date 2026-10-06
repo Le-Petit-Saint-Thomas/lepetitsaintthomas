@@ -105,7 +105,7 @@ async function main(args: string[]) {
       }),
       archives: await tx.$queryRaw<
         Array<{ failures: bigint }>
-      >`SELECT COALESCE(SUM(jsonb_array_length(issues)),0)::bigint AS failures FROM v2_archive_checkpoint WHERE "establishmentId"=${context.establishmentId}`,
+      >`SELECT COALESCE(SUM(jsonb_array_length(issues)),0)::bigint AS failures FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}`,
     }));
     console.log(
       JSON.stringify({

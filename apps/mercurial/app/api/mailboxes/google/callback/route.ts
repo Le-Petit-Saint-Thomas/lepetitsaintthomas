@@ -1,7 +1,7 @@
 import { bindLogContext, logEvent, logRef, observe, setLogContext, withRouteLog } from "@/lib/server-log";
 import { createGmailApi } from "@/lib/gmail/api";
 import { consumeGmailOAuthState, exchangeGmailAuthorizationCode } from "@/lib/gmail/oauth";
-import { saveGmailConnection } from "@/lib/gmail/service";
+import { saveGmailConnection } from "@/lib/gmail/connections";
 import { synchronizeMailboxMercurial } from "@/lib/imports/gmail";
 import { GMAIL_REVOKE_ENDPOINT, gmailConfig } from "@/lib/gmail/config";
 import { after, NextResponse } from "next/server";

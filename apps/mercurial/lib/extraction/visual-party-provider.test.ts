@@ -305,10 +305,10 @@ describe("selected profile transport", () => {
       expect(request).toMatchObject({ model, reasoning: { effort: "max" }, max_output_tokens: 24000, text: { format: { type: "json_object" } }, stream: false });
       for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
     } else {
-      // Immutable full-body capture from BASE 3dd0c8d using this synthetic fixture.
+      // Full-body capture with the qualified continuation-review instructions.
       // Includes SYSTEM/schema, ordered source projection and image data URL.
-      expect(Buffer.byteLength(body)).toBe(7677);
-      expect(digest(body)).toBe("7972a8f698af70db4e4b5a8cb6ab3274f4899333d87e5fcb10c7389be6e3c6d1");
+      expect(Buffer.byteLength(body)).toBe(8622);
+      expect(digest(body)).toBe("b6172d0e47c51f05b1437b57f3b2064036f4503a178de16c2a471bbe2bce413b");
       expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 24000, messages: request.messages }));
     }
     const observed = Array.isArray(result) ? result[0] : result; expect(observed).toMatchObject({ model, complete: false });

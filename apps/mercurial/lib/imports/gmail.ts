@@ -177,7 +177,7 @@ async function checkpointFence(
   token: string,
 ) {
   if (
-    (await tx.$executeRaw`UPDATE v2_gmail_checkpoint SET revision=revision+1,"updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
+    (await tx.$executeRaw`UPDATE gmail_checkpoint SET revision=revision+1,"updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND "leaseUntil">NOW()`) !==
     1
   )
     throw new Stale();
@@ -224,7 +224,7 @@ export async function collectGmailPage(
         update: {},
       });
       const n =
-        await tx.$executeRaw`UPDATE v2_gmail_checkpoint SET "leaseToken"=${lease},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',"lastAttemptedSyncAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${cp.id} AND "establishmentId"=${context.establishmentId} AND ("leaseUntil" IS NULL OR "leaseUntil"<=NOW())`;
+        await tx.$executeRaw`UPDATE gmail_checkpoint SET "leaseToken"=${lease},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',"lastAttemptedSyncAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${cp.id} AND "establishmentId"=${context.establishmentId} AND ("leaseUntil" IS NULL OR "leaseUntil"<=NOW())`;
       return n === 1 ? cp : null;
     },
     deps.db,
@@ -415,7 +415,7 @@ export async function processNextGmailMessage(
         where: { establishmentId: context.establishmentId, connectionId },
       });
       if (!cp) return null;
-      await tx.$executeRaw`UPDATE v2_gmail_message SET status='failed',"lastErrorCode"='gmail_timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp.id} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS}`;
+      await tx.$executeRaw`UPDATE gmail_message SET status='failed',"lastErrorCode"='gmail_timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp.id} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS}`;
       const rows = await tx.$queryRaw<
         Array<{
           id: string;
@@ -423,7 +423,7 @@ export async function processNextGmailMessage(
           attempts: number;
           issues: Array<{ partPath: string; code: string }>;
         }>
-      >`UPDATE v2_gmail_message SET status='processing',attempts=attempts+1,"leaseToken"=${lease},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM v2_gmail_message WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp.id} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} RETURNING id,"gmailMessageId",attempts,issues`;
+      >`UPDATE gmail_message SET status='processing',attempts=attempts+1,"leaseToken"=${lease},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM gmail_message WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp.id} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} RETURNING id,"gmailMessageId",attempts,issues`;
       return rows[0] ?? null;
     },
     deps.db,
@@ -435,7 +435,7 @@ export async function processNextGmailMessage(
       context,
       async (tx) => {
         const n =
-          await tx.$executeRaw`UPDATE v2_gmail_message SET status=${status},"lastErrorCode"=${code},"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=${new Date(Date.now() + 30_000 * 2 ** (claim.attempts - 1))},revision=revision+1,"updatedAt"=NOW() WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`;
+          await tx.$executeRaw`UPDATE gmail_message SET status=${status},"lastErrorCode"=${code},"leaseToken"=NULL,"leaseUntil"=NULL,"nextAttemptAt"=${new Date(Date.now() + 30_000 * 2 ** (claim.attempts - 1))},revision=revision+1,"updatedAt"=NOW() WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`;
         if (n !== 1) throw new Stale();
       },
       deps.db,
@@ -498,7 +498,7 @@ export async function processNextGmailMessage(
               context,
               async (tx) => {
                 if (
-                  (await tx.$executeRaw`UPDATE v2_gmail_message SET "leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1 WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`) !==
+                  (await tx.$executeRaw`UPDATE gmail_message SET "leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1 WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`) !==
                   1
                 )
                   throw new Stale();
@@ -520,7 +520,7 @@ export async function processNextGmailMessage(
                 ...deps,
                 beforeEnqueueCommit: async (tx) => {
                   if (
-                    (await tx.$executeRaw`UPDATE v2_gmail_message SET revision=revision+1 WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`) !==
+                    (await tx.$executeRaw`UPDATE gmail_message SET revision=revision+1 WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`) !==
                     1
                   )
                     throw new Stale();
@@ -549,7 +549,7 @@ export async function processNextGmailMessage(
               context,
               async (tx) => {
                 const changed =
-                  await tx.$executeRaw`UPDATE v2_gmail_message SET issues=issues || ${JSON.stringify([issue])}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`;
+                  await tx.$executeRaw`UPDATE gmail_message SET issues=issues || ${JSON.stringify([issue])}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${claim.id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${lease} AND "leaseUntil">NOW()`;
                 if (changed !== 1) throw new Stale();
               },
               deps.db,
@@ -616,7 +616,7 @@ export async function listMercurialGmailConnections(
           });
           const messageCounts = await tx.$queryRaw<
             Array<{ total: bigint; processed: bigint; failed: bigint }>
-          >`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status='processed') AS processed, COUNT(*) FILTER (WHERE status IN ('failed','suspended') OR jsonb_array_length(issues)>0) AS failed FROM v2_gmail_message WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp?.id ?? ""}`;
+          >`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status='processed') AS processed, COUNT(*) FILTER (WHERE status IN ('failed','suspended') OR jsonb_array_length(issues)>0) AS failed FROM gmail_message WHERE "establishmentId"=${context.establishmentId} AND "checkpointId"=${cp?.id ?? ""}`;
           const documentCounts = await tx.$queryRaw<
             Array<{
               origins: bigint;
@@ -624,7 +624,7 @@ export async function listMercurialGmailConnections(
               completed: bigint;
               failed: bigint;
             }>
-          >`SELECT COUNT(o.id) AS origins,COUNT(DISTINCT t.id) AS total,COUNT(DISTINCT t.id) FILTER (WHERE t.status='completed') AS completed,COUNT(DISTINCT t.id) FILTER (WHERE t.status IN ('failed','suspended')) AS failed FROM v2_document_origin o JOIN v2_import_task t ON t."documentId"=o."documentId" AND t."establishmentId"=o."establishmentId" WHERE o."establishmentId"=${context.establishmentId} AND o."connectionId"=${connection.id}`;
+          >`SELECT COUNT(o.id) AS origins,COUNT(DISTINCT t.id) AS total,COUNT(DISTINCT t.id) FILTER (WHERE t.status='completed') AS completed,COUNT(DISTINCT t.id) FILTER (WHERE t.status IN ('failed','suspended')) AS failed FROM document_origin o JOIN import_task t ON t."documentId"=o."documentId" AND t."establishmentId"=o."establishmentId" WHERE o."establishmentId"=${context.establishmentId} AND o."connectionId"=${connection.id}`;
           const counts = messageCounts[0],
             documents = documentCounts[0];
           const failureCount = Number(counts.failed) + Number(documents.failed);
@@ -667,7 +667,7 @@ export async function resumeSuspendedGmailMessages(
   return withMercurialTransaction(
     context,
     async (tx) =>
-      tx.$executeRaw`UPDATE v2_gmail_message AS message SET status='queued',attempts=0,"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),"leaseToken"=NULL,"leaseUntil"=NULL,revision=message.revision+1,"updatedAt"=NOW() FROM v2_gmail_checkpoint AS checkpoint WHERE message."checkpointId"=checkpoint.id AND message."establishmentId"=${context.establishmentId} AND checkpoint."establishmentId"=${context.establishmentId} AND checkpoint."connectionId"=${connectionId} AND message.status='suspended' AND message."lastErrorCode" IN ('gmail_authorization','gmail_quota')`,
+      tx.$executeRaw`UPDATE gmail_message AS message SET status='queued',attempts=0,"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),"leaseToken"=NULL,"leaseUntil"=NULL,revision=message.revision+1,"updatedAt"=NOW() FROM gmail_checkpoint AS checkpoint WHERE message."checkpointId"=checkpoint.id AND message."establishmentId"=${context.establishmentId} AND checkpoint."establishmentId"=${context.establishmentId} AND checkpoint."connectionId"=${connectionId} AND message.status='suspended' AND message."lastErrorCode" IN ('gmail_authorization','gmail_quota')`,
     deps.db,
   );
 }

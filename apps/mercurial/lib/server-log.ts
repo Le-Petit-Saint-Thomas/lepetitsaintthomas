@@ -7,14 +7,14 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 const context = new AsyncLocalStorage<LogContext>();
 const ephemeralKey = randomBytes(32);
 type LogContext = { requestId: string; jobId?: string; parentJobId?: string; actorRef?: string; tenantRef?: string; connectionRef?: string; documentRef?: string; taskRef?: string };
-const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.batch", "gmail.message", "gmail.attachment", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.judgment", "ai.provider", "ai.provider.capture.event", "ai.provider.capture", "ledger.mutation", "ledger.conflict", "ledger.projection", "ledger.match", "document.original", "inventory.export"] as const;
+const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.provider", "ai.provider.capture.event", "ai.provider.capture", "document.original", "inventory.export"] as const;
 export type LogEvent = typeof events[number];
 const outcomes = ["started", "success", "failed", "partial", "review", "duplicate", "skipped", "denied", "conflict", "continued"] as const;
-const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "initial_sync", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "matching", "mutation", "projection", "export"] as const;
+const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "initial_sync", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "mutation", "export"] as const;
 const actions = ["approve-line", "reject-line", "approve-document", "reject-document", "correct-line", "set-stock", "create-product", "update-product", "save-snapshot", "close-snapshot", "reopen-snapshot"] as const;
-const reasons = ["unauthenticated", "forbidden", "not_found", "invalid_input", "too_large", "ocr_unavailable", "encrypted", "corrupt", "empty", "sparse_text", "deadline", "typesafe_unavailable", "upstream", "revision_conflict", "lease_busy", "reconnect_required", "history_expired", "unknown"] as const;
+const reasons = ["unauthenticated", "forbidden", "not_found", "invalid_input", "too_large", "ocr_unavailable", "encrypted", "corrupt", "empty", "sparse_text", "deadline", "upstream", "revision_conflict", "lease_busy", "reconnect_required", "history_expired", "unknown"] as const;
 const counters = ["bytes", "files", "pages", "lines", "reviewLines", "confirmedLines", "processedMessages", "totalMessages", "discoveredDocuments", "importedDocuments", "duplicateDocuments", "failures", "attempted", "completed", "failed", "continued", "deferred", "processed", "matched", "created", "confirmed", "remaining", "counted", "uncounted", "zeroCounts"] as const;
-const routes = ["auth", "auth.guard", "ledger.read", "ledger.write", "ledger.match", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "mercurial.api"] as const;
+const routes = ["auth", "auth.guard", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "mercurial.api"] as const;
 export type LogFields = {
   outcome: typeof outcomes[number]; stage?: typeof stages[number]; action?: typeof actions[number]; reason?: typeof reasons[number];
   route?: typeof routes[number];
@@ -42,8 +42,8 @@ export function bindLogContext<T>(work: () => Promise<T>): () => Promise<T> {
   return () => context.run({ ...scope }, work);
 }
 
-const errorNames = new Set(["Error", "TypeError", "SyntaxError", "RangeError", "AbortError", "TimeoutError", "GmailApiError", "LedgerConflictError", "EstablishmentAccessError", "PdfExtractionError", "PrismaClientKnownRequestError", "PrismaClientInitializationError", "PrismaClientUnknownRequestError", "APIError", "APIConnectionError", "APIConnectionTimeoutError"]);
-const errorCodes = new Set(["ENOENT", "EACCES", "ENOSPC", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "ABORT_ERR", "OCR_UNAVAILABLE", "PDF_ENCRYPTED", "PDF_CORRUPT", "PDF_EMPTY", "PDF_LIMIT", "TYPESAFE_MISSING", "TYPESAFE_UNAVAILABLE", "MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND", "42703"]);
+const errorNames = new Set(["Error", "TypeError", "SyntaxError", "RangeError", "AbortError", "TimeoutError", "GmailApiError", "PrismaClientKnownRequestError", "PrismaClientInitializationError", "PrismaClientUnknownRequestError", "APIError", "APIConnectionError", "APIConnectionTimeoutError"]);
+const errorCodes = new Set(["ENOENT", "EACCES", "ENOSPC", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "ABORT_ERR", "PDF_ENCRYPTED", "PDF_CORRUPT", "PDF_EMPTY", "PDF_LIMIT", "MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND", "42703"]);
 /** Preserve causal diagnostics, never messages/stderr/stack/provider bodies: all can contain private text. */
 export function errorDiagnostic(error: unknown, depth = 0): Record<string, unknown> {
   if (depth >= 4 || !error || typeof error !== "object") return { type: "UnknownError" };

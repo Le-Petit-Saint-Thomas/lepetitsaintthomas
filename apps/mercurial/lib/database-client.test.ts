@@ -7,7 +7,7 @@ import { requireAccessContext, withMercurialTransaction, claimInventoryRevision,
 const url = process.env.MERCURIAL_TEST_DATABASE_URL;
 const db = url ? createDatabase(url) : undefined;
 const suite = url ? describe : describe.skip;
-const prefix = `v2test-${randomUUID()}`;
+const prefix = `mercurial-test-${randomUUID()}`;
 const a = `${prefix}-a`, b = `${prefix}-b`, userId = `${prefix}-user`;
 suite('Mercurial PostgreSQL persistence', () => {
   beforeAll(async () => {
