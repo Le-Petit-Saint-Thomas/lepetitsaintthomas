@@ -19,7 +19,7 @@ vi.mock("../importer/service", () => ({ importPdf: vi.fn() }));
 async function account(withMembership = true) {
   const userId = randomUUID();
   const establishmentId = randomUUID();
-  await db!.user.create({ data: { id: userId, name: "Synthetic owner", email: `${userId}@example.test` } });
+  await db!.user.create({ data: { id: userId, name: "Synthetic owner", email: `${userId}@lepetitsaintthomas.com` } });
   if (withMembership) {
     await db!.establishment.create({ data: { id: establishmentId, name: "Synthetic establishment" } });
     await db!.establishmentMember.create({ data: { id: randomUUID(), userId, establishmentId, role: "owner" } });
@@ -43,7 +43,7 @@ suite("Gmail consent binding to the authenticated Mercurial establishment", () =
   beforeEach(() => {
     vi.stubEnv("GOOGLE_CLIENT_ID", "synthetic-client");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "synthetic-secret");
-    vi.stubEnv("AUTH_ALLOWED_DOMAIN", "example.test");
+    vi.stubEnv("AUTH_ALLOWED_DOMAIN", "lepetitsaintthomas.com");
     vi.stubEnv("GMAIL_TOKEN_ENCRYPTION_KEY", "01".repeat(32));
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -53,7 +53,7 @@ suite("Gmail consent binding to the authenticated Mercurial establishment", () =
     "reuses %s for visible Mercurial collection without changing its credentials or V1 data", async (source) => {
       const owner = await account();
       const id = source === "new consent"
-        ? (await saveGmailConnection(owner.userId, { emailAddress: `${owner.userId}@example.test` }, {
+        ? (await saveGmailConnection(owner.userId, { emailAddress: `${owner.userId}@gmail.com` }, {
           access_token: "synthetic-access", refresh_token: "synthetic-refresh", expires_in: 3600,
           scope: GMAIL_READONLY_SCOPE,
         })).id

@@ -13,7 +13,8 @@ export type MercurialHost = ReturnType<typeof createHetzner>;
 /** Code/digests are public; the root SSH key and literal env stay secret inputs. */
 export const createMercurialRuntime = (
   config: MercurialRuntimeConfig | undefined,
-  host: MercurialHost
+  host: MercurialHost,
+  googleAuth?: command.local.Command
 ): command.remote.Command | undefined => {
   if (!config) {
     return;
@@ -64,6 +65,7 @@ timeout --signal=TERM --kill-after=10 180 bash "$work/payload/scripts/install-me
     {
       additionalSecretOutputs: ['stdout', 'stderr'],
       customTimeouts: { create: '5m', update: '5m' },
+      dependsOn: googleAuth ? [googleAuth] : undefined,
       // Pinned Command 1.2.1 replaces trigger changes. Keep protected updates
       // driven by reviewed command bytes/generation and secret stdin instead.
       ignoreChanges: ['triggers'],

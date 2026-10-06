@@ -1,6 +1,7 @@
 import { createCloudflare } from './src/cloudflare.js';
 import { readInfrastructureConfig } from './src/config.js';
 import { createHetzner } from './src/hetzner.js';
+import { createMercurialGoogle, readMercurialGoogleConfig } from './src/mercurial-google.js';
 import { createMercurialRuntime, readMercurialRuntimeConfig } from './src/mercurial-runtime.js';
 import {
   createMercurialScreening,
@@ -13,6 +14,7 @@ import { createMonitoringInfrastructure } from './src/monitoring.js';
 const config = readInfrastructureConfig();
 const monitoringConfig = readMonitoringConfig();
 const mercurialRuntimeConfig = readMercurialRuntimeConfig();
+const mercurialGoogleConfig = readMercurialGoogleConfig();
 const mercurialScreeningConfig = readMercurialScreeningConfig();
 const host = createHetzner(config);
 const storage = createCloudflare(config);
@@ -27,7 +29,9 @@ export const { menusPublicBaseUrl } = storage;
 export const mercurialScreening = mercurialScreeningConfig
   ? createMercurialScreening(mercurialScreeningConfig, config.cloudflareAccountId)
   : undefined;
-createMercurialRuntime(mercurialRuntimeConfig, host);
+const google = createMercurialGoogle(mercurialGoogleConfig, mercurialRuntimeConfig);
+export const mercurialGoogle = google.outputs;
+createMercurialRuntime(google.runtime, host, google.auth);
 
 const monitoringHost = monitoringConfig
   ? createMonitoringInfrastructure(monitoringConfig)

@@ -1,5 +1,3 @@
-import { isAllowedEmail } from "@lpst/mercurial-auth/policy";
-
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GMAIL_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -15,7 +13,6 @@ export interface GmailRuntimeConfig {
   redirectURI: string;
   cronSecret: string;
   initialSyncDays: number;
-  allowedDomain: string;
 }
 
 export function gmailCronSecret(): string {
@@ -62,7 +59,6 @@ export function gmailConfig(requestURL?: string): GmailRuntimeConfig {
     redirectURI,
     cronSecret: gmailCronSecret(),
     initialSyncDays: gmailInitialSyncDays(),
-    allowedDomain: process.env.AUTH_ALLOWED_DOMAIN?.trim() || "lepetitsaintthomas.com",
   };
 }
 
@@ -73,10 +69,6 @@ export function hasOnlyGmailReadonlyScope(scope: string | undefined): boolean {
 
 export function normalizeMailboxEmail(email: string): string {
   return email.trim().toLocaleLowerCase("en-US");
-}
-
-export function isAllowedMailboxEmail(email: string, allowedDomain: string): boolean {
-  return isAllowedEmail(email, allowedDomain);
 }
 
 export function sanitizeOAuthRedirectPath(value: string | null | undefined): string {

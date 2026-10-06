@@ -39,6 +39,16 @@ config:
   # Supply mercurialRuntimeSshPrivateKey and mercurialRuntimeEnv through
   # `pulumi config set --secret` using private stdin/files, never shell literals.
 
+  # Gmail API activation in existing mercurial-510806, checked against its
+  # project number and lepetitsaintthomas.com organization. No project creation.
+  # lepetitsaintthomas:mercurialGoogle:
+  #   enabled: true
+  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
+  # Supply the one-time Google Web OAuth client JSON as the separately encrypted
+  # mercurialGoogleOAuthClient. All three canonical callbacks are validated.
+  # When present it configures retained Neon Auth and the runtime from one secret;
+  # keep the operator's Neon CLI authenticated and corporate Google ADC available.
+
   # Optional private Clef screening; use the account's EXISTING Workers subdomain.
   # lepetitsaintthomas:mercurialScreening:
   #   enabled: true

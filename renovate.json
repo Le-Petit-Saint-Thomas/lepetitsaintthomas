@@ -63,7 +63,7 @@
     },
     {
       "description": "Protected production resources require provider upgrade review",
-      "matchPackageNames": ["@pulumi/command", "@pulumi/hcloud"],
+      "matchPackageNames": ["@pulumi/command", "@pulumi/gcp", "@pulumi/hcloud"],
       "automerge": false
     }
   ]
