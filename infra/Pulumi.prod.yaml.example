@@ -39,6 +39,14 @@ config:
   # Supply mercurialRuntimeSshPrivateKey and mercurialRuntimeEnv through
   # `pulumi config set --secret` using private stdin/files, never shell literals.
 
+  # Optional daily mailbox timer, managed by a separate protected root command.
+  # Requires the enabled Mercurial runtime above and qualified production app.
+  # Keep GitHub mailbox scheduling disabled while this timer is enabled.
+  # Retain this object with enabled:false to suspend it; do not remove its state.
+  # lepetitsaintthomas:mercurialMailboxSchedule:
+  #   enabled: true
+  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
+
   # Gmail API activation in existing mercurial-510806, checked against its
   # project number and lepetitsaintthomas.com organization. No project creation.
   # lepetitsaintthomas:mercurialGoogle:

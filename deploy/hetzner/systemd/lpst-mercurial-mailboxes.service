@@ -1,0 +1,19 @@
+[Unit]
+Description=Mercurial automatic mailbox synchronization
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/bin/flock --timeout 120 /opt/lpst/deploy.lock /usr/bin/python3 /opt/lpst/scripts/sync-mercurial-mailboxes.py
+TimeoutStartSec=420
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/lpst/deploy.lock
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
