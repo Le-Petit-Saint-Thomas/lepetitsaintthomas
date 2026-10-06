@@ -17,7 +17,7 @@ jobs:
   health:
     if: >-
       github.ref == 'refs/heads/main' && (vars.DEPLOY_TARGET == 'hetzner' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-control"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     environment: infrastructure
     steps:
@@ -73,12 +73,18 @@ jobs:
         if: always()
         env:
           STARTED: ${{ steps.timing.outputs.started }}
+          RUNNER_MODE: ${{ vars.LPST_RUNNERS_ENABLED }}
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
             echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all original loopback services, configured Mercurial authentication boundaries and an application database read."
-            echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
-            echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
+            echo "Check latency: $elapsed seconds."
+            if [[ $RUNNER_MODE == true ]]; then
+              echo 'Disposable Hetzner worker: zero GitHub-hosted minutes; Hetzner rounds each VM lifetime up to an hour.'
+            else
+              echo "Hosted execution: approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
+            fi
+            echo 'Four scheduled checks/day; include measured worker charges in the cost review.'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Remove Hetzner SSH credentials
         if: always()

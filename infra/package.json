@@ -9,7 +9,7 @@
     "lint": "tsc --noEmit && ultracite check .",
     "test": "vitest run --config vitest.config.mts && pnpm run test:deploy && pnpm run test:monitoring",
     "test:deploy": "bash ../deploy/hetzner/test-support/test-deploy.sh",
-    "test:workflows": "vitest run --config ../deploy/hetzner/vitest.config.mts .github/workflows/deployment.test.mjs .github/workflows/mercurial-mailboxes.test.mjs",
+    "test:workflows": "vitest run --config ../deploy/hetzner/vitest.config.mts .github/workflows/deployment.test.mjs .github/workflows/mercurial-mailboxes.test.mjs .github/workflows/runners.test.mjs",
     "preview": "pulumi preview",
     "apply": "pulumi up",
     "test:monitoring": "bash ../deploy/monitoring/test-support/test-monitoring.sh",
@@ -53,7 +53,8 @@
           "{workspaceRoot}/deploy/monitoring/**/*",
           "{workspaceRoot}/services/mercurial/invoice-screening/**/*",
           "{workspaceRoot}/docs/operations/kuma-monitoring.md",
-          "{workspaceRoot}/vitest.config.mts"
+          "{workspaceRoot}/vitest.config.mts",
+          "{workspaceRoot}/deploy/github-runners/**/*"
         ]
       },
       "preview": {
@@ -69,7 +70,8 @@
           "{workspaceRoot}/deploy/hetzner/**/*",
           "{workspaceRoot}/docs/operations/hetzner-migration.md",
           "{workspaceRoot}/.github/**/*",
-          "{workspaceRoot}/vitest.config.mts"
+          "{workspaceRoot}/vitest.config.mts",
+          "{workspaceRoot}/deploy/github-runners/**/*"
         ]
       },
       "test:monitoring": {

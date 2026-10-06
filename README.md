@@ -78,5 +78,6 @@ pnpm nx run infra:apply
 - [Mercurial production, DNS and authentication](docs/operations/mercurial-production.md)
 - [Deployment, backups, and recovery](deploy/hetzner/README.md)
 - [Uptime Kuma monitoring](docs/operations/kuma-monitoring.md)
+- [Disposable Hetzner Actions runners](deploy/github-runners/README.md) — the restricted controller on Kuma provisions separate build/control pools. Set `LPST_RUNNERS_ENABLED=true` after controller preflight and qualify a real worker before merging; every migrated job then uses self-hosted execution without GitHub-hosted minutes. Run `pnpm test:runners` for deterministic lifecycle tests.
 - [Gift-card Make integration](docs/operations/gift-card-make.md)
 - [Migration execution log](docs/operations/hetzner-migration-execution.md)

@@ -17,7 +17,7 @@ jobs:
     # Enable only after the qualified Hetzner cutover. Manual runs have the
     # same guard so migration/rehearsal cannot accidentally drain live Gmail.
     if: github.ref == 'refs/heads/main' && vars.MERCURIAL_CRON_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-control"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 6
     environment: mercurial
     steps:

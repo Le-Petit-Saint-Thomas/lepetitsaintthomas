@@ -44,7 +44,8 @@ jobs:
   wait-for-ci:
     name: Wait for CI success
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-control"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 35
     permissions:
       actions: read
     steps:
@@ -79,7 +80,7 @@ jobs:
     # Deploy behind a green CI gate; manual dispatch skips the gate (its
     # purpose), so accept the gate job being skipped on workflow_dispatch.
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.wait-for-ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-build"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 40
     environment: website-restaurant
 

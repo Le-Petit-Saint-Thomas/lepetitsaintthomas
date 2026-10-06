@@ -21,7 +21,8 @@
     "mercurial:dev": "pnpm --filter @lpst/mercurial dev",
     "mercurial:build": "pnpm --filter @lpst/mercurial-database build && pnpm --filter @lpst/mercurial build",
     "mercurial:typecheck": "pnpm --filter @lpst/mercurial-database build && pnpm --filter @lpst/mercurial typecheck",
-    "mercurial:verify:deployment": "pnpm --filter @lpst/mercurial verify:deployment"
+    "mercurial:verify:deployment": "pnpm --filter @lpst/mercurial verify:deployment",
+    "test:runners": "python3 -B -m unittest discover -s deploy/github-runners -p 'test_*.py' -v"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "5.0.3",

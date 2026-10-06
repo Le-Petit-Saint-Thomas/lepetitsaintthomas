@@ -28,7 +28,8 @@ concurrency:
 
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-build"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 

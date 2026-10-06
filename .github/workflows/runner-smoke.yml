@@ -1,0 +1,36 @@
+name: Disposable runner smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      pool:
+        description: 'Disposable worker pool to qualify'
+        type: choice
+        default: build
+        options: [build, control]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: vars.LPST_RUNNERS_ENABLED == 'true'
+    runs-on: ${{ fromJSON(format('["self-hosted","linux","x64","lpst-{0}"]', inputs.pool)) }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Qualify worker tools and controller fixtures
+        run: |
+          node --version
+          pnpm --version
+          python3 --version
+          docker version
+          docker buildx version
+          pnpm test:runners

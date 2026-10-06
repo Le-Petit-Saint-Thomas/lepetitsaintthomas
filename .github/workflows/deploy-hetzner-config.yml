@@ -29,7 +29,8 @@ jobs:
   wait-for-ci:
     name: Wait for CI success
     if: github.event_name == 'push' && vars.DEPLOY_TARGET == 'hetzner'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-control"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 35
     permissions:
       actions: read
     steps:
@@ -63,7 +64,7 @@ jobs:
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
           ((vars.DEPLOY_TARGET == 'hetzner' && needs.wait-for-ci.result == 'success') || github.event_name == 'workflow_dispatch') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LPST_RUNNERS_ENABLED == 'true' && '["self-hosted","linux","x64","lpst-control"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     environment: infrastructure
     steps:

@@ -1,6 +1,6 @@
 # Hetzner Actions Runners Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Run the monorepo's Actions workloads on automatically removed Hetzner workers with no GitHub-hosted minutes after activation.
 
@@ -37,11 +37,11 @@
 
 **Interfaces:** Produces `load_config(path) -> dict`, `validate_config(config) -> dict`, and `render_worker(jit_config: str, lock: dict, lifetime_seconds: int) -> str`; the bootstrap is cloud-init with base64 file contents.
 
-- [ ] **Step 1:** Write tests for private/validated credential files, fixed repository/pools, rejected malformed lock/JIT inputs, native dependency setup, checksum verification, writable tool cache, single-job JIT startup and shutdown. Assert no supplied controller/cloud secret reaches the rendered worker.
-- [ ] **Step 2:** Run `python3 -B -m unittest discover -s deploy/github-runners -p 'test_worker.py' -v`. Expected: failures identifying the missing configuration/renderer.
-- [ ] **Step 3:** Implement strict configuration validation, root/dedicated-user private-file loading, pinned runner lock and cloud-init renderer. Install only reviewed dependencies; no SSH keys, private network or controller credentials.
-- [ ] **Step 4:** Repeat the test command. Expected: all tests pass; extract rendered shell and run `bash -n` in the test.
-- [ ] **Step 5:** Commit `feat(ci): add isolated Hetzner worker bootstrap`.
+- [x] **Step 1:** Write tests for private/validated credential files, fixed repository/pools, rejected malformed lock/JIT inputs, native dependency setup, checksum verification, writable tool cache, single-job JIT startup and shutdown. Assert no supplied controller/cloud secret reaches the rendered worker.
+- [x] **Step 2:** Run `python3 -B -m unittest discover -s deploy/github-runners -p 'test_worker.py' -v`. Expected: failures identifying the missing configuration/renderer.
+- [x] **Step 3:** Implement strict configuration validation, root/dedicated-user private-file loading, pinned runner lock and cloud-init renderer. Install only reviewed dependencies; no SSH keys, private network or controller credentials.
+- [x] **Step 4:** Repeat the test command. Expected: all tests pass; extract rendered shell and run `bash -n` in the test.
+- [x] **Step 5:** Commit `feat(ci): add isolated Hetzner worker bootstrap`.
 
 ### Task 2: Restart-safe controller and bounded provider lifecycle
 
@@ -49,11 +49,11 @@
 
 **Interfaces:** Consumes Task 1 renderer/config. Produces `Api.request(method, path, body=None) -> dict|list`, `Api.pages(path, key) -> list`, `Controller.tick() -> None`, and a CLI `controller.py CONFIG [--once|--drain|--check]`. Tests inject API peers, a clock and a temporary state path.
 
-- [ ] **Step 1:** Write behavior tests with synthetic provider peers: queued label matching, separate capacity, actual runner reservations, cancellation/poweroff/lifetime cleanup, protected/unowned server rejection, verified IP auto-delete, pagination, failed deletes, restart adoption, lost create responses, stale JIT and credentials absent from worker data. Assert `max(build)=2` and `max(control)=1` independently.
-- [ ] **Step 2:** Run `python3 -B -m unittest discover -s deploy/github-runners -p 'test_*.py' -v`. Expected: lifecycle/API assertions fail because those components are missing.
-- [ ] **Step 3:** Implement authenticated bounded HTTPS requests without automatic POST retries or secret error bodies. Persist reservations atomically before mutations; read all inventories before decisions, reconcile cleanup first, then allocate only the deficit for each pool. Bound all worker lifetimes and retry cleanup through actual ownership checks.
-- [ ] **Step 4:** Repeat the test command. Expected: all pass, including an HTTP fixture exercising the real transport rather than only fake request methods.
-- [ ] **Step 5:** Commit `feat(ci): reconcile ephemeral runner lifecycle on Hetzner`.
+- [x] **Step 1:** Write behavior tests with synthetic provider peers: queued label matching, separate capacity, actual runner reservations, cancellation/poweroff/lifetime cleanup, protected/unowned server rejection, verified IP auto-delete, pagination, failed deletes, restart adoption, lost create responses, stale JIT and credentials absent from worker data. Assert `max(build)=2` and `max(control)=1` independently.
+- [x] **Step 2:** Run `python3 -B -m unittest discover -s deploy/github-runners -p 'test_*.py' -v`. Expected: lifecycle/API assertions fail because those components are missing.
+- [x] **Step 3:** Implement authenticated bounded HTTPS requests without automatic POST retries or secret error bodies. Persist reservations atomically before mutations; read all inventories before decisions, reconcile cleanup first, then allocate only the deficit for each pool. Bound all worker lifetimes and retry cleanup through actual ownership checks.
+- [x] **Step 4:** Repeat the test command. Expected: all pass, including an HTTP fixture exercising the real transport rather than only fake request methods.
+- [x] **Step 5:** Commit `feat(ci): reconcile ephemeral runner lifecycle on Hetzner`.
 
 ### Task 3: Restricted service installation and operator runbook
 
@@ -61,11 +61,11 @@
 
 **Interfaces:** Consumes controller CLI. Produces `install.sh CONFIG_FILE` (root, trusted staged files, no implicit enable); installed runtime `/usr/local/lib/lpst-runners`, private configuration `/etc/lpst-runners/config.json`, private state `/var/lib/lpst-runners`.
 
-- [ ] **Step 1:** Write tests for service isolation, modes/account groups, trusted source/configuration checks, `bash -n`, and absence of Kuma/Caddy/Docker restart commands. Include refusal of symlink and world-readable inputs.
-- [ ] **Step 2:** Run the Python suite. Expected: installer/service requirements fail before implementation.
-- [ ] **Step 3:** Implement bounded idempotent installation under its own lock. Preserve existing service state and keep first installation disabled until preflight succeeds. Document credential permissions/rotation, resource caps, health, draining, incident cleanup and rollback.
-- [ ] **Step 4:** Run suite and `systemd-analyze verify` on the target Ubuntu host without installing the unit. Expected: all local checks pass and unit validation succeeds.
-- [ ] **Step 5:** Commit `feat(ci): install restricted runner controller service`.
+- [x] **Step 1:** Write tests for service isolation, modes/account groups, trusted source/configuration checks, `bash -n`, and absence of Kuma/Caddy/Docker restart commands. Include refusal of symlink and world-readable inputs.
+- [x] **Step 2:** Run the Python suite. Expected: installer/service requirements fail before implementation.
+- [x] **Step 3:** Implement bounded idempotent installation under its own lock. Preserve existing service state and keep first installation disabled until preflight succeeds. Document credential permissions/rotation, resource caps, health, draining, incident cleanup and rollback.
+- [x] **Step 4:** Run suite and `systemd-analyze verify` on the target Ubuntu host without installing the unit. Expected: all local checks pass and unit validation succeeds.
+- [x] **Step 5:** Commit `feat(ci): install restricted runner controller service`.
 
 ### Task 4: Workflow routing, end-to-end qualification and review
 
@@ -73,10 +73,17 @@
 
 **Interfaces:** Consumes pool labels and controller test command. Produces `LPST_RUNNERS_ENABLED` routing switch and `pnpm test:runners`. Includes runner contracts in the existing unconditional `infra:test:workflows` gate.
 
-- [ ] **Step 1:** Write YAML contracts asserting both modes, exact pool mapping, bounded timeouts, no controller-host routing, unchanged deploy gates, credential-free smoke and unconditional controller tests. Run the contracts through `pnpm --filter @lpst/infra test:workflows`. Expected: new routing contracts fail.
-- [ ] **Step 2:** Implement selectors with hosted fallback until activation, build/control timeouts, smoke job and verification wiring. Update the health summary to distinguish self-hosted execution and the billing model. Preserve current behavior otherwise.
-- [ ] **Step 3:** Run `pnpm test:runners`, `pnpm test:tooling`, `pnpm --filter @lpst/infra test:workflows`, infra typechecking/tests and `pnpm check`. Expected: all pass; verify no Graft-generated AGENTS/opencode changes or lockfile drift.
-- [ ] **Step 4:** Commit `feat(ci): route Actions workloads through disposable Hetzner pools`.
+- [x] **Step 1:** Write YAML contracts asserting both modes, exact pool mapping, bounded timeouts, no controller-host routing, unchanged deploy gates, credential-free smoke and unconditional controller tests. Run the contracts through `pnpm --filter @lpst/infra test:workflows`. Expected: new routing contracts fail.
+- [x] **Step 2:** Implement selectors with hosted fallback until activation, build/control timeouts, smoke job and verification wiring. Update the health summary to distinguish self-hosted execution and the billing model. Preserve current behavior otherwise.
+- [x] **Step 3:** Run `pnpm test:runners`, `pnpm test:tooling`, `pnpm --filter @lpst/infra test:workflows`, infra typechecking/tests and `pnpm check`. Expected: all pass; verify no Graft-generated AGENTS/opencode changes or lockfile drift.
+- [x] **Step 4:** Commit `feat(ci): route Actions workloads through disposable Hetzner pools`.
 - [ ] **Step 5:** Obtain the authorized scoped GitHub credential, transfer credentials through verified SSH/private stdin, preflight provider permissions/capacity and install the service. Record baseline/after monitoring identity and seven fresh UP checks. Expected: no monitoring restarts; controller healthy and idle with no worker cost.
 - [ ] **Step 6:** Push only the feature branch, open/attach a draft PR, enable routing and dispatch an existing lightweight workflow on that branch. Observe the actual self-hosted job, VM creation and deletion, primary-IP removal and GitHub runner removal. Run CI on the feature branch as appropriate. Expected: completed successful workload and zero owned residual resources. Mark this step incomplete if any required credential/capacity is unavailable.
 - [ ] **Step 7:** Request fresh whole-branch review using Superpowers requesting-code-review; fix important findings with failing regression tests followed by the full relevant suites. Update this plan with exact execution evidence. Expected: no unresolved important findings. Leave main merge for the owner.
+
+## Execution evidence
+
+- Tasks 1–3 are committed as `578c62b`, `1a5ff0a`, and `a6f2886`; their tests were observed failing before implementation and passing afterward.
+- Node 24 verification: 27 Python lifecycle/bootstrap/transport tests, 40 workflow contracts, five tooling tests, 74 infra mock tests and 113 Linux deployment tests passed. Monitoring verification passed two static/runtime tests, seven Docker integration tests and nineteen Linux tests. Infra typechecking and root lint/format passed. No lockfile or generated Graft wiring changed.
+- Target preflight on 2026-10-06: Kuma container `630720dfd988` retained its 2026-10-04 start time; seven fresh UP checks, Caddy/Docker active, 3111 MiB available and 30 GiB free. Scoped GitHub/provider read-only preflight passed. Worker capacity was available in `fsn1`; the operator configuration selects it.
+- The mandatory fresh branch review runs before service installation to catch lifecycle faults before provisioning billable workers. Installation, qualification and final review findings remain pending below.
