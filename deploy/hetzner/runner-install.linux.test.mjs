@@ -19,10 +19,10 @@ import nodePath from 'node:path';
 import { test } from 'vitest';
 
 const { join } = nodePath;
+const source = new URL('../github-runners/', import.meta.url);
 
-test('runner installation rejects unsafe inputs and preserves monitoring without enabling jobs', () => {
+const stagedFixture = () => {
   const root = mkdtempSync(join(tmpdir(), 'lpst-runner-install-'));
-  const source = new URL('../github-runners/', import.meta.url);
   const stage = join(root, 'stage');
   mkdirSync(stage, { mode: 0o700 });
   for (const name of [
@@ -62,6 +62,11 @@ test('runner installation rejects unsafe inputs and preserves monitoring without
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
       timeout: 30_000,
     });
+  return { config, input, record, root, run, stage };
+};
+
+test('runner installation rejects unsafe inputs and preserves monitoring without enabling jobs', () => {
+  const { config, input, record, root, run, stage } = stagedFixture();
   const monitor = '/opt/lpst-monitoring/runner-test-sentinel';
   mkdirSync('/opt/lpst-monitoring', { recursive: true });
   writeFileSync(monitor, 'preserve monitoring');
@@ -117,5 +122,33 @@ test('runner installation rejects unsafe inputs and preserves monitoring without
     if (existsSync(monitor)) {
       rmSync(monitor);
     }
+  }
+});
+
+test('runner installation refuses replaceable directory ancestry before importing code', () => {
+  const { root, run } = stagedFixture();
+  try {
+    chmodSync(root, 0o777);
+    assert.notEqual(
+      run().status,
+      0,
+      'a writable staging ancestor must be refused'
+    );
+  } finally {
+    chmodSync(root, 0o700);
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+test('runner installation refuses a private credential reached through a symlinked parent', () => {
+  const { config, input, root, run } = stagedFixture();
+  try {
+    const link = join(root, 'credential-parent');
+    symlinkSync(root, link);
+    config.githubTokenFile = join(link, 'github-token');
+    writeFileSync(input, JSON.stringify(config));
+    assert.notEqual(run().status, 0, 'parent symlinks must be refused');
+  } finally {
+    rmSync(root, { force: true, recursive: true });
   }
 });

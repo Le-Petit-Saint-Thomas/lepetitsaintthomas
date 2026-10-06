@@ -1,9 +1,12 @@
 import copy
 from datetime import datetime, timezone
+import fcntl
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from test_worker import module, ROOT, REPOSITORY
 
@@ -20,6 +23,7 @@ class Peer:
         self.lost_create = False
         self.private = True
         self.no_firewall = False
+        self.initial_status = 'running'
         self.firewall = {'id': 50, 'name': 'lpst-ci-workers', 'labels': {'managed-by': 'lpst-runners', 'repository': 'lpst-monorepo'}, 'rules': []}
 
     def pages(self, path, key):
@@ -47,7 +51,7 @@ class Peer:
             return {'runner': copy.deepcopy(runner), 'encoded_jit_config': 'c2luZ2xlLWpvYg=='}
         if self.cloud and method == 'POST' and path == '/servers':
             sid = len(self.servers) + 200
-            server = {'id': sid, 'name': body['name'], 'labels': body['labels'], 'created': datetime.fromtimestamp(10000, timezone.utc).isoformat(), 'status': 'running', 'protection': {'delete': False}, 'public_net': {'ipv4': {'id': sid + 1000}}}
+            server = {'id': sid, 'name': body['name'], 'labels': body['labels'], 'created': datetime.fromtimestamp(10000, timezone.utc).isoformat(), 'status': self.initial_status, 'protection': {'delete': False}, 'public_net': {'ipv4': {'id': sid + 1000}}}
             self.servers.append(server)
             if self.lost_create:
                 raise RuntimeError('lost response after provider committed create')
@@ -82,7 +86,7 @@ class LifecycleTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config = json.loads((ROOT / 'config.example.json').read_text())
-        self.config['stateDirectory'] = self.temp.name
+        self.config['stateDirectory'] = str(Path(self.temp.name).resolve())
         self.cloud, self.github = Peer(True), Peer()
         self.now = 10000
         self.controller = self.new()
@@ -135,10 +139,10 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(create['firewalls'], [{'firewall': 50}])
         self.assertTrue(any(method == 'PUT' and body['auto_delete'] for method, path, body in self.cloud.calls if path.startswith('/primary_ips/')))
 
-    def test_failed_inventory_never_provisions_or_cleans(self):
+    def test_incomplete_cloud_inventory_never_provisions_or_cleans(self):
         self.allocate()
         self.cloud.servers[0]['status'] = 'off'
-        self.github.fail_list = True
+        self.cloud.fail_list = True
         before = len(self.cloud.calls)
         with self.assertRaises(RuntimeError):
             self.controller.tick()
@@ -146,6 +150,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_single_job_shutdown_removes_server_and_registration(self):
         self.allocate()
+        self.controller.tick()  # Confirm initial startup before observing shutdown.
         self.cloud.servers[0]['status'] = 'off'
         self.controller.tick()
         self.controller.tick()
@@ -182,6 +187,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_failed_delete_preserves_capacity_and_retries(self):
         self.allocate()
+        self.controller.tick()
         self.cloud.servers[0]['status'] = 'off'
         self.cloud.fail_delete = True
         with self.assertRaises(RuntimeError):
@@ -248,6 +254,101 @@ class LifecycleTests(unittest.TestCase):
         Path(self.temp.name, 'state.json').chmod(0o600)
         with self.assertRaises(ValueError):
             self.new()
+
+    def test_expired_cloud_worker_is_reaped_when_github_authentication_fails(self):
+        self.allocate()
+        self.now += 5401
+        original = self.github.request
+        def unavailable(method, path, body=None):
+            raise self.module.ApiError('synthetic GitHub authentication failure', 401)
+        self.github.request = unavailable
+        with self.assertRaises(self.module.ApiError):
+            self.controller.tick()
+        self.assertEqual(self.cloud.servers, [])
+        self.assertEqual(len(self.github.runners), 1, 'retain registration cleanup for retry')
+        self.assertEqual(len(self.controller.state['workers']), 1)
+        self.github.request = original
+        self.controller.tick()
+        self.assertEqual(self.github.runners, [])
+        self.assertEqual(self.controller.state['workers'], {})
+
+    def test_completed_cloud_worker_is_reaped_when_demand_query_fails(self):
+        self.allocate()
+        self.controller.tick()
+        self.now += 60
+        self.cloud.servers[0]['status'] = 'off'
+        creations = sum(method == 'POST' and path == '/servers' for method, path, _ in self.cloud.calls)
+        original = self.github.pages
+        def unavailable(path, key):
+            if key == 'workflow_runs':
+                raise self.module.ApiError('synthetic demand outage', 503)
+            return original(path, key)
+        self.github.pages = unavailable
+        with self.assertRaises(self.module.ApiError):
+            self.controller.tick()
+        self.assertEqual(self.cloud.servers, [])
+        self.assertEqual(len(self.github.runners), 1)
+        self.assertEqual(sum(method == 'POST' and path == '/servers' for method, path, _ in self.cloud.calls), creations)
+
+    def test_expiry_cleanup_survives_missing_github_runner_inventory(self):
+        self.allocate()
+        self.now += 5401
+        self.github.fail_list = True
+        with self.assertRaises(RuntimeError):
+            self.controller.tick()
+        self.assertEqual(self.cloud.servers, [])
+        self.assertEqual(len(self.controller.state['workers']), 1)
+
+    def test_lost_creation_with_pending_initial_start_survives_early_off_snapshot(self):
+        self.github.jobs = [job()]
+        self.cloud.lost_create = True
+        self.cloud.initial_status = 'off'
+        with self.assertRaises(RuntimeError):
+            self.controller.tick()
+        self.now += 60
+        self.controller = self.new()
+        self.controller.tick()
+        self.assertEqual(len(self.cloud.servers), 1, 'initial start is still pending')
+        self.assertEqual(sum(method == 'POST' and path == '/servers' for method, path, _ in self.cloud.calls), 1)
+        self.cloud.servers[0]['status'] = 'running'
+        self.now += 60
+        self.controller.tick()
+        self.github.jobs = []
+        self.cloud.servers[0]['status'] = 'off'
+        self.now += 60
+        self.controller = self.new()
+        self.controller.tick()
+        self.assertEqual(self.cloud.servers, [], 'a confirmed shutdown is now conclusive')
+        self.controller.tick()
+        self.assertEqual(self.github.runners, [])
+
+    def test_failed_initial_start_is_reaped_after_the_startup_grace(self):
+        self.cloud.initial_status = 'off'
+        self.allocate()
+        self.now += 60
+        self.controller.tick()
+        self.assertEqual(len(self.cloud.servers), 1)
+        self.now += 841
+        self.controller.tick()
+        self.controller.tick()
+        self.assertEqual(self.cloud.servers, [])
+        self.assertEqual(self.github.runners, [])
+
+    def test_readonly_preflight_succeeds_while_the_service_holds_its_lock(self):
+        root = Path(self.config['stateDirectory'])
+        config = dict(self.config, githubTokenFile=str(root / 'github-token'), hcloudTokenFile=str(root / 'hcloud-token'))
+        for key in ['githubTokenFile', 'hcloudTokenFile']:
+            Path(config[key]).write_text('synthetic-private-token')
+            Path(config[key]).chmod(0o600)
+        config_path = root / 'config.json'
+        config_path.write_text(json.dumps(config))
+        config_path.chmod(0o600)
+        with open(root / 'controller.lock', 'a') as lock:
+            os.chmod(lock.name, 0o600)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with mock.patch.object(self.module, 'Api', side_effect=[self.github, self.cloud]), mock.patch('sys.argv', ['controller.py', str(config_path), '--check']):
+                self.module.main()
+        self.assertFalse(any(method != 'GET' for method, _, _ in self.github.calls + self.cloud.calls))
 
     def test_drain_stops_new_workers_and_preserves_active_jobs(self):
         self.allocate()

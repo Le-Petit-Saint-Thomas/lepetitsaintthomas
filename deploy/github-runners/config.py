@@ -12,7 +12,23 @@ LABELS = {'managed-by': 'lpst-runners', 'repository': 'lpst-monorepo'}
 NAME_PATTERN = re.compile(r'^lpst-ci-(build|control)-[0-9a-f]{16}$')
 
 
+def trusted_parents(path):
+    path = Path(path).absolute()
+    if path.resolve(strict=True) != path:
+        raise ValueError('private inputs cannot contain symlink components')
+    for index, parent in enumerate([path.parent, *path.parent.parents]):
+        metadata = parent.lstat()
+        writable = metadata.st_mode & 0o022
+        # A trusted child directory is protected by a root/operator-owned sticky
+        # ancestor such as /tmp. The immediate parent must never be writable.
+        unsafe_write = writable and (index == 0 or not metadata.st_mode & stat.S_ISVTX)
+        if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid not in {0, os.geteuid()} or unsafe_write:
+            raise ValueError('private input ancestry must be trusted and not replaceable')
+    return path
+
+
 def read_private(path):
+    path = trusted_parents(path)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, encoding='utf-8') as source:
         metadata = os.fstat(source.fileno())

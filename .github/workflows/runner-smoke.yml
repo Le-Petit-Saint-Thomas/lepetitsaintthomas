@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   smoke:
@@ -27,10 +28,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Qualify worker tools and controller fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           node --version
           pnpm --version
           python3 --version
           docker version
           docker buildx version
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=1" --jq '.workflow_runs | length'
           pnpm test:runners

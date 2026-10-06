@@ -91,10 +91,22 @@ test('manual smoke qualifies a chosen pool without production credentials', () =
   assert.match(smoke.jobs.smoke['runs-on'], /lpst-\{0\}/u);
   assert.ok(smoke.jobs.smoke['timeout-minutes'] <= 10);
   assert.equal(smoke.permissions.contents, 'read');
+  assert.equal(smoke.permissions.actions, 'read');
   assert.ok(!JSON.stringify(smoke).includes('secrets.'));
   assert.ok(
     smoke.jobs.smoke.steps.some((step) =>
       step.run?.includes('docker buildx version')
     )
+  );
+  assert.ok(
+    smoke.jobs.smoke.steps.some((step) => step.run?.includes('gh api'))
+  );
+});
+
+test('pre-merge Audit qualification exercises the same API access as deployment gates', () => {
+  const audit = workflow('audit.yml');
+  assert.equal(audit.permissions?.actions, 'read');
+  assert.ok(
+    audit.jobs.audit.steps.some((step) => step.run?.includes('gh api'))
   );
 });

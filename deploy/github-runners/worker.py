@@ -17,7 +17,8 @@ def render_worker(jit_config, lock, lifetime_seconds):
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q ca-certificates curl git jq python3 build-essential unzip zip sudo libicu74 libkrb5-3 zlib1g libssl3 liblttng-ust1
+apt-get install -y -q ca-certificates curl git gh jq openssh-client rsync python3 build-essential unzip zip sudo libicu74 libkrb5-3 zlib1g libssl3 liblttng-ust1
+gh --version >/dev/null
 install -d -m 0755 /etc/apt/keyrings
 curl --fail --silent --show-error --retry 3 --max-time 60 https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 chmod a+r /etc/apt/keyrings/docker.asc

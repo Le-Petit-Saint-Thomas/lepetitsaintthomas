@@ -4,6 +4,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -42,7 +44,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_private_file_and_symlink_refusal(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'token'
+            path = Path(directory).resolve() / 'token'
             path.write_text('private-test-token')
             path.chmod(0o600)
             self.assertEqual(self.config.read_private(path), 'private-test-token')
@@ -50,10 +52,37 @@ class ConfigurationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.config.read_private(path)
             path.chmod(0o600)
-            link = Path(directory) / 'link'
+            link = path.parent / 'link'
             link.symlink_to(path)
             with self.assertRaises((ValueError, OSError)):
                 self.config.read_private(link)
+
+    def test_private_reads_refuse_symlinked_parent_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            private = root / 'private'
+            private.mkdir(mode=0o700)
+            token = private / 'token'
+            token.write_text('private-test-token')
+            token.chmod(0o600)
+            link = root / 'link'
+            link.symlink_to(private, target_is_directory=True)
+            with self.assertRaises((ValueError, OSError)):
+                self.config.read_private(link / 'token')
+
+    def test_private_reads_refuse_replaceable_parent_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            private = Path(directory).resolve() / 'private'
+            private.mkdir(mode=0o700)
+            token = private / 'token'
+            token.write_text('private-test-token')
+            token.chmod(0o600)
+            private.chmod(0o777)
+            try:
+                with self.assertRaises(ValueError):
+                    self.config.read_private(token)
+            finally:
+                private.chmod(0o700)
 
     def test_invalid_paths_and_unknown_options_fail_closed(self):
         for key, value in [('githubTokenFile', 'relative/token'), ('stateDirectory', '/tmp/x/../y'), ('unexpected', True)]:
@@ -97,6 +126,19 @@ class WorkerTests(unittest.TestCase):
         self.assertIn('rm -f', job)
         for path in ['/usr/local/bin/lpst-runner-job', '/usr/local/bin/lpst-worker-install']:
             subprocess.run(['bash', '-n'], input=files[path], text=True, check=True)
+
+    def test_existing_deployment_gates_have_their_required_native_cli(self):
+        workflows = ROOT.parent.parent / '.github/workflows'
+        gates = [path for path in workflows.glob('*.yml') if 'gh api ' in path.read_text()]
+        self.assertGreaterEqual(len(gates), 6, 'qualify the existing deployment gates')
+        _, files = self.files()
+        install = files['/usr/local/bin/lpst-worker-install']
+        packages = set()
+        for line in install.splitlines():
+            if re.match(r'^apt-get install ', line):
+                packages.update(shlex.split(line)[2:])
+        self.assertIn('gh', packages, 'the real gate command must exist on a fresh worker')
+        self.assertIn('gh --version', install, 'verify the native CLI before accepting a job')
 
     def test_rejects_shell_injection_or_invalid_release_digest(self):
         for jit in ['', '$(touch /tmp/pwned)', 'a' * 40000]:

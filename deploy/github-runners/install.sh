@@ -12,6 +12,13 @@ python3 -B - "$source_dir" "$1" <<'LPST_VALIDATE'
 import os,stat,sys
 from pathlib import Path
 root=Path(sys.argv[1])
+if root.resolve(strict=True)!=root:
+    raise SystemExit('Installer source directory cannot contain symlinks')
+for index,directory in enumerate([root,*root.parents]):
+    info=directory.lstat()
+    unsafe_write=info.st_mode & 0o022 and (index==0 or not info.st_mode & stat.S_ISVTX)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid!=0 or unsafe_write:
+        raise SystemExit('Installer directory ancestry must be root-owned and not replaceable')
 for name in ['install.sh','config.py','api.py','controller.py','worker.py','runner-lock.json','lpst-runner-controller.service']:
     path=root/name
     info=path.lstat()

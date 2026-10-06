@@ -40,6 +40,39 @@ def age_seconds(server, now):
     return max(0, now - datetime.fromisoformat(server['created'].replace('Z', '+00:00')).timestamp())
 
 
+def queued_jobs(github, repo):
+    result = {'build': 0, 'control': 0}
+    run_ids = set()
+    for status in ['queued', 'in_progress']:
+        run_ids.update(run['id'] for run in github.pages(repo + '/actions/runs?status=' + status, 'workflow_runs'))
+    for run_id in run_ids:
+        for job in github.pages(f'{repo}/actions/runs/{run_id}/jobs?filter=latest', 'jobs'):
+            labels = {label.lower() for label in job.get('labels', [])}
+            if job['status'] != 'queued':
+                continue
+            for pool in result:
+                accepted = {'self-hosted', 'linux', 'x64', 'lpst-' + pool}
+                if 'lpst-' + pool in labels and labels.issubset(accepted):
+                    result[pool] += 1
+    return result
+
+
+def check_repository(github, repo, config):
+    repository = github.request('GET', repo)
+    if repository['full_name'] != config['repository'] or repository['private'] is not True:
+        raise ValueError('controller requires the exact private repository')
+
+
+def check_access(config, github, cloud):
+    repo = '/repos/' + config['repository']
+    check_repository(github, repo, config)
+    github.pages(repo + '/actions/runners', 'runners')
+    cloud.pages('/servers', 'servers')
+    cloud.pages('/firewalls', 'firewalls')
+    queued_jobs(github, repo)
+    LOG.info('private repository and provider inventories verified; no mutations')
+
+
 class Controller:
     def __init__(self, config, github, cloud, now=time.time):
         self.config = validate_config(config)
@@ -79,20 +112,7 @@ class Controller:
                 os.unlink(path)
 
     def queued(self):
-        result = {'build': 0, 'control': 0}
-        run_ids = set()
-        for status in ['queued', 'in_progress']:
-            run_ids.update(run['id'] for run in self.github.pages(self.repo + '/actions/runs?status=' + status, 'workflow_runs'))
-        for run_id in run_ids:
-            for job in self.github.pages(f'{self.repo}/actions/runs/{run_id}/jobs?filter=latest', 'jobs'):
-                labels = {label.lower() for label in job.get('labels', [])}
-                if job['status'] != 'queued':
-                    continue
-                for pool in result:
-                    accepted = {'self-hosted', 'linux', 'x64', 'lpst-' + pool}
-                    if 'lpst-' + pool in labels and labels.issubset(accepted):
-                        result[pool] += 1
-        return result
+        return queued_jobs(self.github, self.repo)
 
     def firewall(self, firewalls):
         candidates = [fw for fw in firewalls if fw['name'] == 'lpst-ci-workers']
@@ -145,21 +165,45 @@ class Controller:
         self.check_ip(server)
         LOG.info('created %s (%s)', name, server['id'])
 
-    def tick(self, drain=False):
-        repository = self.github.request('GET', self.repo)
-        if repository['full_name'] != self.config['repository'] or repository['private'] is not True:
-            raise ValueError('controller requires the exact private repository')
-        # Complete inventories before mutations. An outage is never an empty list.
+    def cleanup_cloud(self):
+        # A complete Hetzner inventory is sufficient for conclusive shutdown or
+        # absolute expiry. GitHub failures must not extend cloud billing.
         servers = self.cloud.pages('/servers', 'servers')
-        runners = self.github.pages(self.repo + '/actions/runners', 'runners')
-        firewalls = self.cloud.pages('/firewalls', 'firewalls')
-        demand = self.queued() if not drain else {'build': 0, 'control': 0}
         owned = {server['name']: server for server in servers if owns(server)}
-        registered = {runner['name']: runner for runner in runners if runner_pool(runner)}
         workers = self.state['workers']
         for name, server in owned.items():
             workers.setdefault(name, {'pool': pool_name(name), 'created': self.now() - age_seconds(server, self.now())})
             workers[name]['serverId'] = server['id']
+            if server['status'] == 'running':
+                workers[name]['seenRunning'] = True
+        self.save()
+        deleted = set()
+        for name, server in owned.items():
+            if server.get('protection', {}).get('delete'):
+                raise ValueError('owned worker unexpectedly has delete protection; refusing mutation')
+            entry = workers[name]
+            age = age_seconds(server, self.now())
+            expired = age >= self.config['pools'][entry['pool']]['lifetimeSeconds']
+            failed_start = not entry.get('seenRunning', False) and age >= STARTUP_SECONDS
+            shutdown = server['status'] == 'off' and entry.get('seenRunning', False)
+            if expired or failed_start or shutdown:
+                self.check_ip(server)
+                self.cloud.request('DELETE', f"/servers/{server['id']}")
+                LOG.info('deleted %s (%s)', name, server['id'])
+                deleted.add(name)
+        # Keep all reservations until a later inventory confirms server absence.
+        return owned, deleted
+
+    def tick(self, drain=False):
+        owned, deleted = self.cleanup_cloud()
+        # Allocation and idle decisions require complete GitHub/provider reads.
+        # Any failure preserves reservations and forbids new chargeable workers.
+        check_repository(self.github, self.repo, self.config)
+        runners = self.github.pages(self.repo + '/actions/runners', 'runners')
+        firewalls = self.cloud.pages('/firewalls', 'firewalls')
+        demand = self.queued() if not drain else {'build': 0, 'control': 0}
+        registered = {runner['name']: runner for runner in runners if runner_pool(runner)}
+        workers = self.state['workers']
         for name, runner in registered.items():
             workers.setdefault(name, {'pool': pool_name(name), 'created': self.now()})
             workers[name]['runnerId'] = runner['id']
@@ -174,14 +218,13 @@ class Controller:
                     del workers[name]
                     self.save()
                 continue
-            if server.get('protection', {}).get('delete'):
-                raise ValueError('owned worker unexpectedly has delete protection; refusing mutation')
+            if name in deleted:
+                continue
             self.check_ip(server)
             age = age_seconds(server, self.now())
             busy = runner is not None and runner.get('busy', False)
-            expired = age >= self.config['pools'][entry['pool']]['lifetimeSeconds']
             idle = not busy and (drain or age >= STARTUP_SECONDS)
-            if server['status'] == 'off' or expired or idle:
+            if idle:
                 self.cloud.request('DELETE', f"/servers/{server['id']}")
                 LOG.info('deleted %s (%s)', name, server['id'])
                 # Keep the reservation until the next full inventory proves deletion.
@@ -209,20 +252,13 @@ def main():
     config = load_config(args.config)
     github = Api('https://api.github.com', read_private(config['githubTokenFile']))
     cloud = Api('https://api.hetzner.cloud/v1', read_private(config['hcloudTokenFile']))
+    if args.check:
+        check_access(config, github, cloud)
+        return  # Read-only access checks never contend with reconciliation.
     controller = Controller(config, github, cloud)
     with open(controller.directory / 'controller.lock', 'a', encoding='utf-8') as lock:
         os.chmod(lock.name, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if args.check:
-            repository = github.request('GET', controller.repo)
-            if repository['full_name'] != config['repository'] or not repository['private']:
-                raise ValueError('unexpected repository identity')
-            github.pages(controller.repo + '/actions/runners', 'runners')
-            cloud.pages('/servers', 'servers')
-            cloud.pages('/firewalls', 'firewalls')
-            controller.queued()
-            LOG.info('private repository and provider inventories verified; no mutations')
-            return
         stopping = False
         def stop(*unused):
             nonlocal stopping
