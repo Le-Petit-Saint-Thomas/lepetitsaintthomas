@@ -17,7 +17,16 @@ beforeEach(() => {
   mocks.sync.mockImplementation(() => observe("gmail.sync", {}, async () => ({ state: "done" })));
   for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation((line) => records.push(JSON.parse(line)));
 });
-afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
+
+test.each(["connected", "error"])("returns Gmail consent %s to the configured public origin behind a proxy", async (result) => {
+  vi.stubEnv("MERCURIAL_URL", "https://mercurial.example.test");
+  if (result === "error") mocks.exchange.mockRejectedValueOnce(new Error("Consentement annulé."));
+  const response = await GET(new Request("https://0.0.0.0:3000/api/mailboxes/google/callback?code=PRIVATE_CODE&state=PRIVATE_STATE", {
+    headers: { "x-forwarded-host": "untrusted.example" },
+  }));
+  expect(response.headers.get("location")).toBe(`https://mercurial.example.test/?view=parametres&mailbox=${result}`);
+});
 
 test("OAuth logs stages without credentials and the returned after promise preserves request correlation", async () => {
   const response = await GET(new Request("https://example.test/api/mailboxes/google/callback?code=PRIVATE_CODE&state=PRIVATE_STATE"));

@@ -12,7 +12,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 function resultRedirect(request: Request, path: string, result: "connected" | "error"): Response {
-  const destination = new URL(path, request.url);
+  // The standalone server's request URL contains its internal host behind Caddy.
+  const destination = new URL(path, process.env.MERCURIAL_URL ?? request.url);
   destination.searchParams.set("mailbox", result);
   return NextResponse.redirect(destination);
 }

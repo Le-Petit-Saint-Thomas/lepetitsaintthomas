@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { daysForHistoryMonths, gmailConfig, gmailCronSecret, gmailHistoryQuery, gmailInitialSyncDays } from "./config";
+import { daysForHistoryMonths, gmailConfig, gmailCronSecret, gmailHistoryQuery, gmailInitialSyncDays, sanitizeOAuthRedirectPath } from "./config";
 
 afterEach(() => {
   delete process.env.GMAIL_INITIAL_SYNC_DAYS;
@@ -34,3 +34,17 @@ describe("fenêtre et secret Gmail", () => {
     expect(gmailCronSecret()).toBe("gmail-cron");
   });
 });
+
+test.each(["/\t/untrusted.example", "/\r\n/untrusted.example", "/\n/untrusted.example"])(
+  "rejects control characters that URL parsing can turn into a foreign origin: %j",
+  (path) => {
+    const sanitized = sanitizeOAuthRedirectPath(path);
+    expect(sanitized).toBe("/");
+    expect(new URL(sanitized, "https://mercurial.example.test").origin).toBe("https://mercurial.example.test");
+  },
+);
+
+test.each(["/?view=parametres", "/?view=boites-mail&query=some%20value"])(
+  "preserves a valid relative return path and query: %s",
+  (path) => expect(sanitizeOAuthRedirectPath(path)).toBe(path),
+);
