@@ -50,7 +50,6 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   const [connections, setConnections] = useState<PublicGmailConnection[]>([]);
   const [gmailSyncing, setGmailSyncing] = useState<string>();
   const [gmailLoading, setGmailLoading] = useState(false);
-  const [blockedLineIds, setBlockedLineIds] = useState<string[]>([]);
 
   const makeController = (inventory: Inventory) => new InventoryController(inventory, (patch: InventoryPatch) => fetch(`/api/mercurial/inventories/${encodeURIComponent(inventory.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }));
   const loadInventories = async (): Promise<string | null> => {
@@ -92,7 +91,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     try {
       await controller?.settled();
       const fresh = await json<Inventory>(`/api/mercurial/inventories/${encodeURIComponent(id)}`, { cache: "no-store" });
-      setController(makeController(fresh)); setBlockedLineIds([]); setDate(fresh.date);
+      setController(makeController(fresh)); setDate(fresh.date);
       await loadMercuriale(fresh.date);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Inventaire indisponible."); }
   };
@@ -100,7 +99,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     try {
       await controller?.settled();
       const fresh = await json<Inventory>("/api/mercurial/inventories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: atDate }) });
-      setController(makeController(fresh)); setInventories((items) => [fresh, ...items]); setBlockedLineIds([]); setDate(fresh.date);
+      setController(makeController(fresh)); setInventories((items) => [fresh, ...items]); setDate(fresh.date);
       await loadMercuriale(fresh.date);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Création impossible."); }
   };
@@ -113,11 +112,10 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     if (!controller) return;
     try {
       const id = await exportInventory(controller, fetch);
-      setBlockedLineIds([]);
       const link = document.createElement("a"); link.href = `/api/mercurial/exports/${encodeURIComponent(id)}`; link.download = `inventaire-${controller.draft.date}.xlsx`; document.body.append(link); link.click(); link.remove();
       setNotice("Export prêt.");
     } catch (error) {
-      if (error instanceof ExportIncomplete) { setBlockedLineIds(error.lineIds); setNotice("Complétez les lignes signalées avant d’exporter."); }
+      if (error instanceof ExportIncomplete) setNotice("Complétez les lignes signalées avant d’exporter.");
       else setNotice(error instanceof Error ? error.message : "Export impossible.");
     }
   };
@@ -160,7 +158,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
   const current = tabs.find((tab) => tab.id === view)!;
   return <AppChrome current={view} items={tabs} onSelect={setView} page={current.label} pages={["Suivi"]} user={user}>
     {notice ? <div className="mercurial-notice" role="status">{notice}<button aria-label="Fermer le message" type="button" onClick={() => setNotice("")}>×</button></div> : null}
-    {view === "inventaire" ? controller ? <InventoryMercurialView controller={controller} inventories={inventories} mercurialeRows={mercurialeRows} blockedLineIds={blockedLineIds} onCreate={createInventory} onSelect={selectInventory} onExport={performExport} onReapply={reapply} /> : <section className="mercurial-page"><h1>Inventaire</h1><p>Créez votre premier inventaire pour commencer à compter.</p><form onSubmit={(event) => { event.preventDefault(); void createInventory(date); }}><label htmlFor="first-inventory-date">Date de l’inventaire</label><input id="first-inventory-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /><button className="button primary" type="submit">Créer l’inventaire</button></form></section> : null}
+    {view === "inventaire" ? controller ? <InventoryMercurialView controller={controller} inventories={inventories} mercurialeRows={mercurialeRows} onCreate={createInventory} onSelect={selectInventory} onExport={performExport} onReapply={reapply} /> : <section className="mercurial-page"><h1>Inventaire</h1><p>Créez votre premier inventaire pour commencer à compter.</p><form onSubmit={(event) => { event.preventDefault(); void createInventory(date); }}><label htmlFor="first-inventory-date">Date de l’inventaire</label><input id="first-inventory-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /><button className="button primary" type="submit">Créer l’inventaire</button></form></section> : null}
     {view === "mercuriale" ? <MercurialeMercurialView key={date} rows={mercurialeRows} date={date} onDateChange={(value) => { setDate(value); void loadMercuriale(value).catch((error) => setNotice(error instanceof Error ? error.message : "Prix indisponibles.")); }} loadHistory={async (variantKey) => (await json<{ rows: MercurialeRow[] }>(`/api/mercurial/mercuriale/history?variantKey=${encodeURIComponent(variantKey)}&date=${encodeURIComponent(date)}`)).rows} /> : null}
     {view === "documents" ? <DocumentsMercurialView documents={documents} importIssues={importIssues} pagination={pagination} busy={documentController.loading} error={documentController.error}
       onRefresh={() => void loadDocuments().catch(() => undefined)} onReset={() => void documentController.reset().catch(() => undefined)}

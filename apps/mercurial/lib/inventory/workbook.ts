@@ -1,75 +1,21 @@
-import Decimal from "decimal.js";
 import * as XLSX from "xlsx";
-import {
-  decimalSchema,
-  type ExportSnapshot,
-  type Inventory,
-  type InventoryLine,
-} from "../contracts";
+import type { ExportSnapshot, Inventory } from "../contracts";
 import { MercurialHttpError } from "../mercurial/http";
+import { assessInventoryExport, excelNumber } from "./export-validation";
 
-// Two Decimal(28,8) operands can require 56 significant digits before cent rounding.
-const Money = Decimal.clone({ precision: 80, rounding: Decimal.ROUND_HALF_UP });
-export function incompleteLine(line: InventoryLine): boolean {
-  return (
-    line.quantity === null ||
-    (new Money(line.quantity).gt(0) &&
-      (!line.description.trim() || !line.unit || line.unitPrice === null))
-  );
-}
-function excelNumber(value: string): number {
-  const decimal = new Money(value);
-  const result = Number(value);
-  // Excel guarantees 15 significant decimal digits. Never export a silently rounded count or price.
-  if (
-    !Number.isFinite(result) ||
-    decimal.sd() > 15 ||
-    !new Money(result.toString()).eq(decimal)
-  )
-    throw new Error("Unrepresentable Excel number");
-  return result;
-}
+export { incompleteLine } from "./export-validation";
+
 export function snapshotLines(
   inventory: Inventory,
 ): Pick<ExportSnapshot, "lines" | "total"> {
-  const invalid = inventory.lines.filter(incompleteLine).map((line) => line.id);
-  const lines: ExportSnapshot["lines"] = [];
-  let total = new Money(0);
-  for (const line of inventory.lines) {
-    if (invalid.includes(line.id)) continue;
-    try {
-      const quantity = line.quantity!;
-      const value = new Money(quantity).times(line.unitPrice ?? 0).toFixed(2);
-      decimalSchema.parse(value);
-      excelNumber(quantity);
-      if (line.unitPrice !== null) excelNumber(line.unitPrice);
-      excelNumber(value);
-      lines.push({ ...line, quantity, value });
-      total = total.plus(value);
-    } catch {
-      invalid.push(line.id);
-    }
+  const assessment = assessInventoryExport(inventory);
+  if (!assessment.ok) {
+    const message = assessment.code === "excel_precision"
+      ? "Le total dépasse la précision Excel."
+      : "Des lignes restent à compléter ou dépassent la précision Excel.";
+    throw new MercurialHttpError(422, message, assessment.code, assessment.lineIds);
   }
-  if (invalid.length)
-    throw new MercurialHttpError(
-      422,
-      "Des lignes restent à compléter ou dépassent la précision Excel.",
-      "incomplete_inventory",
-      invalid,
-    );
-  const value = total.toFixed(2);
-  try {
-    decimalSchema.parse(value);
-    excelNumber(value);
-  } catch {
-    throw new MercurialHttpError(
-      422,
-      "Le total dépasse la précision Excel.",
-      "excel_precision",
-      lines.map((l) => l.id),
-    );
-  }
-  return { lines, total: value };
+  return assessment.values;
 }
 export function buildInventoryWorkbook(snapshot: ExportSnapshot): Buffer {
   const sheet = XLSX.utils.aoa_to_sheet([

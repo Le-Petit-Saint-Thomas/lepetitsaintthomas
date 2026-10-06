@@ -242,6 +242,20 @@ function serializedFrame(text: string, invoice: ExtractedInvoice, page: number):
   return { anchor: start > 0 };
 }
 
+/** Three printed header cells may be joined with spaced slashes by image
+ * transcription. Match the whole shape and its same-page native fields;
+ * internal reference slashes are preserved, never treated as delimiters. */
+function nativeSeparatedFrame(text: string, invoice: ExtractedInvoice, page: number): boolean {
+  const match = text.normalize("NFKC").trim().match(/^Facture[ \t]+\/[ \t]+Num[eé]ro[ \t]+\/[ \t]+([\p{L}\d][\p{L}\d/_.-]*)$/iu);
+  if (!match || normalized(match[1]!) !== normalized(invoice.number!.value)) return false;
+  const native = invoice.sourceContext?.nativePages.find(native => native.page === page);
+  if (!native) return false;
+  const lines = native.text.normalize("NFKC").split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+  return lines.filter((line, index) => /^Facture$/iu.test(line)
+    && normalized(lines[index + 1]?.split("|")[0]?.trim() ?? "") === normalized(invoice.number!.value)
+    && lines.slice(Math.max(0, index - 2), index).some(field => /^Num[eé]ro$/iu.test(field))).length === 1;
+}
+
 /** A repeated print header is ancillary only. Its complete native line,
  * recipient, date and file reference must all agree; it never supplies an anchor. */
 function nativeRepeatedFrameHeader(frame: { quote: string; page: number }, invoice: ExtractedInvoice): boolean {
@@ -272,6 +286,7 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   // every page. Unnumbered appendices still need a separate ownership mechanism.
   const frames = review.frameEvidence;
   const anchors = (quote: string, page: number) => {
+    if (nativeSeparatedFrame(quote, invoice, page)) return true;
     if (serializedFrame(quote, invoice, page)?.anchor) return true;
     if (groupedReferenceFrame(quote, invoice.number!.value, invoice.date?.value)) return true;
     const labelled = labelledReferenceAnchor(quote, invoice.number!.value, invoice.date?.value);
@@ -292,6 +307,7 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   if (!samePages(invoice.pages, [...new Set(frames.map(frame => frame.page))])) return ["visual_source_frame_pages"];
   if (frames.some(frame => !rectValid(frame.rectangle))) return ["visual_source_frame_rectangle"];
   const invalidFrames = frames.filter(frame => !serializedFrame(frame.quote, invoice, frame.page)
+    && !nativeSeparatedFrame(frame.quote, invoice, frame.page)
     && !nativeRepeatedFrameHeader(frame, invoice)
     && !groupedReferenceFrame(frame.quote, invoice.number!.value, invoice.date?.value)
     && !groupedAncillaryFrame(frame.quote, invoice.number!.value, invoice.date?.value)

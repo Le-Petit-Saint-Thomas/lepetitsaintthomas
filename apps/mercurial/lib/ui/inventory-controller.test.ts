@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Inventory, InventoryPatch, Unit } from "../contracts";
 import { InventoryController, normalizeDecimalInput, comparableHistory } from "./inventory-controller";
+import { ExportIncomplete, exportInventory } from "./export-inventory";
 
 const base: Inventory = {
   id: "inv", date: "2026-09-28", revision: 0, incompleteCount: 1,
@@ -11,6 +12,111 @@ const response = (inventory: Inventory, status = 200) => new Response(JSON.strin
 const deferred = <T>() => { let resolve!: (value: T) => void; return { promise: new Promise<T>((done) => { resolve = done; }), resolve }; };
 
 describe("inventory save controller", () => {
+  test("acknowledged corrections clear only completed export blockers", async () => {
+    const first = deferred<Response>();
+    const other = { ...base.lines[0]!, id: "two", unitPrice: null };
+    const initial = { ...base, incompleteCount: 2, lines: [...base.lines, other] };
+    let calls = 0;
+    const controller = new InventoryController(initial, async () => {
+      calls++;
+      if (calls === 1) return first.promise;
+      return response({ ...initial, revision: calls, lines: [{ ...base.lines[0]!, quantity: "0" }, { ...other, quantity: "2", unitPrice: calls === 2 ? null : "0.5" }] });
+    });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one", "two"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+
+    controller.update("one", { quantity: "0" });
+    first.resolve(response({ ...initial, revision: 1, lines: [{ ...base.lines[0]!, quantity: "0" }, other] }));
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual(["two"]);
+
+    controller.update("two", { quantity: "2" });
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual(["two"]);
+    controller.update("two", { unitPrice: "0.5" });
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual([]);
+  });
+
+  test("failed count saves retain export blockers until retry is acknowledged", async () => {
+    const first = deferred<Response>();
+    let calls = 0;
+    const controller = new InventoryController(base, async () => {
+      calls++;
+      return calls === 1 ? first.promise : response({ ...base, revision: 1, lines: [{ ...base.lines[0]!, quantity: "0" }] });
+    });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+    controller.update("one", { quantity: "0" });
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    first.resolve(new Response(JSON.stringify({ error: "Indisponible" }), { status: 503 }));
+    await expect(controller.settled()).rejects.toThrow("Indisponible");
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    expect(controller.draft.lines[0]?.quantity).toBe("0");
+    controller.retry();
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual([]);
+  });
+
+  test("unrelated saves retain a server-only export blocker", async () => {
+    const blocked = { ...base.lines[0]!, quantity: "1234567890123456" };
+    const other = { ...base.lines[0]!, id: "two", quantity: "1" };
+    const initial: Inventory = { ...base, incompleteCount: 0, lines: [blocked, other] };
+    let saved = initial;
+    const controller = new InventoryController(initial, async (patch) => {
+      if (patch.operation !== "update") throw new Error("Unexpected operation");
+      saved = { ...saved, revision: saved.revision + 1, lines: saved.lines.map((line) => line.id === patch.lineId ? { ...line, ...patch.changes } : line) };
+      return response(saved);
+    });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+    controller.update("one", { supplierName: "Autre" });
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    controller.update("two", { quantity: "2" });
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    controller.update("one", { quantity: "1" });
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual([]);
+  });
+
+  test("reapplying confirmed corrections keeps uncommitted text visible until validated", async () => {
+    const reapplied = deferred<Response>();
+    let calls = 0;
+    const controller = new InventoryController(base, async () => {
+      calls++;
+      return calls === 1 ? new Response(JSON.stringify({ error: "Conflit" }), { status: 409 }) : reapplied.promise;
+    });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+    controller.update("one", { quantity: "0" });
+    await expect(controller.settled()).rejects.toThrow("Conflit");
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    controller.setCellDraft("one:unitPrice", "invalid");
+    const fresh = { ...base, revision: 4, lines: [{ ...base.lines[0]!, quantity: "0" }] };
+    controller.reapply(fresh);
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    expect(controller.cellDraft("one:unitPrice")).toBe("invalid");
+    reapplied.resolve(response({ ...fresh, revision: 5 }));
+    await expect(controller.settled()).rejects.toThrow("Corrigez");
+    expect(controller.cellDraft("one:unitPrice")).toBe("invalid");
+    controller.setCellDraft("one:unitPrice", null);
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual([]);
+  });
+
+  test("a saved correction keeps its row visible while another cell still has a draft", async () => {
+    const first = deferred<Response>();
+    const controller = new InventoryController(base, async () => first.promise);
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+    controller.update("one", { quantity: "0" });
+    controller.setCellDraft("one:unitPrice", "invalid");
+    first.resolve(response({ ...base, revision: 1, lines: [{ ...base.lines[0]!, quantity: "0" }] }));
+    await expect(controller.settled()).rejects.toThrow("Corrigez");
+    expect(controller.blockedLineIds).toEqual(["one"]);
+    expect(controller.cellDraft("one:unitPrice")).toBe("invalid");
+    controller.setCellDraft("one:unitPrice", null);
+    await controller.settled();
+    expect(controller.blockedLineIds).toEqual([]);
+  });
+
   test("drops only a removed row's cell drafts after its removal is acknowledged", async () => {
     const removal = deferred<Response>();
     let attempts = 0;
@@ -19,16 +125,19 @@ describe("inventory save controller", () => {
       attempts++;
       return attempts === 1 ? removal.promise : response({ ...base, revision: 1, lines: [other] });
     });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["one", "two"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
     controller.setCellDraft("one:quantity", "invalid");
     controller.setCellDraft("two:unitPrice", "also invalid");
     controller.remove("one");
     expect(controller.cellDraft("one:quantity")).toBe("invalid");
+    expect(controller.blockedLineIds).toEqual(["one", "two"]);
     removal.resolve(new Response(JSON.stringify({ error: "Indisponible" }), { status: 503 }));
     await expect(controller.settled()).rejects.toThrow("Indisponible");
     expect(controller.cellDraft("one:quantity")).toBe("invalid");
     controller.retry();
     await expect(controller.settled()).rejects.toThrow("Corrigez");
     expect(controller.cellDraft("one:quantity")).toBeUndefined();
+    expect(controller.blockedLineIds).toEqual(["two"]);
     expect(controller.cellDraft("two:unitPrice")).toBe("also invalid");
     controller.setCellDraft("two:unitPrice", null);
     await controller.settled();

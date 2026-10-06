@@ -1,16 +1,10 @@
 import { z } from "zod";
+import { decimalSchema, nonnegativeDecimalSchema } from "./decimal-contract";
 import { clefScreeningReceiptSchema } from "./extraction/clef-receipt";
 import { nativePartyCatalogSchema } from "./extraction/native-source";
 export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction/native-source";
 export type { NativeLayout, NativePartyCatalog } from "./extraction/native-source";
-
-/** Wire values never pass through binary floating point. Persistence uses Decimal(28,8). */
-export const decimalSchema = z
-  .string()
-  .regex(/^-?(?:0|[1-9]\d{0,19})(?:\.\d{1,8})?$/);
-export const nonnegativeDecimalSchema = decimalSchema.refine(
-  (value) => !value.startsWith("-"),
-);
+export { decimalSchema, nonnegativeDecimalSchema };
 export const businessDateSchema = z.iso.date();
 export const unitSchema = z.enum(["kg", "L", "piece"]);
 /** Printed measurements retain their value and unit spelling; assessment alone converts

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { Inventory, MercurialeRow } from "@/lib/contracts";
 import { InventoryController } from "@/lib/ui/inventory-controller";
+import { ExportIncomplete, exportInventory } from "@/lib/ui/export-inventory";
 import { InventoryMercurialView, filterInventoryLines, lineReasons } from "./inventory-view";
 import { MercurialeMercurialView } from "./mercuriale-mercurial-view";
 import { DocumentsMercurialView } from "./documents-mercurial-view";
@@ -21,6 +22,31 @@ const row: MercurialeRow = {
 };
 
 describe("Mercurial views", () => {
+  test("completion count and highlights follow unresolved export blockers after saved corrections", async () => {
+    let saved = inventory;
+    const controller = new InventoryController(inventory, async (patch) => {
+      if (patch.operation !== "update") throw new Error("Unexpected operation");
+      saved = { ...saved, revision: saved.revision + 1, lines: saved.lines.map((line) => line.id === patch.lineId ? { ...line, ...patch.changes } : line) };
+      return new Response(JSON.stringify(saved));
+    });
+    await expect(exportInventory(controller, async () => new Response(JSON.stringify({ lineIds: ["a", "b", "c"] }), { status: 422 }))).rejects.toBeInstanceOf(ExportIncomplete);
+    const render = () => renderToStaticMarkup(createElement(InventoryMercurialView, {
+      controller, inventories: [inventory], mercurialeRows: [], onCreate: async () => undefined,
+      onSelect: async () => undefined, onExport: async () => undefined, onReapply: async () => undefined,
+    }));
+    expect(render()).toMatch(/À compléter \(3\)/);
+
+    controller.update("a", { quantity: "1" });
+    controller.update("b", { quantity: "1", unitPrice: "0.5" });
+    controller.update("c", { unitPrice: "0.5" });
+    await controller.settled();
+    const html = render();
+    expect(html).toMatch(/À compléter \(0\)/);
+    expect(html).not.toContain("mercurial-blocked");
+    expect(html).not.toContain("À compléter avant export");
+    expect(filterInventoryLines(controller.draft.lines, "complete", controller.blockedLineIds)).toEqual([]);
+  });
+
   test("completion filter keeps a server-blocked line visible even when local checks pass", () => {
     expect(filterInventoryLines(inventory.lines, "complete", ["b"]).map((line) => line.id)).toEqual(["a", "b", "c"]);
     expect(lineReasons(inventory.lines[1]!)).toEqual([]);
