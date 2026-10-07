@@ -54,6 +54,23 @@ describe("complete interleaved purchase invoice continuations", () => {
     expect(JSON.stringify(invoice)).toBe(before);
   });
 
+  it("accounts for zero discount and freight summary rows without inventing extracted charges", () => {
+    const invoice = fixture();
+    invoice.sourceContext!.nativePages[1]!.text = invoice.sourceContext!.nativePages[1]!.text.replace("Total TVA | 0", "Remise 0,00% | 0,00\nPort HT | 0,00\nTotal TVA | 0");
+    const before = JSON.stringify(invoice);
+    expect(assessInvoice(invoice, identity).status).toBe("accepted");
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("10.00000000");
+    expect(invoice.charges).toEqual([]);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["Remise 10% | 0", "Port HT | 1", "Port HT | 0 Client Autre", "Remise 0% | 0 | Restaurant Autre"])(
+    "keeps an unextracted nonzero or unexplained summary row blocking: %s", row => {
+      const invoice = fixture();
+      invoice.sourceContext!.nativePages[1]!.text = invoice.sourceContext!.nativePages[1]!.text.replace("Total TVA | 0", `${row}\nTotal TVA | 0`);
+      expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+    });
+
   it.each(["SYN-2026-001", "SYN/2026/001"])("accepts three complete native frame fields serialized with spaced slashes (%s)", reference => {
     const invoice = JSON.parse(JSON.stringify(fixture()).replaceAll("SYN-2026-001", reference)) as ExtractedInvoice;
     invoice.visualPartyObservation!.review.frameEvidence[0]!.quote = `Facture / Numéro / ${reference}`;

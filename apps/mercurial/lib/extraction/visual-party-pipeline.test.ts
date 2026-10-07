@@ -50,6 +50,58 @@ function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoi
 }
 
 describe("bounded visual party stage in canonical extraction", () => {
+  it.each(["incomplete", "invalid_response"] as const)("obtains one new inspection after an unusable %s provider response", async code => {
+    let calls = 0;
+    const observation = makeObservation();
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      inferPartyPanels: async () => {
+        if (++calls === 1) throw new ExtractionError(code, "Synthetic unusable visual response");
+        return [observation];
+      },
+    }));
+    expect(calls).toBe(2);
+    expect(result.invoices[0]!.visualPartyObservation).toEqual(observation);
+    expect(hasVisualSourceOwnership(result.invoices[0]!, observation)).toBe(true);
+  });
+
+  it("stops after two unusable visual responses and keeps the inspection obligation", async () => {
+    let calls = 0;
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      inferPartyPanels: async () => { calls++; throw new ExtractionError("incomplete", "Synthetic response limit"); },
+    }));
+    expect(calls).toBe(2);
+    expect(result.invoices[0]!.visualPartyReviewRequested).toBe(true);
+    expect(result.invoices[0]!.visualPartyObservation).toBeUndefined();
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it("keeps the second visual attempt inside the original shared deadline", async () => {
+    vi.useFakeTimers();
+    let financialCalls = 0, panelCalls = 0;
+    let panelSignal: AbortSignal | undefined;
+    try {
+      const outcome = extractInvoices(source, dependencies({ partyReviewMode: "visual",
+        infer: async () => {
+          if (++financialCalls === 1) await new Promise(resolve => setTimeout(resolve, 100_000));
+          return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
+        },
+        inferPartyPanels: async (_pages, _hash, _locators, signal) => {
+          panelSignal = signal;
+          if (++panelCalls === 1) {
+            await new Promise(resolve => setTimeout(resolve, 20_000));
+            throw new ExtractionError("incomplete", "Synthetic response limit");
+          }
+          await new Promise(resolve => setTimeout(resolve, 150_000));
+          return [makeObservation()];
+        },
+      })).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+      await vi.advanceTimersByTimeAsync(240_000);
+      expect((await outcome).error).toMatchObject({ code: "timeout" });
+      expect(panelCalls).toBe(2);
+      expect(panelSignal?.aborted).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("obtains one new source-bound inspection for an invalid combined frame and retains the first privately", async () => {
     const first = makeObservation();
     first.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
