@@ -49,11 +49,22 @@
 - [x] Run a fresh real-provider import of the unchanged original in disposable PostgreSQL; verify all expected quantities, prices and totals from independently reviewed private evidence.
 - [x] Exercise genuine-price inventory counting, uncounted rejection, immutable export and Excel download; repeat voucher/limit cases and representative purchase qualification.
 - [x] Build and verify the actual Linux amd64 deployment artifact and freeze the qualified source patch privately.
-- [ ] Publish only after representative release qualification and protected operational gates pass.
-- [ ] Roll out through the existing protected helper, verify authenticated production reads and use existing owner recovery for eligible held documents.
+- [x] Publish only after representative release qualification and protected operational gates pass.
+- [x] Roll out through the existing protected helper, verify authenticated production reads and use existing owner recovery for eligible held documents.
 - [ ] After Google credentials refresh, save/inspect/apply only the intended protected scheduler update; run its service while paused, then activate and verify later continuation.
 - [x] Preserve prior measurements and report actual outcomes and unresolved external gates without claiming them passed.
 
 **Qualification scope:** Use available retained wine, coffee and meat originals plus exclusion/limit controls for this bounded repair. Historical produce/atelier originals are unavailable; record those coverage gaps without changing the frozen 39-line/117-value benchmark or claiming full-corpus business acceptance. Fresh measurements remain separate from saved reassessments, and held/failed rows never qualify ready prices.
 
-**Current outcome:** Google credentials are refreshed, and the protected scheduler has been reconciled with its timer disabled. Wine count/export qualification passes. A fresh coffee/tea import matched all 45 printed numeric fields and admitted nine independently checked prices; five rows retain unit-evidence holds. A fresh meat import matched financial totals but remains held for unestablished billing proof. The outgoing gift-card control was excluded without a financial-model call. All 59 independent available-source checks pass. Source/image release preparation remains separate from production rollout and scheduler activation; all original observations and earlier incomplete/held measurements are retained privately.
+**Current outcome:** PR #59 merged the frozen qualified tree, and the matching original Linux amd64 image is published and live at `87e3de8c09c076060d9d43ea0ae9fb25fdae122e`. All 3,944 database tests and 59 independent available-source checks pass. Live authenticated business reads, retained-original hashing and actual-container native diagnostics pass; temporary verification material is removed. Two audited owner recoveries complete with preserved history and visible legitimate holds. The installed mailbox service ended with `Result=exit-code` after two successful continuation calls and one failed call; its timer remains paused. Protected activation and later continuation remain pending. Produce/atelier formats and the original full-corpus benchmark remain unqualified; prior measurements are preserved privately.
+
+### Task 3: Batch failure reporting found during production qualification
+
+The first controlled host run preserved two newly failed documents, then showed that later batches count retained terminal failures as fresh operational failures. Keep the timer paused while repairing this behavior; all failed documents, limits, attempts, originals and public error counts remain intact. Active suspension and new provider/collection failures must still block their batch.
+
+- [x] Reproduce the historical-failure counting error in disposable PostgreSQL before implementation (three failing assertions).
+- [x] Count current failures using tenant-bound identity/revision snapshots and acknowledged attempt outcomes, including newly re-failed existing IDs, queued transient failures, concurrent ordinary repair and persistent suspension. Refunded claims and old backoff errors do not become fresh failures.
+- [x] Require focused and complete database qualification, review and typechecking: 79 focused tests and all 3,955 database-enabled tests pass, with genuine fresh/guarded migrations and immutable checksums. The review's transient-failure finding is resolved.
+- [ ] Qualify the original Linux artifact and retain matching publication proof.
+- [ ] Repair the observed screening boundary if an application/infrastructure cause is established; preserve its actual diagnostic evidence.
+- [ ] Deploy the qualified follow-up, rerun the installed service while paused, and activate only after its qualification and observed continuation.

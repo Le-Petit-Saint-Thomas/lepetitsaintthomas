@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { enqueuePdf, listImportIssues, MAX_PDF_BYTES } from "./index";
 import { syntheticInvoice } from "../test-fixtures/mercurial";
+import { ExtractionError } from "../extraction/errors";
 import { GmailApiError, type GmailApi } from "../gmail/api";
 import {
   collectGmailPage,
@@ -625,6 +626,72 @@ suite("Mercurial Gmail durable collection", () => {
       maxMessages: 3,
     });
     expect(result.failures).toBe(1);
+  });
+
+  it("reports a fresh transient message failure without replacing its retry backoff", async () => {
+    api.getMessage = async () => { throw new GmailApiError(503); };
+    const result = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, budgetMs: 480_000, maxMessages: 3 });
+    expect(result).toMatchObject({ messages: 1, failures: 1 });
+    const before = await db!.mercurialGmailMessage.findFirstOrThrow({ where: { establishmentId: context.establishmentId } });
+    expect(before).toMatchObject({ status: "queued", attempts: 1, lastErrorCode: "gmail_unavailable", leaseToken: null, leaseUntil: null });
+    expect(before.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+    const later = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, maxPages: 0, maxMessages: 3 });
+    expect(later).toMatchObject({ messages: 0, failures: 0 });
+    expect(await db!.mercurialGmailMessage.findUniqueOrThrow({ where: { id: before.id } })).toEqual(before);
+  });
+
+  it("reports a fresh transient PDF failure for the exact mailbox while retaining its queued attempt", async () => {
+    const receipt = await enqueuePdf({ context, filename: "waiting.pdf", bytes: Buffer.from("%PDF-1.7 synthetic-waiting"), origin: { kind: "gmail", externalId: "attachment", connectionId } }, deps);
+    const result = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, budgetMs: 480_000, maxPages: 0, maxMessages: 0, extract: async () => { throw new ExtractionError("network", "Synthetic transport failure"); } });
+    expect(result).toMatchObject({ processed: 1, failures: 1, suspended: false });
+    const before = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } });
+    expect(before).toMatchObject({ status: "queued", attempts: 1, lastErrorCode: "network" });
+    expect((await listMercurialGmailConnections(context, deps))[0].failureCount).toBe(0);
+    expect(await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, maxPages: 0, maxMessages: 0 })).toMatchObject({ processed: 0, failures: 0 });
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toEqual(before);
+  });
+
+  it("keeps an earlier attachment failure visible without failing a later healthy batch", async () => {
+    await collectGmailPage(context, connectionId, deps);
+    api.getMessage = async (_token, id) => ({ id, payload: { mimeType: "application/pdf", body: {} } });
+    await processNextGmailMessage(context, connectionId, deps);
+    const before = await db!.mercurialGmailMessage.findFirstOrThrow({ where: { establishmentId: context.establishmentId, gmailMessageId: "old" } });
+    expect(before.status).toBe("failed");
+    api.listHistory = async () => ({ items: [{ messages: [{ id: "later" }] }], historyId: "200" });
+    api.getMessage = async (_token, id) => ({ id, payload: { mimeType: "text/plain", body: {} } });
+    const result = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, budgetMs: 480_000, maxMessages: 3 });
+    expect(result.messages).toBe(1);
+    expect(result.failures).toBe(0);
+    expect(await db!.mercurialGmailMessage.findUniqueOrThrow({ where: { id: before.id } })).toEqual(before);
+    expect((await listMercurialGmailConnections(context, deps))[0].failureCount).toBe(1);
+  });
+
+  it("reports a fresh attachment failure even when another failed message was retained", async () => {
+    await collectGmailPage(context, connectionId, deps);
+    api.getMessage = async (_token, id) => ({ id, payload: { mimeType: "application/pdf", body: {} } });
+    await processNextGmailMessage(context, connectionId, deps);
+    const before = await db!.mercurialGmailMessage.findFirstOrThrow({ where: { establishmentId: context.establishmentId, gmailMessageId: "old" } });
+    api.listHistory = async () => ({ items: [{ messages: [{ id: "later" }] }], historyId: "200" });
+    const result = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, budgetMs: 480_000, maxMessages: 3 });
+    expect(result.messages).toBe(1);
+    expect(result.failures).toBe(1);
+    expect(await db!.mercurialGmailMessage.findUniqueOrThrow({ where: { id: before.id } })).toEqual(before);
+    expect((await listMercurialGmailConnections(context, deps))[0].failureCount).toBe(2);
+  });
+
+  it("keeps a retained mailbox suspension blocking without consuming another PDF attempt", async () => {
+    const blocked = await enqueuePdf({
+      context, filename: "blocked.pdf", bytes: Buffer.from("%PDF-1.7 synthetic-blocked"),
+      origin: { kind: "gmail", externalId: "old-attachment", connectionId },
+    }, deps);
+    await db!.$executeRaw`UPDATE import_task SET status='suspended',"lastErrorCode"='suspended' WHERE id=${blocked.taskId} AND "establishmentId"=${context.establishmentId}`;
+    const before = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: blocked.taskId } });
+    const extract = vi.fn();
+    const result = await synchronizeMailboxMercurial(connectionId, context.userId, { ...deps, maxPages: 0, maxMessages: 0, extract });
+    expect(result).toMatchObject({ failures: 1, suspended: true, processed: 0 });
+    expect(extract).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: blocked.taskId } })).toEqual(before);
+    expect((await listMercurialGmailConnections(context, deps))[0].failureCount).toBe(1);
   });
   it("rebuilds expired history from a fixed date with independent durable message state", async () => {
     await collectGmailPage(context, connectionId, deps);

@@ -4,6 +4,7 @@ import { createDatabase } from "../../../../libs/mercurial/database/client";
 import type { AccessContext, PdfSource } from "../contracts";
 import { ExtractionError } from "../extraction/errors";
 import { syntheticInvoice } from "../test-fixtures/mercurial";
+import * as data from "../mercurial/data";
 import { drainImports, enqueuePdf, processNextImport, retryDocument } from ".";
 import { synchronizeAllMailboxesMercurial, type GmailDependencies } from "./gmail";
 
@@ -141,6 +142,106 @@ suite("automatic pending PDF continuation independent of Gmail (real PostgreSQL)
     expect(result).toEqual({ attempted: 1, completed: 0, failed: 1, continued: 0, deferred: 0, progressed: 1 });
     expect(JSON.stringify(result)).not.toMatch(/PRIVATE|synthetic-private|documentId|establishmentId/);
     expect(await taskFor(receipt.documentId)).toMatchObject({ status: "suspended", attempts: 1, lastErrorCode: "suspended" });
+  });
+
+  it("reports a fresh transient failure while preserving ordinary retry backoff", async () => {
+    const receipt = await queued();
+    const result = await synchronizeAllMailboxesMercurial({ ...deps, extract: async () => { throw new ExtractionError("network", "Synthetic transport failure"); } });
+    expect(result).toEqual({ attempted: 1, completed: 0, failed: 1, continued: 0, deferred: 0, progressed: 1 });
+    const task = await taskFor(receipt.documentId);
+    expect(task).toMatchObject({ status: "queued", attempts: 1, lastErrorCode: "network", leaseToken: null, leaseUntil: null });
+    expect(task.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("reports an acknowledged failure even when another worker repairs it before the batch returns", async () => {
+    const receipt = await queued();
+    await db!.mercurialImportTask.update({ where: { id: receipt.taskId }, data: { attempts: 2 } });
+    const transaction = data.withMercurialTransaction;
+    let repaired = false;
+    vi.spyOn(data, "withMercurialTransaction").mockImplementation(async (...args) => {
+      const result = await transaction(...args);
+      const task = await taskFor(receipt.documentId);
+      if (!repaired && task.status === "failed" && task.lastErrorCode === "network") {
+        repaired = true;
+        await retryDocument(context, receipt.documentId, deps);
+        await processNextImport(context, { ...deps, documentIds: [receipt.documentId] });
+      }
+      return result;
+    });
+    const result = await synchronizeAllMailboxesMercurial({ ...deps, extract: async () => { throw new ExtractionError("network", "Synthetic transport failure"); } });
+    expect(repaired).toBe(true);
+    expect(result).toMatchObject({ attempted: 1, completed: 0, failed: 1, progressed: 1 });
+    expect(await taskFor(receipt.documentId)).toMatchObject({ status: "completed", attempts: 1, lastErrorCode: null });
+  });
+
+  it("does not report an old queued error as fresh when setup refunds an unstarted attempt", async () => {
+    const receipt = await queued();
+    await db!.mercurialImportTask.update({ where: { id: receipt.taskId }, data: { attempts: 1, lastErrorCode: "network" } });
+    const before = await taskFor(receipt.documentId), extract = vi.fn(fresh);
+    let observedNow = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
+    const transaction = data.withMercurialTransaction;
+    let delayed = false;
+    vi.spyOn(data, "withMercurialTransaction").mockImplementation(async (...args) => {
+      // Keep PostgreSQL/Prisma on real time; delay only after the real claim
+      // commits so setup must refund the still-owned, unstarted attempt.
+      clock.mockRestore();
+      const result = await transaction(...args);
+      if (!delayed && (result as { task?: { id?: string } })?.task?.id === receipt.taskId) {
+        delayed = true;
+        observedNow += 5_000;
+      }
+      clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
+      return result;
+    });
+    const result = await synchronizeAllMailboxesMercurial({ ...deps, extract });
+    expect(result).toEqual({ attempted: 1, completed: 0, failed: 0, continued: 1, deferred: 0, progressed: 0 });
+    expect(extract).not.toHaveBeenCalled();
+    const after = await taskFor(receipt.documentId);
+    expect(after).toMatchObject({ status: "queued", attempts: before.attempts, lastErrorCode: before.lastErrorCode, nextAttemptAt: before.nextAttemptAt, leaseToken: null, leaseUntil: null });
+    expect(after.revision).toBeGreaterThan(before.revision);
+  });
+
+  it("retains a prior permanent failure while completing other queued work", async () => {
+    const broken = await queued(context, "old-limited");
+    await processNextImport(context, { ...deps, documentIds: [broken.documentId], extract: async () => { throw new ExtractionError("limit", "Synthetic PDF limit"); } });
+    const before = await taskFor(broken.documentId);
+    expect(before).toMatchObject({ status: "failed", attempts: 1, lastErrorCode: "limit" });
+    const receipt = await queued(context, "new-valid"), extract = vi.fn(fresh);
+    expect(await synchronizeAllMailboxesMercurial({ ...deps, extract })).toEqual({ attempted: 1, completed: 1, failed: 0, continued: 0, deferred: 0, progressed: 1 });
+    expect(extract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: receipt.documentId }), expect.anything());
+    expect(await taskFor(broken.documentId)).toEqual(before);
+    expect(await db!.mercurialDocument.findUniqueOrThrow({ where: { id: broken.documentId } })).toMatchObject({ status: "failed", issues: ["limit"] });
+  });
+
+  it("still reports a new permanent failure beside a retained failed document", async () => {
+    const broken = await queued(context, "old-limited");
+    const reject = async () => { throw new ExtractionError("limit", "Synthetic PDF limit"); };
+    await processNextImport(context, { ...deps, documentIds: [broken.documentId], extract: reject });
+    const before = await taskFor(broken.documentId), receipt = await queued(context, "new-limited");
+    expect(await synchronizeAllMailboxesMercurial({ ...deps, extract: reject })).toMatchObject({ attempted: 1, completed: 0, failed: 1, progressed: 1 });
+    expect(await taskFor(broken.documentId)).toEqual(before);
+    expect(await taskFor(receipt.documentId)).toMatchObject({ status: "failed", attempts: 1, lastErrorCode: "limit" });
+  });
+
+  it("reports a retained document explicitly retried and failed again during the batch", async () => {
+    const broken = await queued(context, "old-network");
+    await db!.mercurialImportTask.update({ where: { id: broken.taskId }, data: { attempts: 2 } });
+    await processNextImport(context, { ...deps, documentIds: [broken.documentId], extract: async () => { throw new ExtractionError("network", "Synthetic transport failure"); } });
+    const before = await taskFor(broken.documentId);
+    expect(before).toMatchObject({ status: "failed", attempts: 3, lastErrorCode: "network" });
+    const receipt = await queued(context, "new-valid");
+    const result = await synchronizeAllMailboxesMercurial({ ...deps, extract: async source => {
+      expect(source.id).toBe(receipt.documentId);
+      await retryDocument(context, broken.documentId, deps);
+      await processNextImport(context, { ...deps, documentIds: [broken.documentId], extract: async () => { throw new ExtractionError("limit", "Synthetic permanent failure"); } });
+      return fresh(source);
+    } });
+    expect(result).toMatchObject({ attempted: 1, completed: 0, failed: 1, progressed: 1 });
+    const after = await taskFor(broken.documentId);
+    expect(after).toMatchObject({ id: before.id, status: "failed", attempts: 1, lastErrorCode: "limit" });
+    expect(after.revision).toBeGreaterThan(before.revision);
+    expect(await db!.mercurialImportTask.count({ where: { establishmentId: context.establishmentId, status: "failed" } })).toBe(1);
+    expect(await taskFor(receipt.documentId)).toMatchObject({ status: "completed", attempts: 1 });
   });
 
   it("defers a batch that cannot admit a complete extraction without consuming an attempt", async () => {

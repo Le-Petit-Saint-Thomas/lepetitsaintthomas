@@ -17,6 +17,7 @@ import {
 import { decryptMailboxToken, encryptMailboxToken } from "../gmail/crypto";
 import type { PublicGmailConnection } from "../gmail/public";
 import { drainPendingImports } from "./pending";
+import { batchFailureSnapshot, currentBatchFailures } from "./batch-failures";
 import {
   accessContextForUser,
   withMercurialTransaction,
@@ -410,7 +411,7 @@ function pdfParts(
 export async function processNextGmailMessage(
   context: AccessContext,
   connectionId: string,
-  deps: GmailDependencies = {},
+  deps: GmailDependencies & { onMessageAttempt?: (outcome: { id: string; status: string }) => void } = {},
 ): Promise<boolean> {
   await owned(context, connectionId, deps);
   const lease = randomUUID();
@@ -436,8 +437,8 @@ export async function processNextGmailMessage(
   );
   if (!claim) return false;
   const partIssues = claim.issues;
-  const finish = async (status: string, code: string | null) =>
-    withMercurialTransaction(
+  const finish = async (status: string, code: string | null) => {
+    await withMercurialTransaction(
       context,
       async (tx) => {
         const n =
@@ -446,6 +447,8 @@ export async function processNextGmailMessage(
       },
       deps.db,
     );
+    try { deps.onMessageAttempt?.({ id: claim.id, status }); } catch { /* Reporting cannot change durable work. */ }
+  };
   try {
     await within(
       (async () => {
@@ -701,6 +704,8 @@ export async function synchronizeMailboxMercurial(
   await owned(context, connectionId, deps);
   let state: "continued" | "idle" | "busy" | "failed" = "continued";
   let collectionError: string | null = null;
+  const failuresBefore = await batchFailureSnapshot(context, deps, connectionId);
+  const observed = new Set<string>();
   try {
     while (pages < (deps.maxPages ?? 10) && Date.now() < deadline - collectionReserveMs) {
       const result = await collectGmailPage(context, connectionId, deps);
@@ -721,7 +726,9 @@ export async function synchronizeMailboxMercurial(
         messages < (deps.maxMessages ?? 25) &&
         Date.now() < deadline - messageReserveMs
       ) {
-        if (!(await processNextGmailMessage(context, connectionId, deps)))
+        if (!(await processNextGmailMessage(context, connectionId, { ...deps,
+          onMessageAttempt: outcome => { if (outcome.status !== "processed") observed.add(`message:${outcome.id}`); },
+        })))
           break;
         messages++;
       }
@@ -733,10 +740,8 @@ export async function synchronizeMailboxMercurial(
   const imports = await drainImports(context, {
     ...deps,
     budgetMs: Math.max(0, deadline - Date.now()),
+    onAttempt: receipt => { if (["queued", "failed", "suspended"].includes(receipt.status)) observed.add(`task:${receipt.taskId}`); },
   });
-  const status = (await listMercurialGmailConnections(context, deps)).find(
-    (c) => c.id === connectionId,
-  );
   const pendingMessages = await withMercurialTransaction(
     context,
     async (tx) => {
@@ -763,7 +768,7 @@ export async function synchronizeMailboxMercurial(
     queued,
     ...imports,
     pendingMessages,
-    failures: (status?.failureCount ?? 0) + (collectionError ? 1 : 0),
+    failures: currentBatchFailures(failuresBefore, await batchFailureSnapshot(context, deps, connectionId, observed)) + (collectionError ? 1 : 0),
     collectionError,
   };
 }
