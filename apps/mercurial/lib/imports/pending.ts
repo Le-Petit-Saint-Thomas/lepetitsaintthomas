@@ -1,4 +1,5 @@
 import { drainImports, IMPORT_DRAIN_RESERVE_MS, IMPORT_MIN_WORKER_BUDGET_MS, type ImportDependencies } from ".";
+import { batchFailureSnapshot, currentBatchFailures } from "./batch-failures";
 
 export interface PendingImportDependencies extends ImportDependencies {
   budgetMs?: number;
@@ -36,13 +37,15 @@ export async function drainPendingImports(deps: PendingImportDependencies = {}) 
     if (!member) { deferred++; continue; }
     attempted++;
     try {
-      const result = await drainImports({ userId: member.userId, establishmentId: tenant.establishmentId }, {
+      const context = { userId: member.userId, establishmentId: tenant.establishmentId };
+      const before = await batchFailureSnapshot(context, deps);
+      const observed = new Set<string>();
+      const result = await drainImports(context, {
         ...deps, budgetMs: Math.max(0, deadline - Date.now()), maxTasks: 1,
+        onAttempt: receipt => { if (["queued", "failed", "suspended"].includes(receipt.status)) observed.add(`task:${receipt.taskId}`); },
       });
       progressed += result.processed;
-      const failures = await db.mercurialImportTask.count({
-        where: { establishmentId: tenant.establishmentId, status: { in: ["failed", "suspended"] } },
-      });
+      const failures = currentBatchFailures(before, await batchFailureSnapshot(context, deps, undefined, observed));
       if (result.suspended || failures) failed++;
       else if (result.pending) continued++;
       else completed++;

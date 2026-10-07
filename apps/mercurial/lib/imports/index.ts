@@ -671,7 +671,7 @@ export async function processNextImport(
 }
 export async function drainImports(
   context: AccessContext,
-  options: ImportDependencies & { budgetMs?: number; maxTasks?: number } = {},
+  options: ImportDependencies & { budgetMs?: number; maxTasks?: number; onAttempt?: (receipt: ImportReceipt) => void } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
   const documentIds = normalizedDocumentIds(options.documentIds);
   // HTTP callers supply the remaining request budget; operators use this default.
@@ -706,7 +706,12 @@ export async function drainImports(
         ? Math.min(workerBudgetMs, deadline - Date.now() - IMPORT_DRAIN_RESERVE_MS)
         : workerBudgetMs,
     });
-    if (result) processed++;
+    if (result) {
+      processed++;
+      // A real failed attempt can remain queued for backoff or be retried
+      // concurrently. Report its acknowledged outcome, never a refunded claim.
+      try { options.onAttempt?.(result); } catch { /* Reporting cannot change durable work. */ }
+    }
     // Check durable suspension after each attempt and on every invocation.
     // Other workers may have discovered a provider denial in the meantime.
     state = await queueState();
