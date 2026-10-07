@@ -56,6 +56,16 @@ const zeroHeadingInvoice = () => {
 };
 
 describe("complete native invoice customer box", () => {
+  it("uses the configured St Thomas policy only for the complete observed customer block", () => {
+    const name = "LE PETIT ST THOMAS CAMILLE EXEMPLE";
+    const configured = { ...identity, buyerNames: ["Le Petit Saint Thomas"], buyerPostalIdentities:
+      identity.buyerPostalIdentities!.map(record => ({ ...record, buyerNames: ["Le Petit Saint Thomas"] })) };
+    const input = invoice(native.replace("Restaurant témoin", name), { buyer: {
+      name: printed(name, `${name}\n14 rue Fictive\n44000 Exemple`), taxId: null, address: null } });
+    expect(assessInvoice(input, configured).lines[0]!.status).toBe("ready");
+    input.sourceContext!.nativePages[0]!.text = input.sourceContext!.nativePages[0]!.text.replace(name, "AUTRE RESTAURANT");
+    expect(assessInvoice(input, configured).lines[0]!.status).not.toBe("ready");
+  });
   it("recognizes the reference cell without discarding its adjacent customer field", () => {
     expect(invoiceFramesAgree(native, "SYN-2026-001", false, "2026-09-01")).toBe(true);
   });

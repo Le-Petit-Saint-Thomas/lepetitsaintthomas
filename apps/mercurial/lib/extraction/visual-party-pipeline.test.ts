@@ -4,6 +4,7 @@ import type { ExtractedInvoice, PdfSource, VisualPartyObservation } from "../con
 import { printed, syntheticInvoice } from "../test-fixtures/mercurial";
 import { assessInvoice } from "../pricing/assessment";
 import { extractInvoices, ExtractionError, type ExtractionDependencies } from "./index";
+import { hasVisualSourceOwnership } from "./visual-source";
 
 const bytes = new TextEncoder().encode("%PDF synthetic party pipeline fixture");
 const hash = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
@@ -49,6 +50,34 @@ function assignedToPage(invoice: ExtractedInvoice, page: number): ExtractedInvoi
 }
 
 describe("bounded visual party stage in canonical extraction", () => {
+  it("obtains one new source-bound inspection for an invalid combined frame and retains the first privately", async () => {
+    const first = makeObservation();
+    first.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
+    const repaired = makeObservation(); repaired.responseHash = "d".repeat(64);
+    let calls = 0;
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      inferPartyPanels: async () => [++calls === 1 ? first : repaired],
+    }));
+    const invoice = result.invoices[0]!;
+    expect(calls).toBe(2);
+    expect(invoice.visualPartyObservation).toEqual(repaired);
+    expect(hasVisualSourceOwnership(invoice, repaired)).toBe(true);
+    expect(invoice).toHaveProperty("priorVisualPartyObservations", [first]);
+    expect(first.review.frameEvidence[0]!.quote).toBe("Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement");
+  });
+
+  it("does not repeat an invalid frame inspection indefinitely or grant source ownership", async () => {
+    const first = makeObservation();
+    first.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
+    let calls = 0;
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      inferPartyPanels: async () => { calls++; return [structuredClone(first)]; },
+    }));
+    expect(calls).toBe(2);
+    expect(hasVisualSourceOwnership(result.invoices[0]!, result.invoices[0]!.visualPartyObservation!)).toBe(false);
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
   it.each([
     { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
     { label: "120-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 120_000, completes: false },

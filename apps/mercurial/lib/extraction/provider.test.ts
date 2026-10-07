@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -89,6 +88,8 @@ describe("DeepSeek adapter", () => {
     expect.soft(prompt).toContain("For quantity, cite the complete own quantity cell with its aligned printed quantity heading");
     expect.soft(prompt).toContain("keep inner package counts and sizes in separate packaging evidence");
     expect.soft(prompt).toContain("For quantityUnit and pack factors, cite their complete printed unit or packaging expression with its container/item words");
+    expect.soft(prompt).toContain("Every metric pack factor must retain the literal printed value and metric unit");
+    expect.soft(prompt).toContain("A printed bottle size of 0.33 L means a piece-to-L factor of 0.33");
     expect.soft(prompt).toContain("leave priceBasis null unless the source states that basis");
     expect.soft(prompt).toContain("Administrative order/delivery-reference headings with zero placeholder cells are context, not billed rows");
     expect.soft(prompt).toContain("genuine zero-priced billed rows and any unresolved billed-role issues");
@@ -125,7 +126,7 @@ describe("DeepSeek adapter", () => {
     const machine = JSON.parse(match![1]!);
     expect(machine.definitions).toBeDefined();
     expect(Buffer.byteLength(match![1]!)).toBeLessThanOrEqual(8_500);
-    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(24_300);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(26_000);
     expect(body).toEqual({
       model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max",
       response_format: { type: "json_object" }, max_tokens: 48_000,
@@ -260,7 +261,7 @@ describe("DeepSeek adapter", () => {
     const match = prompt.match(/<OUTPUT_JSON_SCHEMA>\n([^]*?)\n<\/OUTPUT_JSON_SCHEMA>/);
     expect(match).not.toBeNull();
     const machine = JSON.parse(match![1]!) as Record<string, unknown>;
-    const outputInvoice = extractedInvoiceSchema.omit({ clefScreening: true, sourceContext: true, priorPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
+    const outputInvoice = extractedInvoiceSchema.omit({ clefScreening: true, sourceContext: true, priorPartyObservations: true, priorVisualPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
       nativeSourceV3: true, nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
       lines: z.array(extractedLineSchema.extend({ kind: z.literal("product") })),
       charges: z.array(extractedLineSchema.extend({ kind: z.enum(["fee", "tax", "discount", "unknown"]) })),
@@ -298,17 +299,13 @@ describe("selected profile transport", () => {
       expect(request).toMatchObject({ model, reasoning: { effort: "max" }, max_output_tokens: 48000, text: { format: { type: "json_object" } }, stream: false });
       for (const key of ["thinking", "reasoning_effort", "temperature", "messages", "response_format", "max_tokens"]) expect(request).not.toHaveProperty(key);
     } else {
-      // Preserve the BASE 3dd0c8d capture after removing only the approved
-      // prospective evidence, counted-bunch and party-identifier clarifications. Source/schema
-      // bytes and the frozen original capture stay bound.
+      // The historical 3dd0c8d capture predates the informational-amount schema.
+      // The complete current output contract is checked above; transport fields
+      // and source projection remain exact without freezing prompt byte length.
       expect(request.messages[0].content).toContain(financialEvidenceInstruction);
-      const baseline = body.replace(JSON.stringify(financialEvidenceInstruction).slice(1, -1), "")
-        .replace(JSON.stringify(countedBunchInstruction).slice(1, -1), "")
-        .replace(JSON.stringify(partyVatInstruction).slice(1, -1), "")
-        .replace(JSON.stringify(optionalPartyIdentifierInstruction).slice(1, -1), "");
-      expect(Buffer.byteLength(body)).toBe(24146 + [financialEvidenceInstruction, countedBunchInstruction, partyVatInstruction, optionalPartyIdentifierInstruction].reduce((sum, instruction) => sum + Buffer.byteLength(JSON.stringify(instruction).slice(1, -1)), 0));
-      expect(Buffer.byteLength(baseline)).toBe(24146);
-      expect(createHash("sha256").update(baseline).digest("hex")).toBe("37817d30dba9aaeb69c9c0bad918aba8fd17998110c534ed722a2004695899e1");
+      expect(request.messages[0].content).toContain("parentheses alone never establish a negative billed adjustment");
+      expect(request.messages[0].content).toContain("preserve this observation in nonBilledAmounts");
+      expect(request.messages[0].content).toContain("keep the charge and unresolved issue");
       expect(body).toBe(JSON.stringify({ model, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 48000, messages: request.messages }));
     }
     expect(result).toEqual(value);

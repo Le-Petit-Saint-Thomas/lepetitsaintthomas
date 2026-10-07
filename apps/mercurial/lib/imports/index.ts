@@ -3,6 +3,7 @@ import { createProviderAttemptCapture, type CaptureCommit, type ProviderAttemptC
 import type { ExtractionModel } from "../contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
 import type { PrismaClient } from "@lpst/mercurial-database";
 import { Prisma } from "@lpst/mercurial-database/generated/client";
 import {
@@ -38,7 +39,10 @@ import { logEvent, logRef, observe, setLogContext } from "../server-log";
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
 export const IMPORT_DRAIN_RESERVE_MS = 35_000;
+const IMPORT_ASSESSMENT_RESERVE_MS = 1_000;
+export const IMPORT_MIN_WORKER_BUDGET_MS = EXTRACTION_TIMEOUT_MS + IMPORT_ASSESSMENT_RESERVE_MS;
 const LEASE_MS = EXTRACTION_TIMEOUT_MS + 40_000;
+const DEFAULT_WORKER_BUDGET_MS = LEASE_MS - IMPORT_DRAIN_RESERVE_MS;
 export interface DocumentSummary {
   id: string;
   filename: string;
@@ -84,6 +88,62 @@ const codes = (value: unknown): string[] =>
     : [];
 const hashOf = (bytes: Uint8Array | string) =>
   createHash("sha256").update(bytes).digest("hex");
+
+// Original observations remain private document metadata, independent of the
+// fresh provider schema and business fingerprints. At most two recoveries can
+// be requested; retries of one pending recovery do not append another copy.
+const MAX_REEXTRACTION_AUDITS = 2;
+const reextractionAuditSchema = z.strictObject({
+  kind: z.literal("operator_reextraction"), version: z.literal(1),
+  establishmentId: z.string().min(1).max(200), documentId: z.string().min(1).max(200),
+  contentHash: z.string().regex(/^[a-f0-9]{64}$/), storageLocator: z.string().min(1),
+  byteSize: z.number().int().min(5).max(MAX_PDF_BYTES), actorUserId: z.string().min(1).max(200),
+  recordedAt: z.iso.datetime(), completedAt: z.iso.datetime().optional(),
+  priorAttempts: z.number().int().min(0).max(MAX_ATTEMPTS - 1), taskRevision: z.number().int().nonnegative(),
+  pending: z.boolean(), invoices: z.array(z.record(z.string(), z.unknown())).min(1),
+  lines: z.array(z.record(z.string(), z.unknown())),
+});
+type ReextractionAudit = z.infer<typeof reextractionAuditSchema>;
+function auditValues(issues: unknown): Record<string, unknown>[] {
+  return Array.isArray(issues) ? issues.filter((value): value is Record<string, unknown> =>
+    Boolean(value && typeof value === "object" && value.kind === "operator_reextraction")) : [];
+}
+function issuesWithAudits(issues: unknown, current: string[], completed = false): Prisma.InputJsonValue {
+  return json([...current, ...auditValues(issues).map(audit => completed && audit.pending === true
+    ? { ...audit, pending: false, completedAt: new Date().toISOString() } : audit)]);
+}
+function pendingReextraction(document: { id: string; establishmentId: string; contentHash: string; storageLocator: string; byteSize: number; issues: unknown }): ReextractionAudit | null {
+  const values = auditValues(document.issues);
+  if (values.length > MAX_REEXTRACTION_AUDITS) throw new ExtractionError("invalid_response", "Invalid recovery audit");
+  const audits = values.map(value => {
+    const parsed = reextractionAuditSchema.safeParse(value);
+    if (!parsed.success || parsed.data.establishmentId !== document.establishmentId || parsed.data.documentId !== document.id
+      || parsed.data.contentHash !== document.contentHash || parsed.data.storageLocator !== document.storageLocator || parsed.data.byteSize !== document.byteSize)
+      throw new ExtractionError("invalid_response", "Invalid recovery binding");
+    return parsed.data;
+  });
+  const pending = audits.filter(audit => audit.pending);
+  if (pending.length > 1 || pending.length && !audits.at(-1)!.pending) throw new ExtractionError("invalid_response", "Invalid recovery state");
+  return pending[0] ?? null;
+}
+const notReextractable = () => new MercurialHttpError(409, "Ce document ne peut pas être réextrait.", "not_reextractable");
+async function recoverySnapshot(tx: MercurialTransaction, context: AccessContext, documentId: string) {
+  await tx.$queryRaw`SELECT id FROM invoice WHERE "establishmentId"=${context.establishmentId} AND "documentId"=${documentId} ORDER BY ordinal FOR UPDATE`;
+  const invoices = await tx.mercurialInvoice.findMany({ where: { establishmentId: context.establishmentId, documentId }, orderBy: { ordinal: "asc" } });
+  if (!invoices.length || invoices.some(invoice => !["accepted", "indeterminate"].includes(invoice.status))) throw notReextractable();
+  const ids = invoices.map(invoice => invoice.id);
+  await tx.$queryRaw`SELECT id FROM invoice_line WHERE "establishmentId"=${context.establishmentId} AND "invoiceId" IN (${Prisma.join(ids)}) ORDER BY "invoiceId",position FOR UPDATE`;
+  const lines = await tx.mercurialInvoiceLine.findMany({ where: { establishmentId: context.establishmentId, invoiceId: { in: ids } }, orderBy: [{ invoiceId: "asc" }, { position: "asc" }] });
+  if (lines.some(line => line.status === "ready") || !invoices.some(invoice => invoice.status === "indeterminate") && !lines.some(line => line.status === "incomplete")) throw notReextractable();
+  if (lines.length) {
+    const lineIds = lines.map(line => line.id);
+    if (await tx.mercurialInventoryLine.count({ where: { establishmentId: context.establishmentId, sourceLineId: { in: lineIds } } })) throw notReextractable();
+    // Removing an editable inventory line does not remove its immutable export.
+    const exports = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM export_snapshot s WHERE s."establishmentId"=${context.establishmentId} AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(s.lines)='array' THEN s.lines ELSE '[]'::jsonb END) line WHERE line->>'sourceLineId' IN (${Prisma.join(lineIds)})) LIMIT 1`;
+    if (exports.length) throw notReextractable();
+  }
+  return { invoices, lines };
+}
 const filenameOf = (name: string) =>
   name
     .split(/[\\/]/)
@@ -224,14 +284,20 @@ function documentSelection(documentIds: string[] | undefined): Prisma.Sql {
     : Prisma.sql`AND FALSE`;
 }
 class LostLease extends Error {}
+class ImportBudgetDeferred extends Error {}
+function canStartExtraction(deadline: number): boolean {
+  return Number.isFinite(deadline) && deadline - Date.now() >= IMPORT_MIN_WORKER_BUDGET_MS;
+}
 async function fence(
   tx: MercurialTransaction,
   context: AccessContext,
   id: string,
   token: string,
+  revision?: number,
 ) {
+  const expectedRevision = revision === undefined ? Prisma.empty : Prisma.sql`AND revision=${revision}`;
   const count =
-    await tx.$executeRaw`UPDATE import_task SET revision=revision+1, "updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND status='processing' AND "leaseUntil">NOW()`;
+    await tx.$executeRaw`UPDATE import_task SET revision=revision+1, "updatedAt"=NOW() WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND "leaseToken"=${token} AND status='processing' AND "leaseUntil">NOW() ${expectedRevision}`;
   if (count !== 1) throw new LostLease();
 }
 function invoiceIdentity(invoice: AssessedInvoice) {
@@ -257,15 +323,20 @@ export async function processNextImport(
   const documentIds = normalizedDocumentIds(deps.documentIds);
   const selection = documentSelection(documentIds);
   // Claiming and loading extraction dependencies consume the caller's budget.
-  const deadline = Date.now() + Math.min(EXTRACTION_TIMEOUT_MS, Math.max(1, deps.timeLimitMs ?? EXTRACTION_TIMEOUT_MS));
+  const budgetMs = deps.timeLimitMs ?? DEFAULT_WORKER_BUDGET_MS;
+  const deadline = Date.now() + (Number.isFinite(budgetMs) ? Math.min(DEFAULT_WORKER_BUDGET_MS, budgetMs) : Number.NaN);
   const token = randomUUID();
   const claim = await withMercurialTransaction(
     context,
     async (tx) => {
+      // Recheck after membership and transaction acquisition, before any task
+      // mutation. Tiny/invalid budgets still receive the usual access check.
+      if (!canStartExtraction(deadline)) return null;
       const abandoned = await tx.$queryRaw<
         Array<{ documentId: string }>
       >`UPDATE import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
-      for (const row of abandoned)
+      for (const row of abandoned) {
+        const document = await tx.mercurialDocument.findFirstOrThrow({ where: { id: row.documentId, establishmentId: context.establishmentId } });
         await tx.mercurialDocument.update({
           where: {
             establishmentId_id: {
@@ -273,8 +344,10 @@ export async function processNextImport(
               id: row.documentId,
             },
           },
-          data: { status: "failed", issues: ["timeout"] },
+          data: { status: "failed", issues: issuesWithAudits(document.issues, ["timeout"]) },
         });
+      }
+      if (!canStartExtraction(deadline)) throw new ImportBudgetDeferred();
       const rows = await tx.$queryRaw<
         Array<{ id: string; documentId: string; attempts: number; revision: number }>
       >`UPDATE import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
@@ -301,15 +374,23 @@ export async function processNextImport(
         },
         data: { status: "processing" },
       });
+      // Roll back the attempt, lease, revision and document status together if
+      // the claim itself used the extraction window before any work started.
+      if (!canStartExtraction(deadline)) throw new ImportBudgetDeferred();
       return { task: rows[0], document, origin };
     },
     deps.db,
-  );
+  ).catch(error => {
+    if (error instanceof ImportBudgetDeferred) return null;
+    throw error;
+  });
   if (!claim) return null;
   const receipt = { documentId: claim.document.id, taskId: claim.task.id };
   let capture: ProviderAttemptCapture | undefined;
   let committed: CaptureCommit | undefined;
   try {
+    const recovery = pendingReextraction(claim.document);
+    if (recovery && claim.task.revision <= recovery.taskRevision) throw new ExtractionError("invalid_response", "Invalid recovery revision");
     const identity = await identityFor(deps);
     // Read injected setup once, inside the business failure path and its deadline.
     const injectedExtract = deps.extract;
@@ -321,8 +402,21 @@ export async function processNextImport(
         attempt: claim.task.attempts, claimRevision: claim.task.revision, scope, eligible: injectedExtract === undefined },
         providerCaptureEvent => logEvent("ai.provider.capture.event", { outcome: providerCaptureEvent.diagnostic.phase === "start" ? "started" : providerCaptureEvent.diagnostic.outcome === "success" ? "success" : "failed", providerCaptureEvent }));
     } catch { /* Capture setup must not affect the claimed business attempt. */ }
+    if (!canStartExtraction(deadline)) {
+      capture?.discard();
+      // Commit/setup can expire admission after the claim transaction. Refund
+      // only our still-owned unstarted attempt, preserving prior errors/backoff.
+      await withMercurialTransaction(context, async tx => {
+        const released = await tx.$executeRaw`UPDATE import_task SET status='queued',attempts=attempts-1,"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE id=${claim.task.id} AND "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseToken"=${token} AND "leaseUntil">NOW() AND attempts=${claim.task.attempts}`;
+        if (released !== 1) throw new LostLease();
+        await tx.mercurialDocument.update({
+          where: { establishmentId_id: { establishmentId: context.establishmentId, id: claim.document.id } },
+          data: { status: "queued" },
+        });
+      }, deps.db);
+      return null;
+    }
     const timeLimitMs = deadline - Date.now();
-    if (timeLimitMs <= 0) throw new ExtractionError("timeout", "Import deadline exceeded before extraction");
     const extractionAbort = new AbortController();
     let result: ExtractionResult;
     try {
@@ -350,9 +444,14 @@ export async function processNextImport(
                     }
                   : { kind: "upload", externalId: null, connectionId: null },
               ),
-              readBytes: () => (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal),
+              readBytes: async () => {
+                const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal);
+                if (recovery && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
+                  throw new ExtractionError("corrupt_pdf", "Recovery original does not match");
+                return bytes;
+              },
             },
-            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: Math.max(1, timeLimitMs - 1000), signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
+            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: EXTRACTION_TIMEOUT_MS, signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
             );
             return capture ? capture.run(extraction) : extraction();
           }),
@@ -370,7 +469,7 @@ export async function processNextImport(
       throw new ExtractionError("incomplete", "Incomplete");
     capture?.seal({ documentAgreement: true, complete: result.complete, pageCount: result.pageCount, invoiceCount: result.invoices.length, issueCount: result.issues.length });
     const assess =
-      deps.assess ?? (await import("../pricing/assessment")).assessInvoice;
+      recovery ? assessInvoice : deps.assess ?? (await import("../pricing/assessment")).assessInvoice;
     const assessed = await Promise.all(result.invoices.map(async invoice => {
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new ExtractionError("timeout", "Import deadline exceeded before assessment");
@@ -381,14 +480,28 @@ export async function processNextImport(
     committed = await withMercurialTransaction(
       context,
       async (tx) => {
-        await fence(tx, context, claim.task.id, token);
+        await fence(tx, context, claim.task.id, token, recovery ? claim.task.revision : undefined);
+        let retained: Awaited<ReturnType<typeof recoverySnapshot>> | undefined;
+        if (recovery) {
+          await tx.$queryRaw`SELECT id FROM document WHERE id=${claim.document.id} AND "establishmentId"=${context.establishmentId} FOR UPDATE`;
+          const document = await tx.mercurialDocument.findFirstOrThrow({ where: { id: claim.document.id, establishmentId: context.establishmentId } });
+          const pending = pendingReextraction(document);
+          if (document.status !== "processing" || !pending || !isDeepStrictEqual(pending, recovery)) throw notReextractable();
+          retained = await recoverySnapshot(tx, context, claim.document.id);
+          if (!isDeepStrictEqual(json(retained.invoices), recovery.invoices) || !isDeepStrictEqual(json(retained.lines), recovery.lines)) throw notReextractable();
+        }
         // Locks cover identities from different PDF hashes, ordered to avoid deadlocks.
         for (const key of [
           ...new Set(
-            assessed.map(invoiceIdentity).filter((k): k is string => !!k),
+            [...assessed.map(invoiceIdentity), ...(retained?.invoices.map(invoice => invoice.identityKey) ?? [])].filter((k): k is string => !!k),
           ),
         ].sort())
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${context.establishmentId}:invoice:${key}`},0))`;
+        if (retained) {
+          const invoiceIds = retained.invoices.map(invoice => invoice.id);
+          await tx.mercurialInvoiceLine.deleteMany({ where: { establishmentId: context.establishmentId, invoiceId: { in: invoiceIds } } });
+          await tx.mercurialInvoice.deleteMany({ where: { establishmentId: context.establishmentId, documentId: claim.document.id, id: { in: invoiceIds } } });
+        }
         let conflict = false;
         for (const [ordinal, invoice] of assessed.entries()) {
           const identityKey = invoiceIdentity(invoice);
@@ -471,7 +584,7 @@ export async function processNextImport(
           },
           data: {
             status: conflict ? "conflict" : "completed",
-            issues: conflict ? ["invoice_version_conflict"] : [],
+            issues: issuesWithAudits(claim.document.issues, conflict ? ["invoice_version_conflict"] : [], Boolean(recovery)),
           },
         });
         const completedTask = await tx.mercurialImportTask.update({
@@ -536,7 +649,7 @@ export async function processNextImport(
                 id: claim.document.id,
               },
             },
-            data: { status, issues: [code] },
+            data: { status, issues: issuesWithAudits(claim.document.issues, [code]) },
           });
         },
         deps.db,
@@ -562,7 +675,9 @@ export async function drainImports(
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
   const documentIds = normalizedDocumentIds(options.documentIds);
   // HTTP callers supply the remaining request budget; operators use this default.
-  const deadline = Date.now() + (options.budgetMs ?? LEASE_MS);
+  const budgetMs = options.budgetMs ?? LEASE_MS;
+  const deadline = Date.now() + (Number.isFinite(budgetMs) ? budgetMs : Number.NaN);
+  const workerBudgetMs = options.timeLimitMs ?? DEFAULT_WORKER_BUDGET_MS;
   let processed = 0;
   const queueState = () => withMercurialTransaction(context, async (tx) => {
     const pending = await tx.mercurialImportTask.count({
@@ -582,12 +697,14 @@ export async function drainImports(
   while (
     !state.suspended &&
     processed < (options.maxTasks ?? 25) &&
-    Date.now() < deadline - IMPORT_DRAIN_RESERVE_MS
+    canStartExtraction(deadline - IMPORT_DRAIN_RESERVE_MS)
   ) {
     const result = await processNextImport(context, {
       ...options,
       documentIds,
-      timeLimitMs: Math.min(EXTRACTION_TIMEOUT_MS, deadline - Date.now() - IMPORT_DRAIN_RESERVE_MS),
+      timeLimitMs: Number.isFinite(workerBudgetMs)
+        ? Math.min(workerBudgetMs, deadline - Date.now() - IMPORT_DRAIN_RESERVE_MS)
+        : workerBudgetMs,
     });
     if (result) processed++;
     // Check durable suspension after each attempt and on every invocation.
@@ -776,6 +893,41 @@ export async function readOriginal(
     filename: filenameOf(document.filename),
   };
 }
+/** Operator-only fresh extraction: preserve original observations before queueing
+ * the selected completed document. Ordinary retry and saved reassessment keep
+ * their existing meaning. Publication still belongs to the fenced worker. */
+export async function reextractDocument(
+  context: AccessContext,
+  id: string,
+  deps: ImportDependencies = {},
+): Promise<ImportReceipt> {
+  normalizedDocumentIds([id]);
+  return withMercurialTransaction(context, async tx => {
+    const owners = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM establishment_member WHERE "establishmentId"=${context.establishmentId} AND "userId"=${context.userId} AND role='owner' FOR SHARE`;
+    if (!owners.length) throw new MercurialHttpError(403, "Le propriétaire doit demander cette réextraction.", "owner_required");
+    if (await tx.mercurialImportTask.count({ where: { establishmentId: context.establishmentId, status: "suspended" } })) throw notReextractable();
+    const tasks = await tx.$queryRaw<Array<{ id: string; attempts: number; revision: number }>>`SELECT id,attempts,revision FROM import_task WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND "leaseToken" IS NULL AND "leaseUntil" IS NULL AND "lastErrorCode" IS NULL AND attempts<${MAX_ATTEMPTS} FOR UPDATE`;
+    const task = tasks[0];
+    if (!task) throw notReextractable();
+    await tx.$queryRaw`SELECT id FROM document WHERE id=${id} AND "establishmentId"=${context.establishmentId} FOR UPDATE`;
+    const document = await tx.mercurialDocument.findFirst({ where: { id, establishmentId: context.establishmentId, status: "completed" } });
+    if (!document || pendingReextraction(document) || auditValues(document.issues).length >= MAX_REEXTRACTION_AUDITS) throw notReextractable();
+    const snapshot = await recoverySnapshot(tx, context, id);
+    const audit = reextractionAuditSchema.parse({
+      kind: "operator_reextraction", version: 1, establishmentId: context.establishmentId, documentId: id,
+      contentHash: document.contentHash, storageLocator: document.storageLocator, byteSize: document.byteSize,
+      actorUserId: context.userId, recordedAt: new Date().toISOString(), priorAttempts: task.attempts,
+      taskRevision: task.revision, pending: true, invoices: json(snapshot.invoices), lines: json(snapshot.lines),
+    });
+    const changed = await tx.$executeRaw`UPDATE import_task SET status='queued',"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE id=${task.id} AND "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND revision=${task.revision} AND attempts=${task.attempts} AND "leaseToken" IS NULL AND "leaseUntil" IS NULL`;
+    if (changed !== 1) throw notReextractable();
+    await tx.mercurialDocument.update({
+      where: { establishmentId_id: { establishmentId: context.establishmentId, id } },
+      data: { status: "queued", issues: json([...codes(document.issues), ...auditValues(document.issues), audit]) },
+    });
+    return { documentId: id, taskId: task.id, status: "queued" };
+  }, deps.db);
+}
 export async function reassessDocument(context: AccessContext, id: string, deps: ImportDependencies = {}): Promise<{ documentId: string; readyPrices: number }> {
   return withMercurialTransaction(context, async tx => {
     const tasks = await tx.$queryRaw<Array<{ id: string; revision: number }>>`SELECT id,revision FROM import_task WHERE "documentId"=${id} AND "establishmentId"=${context.establishmentId} AND status='completed' AND "leaseToken" IS NULL AND "leaseUntil" IS NULL AND EXISTS(SELECT 1 FROM document WHERE id=${id} AND "establishmentId"=${context.establishmentId} AND status='completed') FOR UPDATE`;
@@ -864,11 +1016,12 @@ export async function retryDocument(
           "Ce document ne peut pas être relancé.",
           "not_retryable",
         );
+      const document = await tx.mercurialDocument.findFirstOrThrow({ where: { id, establishmentId: context.establishmentId } });
       await tx.mercurialDocument.update({
         where: {
           establishmentId_id: { establishmentId: context.establishmentId, id },
         },
-        data: { status: "queued", issues: [] },
+        data: { status: "queued", issues: issuesWithAudits(document.issues, []) },
       });
       return { documentId: id, taskId: rows[0].id, status: "queued" };
     },

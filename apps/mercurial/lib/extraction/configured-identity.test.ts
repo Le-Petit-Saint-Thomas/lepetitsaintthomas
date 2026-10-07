@@ -11,13 +11,35 @@ const postalRecord = {
 };
 
 describe("configured assessment identity", () => {
+  it("maps confirmed abbreviated restaurant names to their own approved postal record", () => {
+    const restaurantRecord = { ...postalRecord, buyerNames: ["LE PETIT SAINT THOMAS", "SARL LE PETIT SAINT THOMAS"] };
+    const result = configuredAssessmentIdentity({
+      MERCURIAL_BUYER_POSTAL_IDENTITIES: JSON.stringify([restaurantRecord]),
+    });
+    expect(result.buyerNames).toContain("Le Petit St Thomas");
+    expect(result.buyerNames).toContain("SARL Le Petit St Thomas");
+    expect(result.buyerPostalIdentities?.[0]?.buyerNames).toEqual([
+      "LE PETIT SAINT THOMAS", "SARL LE PETIT SAINT THOMAS", "Le Petit St Thomas", "SARL Le Petit St Thomas",
+    ]);
+    expect(result.buyerPostalIdentities?.[0]?.addressLines).toEqual(postalRecord.addressLines);
+    expect(result.buyerPostalIdentities?.[0]?.version).toBe(postalRecord.version);
+  });
+
+  it("does not expand Saint abbreviations for an unrelated or separately configured buyer", () => {
+    const result = configuredAssessmentIdentity({ MERCURIAL_BUYER_NAMES: "Restaurant Saint Exemple",
+      MERCURIAL_BUYER_POSTAL_IDENTITIES: JSON.stringify([{ ...postalRecord, buyerNames: ["Restaurant Saint Exemple"] }]),
+    });
+    expect(result.buyerNames).not.toContain("Restaurant St Exemple");
+    expect(result.buyerPostalIdentities?.[0]?.buyerNames).toEqual(["Restaurant Saint Exemple"]);
+  });
+
   it("loads a versioned postal record beside the approved names and tax IDs", () => {
     expect(configuredAssessmentIdentity({
       MERCURIAL_BUYER_NAMES: " Restaurant Exemple | Autre alias approuvé ",
       MERCURIAL_BUYER_TAX_IDS: " TAX-1 | TAX-2 ",
       MERCURIAL_BUYER_POSTAL_IDENTITIES: JSON.stringify([postalRecord]),
     })).toEqual({
-      buyerNames: ["Restaurant Exemple", "Autre alias approuvé", "Le Petit Saint Thomas", "SARL Le Petit Saint Thomas"],
+      buyerNames: ["Restaurant Exemple", "Autre alias approuvé", "Le Petit Saint Thomas", "SARL Le Petit Saint Thomas", "Le Petit St Thomas", "SARL Le Petit St Thomas"],
       buyerTaxIds: ["TAX-1", "TAX-2"],
       buyerPostalIdentities: [postalRecord],
     });
@@ -29,7 +51,7 @@ describe("configured assessment identity", () => {
       MERCURIAL_BUYER_TAX_IDS: " ID-1 | ",
       MERCURIAL_BUYER_POSTAL_IDENTITIES: setting,
     })).toEqual({
-      buyerNames: ["Alias exemple", "Le Petit Saint Thomas", "SARL Le Petit Saint Thomas"],
+      buyerNames: ["Alias exemple", "Le Petit Saint Thomas", "SARL Le Petit Saint Thomas", "Le Petit St Thomas", "SARL Le Petit St Thomas"],
       buyerTaxIds: ["ID-1"],
     });
   });

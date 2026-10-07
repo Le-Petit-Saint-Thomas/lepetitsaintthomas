@@ -53,7 +53,30 @@ async function observations(
     JOIN document d ON d.id=i."documentId" AND d."establishmentId"=i."establishmentId"
     JOIN import_task t ON t."documentId"=d.id AND t."establishmentId"=d."establishmentId"
     WHERE l."establishmentId"=${context.establishmentId}
-      AND i.status='accepted' AND t.status='completed' AND d.status IN ('completed','conflict')
+      AND i.status='accepted'
+      AND ((t.status='completed' AND d.status IN ('completed','conflict')) OR (
+        -- A requested recovery keeps the original accepted incomplete hold
+        -- visible. Only the exact privately audited rows can use this branch.
+        t.status IN ('queued','processing','failed','suspended') AND d.status=t.status
+        AND l.status='incomplete' AND l."unitPrice" IS NULL
+        AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.issues)='array' THEN d.issues ELSE '[]'::jsonb END) AS entry(audit)
+          WHERE audit->>'kind'='operator_reextraction' AND audit->'version'='1'::jsonb AND audit->'pending'='true'::jsonb
+            AND audit->>'establishmentId'=d."establishmentId" AND audit->>'documentId'=d.id
+            AND audit->>'contentHash'=d."contentHash" AND audit->>'storageLocator'=d."storageLocator" AND audit->'byteSize'=to_jsonb(d."byteSize")
+            AND (SELECT COUNT(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.issues)='array' THEN d.issues ELSE '[]'::jsonb END) other WHERE other->>'kind'='operator_reextraction')<=2
+            AND (SELECT COUNT(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.issues)='array' THEN d.issues ELSE '[]'::jsonb END) other WHERE other->>'kind'='operator_reextraction' AND other->'pending'='true'::jsonb)=1
+            AND EXISTS (
+              SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(audit->'invoices')='array' THEN audit->'invoices' ELSE '[]'::jsonb END) saved
+              WHERE saved->>'id'=i.id AND saved->>'establishmentId'=i."establishmentId" AND saved->>'documentId'=d.id AND saved->>'status'='accepted'
+            ) AND EXISTS (
+              SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(audit->'lines')='array' THEN audit->'lines' ELSE '[]'::jsonb END) saved
+              WHERE saved->>'id'=l.id AND saved->>'establishmentId'=l."establishmentId" AND saved->>'invoiceId'=i.id
+                AND saved->>'status'='incomplete' AND saved->'unitPrice'='null'::jsonb
+                AND saved->>'variantKey'=l."variantKey" AND saved->'position'=to_jsonb(l.position)
+            )
+        )
+      ))
       AND i."invoiceDate" <= ${until} AND i."supplierKey" IS NOT NULL AND i."supplierName" IS NOT NULL
       AND l.status IN ('ready','incomplete')`;
   return rows.map((row) =>

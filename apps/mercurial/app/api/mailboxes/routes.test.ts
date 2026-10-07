@@ -22,7 +22,7 @@ vi.mock("@/lib/mercurial/data", async (original) => ({
 }));
 
 import { GET as getConnections } from "./route";
-import { GET as cron } from "../cron/mailboxes/route";
+import { GET as cron, maxDuration as cronMaxDuration } from "../cron/mailboxes/route";
 import { POST as manualSync } from "./[id]/sync/route";
 import { DELETE as disconnect } from "./[id]/route";
 
@@ -54,6 +54,10 @@ beforeEach(() => {
 });
 
 describe("APIs Gmail", () => {
+  test("automatic cron leaves response time beyond its 480-second batch", () => {
+    expect(cronMaxDuration).toBeGreaterThan(510);
+    expect(cronMaxDuration).toBeLessThanOrEqual(600);
+  });
   test("disconnect uses tenant-scoped ownership and the current progress projection", async () => {
     getSession.mockResolvedValue({ user: { id: "user-1" } });
     const response = await disconnect(new Request("http://localhost:3000/api/mailboxes/connection-1", { method: "DELETE" }),
@@ -154,6 +158,7 @@ describe("APIs Gmail", () => {
       failed: 0,
       continued: 1,
       deferred: 0,
+      progressed: 25,
     });
     const pending = await cron(
       new Request("http://localhost:3000/api/cron/mailboxes", {
@@ -161,7 +166,7 @@ describe("APIs Gmail", () => {
       }),
     );
     expect(pending.status).toBe(200);
-    expect(await pending.json()).toMatchObject({ ok: true, continued: 1 });
+    expect(await pending.json()).toMatchObject({ ok: true, continued: 1, progressed: 25 });
   });
 
   test("une erreur de collecte dégrade le corps et le log sans révéler de secrets", async () => {

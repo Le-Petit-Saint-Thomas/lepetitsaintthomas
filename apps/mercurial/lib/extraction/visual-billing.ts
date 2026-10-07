@@ -4,8 +4,9 @@ import { assessmentIdentitySchema, visualPartyObservationSchema,
   type AssessmentIdentity, type BuyerLegalIdentifier, type BuyerPostalIdentity, type ExtractedInvoice, type VisualPartyReview } from "../contracts";
 import { billingIdentityEvidence, nativeCustomerBoxBilling } from "./billing";
 import { sourceRoleConflicts } from "./source-role";
-import { hasVisualSourceOwnership, invoiceCustomerBox, invoiceDateField, invoiceFramesAgree } from "./visual-source";
+import { hasVisualSourceOwnership, invoiceCustomerBox, invoiceDateField, invoiceFramesAgree, nativeJoinedInvoiceHeader, nativePaymentCoupon } from "./visual-source";
 import { buyerLegalField, buyerLegalFieldsAgree, buyerLocality } from "./buyer-legal-fields";
+import { matchesBuyerName } from "../buyer-name";
 
 type Panel = VisualPartyReview["panels"][number];
 type Result = { supported: boolean; identityVersion?: string; reasons: string[] };
@@ -19,10 +20,12 @@ const D = Decimal.clone({ precision: 120, rounding: Decimal.ROUND_HALF_UP });
 export const street = (text: string) => /^(?:\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:grand[' ]rue|rue|avenue|av|boulevard|bd|route|chemin|impasse|place|allee|quai|street|road|lane)\b|(?:rue|avenue|boulevard|route|chemin|impasse|allee|quai|lieu dit)\s)/u.test(label(text));
 export const locality = (text: string) => /^\d{5}\s+\p{L}[\p{L}\s'-]*$/u.test(label(text));
 const billingRoles = "adresse (?:de )?facturation|facture a|facturation|bill(?:ed)? to|billing (?:address|recipient)|client|acheteur|buyer|customer";
-const shippingRoles = "adresse (?:de )?livraison|livraison|livre a|ship(?:ped)? to|delivery address";
+const shippingRoles = "adresse (?:de )?livraison|livraison|livree? a|ship(?:ped)? to|delivery address";
 const billingHeading = new RegExp(`^(?:${billingRoles})(?:\\s*:\\s*|\\s*$)`, "i");
-const shippingHeading = new RegExp(`^(?:${shippingRoles})(?:\\s*:\\s*|\\s*$)`, "i");
+const shippingHeading = new RegExp(`^(?:${shippingRoles})(?:\\s*:\\s*|\\s+|\\s*$)`, "i");
 const nestedRole = new RegExp(`\\b(?:${billingRoles}|${shippingRoles}|fournisseur|vendeur|supplier|seller|issuer|emetteur|beneficiaire|titulaire|payee|account holder)\\b`, "i");
+const buyerLegalLabel = /\b(?:tva|vat|siren|siret|uti|rcs|ape)(?=\s|:|\d|$)/iu;
+const postalLooking = (text: string) => /(?:^|\s)(?:(?:[a-z]{2}[ -]*)?\d{3,6}|[a-z]{1,2}\d[a-z\d]? ?\d[a-z]{2}|[a-z]\d[a-z] ?\d[a-z]\d)\s+\p{L}/u.test(label(text));
 const headingText = (text: string) => text.normalize("NFKC").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'").trim();
 export const payment = (text: string) => /\b(?:beneficiaire|titulaire du compte|coordonnees bancaires|virement|iban|bic|swift|bank|banque|reglement|payee|account holder)\b/.test(label(text));
 // Named contacts/attention values cannot contain another labelled field.
@@ -36,7 +39,7 @@ export const attention = (text: string) => {
 const sameBuyerPostalLine = (actual: string, expected: string) => normalized(buyerLocality(actual)) === normalized(buyerLocality(expected));
 
 /** Match every literal line; model tags and cropped rectangles do not partition names. */
-export function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, allowShipping = false): BuyerLegalIdentifier[] | null {
+export function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, allowShipping = false, observedName?: string): BuyerLegalIdentifier[] | null {
   const content = [...lines];
   const prefix = headingText(content[0] ?? "").match(billingHeading)
     ?? (allowShipping ? headingText(content[0] ?? "").match(shippingHeading) : null);
@@ -44,8 +47,21 @@ export function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, a
     const rest = content[0]!.slice(prefix[0].length).trim();
     if (rest) content[0] = rest; else content.shift();
   }
-  const recipient = content.shift();
-  if (!recipient || !record.buyerNames.some(name => normalized(name) === normalized(recipient))) return null;
+  // Preserve all recipient name lines. The configured St Thomas identity
+  // permits co-addressees; explicit role, postal and payment fields remain
+  // separate and cannot disappear into a permissive name match.
+  let recipientLines = 0;
+  for (let count = 1; count <= Math.min(content.length, 8); count++) {
+    const line = content[count - 1]!;
+    if (street(line) || locality(line) || postalLooking(line) || attention(line) || payment(line) || buyerLegalLabel.test(headingText(line))
+      || nestedRole.test(headingText(line)) || /[:|;]/u.test(line)
+      || record.countryNames.some(country => normalized(country) === normalized(line))) break;
+    const candidate = normalized(content.slice(0, count).join(" "));
+    if (matchesBuyerName(candidate, record.buyerNames)) recipientLines = count;
+  }
+  if (!recipientLines) return null;
+  if (observedName !== undefined && exactName(content.slice(0, recipientLines).join(" ")) !== exactName(observedName)) return null;
+  content.splice(0, recipientLines);
   let contactSeen = false;
   let countrySeen = false;
   const postal: string[] = [];
@@ -265,7 +281,7 @@ export function shippingAddress(lines: string[], record: BuyerPostalIdentity): b
   const content = [...lines];
   content[0] = content[0]!.slice(headingText(content[0]!).match(shippingHeading)![0].length).trim();
   if (!content[0]) content.shift();
-  return wholeBuyer([record.buyerNames[0]!, ...content], record);
+  return wholeBuyer(street(content[0] ?? "") ? [record.buyerNames[0]!, ...content] : content, record);
 }
 
 /** A standalone billing heading can end an issuer paragraph without a blank
@@ -418,6 +434,76 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
 }
 
 type InterleavedHeader = { end: number; metadata: string[]; pairedMetadata?: string[]; brand?: string; buyerIds: BuyerLegalIdentifier[] };
+
+/** The complete two-column header owns every issuer/recipient cell. Derive
+ * scopes from those native rows only; the original source stays unchanged. */
+function nativePairedPartyHeaders(invoice: ExtractedInvoice, record: BuyerPostalIdentity): {
+  issuerRows: string[]; buyerIds: BuyerLegalIdentifier[]; ends: Map<number, number>;
+} | null {
+  const context = invoice.sourceContext;
+  if (!context || context.nativePages.length !== invoice.pages.length || !unique(invoice.pages)
+    || !unique(context.nativePages.map(page => page.page)) || context.exclusivePages.length !== invoice.pages.length) return null;
+  const ends = new Map<number, number>(), buyerIds: BuyerLegalIdentifier[] = [];
+  let issuerRows: string[] | undefined;
+  for (const page of context.nativePages) {
+    const position = invoice.pages.indexOf(page.page);
+    if (position < 0 || !context.exclusivePages.includes(page.page) || page.text.length > 8192) return null;
+    const joined = nativeJoinedInvoiceHeader(page.text, invoice.number!.value, invoice.date?.value);
+    const source = page.text.split(/\r?\n/u).map(line => line.trim());
+    if (!joined || joined.startLine !== 13 || joined.ordinal !== position + 1
+      || label(source[joined.endLine] ?? "") !== "designation | quantite | pu ht | montant ht | tx") return null;
+    const cells = source.slice(0, 13).map(row => row.split("|").map(cell => cell.trim()));
+    if (cells.some((row, index) => row.length !== ([4, 6, 7, 8, 9, 10].includes(index) ? 2 : 1))) return null;
+    const c = (row: number, column = 0) => cells[row]![column]!;
+    const vat = c(9).match(/^TVA\s*:\s*(FR[A-Z\d]{2}\d{9})$/iu)?.[1];
+    const siret = c(8).match(/^SIRET\s*:\s*([\d ]+)$/iu)?.[1];
+    const rcs = c(10).match(/^RCS\s*:\s*(\d(?: *\d){8})\s+R\.C\.S\.\s+[\p{L} '’-]+$/iu)?.[1];
+    const recipient = [c(6, 1), c(7, 1), c(9, 1), c(10, 1)];
+    const fields = wholeBuyerFields(recipient, record, false, invoice.buyer.name?.value);
+    if (!issuerName(c(0), label(invoice.seller.name!.value)) && !issuerName(c(2), label(invoice.seller.name!.value))
+      || !/^(?:SARL|SASU?|EURL|SA) au capital social de \d[\d ,.]*\s*€$/iu.test(c(1))
+      || !/^(?:SARL|SASU?|EURL|SA) [\p{L}\d &'’.-]+$/u.test(c(2)) || nestedRole.test(headingText(c(2)))
+      || !street(c(3)) || !/^\d{5}$/u.test(c(4)) || !locality(`${c(4)} ${c(4, 1)}`)
+      || !contactLine(c(5)) || !/^e-mail\s*:/iu.test(c(6)) || !contactLine(c(6))
+      || !/^Site\s*:\s*(?:www\.)[a-z\d.-]+\.[a-z]{2,}\/?$/iu.test(c(7))
+      || !siret || taxValue(siret).length !== 14 || !/^APE\s*:\s*\d{4}[A-Z]$/iu.test(c(8, 1))
+      || !vat || taxValue(vat) !== taxValue(invoice.seller.taxId?.value ?? "")
+      || taxValue(siret).slice(0, 9) !== taxValue(vat).slice(-9)
+      || !rcs || taxValue(rcs) !== taxValue(siret).slice(0, 9)
+      || !/^ACCISE\s*:\s*FR[A-Z\d]+\s+-\s+EORI\s*:\s*FR[A-Z\d]+$/iu.test(c(11))
+      || !/^FDA\s*:\s*\d+\s+-\s+REX\s*:\s*FRREX[A-Z\d]+$/iu.test(c(12)) || fields === null) return null;
+    const left = [c(0), c(1), c(2), c(3), `${c(4)} ${c(4, 1)}`, c(5), c(6), c(7),
+      `${c(8)} ${c(8, 1)}`, c(9), c(10), c(11), c(12)];
+    if (issuerRows && (issuerRows.length !== left.length || issuerRows.some((row, index) => label(row) !== label(left[index]!)))) return null;
+    issuerRows = left; buyerIds.push(...fields); ends.set(page.page, joined.endLine + 1);
+  }
+  return issuerRows ? { issuerRows, buyerIds, ends } : null;
+}
+
+/** Whole source-bound ancillary blocks can account for their literal visual
+ * columns. They supply no party or price evidence; the legal account holder
+ * must already be the independently validated issuer. */
+function nativePairedAncillaryPanel(panel: Panel, invoice: ExtractedInvoice, issuerRows?: string[]): boolean {
+  if (!issuerRows) return false;
+  const native = invoice.sourceContext?.nativePages.find(page => page.page === panel.page);
+  if (!native) return false;
+  const lines = panel.lines.map(line => line.text);
+  const same = (known: string[]) => known.length === lines.length && known.every((line, index) => label(line) === label(lines[index]!));
+  const coupon = nativePaymentCoupon(native.text.normalize("NFKC").replace(/\r\n/gu, "\n"), invoice.number!.value, invoice.date?.value);
+  if (coupon && (same(coupon.terms) || same(coupon.coupon))) return true;
+  const source = native.text.split(/\r?\n/u).map(line => line.trim());
+  const starts = source.flatMap((line, index) => /^1 échéance\(s\) 1\)/u.test(line) ? [index] : []);
+  if (starts.length !== 1) return false;
+  const start = starts[0]!, joined = nativeJoinedInvoiceHeader(native.text, invoice.number!.value, invoice.date?.value);
+  const due = source[start]!.match(/^1 échéance\(s\) 1\) (\d{2}\/\d{2}\/\d{2})\s*\|\s*(\d+(?:[.,]\d{2})?) Virement$/u);
+  const bank = source[start + 1]?.match(/^Notre (IBAN\s*:\s*[^\n]+?)\s*(BIC\s*:\s*[A-Z\d]{8,11})$/u);
+  const holder = source[start + 2]?.match(/^Domiciliation\s*:\s*[\p{L}\d &'’.-]{1,80} Titulaire du compte\s*:\s*([^\n|:;]+)$/u);
+  if (!joined || !due || due[1] !== `${joined.dueDate.slice(0, 6)}${joined.dueDate.slice(-2)}`
+    || !invoice.totals.gross || !new D(due[2]!.replace(",", ".")).eq(invoice.totals.gross.value)
+    || !bank || !neutralBankField(bank[1]!) || !neutralBankField(bank[2]!)
+    || !holder || label(holder[1]!) !== label(issuerRows[2]!)) return false;
+  return same([source[start]!.replace("|", " "), source[start + 1]!, source[start + 2]!]);
+}
 
 /** Consume a complete bounded source layout, not a selection of convenient
  * cells. The visual issuer is independently checked before this is used.
@@ -585,15 +671,18 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     // Preserve malformed and unknown legal fields too, so wholeBuyer rejects
     // them rather than silently discarding an incompatible buyer observation.
     && !(record.legalIds?.length && /^(?:(?:n[°o.]?\s*)?(?:id\s+)?)?(?:tva|vat|siren|siret|uti)(?:\s|:|$)/i.test(headingText(line)))
-    && !record.buyerNames.some(name => label(line) === label(name))
+    && !matchesBuyerName(line, record.buyerNames)
     && !record.addressLines.some(part => sameBuyerPostalLine(line, part))
     && !record.countryNames.some(country => label(line) === label(country));
   const metadata = (line: string) => neutralInvoiceMetadata(line, invoice)
     || /^site de production [\p{L}\d '-]+$/u.test(label(line));
-  const pages = invoice.sourceContext!.nativePages;
+  const paired = requireNativeBilling ? null : nativePairedPartyHeaders(invoice, record);
+  if (paired) observedIds.push(...paired.buyerIds);
+  const pages = invoice.sourceContext!.nativePages.map(page => paired
+    ? { ...page, text: page.text.split(/\r?\n/u).slice(paired.ends.get(page.page)).join("\n") } : page);
   const allEvidence = [...invoice.evidence, ...pages, ...pages.flatMap(page => page.text.split(/\n\s*\n/).filter(Boolean)
     .map(text => ({ page: page.page, text })))];
-  const inspected = { ...invoice, evidence: allEvidence };
+  const inspected = { ...invoice, sourceContext: { ...invoice.sourceContext!, nativePages: pages }, evidence: allEvidence };
   const unsupported = billingIdentityEvidence(inspected).unsupportedBlocks;
   for (const block of unsupported) {
     if (block.sourceKind !== "other_role_placeholder" || block.recipient.length) return false;
@@ -603,10 +692,10 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     if (lines.some(line => billingHeading.test(headingText(line)))) return false;
     if (lines.some(line => !accounted(line) && !attention(line) && !street(line) && !locality(line)
       && !shippingHeading.test(headingText(line))
-      && !record.buyerNames.some(name => normalized(name) === normalized(line))
+      && !matchesBuyerName(line, record.buyerNames)
       && !record.countryNames.some(country => normalized(country) === normalized(line)))) return false;
   }
-  const header = requireNativeBilling ? null : nativeInterleavedHeader(invoice, record, issuers);
+  const header = requireNativeBilling || paired ? null : nativeInterleavedHeader(invoice, record, issuers);
   if (header && !nativeInterleavedRemainder(invoice, header, issuers, ancillary)) return false;
   if (header) observedIds.push(...header.buyerIds);
   for (const [pageIndex, page] of pages.entries()) {
@@ -630,7 +719,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
     const total = (line: string) => /^(?:tva \d+(?:[.,]\d+)?\s*%|(?:montant )?total(?: net| a regler)?(?: ht| ttc)?|net a payer)\s*[|:]\s*[-\d .,]+\s*€?$/i.test(headingText(line));
     for (const lines of sections) {
       const postalCells = lines.flatMap(line => line.split("|").map(cell => cell.trim()));
-      const hasName = postalCells.some(line => record.buyerNames.some(name => normalized(line) === normalized(name)));
+      const hasName = postalCells.some(line => matchesBuyerName(line, record.buyerNames));
       const hasAddress = record.addressLines.every(address => postalCells.some(line => sameBuyerPostalLine(line, address)));
       const explicitBilling = lines.some(line => billingHeading.test(headingText(line)));
       if (!explicitBilling && !hasName && !hasAddress) continue;
@@ -640,7 +729,8 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
         const parts = line.split("|").map(cell => cell.trim());
         if (parts.length === 3 && total(parts.slice(1).join(" | "))) return [parts[0]!];
         return [line];
-      }).filter(line => !accounted(line) && !metadata(line) && !total(line));
+      }).filter(line => !accounted(line) && !metadata(line) && !total(line)
+        && !(paired && pageIndex < pages.length - 1 && /^Suite page suivante\.{3}$/u.test(line)));
       const countries = recipient.filter(line => record.countryNames.some(country => label(line) === label(country)));
       if (countries.length === 2 && issuerLines.some(line => label(line) === label(countries[0]!)))
         recipient.splice(recipient.indexOf(countries[0]!), 1);
@@ -665,7 +755,9 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
 /** Extra configured legal facts cannot be bypassed by the native-only positive
  * billing path. Reuse the same whole recipient reader and conflict checks. */
 export function nativeBuyerLegalCorroboration(invoice: ExtractedInvoice, identity?: AssessmentIdentity): boolean {
-  const records = identity?.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => exactName(name) === exactName(invoice.buyer.name?.value ?? ""))) ?? [];
+  const matches = identity?.buyerPostalIdentities?.filter(record => matchesBuyerName(invoice.buyer.name?.value, record.buyerNames)) ?? [];
+  const exact = matches.filter(record => record.buyerNames.some(name => exactName(name) === exactName(invoice.buyer.name?.value ?? "")));
+  const records = exact.length ? exact : matches;
   if (!records.some(record => record.legalIds?.length)) return true;
   if (records.length !== 1 || !invoice.number?.value || !invoice.sourceContext || !invoice.pages.length
     || !invoice.pages.every(page => invoice.sourceContext!.exclusivePages.includes(page)
@@ -691,11 +783,15 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const buyerName = exactName(invoice.buyer.name?.value ?? "");
   const sellerName = exactName(invoice.seller.name?.value ?? "");
   if (invoice.kind !== "purchase_invoice" || !buyerName || !sellerName || buyerName === sellerName
-    || !identity.buyerNames.some(name => exactName(name) === buyerName)
-    || identity.buyerNames.some(name => exactName(name) === sellerName)
+    || !matchesBuyerName(buyerName, identity.buyerNames)
+    || matchesBuyerName(sellerName, identity.buyerNames)
     || (invoice.buyer.taxId && identity.buyerTaxIds.length && !identity.buyerTaxIds.some(id => taxValue(id) === taxValue(invoice.buyer.taxId!.value)))
     || sourceRoleConflicts(invoice, identity).length) return no("visual_billing_current_party_conflict");
-  const records = configured.data.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => exactName(name) === buyerName)) ?? [];
+  const billing = review.panels.filter(panel => review.selectedBillingPanelIds.includes(panel.id));
+  const matches = configured.data.buyerPostalIdentities?.filter(record => matchesBuyerName(buyerName, record.buyerNames)) ?? [];
+  const exact = matches.filter(record => record.buyerNames.some(name => exactName(name) === buyerName));
+  const records = exact.length ? exact : matches.length > 1
+    ? matches.filter(record => billing.every(panel => wholeBuyer(panel.lines.map(line => line.text), record))) : matches;
   if (records.length !== 1 || !records[0]!.addressLines.some(street) || !records[0]!.addressLines.some(locality)) return no("visual_billing_postal_configuration");
   const record = records[0]!;
   // A validated whole customer form supplies exact native scope boundaries.
@@ -705,9 +801,10 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   if (nativeCustomer === false) return no("visual_billing_native_conflict");
   const customerBox = nativeCustomer === true ? invoiceCustomerBox(invoice.sourceContext!.nativePages[0]!.text,
     invoice.number!.value, invoice.date?.value) : null;
-  const nativeIssuerRows = customerBox ? [...customerBox.prefix, ...customerBox.suffix.filter(line => /^(?:Siret\s*:|Produits issus de l'agriculture biologique\b)/iu.test(line))] : undefined;
-  const billing = review.panels.filter(panel => review.selectedBillingPanelIds.includes(panel.id));
-  if (!billing.every(panel => wholeBuyer(panel.lines.map(line => line.text), record))) return no("visual_billing_whole_recipient");
+  const pairedHeader = customerBox ? null : nativePairedPartyHeaders(invoice, record);
+  const nativeIssuerRows = customerBox ? [...customerBox.prefix, ...customerBox.suffix.filter(line => /^(?:Siret\s*:|Produits issus de l'agriculture biologique\b)/iu.test(line))]
+    : pairedHeader?.issuerRows;
+  if (!billing.every(panel => wholeBuyerFields(panel.lines.map(line => line.text), record, false, invoice.buyer.name!.value) !== null)) return no("visual_billing_whole_recipient");
   const buyerIds = review.panels.flatMap(panel => wholeBuyerFields(panel.lines.map(line => line.text), record, true) ?? []);
   if (!buyerLegalFieldsAgree(buyerIds, record)) return no("visual_billing_whole_recipient");
   const issuers = review.panels.filter(panel => review.selectedIssuerPanelIds.includes(panel.id));
@@ -722,6 +819,7 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
     // An unselected panel is still evidence. Require a whole known party,
     // explicitly marked contact/payment field, or complete matching metadata.
     if (wholeBuyer(lines, record, true) || shippingAddress(lines, record) || neutralPayment(lines)
+      || nativePairedAncillaryPanel(panel, invoice, pairedHeader?.issuerRows)
       || issuerBrandPanel(panel, invoice, identity.buyerNames)
       || nativeCustomer === true && nativeCustomerMetadataPanel(panel, invoice)
       || interleaved && lines.length > 0 && lines.every(line => interleaved.metadata.some(source => label(source) === label(line)))

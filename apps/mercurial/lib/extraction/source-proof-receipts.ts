@@ -8,7 +8,7 @@ import { resolveModelProfile } from "./model-profile";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 import { nativeSourceV3Sessions as sessions, type SourceProofReceipt as Receipt } from "./source-proof-context";
 
-export const NATIVE_V3_VERIFIER = "native-source-v3-verifier-2";
+export const NATIVE_V3_VERIFIER = "native-source-v3-verifier-3";
 export const NATIVE_V3_REPLAY = "native-source-v3-replay-1";
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 function canonical(value: unknown): string {

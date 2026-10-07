@@ -12,6 +12,7 @@ import { hasSupportedNetAmountEvidence } from "./net-amount-evidence";
 import { hasSupportedInvoiceBilling } from "../extraction/billing-support";
 import { sourceRoleConflicts } from "../extraction/source-role";
 import { reviewFindings } from "../extraction/review";
+import { matchesBuyerName } from "../buyer-name";
 
 // Private settings avoid depending on another module's Decimal.set().
 const D = Decimal.clone({ precision: 120, rounding: Decimal.ROUND_HALF_UP });
@@ -26,8 +27,7 @@ function matches(party: ExtractedInvoice["buyer"], identity?: AssessmentIdentity
     const value = taxId(party.taxId.value);
     return value.length > 0 && identity.buyerTaxIds.some((id) => taxId(id) === value);
   }
-  const name = canonical(party.name?.value ?? "");
-  return name.length > 0 && identity.buyerNames.some((value) => canonical(value) === name);
+  return matchesBuyerName(party.name?.value, identity.buyerNames);
 }
 
 function metric(unit: QuantityUnit): { unit: Unit; multiplier: string } | null {

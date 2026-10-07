@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   collect: vi.fn(),
   process: vi.fn(),
   drain: vi.fn(),
+  reextract: vi.fn(),
   disconnect: vi.fn(),
   transaction: vi.fn(),
   stdout: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock("../mercurial/data", () => ({
   accessContextForUser: mocks.verify,
   withMercurialTransaction: mocks.transaction,
 }));
-vi.mock("./index", () => ({ drainImports: mocks.drain }));
+vi.mock("./index", () => ({ drainImports: mocks.drain, reextractDocument: mocks.reextract }));
 vi.mock("./gmail", () => ({
   collectGmailPage: mocks.collect,
   processNextGmailMessage: mocks.process,
@@ -33,6 +34,7 @@ beforeEach(() => {
   mocks.verify.mockResolvedValue(context);
   mocks.collect.mockRejectedValue(new Error("PRIVATE_PROVIDER_PAYLOAD"));
   mocks.drain.mockResolvedValue({ processed: 1, pending: 0 });
+  mocks.reextract.mockResolvedValue({ documentId: "selected-document", taskId: "selected-task", status: "queued" });
   mocks.transaction.mockResolvedValue({
     documents: 0,
     messages: 0,
@@ -89,4 +91,51 @@ it("ends the CLI with a visible suspension while leaving pending originals queue
   expect(mocks.drain).toHaveBeenCalledOnce();
   expect(mocks.stderr).toHaveBeenCalledWith(expect.stringContaining("suspendu"));
   expect(mocks.disconnect).toHaveBeenCalledOnce();
+});
+
+it("re-extracts only the explicitly selected document under the verified operator context", async () => {
+  mocks.transaction.mockResolvedValue({ status: "completed", documentStatus: "completed" });
+  expect(await runImportCli(["reextract", "selected-document", "--user", "operator", "--establishment", "verified-establishment"])).toBe(0);
+  expect(mocks.reextract).toHaveBeenCalledExactlyOnceWith(context, "selected-document");
+  expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { documentIds: ["selected-document"], maxTasks: 1 });
+  expect(mocks.collect).not.toHaveBeenCalled();
+  expect(mocks.stdout).toHaveBeenCalledWith(expect.stringContaining('"status":"completed"'));
+});
+
+it("reports durable deferred recovery without claiming completion when its budget did not admit work", async () => {
+  mocks.drain.mockResolvedValue({ processed: 0, pending: 1, suspended: false });
+  mocks.transaction.mockResolvedValue({ status: "queued", documentStatus: "queued" });
+  expect(await runImportCli(["reextract", "selected-document", "--user", "operator"])).toBe(0);
+  expect(mocks.drain).toHaveBeenCalledOnce();
+  expect(mocks.stdout).toHaveBeenCalledWith(expect.stringContaining('"status":"deferred"'));
+  expect(JSON.stringify(mocks.stdout.mock.calls)).not.toContain('"status":"completed"');
+});
+
+it.each(["failed", "suspended"])("reports a safe failure after a %s re-extraction", async status => {
+  mocks.drain.mockResolvedValue({ processed: 1, pending: status === "suspended" ? 0 : 1, suspended: status === "suspended" });
+  mocks.transaction.mockResolvedValue({ status, documentStatus: status });
+  expect(await runImportCli(["reextract", "selected-document", "--user", "operator"])).toBe(1);
+  expect(mocks.reextract).toHaveBeenCalledOnce();
+  expect(mocks.drain).toHaveBeenCalledOnce();
+  expect(mocks.disconnect).toHaveBeenCalledOnce();
+});
+
+it("reports a fresh invoice conflict without displaying completed recovery", async () => {
+  mocks.drain.mockResolvedValue({ processed: 1, pending: 0, suspended: false });
+  mocks.transaction.mockResolvedValue({ status: "completed", documentStatus: "conflict" });
+  expect(await runImportCli(["reextract", "selected-document", "--user", "operator"])).toBe(1);
+  expect(mocks.stdout).toHaveBeenCalledWith(expect.stringContaining('"status":"conflict"'));
+  expect(JSON.stringify(mocks.stdout.mock.calls)).not.toContain('"status":"completed"');
+});
+
+it.each([
+  ["reextract", "--user", "operator"],
+  ["reextract", "", "--user", "operator"],
+  ["reextract", "selected", "extra", "--user", "operator"],
+  ["reextract", "selected", "--user", "operator", "--resume-suspended"],
+].map(args => ({ args })))("rejects invalid recovery arguments before accessing business data: $args", async ({ args }) => {
+  expect(await runImportCli(args)).toBe(1);
+  expect(mocks.verify).not.toHaveBeenCalled();
+  expect(mocks.reextract).not.toHaveBeenCalled();
+  expect(mocks.drain).not.toHaveBeenCalled();
 });

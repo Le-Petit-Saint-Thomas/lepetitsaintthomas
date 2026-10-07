@@ -9,6 +9,7 @@ import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
 import { PDF_LIMITS, readPdf, renderPdfPage, renderPdfPageJpeg, type PdfPage } from "./pdf";
 import { ClefScreeningError, readClefConfig, screenInvoiceWithClef } from "./clef";
 import type { ClefScreeningReceipt } from "./clef-receipt";
+import { qualifiedClefNonInvoice } from "./clef-skip";
 import { responseSchema } from "./response-schema";
 import { reviewFindings, reviewReasons } from "./review";
 import { withNativeBillingEvidence } from "./billing";
@@ -25,6 +26,7 @@ import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
 import { nativeCustomerInvoice } from "./native-customer-invoice";
 import { assessInvoice } from "../pricing/assessment";
+import { visualSourceOwnershipDiagnostics } from "./visual-source";
 
 import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 
@@ -48,7 +50,7 @@ export interface ExtractionDependencies {
   clefFetch?: typeof globalThis.fetch;
   infer?: (pages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => Promise<unknown>;
   inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
-  inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal) => Promise<unknown>;
+  inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => Promise<unknown>;
   inferNativeParties?: (page: PdfPage, catalog: NativePartyCatalog,
     locator: { documentId: string; invoiceId: string }, signal?: AbortSignal) => Promise<unknown>;
 }
@@ -308,9 +310,11 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
     const pdf = dependencies.readPdf ?? readPdf;
     const pages = await withinBudget(() => pdf(bytes, controller.signal));
     if (!pages.length || pages.some((page, index) => page.page !== index + 1)) throw new ExtractionError("incomplete", "PDF pages are missing");
+    if (pages.length > PDF_LIMITS.pages) throw new ExtractionError("limit", "PDF exceeds page limit");
     let clefScreening: ClefScreeningReceipt | undefined;
-    if (clefConfig) {
-      if (pages.length > 4) throw new ExtractionError("limit", "Clef screening requires at most four complete PDF pages");
+    // Longer supported PDFs use complete ordinary extraction. Never screen a
+    // prefix and present its classification as covering the whole document.
+    if (clefConfig && pages.length <= 4) {
       if (sha256(bytes) !== source.hash || !dependencies.trustedIdentity)
         throw new ExtractionError("invalid_response", "Clef screening requires verified source identity and configured buyer identity");
       const render = dependencies.renderJpegPage ?? renderPdfPageJpeg;
@@ -327,6 +331,14 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           throw new ExtractionError(error.code === "configuration" || error.code === "invalid_request" ? "invalid_response" : error.code, error.message);
         throw error;
       }
+    }
+    const nonInvoice = clefScreening && qualifiedClefNonInvoice(source, pages, clefScreening);
+    if (nonInvoice) {
+      const invoices = parseCompleteResponse({ complete: true, processedPages: pages.map(page => page.page),
+        invoices: [nonInvoice] }, source, pages, profile.model);
+      assertBudget();
+      return { documentId: source.id, invoices: invoices.map(invoice => attachReviewFindings({ ...invoice, clefScreening }, dependencies.trustedIdentity)),
+        pageCount: pages.length, complete: true, issues: [] };
     }
     const infer = dependencies.infer ?? ((inputPages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => {
       const remaining = deadline - Date.now();
@@ -580,11 +592,11 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         const imageHashes = new Map(selected.filter(page => page.image)
           .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
-          selectedInvoices: PartyLocator[], signal?: AbortSignal) => inferVisualPartyPanels(inputPages, hash, {
-          ...providerOptions, documentId: source.id, invoices: selectedInvoices, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          selectedInvoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => inferVisualPartyPanels(inputPages, hash, {
+          ...providerOptions, documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
-        const readParties = async () => {
-          try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal)); }
+        const readParties = async (frameReinspection = false) => {
+          try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal, frameReinspection)); }
           catch (error) {
             if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return [];
             throw error;
@@ -593,6 +605,17 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         try {
           const [financial, observations] = await Promise.all([readReviewed(), readParties()]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
+          // Re-read invalid combined frames once from the same original images.
+          // Never rewrite a quote, retarget a binding or relax source ownership.
+          if (invoices.some(invoice => invoice.visualPartyObservation
+            && visualSourceOwnershipDiagnostics(invoice, invoice.visualPartyObservation).includes("visual_source_frame_quote"))) {
+            const previous = invoices;
+            invoices = attachPartyObservations(financial, await readParties(true), locators, source, imageHashes)
+              .map(invoice => {
+                const first = previous.find(item => item.id === invoice.id)?.visualPartyObservation;
+                return first ? { ...invoice, priorVisualPartyObservations: [first] } : invoice;
+              });
+          }
         } catch (error) {
           controller.abort();
           throw error;

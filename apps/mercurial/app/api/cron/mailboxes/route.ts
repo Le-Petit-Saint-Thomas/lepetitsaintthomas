@@ -5,9 +5,9 @@ import { synchronizeAllMailboxesMercurial } from "@/lib/imports/gmail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// The whole-request budget inside `synchronizeAllMailboxesMercurial` continues
-// batches within this window instead of stopping at one 500-message batch.
-export const maxDuration = 300;
+// The automatic 480-second batch preserves full extraction admission. The host
+// follows its durable continuation receipt through separately bounded requests.
+export const maxDuration = 600;
 
 function validCronSecret(request: Request): boolean {
   const configured = gmailCronSecret();

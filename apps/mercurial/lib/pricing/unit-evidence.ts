@@ -29,6 +29,45 @@ const quantityEvidence = (evidence: Evidence) => evidence.filter(({ text }) => {
   return !priceHeading.test(normalized) || normalized.split(/[|\n]/).some((cell) =>
     quantityHeading.test(cell) && !priceHeading.test(cell));
 });
+/** A complete header and one aligned row identify the quantity's own cell.
+ * Description contents and neighboring monetary cells cannot supply its scalar.
+ * These temporary cell spans never replace the retained original evidence. */
+function quantityCellEvidence(evidence: Evidence): { evidence: Evidence; aligned: boolean } | null {
+  const scoped: Evidence = [];
+  let aligned = false;
+  for (const quote of evidence) {
+    const rows = quote.text.split(/\r?\n/u).map(row => row.trim()).filter(Boolean);
+    const header = (rows[0] ?? "").split("|").map(cell => cell.trim());
+    const columns = header.flatMap((cell, column) =>
+      /^(?:quantites?|qte|quantity|qty|poids|weight)$/u.test(normalize(cell)) ? [column] : []);
+    if (header.length < 2 || !columns.length || header.some(cell => /\d/u.test(cell))) { scoped.push(quote); continue; }
+    aligned = true;
+    if (columns.length !== 1 || header.filter(cell => quantityHeading.test(normalize(cell))).length !== 1) return null;
+    const values = rows.slice(1).filter(row => row.includes("|"));
+    // A product heading or complete dated order caption can precede its row.
+    // Competing quantities, malformed rows and second products remain visible.
+    if (values.length !== 1 || rows.slice(1).some(row => !row.includes("|") && /\d/u.test(row)
+      && (quantityHeading.test(normalize(row)) || !/^commande(?: [a-z]+)? du \d{2}\/\d{2}\/\d{4}$/u.test(normalize(row))))) return null;
+    const cells = values[0]!.split("|").map(cell => cell.trim());
+    const column = columns[0]!;
+    const unitHeader = /^(?:unites?|units?|uom|unit of measure)$/u.test(normalize(header[column + 1] ?? ""));
+    const combined = normalize(cells[column] ?? "").match(/^\d+(?:[.,]\d+)?\s+([a-z]+)\.?$/u)?.[1];
+    // The native reader may join the numeric Qté and Unité columns into one
+    // complete measurement. Only that explicit heading pair permits a shift.
+    const joined = cells.length === header.length - 1 && unitHeader && combined
+      && (pieceAliases.test(combined) || containers.test(combined)
+        || Object.values(metricAliases).some(pattern => pattern.test(combined)));
+    if (cells.length !== header.length && !joined) return null;
+    const adjacent = joined ? "" : cells[column + 1] ?? "";
+    const unit = normalize(adjacent).match(/^([a-z]+)\.?$/u)?.[1];
+    const known = unit && unitHeader
+      && (pieceAliases.test(unit) || containers.test(unit)
+      || Object.values(metricAliases).some(pattern => pattern.test(unit)));
+    const cell = [cells[column]!, ...(known ? [adjacent] : [])].join(" | ");
+    scoped.push({ page: quote.page, text: `${header[column]}\n${cell}` });
+  }
+  return { evidence: scoped, aligned };
+}
 const measurements = (evidence: Evidence) => evidence.flatMap(({ page, text: source }) => {
   const text = normalize(source);
   return numbers(text).flatMap((match) => {
@@ -277,13 +316,20 @@ function supportsConversion(start: QuantityUnit, evidence: Evidence, line: Extra
 export function hasSupportedQuantityEvidence(line: ExtractedLine): boolean {
   if (!line.quantity || !line.quantityUnit) return false;
   if (usesNonContent(line.quantity.value, line.quantityUnit.value, line.nonContentMeasurements ?? []) || usesPrintedNonContent(line.quantity.value, line.quantityUnit.value, line)) return false;
-  const ownEvidence = quantityEvidence(line.quantity.evidence);
+  const ownQuantity = quantityCellEvidence(quantityEvidence(line.quantity.evidence));
+  const unitQuantity = quantityCellEvidence(quantityEvidence(line.quantityUnit.evidence));
+  if (!ownQuantity || !unitQuantity) return false;
+  const ownEvidence = ownQuantity.evidence;
   const value = new D(line.quantity.value);
   if (!texts(ownEvidence).some((text) => numbers(text).some((number) => value.eq(numberValue(number[0]))))) return false;
   const knownUnit = ({ unit }: { unit: string }) =>
     pieceAliases.test(unit) || containers.test(unit) || Object.values(metricAliases).some((pattern) => pattern.test(unit));
   const agreesWithQuantity = (measurement: { value: string; unit: string }) => value.eq(measurement.value)
     && supportsUnit(line.quantityUnit!.value, [{ page: 1, text: measurement.unit }], line.packFactors.length > 0);
+  // Separate unit evidence may contain both a bottle count and its contents.
+  // A matching explicit count must agree with the observed raw quantity unit.
+  if (ownQuantity.aligned && measurements(unitQuantity.evidence).filter(knownUnit)
+    .some(measurement => value.eq(measurement.value) && !agreesWithQuantity(measurement))) return false;
   const columns = quantityColumns(ownEvidence).filter(knownUnit);
   // Competing unlabeled number/unit cells do not identify which is quantity.
   // Withhold rather than choosing whichever happens to match the model value.
@@ -293,7 +339,7 @@ export function hasSupportedQuantityEvidence(line: ExtractedLine): boolean {
   // raw observations even though they eventually normalize to the same dimension.
   if (ownMeasurements.length && !ownMeasurements.some(agreesWithQuantity)) return false;
   return supportsConversion(line.quantityUnit.value,
-    [...quantityEvidence(line.quantityUnit.evidence), ...ownEvidence], line);
+    [...unitQuantity.evidence, ...ownEvidence], line);
 }
 
 function supportsCountedPieceBasis(line: ExtractedLine, count: string): boolean {

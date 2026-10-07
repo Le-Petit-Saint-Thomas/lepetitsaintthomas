@@ -1,5 +1,6 @@
 import type { AssessmentIdentity, Evidence, ExtractedInvoice } from "../contracts";
 import { buyerPaymentRoleEvidence } from "./payment-role";
+import { matchesBuyerName } from "../buyer-name";
 
 const canonical = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const plain = (value: string) => canonical(value).normalize("NFKD").replace(/\p{M}/gu, "");
@@ -11,8 +12,7 @@ export function matchesTrustedParty(party: ExtractedInvoice["buyer"], identity?:
     const value = taxId(party.taxId.value);
     return value.length > 0 && identity.buyerTaxIds.some((candidate) => taxId(candidate) === value);
   }
-  const name = canonical(party.name?.value ?? "");
-  return name.length > 0 && identity.buyerNames.some((value) => canonical(value) === name);
+  return matchesBuyerName(party.name?.value, identity.buyerNames);
 }
 
 function hasPartyLabel(party: ExtractedInvoice["buyer"], role: "buyer" | "seller"): boolean {

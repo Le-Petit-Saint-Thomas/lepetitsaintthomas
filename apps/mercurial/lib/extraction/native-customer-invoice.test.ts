@@ -48,6 +48,17 @@ describe("direct financial observations from a complete native customer invoice"
     expect(invoice?.lines[0]?.netAmount?.evidence[0]?.text).toContain("DESCRIPTION | Qté | Unité | P U HT | MONTANT HT | TVA");
   });
 
+  it("retains whole quantities when the native reader separates their scalar and unit cells", () => {
+    const source = text.replace("Carotte | 2 KG |", "Carotte | 2 | KG |")
+      .replace("Coriandre | 4 BOTTE |", "Coriandre | 4 | BOTTE |");
+    const invoice = nativeCustomerInvoice({ page: 1, text: source, image: null }, "synthetic-document", identity);
+    expect(invoice).not.toBeNull();
+    expect(invoice?.lines.map(line => [line.quantity?.value, line.quantityUnit?.value])).toEqual([
+      ["2", "kg"], ["4", "piece"],
+    ]);
+    expect(assessInvoice(invoice!, identity).lines.every(line => line.status === "ready")).toBe(true);
+  });
+
   it("uses source financial fields without a provider for a complete text-only original", async () => {
     const bytes = Buffer.from("%PDF-synthetic-original");
     const infer = vi.fn();

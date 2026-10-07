@@ -7,6 +7,7 @@ import { nativePartyPdf, type NativePartyPdfOptions } from "../testing/native-pa
 import { assessInvoice } from "../pricing/assessment";
 import { nativePartyAtoms } from "./native-party-atoms";
 import { nativePartyCorroboration } from "./native-party-billing";
+import { nativePartyAtomAssignmentsSupported } from "./native-party-atom-billing";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { layoutText, readPdf } from "./pdf";
 import { configuredAssessmentIdentity } from "./identity";
@@ -85,6 +86,42 @@ async function fixture(options: NativePartyPdfOptions = {}, reverseDrawing = fal
   return { invoice, selection, catalog, atoms: nativePartyAtoms(catalog)! };
 }
 const supported = (invoice: ExtractedInvoice) => nativePartyCorroboration(invoice, identity).supported;
+
+it("direct native atom admission rejects a missing observed buyer name", async () => {
+  const { invoice, catalog, selection } = await fixture();
+  expect(nativePartyAtomAssignmentsSupported(catalog, selection, invoice, identity.buyerPostalIdentities![0]!)).toBe(true);
+  invoice.buyer.name = null;
+  expect(nativePartyAtomAssignmentsSupported(catalog, selection, invoice, identity.buyerPostalIdentities![0]!)).toBe(false);
+});
+
+it.each(["LE PETIT ST THOMAS CAMILLE EXEMPLE", "SARL LE PETIT SAINT THOMAS"])("uses the configured St Thomas policy in native billing for %s", async name => {
+  const { invoice } = await fixture({ replacements: { "Restaurant Exemple": name } });
+  invoice.buyer.name = printed(name);
+  const configured = { ...identity, buyerNames: ["Le Petit Saint Thomas"],
+    buyerPostalIdentities: identity.buyerPostalIdentities!.map(record => ({ ...record, buyerNames: ["Le Petit Saint Thomas"] })) };
+  expect(nativePartyCorroboration(invoice, configured).supported).toBe(true);
+  expect(assessInvoice(invoice, configured).lines.every(line => line.status === "ready")).toBe(true);
+  invoice.buyer.name = printed("AUTRE RESTAURANT");
+  expect(nativePartyCorroboration(invoice, configured).supported).toBe(false);
+});
+
+it.each([
+  ["LE PETIT SAINT THOMAS", "LE PETIT ST THOMAS CAMILLE EXEMPLE"],
+  ["LE PETIT ST THOMAS CAMILLE EXEMPLE", "LE PETIT ST THOMAS"],
+  ["LE PETIT ST THOMAS CAMILLE EXEMPLE", "LE PETIT ST THOMAS ALEX EXEMPLE"],
+  ["LE PETIT SAINT THOMAS", "LE PETIT ST THOMAS"],
+])("native atom billing binds the complete printed buyer %s instead of %s", async (actual, observed) => {
+  const { invoice } = await fixture({ replacements: { "Restaurant Exemple": actual } });
+  const configured = { ...identity, buyerNames: ["Le Petit Saint Thomas"],
+    buyerPostalIdentities: identity.buyerPostalIdentities!.map(record => ({ ...record, buyerNames: ["Le Petit Saint Thomas"] })) };
+  invoice.buyer.name = printed(actual);
+  expect(nativePartyCorroboration(invoice, configured).supported).toBe(true);
+  invoice.buyer.name = printed(observed, actual);
+  const before = structuredClone(invoice);
+  expect(nativePartyCorroboration(invoice, configured).supported).toBe(false);
+  expect(assessInvoice(invoice, configured).lines.every(line => line.unitPrice === null)).toBe(true);
+  expect(invoice).toEqual(before);
+});
 
 function unicodePdfField(bytes: Buffer, marker: string, field: string): Buffer {
     // PDF Unicode strings keep normalization/control cases in the synthetic
@@ -461,10 +498,21 @@ describe("native-only asserted production site field", () => {
     },
   );
 
-  it.each(["David", "CFB", "LE PETIT SAINT THOMAS David", "LE PETIT SAINT THOMAS / David"])("never makes printed buyer %s eligible", async buyerName => {
+  it.each(["David", "CFB"])("never makes an unrelated printed buyer %s eligible", async buyerName => {
     const { invoice, configured } = await siteFixture("Site de production : ATELIER", {}, buyerName);
     expect(nativePartyCorroboration(invoice, configured).supported).toBe(false);
     expect(assessInvoice(invoice, configured).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it.each(["LE PETIT SAINT THOMAS David", "LE PETIT ST THOMAS / David"])("accepts the owner-authorized printed recipient %s", async buyerName => {
+    const { invoice, configured } = await siteFixture("Site de production : ATELIER", {}, buyerName);
+    expect(nativePartyCorroboration(invoice, configured).supported).toBe(true);
+    expect(assessInvoice(invoice, configured).lines[0]!.unitPrice).not.toBeNull();
+  });
+
+  it("does not account for the recipient name as a production site", async () => {
+    const { invoice, configured } = await siteFixture("Site de production : Saint-Thomas");
+    expect(nativePartyCorroboration(invoice, configured).supported).toBe(false);
   });
 
   it.each(["\t", "\n", "\r", "\0", "\u2028", "\u2029", "\uFFFD"])("withholds a preserved canonical field containing raw %j", async control => {

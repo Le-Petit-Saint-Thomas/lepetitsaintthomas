@@ -18,7 +18,7 @@ jobs:
     # same guard so migration/rehearsal cannot accidentally drain live Gmail.
     if: github.ref == 'refs/heads/main' && vars.MERCURIAL_CRON_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     environment: mercurial
     steps:
       - name: Synchronize current Mercurial mailboxes
@@ -40,7 +40,7 @@ jobs:
           # value nor the response body is printed or passed in process args.
           status=$(printf 'url = "https://mercurial.lepetitsaintthomas.com/api/cron/mailboxes"\nheader = "Authorization: Bearer %s"\n' "$cron_secret" \
             | curl --config - --silent --show-error --fail --connect-timeout 10 \
-              --max-time 270 --max-filesize 1048576 --output "$response" --write-out '%{http_code}')
+              --max-time 510 --max-filesize 1048576 --output "$response" --write-out '%{http_code}')
           [[ $status == 200 ]] || { echo 'Mercurial cron HTTP check failed.' >&2; exit 1; }
           python3 - "$response" <<'LPST_CRON_RESULT'
           import json,sys

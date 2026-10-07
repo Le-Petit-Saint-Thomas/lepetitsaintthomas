@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-const help = `Mercurial imports (Node 22)\nUsage: pnpm --filter @lpst/mercurial exec node --conditions=react-server --import tsx scripts/import-mercurial.ts <command> --user <id> [--establishment <id>]\n  mbox <path>      Stream and checkpoint a private MBOX, then drain extraction tasks\n  gmail <id>      Collect Gmail history and attachments, then drain extraction tasks\n  drain           Resume queued/expired extraction tasks until exhausted\n  --resume-suspended  Explicitly retry Gmail authorization/quota suspensions once\n  --help          Show help without connecting to services\nSuspended and permanent failures remain visible; they do not loop. No private content is logged.`;
+const help = `Mercurial imports (Node 22)\nUsage: pnpm --filter @lpst/mercurial exec node --conditions=react-server --import tsx scripts/import-mercurial.ts <command> --user <id> [--establishment <id>]\n  mbox <path>      Stream and checkpoint a private MBOX, then drain extraction tasks\n  gmail <id>      Collect Gmail history and attachments, then drain extraction tasks\n  drain           Resume queued/expired extraction tasks until exhausted\n  reextract <documentId>  Owner requests fresh extraction of one completed nonusable document\n  --resume-suspended  Explicitly retry Gmail authorization/quota suspensions once\n  --help          Show help without connecting to services\nRe-extraction retains the private original and prior observations. A deferred result remains queued.\nSuspended and permanent failures remain visible; they do not loop. No private content is logged.`;
 class CollectionIncomplete extends Error {}
 class ProviderSuspended extends Error {}
 async function main(args: string[]) {
@@ -21,8 +21,9 @@ async function main(args: string[]) {
   const [command, input] = positionals;
   if (
     !values.user ||
-    !["mbox", "gmail", "drain"].includes(command ?? "") ||
-    (command !== "drain" && !input)
+    !["mbox", "gmail", "drain", "reextract"].includes(command ?? "") ||
+    (command !== "drain" && !input) ||
+    (command === "reextract" && (positionals.length !== 2 || !input?.trim() || input.length > 200 || /[\u0000-\u001f\u007f]/.test(input) || values["resume-suspended"]))
   )
     throw new Error(
       "Arguments invalides. --user est obligatoire. Utilisez --help.",
@@ -31,10 +32,26 @@ async function main(args: string[]) {
   try {
     const { requireAccessContext, accessContextForUser, withMercurialTransaction } =
       await import("../lib/mercurial/data");
-    const { drainImports } = await import("../lib/imports");
+    const { drainImports, reextractDocument } = await import("../lib/imports");
     const context = values.establishment
       ? await requireAccessContext(values.user, values.establishment)
       : await accessContextForUser(values.user);
+    if (command === "reextract") {
+      const receipt = await reextractDocument(context, input);
+      const result = await drainImports(context, { documentIds: [receipt.documentId], maxTasks: 1 });
+      const current = await withMercurialTransaction(context, async tx => {
+        const task = await tx.mercurialImportTask.findFirstOrThrow({ where: { establishmentId: context.establishmentId, documentId: receipt.documentId } });
+        const document = await tx.mercurialDocument.findFirstOrThrow({ where: { establishmentId: context.establishmentId, id: receipt.documentId } });
+        return { status: task.status, documentStatus: document.status };
+      });
+      const completed = current.status === "completed" && current.documentStatus === "completed";
+      const deferred = result.processed === 0 && ["queued", "processing"].includes(current.status);
+      const status = completed ? "completed" : deferred ? "deferred" : current.documentStatus === "conflict" ? "conflict" : current.status;
+      console.log(JSON.stringify({ documentId: receipt.documentId, ...result, status }));
+      if (result.suspended || current.status === "suspended") throw new ProviderSuspended();
+      if (!completed && !deferred) throw new Error("Re-extraction incomplete");
+      return;
+    }
     if (command === "mbox") {
       const { importMbox } = await import("../lib/imports/mbox");
       console.log(JSON.stringify(await importMbox(context, input)));

@@ -27,15 +27,15 @@ test('mailbox schedule and manual runs require the explicit cutover guard on mai
   assert.match(job.if, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(job.if, /vars\.MERCURIAL_CRON_ENABLED == 'true'/u);
   assert.equal(job.environment, 'mercurial');
-  assert.equal(job['timeout-minutes'], 6);
+  assert.equal(job['timeout-minutes'], 10);
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.equal(
     step.env.MERCURIAL_CRON_SECRET,
     '${{ secrets.MERCURIAL_CRON_SECRET }}'
   );
   assert.match(step.run, /--config -/u);
-  // Allow the application's 240-second batch budget to finish and respond.
-  assert.match(step.run, /--max-time 270/u);
+  // Allow the application's 480-second automatic batch to finish and respond.
+  assert.match(step.run, /--max-time 510/u);
   assert.doesNotMatch(step.run, /--location|--retry|set -x|\/api\/v2/u);
 });
 
@@ -88,6 +88,11 @@ test('cron passes the bearer only through stdin, discards private response outpu
   assert.doesNotMatch(
     readFileSync(f.args, 'utf-8'),
     /CRON_SENTINEL|Authorization|https:/u
+  );
+  const args = readFileSync(f.args, 'utf-8').trim().split('\n');
+  assert.equal(args[args.indexOf('--max-time') + 1], '510');
+  assert.ok(
+    Number(args[args.indexOf('--max-time') + 1]) < job['timeout-minutes'] * 60
   );
   assert.match(
     readFileSync(f.stdin, 'utf-8'),
