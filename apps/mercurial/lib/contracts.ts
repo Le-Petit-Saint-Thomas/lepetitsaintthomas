@@ -242,6 +242,8 @@ export const extractedInvoiceSchema = z.strictObject({
   // Added only by the server with the actual source/image/request hashes.
   // A model's panel selection or completeness claim never grants admission.
   visualPartyObservation: visualPartyObservationSchema.optional(),
+  // A replaced inspection remains private audit data; it is not current proof.
+  priorVisualPartyObservations: z.array(visualPartyObservationSchema).max(2).optional(),
   // Server-owned inspection obligation, retained even when no usable panel
   // response attaches. It never grants admission or comes from the provider.
   visualPartyReviewRequested: z.literal(true).optional(),
@@ -265,6 +267,13 @@ export const extractedInvoiceSchema = z.strictObject({
   currency: z.literal("EUR").nullable(),
   lines: z.array(extractedLineSchema),
   charges: z.array(extractedLineSchema),
+  // Literal informational money, not a billed row, fee or discount. Admission
+  // verifies its free-transport label and amount against complete native source.
+  nonBilledAmounts: z.array(z.strictObject({
+    reason: z.literal("free_transport"),
+    description: observedTextSchema,
+    amount: observedDecimalSchema,
+  })).max(32).optional(),
   totals: z.strictObject({
     net: observedDecimalSchema.nullable(),
     tax: observedDecimalSchema.nullable(),

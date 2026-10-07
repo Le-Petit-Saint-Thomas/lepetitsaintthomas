@@ -16,6 +16,7 @@ import {
 } from "../gmail/config";
 import { decryptMailboxToken, encryptMailboxToken } from "../gmail/crypto";
 import type { PublicGmailConnection } from "../gmail/public";
+import { drainPendingImports } from "./pending";
 import {
   accessContextForUser,
   withMercurialTransaction,
@@ -25,6 +26,8 @@ import { MercurialHttpError } from "../mercurial/http";
 import {
   drainImports,
   enqueuePdf,
+  IMPORT_DRAIN_RESERVE_MS,
+  IMPORT_MIN_WORKER_BUDGET_MS,
   MAX_ATTEMPTS,
   MAX_PDF_BYTES,
   type ImportDependencies,
@@ -35,6 +38,8 @@ export interface GmailDependencies extends ImportDependencies {
   budgetMs?: number;
   maxPages?: number;
   maxMessages?: number;
+  /** Bound ordinary pending tenant imports before automatic mailbox collection. */
+  maxImportEstablishments?: number;
   /** Only explicit manual synchronization or successful OAuth repair may resume suspension. */
   resumeSuspended?: boolean;
 }
@@ -291,11 +296,11 @@ export async function collectGmailPage(
             nextPageToken: result.nextPageToken,
           };
         }
-        await withMercurialTransaction(
+        const queued = await withMercurialTransaction(
           context,
           async (tx) => {
             await checkpointFence(tx, context, checkpoint.id, lease);
-            await tx.mercurialGmailMessage.createMany({
+            const inserted = await tx.mercurialGmailMessage.createMany({
               data: page.ids.map((gmailMessageId) => ({
                 id: randomUUID(),
                 establishmentId: context.establishmentId,
@@ -328,6 +333,7 @@ export async function collectGmailPage(
                 lastErrorCode: null,
               },
             });
+            return inserted.count;
           },
           deps.db,
         );
@@ -336,7 +342,7 @@ export async function collectGmailPage(
             page.nextPageToken || !checkpoint.initialComplete
               ? "continued"
               : "idle",
-          queued: page.ids.length,
+          queued,
         };
       })(),
       75_000,
@@ -677,18 +683,29 @@ export async function synchronizeMailboxMercurial(
   deps: GmailDependencies = {},
 ) {
   const context = await accessContextForUser(userId, deps.db);
-  const deadline = Date.now() + (deps.budgetMs ?? 240_000);
+  const budgetMs = deps.budgetMs ?? 240_000;
+  const deadline = Date.now() + budgetMs;
+  // Automatic batches leave a full extraction window, including claim/setup,
+  // after the next bounded Gmail operation. Short UI runs can collect durable
+  // work and leave extraction to the host timer.
+  const importWindowMs = IMPORT_MIN_WORKER_BUDGET_MS + IMPORT_DRAIN_RESERVE_MS + 4_000;
+  const collectionReserveMs = budgetMs >= importWindowMs ? importWindowMs + 75_000 : 95_000;
+  const messageReserveMs = budgetMs >= importWindowMs
+    ? importWindowMs + Math.max(70_000, deps.timeLimitMs ?? 70_000)
+    : 95_000;
   if (deps.resumeSuspended)
     await resumeSuspendedGmailMessages(context, connectionId, deps);
   let pages = 0,
-    messages = 0;
+    messages = 0,
+    queued = 0;
   await owned(context, connectionId, deps);
   let state: "continued" | "idle" | "busy" | "failed" = "continued";
   let collectionError: string | null = null;
   try {
-    while (pages < (deps.maxPages ?? 10) && Date.now() < deadline - 95_000) {
+    while (pages < (deps.maxPages ?? 10) && Date.now() < deadline - collectionReserveMs) {
       const result = await collectGmailPage(context, connectionId, deps);
       pages++;
+      queued += result.queued;
       state = result.state;
       if (state !== "continued") break;
     }
@@ -702,7 +719,7 @@ export async function synchronizeMailboxMercurial(
     try {
       while (
         messages < (deps.maxMessages ?? 25) &&
-        Date.now() < deadline - 95_000
+        Date.now() < deadline - messageReserveMs
       ) {
         if (!(await processNextGmailMessage(context, connectionId, deps)))
           break;
@@ -743,6 +760,7 @@ export async function synchronizeMailboxMercurial(
     state,
     pages,
     messages,
+    queued,
     ...imports,
     pendingMessages,
     failures: (status?.failureCount ?? 0) + (collectionError ? 1 : 0),
@@ -750,25 +768,32 @@ export async function synchronizeMailboxMercurial(
   };
 }
 export async function synchronizeAllMailboxesMercurial(deps: GmailDependencies = {}) {
+  const deadline = Date.now() + (deps.budgetMs ?? 480_000);
   const db = await database(deps);
   const connections = await db.gmailConnection.findMany({
     where: { status: "connected" },
     select: { id: true, userId: true },
   });
-  const deadline = Date.now() + (deps.budgetMs ?? 240_000);
-  let attempted = 0,
-    completed = 0,
-    failed = 0,
-    continued = 0;
+  // Durable originals take priority, including uploads from tenants with no
+  // connected mailbox. Both stages consume this same bounded request window.
+  const imports = await drainPendingImports({ ...deps, budgetMs: deadline - Date.now(), maxEstablishments: deps.maxImportEstablishments });
+  let attempted = imports.attempted,
+    completed = imports.completed,
+    failed = imports.failed,
+    continued = imports.continued,
+    progressed = imports.progressed,
+    mailboxesAttempted = 0;
   for (const connection of connections) {
     if (Date.now() > deadline - 35_000) break;
     attempted++;
+    mailboxesAttempted++;
     try {
       const result = await synchronizeMailboxMercurial(
         connection.id,
         connection.userId,
         { ...deps, budgetMs: deadline - Date.now() },
       );
+      progressed += result.queued + result.messages + result.processed;
       if (result.failures) failed++;
       else if (
         result.state === "idle" &&
@@ -786,6 +811,7 @@ export async function synchronizeAllMailboxesMercurial(deps: GmailDependencies =
     completed,
     failed,
     continued,
-    deferred: connections.length - attempted,
+    deferred: imports.deferred + connections.length - mailboxesAttempted,
+    progressed,
   };
 }

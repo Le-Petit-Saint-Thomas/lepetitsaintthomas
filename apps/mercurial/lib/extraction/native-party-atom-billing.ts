@@ -4,6 +4,7 @@ import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
 import { nativePartyAtoms, type NativePartyAtom } from "./native-party-atoms";
 import { contactLine, issuerName, label, locality, neutralInvoiceMetadata, shippingAddress, street, wholeBuyerFields } from "./visual-billing";
 import { invoiceFramesAgree } from "./visual-source";
+import { matchesBuyerName } from "../buyer-name";
 
 type Baseline = NativePartyCatalog["baselineRows"][number];
 const compact = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -43,7 +44,7 @@ function issuerFacts(lines: string[], invoice: ExtractedInvoice, record: BuyerPo
     for (const part of parts) {
       const text = part.text;
       const normalized = label(text);
-      if (record.buyerNames.some(name => normalized.includes(label(name)))) return null;
+      if (matchesBuyerName(normalized, record.buyerNames) || record.buyerNames.some(name => normalized.includes(label(name)))) return null;
       if (personalOrAccountMarker.test(normalized)) return null;
       // Equality with a copied financial name cannot turn a labelled field
       // (including payment/account or administrative envelopes) into a seller name.
@@ -128,7 +129,7 @@ function plainTable(text: string, record: BuyerPostalIdentity, seller: string, h
   if (identityMarker.test(normalized) || /\b(?:sarl|sas|sasu|eurl|sa)\b/.test(normalized)
     || legalMarker.test(normalized) || recipientMarker.test(normalized)
     || /\b(?:iban|bic|swift|paiement|virement|echeance)\b/.test(normalized)
-    || record.buyerNames.some(name => normalized.includes(label(name)))
+    || matchesBuyerName(normalized, record.buyerNames) || record.buyerNames.some(name => normalized.includes(label(name)))
     || record.addressLines.some(line => normalized.includes(label(line))) || normalized.includes(label(seller))) return false;
   if (/\btva\b/.test(normalized) && !(header && (normalized === "tva" || completeHeader)) && !(totals && totalText(text))) return false;
   return !totals || totalText(text) || numberShape.test(text.trim());
@@ -198,7 +199,7 @@ function tableSupported(catalog: NativePartyCatalog, selection: NativePartySelec
 }
 export const configuredContact = (text: string, record: BuyerPostalIdentity) => {
   const match = text.match(/^(?:contact|votre contact)\s*:\s*(.+)$/i);
-  return !!match && record.buyerNames.some(name => same(name, match[1]!));
+  return !!match && (matchesBuyerName(match[1]!, record.buyerNames) || record.buyerNames.some(name => same(name, match[1]!)));
 };
 const outsideEmail = (text: string) => label(text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, " "));
 export function boundedContact(text: string): boolean {
@@ -218,14 +219,16 @@ export function productionSiteField(text: string, invoice: ExtractedInvoice, rec
   if (!field) return false;
   const value = field[1]!;
   const reserved = /(?:^|[^\p{L}\d])(?:mme|madame|monsieur|mr|mrs|dr|m|b[ée]n[ée]ficiaire|titulaire|payee|account[-'’]+holder|affacturage|factoring|factor|soci[ée]t[ée]|association|entreprise|company|sarl|sas|sasu|eurl|sa|siren|siret|vat|rcs|tva|facturation|facture|invoice|billing|acheteur|buyer|customer|client|livraison|delivery|fournisseur|supplier|seller|vendeur|restaurant|iban|bic|swift|banque|bank|r[èeé]glement|paiement|payment|virement|[ée]ch[ée]ance|contact|attention|t[ée]l[ée]phone|fax|email|date|commande|r[ée]f[ée]rence)(?:$|[^\p{L}\d])/iu;
-  return !reserved.test(value) && !record.buyerNames.some(name => same(name, value)) && !same(invoice.seller.name!.value, value);
+  return !reserved.test(value) && !matchesBuyerName(value, record.buyerNames)
+    && !record.buyerNames.some(name => same(name, value)) && !same(invoice.seller.name!.value, value);
 }
 
 function ancillary(lines: string[], invoice: ExtractedInvoice, record: BuyerPostalIdentity): boolean {
   const parts = lines.flatMap(line => clauses(line) ?? [{ text: "", start: 0, end: 0 }]).map(part => part.text);
   if (parts.some(text => !text || identityMarker.test(outsideEmail(text)) && !boundedContact(text)
     || legalMarker.test(outsideEmail(text)) || /\b(?:tva|sarl|sas|sasu|eurl|sa)\b/.test(outsideEmail(text)) && !configuredContact(text, record)
-    || !configuredContact(text, record) && record.buyerNames.some(name => outsideEmail(text).includes(label(name)))
+    || !configuredContact(text, record) && (matchesBuyerName(outsideEmail(text), record.buyerNames)
+      || record.buyerNames.some(name => outsideEmail(text).includes(label(name))))
     || record.addressLines.some(address => outsideEmail(text).includes(label(address))) || outsideEmail(text).includes(label(invoice.seller.name!.value)))) return false;
   if (parts.filter(text => /^(?:contact|votre contact)\s*:/i.test(text)).length > 1) return false;
   const bank = parts.some(text => /\b(?:iban|bic|swift|banque|bank)\b/.test(label(text)));
@@ -360,7 +363,7 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
   if (!nativePartySelectionMercurialSchema.safeParse(selection).success || selection.conflicts.length || selection.issues.length
     || selection.judgments.recipientRole !== "billing" || selection.judgments.legalIssuerRelation !== "same_issuer"
     || selection.judgments.nativeRemainder !== "accounted" || selection.judgments.imageNativeAgreement !== "agrees"
-    || selection.judgments.nonNativeContent !== "no_relevant_text" || !invoice.seller.name || !invoice.number || !invoice.date) return false;
+    || selection.judgments.nonNativeContent !== "no_relevant_text" || !invoice.seller.name || !invoice.buyer.name || !invoice.number || !invoice.date) return false;
   const atoms = nativePartyAtoms(catalog);
   if (!atoms || selection.assignments.length !== atoms.length) return false;
   const canonicalRows = catalog.baselineRows.map(baseline => canonicalBaselineAtoms(baseline, atoms));
@@ -370,7 +373,7 @@ export function nativePartyAtomAssignmentsSupported(catalog: NativePartyCatalog,
   if (selection.assignments.some(item => !atoms.some(atom => atom.atomId === item.atomId) || ["unknown", "other_party"].includes(item.role))) return false;
   const buyer = atoms.filter(atom => atom.parentRegionId === selection.billingRegionId);
   if (!buyer.length || atoms.some(atom => (roles.get(atom.atomId) === "billing") !== (atom.parentRegionId === selection.billingRegionId))) return false;
-  const buyerIds = wholeBuyerFields(buyer.map(atom => atom.text), record);
+  const buyerIds = wholeBuyerFields(buyer.map(atom => atom.text), record, false, invoice.buyer.name.value);
   if (!buyerIds || !buyerLegalFieldsAgree(buyerIds, record)
     || invoice.buyer.taxId && !buyerIds.some(id => id.value === compact(invoice.buyer.taxId!.value))) return false;
   const scope = (ids: string[], role: string, exclusive = true) => ids.length > 0

@@ -9,7 +9,7 @@ User=deploy
 Group=deploy
 Environment=PATH=/usr/bin:/bin
 ExecStart=/usr/bin/flock --timeout 120 /opt/lpst/deploy.lock /usr/bin/python3 /opt/lpst/scripts/sync-mercurial-mailboxes.py
-TimeoutStartSec=420
+TimeoutStartSec=1800
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true

@@ -9,6 +9,7 @@ import { invoiceFramesAgree } from "./visual-source";
 import { contactLine, label, legalClause, locality, neutralInvoiceMetadata, neutralPayment,
   payment, shippingAddress, street, wholeBuyerFields } from "./visual-billing";
 import { nativePartyAtomAssignmentsSupported } from "./native-party-atom-billing";
+import { matchesBuyerName } from "../buyer-name";
 
 type Result = { supported: boolean; reasons: string[]; identityVersion?: string };
 const no = (reason: string): Result => ({ supported: false, reasons: [reason] });
@@ -104,7 +105,7 @@ function issuerContent(lines: string[], seller: string, buyerNames: readonly str
   const content: IssuerContent = { named: false, streets: [], localities: [], ids: [] };
   for (const line of issuerParts(lines)) {
     const plain = label(line);
-    if (!plain || buyerNames.some(name => plain.includes(label(name)))) return null;
+    if (!plain || matchesBuyerName(plain, buyerNames) || buyerNames.some(name => plain.includes(label(name)))) return null;
     const named = nativeIssuerName(line, seller);
     if (named.matched) {
       if (payment(line)) return null;
@@ -237,7 +238,7 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
     || selection.invoiceAnchorRegionIds.some(id => roles.get(id) !== "invoice_metadata")
     || assignments.some(item => ["other_party", "unknown"].includes(item.role))) return false;
   const billing = rows(catalog, selection.billingRegionId);
-  const buyerIds = wholeBuyerFields(billing, record);
+  const buyerIds = wholeBuyerFields(billing, record, false, invoice.buyer.name!.value);
   if (!buyerIds || !buyerLegalFieldsAgree(buyerIds, record)) return false;
   if (invoice.buyer.taxId && !buyerIds.some(id => id.value === tax(invoice.buyer.taxId!.value))) return false;
   const headerLines = assigned("issuer_header").flatMap(id => rows(catalog, id));
@@ -255,7 +256,7 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
   if (ancillary.some(line => {
     const plain = outsideEmail(line);
     return embeddedLegal.test(plain) || partyScope.test(plain) || acronymContact(line)
-      || record.buyerNames.some(name => plain.includes(label(name)))
+      || matchesBuyerName(plain, record.buyerNames) || record.buyerNames.some(name => plain.includes(label(name)))
       || plain.includes(label(invoice.seller.name!.value));
   }) || ancillary.length && !neutralPayment(ancillary)) return false;
   for (const { regionId, role } of assignments) {
@@ -267,7 +268,7 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
     } else if (role === "shipping") {
       if (!shippingAddress(lines, record)) return false;
     } else if (role === "payment" || role === "contact" || role === "administrative") {
-      if (lines.some(line => same(line, invoice.buyer.name!.value))) return false;
+      if (lines.some(line => matchesBuyerName(line, record.buyerNames) || same(line, invoice.buyer.name!.value))) return false;
     } else if (role === "merchandise") {
       if (!scopedTable) return false;
     } else if (role === "totals") {
@@ -279,9 +280,9 @@ function assignmentsSupported(catalog: NativePartyCatalog, selection: NativePart
   for (const { regionId, role } of assignments) {
     if (regionId === selection.billingRegionId) continue;
     const lines = rows(catalog, regionId);
-    if (lines.some(line => record.buyerNames.some(name => same(line, name)))
+    if (lines.some(line => matchesBuyerName(line, record.buyerNames) || record.buyerNames.some(name => same(line, name)))
       && !(role === "shipping" && shippingAddress(lines, record))) return false;
-    if (lines.some(line => payment(line) && record.buyerNames.some(name => label(line).includes(label(name))))) return false;
+    if (lines.some(line => payment(line) && (matchesBuyerName(line, record.buyerNames) || record.buyerNames.some(name => label(line).includes(label(name)))))) return false;
   }
   return true;
 }
@@ -308,9 +309,11 @@ export function nativePartyCorroboration(invoice: ExtractedInvoice, identity: As
     || judgments.nativeRemainder !== "accounted" || judgments.imageNativeAgreement !== "agrees"
     || judgments.nonNativeContent !== "no_relevant_text") return no("native_billing_semantic_conflict");
   const buyerName = invoice.buyer.name.value;
-  const records = identity.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => same(name, buyerName))) ?? [];
-  if (records.length !== 1 || !identity.buyerNames.some(name => same(name, buyerName))
-    || identity.buyerNames.some(name => same(name, invoice.seller.name!.value))
+  const matches = identity.buyerPostalIdentities?.filter(record => matchesBuyerName(buyerName, record.buyerNames)) ?? [];
+  const exact = matches.filter(record => record.buyerNames.some(name => same(name, buyerName)));
+  const records = exact.length ? exact : matches.filter(record => wholeBuyerFields(rows(source, observation.selection.billingRegionId), record, false, buyerName) !== null);
+  if (records.length !== 1 || !matchesBuyerName(buyerName, identity.buyerNames)
+    || matchesBuyerName(invoice.seller.name.value, identity.buyerNames)
     || !records[0]!.addressLines.some(street) || !records[0]!.addressLines.some(locality))
     return no("native_billing_postal_configuration");
   return (observation.version === 2

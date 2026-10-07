@@ -38,6 +38,66 @@ export function boundedSourceStreet(text: string): boolean {
     && /^\d+[a-z]?\s+(?:(?:bis|ter)\s+)?(?:rue|avenue|boulevard|route|chemin|impasse|place|allee|quai)\s+[\p{L}\d][\p{L}\d '’.-]*$/u.test(value);
 }
 
+/** One complete joined supplier header. Its literal client/page/date fields
+ * are metadata only; the independently printed reference owns the invoice. */
+export function nativeJoinedInvoiceHeader(text: string, number: string, date?: string | null): {
+  startLine: number; endLine: number; headingOffsets: number[];
+  ordinal: number; dueDate: string; frameFields: string[];
+} | null {
+  if (!date || /[\u0000\u000b\u000c\u0085\u2028\u2029]/u.test(text)) return null;
+  const source = text.normalize("NFKC").replace(/\r\n/gu, "\n");
+  const original = source.split("\n"), rows = original.map(row => row.trim());
+  const candidates = rows.flatMap((row, index) => /^N[°o.]\s*client\s+\d{1,32}\s*\|/iu.test(row) ? [index] : []);
+  if (candidates.length !== 1) return null;
+  const start = candidates[0]!;
+  const cells = (row: string) => row.split("|").map(cell => cell.trim());
+  const reference = cells(rows[start]!), controls = cells(rows[start + 1] ?? "");
+  const numbered = reference[3]?.match(/^([\p{L}\d][\p{L}\d/_.-]{0,199})\s+REGLEMENT\s+Mode$/iu);
+  const ordinal = controls[0]?.match(/^Page\s+(\d{1,2})$/iu)?.[1];
+  const due = controls[3]?.match(/^[EÉ]ch[eé]ance\s+(\d{2}\/\d{2}\/\d{4})$/iu)?.[1];
+  if (start < 1 || !/^FACTURE$/iu.test(rows[start - 1]!) || reference.length !== 5
+    || !/^FACTURE$/iu.test(reference[1]!) || !/^N[°o.]$/iu.test(reference[2]!)
+    || !numbered || normalized(numbered[1]!) !== normalized(number)
+    || !/^(?:Virement|Ch[eè]que)$/iu.test(reference[4]!) || controls.length !== 4
+    || !ordinal || Number(ordinal) < 1 || Number(ordinal) > 16
+    || !/^Transporteur\s+[\p{L}\d .&/'’-]{1,80}\s+Du$/iu.test(controls[1]!)
+    || !invoiceDateField(`Date : ${controls[2]}`, date) || !due
+    || !invoiceDateField(`Date : ${due}`, `${due.slice(6)}-${due.slice(3, 5)}-${due.slice(0, 2)}`)) return null;
+  const offset = (line: number) => original.slice(0, line).reduce((length, row) => length + row.length + 1, 0);
+  return { startLine: start - 1, endLine: start + 2, ordinal: Number(ordinal), dueDate: due,
+    headingOffsets: [offset(start - 1) + original[start - 1]!.search(/FACTURE/iu),
+      offset(start) + original[start]!.search(/FACTURE/iu)],
+    frameFields: ["FACTURE", reference[0]!, `FACTURE N° ${numbered[1]}`, controls[0]!,
+      controls[1]!.replace(/\s+Du$/iu, ""), `Du ${controls[2]}`, `REGLEMENT Mode ${reference[4]}`, controls[3]!] };
+}
+
+/** Sales terms share baselines with a detachable payment coupon. Account for
+ * the whole literal layout before recognizing its reference; its abbreviated
+ * account name and amount provide no buyer or financial authority. */
+export function nativePaymentCoupon(text: string, number: string, date?: string | null): {
+  headingOffset: number; terms: string[]; coupon: string[];
+} | null {
+  const original = text.split("\n"), rows = original.map(row => row.trim());
+  const starts = rows.flatMap((row, index) => /^Nos Conditions Générales de Vente sont disponibles sur simple demande à l[’']adresse \| Papillon à joindre à votre règlement$/u.test(row) ? [index] : []);
+  if (starts.length !== 1) return null;
+  const start = starts[0]!;
+  const mail = rows[start + 1]?.match(/^([^\s]+)\. Elles doivent être communiquées et acceptées préalablement$/u)?.[1];
+  const reference = rows[start + 2]?.split("|").map(cell => cell.trim()) ?? [];
+  const value = reference[2]?.match(/^([\p{L}\d][\p{L}\d/_.-]{0,199}) Du (\d{2}\/\d{2}\/\d{4})$/u);
+  if (!mail || !boundedSourceEmail(mail) || reference.length !== 3 || reference[0] !== "à toute commande."
+    || !/^Facture N[°o.]$/iu.test(reference[1]!) || !value || normalized(value[1]!) !== normalized(number)
+    || !invoiceDateField(`Date : ${value[2]}`, date)
+    || !/^Montant \(EUR\) \| \d+(?:[.,]\d{2})? [\p{L}\d &'’.-]{1,80}$/u.test(rows[start + 3] ?? "")
+    || rows[start + 4] !== "Our General Terms and Conditions of Sale are available upon request at"
+    || !/^\d{1,32}$/u.test(rows[start + 5] ?? "")
+    || rows[start + 6] !== `${mail}. They must be provided to and accepted by the customer`
+    || rows[start + 7] !== "before any order is placed.") return null;
+  return { headingOffset: original.slice(0, start + 2).reduce((length, row) => length + row.length + 1, 0)
+      + original[start + 2]!.search(/Facture/iu),
+    terms: [rows[start]!.split("|")[0]!.trim(), rows[start + 1]!, reference[0]!, rows[start + 4]!, rows[start + 6]!, rows[start + 7]!],
+    coupon: [rows[start]!.split("|")[1]!.trim(), `${reference[1]} ${reference[2]}`, rows[start + 3]!.replace("|", " "), rows[start + 5]!] };
+}
+
 /** One complete EBP-style frame/customer table. Adjacent cells are meaningful
  * only inside this whole layout; a pipe alone never licenses a dropped suffix. */
 export function invoiceCustomerBox(text: string, number: string, date?: string | null): {
@@ -107,8 +167,11 @@ export function invoiceFramesAgree(text: string, number: string, strictFrame = f
   // metadata beside a compatible numbered fragment.
   const source = text.normalize("NFKC").replace(/\r\n/g, "\n");
   const customer = invoiceCustomerBox(source, number, date);
+  const joined = nativeJoinedInvoiceHeader(source, number, date);
+  const couponHeading = nativePaymentCoupon(source, number, date)?.headingOffset;
   for (const heading of source.matchAll(invoiceHeading)) {
-    if (heading.index === customer?.headingOffset) continue;
+    if (heading.index === customer?.headingOffset || joined?.headingOffsets.includes(heading.index)
+      || heading.index === couponHeading) continue;
     const rowStart = source.lastIndexOf("\n", heading.index - 1) + 1;
     const prefix = source.slice(rowStart, heading.index);
     if (/\bdate[ \t]+$/iu.test(prefix)) {
@@ -268,6 +331,19 @@ function nativeRepeatedFrameHeader(frame: { quote: string; page: number }, invoi
       && page.text.split(/\r?\n/u).some(line => normalized(line) === normalized(frame.quote))));
 }
 
+function nativeJoinedFrameObservation(frame: { quote: string; page: number }, invoice: ExtractedInvoice): { anchor: boolean } | null {
+  const source = invoice.sourceContext?.nativePages.find(page => page.page === frame.page);
+  const header = source && nativeJoinedInvoiceHeader(source.text, invoice.number!.value, invoice.date?.value);
+  if (!header || header.ordinal !== invoice.pages.indexOf(frame.page) + 1) return null;
+  const fields = frame.quote.normalize("NFKC").replace(/\r\n/gu, "\n").split("\n").map(field => field.trim()).filter(Boolean);
+  // Only this complete field label permits its usual accent variants. Values
+  // and reference spellings retain their exact source comparison.
+  const fieldLabel = (field: string) => normalized(field).replace(/^[eé]ch[eé]ance(?=\s)/u, "echeance");
+  if (!fields.length || fields.length > header.frameFields.length || !unique(fields.map(fieldLabel))
+    || fields.some(field => !header.frameFields.some(known => fieldLabel(known) === fieldLabel(field)))) return null;
+  return { anchor: fields.some(field => normalized(field) === normalized(header.frameFields[2]!)) };
+}
+
 /** Ownership is independent of the buyer policy. Adapters bind hashes to actual
  * source bytes; this validates invoice/page/frame relationships without treating
  * model roles, rectangles or completeness flags as independent identity proof. */
@@ -286,6 +362,8 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   // every page. Unnumbered appendices still need a separate ownership mechanism.
   const frames = review.frameEvidence;
   const anchors = (quote: string, page: number) => {
+    const joined = nativeJoinedFrameObservation({ quote, page }, invoice);
+    if (joined) return joined.anchor;
     if (nativeSeparatedFrame(quote, invoice, page)) return true;
     if (serializedFrame(quote, invoice, page)?.anchor) return true;
     if (groupedReferenceFrame(quote, invoice.number!.value, invoice.date?.value)) return true;
@@ -309,6 +387,7 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   const invalidFrames = frames.filter(frame => !serializedFrame(frame.quote, invoice, frame.page)
     && !nativeSeparatedFrame(frame.quote, invoice, frame.page)
     && !nativeRepeatedFrameHeader(frame, invoice)
+    && !nativeJoinedFrameObservation(frame, invoice)
     && !groupedReferenceFrame(frame.quote, invoice.number!.value, invoice.date?.value)
     && !groupedAncillaryFrame(frame.quote, invoice.number!.value, invoice.date?.value)
     && (!invoiceFramesAgree(frame.quote, invoice.number!.value, true, invoice.date?.value)

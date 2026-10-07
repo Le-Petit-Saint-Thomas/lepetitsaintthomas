@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDatabase } from "../../../../libs/mercurial/database/client";
 import { enqueuePdf, listImportIssues, MAX_PDF_BYTES } from "./index";
 import { syntheticInvoice } from "../test-fixtures/mercurial";
@@ -9,6 +9,7 @@ import {
   processNextGmailMessage,
   listMercurialGmailConnections,
   synchronizeMailboxMercurial,
+  synchronizeAllMailboxesMercurial,
   resumeSuspendedGmailMessages,
   type GmailDependencies,
 } from "./gmail";
@@ -66,8 +67,139 @@ suite("Mercurial Gmail durable collection", () => {
       token: async () => "test-token",
       store: async () => "r2:synthetic",
     };
+    const findTasks = db!.mercurialImportTask.findMany.bind(db!.mercurialImportTask);
+    vi.spyOn(db!.mercurialImportTask, "findMany").mockImplementation(args => findTasks({
+      ...args, where: { AND: [args?.where ?? {}, { establishmentId: context.establishmentId }] },
+    }) as never);
   });
+  afterEach(() => vi.restoreAllMocks());
   afterAll(async () => db!.$disconnect());
+  async function synchronizeCurrentMailbox(overrides: GmailDependencies = {}) {
+    // Other tests retain their independent tenants. Select only this synthetic
+    // connection at the global scheduler boundary; all queue/lease work is real.
+    const selected = vi.spyOn(db!.gmailConnection, "findMany").mockResolvedValueOnce([
+      { id: connectionId, userId: context.userId },
+    ] as never);
+    try {
+      return await synchronizeAllMailboxesMercurial({ ...deps, ...overrides });
+    } finally {
+      selected.mockRestore();
+    }
+  }
+  it("counts only newly persisted Gmail messages as collection progress", async () => {
+    expect(await collectGmailPage(context, connectionId, deps)).toEqual({
+      state: "continued", queued: 1,
+    });
+    api.listHistory = async () => ({
+      items: [{ messages: [{ id: "old" }] }], historyId: "200",
+    });
+    expect(await collectGmailPage(context, connectionId, deps)).toEqual({
+      state: "idle", queued: 0,
+    });
+    expect(await db!.mercurialGmailMessage.count({
+      where: { establishmentId: context.establishmentId },
+    })).toBe(1);
+  });
+  it("reports durable catch-up progress and then quiescence across automatic batches", async () => {
+    api.listMessages = async () => ({ items: [{ id: "old" }, { id: "later" }] });
+    api.getMessage = async (_token, id) => ({
+      id,
+      payload: {
+        mimeType: "application/pdf", filename: "test.pdf",
+        body: { data: Buffer.from(`%PDF-1.7 synthetic ${id}`).toString("base64") },
+      },
+    });
+    const options: GmailDependencies = {
+      maxPages: 1,
+      maxMessages: 1,
+      extract: async (source) => ({
+        documentId: source.id, pageCount: 1, complete: true, issues: [],
+        invoices: [syntheticInvoice({ documentId: source.id })],
+      }),
+    };
+    expect(await synchronizeCurrentMailbox(options)).toMatchObject({
+      attempted: 1, completed: 0, failed: 0, continued: 1, deferred: 0,
+      progressed: 4,
+    });
+    expect(await synchronizeCurrentMailbox(options)).toMatchObject({
+      attempted: 1, completed: 1, failed: 0, continued: 0, deferred: 0,
+      progressed: 2,
+    });
+    expect(await synchronizeCurrentMailbox(options)).toMatchObject({
+      attempted: 1, completed: 1, failed: 0, continued: 0, deferred: 0,
+      progressed: 0,
+    });
+  });
+  it.each(["suspended", "backoff", "lease"])(
+    "reports no automatic progress for a provider or task blocked by %s",
+    async (blocked) => {
+      const receipt = await enqueuePdf({
+        context, filename: "waiting.pdf", bytes: Buffer.from("%PDF-1.7 waiting"),
+        origin: { kind: "upload", externalId: null, connectionId: null },
+      }, deps);
+      if (blocked === "suspended") {
+        await db!.$executeRaw`UPDATE import_task SET status='suspended',"lastErrorCode"='suspended' WHERE id=${receipt.taskId}`;
+      } else if (blocked === "backoff") {
+        await db!.$executeRaw`UPDATE import_task SET "nextAttemptAt"=NOW()+INTERVAL '1 hour' WHERE id=${receipt.taskId}`;
+      } else {
+        await db!.$executeRaw`UPDATE import_task SET status='processing',"leaseToken"='active',"leaseUntil"=NOW()+INTERVAL '1 hour' WHERE id=${receipt.taskId}`;
+      }
+      expect(await synchronizeCurrentMailbox({ maxPages: 0, maxMessages: 0 })).toMatchObject({
+        attempted: 1, completed: 0, failed: 0, continued: 1, deferred: 0,
+        progressed: 0,
+      });
+      expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toMatchObject({
+        attempts: 0,
+      });
+    },
+  );
+  it("automatic collection failures still drain durable PDFs before reporting failure", async () => {
+    const receipt = await enqueuePdf({
+      context, filename: "durable.pdf", bytes: Buffer.from("%PDF-1.7 durable"),
+      origin: { kind: "upload", externalId: null, connectionId: null },
+    }, deps);
+    api.listMessages = async () => { throw new GmailApiError(503); };
+    expect(await synchronizeCurrentMailbox({
+      extract: async (source) => ({
+        documentId: source.id, pageCount: 1, complete: true, issues: [],
+        invoices: [syntheticInvoice({ documentId: source.id })],
+      }),
+    })).toMatchObject({
+      attempted: 2, completed: 1, failed: 1, continued: 0, deferred: 0,
+      progressed: 1,
+    });
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toMatchObject({
+      status: "completed", attempts: 1,
+    });
+  });
+  it("automatic collection yields with a complete extraction window still available", async () => {
+    await enqueuePdf({
+      context, filename: "durable.pdf", bytes: Buffer.from("%PDF-1.7 durable"),
+      origin: { kind: "upload", externalId: null, connectionId: null },
+    }, deps);
+    let clock = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    api.listMessages = async () => {
+      clock += 75_000;
+      return { items: [{ id: "old" }], nextPageToken: "next" };
+    };
+    const extractionBudgets: Array<number | undefined> = [];
+    try {
+      await synchronizeCurrentMailbox({
+        extract: async (source, options) => {
+          extractionBudgets.push(options?.timeBudgetMs);
+          return { documentId: source.id, pageCount: 1, complete: true, issues: [],
+            invoices: [syntheticInvoice({ documentId: source.id })] };
+        },
+      });
+      expect(extractionBudgets).toEqual([240_000]);
+      expect(await db!.mercurialGmailCheckpoint.findFirstOrThrow({
+        where: { establishmentId: context.establishmentId },
+      })).toMatchObject({ pageToken: "next", initialComplete: false });
+    } finally {
+      now.mockRestore();
+    }
+  });
   it.each([401, 429])(
     "resumes suspended messages only after explicit repair (%s)",
     async (status) => {
@@ -204,6 +336,7 @@ suite("Mercurial Gmail durable collection", () => {
     };
     const result = await synchronizeMailboxMercurial(connectionId, context.userId, {
       ...deps,
+      budgetMs: 480_000,
       extract: async (source) => ({
         documentId: source.id,
         pageCount: 1,

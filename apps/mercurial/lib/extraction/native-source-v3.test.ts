@@ -28,6 +28,33 @@ test("the source relation verifies both original amount cells without manufactur
   expect(verifyNativeSourceV3(catalog, registry, sourceAnswer(registry), invoice, identity)).toEqual(["line-pack", "line-unknown"]);
   expect(invoice).toEqual(before);
 });
+test.each(["LE PETIT ST THOMAS CAMILLE EXEMPLE", "SARL LE PETIT SAINT THOMAS"])("V3 retains the owner recipient policy for %s", async buyer => {
+  const { catalog } = await fixture(["Facture a : LE PETIT SAINT THOMAS", `Facture a : ${buyer}`]);
+  const registry = buildNativeSourceV3Registry(catalog, identity)!;
+  expect(registry).not.toBeNull();
+  const invoice = financial();
+  invoice.buyer.name = { value: buyer, evidence: [{ page: 1, text: `Facture a : ${buyer}` }] };
+  expect(verifyNativeSourceV3(catalog, registry, sourceAnswer(registry), invoice, identity)).toEqual(["line-pack", "line-unknown"]);
+  invoice.buyer.name.value = "AUTRE RESTAURANT";
+  expect(verifyNativeSourceV3(catalog, registry, sourceAnswer(registry), invoice, identity)).toBeNull();
+});
+test.each([
+  ["LE PETIT SAINT THOMAS", "LE PETIT ST THOMAS CAMILLE EXEMPLE"],
+  ["LE PETIT ST THOMAS CAMILLE EXEMPLE", "LE PETIT ST THOMAS"],
+  ["LE PETIT ST THOMAS CAMILLE EXEMPLE", "LE PETIT ST THOMAS ALEX EXEMPLE"],
+  ["LE PETIT SAINT THOMAS", "LE PETIT ST THOMAS"],
+])("V3 binds the complete printed buyer %s instead of %s", async (actual, observed) => {
+  const { catalog } = await fixture(["Facture a : LE PETIT SAINT THOMAS", `Facture a : ${actual}`]);
+  const registry = buildNativeSourceV3Registry(catalog, identity)!;
+  expect(registry).not.toBeNull();
+  const invoice = financial();
+  invoice.buyer.name = { value: actual, evidence: [{ page: 1, text: `Facture a : ${actual}` }] };
+  expect(verifyNativeSourceV3(catalog, registry, sourceAnswer(registry), invoice, identity)).toEqual(["line-pack", "line-unknown"]);
+  invoice.buyer.name.value = observed;
+  const before = structuredClone(invoice);
+  expect(verifyNativeSourceV3(catalog, registry, sourceAnswer(registry), invoice, identity)).toBeNull();
+  expect(invoice).toEqual(before);
+});
 test.each([
   ["own scalar missing", (i: ReturnType<typeof financial>) => { i.lines[1]!.quantity = null; }],
   ["reference prefix only", (i: ReturnType<typeof financial>) => { i.lines[0]!.supplierReference!.value = "X"; }],

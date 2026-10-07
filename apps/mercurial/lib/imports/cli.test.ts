@@ -25,6 +25,7 @@ it("prints operator help without loading any database or provider credentials", 
   expect(stdout).toContain("--user");
   expect(stdout).toContain("drain");
   expect(stdout).toContain("--resume-suspended");
+  expect(stdout).toContain("reextract <documentId>");
 });
 it("rejects an absent verified operator identity before loading a database", async () => {
   await expect(

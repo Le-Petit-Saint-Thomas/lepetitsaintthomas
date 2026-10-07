@@ -2,6 +2,7 @@ import type { AssessmentIdentity, ExtractedInvoice } from "../contracts";
 import Decimal from "decimal.js";
 import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
 import { boundedSourceEmail, boundedSourceStreet, invoiceCustomerBox, invoiceFramesAgree } from "./visual-source";
+import { matchesBuyerName } from "../buyer-name";
 
 const canonical = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const labels = (text: string) => canonical(text).normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("’", "'");
@@ -349,11 +350,15 @@ export function nativeCustomerBoxBilling(invoice: ExtractedInvoice, identity?: A
     || source.nativePages.length !== 1 || source.nativePages[0]!.page !== invoice.pages[0]) return false;
   const page = source.nativePages[0]!;
   const box = invoiceCustomerBox(page.text, invoice.number.value, invoice.date.value);
-  const records = identity.buyerPostalIdentities?.filter(record => record.buyerNames.some(name => canonical(name) === canonical(invoice.buyer.name!.value))) ?? [];
-  if (!box || records.length > 1 || !invoiceFramesAgree(page.text, invoice.number.value, false, invoice.date.value)) return false;
+  const matches = identity.buyerPostalIdentities?.filter(record => matchesBuyerName(invoice.buyer.name!.value, record.buyerNames)) ?? [];
+  const exact = matches.filter(record => record.buyerNames.some(name => canonical(name) === canonical(invoice.buyer.name!.value)));
+  const records = exact.length ? exact : matches.filter(record => box && record.addressLines.length === 2
+    && record.addressLines.every((address, index) => canonical(address) === canonical(box.recipient[index + 1]!)));
+  if (!box || records.length > 1 || matches.length > 0 && records.length !== 1
+    || !invoiceFramesAgree(page.text, invoice.number.value, false, invoice.date.value)) return false;
   const legal = buyerLegalField(box.recipient[3]!);
   if (canonical(box.recipient[0]!) !== canonical(invoice.buyer.name.value)
-    || !identity.buyerNames.some(name => canonical(name) === canonical(box.recipient[0]!)) || !legal
+    || !matchesBuyerName(box.recipient[0]!, identity.buyerNames) || !legal
     || invoice.buyer.taxId && canonical(invoice.buyer.taxId.value) !== canonical(legal.value)
     || identity.buyerTaxIds.length && !identity.buyerTaxIds.some(id => id.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "") === legal.value)
     || invoice.buyer.address && canonical(invoice.buyer.address.value).replace(/,\s*(?=\d{5}\b)/u, " ") !== canonical(box.recipient.slice(1, 3).join("\n"))) return false;

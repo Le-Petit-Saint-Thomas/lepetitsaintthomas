@@ -11,6 +11,7 @@ import { wholeBuyerFields, shippingAddress } from "./visual-billing";
 import { buyerLegalFieldsAgree } from "./buyer-legal-fields";
 import { invoiceFramesAgree } from "./visual-source";
 import { sourceRoleConflicts } from "./source-role";
+import { matchesBuyerName } from "../buyer-name";
 
 export { nativeSourceV3ResponseSchema } from "../contracts";
 import { nativeSourceV3ResponseSchema, type NativeSourceV3Response } from "../contracts";
@@ -382,11 +383,13 @@ export function verifyNativeSourceV3(catalog: NativePartyCatalog, registry: Nati
     || r.amountRole !== (registry.table.family === "A" ? "extended_net_before_tax" : "explicit_ht")
     || r.continuations.length !== registry.table.rows[i]!.continuationCount || r.continuations.some(c => c !== "same_billed_row"))) return null;
   const buyer = invoice.buyer.name.value;
-  if (!["le petit saint thomas", "sarl le petit saint thomas"].includes(fold(buyer)) || !identity.buyerNames.some(n => equal(n, buyer))) return null;
-  const records = identity.buyerPostalIdentities?.filter(record => record.buyerNames.some(n => equal(n, buyer))) ?? [];
+  if (!matchesBuyerName(buyer, ["Le Petit Saint Thomas"]) || !matchesBuyerName(buyer, identity.buyerNames)) return null;
   const buyers = registry.groups.filter(g => g.kind === "buyer"), issuers = registry.groups.filter(g => g.kind === "registered-issuer"), headers = registry.groups.filter(g => g.kind === "issuer-header");
+  const matches = identity.buyerPostalIdentities?.filter(record => matchesBuyerName(buyer, record.buyerNames)) ?? [];
+  const exact = matches.filter(record => record.buyerNames.some(n => equal(n, buyer)));
+  const records = exact.length ? exact : matches.filter(record => buyers.length === 1 && wholeBuyerFields(buyers[0]!.text, record, false, buyer) !== null);
   if (records.length !== 1 || buyers.length !== 1 || issuers.length !== 1 || headers.length !== 1) return null;
-  const record = records[0]!, ids = wholeBuyerFields(buyers[0]!.text, record);
+  const record = records[0]!, ids = wholeBuyerFields(buyers[0]!.text, record, false, buyer);
   if (!ids || !buyerLegalFieldsAgree(ids, record) || invoice.buyer.taxId && !ids.some(id => id.value === invoice.buyer.taxId!.value.replaceAll(" ", ""))) return null;
   const issuer = issuers[0]!.registered;
   if (issuer) {
@@ -404,7 +407,8 @@ export function verifyNativeSourceV3(catalog: NativePartyCatalog, registry: Nati
     || !invoiceFramesAgree(catalog.nativeText, invoice.number.value, false, invoice.date.value)) return null;
   for (const group of registry.groups) {
     if (group.kind === "contact" && (group.text.length !== 1 || !boundedContact(group.text[0]!)
-      || !configuredContact(group.text[0]!, record) && (record.buyerNames.some(n => fold(group.text[0]!).includes(fold(n))) || fold(group.text[0]!).includes(fold(invoice.seller.name.value))))) return null;
+      || !configuredContact(group.text[0]!, record) && (matchesBuyerName(group.text[0]!, record.buyerNames)
+        || record.buyerNames.some(n => fold(group.text[0]!).includes(fold(n))) || fold(group.text[0]!).includes(fold(invoice.seller.name.value))))) return null;
     if (group.kind === "payment" && group.text.some(s => /^site +de +production *:/i.test(s)) && !productionSiteField(group.text.join(" "), invoice, record)) return null;
   }
   const used = new Set<string>(); const amounts: string[] = [];

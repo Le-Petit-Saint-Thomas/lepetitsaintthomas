@@ -112,7 +112,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   afterAll(async () => db!.$disconnect());
   afterEach(() => vi.unstubAllEnvs());
 
-  function elapsedAfterClaim(milliseconds: number) {
+  function elapsedAfterClaim(milliseconds: number, afterClaimCommit?: () => Promise<void>) {
     let observedNow = Date.now();
     let clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
     const originalTransaction = data.withMercurialTransaction;
@@ -124,6 +124,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       const result = await originalTransaction(...args);
       if (!claimed) {
         claimed = true;
+        await afterClaimCommit?.();
         observedNow += milliseconds;
         clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
       }
@@ -397,10 +398,11 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     ["SARL Le Petit Saint Thomas", "accepted"],
     ["Alice Exemple", "indeterminate"],
     ["SARL Exemple", "indeterminate"],
-    ["LE PETIT ST THOMAS RESTAURANT E ALICE EXEMPLE", "indeterminate"],
-    ["Le Petit St Thomas", "indeterminate"],
+    ["LE PETIT ST THOMAS RESTAURANT E ALICE EXEMPLE", "accepted"],
+    ["Le Petit St Thomas", "accepted"],
+    ["SARL Le Petit St Thomas", "accepted"],
   ])(
-    "uses only verified restaurant buyer defaults for %s",
+    "uses the configured restaurant buyer matching policy for %s",
     async (name, status) => {
       vi.stubEnv("MERCURIAL_BUYER_NAMES", "");
       vi.stubEnv("MERCURIAL_BUYER_TAX_IDS", "");
@@ -825,6 +827,8 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   });
   it("aborts a started extraction at its deadline and does not commit a late result", async () => {
     await enqueuePdf(input(), deps);
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
     let finish!: () => void;
     const gate = new Promise<void>((r) => (finish = r));
     let extractionSignal: AbortSignal | undefined;
@@ -832,20 +836,27 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     // Isolate the real extraction timer from claim latency; setup exhaustion
     // is covered separately below. Prisma transactions retain real clocks.
     const clock = elapsedAfterClaim(0);
-    const result = await processNextImport(context, {
+    const work = processNextImport(context, {
       ...deps,
-      timeLimitMs: 20,
+      timeLimitMs: 245_000,
       extract: async (source, options) => {
         extractionSignal = options?.signal;
         extractionBudget = options?.timeBudgetMs;
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        entered();
         await gate;
         return extract(source);
       },
     }).finally(() => clock.restore());
+    await started;
+    // The timer is created after extraction starts. Restore Prisma's real
+    // timers before the expiry invokes the failure transaction.
+    vi.advanceTimersByTime(245_000);
+    vi.useRealTimers();
+    const result = await work;
     expect(result?.status).toBe("queued");
     expect(extractionSignal?.aborted).toBe(true);
-    expect(extractionBudget).toBeGreaterThan(0);
-    expect(extractionBudget).toBeLessThan(20);
+    expect(extractionBudget).toBe(240_000);
     finish();
     await new Promise((r) => setTimeout(r, 10));
     expect(
@@ -857,15 +868,11 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       "timeout",
     );
   });
-  it.each([
-    { timeLimitMs: 212_000, expectedBudget: 161_000 },
-    { timeLimitMs: undefined, expectedBudget: 189_000 },
-    { timeLimitMs: 300_000, expectedBudget: 189_000 },
-  ])("deducts claim and setup time from the worker budget $timeLimitMs", async ({ timeLimitMs, expectedBudget }) => {
+  it.each([244_000, undefined, 300_000])("keeps a full extraction window after bounded claim/setup with budget %s", async timeLimitMs => {
     const receipt = await enqueuePdf(input("claim-budget"), deps);
-    const clock = elapsedAfterClaim(38_000);
+    const clock = elapsedAfterClaim(1_500);
     const identity = vi.spyOn(buyerIdentity, "configuredAssessmentIdentity").mockImplementationOnce(() => {
-      clock.advance(5_000);
+      clock.advance(500);
       return { buyerNames: ["Synthetic restaurant"], buyerTaxIds: [] };
     });
     const extractor = vi.fn(extract);
@@ -874,12 +881,12 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       const result = await processNextImport(context, {
         ...deps,
         timeLimitMs,
-        get extract() { extractorReads++; clock.advance(7_000); return extractor; },
+        get extract() { extractorReads++; clock.advance(700); return extractor; },
       });
       expect(result?.status).toBe("completed");
       expect(extractor).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: receipt.documentId }),
-        expect.objectContaining({ timeBudgetMs: expectedBudget }),
+        expect.objectContaining({ timeBudgetMs: 240_000 }),
       );
       expect(extractorReads).toBe(1);
       expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
@@ -904,9 +911,9 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   });
 
   it.each([
-    { elapsed: 212_000, priorAttempts: 0, status: "queued" },
-    { elapsed: 213_000, priorAttempts: 2, status: "failed" },
-  ])("records timeout without starting extraction after a $elapsed ms claim", async ({ elapsed, priorAttempts, status }) => {
+    { elapsed: 245_000, priorAttempts: 0 },
+    { elapsed: 246_000, priorAttempts: 2 },
+  ])("returns an unstarted claim to the queue after a $elapsed ms commit", async ({ elapsed, priorAttempts }) => {
     const receipt = await enqueuePdf(input("expired-claim"), deps);
     if (priorAttempts) await db!.mercurialImportTask.update({
       where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
@@ -915,15 +922,84 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const clock = elapsedAfterClaim(elapsed);
     const extractor = vi.fn(extract);
     try {
-      const result = await processNextImport(context, { ...deps, timeLimitMs: 212_000, extract: extractor });
-      expect(result?.status).toBe(status);
+      const result = await processNextImport(context, { ...deps, timeLimitMs: 245_000, extract: extractor });
+      expect(result).toBeNull();
       expect(extractor).not.toHaveBeenCalled();
       const task = await db!.mercurialImportTask.findUniqueOrThrow({
         where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
       });
-      expect(task).toMatchObject({ status, attempts: priorAttempts + 1, lastErrorCode: "timeout", leaseToken: null, leaseUntil: null });
-      expect((await listDocuments(context, deps))[0]?.status).toBe(status);
+      expect(task).toMatchObject({ status: "queued", attempts: priorAttempts, lastErrorCode: null, leaseToken: null, leaseUntil: null });
+      expect((await listDocuments(context, deps))[0]?.status).toBe("queued");
       expect(await db!.mercurialInvoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+    } finally { clock.restore(); }
+  });
+
+  it("preserves every queued task and document under the diagnosed 50-second drain", async () => {
+    for (let index = 0; index < 4; index++) await enqueuePdf(input(`short-drain-${index}`), deps);
+    const tasksBefore = await db!.mercurialImportTask.findMany({ where: { establishmentId: context.establishmentId }, orderBy: { id: "asc" } });
+    const documentsBefore = await db!.mercurialDocument.findMany({ where: { establishmentId: context.establishmentId }, orderBy: { id: "asc" } });
+    const extractor = vi.fn(extract);
+    expect(await drainImports(context, { ...deps, budgetMs: 50_000, extract: extractor })).toEqual({ processed: 0, pending: 4, suspended: false });
+    expect(extractor).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findMany({ where: { establishmentId: context.establishmentId }, orderBy: { id: "asc" } })).toEqual(tasksBefore);
+    expect(await db!.mercurialDocument.findMany({ where: { establishmentId: context.establishmentId }, orderBy: { id: "asc" } })).toEqual(documentsBefore);
+  });
+
+  it.each([0, -1, 1, 240_000, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("leaves direct-worker state untouched with %s ms", async timeLimitMs => {
+    const receipt = await enqueuePdf(input("invalid-budget"), deps);
+    const taskBefore = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } });
+    const documentBefore = await db!.mercurialDocument.findUniqueOrThrow({ where: { id: receipt.documentId } });
+    const extractor = vi.fn(extract);
+    expect(await processNextImport(context, { ...deps, timeLimitMs, extract: extractor })).toBeNull();
+    expect(extractor).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toEqual(taskBefore);
+    expect(await db!.mercurialDocument.findUniqueOrThrow({ where: { id: receipt.documentId } })).toEqual(documentBefore);
+    await expect(processNextImport({ ...context, userId: "not-a-member" }, { ...deps, timeLimitMs })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it.each([0, 2])("rolls back all claim mutations when SQL latency exhausts admission after %i prior attempts", async priorAttempts => {
+    const receipt = await enqueuePdf(input("late-claim"), deps);
+    if (priorAttempts) await db!.mercurialImportTask.update({ where: { id: receipt.taskId }, data: { attempts: priorAttempts } });
+    const taskBefore = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } });
+    const documentBefore = await db!.mercurialDocument.findUniqueOrThrow({ where: { id: receipt.documentId } });
+    const originalTransaction = data.withMercurialTransaction;
+    const initialNow = Date.now();
+    const transaction = vi.spyOn(data, "withMercurialTransaction").mockImplementationOnce((ctx, operation, database) => originalTransaction(ctx, async tx => {
+      let clock: ReturnType<typeof vi.spyOn> | undefined;
+      const wrapped = { ...tx, mercurialDocument: { ...tx.mercurialDocument, update: async (args: Parameters<typeof tx.mercurialDocument.update>[0]) => {
+        const result = await tx.mercurialDocument.update(args);
+        clock = vi.spyOn(Date, "now").mockReturnValue(initialNow + 245_000);
+        return result;
+      } } };
+      try { return await operation(wrapped as never); }
+      finally { clock?.mockRestore(); }
+    }, database));
+    const extractor = vi.fn(extract);
+    try {
+      expect(await processNextImport(context, { ...deps, extract: extractor })).toBeNull();
+      expect(extractor).not.toHaveBeenCalled();
+      expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toEqual(taskBefore);
+      expect(await db!.mercurialDocument.findUniqueOrThrow({ where: { id: receipt.documentId } })).toEqual(documentBefore);
+    } finally { transaction.mockRestore(); }
+  });
+
+  it.each(["stolen_token", "expired_lease", "changed_attempts"] as const)("does not refund an unstarted attempt across a %s fence", async changedFence => {
+    const receipt = await enqueuePdf(input(`refund-fence-${changedFence}`), deps);
+    let taskAfterTakeover: unknown;
+    const clock = elapsedAfterClaim(4_001, async () => {
+      taskAfterTakeover = await db!.mercurialImportTask.update({
+        where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
+        data: changedFence === "stolen_token" ? { leaseToken: "synthetic-takeover" }
+          : changedFence === "expired_lease" ? { leaseUntil: new Date(Date.now() - 1000) }
+          : { attempts: 2 },
+      });
+    });
+    const extractor = vi.fn(extract);
+    try {
+      expect(await processNextImport(context, { ...deps, extract: extractor })).toEqual({ ...receipt, status: "processing" });
+      expect(extractor).not.toHaveBeenCalled();
+      expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toEqual(taskAfterTakeover);
+      expect((await listDocuments(context, deps))[0]?.status).toBe("processing");
     } finally { clock.restore(); }
   });
 

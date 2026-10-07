@@ -5,6 +5,7 @@ import { hasSupportedPriceBasis, hasSupportedQuantityEvidence } from "../pricing
 import { hasSupportedNetAmountEvidence } from "../pricing/net-amount-evidence";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { sourceRoleConflicts } from "./source-role";
+import { hasSupportedNonBilledAmounts } from "../pricing/non-billed-amounts";
 
 function hasCompletePackageConversion(line: ExtractedLine): boolean {
   let unit: QuantityUnit = "pack";
@@ -61,6 +62,7 @@ export function reviewFindings(invoice: ExtractedInvoice, identity?: AssessmentI
   if (!invoice.seller.name || !invoice.buyer.name || !invoice.number || !invoice.date) add("identity_missing", "identity field absent", undefined, true, "eligibility");
   if (!invoice.lines.length) add("body_missing", "purchase body absent");
   if (!invoice.totals.net) add("net_total_missing", "net total absent");
+  if (!hasSupportedNonBilledAmounts(invoice)) add("non_billed_amount_unproven", "non-billed transport lacks complete native source support");
   for (const line of invoice.lines) {
     // These local diagnostics still trigger source recovery, but the shared
     // pricing guards independently withhold the affected line. Copying them to

@@ -96,11 +96,12 @@ test.each([false, true])("actual PDF and fake HTTP (A aliases=%s) retain two amo
     expect(JSON.parse(restarted.stdout)).toEqual({ reconciliation: "matched", lines: [{ amount: "20", status: "ready", price: "1.66666667" }, { amount: "12", status: "incomplete", price: null }] });
     const manifestPath = path.join(storage, invoice.nativeSourceV3!.manifestRef!);
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    expect(manifest).toMatchObject({ version: 3, replay: "native-source-v3-replay-1", verifier: "native-source-v3-verifier-2" });
+    expect(manifest).toMatchObject({ version: 3, replay: "native-source-v3-replay-1", verifier: "native-source-v3-verifier-3" });
     const originalManifestBytes = await readFile(manifestPath);
     for (const mutate of [
       (m: any) => { m.replay = "native-source-v3-replay-unknown"; },
       (m: any) => { m.verifier = "native-source-v3-verifier-unknown"; },
+      (m: any) => { m.verifier = "native-source-v3-verifier-2"; },
       (m: any) => { m.selected.reverse(); },
       (m: any) => { m.receipts[1].attempt = m.receipts[0].attempt; },
       (m: any) => { m.registry.sha256 = "0".repeat(64); },

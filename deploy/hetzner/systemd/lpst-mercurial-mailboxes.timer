@@ -1,8 +1,10 @@
 [Unit]
-Description=Daily Mercurial mailbox synchronization
+Description=Mercurial mailbox synchronization and bounded catch-up
 
 [Timer]
 OnCalendar=*-*-* 03:00:00 UTC
+OnBootSec=5min
+OnUnitInactiveSec=5min
 AccuracySec=1s
 Persistent=true
 Unit=lpst-mercurial-mailboxes.service

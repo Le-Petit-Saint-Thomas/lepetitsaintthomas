@@ -39,6 +39,26 @@ or partial settings fail validation. The server sends one request with a
 fifteen-second deadline, rejects redirects, and bounds the response to 64 KiB.
 Keys must contain 32–256 URL-safe letters, digits, underscores or hyphens.
 
+The application screens complete PDFs of up to four pages. PDFs with five to
+sixteen pages bypass Clef and send every page through ordinary extraction;
+no prefix classification is recorded. The PDF reader's complete-document
+limits remain permanent, visible import failures, including PDFs over sixteen
+pages. Clef transport, response and image-limit failures still stop a request
+that selected screening.
+
+`apps/mercurial/lib/extraction/clef-skip.ts` owns a narrow classification-only
+completion rule. A complete, source-bound `other` / `readable` receipt must
+agree with native text on every page: either the closed gift-voucher layout
+(number, validity, giver, voucher/reservation terms and contact footer), or
+explicit native publicity with promotional designation, offer dates and
+non-contractual terms. Voucher logos may accompany the native layout; raster
+marketing content retains ordinary extraction. Unknown voucher fields,
+possible invoice/billing/payment text, mixed documents, absent or oversized
+native text and uncertain/unreadable classifications also retain it. Confidence
+alone never skips inference. A skipped document retains all native page text
+and its private Clef receipt, with null financial and party fields; it supplies
+no prices or buyer proof. Services-only invoices follow ordinary extraction.
+
 Run synthetic Worker tests with:
 
 ```sh

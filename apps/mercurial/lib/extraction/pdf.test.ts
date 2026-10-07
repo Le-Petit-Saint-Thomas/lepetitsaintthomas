@@ -49,7 +49,36 @@ function unicodeMappedPdf(encodedText: string, mappings: Record<string, string>)
   return Buffer.from(pdf, "latin1");
 }
 
+/** Distinct native pages exercise PDF.js' complete document count. */
+function completeNativePdf(count: number): Buffer {
+  const stream = "BT /F1 11 Tf 40 760 Td (DOCUMENT SYNTHETIQUE COMPLET POUR LE CONTROLE DES LIMITES DE PAGES ET DU TEXTE NATIF) Tj ET";
+  const contents = count + 3, font = count + 4;
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${Array.from({ length: count }, (_, index) => `${index + 3} 0 R`).join(" ")}] /Count ${count} >>`,
+    ...Array.from({ length: count }, () => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents ${contents} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`),
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const startxref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
 describe("Mercurial PDF reader", () => {
+  it.each([5, 10, 16])("reads every native page of a complete %i-page PDF", async (count) => {
+    const pages = await readPdf(completeNativePdf(count));
+    expect(pages.map(page => page.page)).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+    expect(pages.every(page => page.text.includes("DOCUMENT SYNTHETIQUE COMPLET"))).toBe(true);
+  });
+  it("makes a complete twenty-page PDF a permanent visible page-limit failure", async () => {
+    await expect(readPdf(completeNativePdf(20))).rejects.toMatchObject({ code: "limit", retry: "never" });
+  });
   it("kills a PDF worker when the caller aborts reading", async () => {
     const caller = new AbortController();
     const work = readPdf(syntheticInvoice(), caller.signal);
