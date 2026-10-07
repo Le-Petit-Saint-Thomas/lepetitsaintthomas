@@ -488,7 +488,8 @@ function nativePairedAncillaryPanel(panel: Panel, invoice: ExtractedInvoice, iss
   const native = invoice.sourceContext?.nativePages.find(page => page.page === panel.page);
   if (!native) return false;
   const lines = panel.lines.map(line => line.text);
-  const same = (known: string[]) => known.length === lines.length && known.every((line, index) => label(line) === label(lines[index]!));
+  // Visual wrapping may differ, but every literal clause must survive in order.
+  const same = (known: string[]) => lines.length > 0 && label(known.join(" ")) === label(lines.join(" "));
   const coupon = nativePaymentCoupon(native.text.normalize("NFKC").replace(/\r\n/gu, "\n"), invoice.number!.value, invoice.date?.value);
   if (coupon && (same(coupon.terms) || same(coupon.coupon))) return true;
   const source = native.text.split(/\r?\n/u).map(line => line.trim());
@@ -502,7 +503,15 @@ function nativePairedAncillaryPanel(panel: Panel, invoice: ExtractedInvoice, iss
     || !invoice.totals.gross || !new D(due[2]!.replace(",", ".")).eq(invoice.totals.gross.value)
     || !bank || !neutralBankField(bank[1]!) || !neutralBankField(bank[2]!)
     || !holder || label(holder[1]!) !== label(issuerRows[2]!)) return false;
-  return same([source[start]!.replace("|", " "), source[start + 1]!, source[start + 2]!]);
+  const settlement = source[start]!.replace("|", " ");
+  const bankHeading = source[start + 1]!;
+  const accounts = [[bankHeading, source[start + 2]!],
+    [bankHeading.replace(/^Notre IBAN/u, "Note IBAN"), source[start + 2]!]];
+  // The single native row already binds the full due date, amount and issuer
+  // account. Its enumeration and neutral bank heading supply no party proof;
+  // every account identifier, domiciliation and holder remains source-exact.
+  return accounts.some(account => same([settlement, ...account])
+    || same([settlement.replace(/^1 échéance\(s\) 1\) /u, "1 échéance(s) "), ...account]));
 }
 
 /** Consume a complete bounded source layout, not a selection of convenient
@@ -647,6 +656,10 @@ function nativeInterleavedRemainder(invoice: ExtractedInvoice, header: Interleav
       if (fields.length === 2 && /^(?:total ht|total net ht)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.net?.value)) continue;
       if (fields.length === 2 && /^(?:tva|total tva)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.tax?.value)) continue;
       if (fields.length === 2 && /^(?:total ttc|net a payer)$/u.test(label(fields[0]!)) && amount(fields[1]!, invoice.totals.gross?.value)) continue;
+      // Explicit zero summaries have no financial or party value to recover.
+      // Consume only their complete neutral labels; never synthesize charges.
+      if (fields.length === 2 && /^(?:remise 0(?:[.,]0+)?%|port ht)$/u.test(headingText(fields[0]!))
+        && decimal(fields[1]!) === "0") continue;
       if (fields.length === 2 && /^sous.total livraison \d+ \d+(?:[.,]\d+)? (?:kg|g|l|piece)$/u.test(headingText(fields[0]!)) && decimal(fields[1]!) !== null) continue;
       if (fields.length === 2 && /^(?:remise \d+(?:[.,]\d+)?%|port ht)$/u.test(headingText(fields[0]!))
         && invoice.charges.some(charge => label(charge.description.value).startsWith(label(fields[0]!)) && amount(fields[1]!, charge.netAmount?.value))) continue;
@@ -802,6 +815,11 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const customerBox = nativeCustomer === true ? invoiceCustomerBox(invoice.sourceContext!.nativePages[0]!.text,
     invoice.number!.value, invoice.date?.value) : null;
   const pairedHeader = customerBox ? null : nativePairedPartyHeaders(invoice, record);
+  // The native activity code occupies its own right-hand cell. A repeated
+  // visual issuer panel may leave that cell outside its bounds, while every
+  // identity, address and contact field still matches the complete source.
+  const repeatedIssuerRows = pairedHeader ? [pairedHeader.issuerRows,
+    pairedHeader.issuerRows.map(row => row.replace(/ APE\s*:\s*\d{4}[A-Z]$/iu, ""))] : [];
   const nativeIssuerRows = customerBox ? [...customerBox.prefix, ...customerBox.suffix.filter(line => /^(?:Siret\s*:|Produits issus de l'agriculture biologique\b)/iu.test(line))]
     : pairedHeader?.issuerRows;
   if (!billing.every(panel => wholeBuyerFields(panel.lines.map(line => line.text), record, false, invoice.buyer.name!.value) !== null)) return no("visual_billing_whole_recipient");
@@ -820,6 +838,9 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
     // explicitly marked contact/payment field, or complete matching metadata.
     if (wholeBuyer(lines, record, true) || shippingAddress(lines, record) || neutralPayment(lines)
       || nativePairedAncillaryPanel(panel, invoice, pairedHeader?.issuerRows)
+      // Repetition accounts for the whole corroborated header only. Native
+      // legal fields cannot substitute for different or malformed visual IDs.
+      || lines.length > 0 && repeatedIssuerRows.some(known => label(lines.join(" ")) === label(known.join(" ")))
       || issuerBrandPanel(panel, invoice, identity.buyerNames)
       || nativeCustomer === true && nativeCustomerMetadataPanel(panel, invoice)
       || interleaved && lines.length > 0 && lines.every(line => interleaved.metadata.some(source => label(source) === label(line)))

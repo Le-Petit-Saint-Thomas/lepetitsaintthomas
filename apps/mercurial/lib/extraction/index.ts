@@ -595,22 +595,28 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           selectedInvoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => inferVisualPartyPanels(inputPages, hash, {
           ...providerOptions, documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
+        let unusableVisualResponse = false;
         const readParties = async (frameReinspection = false) => {
           try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal, frameReinspection)); }
           catch (error) {
-            if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return [];
+            if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) {
+              unusableVisualResponse = error.code !== "limit";
+              return [];
+            }
             throw error;
           }
         };
         try {
           const [financial, observations] = await Promise.all([readReviewed(), readParties()]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
-          // Re-read invalid combined frames once from the same original images.
+          // Re-read an unusable response or invalid combined frame once from
+          // the same original images and the remaining shared deadline.
           // Never rewrite a quote, retarget a binding or relax source ownership.
-          if (invoices.some(invoice => invoice.visualPartyObservation
-            && visualSourceOwnershipDiagnostics(invoice, invoice.visualPartyObservation).includes("visual_source_frame_quote"))) {
+          const invalidFrame = invoices.some(invoice => invoice.visualPartyObservation
+            && visualSourceOwnershipDiagnostics(invoice, invoice.visualPartyObservation).includes("visual_source_frame_quote"));
+          if (unusableVisualResponse || invalidFrame) {
             const previous = invoices;
-            invoices = attachPartyObservations(financial, await readParties(true), locators, source, imageHashes)
+            invoices = attachPartyObservations(financial, await readParties(invalidFrame), locators, source, imageHashes)
               .map(invoice => {
                 const first = previous.find(item => item.id === invoice.id)?.visualPartyObservation;
                 return first ? { ...invoice, priorVisualPartyObservations: [first] } : invoice;

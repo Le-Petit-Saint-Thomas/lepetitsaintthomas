@@ -63,7 +63,7 @@ describe("complete paired native party header", () => {
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
   });
 
-  it("preserves billing corroboration with a complete native payment coupon", () => {
+  function coupon(reflow = false) {
     const invoice = sample();
     invoice.sourceContext!.nativePages[0]!.text += `\nNos Conditions Générales de Vente sont disponibles sur simple demande à l’adresse | Papillon à joindre à votre règlement
 contact@example.org. Elles doivent être communiquées et acceptées préalablement
@@ -76,11 +76,27 @@ before any order is placed.`;
     const append = (id: string, lines: string[]) => invoice.visualPartyObservation!.review.panels.push({ id, page: 1,
       rectangle, roleHypothesis: "unknown", issues: [], lines: lines.map(text => ({ text, tag: "other" })) });
     append("coupon", ["Papillon à joindre à votre règlement", "Facture N° SYN-2026-001 Du 01/09/2026", "Montant (EUR) 12,00 LE PETIT ST TH", "42"]);
-    append("terms", ["Nos Conditions Générales de Vente sont disponibles sur simple demande à l'adresse",
+    const terms = ["Nos Conditions Générales de Vente sont disponibles sur simple demande à l'adresse",
       "contact@example.org. Elles doivent être communiquées et acceptées préalablement", "à toute commande.",
       "Our General Terms and Conditions of Sale are available upon request at",
-      "contact@example.org. They must be provided to and accepted by the customer", "before any order is placed."]);
+      "contact@example.org. They must be provided to and accepted by the customer", "before any order is placed."];
+    append("terms", reflow ? [terms.slice(0, 3).join(" "), terms.slice(3).join(" ")] : terms);
+    return invoice;
+  }
+
+  it.each([false, true])("preserves the complete source-bound payment coupon and sales terms (reflow: %s)", reflow => {
+    const invoice = coupon(reflow), before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["omitted clause", "changed contact", "appended recipient", "reordered terms"])("holds reflowed sales terms with %s", mode => {
+    const invoice = coupon(true), terms = invoice.visualPartyObservation!.review.panels.at(-1)!;
+    if (mode === "omitted clause") terms.lines[0]!.text = terms.lines[0]!.text.replace("à toute commande.", "");
+    if (mode === "changed contact") terms.lines[0]!.text = terms.lines[0]!.text.replace("contact@example.org", "other@example.org");
+    if (mode === "appended recipient") terms.lines[0]!.text += " Client : AUTRE RESTAURANT";
+    if (mode === "reordered terms") terms.lines.reverse();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
   });
 
   function continuation(recipientName = recipient[0]!) {
@@ -101,6 +117,43 @@ before any order is placed.`;
     expect(visualBillingCorroboration(continuation(), identity).supported).toBe(true);
   });
 
+  function repeatedIssuer(omitActivityCode = false) {
+    const invoice = continuation();
+    invoice.visualPartyObservation!.review.panels.push({ id: "repeated-issuer", page: 2, rectangle,
+      roleHypothesis: "issuer", issues: [], lines: issuer.map(text => ({ text: omitActivityCode ? text.replace(/ APE : 4634Z$/u, "") : text, tag: "other" })) });
+    return invoice;
+  }
+
+  it.each([false, true])("corroborates an unselected repeated issuer (separate activity cell omitted: %s)", omitted => {
+    const invoice = repeatedIssuer(omitted), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["missing registration", "changed activity code", "appended recipient", "malformed native activity"])(
+    "holds a repeated issuer without the separate activity cell and %s", mode => {
+      const invoice = repeatedIssuer(true), repeated = invoice.visualPartyObservation!.review.panels.at(-1)!;
+      if (mode === "missing registration") repeated.lines.splice(8, 1);
+      if (mode === "changed activity code") repeated.lines[8]!.text += " APE : 9999Z";
+      if (mode === "appended recipient") repeated.lines[8]!.text += " Client : AUTRE RESTAURANT";
+      if (mode === "malformed native activity") invoice.sourceContext!.nativePages[1]!.text = invoice.sourceContext!.nativePages[1]!.text.replace("APE : 4634Z", "APE : 12");
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
+
+  it.each(["conflicting address", "conflicting VAT", "foreign VAT", "malformed VAT", "malformed SIRET", "appended recipient", "missing native header", "foreign page"])(
+    "holds a repeated issuer with %s", mode => {
+      const invoice = repeatedIssuer(), repeated = invoice.visualPartyObservation!.review.panels.at(-1)!;
+      if (mode === "conflicting address") repeated.lines[3]!.text = "99 RUE AUTRE";
+      if (mode === "conflicting VAT") repeated.lines[9]!.text = "TVA : FR12987654321";
+      if (mode === "foreign VAT") repeated.lines[9]!.text = "VAT : BE0123456789";
+      if (mode === "malformed VAT") repeated.lines[9]!.text = "TVA : FR999";
+      if (mode === "malformed SIRET") repeated.lines[8]!.text = "SIRET : 123";
+      if (mode === "appended recipient") repeated.lines.push({ text: "Client : AUTRE RESTAURANT", tag: "other" });
+      if (mode === "missing native header") invoice.sourceContext!.nativePages[1]!.text = "Facture SYN-2026-001";
+      if (mode === "foreign page") repeated.page = 3;
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
+
   it.each(["foreign delivery", "unexplained delivery tail", "false continuation"])("retains %s", mode => {
     const invoice = continuation(mode === "foreign delivery" ? "AUTRE RESTAURANT" : recipient[0]!);
     const first = invoice.sourceContext!.nativePages[0]!;
@@ -119,9 +172,48 @@ before any order is placed.`;
     return invoice;
   }
 
-  it("accounts for complete source-bound settlement fields naming the validated legal issuer", () => {
-    expect(visualBillingCorroboration(payment(), identity).supported).toBe(true);
+  it.each([false, true])("accounts for complete source-bound settlement fields (visual enumeration omitted: %s)", omitted => {
+    const invoice = payment();
+    if (omitted) invoice.visualPartyObservation!.review.panels.at(-1)!.lines[0]!.text =
+      "1 échéance(s) 31/10/26 12,00 Virement";
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
   });
+
+  it("accounts for a neutral Note heading only with every exact source-bound settlement field", () => {
+    const invoice = payment(), panel = invoice.visualPartyObservation!.review.panels.at(-1)!;
+    panel.lines[0]!.text = "1 échéance(s) 31/10/26 12,00 Virement";
+    panel.lines[1]!.text = panel.lines[1]!.text.replace("Notre IBAN", "Note IBAN");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["unknown heading", "changed IBAN", "changed BIC", "changed holder", "appended recipient"])(
+    "holds source-bound settlement fields with a Note heading and %s", mode => {
+      const invoice = payment(), panel = invoice.visualPartyObservation!.review.panels.at(-1)!;
+      panel.lines[1]!.text = panel.lines[1]!.text.replace("Notre IBAN", "Note IBAN");
+      if (mode === "unknown heading") panel.lines[1]!.text = panel.lines[1]!.text.replace("Note IBAN", "Client IBAN");
+      if (mode === "changed IBAN") panel.lines[1]!.text = panel.lines[1]!.text.replace("0123 BIC", "0124 BIC");
+      if (mode === "changed BIC") panel.lines[1]!.text = panel.lines[1]!.text.replace("SYNTHFR1XXX", "AUTREFR1XXX");
+      if (mode === "changed holder") panel.lines[2]!.text = panel.lines[2]!.text.replace("SARL EXEMPLE", "SARL AUTRE");
+      if (mode === "appended recipient") panel.lines[1]!.text += " Client : AUTRE RESTAURANT";
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
+
+  it.each(["wrong enumeration", "different visual amount", "different visual due date", "missing native settlement", "missing native header"])(
+    "holds settlement enumeration formatting with %s", mode => {
+      const invoice = payment(), source = invoice.sourceContext!.nativePages[0]!;
+      const first = invoice.visualPartyObservation!.review.panels.at(-1)!.lines[0]!;
+      first.text = "1 échéance(s) 31/10/26 12,00 Virement";
+      if (mode === "wrong enumeration") first.text = "1 échéance(s) 2) 31/10/26 12,00 Virement";
+      if (mode === "different visual amount") first.text = first.text.replace("12,00", "13,00");
+      if (mode === "different visual due date") first.text = first.text.replace("31/10/26", "01/11/26");
+      if (mode === "missing native settlement") source.text = source.text.slice(0, source.text.indexOf("\n1 échéance(s)"));
+      if (mode === "missing native header") source.text = source.text.replace("75002 | VILLE FOURNISSEUR", "75002 | AUTRE VILLE");
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
 
   it.each(["foreign account holder", "buyer account holder", "different amount", "different due date", "changed bank observation", "unknown appended field"])(
     "holds settlement fields with %s", mode => {
