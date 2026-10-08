@@ -612,7 +612,8 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
           selectedInvoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => inferVisualPartyPanels(inputPages, hash, {
-          ...providerOptions, documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          ...providerOptions, ...(profile.provider === "openai" && !v3Selected ? { openaiVisualLiteralBoundaries: true as const } : {}),
+          documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(120_000, deadline - Date.now()),
         }));
         let unusableVisualResponse = false;
         const readParties = async (frameReinspection = false) => {

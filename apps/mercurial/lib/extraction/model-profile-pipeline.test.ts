@@ -192,6 +192,11 @@ describe("actual-reader profile pipeline", () => {
             "OpenAI financial response is invalid: complete, processedPages, invoices");
           expect({ ...direct, store: undefined, text: legacy.text, input: [legacy.input[0], direct.input[1]] })
             .toEqual({ ...legacy, store: undefined, input: [legacy.input[0], expectedUser] });
+        } else if (mode === "visual" && direct.max_output_tokens === 24_000) {
+          const system = direct.input[0].content[0].text as string;
+          expect(system.startsWith(legacy.input[0].content[0].text + "\nPreserve the actual physical printed line boundaries and literal spelling")).toBe(true);
+          expect(system).toContain("postcode and town printed on the same physical line stay together in one panel line");
+          expect({ ...direct, store: undefined, input: [legacy.input[0], direct.input[1]] }).toEqual({ ...legacy, store: undefined });
         } else expect({ ...direct, store: undefined }).toEqual({ ...legacy, store: undefined });
       });
     }

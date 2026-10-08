@@ -37,6 +37,7 @@ Do not output product rows, quantity/price/total fields, derived seller/buyer ob
 <OUTPUT_JSON_SCHEMA>
 ${JSON.stringify(z.toJSONSchema(responseSchema, { target: "draft-7" }))}
 </OUTPUT_JSON_SCHEMA>`;
+const OPENAI_LITERAL_BOUNDARIES = "\nPreserve the actual physical printed line boundaries and literal spelling in every complete party panel. A postcode and town printed on the same physical line stay together in one panel line. Do not split a printed locality row or join different physical rows. Keep the complete recipient, co-addressees, blank labels, legal identifiers, contacts, conflicting text and panel boundaries unchanged. Preserve complete literal invoice reference/date/page fields in their own source order; never add a missing number or reference to establish ownership. Source ambiguity remains an issue and cannot be repaired from expected identity.";
 const digest = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 function invalid(message: string): never { throw new ExtractionError("invalid_response", message); }
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length;
@@ -49,6 +50,7 @@ export interface VisualPartyProviderOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   frameReinspection?: boolean;
+  openaiVisualLiteralBoundaries?: true;
   documentId: string;
   invoices: ReadonlyArray<{ id: string; pages: readonly number[]; observedNumber?: string }>;
 }
@@ -57,6 +59,7 @@ export async function inferVisualPartyPanels(
   pages: PdfPage[], sourceHash: string, options: VisualPartyProviderOptions,
 ): Promise<VisualPartyObservation[]> {
   const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
+  if (options.openaiVisualLiteralBoundaries && profile.provider !== "openai") invalid("Literal OpenAI visual guidance requires direct OpenAI");
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
@@ -88,7 +91,8 @@ export async function inferVisualPartyPanels(
   ];
   if (options.frameReinspection) content.push({ type: "text", text: "Reinspect invoice frames independently from these original images. The previous combined frame could not establish source ownership. Preserve literal printed order and separate complete reference/date/page fragments; retain conflicts and all complete party panels. No previous quote or party interpretation is supplied." });
   for (const page of sourcePages) content.push({ type: "text", text: `ORIGINAL PAGE ${page.page}` }, { type: "image_url", image_url: { url: page.image! } });
-  const { endpoint, body } = buildProviderRequest(profile, SYSTEM, content, 24_000);
+  const system = options.openaiVisualLiteralBoundaries ? SYSTEM + OPENAI_LITERAL_BOUNDARIES : SYSTEM;
+  const { endpoint, body } = buildProviderRequest(profile, system, content, 24_000);
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Visual party request exceeds limit");
   const requestHash = digest(body);
   const remainingMs = deadline - Date.now();

@@ -28,6 +28,47 @@ function envelope(value: unknown = payload(), finish = "stop", model = MODEL) {
 function respond(value: unknown = payload()) { return async () => new Response(envelope(value)); }
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
+describe("explicit ordinary OpenAI visual line boundaries", () => {
+  it.each([false, true])("delivers literal locality/frame guidance on initial and reinspection (reinspect=%s)", async frameReinspection => {
+    let body: any;
+    await expect(inferVisualPartyPanels(pages, SOURCE, { ...options, provider: "openai", model: "gpt-6-luna", reasoningEffort: "medium", apiRegion: "global",
+      openaiVisualLiteralBoundaries: true, frameReinspection,
+      fetch: async (_url, init) => { body = JSON.parse(init!.body as string); return new Response("", { status: 403 }); },
+    })).rejects.toMatchObject({ code: "suspended" });
+    expect(body.text.format).toEqual({ type: "json_object" });
+    const system = body.input[0].content[0].text as string;
+    expect(system).toContain("Preserve the actual physical printed line boundaries and literal spelling");
+    expect(system).toContain("postcode and town printed on the same physical line stay together in one panel line");
+    expect(system).toContain("Do not split a printed locality row or join different physical rows");
+    expect(system).toContain("never add a missing number or reference to establish ownership");
+    expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK_NATIVE");
+  });
+  it("rejects the explicit OpenAI option for another provider before dispatch", async () => {
+    let calls = 0;
+    await expect(inferVisualPartyPanels(pages, SOURCE, { ...options, provider: "deepseek", model: MODEL, reasoningEffort: "high",
+      openaiVisualLiteralBoundaries: true, fetch: async () => { calls++; return new Response("", { status: 403 }); },
+    })).rejects.toMatchObject({ code: "invalid_response" });
+    expect(calls).toBe(0);
+  });
+  it.each([
+    ["openai", "gpt-6-luna", "medium", "global", "6afd03813f07b2aee020cab87f6beec4ce3355187aac410858d10a5d0ad258d2", "f9a23f85db226edf6e7409b5e0604052ed3f13f85f99f14fe3e82a80ee76e07a"],
+    ["openai", "gpt-6-luna", "high", "eu", "d8403af45c4008590196936f5edbe8cfeba1cad8aa93c23a1926dbb26aa17973", "89ce737bd775616ce93c70ef6113b573f1c6d31e018ff32e0f38ee94129c5d77"],
+    ["deepseek", "deepseek-v4.1-flash", "high", undefined, "eda6acf4b77fdc8dc5d702bd41abec3e81621dc01475d11744851a9f6fccf820", "96a4bbcbb5c205aad403682acf8bfd3f8b60ff5e03f5b55755a812a2a35f2d89"],
+    ["opencode-go", "gpt-6-luna", "max", undefined, "7fface6c78ca0aa2462e9c3312bb9a5fe4ceba8ccb8bab0d113f2d7bdcd318fd", "964512f2ed98fc91037853d3a2b286717046fa3e74efd249d45dd739e1c8b03d"],
+    ["opencode-go", "deepseek-v4.1-flash", "max", undefined, "98477a347fdb4a9f4d1d18f4375234b9994ac4a824fe727612cdca76920a6a67", "39b5a0bac6d74361dcd6538ea82b629f64bf9ce2b8977f0b177c6f2f151694ca"],
+  ] as const)("preserves whole default %s/%s/%s/%s request bytes", async (provider, model, reasoningEffort, apiRegion, initial, reinspect) => {
+    for (const frameReinspection of [false, true]) {
+      let body = "";
+      await expect(inferVisualPartyPanels([{ page: 1, text: "DO_NOT_LEAK_NATIVE", image: "data:image/png;base64,AA==" }], SOURCE, {
+        provider, model, reasoningEffort, apiRegion, frameReinspection, apiKey: "synthetic-key", documentId: "document-synthetic",
+        invoices: [{ id: "invoice-synthetic", pages: [1], observedNumber: "SYNTHETIC-HINT" }],
+        fetch: async (_url, init) => { body = init!.body as string; return new Response("", { status: 403 }); },
+      })).rejects.toMatchObject({ code: "suspended" });
+      expect(digest(body)).toBe(frameReinspection ? reinspect : initial);
+    }
+  });
+});
+
 describe("visual party observation adapter", () => {
   it("preserves complete literal panels and adds only server-generated provenance", async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-02-03T10:20:30.000Z"));
