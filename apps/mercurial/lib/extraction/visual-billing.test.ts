@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
-import { issuerName, label, neutralInvoiceMetadata, visualBillingCorroboration } from "./visual-billing";
+import { issuerName, label, neutralInvoiceMetadata, neutralPayment, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
 
@@ -31,6 +31,49 @@ function fixture(): ExtractedInvoice {
 const review = (invoice: ExtractedInvoice) => invoice.visualPartyObservation!.review;
 const buyer = (invoice: ExtractedInvoice) => review(invoice).panels[0]!;
 const native = (invoice: ExtractedInvoice) => invoice.sourceContext!.nativePages[0]!;
+
+describe("complete statutory settlement notices", () => {
+  const clauses = ["Escompte pour règlement anticipé : 2,5%",
+    "En cas de retard de paiement, une pénalité égale à 4 fois le taux d'intérêt légal sera exigible ( Arrêté du 17 février 2020 - article L. 123-45 du Code de",
+    "Commerce)", "Pour les professionnels, une indemnité forfaitaire de 55€ pour frais de recouvrement sera exigible (article D. 234-6 du Code de commerce)"];
+  it.each([clauses, [clauses.join(" ")], clauses.map(line => line.replaceAll("55€", "55 euros")),
+    clauses.map(line => line.replaceAll("L. 123-45", "R.123-45").replaceAll("forfaitaire de", "minimum forfaitaire de"))].map(lines => ({ lines })))("accounts for the whole statutory notice without changing any observation", ({ lines }) => {
+    const invoice = fixture();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    review(invoice).panels.push(panel("statutory-payment", lines, "payment"));
+    native(invoice).text += `\n${lines.join("\n")}`;
+    const before = JSON.stringify(invoice);
+    expect(neutralPayment(lines)).toBe(true);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["Camille Autre", "Client : Autre Entreprise", "12 rue des Tests", "TVA FR11111111111", "SIRET 11111111111111", "IBAN FR7612345987650123456789014", "Bénéficiaire : Autre Entreprise"])("retains the appended identity field %s", extra => {
+    expect(neutralPayment([...clauses, extra])).toBe(false);
+  });
+  it.each(["29 février 2020", "30 avril 2019", "31 janvier 2004"])("retains the complete valid date %s", date => {
+    expect(neutralPayment(clauses.map(line => line.replace("17 février 2020", date)))).toBe(true);
+  });
+  it.each([
+    ["2,5%", "-2,5%"], ["4 fois", "+4 fois"], ["55€", "-55€"],
+    ["17 février", "37 février"], ["février", "inconnu"],
+    ["17 février 2020", "31 février 2020"], ["17 février 2020", "31 avril 2019"],
+    ["17 février 2020", "29 février 2019"], ["17 février 2020", "29 février 1900"],
+    ["Arrêté du", "Contrat du"], ["L. 123-45", "L. 123-45 Client Autre"],
+    ["Code de commerce", "Code de commerce TVA FR11111111111"],
+    ["(article D. 234-6 du Code de commerce)", ""],
+  ] as const)("keeps an unsupported whole statutory value held: %s -> %s", (value, replacement) => {
+    expect(neutralPayment(clauses.map(line => line.replaceAll(value, replacement)))).toBe(false);
+  });
+  it.each(["observation", "review", "panel"])("cannot clear %s uncertainty with a statutory notice", level => {
+    const invoice = fixture();
+    const terms: VisualPartyReview["panels"][number] = panel("statutory-payment", clauses, "payment");
+    review(invoice).panels.push(terms);
+    if (level === "observation") invoice.visualPartyObservation!.issues.push("unresolved source");
+    if (level === "review") review(invoice).issues.push("unresolved source");
+    if (level === "panel") terms.issues.push("unresolved source");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
 
 function interleavedLayout(kind: "sage" | "farm"): ExtractedInvoice {
   const invoice = fixture();
@@ -68,6 +111,69 @@ describe("complete interleaved native headers", () => {
     const invoice = interleavedLayout(kind), before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-postal-v1", reasons: [] });
     expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it("corroborates the entire interleaved header when the optional delivery date is not printed", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("Date de livraison : 01/09/2026\n", "");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("keeps a source truncated after its valid delivery date held without throwing", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.split("\nCode | Description")[0]!;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["Date de livraison :", "Date de livraison : 99/99/2026", "Date de livraison : 01/09/2026 | Client : Autre", "Client : Autre"])("keeps an unknown or incomplete row before the goods table held: %s", row => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("Date de livraison : 01/09/2026", row);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["sage", "farm"] as const)("consumes a preserved blank final discount cell as absent in %s", kind => {
+    const invoice = interleavedLayout(kind);
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(invoice.lines[0]!.discounts).toEqual([]);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["0", "10", "unknown", "Client : Autre Entreprise", " | Client : Autre Entreprise"])("keeps a nonempty or extra discount field from disappearing: %s", tail => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", `ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ${tail}`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["0", "10"])("does not establish an observed %s percent discount from a blank cell", value => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ");
+    invoice.lines[0]!.discounts = [{ kind: "percent", value, evidence: [{ page: 1, text: `Remise ${value}%` }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it("still consumes an explicitly printed zero discount only with its own observation", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | 0");
+    invoice.lines[0]!.discounts = [{ kind: "percent", value: "0", evidence: [{ page: 1, text: "Remise 0%" }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+
+  it.each(["", " | ", " | 0"])("does not borrow Code table roles from the Bio table heading: %s", tail => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text
+      .replace("Code | Description | Qté | P.U. HT | Montant HT | TVA | % Rem", "Ref | Désignation | Bio | Prix HT | Quantité | Montant € HT TVA")
+      .replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", `ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5${tail}`);
+    if (tail === " | 0") invoice.lines[0]!.discounts = [{ kind: "percent", value: "0", evidence: [{ page: 1, text: "Remise 0%" }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each([true, false])("binds the farm body only to its own complete table heading (matching=%s)", matching => {
+    const invoice = interleavedLayout("farm");
+    if (matching) native(invoice).text = native(invoice).text.replace("Code | Description | Qté | P.U. HT | Montant HT | TVA | % Rem", "Ref | Désignation | Bio | Prix HT | Quantité | Montant € HT TVA");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Oui | 10 €/kg | 1 1 kg | 10 5.5\nProduit synthétique");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(matching);
   });
   it.each(["sage", "farm"] as const)("retains a later competing recipient after the %s header", kind => {
     const invoice = interleavedLayout(kind);
@@ -154,6 +260,19 @@ describe("whole buyer legal and postal fields", () => {
     buyer(invoice).lines.pop(); native(invoice).text = native(invoice).text.replace("\nSIRET : 12345678900001", "");
     invoice.buyer.taxId = null;
     expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+  });
+  it("corroborates the complete literal two-line buyer VAT field through visual and native source checks", () => {
+    const invoice = legalFixture();
+    const fields = ["Numéro de TVA :", "FR00123456789"];
+    buyer(invoice).lines.splice(-1, 1, ...fields.map(text => ({ text, tag: "other" as const })));
+    native(invoice).text = native(invoice).text.replace("SIRET : 12345678900001", fields.join("\n"));
+    invoice.buyer.taxId = printed("FR00123456789", fields.join("\n"));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+    delete invoice.visualPartyObservation;
+    invoice.evidence.push(...invoice.sourceContext!.nativePages);
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(true);
   });
   it.each([
     ["foreign registration", "SIRET : 98765432100001"],
@@ -343,6 +462,56 @@ it("allows a complete shipping copy containing only the same buyer and explicit 
 it("matches an approved name even when it is the second alias in the same postal record", () => {
   const configured = structuredClone(identity); configured.buyerPostalIdentities![0]!.buyerNames.unshift("Restaurant témoin");
   expect(visualBillingCorroboration(fixture(), configured).supported).toBe(true);
+});
+describe("source-selected configured postal spellings", () => {
+  it.each(["12 rue des Tests", "12 rue des Test"])("selects the unique complete configured address %s for an overlapping name", address => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-confirmed-spelling-v2", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    native(invoice).text = native(invoice).text.replace("12 rue des Tests", address);
+    buyer(invoice).lines[3]!.text = address;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured)).toEqual({ supported: true,
+      identityVersion: address === "12 rue des Tests" ? "synthetic-postal-v1" : "synthetic-confirmed-spelling-v2", reasons: [] });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("keeps identical matching configured records ambiguous", () => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!), version: "synthetic-duplicate" });
+    expect(visualBillingCorroboration(fixture(), configured).supported).toBe(false);
+  });
+  it("keeps overlapping postal variants unresolved without configured country facts", () => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities![0]!.countryNames = [];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-country-unestablished", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    const invoice = fixture(); buyer(invoice).lines.pop();
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
+  it.each(["source differs from selected panel", "foreign postcode", "two different selected addresses"])("retains the conflict when %s", mode => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-confirmed-spelling-v2", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    if (mode === "source differs from selected panel") buyer(invoice).lines[3]!.text = "12 rue des Test";
+    if (mode === "foreign postcode") buyer(invoice).lines[4]!.text = "75002 Ville Exemple";
+    if (mode === "two different selected addresses") {
+      review(invoice).panels.push(panel("second-buyer", ["Restaurant synthétique", "12 rue des Test", "75001 Ville Exemple"], "billing_recipient"));
+      review(invoice).selectedBillingPanelIds.push("second-buyer");
+    }
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
+  it.each(["different legal identity", "different country"])("does not resolve overlapping aliases across %s", mode => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-competing-entity", addressLines: ["12 rue des Test", "75001 Ville Exemple"],
+      ...(mode === "different legal identity" ? { legalIds: [{ kind: "fr_vat" as const, value: "FR00987654321" }] }
+        : { countryNames: ["Belgique"] }) });
+    expect(visualBillingCorroboration(fixture(), configured).supported).toBe(false);
+  });
 });
 for (const [name, change] of [
   ["multiline attention hiding another recipient", (i: ExtractedInvoice) => { buyer(i).lines[2]!.text += "\nAutre Entreprise"; }],
@@ -667,6 +836,92 @@ describe("layout review configured branding identities", () => {
     if (withRecord) configured.buyerPostalIdentities!.push({ version: "other-record-v1", sourceUrl: "https://example.org/registry/other",
       buyerNames: [name], addressLines: ["42 rue des Archives", "75003 Ville Exemple"], countryNames: ["France"] });
     review(invoice).panels[1]!.lines[1]!.text = "La table voisine";
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+
+describe("whole native brand with non-authoritative product-attribute captions", () => {
+  function brandedInvoice(): ExtractedInvoice {
+    const invoice = fixture(), name = "GAEC VERGERS LUMIERE - VERGER HORIZON";
+    invoice.seller.name = printed(name);
+    review(invoice).panels[1]!.lines = [{ text: name, tag: "name" }];
+    native(invoice).text = `${name}\n${native(invoice).text.replaceAll(sellerLines[0]!, name)}`;
+    return invoice;
+  }
+  function withLogo(caption: string, brand = ["VERGER HORIZON"]): ExtractedInvoice {
+    const invoice = brandedInvoice();
+    review(invoice).panels.push(panel("logo", [...brand, caption], "issuer"));
+    return invoice;
+  }
+  it.each([
+    ["Producteurs Bio", ["VERGER HORIZON", "PRODUCTEURS BIO DEPUIS 2008"]],
+    ["Verger Horizon", ["VERGER", "HORIZON", "GROWERS 100% ORGANIC SINCE 1993"]],
+    ["Verger Horizon", ["VERGER", "HORIZON"]],
+  ] as const)("retains the whole configured buyer phrase %s across the complete branding panel", (name, lines) => {
+    const invoice = brandedInvoice(), configured = structuredClone(identity);
+    configured.buyerNames.push(name);
+    review(invoice).panels.push(panel("logo", [...lines], "issuer"));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    ["CULTIVATEURS 80% LOCAUX DEPUIS 1974", ["VERGER HORIZON"]],
+    ["PRODUCTION 100% BIOLOGIQUE DEPUIS 2003", ["VERGER", "HORIZON"]],
+    ["GROWERS 100% ORGANIC SINCE 1993", ["VERGER HORIZON"]],
+    ["FABRICATION 75% ARTISANALE", ["VERGER HORIZON"]],
+    ["PRODUCTEURS BIO DEPUIS 1952", ["VERGER HORIZON"]],
+  ])("preserves whole ancillary caption %s beside the exact native trade brand", (caption, brand) => {
+    expect(visualBillingCorroboration(brandedInvoice(), identity).supported).toBe(true);
+    const invoice = withLogo(caption as string, brand as string[]), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "CONTRIBUTION 5% DEPUIS 1974", "PRODUCTEURS 100% JEAN DUPONT DEPUIS 1974",
+    "PRODUCTEURS 100% BIO JEAN DUPONT DEPUIS 1974", "PRODUCTEURS 100% BIO - SARL AUTRE DEPUIS 1974",
+    "REMISE 10% DEPUIS 1974", "PRODUCTEURS 100% BIO 1974", "PRODUCTEURS 101% BIO DEPUIS 1974",
+    "PRODUCTEURS 1000% BIO DEPUIS 1974", "PRODUCTEURS -5% BIO DEPUIS 1974",
+    "PRODUCTEURS +5% BIO DEPUIS 1974", "PRODUCTEURS 100% BIO DEPUIS -1974",
+    "PRODUCTEURS 100% BIO DEPUIS 01/01/1974", "PRODUCTEURS 100% BIO DEPUIS 12345",
+    "PRODUCTEURS 100% BIO DEPUIS 1974 | Client : Restaurant témoin", "PRODUCTEURS 100% BIO 8 rue Autre",
+    "PRODUCTEURS 100% BIO TVA FR11111111111", "PRODUCTEURS 100% BIO IBAN FR7612345987650123456789014",
+    "PRODUCTEURS 100% BIO BENEFICIAIRE AUTRE", "PRODUCTEURS 100% BIO CONTACT JEAN DUPONT",
+  ])("withholds the complete unclassified or conflicting caption %s", caption => {
+    const invoice = withLogo(caption), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["HORIZON", "VERGER", "VERGER HORIZON AUTRE"])("does not establish a brand from the substring or extended name %s", brand => {
+    expect(visualBillingCorroboration(withLogo("PRODUCTEURS 100% BIO DEPUIS 1974", [brand]), identity).supported).toBe(false);
+  });
+  it.each(["billing_recipient", "shipping", "payment", "contact"] as const)("retains an explicitly hypothesized %s logo scope", role => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).panels.at(-1)!.roleHypothesis = role;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["name", "address", "legal_id", "label"] as const)("retains a caption reported as %s", tag => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).panels.at(-1)!.lines.at(-1)!.tag = tag;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not substitute a logo and attribute caption for the selected full issuer", () => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).selectedIssuerPanelIds = ["logo"];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["uncertain", "extra_person", "no_native_heading", "other_native_heading", "conflicting_legal", "wrong_postal", "configured_buyer"])("does not bypass %s with a product-attribute caption", reason => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974"), configured = structuredClone(identity);
+    const logo = review(invoice).panels.at(-1)!;
+    if (reason === "uncertain") logo.issues.push("Unresolved ownership");
+    if (reason === "extra_person") logo.lines.push({ text: "Camille Autre", tag: "other" });
+    if (reason === "no_native_heading") invoice.sourceContext!.nativePages = [];
+    if (reason === "other_native_heading") native(invoice).text = native(invoice).text.replace(/^GAEC VERGERS LUMIERE - VERGER HORIZON/u, "GAEC AUTRE - AUTRE HORIZON");
+    if (reason === "conflicting_legal") review(invoice).panels[2]!.lines.at(-1)!.text = "TVA FR11111111111";
+    if (reason === "wrong_postal") review(invoice).panels[2]!.lines[0]!.text = "28 avenue Autre";
+    if (reason === "configured_buyer") configured.buyerNames.push(logo.lines.at(-1)!.text);
     const before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
     expect(JSON.stringify(invoice)).toBe(before);
@@ -1146,6 +1401,22 @@ describe("whole glued invoice-number marker anchors", () => {
     native(invoice).text = native(invoice).text.replace("Facture SYN-2026-001", quote);
     return invoice;
   };
+
+  it.each([
+    "Numéro de facture OTHER", "Numéro de facture unreadable", "Numéro de facture",
+    "Numéro de facture :", "Numéro de facture OTHER | Client : Autre",
+    "Numéro de facture 915007 Client : Autre", "N°Facture OTHER", "N°Facture",
+  ].flatMap(field => (["native", "visual"] as const).map(surface => ({ field, surface }))))(
+    "keeps full billing corroboration from hiding another explicitly numbered $surface field: $field", ({ field, surface }) => {
+    const invoice = numbered("Numéro de facture 915007");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    if (surface === "native") native(invoice).text += `\n${field}`;
+    else review(invoice).panels.push(panel("other-numbered-field", [field]));
+    const before = JSON.stringify(invoice);
+    if (surface === "visual") expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
   it.each(["FACTURE N°915007 du : 01/09/26", "Facture N°915007", "Invoice #915007", "Facture n°915007 du 2026-09-01"])("binds a complete matching %s frame without rewriting native or visual text", quote => {
     const invoice = numbered(quote); const before = JSON.stringify(invoice);
     expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(true);

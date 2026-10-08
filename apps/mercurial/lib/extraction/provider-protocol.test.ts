@@ -12,6 +12,19 @@ describe("provider wire protocol", () => {
     expect(request.endpoint).toBe("https://opencode.ai/zen/go/v1/responses");
     expect(JSON.parse(request.body)).toEqual({ model: "gpt-6-luna", reasoning: { effort: "max" }, max_output_tokens: 24000, text: { format: { type: "json_object" } }, stream: false, input: [{ role: "system", content: [{ type: "input_text", text: "UNCHANGED SYSTEM" }] }, { role: "user", content: [{ type: "input_text", text: parts[0]!.text }, { type: "input_image", image_url: "data:image/png;base64,AA==" }, { type: "input_text", text: "second source" }] }] });
   });
+  it("direct OpenAI sends the unchanged source parts in stateless Responses JSON mode", () => {
+    const request = buildProviderRequest(resolveModelProfile("gpt-6-luna", "openai", "max", "global"), "UNCHANGED JSON SYSTEM", parts, 48000);
+    expect(request.endpoint).toBe("https://api.openai.com/v1/responses");
+    expect(JSON.parse(request.body)).toEqual({ model: "gpt-6-luna", reasoning: { effort: "max" }, max_output_tokens: 48000,
+      text: { format: { type: "json_object" } }, stream: false, store: false,
+      input: [{ role: "system", content: [{ type: "input_text", text: "UNCHANGED JSON SYSTEM" }] },
+        { role: "user", content: [{ type: "input_text", text: "PAGE 1\nfull native source hash abc" },
+          { type: "input_image", image_url: "data:image/png;base64,AA==" }, { type: "input_text", text: "second source" }] }] });
+    const profile = resolveModelProfile("gpt-6-luna", "openai", "max", "global");
+    expect(parseProviderEnvelope(completed(), profile)).toEqual({ model: "gpt-6-luna", text: '{"complete":true}' });
+    expect(() => parseProviderEnvelope({ ...completed(), status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }, profile))
+      .toThrow(expect.objectContaining({ code: "incomplete" }));
+  });
   it("accepts_completed_response_with_reasoning", () => {
     expect(parseProviderEnvelope({ ...completed(), usage: { output_tokens: 2 } }, resolveModelProfile("gpt-6-luna"))).toEqual({ model: "gpt-6-luna", text: '{"complete":true}' });
     expect(parseProviderEnvelope({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop", message: { content: "{}" } }] }, resolveModelProfile("deepseek-v4.1-flash"))).toEqual({ model: "deepseek-v4.1-flash", text: "{}" });

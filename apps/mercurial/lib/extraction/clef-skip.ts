@@ -1,5 +1,6 @@
 import type { ExtractedInvoice, PdfSource } from "../contracts";
-import type { ClefScreeningReceipt } from "./clef-receipt";
+import { clefScreeningReceiptSchema, type ClefScreeningReceipt } from "./clef-receipt";
+import { invoiceScreeningReceiptSchema, type InvoiceScreeningReceipt } from "./screening-receipt";
 import type { PdfPage } from "./pdf";
 
 const fold = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/gu, "")
@@ -40,15 +41,18 @@ function nativeMarketing(page: PdfPage): boolean {
     && rows.slice(4).every(row => /^produit [\p{L}\d '()-]{1,120} propose au tarif de \d{1,8}(?:[.,]\d{1,2})? eur\.$/u.test(row));
 }
 
-/** Clef corroborates complete native non-invoice source; confidence is not a gate. */
-export function qualifiedClefNonInvoice(source: Pick<PdfSource, "id" | "hash">, pages: PdfPage[],
-  receipt: ClefScreeningReceipt): ExtractedInvoice | null {
-  const result = receipt.result;
-  if (receipt.documentId !== source.id || receipt.sourceHash !== source.hash || !pages.length || pages.length > 4
+/** Private screening corroborates complete native non-invoice source; confidence is not a gate. */
+export function qualifiedScreeningNonInvoice(source: Pick<PdfSource, "id" | "hash">, pages: PdfPage[],
+  receipt: ClefScreeningReceipt | InvoiceScreeningReceipt): ExtractedInvoice | null {
+  const parsed = "provider" in receipt ? invoiceScreeningReceiptSchema.safeParse(receipt) : clefScreeningReceiptSchema.safeParse(receipt);
+  if (!parsed.success) return null;
+  const verified = parsed.data;
+  const result = verified.result;
+  if (verified.documentId !== source.id || verified.sourceHash !== source.hash || !pages.length || pages.length > 4
     || result.documentType.choice !== "other" || result.readability.choice !== "readable"
-    || result.pages.length !== pages.length || receipt.images.length !== pages.length
+    || result.pages.length !== pages.length || verified.images.length !== pages.length
     || pages.some((page, index) => page.page !== index + 1 || result.pages[index] !== page.page
-      || receipt.images[index]?.page !== page.page || !page.text.trim() || page.text.length > 8192
+      || verified.images[index]?.page !== page.page || !page.text.trim() || page.text.length > 8192
       || /[\u0000\uD800-\uDFFF]/u.test(page.text) || transaction.test(fold(page.text)))) return null;
   const kind = pages.every(page => nativeGiftCard(page.text)) ? "gift_card"
     : pages.every(nativeMarketing) ? "marketing" : null;
@@ -61,3 +65,5 @@ export function qualifiedClefNonInvoice(source: Pick<PdfSource, "id" | "hash">, 
     evidence: pages.map(({ page, text }) => ({ page, text })),
     issues: ["classification_only_non_invoice", `source_supported_screening_${kind}`] };
 }
+/** Historical name retained for callers using the Clef-only adapter. */
+export const qualifiedClefNonInvoice = qualifiedScreeningNonInvoice;

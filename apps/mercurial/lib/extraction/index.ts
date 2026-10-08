@@ -1,15 +1,17 @@
 import { recordNativeSourceV3Selection, runNativeSourceV3Session, prepareNativeSourceV3Context, type NativeSourceV3Capability } from "./source-proof-receipts";
 import { buildNativeSourceV3Registry } from "./native-source-v3";
 import { inferNativeSourceV3 } from "./native-party-atom-provider";
-import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
+import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
 import { createHash } from "node:crypto";
 import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionModel, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
 import { ExtractionError, ProviderModelMismatchError } from "./errors";
 import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
 import { PDF_LIMITS, readPdf, renderPdfPage, renderPdfPageJpeg, type PdfPage } from "./pdf";
-import { ClefScreeningError, readClefConfig, screenInvoiceWithClef } from "./clef";
+import { ClefScreeningError, screenInvoiceWithClef } from "./clef";
+import { DecisionsScreeningError, readScreeningConfig, screenInvoiceWithDecisions } from "./decisions";
+import type { InvoiceScreeningReceipt } from "./screening-receipt";
 import type { ClefScreeningReceipt } from "./clef-receipt";
-import { qualifiedClefNonInvoice } from "./clef-skip";
+import { qualifiedScreeningNonInvoice } from "./clef-skip";
 import { responseSchema } from "./response-schema";
 import { reviewFindings, reviewReasons } from "./review";
 import { withNativeBillingEvidence } from "./billing";
@@ -39,6 +41,7 @@ export interface ExtractionDependencies {
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   reasoningEffort?: InvoiceAiReasoningEffort;
+  apiRegion?: InvoiceAiApiRegion;
   partyReviewMode?: "native" | "visual";
   providerFetch?: typeof globalThis.fetch;
   timeBudgetMs?: number;
@@ -48,6 +51,7 @@ export interface ExtractionDependencies {
   renderPage?: (bytes: Uint8Array, page: number, signal?: AbortSignal) => Promise<string>;
   renderJpegPage?: (bytes: Uint8Array, page: number, signal?: AbortSignal) => Promise<string>;
   clefFetch?: typeof globalThis.fetch;
+  screeningFetch?: typeof globalThis.fetch;
   infer?: (pages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => Promise<unknown>;
   inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
   inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => Promise<unknown>;
@@ -262,15 +266,15 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
   return extractInvoicesInSession(source, dependencies, v3Selected);
 }
 async function extractInvoicesInSession(source: PdfSource, dependencies: ExtractionDependencies, v3Selected: boolean): Promise<ExtractionResult> {
-  let clefConfig;
-  try { clefConfig = readClefConfig(); }
-  catch { throw new ExtractionError("invalid_response", "Invalid Clef screening configuration"); }
-  const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort);
+  let screeningConfig;
+  try { screeningConfig = readScreeningConfig(); }
+  catch { throw new ExtractionError("invalid_response", "Invalid invoice screening configuration"); }
+  const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort, dependencies.apiRegion);
   const partyReviewMode = dependencies.partyReviewMode === undefined
     ? process.env.INVOICE_AI_PARTY_REVIEW_MODE ?? "native" : dependencies.partyReviewMode;
   if (partyReviewMode !== "native" && partyReviewMode !== "visual")
     throw new ExtractionError("invalid_response", "Unsupported invoice AI party review mode");
-  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic };
+  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, apiRegion: profile.apiRegion, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic };
   const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
@@ -312,32 +316,45 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
     if (!pages.length || pages.some((page, index) => page.page !== index + 1)) throw new ExtractionError("incomplete", "PDF pages are missing");
     if (pages.length > PDF_LIMITS.pages) throw new ExtractionError("limit", "PDF exceeds page limit");
     let clefScreening: ClefScreeningReceipt | undefined;
+    let invoiceScreening: InvoiceScreeningReceipt | undefined;
     // Longer supported PDFs use complete ordinary extraction. Never screen a
     // prefix and present its classification as covering the whole document.
-    if (clefConfig && pages.length <= 4) {
+    if (screeningConfig && pages.length <= 4) {
       if (sha256(bytes) !== source.hash || !dependencies.trustedIdentity)
-        throw new ExtractionError("invalid_response", "Clef screening requires verified source identity and configured buyer identity");
+        throw new ExtractionError("invalid_response", "Invoice screening requires verified source identity and configured buyer identity");
       const render = dependencies.renderJpegPage ?? renderPdfPageJpeg;
       const images: { page: number; image: string }[] = [];
       for (const page of pages) images.push({ page: page.page,
         image: await withinBudget(() => render(bytes, page.page, controller.signal)) });
       try {
-        const result = await withinBudget(() => screenInvoiceWithClef({ pageCount: pages.length, pages: images,
-          trustedIdentity: dependencies.trustedIdentity! }, { config: clefConfig, fetch: dependencies.clefFetch, signal: controller.signal }));
-        clefScreening = { documentId: source.id, sourceHash: source.hash, observedAt: new Date().toISOString(), result,
-          images: images.map(image => ({ page: image.page, sha256: sha256(Buffer.from(image.image.split(",")[1]!, "base64")) })) };
+        const document = { pageCount: pages.length, pages: images, trustedIdentity: dependencies.trustedIdentity! };
+        // Image bytes are hashed only after the adapter has accepted complete
+        // membership and canonical bounded JPEG data URLs.
+        const bindings = () => ({ documentId: source.id, sourceHash: source.hash, observedAt: new Date().toISOString(),
+          images: images.map(image => ({ page: image.page, sha256: sha256(Buffer.from(image.image.split(",")[1]!, "base64")) })) });
+        if (screeningConfig.provider === "openai-decisions") {
+          const screened = await withinBudget(() => screenInvoiceWithDecisions(document, {
+            config: screeningConfig, fetch: dependencies.screeningFetch, signal: controller.signal }));
+          invoiceScreening = { ...bindings(), version: 1, provider: "openai-decisions", model: "gpt-6-luna", region: screeningConfig.region, ...screened };
+        } else {
+          const result = await withinBudget(() => screenInvoiceWithClef(document, { config: screeningConfig,
+            fetch: dependencies.clefFetch ?? dependencies.screeningFetch, signal: controller.signal }));
+          clefScreening = { ...bindings(), result };
+        }
       } catch (error) {
-        if (error instanceof ClefScreeningError)
+        if (error instanceof ClefScreeningError || error instanceof DecisionsScreeningError)
           throw new ExtractionError(error.code === "configuration" || error.code === "invalid_request" ? "invalid_response" : error.code, error.message);
         throw error;
       }
     }
-    const nonInvoice = clefScreening && qualifiedClefNonInvoice(source, pages, clefScreening);
+    const screeningReceipt = invoiceScreening ?? clefScreening;
+    const screeningFields = invoiceScreening ? { invoiceScreening } : clefScreening ? { clefScreening } : {};
+    const nonInvoice = screeningReceipt && qualifiedScreeningNonInvoice(source, pages, screeningReceipt);
     if (nonInvoice) {
       const invoices = parseCompleteResponse({ complete: true, processedPages: pages.map(page => page.page),
         invoices: [nonInvoice] }, source, pages, profile.model);
       assertBudget();
-      return { documentId: source.id, invoices: invoices.map(invoice => attachReviewFindings({ ...invoice, clefScreening }, dependencies.trustedIdentity)),
+      return { documentId: source.id, invoices: invoices.map(invoice => attachReviewFindings({ ...invoice, ...screeningFields }, dependencies.trustedIdentity)),
         pageCount: pages.length, complete: true, issues: [] };
     }
     const infer = dependencies.infer ?? ((inputPages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => {
@@ -630,7 +647,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       preserveIdentities(identities, invoices);
     }
     const result = { documentId: source.id, invoices: invoices.map((invoice) => attachReviewFindings(
-      clefScreening ? { ...invoice, clefScreening } : invoice, dependencies.trustedIdentity, capabilities.get(invoice.id))), pageCount: pages.length, complete: true as const, issues: [] };
+      { ...invoice, ...screeningFields }, dependencies.trustedIdentity, capabilities.get(invoice.id))), pageCount: pages.length, complete: true as const, issues: [] };
     assertBudget();
     return result;
   } finally {

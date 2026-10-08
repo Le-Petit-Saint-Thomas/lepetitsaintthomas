@@ -64,12 +64,13 @@ export interface ImportDependencies {
   model?: ExtractionModel;
   reasoningEffort?: InvoiceAiReasoningEffort;
   providerFetch?: typeof globalThis.fetch;
+  screeningFetch?: typeof globalThis.fetch;
   db?: PrismaClient;
   timeLimitMs?: number;
   beforeEnqueueCommit?: (tx: MercurialTransaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "screeningFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -451,7 +452,7 @@ export async function processNextImport(
                 return bytes;
               },
             },
-            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: EXTRACTION_TIMEOUT_MS, signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, onProviderDiagnostic },
+            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: EXTRACTION_TIMEOUT_MS, signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
             );
             return capture ? capture.run(extraction) : extraction();
           }),

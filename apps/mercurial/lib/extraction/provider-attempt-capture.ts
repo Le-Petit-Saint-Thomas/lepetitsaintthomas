@@ -1,7 +1,7 @@
 // Server-only Node instrumentation; no logger, provider, database or network dependency.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import type { ModelProfile } from "./model-profile";
+import { supportsReasoningEffort, type ModelProfile } from "./model-profile";
 
 export type ProviderUsage = { inputTokens: number; outputTokens: number; reasoningTokens: number | null };
 const stages = ["financial", "financial-recovery", "role", "native-party", "native-party-atom", "visual-party"] as const;
@@ -47,7 +47,8 @@ export function sanitizeProviderDiagnostic(input: unknown): ProviderCallDiagnost
     || value.httpStatus !== null && (!Number.isInteger(value.httpStatus) || (value.httpStatus as number) < 100 || (value.httpStatus as number) > 599)
     || value.responseBytes !== null && !bounded(value.responseBytes)
     || value.finishCategory !== null && !finishes.includes(value.finishCategory as never)) return null;
-  const validProfile = value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && ["high", "max"].includes(value.effort as string)
+  const validProfile = value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && supportsReasoningEffort("deepseek", value.effort)
+    || value.provider === "openai" && value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses" && supportsReasoningEffort("openai", value.effort)
     || value.provider === "opencode-go" && value.effort === "max" && (value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-v4.1-flash" && value.protocol === "chat-completions"
       || value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses");
   if (!validProfile) return null;

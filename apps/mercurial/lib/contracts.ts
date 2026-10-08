@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decimalSchema, nonnegativeDecimalSchema } from "./decimal-contract";
 import { clefScreeningReceiptSchema } from "./extraction/clef-receipt";
+import { invoiceScreeningReceiptSchema } from "./extraction/screening-receipt";
 import { nativePartyCatalogSchema } from "./extraction/native-source";
 export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction/native-source";
 export type { NativeLayout, NativePartyCatalog } from "./extraction/native-source";
@@ -222,6 +223,7 @@ export const extractedInvoiceSchema = z.strictObject({
   documentId: id,
   pages: z.array(z.number().int().positive()).min(1),
   clefScreening: clefScreeningReceiptSchema.optional(),
+  invoiceScreening: invoiceScreeningReceiptSchema.optional(),
   // Added only by the server from the complete PDF/assignment result. An
   // exclusive assignment is not proof that the source contains one invoice.
   // Native pages are complete, unaltered and bounded; visual quotes never enter

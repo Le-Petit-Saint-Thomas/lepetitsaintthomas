@@ -1,6 +1,6 @@
 import type { AssessmentIdentity, ExtractedInvoice } from "../contracts";
 import Decimal from "decimal.js";
-import { buyerLegalField, buyerLegalFieldsAgree } from "./buyer-legal-fields";
+import { buyerLegalField, buyerLegalFieldsAgree, sameBuyerLegalIdentity } from "./buyer-legal-fields";
 import { boundedSourceEmail, boundedSourceStreet, invoiceCustomerBox, invoiceFramesAgree } from "./visual-source";
 import { matchesBuyerName } from "../buyer-name";
 
@@ -352,8 +352,9 @@ export function nativeCustomerBoxBilling(invoice: ExtractedInvoice, identity?: A
   const box = invoiceCustomerBox(page.text, invoice.number.value, invoice.date.value);
   const matches = identity.buyerPostalIdentities?.filter(record => matchesBuyerName(invoice.buyer.name!.value, record.buyerNames)) ?? [];
   const exact = matches.filter(record => record.buyerNames.some(name => canonical(name) === canonical(invoice.buyer.name!.value)));
-  const records = exact.length ? exact : matches.filter(record => box && record.addressLines.length === 2
-    && record.addressLines.every((address, index) => canonical(address) === canonical(box.recipient[index + 1]!)));
+  const candidates = exact.length ? exact : matches;
+  const records = candidates.length > 1 && sameBuyerLegalIdentity(candidates) ? candidates.filter(record => box && record.addressLines.length === 2
+    && record.addressLines.every((address, index) => canonical(address) === canonical(box.recipient[index + 1]!))) : candidates;
   if (!box || records.length > 1 || matches.length > 0 && records.length !== 1
     || !invoiceFramesAgree(page.text, invoice.number.value, false, invoice.date.value)) return false;
   const legal = buyerLegalField(box.recipient[3]!);
