@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { crc32 } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
 import { hasVisibleInk } from "../testing/rendered-text";
 import { loadImage } from "@napi-rs/canvas";
-import { layoutText, readPdf, renderPdfPage, renderPdfPageJpeg } from "./pdf";
+import { PDF_LIMITS, layoutText, readPdf, renderPdfPage, renderPdfPageJpeg } from "./pdf";
 
 function hybridPdf(): Buffer {
   const stream = "BT /F1 11 Tf 40 760 Td (FACTURE FOURNISSEUR REFERENCE ABC-123 DU 18 SEPTEMBRE 2026 DESTINATAIRE RESTAURANT TEST) Tj ET\n40 400 200 200 re f\nq 300 0 0 300 60 400 cm /Im1 Do Q";
@@ -97,12 +97,12 @@ function financialTable(): { header: PositionedText[]; row: PositionedText[] } {
 }
 
 /** Real positioned PDF.js input, generated entirely from invented labels and values. */
-function positionedPdf(items: PositionedText[]): Buffer {
+function positionedPdf(items: PositionedText[], width = 850, height = 800): Buffer {
   const escape = (value: string) => value.replace(/([()\\])/g, "\\$1");
   const stream = items.map(item => `BT /F1 ${item.height} Tf ${item.scale ?? 100} Tz ${item.x} ${item.y} Td (${escape(item.str)}) Tj ET`).join("\n");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 850 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
     `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   ];
@@ -116,6 +116,36 @@ function positionedPdf(items: PositionedText[]): Buffer {
   pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}`;
   pdf += `trailer << /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(pdf, "latin1");
+}
+
+/** Invented deterministic scan: every page retains the full RGB raster. */
+function rasterScanPdf(pages: number, noisyRows: number, width = 900, height = 1200): Buffer {
+  const raster = Buffer.alloc(width * height * 3, 255);
+  let seed = 42;
+  for (let index = 0; index < width * noisyRows * 3; index++) {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    raster[index] = seed & 255;
+  }
+  const compressed = deflateSync(raster);
+  const pointWidth = width / 1.5, pointHeight = height / 1.5;
+  const stream = Buffer.from(`q ${pointWidth} 0 0 ${pointHeight} 0 0 cm /Im0 Do Q\n`);
+  const content = pages + 3, image = pages + 4;
+  const objects = [
+    Buffer.from("<< /Type /Catalog /Pages 2 0 R >>"),
+    Buffer.from(`<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, index) => `${index + 3} 0 R`).join(" ")}] /Count ${pages} >>`),
+    ...Array.from({ length: pages }, () => Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pointWidth} ${pointHeight}] /Contents ${content} 0 R /Resources << /XObject << /Im0 ${image} 0 R >> >> >>`)),
+    Buffer.concat([Buffer.from(`<< /Length ${stream.length} >>\nstream\n`), stream, Buffer.from("endstream")]),
+    Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${compressed.length} >>\nstream\n`), compressed, Buffer.from("\nendstream")]),
+  ];
+  const chunks = [Buffer.from("%PDF-1.4\n")], offsets: number[] = [];
+  let length = chunks[0]!.length;
+  for (const [index, object] of objects.entries()) {
+    offsets.push(length);
+    const chunk = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`), object, Buffer.from("\nendobj\n")]);
+    chunks.push(chunk); length += chunk.length;
+  }
+  chunks.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
+  return Buffer.concat(chunks);
 }
 
 /** A valid stored ZIP with two complete invented PDFs, never a real attachment. */
@@ -280,6 +310,73 @@ describe("Mercurial PDF reader", () => {
   });
   it("renders visible glyphs from a PDF using an unembedded standard font", async () => {
     expect(await hasVisibleInk(await renderPdfPage(syntheticInvoice(), 1))).toBe(true);
+  });
+  it("gives small legal text more PNG detail while retaining the bounded screening JPEG", async () => {
+    const bytes = positionedPdf([{ str: "SIRET 11111111100000 TVA FR00111111111", x: 40, y: 30, width: 150, height: 6 }], 600, 800);
+    const original = Buffer.from(bytes);
+    const png = await renderPdfPage(bytes, 1), jpeg = await renderPdfPageJpeg(bytes, 1);
+    const pngImage = await loadImage(Buffer.from(png.split(",")[1]!, "base64"));
+    const jpegImage = await loadImage(Buffer.from(jpeg.split(",")[1]!, "base64"));
+    expect(pngImage.width).toBeGreaterThanOrEqual(1400);
+    expect(pngImage.height).toBeGreaterThanOrEqual(1900);
+    expect(pngImage.width / pngImage.height).toBe(600 / 800);
+    expect(jpegImage.width).toBe(900);
+    expect(jpegImage.height).toBe(1200);
+    expect(await hasVisibleInk(png)).toBe(true);
+    expect(await hasVisibleInk(jpeg)).toBe(true);
+    expect(bytes).toEqual(original);
+  });
+  it("retains complete accepted large pages at the existing resolution", async () => {
+    const bytes = positionedPdf([{ str: "Page synthetique", x: 40, y: 30, width: 120, height: 12 }], 1600, 1300);
+    const png = await renderPdfPage(bytes, 1), jpeg = await renderPdfPageJpeg(bytes, 1);
+    const pngImage = await loadImage(Buffer.from(png.split(",")[1]!, "base64"));
+    const jpegImage = await loadImage(Buffer.from(jpeg.split(",")[1]!, "base64"));
+    expect(pngImage.width).toBe(2400);
+    expect(pngImage.height).toBe(1950);
+    expect(pngImage.width * pngImage.height).toBeLessThanOrEqual(10_000_000);
+    expect([jpegImage.width, jpegImage.height]).toEqual([pngImage.width, pngImage.height]);
+    expect(await hasVisibleInk(png)).toBe(true);
+  });
+  it("retains the ten-million-pixel cap when the existing resolution also exceeds it", async () => {
+    const bytes = positionedPdf([{ str: "Page synthetique", x: 40, y: 30, width: 120, height: 12 }], 2000, 2400);
+    await expect(renderPdfPage(bytes, 1)).rejects.toMatchObject({ code: "limit", retry: "never" });
+    await expect(renderPdfPageJpeg(bytes, 1)).rejects.toMatchObject({ code: "limit", retry: "never" });
+  });
+  it("retains a full scan whose detailed PNG exceeds the per-page byte cap", async () => {
+    const bytes = rasterScanPdf(1, 1200), original = Buffer.from(bytes);
+    const png = await renderPdfPage(bytes, 1), image = await loadImage(Buffer.from(png.split(",")[1]!, "base64"));
+    expect([image.width, image.height]).toEqual([900, 1200]);
+    expect(Buffer.from(png.split(",")[1]!, "base64").length).toBeLessThanOrEqual(PDF_LIMITS.imageBytes);
+    const pages = await readPdf(bytes);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.image).toBe(png);
+    expect(pages[0]!.text).toBe("");
+    expect(pages[0]!.nativeLayout).toBeUndefined();
+    expect(await hasVisibleInk(png)).toBe(true);
+    expect(bytes).toEqual(original);
+  }, 60_000);
+  it("retains every scan page by returning to the existing aggregate image budget", async () => {
+    const bytes = rasterScanPdf(16, 400), original = Buffer.from(bytes);
+    const pages = await readPdf(bytes);
+    expect(pages.map(page => page.page)).toEqual(Array.from({ length: 16 }, (_, index) => index + 1));
+    let total = 0;
+    for (const page of pages) {
+      expect(page.image).toMatch(/^data:image\/png;base64,/);
+      const image = await loadImage(Buffer.from(page.image!.split(",")[1]!, "base64"));
+      expect([image.width, image.height]).toEqual([900, 1200]);
+      total += Math.floor(page.image!.length * 0.75);
+      expect(page.text).toBe("");
+      expect(page.nativeLayout).toBeUndefined();
+    }
+    expect(total).toBeLessThanOrEqual(PDF_LIMITS.totalImageBytes);
+    expect(bytes).toEqual(original);
+  }, 60_000);
+  it("retains the per-page byte cap when the existing resolution also exceeds it", async () => {
+    await expect(renderPdfPage(rasterScanPdf(1, 1600, 1200, 1600), 1))
+      .rejects.toMatchObject({ code: "limit", retry: "never" });
+  });
+  it("retains the aggregate cap when all full pages at the existing resolution exceed it", async () => {
+    await expect(readPdf(rasterScanPdf(16, 450))).rejects.toMatchObject({ code: "limit", retry: "never" });
   });
   it("renders complete JPEG pages with visible text for Clef", async () => {
     const jpeg = await renderPdfPageJpeg(syntheticInvoice(), 1);

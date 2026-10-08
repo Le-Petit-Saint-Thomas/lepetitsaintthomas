@@ -22,12 +22,17 @@ const MAX_LAYOUT_BYTES = 2 * 1024 * 1024;
 let original;
 let bytes;
 
-async function render(pdf, number, jpeg = false) {
+async function render(pdf, number, jpeg = false, useDetail = true) {
   const page = await pdf.getPage(number);
-  const viewport = page.getViewport({ scale: 1.5 });
+  // Small legal identifiers need more detail in financial/party PNG views.
+  // Screening keeps its existing JPEG size; both retain the original limits.
+  const detailed = jpeg || !useDetail ? null : page.getViewport({ scale: 2.5 });
+  // Retain accepted large/UserUnit pages at the previous whole-page scale.
+  const scale = detailed && detailed.width * detailed.height <= MAX_PIXELS ? 2.5 : 1.5;
+  const viewport = page.getViewport({ scale });
   if (viewport.width * viewport.height > MAX_PIXELS) throw { code: "limit", message: "PDF page exceeds pixel limit" };
   const png = await renderPageAsImage(pdf, number, {
-    canvasImport: () => Promise.resolve(canvasModule), scale: 1.5,
+    canvasImport: () => Promise.resolve(canvasModule), scale,
   });
   if (jpeg) {
     const canvas = canvasModule.createCanvas ? canvasModule : canvasModule.default;
@@ -39,11 +44,15 @@ async function render(pdf, number, jpeg = false) {
     context.drawImage(image, 0, 0);
     const encoded = target.encodeSync("jpeg", 80);
     if (encoded.byteLength > MAX_IMAGE_BYTES) throw { code: "limit", message: "Rendered page exceeds image limit" };
-    return "data:image/jpeg;base64," + encoded.toString("base64");
+    return { image: "data:image/jpeg;base64," + encoded.toString("base64"), scale };
   }
+  // One bounded whole-page fallback retains previously accepted noisy scans.
+  if (png.byteLength > MAX_IMAGE_BYTES && scale > 1.5) return render(pdf, number, false, false);
   if (png.byteLength > MAX_IMAGE_BYTES) throw { code: "limit", message: "Rendered page exceeds image limit" };
-  return "data:image/png;base64," + Buffer.from(png).toString("base64");
+  return { image: "data:image/png;base64," + Buffer.from(png).toString("base64"), scale };
 }
+
+const imageBytes = (image) => Math.floor(image.length * 0.75);
 
 function layoutText(items) {
     const rows = [];
@@ -207,10 +216,12 @@ try {
     if (mode === "render" || mode === "render-jpeg") {
       if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > pdf.numPages)
         throw { code: "corrupt_pdf", message: "Invalid page number" };
-      process.stdout.write(JSON.stringify({ image: await render(pdf, pageNumber, mode === "render-jpeg") }));
+      process.stdout.write(JSON.stringify({ image: (await render(pdf, pageNumber, mode === "render-jpeg")).image }));
     } else {
       const pages = [];
       let totalImages = 0;
+      let useDetail = true;
+      const detailedPages = new Set();
       let totalText = 0;
       let layoutItems = 0;
       let layoutBytes = 0;
@@ -229,10 +240,22 @@ try {
         const text = usableNativeText(nativeText) ? nativeText : "";
         const operators = await page.getOperatorList();
         const hasRaster = operators.fnArray.some((operation) => imageOperations.has(operation));
-        const image = text.trim().length < 60 || hasRaster ? await render(pdf, number) : null;
-        if (image) {
-          totalImages += Math.floor(image.length * 0.75);
+        let rendered = text.trim().length < 60 || hasRaster ? await render(pdf, number, false, useDetail) : null;
+        if (rendered) {
+          totalImages += imageBytes(rendered.image);
+          if (totalImages > MAX_TOTAL_IMAGE_BYTES && useDetail) {
+            // Keep all pages at the original scale if their aggregate needs it.
+            // Actual scale tracking avoids a second retry of byte/pixel fallbacks.
+            useDetail = false;
+            for (const previous of pages) if (detailedPages.has(previous.page))
+              previous.image = (await render(pdf, previous.page, false, false)).image;
+            detailedPages.clear();
+            if (rendered.scale > 1.5) rendered = await render(pdf, number, false, false);
+            totalImages = pages.reduce((sum, previous) => sum + (previous.image ? imageBytes(previous.image) : 0), 0)
+              + imageBytes(rendered.image);
+          }
           if (totalImages > MAX_TOTAL_IMAGE_BYTES) throw { code: "limit", message: "Rendered PDF exceeds image limit" };
+          if (rendered.scale > 1.5) detailedPages.add(number);
         }
         let nativeLayout;
         if (text.trim() && content.items.length <= MAX_LAYOUT_ITEMS_PER_PAGE) {
@@ -264,7 +287,7 @@ try {
             if (layoutBytes + size <= MAX_LAYOUT_BYTES) { nativeLayout = candidate; layoutBytes += size; layoutItems += rawItems.length; }
           }
         }
-        pages.push({ page: number, text, image, ...(nativeLayout ? { nativeLayout } : {}) });
+        pages.push({ page: number, text, image: rendered?.image ?? null, ...(nativeLayout ? { nativeLayout } : {}) });
       }
       process.stdout.write(JSON.stringify({ pages }));
     }

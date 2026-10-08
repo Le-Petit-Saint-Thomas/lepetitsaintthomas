@@ -59,6 +59,8 @@ describe("visual party observation adapter", () => {
     expect(body.messages[0].content).toContain("Different VAT or registration identifiers for different parties are not a conflict by themselves");
     expect(body.messages[0].content).toContain("Do not assume every VAT field identifies the issuer");
     expect(body.messages[0].content).toContain("Unresolved ownership, unreadable identifiers or incompatible identifiers for the same established party remain issues");
+    expect(body.messages[0].content).toContain("selectedBillingPanelIds selects complete recipient name/address panels");
+    expect(body.messages[0].content).toContain("Preserve a standalone customer-account, payment-terms or VAT panel as separate unselected context");
     expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK");
     expect(JSON.stringify(body)).not.toContain("synthetic-test-key");
     expect(body.messages[1].content.filter((c: { type: string }) => c.type === "image_url")).toEqual([{ type: "image_url", image_url: { url: pages[0]!.image } }]);
