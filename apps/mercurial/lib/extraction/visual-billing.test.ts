@@ -70,6 +70,24 @@ describe("complete interleaved native headers", () => {
     expect(JSON.stringify(invoice)).toBe(before);
   });
 
+  it("corroborates the entire interleaved header when the optional delivery date is not printed", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("Date de livraison : 01/09/2026\n", "");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("keeps a source truncated after its valid delivery date held without throwing", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.split("\nCode | Description")[0]!;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["Date de livraison :", "Date de livraison : 99/99/2026", "Date de livraison : 01/09/2026 | Client : Autre", "Client : Autre"])("keeps an unknown or incomplete row before the goods table held: %s", row => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("Date de livraison : 01/09/2026", row);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
   it.each(["sage", "farm"] as const)("consumes a preserved blank final discount cell as absent in %s", kind => {
     const invoice = interleavedLayout(kind);
     native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ");
@@ -401,6 +419,56 @@ it("allows a complete shipping copy containing only the same buyer and explicit 
 it("matches an approved name even when it is the second alias in the same postal record", () => {
   const configured = structuredClone(identity); configured.buyerPostalIdentities![0]!.buyerNames.unshift("Restaurant témoin");
   expect(visualBillingCorroboration(fixture(), configured).supported).toBe(true);
+});
+describe("source-selected configured postal spellings", () => {
+  it.each(["12 rue des Tests", "12 rue des Test"])("selects the unique complete configured address %s for an overlapping name", address => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-confirmed-spelling-v2", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    native(invoice).text = native(invoice).text.replace("12 rue des Tests", address);
+    buyer(invoice).lines[3]!.text = address;
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured)).toEqual({ supported: true,
+      identityVersion: address === "12 rue des Tests" ? "synthetic-postal-v1" : "synthetic-confirmed-spelling-v2", reasons: [] });
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it("keeps identical matching configured records ambiguous", () => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!), version: "synthetic-duplicate" });
+    expect(visualBillingCorroboration(fixture(), configured).supported).toBe(false);
+  });
+  it("keeps overlapping postal variants unresolved without configured country facts", () => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities![0]!.countryNames = [];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-country-unestablished", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    const invoice = fixture(); buyer(invoice).lines.pop();
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
+  it.each(["source differs from selected panel", "foreign postcode", "two different selected addresses"])("retains the conflict when %s", mode => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-confirmed-spelling-v2", addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    if (mode === "source differs from selected panel") buyer(invoice).lines[3]!.text = "12 rue des Test";
+    if (mode === "foreign postcode") buyer(invoice).lines[4]!.text = "75002 Ville Exemple";
+    if (mode === "two different selected addresses") {
+      review(invoice).panels.push(panel("second-buyer", ["Restaurant synthétique", "12 rue des Test", "75001 Ville Exemple"], "billing_recipient"));
+      review(invoice).selectedBillingPanelIds.push("second-buyer");
+    }
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
+  it.each(["different legal identity", "different country"])("does not resolve overlapping aliases across %s", mode => {
+    const configured = structuredClone(identity);
+    configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(configured.buyerPostalIdentities![0]!),
+      version: "synthetic-competing-entity", addressLines: ["12 rue des Test", "75001 Ville Exemple"],
+      ...(mode === "different legal identity" ? { legalIds: [{ kind: "fr_vat" as const, value: "FR00987654321" }] }
+        : { countryNames: ["Belgique"] }) });
+    expect(visualBillingCorroboration(fixture(), configured).supported).toBe(false);
+  });
 });
 for (const [name, change] of [
   ["multiline attention hiding another recipient", (i: ExtractedInvoice) => { buyer(i).lines[2]!.text += "\nAutre Entreprise"; }],

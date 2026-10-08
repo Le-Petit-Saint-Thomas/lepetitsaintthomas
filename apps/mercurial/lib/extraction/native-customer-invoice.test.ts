@@ -1,14 +1,29 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { syntheticNativeCustomerIdentity, syntheticNativeCustomerText } from "../test-fixtures/mercurial";
+import { syntheticNativeCustomerIdentity, syntheticNativeCustomerText, withSyntheticCustomerVisualObservation } from "../test-fixtures/mercurial";
 import { assessInvoice } from "../pricing/assessment";
 import { nativeCustomerInvoice } from "./native-customer-invoice";
 import { extractInvoices } from "./index";
+import { nativeCustomerBoxBilling } from "./billing";
+import { visualBillingCorroboration } from "./visual-billing";
 
 const identity = syntheticNativeCustomerIdentity;
 const text = syntheticNativeCustomerText;
 
 describe("direct financial observations from a complete native customer invoice", () => {
+  it.each(["14 rue Fictive", "14 rue Fictives"])("selects the uniquely printed confirmed postal spelling %s", address => {
+    const configured = { ...identity, buyerPostalIdentities: [
+      { version: "synthetic-original", sourceUrl: "https://example.test/owner-confirmation", buyerNames: identity.buyerNames,
+        addressLines: ["14 rue Fictive", "44000 Exemple"], countryNames: ["France"], legalIds: [{ kind: "fr_vat" as const, value: "FR00111111111" }] },
+      { version: "synthetic-other-spelling", sourceUrl: "https://example.test/owner-confirmation", buyerNames: identity.buyerNames,
+        addressLines: ["14 rue Fictives", "44000 Exemple"], countryNames: ["France"], legalIds: [{ kind: "fr_vat" as const, value: "FR00111111111" }] },
+    ] };
+    const source = text.replace("14 rue Fictive", address);
+    const invoice = nativeCustomerInvoice({ page: 1, text: source, image: null }, "synthetic-postal-variant", configured);
+    expect(invoice).not.toBeNull();
+    expect(nativeCustomerBoxBilling(invoice!, configured)).toBe(true);
+    expect(assessInvoice(invoice!, configured).lines.map(line => line.unitPrice)).toEqual(["3.00000000", "1.10000000"]);
+  });
   it("copies printed financial fields, separates the two VAT IDs and omits known zero administrative headings", () => {
     const invoice = nativeCustomerInvoice({ page: 1, text, image: null }, "synthetic-document", identity);
     expect(invoice).not.toBeNull();
@@ -83,5 +98,73 @@ describe("direct financial observations from a complete native customer invoice"
     const assessed = assessInvoice(result.invoices[0]!, identity);
     expect(assessed.status).toBe("indeterminate");
     expect(assessed.lines.every(line => line.status !== "ready")).toBe(true);
+  });
+});
+
+describe("complete native customer metadata panels", () => {
+  const configured = { ...identity, buyerPostalIdentities: [{ version: "synthetic-complete-header-v1", sourceUrl: "https://example.test/owner-confirmation",
+    buyerNames: identity.buyerNames, addressLines: ["14 rue Fictive", "44000 Exemple"], countryNames: ["France"],
+    legalIds: [{ kind: "fr_vat" as const, value: "FR00111111111" }] }] };
+  function invoiceWithMetadata() {
+    const invoice = withSyntheticCustomerVisualObservation(nativeCustomerInvoice({ page: 1, text, image: null }, "synthetic-metadata", configured)!);
+    const review = invoice.visualPartyObservation!.review;
+    review.panels.push({ id: "header-metadata", page: 1, rectangle: { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.3 }, roleHypothesis: "unknown",
+      lines: ["Numéro", "Facture", "SYN-2026-001", "Date : 01/09/2026", "Code client", "Date d'échéance", "Mode de règlement",
+        "CL00001", "22/09/2026", "Chèque à 21 jours NET", "N° de TVA Intracom :", "FR00111111111"].map(text => ({ text, tag: "other" })), issues: [] });
+    return invoice;
+  }
+  it("consumes the adjacent complete VAT label/value from its already verified native header", () => {
+    const invoice = invoiceWithMetadata(), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(true);
+    expect(assessInvoice(invoice, configured).lines.map(line => line.unitPrice)).toEqual(["3.00000000", "1.10000000"]);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["foreign value", "prefixed value", "suffixed value", "standalone value", "missing value", "appended recipient", "neighbouring field"])("does not consume a %s as native metadata", mode => {
+    const invoice = invoiceWithMetadata(), lines = invoice.visualPartyObservation!.review.panels.at(-1)!.lines;
+    if (mode === "foreign value") lines.at(-1)!.text = "FR00999999999";
+    if (mode === "prefixed value") lines.at(-1)!.text = "-FR00111111111";
+    if (mode === "suffixed value") lines.at(-1)!.text = "FR00111111111-";
+    if (mode === "standalone value") lines.splice(-2, 1);
+    if (mode === "missing value") lines.pop();
+    if (mode === "appended recipient") lines.at(-1)!.text += " Client : Autre entreprise";
+    if (mode === "neighbouring field") lines.splice(-1, 0, { text: "Adresse de livraison : Autre entreprise", tag: "other" });
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
+});
+
+describe("source-bound native customer payment schedules", () => {
+  const configured = { ...identity, buyerPostalIdentities: [{ version: "synthetic-schedule-v1", sourceUrl: "https://example.test/owner-confirmation",
+    buyerNames: identity.buyerNames, addressLines: ["14 rue Fictive", "44000 Exemple"], countryNames: ["France"],
+    legalIds: [{ kind: "fr_vat" as const, value: "FR00111111111" }] }] };
+  const schedule = ["Récapitulatif des échéances :", "Montant de", "Date d'échéance | Mode de paiement | Solde dû", "l'échéance",
+    "22/09/2026 | Chèque | 10,97 € | 10,97 €"];
+  const visual = ["Récapitulatif des échéances :", "Date d'échéance", "Mode de paiement", "Montant de l'échéance", "Solde dû",
+    "22/09/2026", "Chèque", "10,97 €", "10,97 €"];
+  function scheduledInvoice() {
+    const source = text.replace("Taux |", `${schedule.join("\n")}\nTaux |`);
+    const invoice = withSyntheticCustomerVisualObservation(nativeCustomerInvoice({ page: 1, text: source, image: null }, "synthetic-schedule", configured)!);
+    invoice.visualPartyObservation!.review.panels.push({ id: "payment-schedule", page: 1,
+      rectangle: { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.7 }, roleHypothesis: "payment",
+      lines: visual.map(text => ({ text, tag: "other" })), issues: [] });
+    return invoice;
+  }
+  it("consumes the entire literal source schedule with its separately wrapped visual column labels", () => {
+    const invoice = scheduledInvoice(), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(true);
+    expect(assessInvoice(invoice, configured).lines.every(line => line.status === "ready")).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["wrong amount", "negative amount", "malformed amount", "wrong date", "wrong mode", "missing label", "missing value", "appended recipient", "unprinted schedule"])("retains a %s hold", mode => {
+    const invoice = scheduledInvoice(), lines = invoice.visualPartyObservation!.review.panels.at(-1)!.lines;
+    if (mode === "wrong amount") lines.at(-1)!.text = "999,00 €";
+    if (mode === "negative amount") lines.at(-1)!.text = "-10,97 €";
+    if (mode === "malformed amount") lines.at(-1)!.text = "10:97 €";
+    if (mode === "wrong date") lines[5]!.text = "23/09/2026";
+    if (mode === "wrong mode") lines[6]!.text = "Virement";
+    if (mode === "missing label") lines.splice(3, 1);
+    if (mode === "missing value") lines.pop();
+    if (mode === "appended recipient") lines.push({ text: "Bénéficiaire : Autre entreprise", tag: "other" });
+    if (mode === "unprinted schedule") invoice.sourceContext!.nativePages[0]!.text = text;
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
   });
 });

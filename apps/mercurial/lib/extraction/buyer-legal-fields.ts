@@ -38,3 +38,16 @@ export function buyerLocality(text: string): string {
   const match = text.normalize("NFKC").trim().match(/^(\d{5})\s+(.+?)\s+\((LA|LE|LES)\)$/i);
   return match ? `${match[1]} ${match[3]} ${match[2]}` : text;
 }
+
+/** Overlapping postal spellings belong to one configured legal entity only
+ * when every complete nonempty legal/country fact agrees. Names alone cannot
+ * resolve competing configured companies or addresses. */
+export function sameBuyerLegalIdentity(records: readonly BuyerPostalIdentity[]): boolean {
+  const fields = (record: BuyerPostalIdentity) => JSON.stringify({
+    ids: (record.legalIds ?? []).map(id => `${id.kind}:${id.value.normalize("NFKC").toUpperCase()}`).sort(),
+    countries: record.countryNames.map(country => country.normalize("NFKC").toLowerCase().trim()).sort(),
+  });
+  return records.length > 0 && Boolean(records[0]!.legalIds?.length)
+    && records[0]!.countryNames.some(country => country.trim().length > 0)
+    && records.every(record => fields(record) === fields(records[0]!));
+}
