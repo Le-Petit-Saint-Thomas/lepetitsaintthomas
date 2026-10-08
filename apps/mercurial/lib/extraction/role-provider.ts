@@ -1,7 +1,7 @@
 import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 import { ExtractionError } from "./errors";
@@ -14,12 +14,12 @@ Shape: ${JSON.stringify(roleResponseJsonSchema)}
 For each party use exactly {name,taxId,address}; each is null or {value,evidence:[{page,text}]}. issuerSupport, recipientSupport, contradictions and paymentContext.evidence are arrays of {page,text}. paymentContext has exactly {role,evidence}, where role is issuer_receives, third_party_collection, buyer_debit, refund, absent or unresolved. All evidence must quote native source literally, including complete relevant blocks in support. No extra keys.`;
 
 export interface RoleProviderOptions {
-  onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
+  onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
 
 /** Images guide roles; complete native pages supply literal citations. Trusted
  * identities and previous model observations never enter this request. */
 export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: string, options: RoleProviderOptions): Promise<unknown> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
   const apiKey = providerApiKey(profile, options.apiKey);
   if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new ExtractionError("timeout", "Role recovery time budget exhausted");
   if (pages.some((page) => !page.image)) throw new ExtractionError("invalid_response", "Role recovery requires page images");

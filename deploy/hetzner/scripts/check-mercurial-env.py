@@ -68,6 +68,23 @@ def validate(filename):
         if endpoint.hostname not in (f"{account}.r2.cloudflarestorage.com", f"{account}.eu.r2.cloudflarestorage.com") or endpoint.path not in ("", "/"):
             fail("R2_ENDPOINT")
 
+    invoice_provider = values.get("INVOICE_AI_PROVIDER", "opencode-go")
+    if invoice_provider not in ("opencode-go", "deepseek", "openai"):
+        fail("INVOICE_AI_PROVIDER")
+    reasoning_effort = values.get("INVOICE_AI_REASONING_EFFORT", "max")
+    if reasoning_effort not in ("high", "max") or (reasoning_effort == "high" and invoice_provider != "deepseek"):
+        fail("INVOICE_AI_REASONING_EFFORT")
+    screening_provider = values.get("MERCURIAL_SCREENING_PROVIDER")
+    if screening_provider is not None and screening_provider != "openai-decisions":
+        fail("MERCURIAL_SCREENING_PROVIDER")
+    if screening_provider == "openai-decisions" and ("MERCURIAL_CLEF_URL" in values or "MERCURIAL_CLEF_KEY" in values):
+        fail("MERCURIAL_SCREENING_PROVIDER")
+    if invoice_provider == "openai" or screening_provider == "openai-decisions":
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,4096}", required("OPENAI_API_KEY")):
+            fail("OPENAI_API_KEY")
+        if values.get("OPENAI_API_REGION", "global") not in ("global", "eu"):
+            fail("OPENAI_API_REGION")
+
     clef_url = values.get("MERCURIAL_CLEF_URL", "")
     clef_key = values.get("MERCURIAL_CLEF_KEY", "")
     if ("MERCURIAL_CLEF_URL" in values) != ("MERCURIAL_CLEF_KEY" in values):
@@ -89,7 +106,9 @@ if __name__ == "__main__":
         field = str(error) if type(error) is ValueError and str(error) in {
             "file format", "duplicate or invalid key", "DATABASE_URL", "DATABASE_URL sslmode",
             "BETTER_AUTH_SECRET", "MERCURIAL_URL", "AUTH_ALLOWED_DOMAIN", "retired managed auth configuration", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
-            "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "MERCURIAL_CLEF_URL",
+            "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "INVOICE_AI_PROVIDER",
+            "INVOICE_AI_REASONING_EFFORT", "MERCURIAL_SCREENING_PROVIDER", "OPENAI_API_KEY",
+            "OPENAI_API_REGION", "MERCURIAL_CLEF_URL",
             "MERCURIAL_CLEF_KEY", "MERCURIAL_CLEF_URL/MERCURIAL_CLEF_KEY pair", "file argument"
         } else "file format"
         print(f"Invalid Mercurial runtime environment: {field}", file=sys.stderr)

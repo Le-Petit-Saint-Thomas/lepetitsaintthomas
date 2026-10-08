@@ -48,6 +48,7 @@ export function sanitizeProviderDiagnostic(input: unknown): ProviderCallDiagnost
     || value.responseBytes !== null && !bounded(value.responseBytes)
     || value.finishCategory !== null && !finishes.includes(value.finishCategory as never)) return null;
   const validProfile = value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && ["high", "max"].includes(value.effort as string)
+    || value.provider === "openai" && value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses" && value.effort === "max"
     || value.provider === "opencode-go" && value.effort === "max" && (value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-v4.1-flash" && value.protocol === "chat-completions"
       || value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses");
   if (!validProfile) return null;

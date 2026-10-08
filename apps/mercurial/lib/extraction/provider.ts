@@ -1,7 +1,7 @@
 import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import type { PdfPage } from "./pdf";
 import type { AssessmentIdentity } from "../contracts";
@@ -48,13 +48,13 @@ Classify mixed invoices row by row: purchased parts can be products while labor 
 
 Put separately priced delivery and deposits in charges with kind fee, and global discounts in charges with kind discount. A free-shipping or delivery note without a financial row is not an extra unknown charge. A parenthesized transport amount beside an explicit "Transport Franco de port" label may be informational rather than a charged fee or credit: inspect the complete row and printed totals; parentheses alone never establish a negative billed adjustment. If the source explicitly establishes free transport and all billed rows already reconcile with the printed net total, preserve this observation in nonBilledAmounts with reason free_transport, its full literal description, and its unsigned printed amount. Both evidence lists must quote the complete own native row, preserving its pipe-separated cells and any tax code. Do not put it in charges, invent a zero amount, drop its evidence or create an issue for a role resolved by the printed source. This representation is supported only by complete native text; when the source is ambiguous, image-only, or billed amounts do not settle its treatment, keep the charge and unresolved issue. Omit nonBilledAmounts or use [] when absent. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Except for the null-only absences above, explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
-export interface ProviderOptions { onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
+export interface ProviderOptions { onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 export function defaultProviderTimeoutMs(_pageCount: number): number {
   return FINANCIAL_TIMEOUT_MS;
 }
 
 export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
   const apiKey = providerApiKey(profile, options.apiKey);
   const content: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> = [
     { type: "text", text: `Use documentId ${JSON.stringify(options.documentId ?? sourceHash)} for every invoice. ${options.reason ?? ""}` },

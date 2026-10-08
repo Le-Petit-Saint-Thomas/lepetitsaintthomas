@@ -261,7 +261,7 @@ describe("DeepSeek adapter", () => {
     const match = prompt.match(/<OUTPUT_JSON_SCHEMA>\n([^]*?)\n<\/OUTPUT_JSON_SCHEMA>/);
     expect(match).not.toBeNull();
     const machine = JSON.parse(match![1]!) as Record<string, unknown>;
-    const outputInvoice = extractedInvoiceSchema.omit({ clefScreening: true, sourceContext: true, priorPartyObservations: true, priorVisualPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
+    const outputInvoice = extractedInvoiceSchema.omit({ clefScreening: true, invoiceScreening: true, sourceContext: true, priorPartyObservations: true, priorVisualPartyObservations: true, visualPartyObservation: true, visualPartyReviewRequested: true,
       nativeSourceV3: true, nativePartySource: true, nativePartyObservation: true, nativePartyReviewRequested: true, reviewFindings: true }).extend({
       lines: z.array(extractedLineSchema.extend({ kind: z.literal("product") })),
       charges: z.array(extractedLineSchema.extend({ kind: z.enum(["fee", "tax", "discount", "unknown"]) })),

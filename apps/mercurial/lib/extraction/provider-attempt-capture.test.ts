@@ -18,6 +18,20 @@ function call(capture: ReturnType<typeof setup>["capture"], stage: ProviderCallD
 function finish(capture: ReturnType<typeof setup>["capture"]) { capture.seal(receipt); return capture.publish(commit); }
 afterEach(() => vi.restoreAllMocks());
 
+it("retains direct OpenAI diagnostics and complete attempt closure without private fields", () => {
+  const { capture, events } = setup();
+  capture.run(() => {
+    const d = providerDiagnostics("financial", resolveModelProfile("gpt-6-luna", "openai", "max", "global"));
+    expect(d.dispatch(Date.now() + 1000, () => "actual transport value")).toBe("actual transport value");
+    d.envelope({ status: "completed", usage: { input_tokens: 10, output_tokens: 5, output_tokens_details: { reasoning_tokens: 3 } } });
+    d.settle();
+  });
+  const summary = finish(capture);
+  expect(events).toHaveLength(2);
+  expect(events[1]?.diagnostic).toMatchObject({ provider: "openai", wireModel: "gpt-6-luna", protocol: "responses", effort: "max", usage: { inputTokens: 10, outputTokens: 5, reasoningTokens: 3 } });
+  expect(summary).toMatchObject({ callCount: 1, profile: { provider: "openai", model: "gpt-6-luna", wireModel: "gpt-6-luna", protocol: "responses", effort: "max" } });
+});
+
 it("pairs four interleaved actual dispatches including repeated stage names with distinct IDs", () => {
   const { capture, events } = setup();
   const calls = [call(capture), call(capture, "financial-recovery"), call(capture, "financial-recovery"), call(capture, "visual-party")];

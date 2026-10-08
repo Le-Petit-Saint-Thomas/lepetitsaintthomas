@@ -73,11 +73,14 @@ function envelope(model: string, value: unknown) {
 describe("actual-reader profile pipeline", () => {
   it.each(["billing", "roles", "financial", "visual", "correction"] as const)("keeps each provider/profile stable through %s using one provider-only fetch", async mode => {
     const records: Array<{ invoice: ExtractedInvoice; stages: number[]; bodies: Record<string, any>[] }> = [];
-    for (const [provider, model, wireModel, effort] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash", "max"], ["opencode-go", "gpt-6-luna", "gpt-6-luna", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "high"]] as const) {
+    for (const [provider, model, wireModel, effort, region] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash", "max", undefined], ["opencode-go", "gpt-6-luna", "gpt-6-luna", "max", undefined], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "max", undefined], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "high", undefined],
+      ["openai", "gpt-6-luna", "gpt-6-luna", "max", "global"], ["openai", "gpt-6-luna", "gpt-6-luna", "max", "eu"]] as const) {
       vi.stubEnv("INVOICE_AI_PROVIDER", provider);
       vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
       vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
       vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
+      vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
+      vi.stubEnv("OPENAI_API_REGION", region);
       const { invoice: final, document, catalog } = await atomFinancialFixture(mode === "visual");
       const diagnostics: ProviderCallDiagnostic[] = [];
       const replacementDiagnostics: ProviderCallDiagnostic[] = [];
@@ -91,6 +94,7 @@ describe("actual-reader profile pipeline", () => {
         // The selection must be captured before even the first async source read.
         options.onProviderDiagnostic = event => { replacementDiagnostics.push(event); };
         vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "invalid-after-entry");
+        vi.stubEnv("OPENAI_API_REGION", region === "eu" ? "global" : "eu");
         return originalRead();
       };
       const initial = structuredClone(final);
@@ -100,10 +104,13 @@ describe("actual-reader profile pipeline", () => {
       const providerFetch: typeof globalThis.fetch = async (url, init) => {
         const body = JSON.parse(String(init?.body)); bodies.push(body);
         expect(body.reasoning_effort ?? body.reasoning?.effort).toBe(effort);
-        expect(body.model).toBe(wireModel); expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+        expect(body.model).toBe(wireModel); expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions"
+          : provider === "openai" ? `https://${region === "eu" ? "eu.api" : "api"}.openai.com/v1/responses`
+          : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
         const headers = new Headers(init?.headers);
-        expect(headers.get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct-key" : "Bearer synthetic-key");
+        expect(headers.get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct-key" : provider === "openai" ? "Bearer synthetic-openai-key" : "Bearer synthetic-key");
         expect(headers.has("x-opencode-session")).toBe(provider === "opencode-go");
+        if (provider === "openai") expect(body.store).toBe(false);
         const tokens = body.max_tokens ?? body.max_output_tokens; stages.push(tokens);
         // Changing configuration after first dispatch cannot split stages.
         vi.stubEnv("OPENCODE_GO_MODEL", model === "gpt-6-luna" ? "deepseek-v4.1-flash" : "gpt-6-luna");
@@ -168,6 +175,11 @@ describe("actual-reader profile pipeline", () => {
     expect(records[3]!.invoice.lines).toEqual(records[2]!.invoice.lines);
     records[3]!.bodies.forEach((high, index) => expect({ ...high, reasoning_effort: "max" }).toEqual(records[2]!.bodies[index]));
     expect(records[0]!.invoice.lines).toEqual(records[1]!.invoice.lines);
+    for (const index of [4, 5]) {
+      expect(records[index]!.invoice.lines).toEqual(records[1]!.invoice.lines);
+      expect(records[index]!.invoice.sourceContext).toEqual(records[1]!.invoice.sourceContext);
+      records[index]!.bodies.forEach((direct, stage) => expect({ ...direct, store: undefined }).toEqual({ ...records[1]!.bodies[stage], store: undefined }));
+    }
     expect(records[0]!.invoice.nativePartyObservation?.imageHash ?? records[0]!.invoice.visualPartyObservation?.images).toEqual(records[1]!.invoice.nativePartyObservation?.imageHash ?? records[1]!.invoice.visualPartyObservation?.images);
     records[0]!.bodies.forEach((flash, index) => {
       const luna = records[1]!.bodies[index]!;
@@ -175,7 +187,7 @@ describe("actual-reader profile pipeline", () => {
       expect(luna.input[1].content).toEqual(flash.messages[1].content.map((part: any) => part.type === "text" ? { type: "input_text", text: part.text } : { type: "input_image", image_url: part.image_url.url }));
       expect(JSON.stringify(luna)).not.toContain("providerModel");
     });
-  }, 20_000); // Four actual-reader profiles plus fresh-process assessment exceed the default 5s under suite load.
+  }, 30_000); // Actual-reader profiles plus fresh-process assessment exceed the default 5s under suite load.
   it("pairs direct native V1 with actual reader geometry and image", async () => {
     const { document, catalog } = await atomFinancialFixture();
     const bytes = await document.readBytes();
@@ -186,13 +198,14 @@ describe("actual-reader profile pipeline", () => {
     const selection = { assignments: catalog.regions.map(region => ({ regionId: region.id, role: region.id === buyer ? "billing" : region.id === legal ? "legal_issuer" : region.id === frame ? "invoice_metadata" : "administrative" })),
       billingRegionId: buyer, issuerLegalRegionIds: [legal], invoiceAnchorRegionIds: [frame], judgments: { recipientRole: "billing", legalIssuerRelation: "same_issuer", nativeRemainder: "accounted", imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] };
     const observations = [];
-    for (const [provider, model, wireModel, effort] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash", "max"], ["opencode-go", "gpt-6-luna", "gpt-6-luna", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "high"]] as const) {
+    for (const [provider, model, wireModel, effort] of [["opencode-go", "deepseek-v4.1-flash", "deepseek-v4.1-flash", "max"], ["opencode-go", "gpt-6-luna", "gpt-6-luna", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "max"], ["deepseek", "deepseek-v4.1-flash", "deepseek-flash", "high"], ["openai", "gpt-6-luna", "gpt-6-luna", "max"]] as const) {
       vi.stubEnv("INVOICE_AI_PROVIDER", provider);
       vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
       vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
+      vi.stubEnv("OPENAI_API_REGION", "global");
       let calls = 0;
-      observations.push(await inferNativePartySelection(page, catalog, { model, documentId: document.id, invoiceId: "invoice-synthetic", apiKey: "synthetic-key", fetch: async (url, init) => { calls++;
-        expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+      observations.push(await inferNativePartySelection(page, catalog, { model, apiRegion: provider === "openai" ? "eu" : undefined, documentId: document.id, invoiceId: "invoice-synthetic", apiKey: "synthetic-key", fetch: async (url, init) => { calls++;
+        expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : provider === "openai" ? "https://eu.api.openai.com/v1/responses" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
         expect(JSON.parse(String(init?.body))).toMatchObject(model === "gpt-6-luna" ? { model: wireModel, reasoning: { effort } } : { model: wireModel, reasoning_effort: effort });
         expect(new Headers(init?.headers).has("x-opencode-session")).toBe(provider === "opencode-go");
         return new Response(envelope(wireModel, { complete: true, selection })); } }));
@@ -206,11 +219,14 @@ describe("actual-reader profile pipeline", () => {
     { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "max" },
     { provider: "opencode-go", model: "gpt-6-luna", effort: "max" },
     { provider: "deepseek", model: "deepseek-v4.1-flash", effort: "high" },
+    { provider: "openai", model: "gpt-6-luna", effort: "max" },
   ] as const)("never corrects or falls back after $provider $model $effort mismatch or refusal", async ({ provider, model, effort }) => {
     vi.stubEnv("INVOICE_AI_PROVIDER", provider);
     vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
     vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-key");
     vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
+    vi.stubEnv("OPENAI_API_REGION", "global");
     const { document } = await atomFinancialFixture();
     for (const refusal of [false, true]) {
       let calls = 0;

@@ -15,6 +15,7 @@ import * as buyerIdentity from "../extraction/identity";
 import * as data from "../mercurial/data";
 import { extractedInvoiceSchema, extractionResultSchema, type AssessmentIdentity, type NativePartyCatalog, type NativePartySelectionMercurial, type NativePartyObservationMercurial, type AssessedInvoice, type ExtractedInvoice, type PdfSource } from "../contracts";
 import { nativePartyPdf } from "../testing/native-party-pdf";
+import { syntheticDecisionsResponse } from "../testing/synthetic-decisions";
 import { readPdf } from "../extraction/pdf";
 import * as pdfReader from "../extraction/pdf";
 import { nativeCustomerInvoice } from "../extraction/native-customer-invoice";
@@ -260,6 +261,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     { complete: false, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const },
     { complete: false, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const },
     { complete: false, model: "gpt-6-luna" as const, provider: "opencode-go" as const }, { complete: true, model: "gpt-6-luna" as const, provider: "opencode-go" as const },
+    { complete: false, model: "gpt-6-luna" as const, provider: "openai" as const }, { complete: true, model: "gpt-6-luna" as const, provider: "openai" as const },
   ])("persists the real native adapter receipt through extraction and PostgreSQL ($provider $model complete=$complete)", async ({ complete, model, provider }) => {
     const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
     const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
@@ -326,8 +328,9 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const providerFetch: typeof globalThis.fetch = async (url, init) => {
       const body = JSON.parse(String(init?.body));
       expect(body.model).toBe(wireModel);
-      expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
-      expect(new Headers(init?.headers).get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct" : "Bearer synthetic-key");
+      expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : provider === "openai" ? "https://api.openai.com/v1/responses" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
+      expect(new Headers(init?.headers).get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct" : provider === "openai" ? "Bearer synthetic_openai_key_12345678901234567890" : "Bearer synthetic-key");
+      if (provider === "openai") expect(body.store).toBe(false);
       if ((body.max_tokens ?? body.max_output_tokens) === 48000) {
         financialCalls++;
         return new Response(envelope({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: receipt.documentId }] }));
@@ -341,9 +344,19 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     };
     vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
     vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct");
+    vi.stubEnv("OPENAI_API_KEY", "synthetic_openai_key_12345678901234567890");
+    vi.stubEnv("OPENAI_API_REGION", "global");
+    vi.stubEnv("MERCURIAL_SCREENING_PROVIDER", provider === "openai" ? "openai-decisions" : undefined);
+    let screeningCalls = 0;
     // Explicit worker choice survives an opposing server environment.
     vi.stubEnv("INVOICE_AI_PROVIDER", provider === "deepseek" ? "opencode-go" : "deepseek");
     await processNextImport(context, { ...deps, provider, model, providerFetch, assess: assessInvoice, identity: atomIdentity,
+      screeningFetch: async (url, init) => {
+        screeningCalls++;
+        expect(String(url)).toBe("https://api.openai.com/v1/decisions");
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer synthetic_openai_key_12345678901234567890");
+        return new Response(JSON.stringify(syntheticDecisionsResponse()), { headers: { "content-type": "application/json" } });
+      },
       extract: async (source, options) => {
         expect(options?.provider).toBe(provider); expect(options?.model).toBe(model); expect(options?.providerFetch).toBe(providerFetch);
         const result = await extractInvoices(source, options);
@@ -359,6 +372,12 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const stored = await fresh.mercurialInvoice.findFirstOrThrow({ where: { establishmentId: context.establishmentId, documentId: receipt.documentId } })
       .finally(() => fresh.$disconnect());
     const loaded = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(stored.extracted)));
+    expect(screeningCalls).toBe(provider === "openai" ? 1 : 0);
+    if (provider === "openai") {
+      expect(loaded.invoiceScreening).toMatchObject({ provider: "openai-decisions", model: "gpt-6-luna", region: "global", documentId: receipt.documentId, sourceHash: hash(pdf), images: [{ page: 1 }] });
+      expect(loaded.invoiceScreening).toEqual((extracted as ExtractedInvoice).invoiceScreening);
+      expect(JSON.stringify(await listDocuments(context, { db }))).not.toContain("invoiceScreening");
+    }
     expect(loaded.nativePartyObservation).toMatchObject({ version: 2, complete, provenance: "native-anchored-model-role",
       sourceHash: hash(pdf), catalogHash: catalog.catalogHash, imageHash, requestHash: hash(request), responseHash: hash(raw),
       model, documentId: receipt.documentId, invoiceId: invoice.id, page: 1, selection: choice });

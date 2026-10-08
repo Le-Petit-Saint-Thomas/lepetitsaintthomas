@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveModelProfile, persistedProviderModel } from "./model-profile";
+import { resolveModelProfile, persistedProviderModel, providerApiKey, providerHeaders } from "./model-profile";
 import { syntheticInvoice } from "../test-fixtures/mercurial";
 afterEach(() => vi.unstubAllEnvs());
 describe("server-owned model profile", () => {
@@ -25,6 +25,39 @@ describe("server-owned model profile", () => {
 
 // Catches direct mode reading a Go-only model setting or accepting unsupported routing.
 describe("direct provider configuration", () => {
+  it("routes direct OpenAI to Luna Max without reading Go settings or another provider key", () => {
+    vi.stubEnv("INVOICE_AI_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_REGION", undefined);
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
+    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-deepseek-key");
+    vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-go-key");
+    for (const setting of [undefined, "deepseek-v4.1-flash", "", "unknown"]) {
+      vi.stubEnv("OPENCODE_GO_MODEL", setting);
+      const profile = resolveModelProfile();
+      expect(profile).toMatchObject({ provider: "openai", model: "gpt-6-luna", wireModel: "gpt-6-luna", protocol: "responses",
+        endpoint: "https://api.openai.com/v1/responses", effort: "max", apiRegion: "global" });
+      expect(providerApiKey(profile)).toBe("synthetic-openai-key");
+      expect(providerHeaders(profile, "synthetic-openai-key", "synthetic-source")).toEqual({ authorization: "Bearer synthetic-openai-key",
+        "content-type": "application/json", "user-agent": "lepetitsaintthomas-mercurial" });
+      vi.stubEnv("OPENAI_API_KEY", undefined);
+      expect(() => providerApiKey(profile)).toThrow(expect.objectContaining({ code: "suspended" }));
+      vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
+    }
+    expect(() => resolveModelProfile("deepseek-v4.1-flash")).toThrow(expect.objectContaining({ code: "invalid_response" }));
+    expect(() => resolveModelProfile(undefined, undefined, "high")).toThrow(expect.objectContaining({ code: "invalid_response" }));
+  });
+  it("keeps explicit OpenAI region frozen when environment changes before another stage", () => {
+    vi.stubEnv("INVOICE_AI_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_REGION", "eu");
+    const profile = resolveModelProfile();
+    expect(profile.endpoint).toBe("https://eu.api.openai.com/v1/responses");
+    expect(Object.isFrozen(profile)).toBe(true);
+    vi.stubEnv("OPENAI_API_REGION", "global");
+    expect(resolveModelProfile(profile.model, profile.provider, profile.effort, profile.apiRegion).endpoint)
+      .toBe("https://eu.api.openai.com/v1/responses");
+    for (const region of ["", "EU", "eu ", "unknown", null, {}])
+      expect(() => resolveModelProfile(undefined, "openai", "max", region as never)).toThrow(expect.objectContaining({ code: "invalid_response" }));
+  });
   it("defaults direct to canonical Flash independently of Go model configuration", () => {
     vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
     for (const setting of [undefined, "gpt-6-luna", "", "unknown"]) {

@@ -3,7 +3,7 @@ import { nativeSourceV3ResponseSchema, type NativeSourceV3Response } from "../co
 import type { NativeSourceV3Registry } from "./native-source-v3";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
+import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -30,12 +30,12 @@ Inspect every atom, parent, baseline sibling, residual item and the entire image
 export interface NativePartyAtomProviderOptions {
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentId: string; invoiceId: string;
-  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
 }
 
 export async function inferNativePartyAtomSelection(page: PdfPage, catalog: NativePartyCatalog,
   options: NativePartyAtomProviderOptions): Promise<NativePartyObservationMercurial> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
@@ -149,7 +149,7 @@ const V3_SYSTEM = `Inspect the complete original page image and complete native 
 
 export async function inferNativeSourceV3(page: PdfPage, catalog: NativePartyCatalog, registry: NativeSourceV3Registry,
   options: NativePartyAtomProviderOptions): Promise<NativeSourceV3Response> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
   const budget = options.timeoutMs ?? 120_000;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, 120_000);
