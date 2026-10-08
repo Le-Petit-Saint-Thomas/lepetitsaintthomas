@@ -432,9 +432,14 @@ function nativeCustomerSchedulePanel(panel: Panel, invoice: ExtractedInvoice): b
     expected.push(...fields);
   }
   const literal = (value: string) => value.normalize("NFKC").toLocaleLowerCase("fr").replace(/\s+/gu, " ").trim();
-  return index > start + 4 && panel.lines.length === expected.length
-    && panel.lines.every((line, index) => index < 5 ? label(line.text) === label(expected[index]!)
-      : literal(line.text) === literal(expected[index]!));
+  if (index <= start + 4 || panel.lines.length < expected.length
+    || !panel.lines.slice(0, expected.length).every((line, index) => index < 5 ? label(line.text) === label(expected[index]!)
+      : literal(line.text) === literal(expected[index]!))) return false;
+  // A single observed panel may contain both complete neighbouring blocks.
+  // Keep every schedule cell and require the entire remainder to be a closed
+  // settlement notice; neither block can supply party or goods-price proof.
+  const remainder = panel.lines.slice(expected.length).map(line => line.text);
+  return !remainder.length || settlementTerms(remainder);
 }
 
 /** A counter inside a whole legal footer is metadata only when its complete

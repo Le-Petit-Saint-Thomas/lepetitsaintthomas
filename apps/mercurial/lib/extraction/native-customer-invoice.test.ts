@@ -140,18 +140,55 @@ describe("source-bound native customer payment schedules", () => {
     "22/09/2026 | Chèque | 10,97 € | 10,97 €"];
   const visual = ["Récapitulatif des échéances :", "Date d'échéance", "Mode de paiement", "Montant de l'échéance", "Solde dû",
     "22/09/2026", "Chèque", "10,97 €", "10,97 €"];
-  function scheduledInvoice() {
-    const source = text.replace("Taux |", `${schedule.join("\n")}\nTaux |`);
+  const terms = ["Escompte pour règlement anticipé : 2%",
+    "En cas de retard de paiement, une pénalité égale à 4 fois le taux d'intérêt légal sera exigible ( Arrêté du 17 février 2020 - article L. 123-45 du Code de commerce)",
+    "Pour les professionnels, une indemnité forfaitaire de 55€ pour frais de recouvrement sera exigible (article D. 234-6 du Code de commerce)"];
+  function scheduledInvoice(notice: string[] = []) {
+    const source = text.replace("Taux |", `${[...schedule, ...notice].join("\n")}\nTaux |`);
     const invoice = withSyntheticCustomerVisualObservation(nativeCustomerInvoice({ page: 1, text: source, image: null }, "synthetic-schedule", configured)!);
     invoice.visualPartyObservation!.review.panels.push({ id: "payment-schedule", page: 1,
       rectangle: { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.7 }, roleHypothesis: "payment",
-      lines: visual.map(text => ({ text, tag: "other" })), issues: [] });
+      lines: [...visual, ...notice].map(text => ({ text, tag: "other" })), issues: [] });
     return invoice;
   }
   it("consumes the entire literal source schedule with its separately wrapped visual column labels", () => {
     const invoice = scheduledInvoice(), before = JSON.stringify(invoice);
     expect(visualBillingCorroboration(invoice, configured).supported).toBe(true);
     expect(assessInvoice(invoice, configured).lines.every(line => line.status === "ready")).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([terms, [terms[0]!, ...terms[1]!.replace("Code de commerce)", "Code de\nCommerce)").split("\n"), terms[2]!]].map(notice => ({ notice })))("accounts for a complete source schedule and complete statutory notice in the same panel", ({ notice }) => {
+    const invoice = scheduledInvoice(notice), before = JSON.stringify(invoice);
+    expect(nativeCustomerBoxBilling(invoice, configured)).toBe(true);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(true);
+    expect(assessInvoice(invoice, configured).lines.map(line => line.unitPrice)).toEqual(["3.00000000", "1.10000000"]);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["partial schedule", "partial notice", "reversed blocks", "altered amount", "negative amount", "unprinted schedule", "different page",
+    "added recipient", "added bank field", "signed fee", "invalid date", "missing citation", "panel issue", "review issue", "source issue", "selected buyer", "selected issuer", "wrong buyer", "wrong issuer"])("keeps a combined schedule and notice held with %s", mode => {
+    const invoice = scheduledInvoice(terms), review = invoice.visualPartyObservation!.review, panel = review.panels.at(-1)!;
+    if (mode === "partial schedule") panel.lines.splice(4, 1);
+    if (mode === "partial notice") panel.lines.pop();
+    if (mode === "reversed blocks") panel.lines = [...panel.lines.slice(9), ...panel.lines.slice(0, 9)];
+    if (mode === "altered amount") panel.lines[8]!.text = "999,00 €";
+    if (mode === "negative amount") panel.lines[8]!.text = "-10,97 €";
+    if (mode === "unprinted schedule") invoice.sourceContext!.nativePages[0]!.text = text;
+    if (mode === "different page") panel.page = 2;
+    if (mode === "added recipient") panel.lines.push({ text: "Client : Autre entreprise", tag: "other" });
+    if (mode === "added bank field") panel.lines.push({ text: "IBAN : FR7612345123451234567890112", tag: "other" });
+    if (mode === "signed fee") panel.lines.at(-1)!.text = terms[2]!.replace("55€", "-55€");
+    if (mode === "invalid date") panel.lines[10]!.text = terms[1]!.replace("17 février 2020", "31 février 2020");
+    if (mode === "missing citation") panel.lines.at(-1)!.text = terms[2]!.replace("(article D. 234-6 du Code de commerce)", "");
+    if (mode === "panel issue") panel.issues.push("unresolved source");
+    if (mode === "review issue") review.issues.push("unresolved source");
+    if (mode === "source issue") invoice.visualPartyObservation!.issues.push("unresolved source");
+    if (mode === "selected buyer") review.selectedBillingPanelIds = [panel.id];
+    if (mode === "selected issuer") review.selectedIssuerPanelIds = [panel.id];
+    if (mode === "wrong buyer") review.panels.find(panel => panel.id === "buyer")!.lines[1]!.text = "99 rue Autre";
+    if (mode === "wrong issuer") invoice.seller.taxId!.value = "FR00999999999";
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(assessInvoice(invoice, configured).lines.every(line => line.unitPrice === null)).toBe(true);
     expect(JSON.stringify(invoice)).toBe(before);
   });
   it.each(["wrong amount", "negative amount", "malformed amount", "wrong date", "wrong mode", "missing label", "missing value", "appended recipient", "unprinted schedule"])("retains a %s hold", mode => {
