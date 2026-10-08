@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
-import { issuerName, label, neutralInvoiceMetadata, visualBillingCorroboration } from "./visual-billing";
+import { issuerName, label, neutralInvoiceMetadata, neutralPayment, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
 
@@ -31,6 +31,49 @@ function fixture(): ExtractedInvoice {
 const review = (invoice: ExtractedInvoice) => invoice.visualPartyObservation!.review;
 const buyer = (invoice: ExtractedInvoice) => review(invoice).panels[0]!;
 const native = (invoice: ExtractedInvoice) => invoice.sourceContext!.nativePages[0]!;
+
+describe("complete statutory settlement notices", () => {
+  const clauses = ["Escompte pour règlement anticipé : 2,5%",
+    "En cas de retard de paiement, une pénalité égale à 4 fois le taux d'intérêt légal sera exigible ( Arrêté du 17 février 2020 - article L. 123-45 du Code de",
+    "Commerce)", "Pour les professionnels, une indemnité forfaitaire de 55€ pour frais de recouvrement sera exigible (article D. 234-6 du Code de commerce)"];
+  it.each([clauses, [clauses.join(" ")], clauses.map(line => line.replaceAll("55€", "55 euros")),
+    clauses.map(line => line.replaceAll("L. 123-45", "R.123-45").replaceAll("forfaitaire de", "minimum forfaitaire de"))].map(lines => ({ lines })))("accounts for the whole statutory notice without changing any observation", ({ lines }) => {
+    const invoice = fixture();
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    review(invoice).panels.push(panel("statutory-payment", lines, "payment"));
+    native(invoice).text += `\n${lines.join("\n")}`;
+    const before = JSON.stringify(invoice);
+    expect(neutralPayment(lines)).toBe(true);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["Camille Autre", "Client : Autre Entreprise", "12 rue des Tests", "TVA FR11111111111", "SIRET 11111111111111", "IBAN FR7612345987650123456789014", "Bénéficiaire : Autre Entreprise"])("retains the appended identity field %s", extra => {
+    expect(neutralPayment([...clauses, extra])).toBe(false);
+  });
+  it.each(["29 février 2020", "30 avril 2019", "31 janvier 2004"])("retains the complete valid date %s", date => {
+    expect(neutralPayment(clauses.map(line => line.replace("17 février 2020", date)))).toBe(true);
+  });
+  it.each([
+    ["2,5%", "-2,5%"], ["4 fois", "+4 fois"], ["55€", "-55€"],
+    ["17 février", "37 février"], ["février", "inconnu"],
+    ["17 février 2020", "31 février 2020"], ["17 février 2020", "31 avril 2019"],
+    ["17 février 2020", "29 février 2019"], ["17 février 2020", "29 février 1900"],
+    ["Arrêté du", "Contrat du"], ["L. 123-45", "L. 123-45 Client Autre"],
+    ["Code de commerce", "Code de commerce TVA FR11111111111"],
+    ["(article D. 234-6 du Code de commerce)", ""],
+  ] as const)("keeps an unsupported whole statutory value held: %s -> %s", (value, replacement) => {
+    expect(neutralPayment(clauses.map(line => line.replaceAll(value, replacement)))).toBe(false);
+  });
+  it.each(["observation", "review", "panel"])("cannot clear %s uncertainty with a statutory notice", level => {
+    const invoice = fixture();
+    const terms: VisualPartyReview["panels"][number] = panel("statutory-payment", clauses, "payment");
+    review(invoice).panels.push(terms);
+    if (level === "observation") invoice.visualPartyObservation!.issues.push("unresolved source");
+    if (level === "review") review(invoice).issues.push("unresolved source");
+    if (level === "panel") terms.issues.push("unresolved source");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+});
 
 function interleavedLayout(kind: "sage" | "farm"): ExtractedInvoice {
   const invoice = fixture();

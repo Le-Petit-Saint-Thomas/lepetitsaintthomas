@@ -289,7 +289,20 @@ export function neutralPayment(lines: string[]): boolean {
 /** The whole standard settlement notice has no recipient or bank ownership
  * authority. Any appended identity or unexplained clause remains unsupported. */
 function settlementTerms(lines: string[]): boolean {
-  return /^Escompte pour règlement anticipé : \d+(?:[.,]\d+)?% En cas de retard de paiement, une pénalité égale à \d+ fois le taux d'intérêt légal sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\. Pour les professionnels, une indemnité minimum forfaitaire de \d+ euros pour frais de recouvrement sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\.$/u.test(lines.join(" "));
+  const source = lines.join(" ");
+  if (/^Escompte pour règlement anticipé : \d+(?:[.,]\d+)?% En cas de retard de paiement, une pénalité égale à \d+ fois le taux d'intérêt légal sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\. Pour les professionnels, une indemnité minimum forfaitaire de \d+ euros pour frais de recouvrement sera exigible \(Décret \d{4}-\d+ du \d{1,2} [\p{L}]+ \d{4}\)\.$/u.test(source)) return true;
+  const value = headingText(source).replace(/\s+/gu, " ");
+  if (value.length > 1200) return false;
+  const months = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  const date = `(?<day>0?[1-9]|[12]\\d|3[01]) (?<month>${months.join("|")}) (?<year>(?:18|19|20)\\d{2})`;
+  const article = "article [lrd]\\.\\s*\\d{1,4}-\\d{1,3} du code de commerce";
+  // This separate complete form retains the order and both commerce-code
+  // citations. Neither statutory amount supplies goods-price evidence.
+  const match = new RegExp(`^escompte pour reglement anticipe : \\d+(?:[.,]\\d+)?\\s*% en cas de retard de paiement, une penalite egale a \\d+ fois le taux d'interet legal sera exigible \\(\\s*arrete du ${date} - ${article}\\s*\\)\\.? pour les professionnels, une indemnite (?:minimum )?forfaitaire de \\d+(?:[.,]\\d+)?\\s*(?:euros|€) pour frais de recouvrement sera exigible \\(\\s*${article}\\s*\\)\\.?$`, "u").exec(value);
+  if (!match?.groups) return false;
+  const day = Number(match.groups.day), month = months.indexOf(match.groups.month!), year = Number(match.groups.year);
+  const calendar = new Date(Date.UTC(year, month, day));
+  return calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month && calendar.getUTCDate() === day;
 }
 
 export function shippingAddress(lines: string[], record: BuyerPostalIdentity): boolean {
