@@ -10,7 +10,8 @@ const rectValid = (rectangle: VisualPartyReview["panels"][number]["rectangle"]) 
 const referenceMarker = /^(?:(?:num[eé]ro|number|r[eé]f[eé]rence|r[eé]f\.?|no\.?|id)(?:\s*[:#|]\s*|\s+|$)|n\s*[°º.]\s*:?\s*|#\s*)/iu;
 // NFKC folds the ordinal marker º into o. Consume that normalized marker
 // with the heading so an attached NoFacture cannot lose its word boundary.
-const invoiceHeading = /\b(?:n[ \t]*[°o.][ \t]*)?(?:facture|invoice)\b/giu;
+const invoiceHeading = /\b(?:(?:n[ \t]*[°o.][ \t]*)|(?:num[eé]ro[ \t]+de[ \t]+))?(?:facture|invoice)\b/giu;
+const headingNumberMarker = /^(?:n[ \t]*[°o.]|num[eé]ro[ \t]+de[ \t]+)/iu;
 const referenceValue = /^([\p{L}\d][\p{L}\d/_.-]*)/u;
 const pageCounter = /^(?:page\s*)?\d+\s*(?:\/|sur|of)\s*\d+$/iu;
 export const boundedSourceEmail = (text: string) => text.length <= 254 && /^[A-Z\d._%+-]+@[A-Z\d.-]+\.[A-Z]{2,}$/iu.test(text);
@@ -144,9 +145,10 @@ function labelledReferenceAnchor(text: string, number: string, date?: string | n
     const afterHeading = source.slice(heading.index + heading[0].length);
     const marked = afterHeading.replace(/^[\s:|]+/, "");
     const marker = marked.match(referenceMarker);
+    const explicitlyNumbered = !!marker || headingNumberMarker.test(heading[0]);
     const rest = (marker ? marked.slice(marker[0].length) : marked).trimStart();
     const value = rest.match(referenceValue)?.[1];
-    if (!marker && (!value || !/\d/.test(value))) continue;
+    if (!explicitlyNumbered && (!value || !/\d/.test(value))) continue;
     // The shared scan consumes complete leading markers; any remaining prefix
     // or mixed separator is invalid rather than absent from recognition.
     if (heading.index !== 0
@@ -188,10 +190,11 @@ export function invoiceFramesAgree(text: string, number: string, strictFrame = f
     }
     const rest = source.slice(heading.index + heading[0].length).replace(/^[\s:|]+/, "");
     const marker = rest.match(referenceMarker);
+    const explicitlyNumbered = !!marker || headingNumberMarker.test(heading[0]);
     const valueTail = (marker ? rest.slice(marker[0].length) : rest).trimStart();
     const value = valueTail.match(referenceValue)?.[1];
-    if (marker && !value) return false;
-    if (marker || value && /\d/.test(value)) {
+    if (explicitlyNumbered && !value) return false;
+    if (explicitlyNumbered || value && /\d/.test(value)) {
       // Derive the span from the parsed value, not the heading's first row:
       // whitespace between heading, marker and value must not evade checking.
       const valueEnd = source.length - valueTail.length + value!.length;
@@ -204,8 +207,8 @@ export function invoiceFramesAgree(text: string, number: string, strictFrame = f
     // A frame is a bounded heading/reference observation. Unknown reference
     // syntax is not harmless metadata. Native body prose uses the non-strict
     // path so ordinary mentions of invoices do not become document frames.
-    if (strictFrame && rest && !marker && (!value || !/\d/.test(value))) return false;
-    if (value && (marker || /\d/.test(value)) && normalized(value) !== normalized(number)) return false;
+    if (strictFrame && rest && !explicitlyNumbered && (!value || !/\d/.test(value))) return false;
+    if (value && (explicitlyNumbered || /\d/.test(value)) && normalized(value) !== normalized(number)) return false;
   }
   return true;
 }

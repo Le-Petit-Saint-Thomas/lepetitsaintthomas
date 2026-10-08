@@ -46,25 +46,105 @@ async function render(pdf, number, jpeg = false) {
 }
 
 function layoutText(items) {
-  const rows = [];
-  for (const item of items.sort((a, b) => b.y - a.y || a.x - b.x)) {
-    if (!item.str.trim()) continue;
-    const row = rows.find((candidate) => Math.abs(candidate[0].y - item.y) <= Math.max(2, item.height * 0.3));
-    if (row) row.push(item);
-    else rows.push([item]);
-  }
-  return rows.map((row) => {
-    row.sort((a, b) => a.x - b.x);
-    let end = 0;
-    let text = "";
-    for (const item of row) {
-      const gap = item.x - end;
-      if (text) text += gap > Math.max(12, item.height * 1.3) ? " | " : gap > 2 ? " " : "";
-      text += item.str;
-      end = Math.max(end, item.x + item.width);
+    const rows = [];
+    for (const item of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
+        if (!item.str.trim())
+            continue;
+        const row = rows.find((candidate) => Math.abs(candidate[0].y - item.y) <= Math.max(2, item.height * 0.3));
+        if (row)
+            row.push(item);
+        else
+            rows.push([item]);
     }
-    return text;
-  }).join("\n");
+    let table;
+    const label = (value) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[\s.]/g, "");
+    const scalar = /^[+-]?\d+(?:[.,]\d{1,6})?$/;
+    const percent = /^[+-]?\d+(?:[.,]\d{1,6})?\s*%?$/;
+    const center = (cell) => (cell.left + cell.right) / 2;
+    return rows.map((row, rowIndex) => {
+        row.sort((a, b) => a.x - b.x);
+        const geometry = row.every((item, index) => [item.x, item.y, item.width, item.height].every(Number.isFinite)
+            && item.width > 0 && item.height > 0 && !item.str.includes("|")
+            && (index === 0 || item.x >= row[index - 1].x + row[index - 1].width - 0.1));
+        const cells = [];
+        let end = 0;
+        let text = "";
+        for (const item of row) {
+            const gap = item.x - end;
+            const separate = text.length > 0 && gap > Math.max(12, item.height * 1.3);
+            const spacing = text && gap > 2 ? " " : "";
+            if (text)
+                text += separate ? " | " : spacing;
+            text += item.str;
+            if (!cells.length || separate)
+                cells.push({ str: item.str, left: item.x, right: item.x + item.width, height: item.height });
+            else {
+                const cell = cells[cells.length - 1];
+                cell.str += spacing + item.str;
+                cell.right = Math.max(cell.right, item.x + item.width);
+                cell.height = Math.max(cell.height, item.height);
+            }
+            end = Math.max(end, item.x + item.width);
+        }
+        const baseline = row[0].y, height = row.reduce((maximum, item) => Math.max(maximum, item.height), 0);
+        const headings = cells.map(cell => label(cell.str));
+        const knownHeader = geometry && (cells.length === 6 || cells.length === 7)
+            && headings[0] === "code" && headings[1] === "description" && /^(?:qte|quantite)$/.test(headings[2])
+            && headings[3] === "puht" && headings[4] === "montantht" && headings[5] === "tva"
+            && (cells.length === 6 || /^(?:%rem|rem%|%remise|remise%)$/.test(headings[6]));
+        if (knownHeader) {
+            table = { cells, baseline, height, row: rowIndex, lastBaseline: baseline };
+            return text;
+        }
+        // Never carry a header across a paragraph, a large gap or an unbounded table.
+        if (!table || !geometry || rowIndex - table.row > 64 || table.baseline - baseline > table.height * 48
+            || table.lastBaseline - baseline > Math.max(table.height, height) * 4) {
+            table = undefined;
+            return text;
+        }
+        const active = table;
+        const margin = Math.max(1, active.height * 0.2);
+        const nearest = (cell, expected, numeric = false) => {
+            const distance = Math.abs(center(cell) - center(active.cells[expected]));
+            const spacing = Math.min(...active.cells.filter((_, index) => index !== expected)
+                .map(heading => Math.abs(center(heading) - center(active.cells[expected]))));
+            // Centred headers and right-aligned values can differ by several glyphs.
+            // Keep the value strictly inside its independently printed heading's band.
+            return (!numeric || distance <= spacing * 0.45)
+                && active.cells.every((heading, index) => index === expected || Math.abs(center(cell) - center(heading)) > distance + margin);
+        };
+        const start = [0, 1].find(offset => {
+            const description = cells[1 - offset], quantity = cells[2 - offset];
+            return cells.length + offset >= 5
+                && (cells.length + offset === active.cells.length || cells.length + offset === active.cells.length - 1)
+                && (offset === 1 || nearest(cells[0], 0) && /^[\p{L}\p{N}][\p{L}\p{N}._/-]{0,39}$/u.test(cells[0].str.trim()))
+                && !!description && !!quantity && !scalar.test(description.str.trim())
+                // Description length cannot assign a column: bound it by code and its own quantity.
+                && description.left > active.cells[0].right + margin && description.right < quantity.left - margin
+                && cells.every((cell, index) => index + offset < 2
+                    || nearest(cell, index + offset, true) && (index + offset >= 5 ? percent : scalar).test(cell.str.trim()));
+        });
+        if (start !== undefined) {
+            const description = cells[1 - start], quantity = cells[2 - start];
+            active.descriptionLeft = description.left;
+            active.quantityLeft = quantity.left;
+            // Exactly one absent final tax/discount cell. Never insert an interior cell,
+            // fill a missing code, invent zero, or use a rate to establish quantity.
+            if (start === 0 && cells.length === active.cells.length - 1
+                && cells[cells.length - 1].right < active.cells[active.cells.length - 1].left - margin)
+                text += " | ";
+        }
+        else {
+            const continuation = cells.length <= 2 && active.descriptionLeft !== undefined && active.quantityLeft !== undefined
+                && cells.every(cell => !percent.test(cell.str.trim()) && cell.left >= active.descriptionLeft - margin
+                    && cell.right < active.quantityLeft - margin);
+            if (!continuation)
+                table = undefined;
+        }
+        if (table)
+            table.lastBaseline = baseline;
+        return text;
+    }).join("\n");
 }
 
 function usableNativeText(text) {

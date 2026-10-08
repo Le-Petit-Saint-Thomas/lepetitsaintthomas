@@ -1,7 +1,12 @@
 import { extractionModelSchema, type ExtractedInvoice, type ExtractionModel } from "../contracts";
 import { ExtractionError } from "./errors";
 export type InvoiceAiProvider = "opencode-go" | "deepseek" | "openai";
-export type InvoiceAiReasoningEffort = "high" | "max";
+export const OPENAI_REASONING_EFFORTS = ["none", "low", "medium", "high", "xhigh", "max"] as const;
+export type InvoiceAiReasoningEffort = typeof OPENAI_REASONING_EFFORTS[number];
+export function supportsReasoningEffort(provider: unknown, effort: unknown): effort is InvoiceAiReasoningEffort {
+  return typeof effort === "string" && (provider === "openai" ? OPENAI_REASONING_EFFORTS.includes(effort as never)
+    : provider === "deepseek" ? ["low", "high", "max"].includes(effort) : provider === "opencode-go" && effort === "max");
+}
 export type InvoiceAiApiRegion = "global" | "eu";
 export type ModelProfile = Readonly<{ provider: InvoiceAiProvider; model: ExtractionModel; wireModel: string; protocol: "chat-completions" | "responses"; endpoint: string; effort: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion }>;
 const goProfiles: Readonly<Record<ExtractionModel, ModelProfile>> = Object.freeze({
@@ -13,7 +18,7 @@ export function resolveModelProfile(model?: ExtractionModel, provider?: InvoiceA
   const selected = provider === undefined ? process.env.INVOICE_AI_PROVIDER ?? "opencode-go" : provider;
   if (selected !== "opencode-go" && selected !== "deepseek" && selected !== "openai") throw new ExtractionError("invalid_response", "Unsupported invoice AI provider");
   const effort = reasoningEffort === undefined ? process.env.INVOICE_AI_REASONING_EFFORT ?? "max" : reasoningEffort;
-  if (effort !== "max" && effort !== "high" || selected !== "deepseek" && effort !== "max")
+  if (!supportsReasoningEffort(selected, effort))
     throw new ExtractionError("invalid_response", "Unsupported invoice AI reasoning effort");
   const configuredModel = selected === "deepseek" ? "deepseek-v4.1-flash" : selected === "openai" ? "gpt-6-luna" : process.env.OPENCODE_GO_MODEL ?? "deepseek-v4.1-flash";
   const parsed = extractionModelSchema.safeParse(model === undefined ? configuredModel : model);

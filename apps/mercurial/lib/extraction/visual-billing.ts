@@ -66,10 +66,16 @@ export function wholeBuyerFields(lines: string[], record: BuyerPostalIdentity, a
   let countrySeen = false;
   const postal: string[] = [];
   const ids: BuyerLegalIdentifier[] = [];
-  for (const line of content) {
+  for (let index = 0; index < content.length; index++) {
+    const line = content[index]!;
     if (attention(line)) { if (contactSeen) return null; contactSeen = true; continue; }
     const id = buyerLegalField(line);
     if (id && postal.length === record.addressLines.length) { ids.push(id); continue; }
+    // A split legal label consumes exactly its own adjacent complete value.
+    // The whole-field parser retains every prefix/suffix and rejects bare IDs.
+    const splitId = !id && postal.length === record.addressLines.length && index + 1 < content.length
+      ? buyerLegalField(`${line}\n${content[index + 1]}`) : null;
+    if (splitId) { ids.push(splitId); index++; continue; }
     if (record.countryNames.some(country => normalized(country) === normalized(line))
       && postal.length === record.addressLines.length && !countrySeen && !ids.length) { countrySeen = true; continue; }
     postal.push(line);

@@ -12,7 +12,7 @@ export function buyerLegalField(text: string): BuyerLegalIdentifier | null {
     const number = compact(registration[2]!);
     return number.length === (kind === "siren" ? 9 : 14) ? { kind, value: number } : null;
   }
-  const vat = value.match(/^(?:(?:N[°O.]?\s*)?ID\s+|N[°O.]?\s*(?:DE\s+)?)?(?:TVA|VAT)(?:\s+INTRACOM(?:MUNAUTAIRE)?)?\s*:?\s*(FR[ .-]*[A-Z0-9]{2}[ .-]*\d(?:[ .-]*\d){8})$/i);
+  const vat = value.match(/^(?:(?:N[°O.]?\s*)?ID\s+|N[°O.]?\s*(?:DE\s+)?|NUM[EÉ]RO\s+DE\s+)?(?:TVA|VAT)(?:\s+INTRACOM(?:MUNAUTAIRE)?)?\s*:?\s*(FR[ .-]*[A-Z0-9]{2}[ .-]*\d(?:[ .-]*\d){8})$/i);
   return vat ? { kind: "fr_vat", value: compact(vat[1]!) } : null;
 }
 

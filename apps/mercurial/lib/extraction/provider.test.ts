@@ -87,6 +87,11 @@ describe("DeepSeek adapter", () => {
     expect.soft(prompt).toContain("Never insert ellipses or explanations into evidence");
     expect.soft(prompt).toContain("For quantity, cite the complete own quantity cell with its aligned printed quantity heading");
     expect.soft(prompt).toContain("keep inner package counts and sizes in separate packaging evidence");
+    expect.soft(prompt).toContain("retain every pipe-separated cell, including empty final cells");
+    expect.soft(prompt).toContain("Blank cells are absent observations, never zeros");
+    expect.soft(prompt).toContain("retain both quantity-cell and unit-expression evidence");
+    expect.soft(prompt).toContain("For an established quantityUnit, order packFactors from that unit");
+    expect.soft(prompt).toContain("A shipping-carton count cannot convert an already billed bottle or piece count");
     expect.soft(prompt).toContain("For quantityUnit and pack factors, cite their complete printed unit or packaging expression with its container/item words");
     expect.soft(prompt).toContain("Every metric pack factor must retain the literal printed value and metric unit");
     expect.soft(prompt).toContain("A printed bottle size of 0.33 L means a piece-to-L factor of 0.33");

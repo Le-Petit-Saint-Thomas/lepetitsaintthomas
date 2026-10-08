@@ -121,9 +121,15 @@ test('invoice runtime preserves each provider reasoning default and supported ef
     ['INVOICE_AI_PROVIDER=opencode-go', 'INVOICE_AI_REASONING_EFFORT=max'],
     ['INVOICE_AI_PROVIDER=deepseek'],
     ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=high'],
+    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=low'],
     ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=max'],
     ['INVOICE_AI_PROVIDER=openai'],
     ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=max'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=none'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=low'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=medium'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=high'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=xhigh'],
   ];
   for (const lines of variants) {
     const result = await checkEnvironment(t, [
@@ -138,7 +144,9 @@ test('invoice runtime rejects unsupported and nonexact reasoning efforts', async
   const variants = [
     ['INVOICE_AI_REASONING_EFFORT=high'],
     ['INVOICE_AI_PROVIDER=opencode-go', 'INVOICE_AI_REASONING_EFFORT=high'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=high'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=minimal'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=HIGH'],
+    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=high '],
     ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT='],
     ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=medium'],
     ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=MAX'],

@@ -155,6 +155,19 @@ describe("whole buyer legal and postal fields", () => {
     invoice.buyer.taxId = null;
     expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
   });
+  it("corroborates the complete literal two-line buyer VAT field through visual and native source checks", () => {
+    const invoice = legalFixture();
+    const fields = ["Numéro de TVA :", "FR00123456789"];
+    buyer(invoice).lines.splice(-1, 1, ...fields.map(text => ({ text, tag: "other" as const })));
+    native(invoice).text = native(invoice).text.replace("SIRET : 12345678900001", fields.join("\n"));
+    invoice.buyer.taxId = printed("FR00123456789", fields.join("\n"));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured()).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+    delete invoice.visualPartyObservation;
+    invoice.evidence.push(...invoice.sourceContext!.nativePages);
+    expect(hasSupportedInvoiceBilling(invoice, configured())).toBe(true);
+  });
   it.each([
     ["foreign registration", "SIRET : 98765432100001"],
     ["wrong kind length", "SIREN : 12345678900001"],
@@ -1146,6 +1159,22 @@ describe("whole glued invoice-number marker anchors", () => {
     native(invoice).text = native(invoice).text.replace("Facture SYN-2026-001", quote);
     return invoice;
   };
+
+  it.each([
+    "Numéro de facture OTHER", "Numéro de facture unreadable", "Numéro de facture",
+    "Numéro de facture :", "Numéro de facture OTHER | Client : Autre",
+    "Numéro de facture 915007 Client : Autre", "N°Facture OTHER", "N°Facture",
+  ].flatMap(field => (["native", "visual"] as const).map(surface => ({ field, surface }))))(
+    "keeps full billing corroboration from hiding another explicitly numbered $surface field: $field", ({ field, surface }) => {
+    const invoice = numbered("Numéro de facture 915007");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    if (surface === "native") native(invoice).text += `\n${field}`;
+    else review(invoice).panels.push(panel("other-numbered-field", [field]));
+    const before = JSON.stringify(invoice);
+    if (surface === "visual") expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(false);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
   it.each(["FACTURE N°915007 du : 01/09/26", "Facture N°915007", "Invoice #915007", "Facture n°915007 du 2026-09-01"])("binds a complete matching %s frame without rewriting native or visual text", quote => {
     const invoice = numbered(quote); const before = JSON.stringify(invoice);
     expect(hasVisualSourceOwnership(invoice, invoice.visualPartyObservation!)).toBe(true);

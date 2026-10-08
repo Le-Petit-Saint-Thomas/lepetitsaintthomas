@@ -54,6 +54,8 @@ describe("visual party observation adapter", () => {
     expect(body).toMatchObject({ model: MODEL, thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" } });
     expect(body).not.toHaveProperty("temperature");
     expect(body.max_tokens).toBe(24_000);
+    expect(body.messages[0].content).toContain("keep that heading, printed marker and number together as one literal frame fragment");
+    expect(body.messages[0].content).toContain("Do not prepend a title from a different rectangle or add labels that are not printed");
     expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK");
     expect(JSON.stringify(body)).not.toContain("synthetic-test-key");
     expect(body.messages[1].content.filter((c: { type: string }) => c.type === "image_url")).toEqual([{ type: "image_url", image_url: { url: pages[0]!.image } }]);

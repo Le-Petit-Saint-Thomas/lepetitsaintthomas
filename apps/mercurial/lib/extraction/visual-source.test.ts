@@ -55,6 +55,33 @@ describe("complete ancillary fields grouped in one visual frame", () => {
     expect(hasVisualSourceOwnership(invoice, observation("FACTURE N° SYN-2026-001 - DATE : 02/09/2026", false))).toBe(false);
   });
 
+  it.each(["Numéro de facture", "Numero de facture", "NUMÉRO DE FACTURE"])("binds the complete printed %s heading to its own reference", heading => {
+    const quote = `${heading} SYN-2026-001`;
+    expect(invoiceFramesAgree(quote, "SYN-2026-001", true, "2026-09-01")).toBe(true);
+    expect(hasVisualSourceOwnership(invoice, observation(quote, false))).toBe(true);
+  });
+
+  it.each([
+    "Numéro de facture OTHER", "Numéro de facture unreadable", "Numéro de facture",
+    "Numéro de facture :", "Numéro de facture OTHER | Client : Autre",
+    "Numéro de facture SYN-2026-001 Client : Autre", "N°Facture OTHER", "N°Facture",
+  ])("retains explicit numbering in the non-strict native scan: %s", field => {
+    expect(invoiceFramesAgree(`Facture SYN-2026-001\nProduit synthétique\n${field}`, "SYN-2026-001", false, "2026-09-01")).toBe(false);
+  });
+
+  it("accepts a complete alphabetic reference only when its explicitly numbered value agrees", () => {
+    expect(invoiceFramesAgree("Numéro de facture MATCH", "MATCH", false)).toBe(true);
+    expect(invoiceFramesAgree("Numéro de facture OTHER", "MATCH", false)).toBe(false);
+  });
+
+  it.each([
+    "Numéro de facture OTHER-2026-999", "Numéro de facture SYN-2026-001 Client : Autre",
+    "Numéro de facture SYN-2026-001 | 200 EUR", "Client : Autre | Numéro de facture SYN-2026-001",
+    "Numéro de facture SYN-2026-001\nNuméro de facture OTHER-2026-999", "Numéro de facture",
+  ])("retains a foreign, incomplete or mixed numbered field: %s", quote => {
+    expect(hasVisualSourceOwnership(invoice, observation(quote, false))).toBe(false);
+  });
+
   it.each([
     "Document parent BDL-2026-001\nEn date du : 01/09/2026",
     "Document parent : BDL-2026-001\nDate : 2026-09-01\nPage 1/1",

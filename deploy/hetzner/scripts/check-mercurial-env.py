@@ -72,7 +72,9 @@ def validate(filename):
     if invoice_provider not in ("opencode-go", "deepseek", "openai"):
         fail("INVOICE_AI_PROVIDER")
     reasoning_effort = values.get("INVOICE_AI_REASONING_EFFORT", "max")
-    if reasoning_effort not in ("high", "max") or (reasoning_effort == "high" and invoice_provider != "deepseek"):
+    supported_efforts = {"opencode-go": ("max",), "deepseek": ("low", "high", "max"),
+                         "openai": ("none", "low", "medium", "high", "xhigh", "max")}
+    if reasoning_effort not in supported_efforts[invoice_provider]:
         fail("INVOICE_AI_REASONING_EFFORT")
     screening_provider = values.get("MERCURIAL_SCREENING_PROVIDER")
     if screening_provider is not None and screening_provider != "openai-decisions":

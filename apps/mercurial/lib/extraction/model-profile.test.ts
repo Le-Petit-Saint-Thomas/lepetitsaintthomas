@@ -44,7 +44,6 @@ describe("direct provider configuration", () => {
       vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
     }
     expect(() => resolveModelProfile("deepseek-v4.1-flash")).toThrow(expect.objectContaining({ code: "invalid_response" }));
-    expect(() => resolveModelProfile(undefined, undefined, "high")).toThrow(expect.objectContaining({ code: "invalid_response" }));
   });
   it("keeps explicit OpenAI region frozen when environment changes before another stage", () => {
     vi.stubEnv("INVOICE_AI_PROVIDER", "openai");
@@ -75,7 +74,7 @@ describe("direct provider configuration", () => {
 
 // Catches silent effort defaults, permissive parsing and unsupported Go High routing.
 describe("server-owned reasoning effort", () => {
-  it.each([undefined, "max", "high"] as const)("freezes direct effort %j", effort => {
+  it.each([undefined, "max", "high", "low"] as const)("freezes direct effort %j", effort => {
     vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
     vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
     const profile = resolveModelProfile();
@@ -85,6 +84,17 @@ describe("server-owned reasoning effort", () => {
     expect(profile.effort).toBe(effort ?? "max");
     expect(resolveModelProfile(undefined, "deepseek", "high").effort).toBe("high");
     expect(resolveModelProfile(undefined, "deepseek", "max").effort).toBe("max");
+  });
+  it.each(["none", "low", "medium", "high", "xhigh", "max"] as const)("freezes supported direct Luna effort %s across environment changes", effort => {
+    vi.stubEnv("INVOICE_AI_PROVIDER", "openai");
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", effort);
+    const selected = resolveModelProfile();
+    expect(selected).toMatchObject({ provider: "openai", model: "gpt-6-luna", effort });
+    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "invalid");
+    expect(resolveModelProfile(selected.model, selected.provider, selected.effort, selected.apiRegion).effort).toBe(effort);
+  });
+  it.each(["", "HIGH", "high ", "minimal", null, {}])("rejects unsupported Luna effort %j", effort => {
+    expect(() => resolveModelProfile(undefined, "openai", effort as never)).toThrow(expect.objectContaining({ code: "invalid_response" }));
   });
   it.each(["", "HIGH", "high ", "medium", null, {}])("rejects invalid effort %j", effort => {
     vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
