@@ -15,13 +15,13 @@ export const SCREENING_QUESTIONS = [
       { value: "other", description: "A price list, catalogue, technical datasheet or another non-invoice document." },
       { value: "uncertain", description: "Its document type cannot be established, or it combines incompatible document types." },
     ] },
-  { name: "restaurant_role", type: "choice", instructions: "What is the configured restaurant's billing role? Read the explicit invoiced buyer and seller. A mention, delivery address or named attention contact alone does not establish the billing buyer.",
+  { name: "restaurant_role", type: "choice", instructions: "What is the configured restaurant's billing role across the complete document? Read the explicit invoiced buyer and seller on every completed invoice. Choose buyer only if at least one completed invoice is present, every completed invoice explicitly bills a configured restaurant identity, and there are no conflicting billing buyers. If completed-invoice billing identities are conflicting, missing, unreadable or ambiguous, choose uncertain. Multiple completed invoices billing a configured buyer and another buyer require uncertain. An unaccepted quotation does not establish an invoiced buyer. A mention, delivery address or named attention contact alone does not establish the billing buyer.",
     choices: [
-      { value: "buyer", description: "The configured restaurant is explicitly the buyer being billed." },
+      { value: "buyer", description: "At least one completed invoice is present and every completed invoice explicitly bills a configured restaurant identity, with no conflicting billing buyers." },
       { value: "seller", description: "The configured restaurant issued the invoice as seller." },
       { value: "other_buyer", description: "The explicit billing buyer is someone other than the configured restaurant." },
       { value: "mention_only", description: "The restaurant is mentioned, but the document does not establish it as billing buyer or seller." },
-      { value: "uncertain", description: "The billing role is missing, ambiguous, mixed or cannot be read." },
+      { value: "uncertain", description: "The complete document's billing role is missing, ambiguous, mixed or cannot be read, including completed invoices with conflicting billing buyers." },
     ] },
   { name: "readability", type: "choice", instructions: "Are the complete pages legible enough for a separate financial extractor to read the printed buyer, line descriptions, quantities, units and prices? Do not transcribe them.",
     choices: [
