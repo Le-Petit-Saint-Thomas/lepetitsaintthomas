@@ -1,12 +1,16 @@
 import type { ExtractionModel } from "../contracts";
 import { ExtractionError, ProviderModelMismatchError } from "./errors";
 import type { ModelProfile } from "./model-profile";
+import type { openaiFinancialFormat } from "./openai-financial-schema";
 export type ProviderPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
-export function buildProviderRequest(profile: ModelProfile, system: string, content: readonly ProviderPart[], maxTokens: number): { endpoint: string; body: string } {
+export function buildProviderRequest(profile: ModelProfile, system: string, content: readonly ProviderPart[], maxTokens: number,
+  options?: { openaiFinancialFormat?: typeof openaiFinancialFormat }): { endpoint: string; body: string } {
+  if (options?.openaiFinancialFormat && (profile.provider !== "openai" || profile.protocol !== "responses"))
+    throw new ExtractionError("invalid_response", "Strict financial output requires direct OpenAI Responses");
   const body = profile.protocol === "chat-completions"
     ? { model: profile.wireModel, thinking: { type: "enabled" }, reasoning_effort: profile.effort, response_format: { type: "json_object" }, max_tokens: maxTokens,
       messages: [{ role: "system", content: system }, { role: "user", content }] }
-    : { model: profile.wireModel, reasoning: { effort: profile.effort }, max_output_tokens: maxTokens, text: { format: { type: "json_object" } }, stream: false,
+    : { model: profile.wireModel, reasoning: { effort: profile.effort }, max_output_tokens: maxTokens, text: { format: options?.openaiFinancialFormat ?? { type: "json_object" } }, stream: false,
       ...(profile.provider === "openai" ? { store: false } : {}),
       input: [{ role: "system", content: [{ type: "input_text", text: system }] }, { role: "user", content: content.map(part => part.type === "text"
         ? { type: "input_text", text: part.text } : { type: "input_image", image_url: part.image_url.url }) }] };

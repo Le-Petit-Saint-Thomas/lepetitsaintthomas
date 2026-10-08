@@ -275,6 +275,8 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
   if (partyReviewMode !== "native" && partyReviewMode !== "visual")
     throw new ExtractionError("invalid_response", "Unsupported invoice AI party review mode");
   const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, apiRegion: profile.apiRegion, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic };
+  const financialOptions = { ...providerOptions,
+    ...(profile.provider === "openai" && !v3Selected ? { openaiFinancialStructuredOutput: true as const } : {}) };
   const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
@@ -361,7 +363,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
       return inferWithDeepSeek(inputPages, hash, {
-        ...providerOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
+        ...financialOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
         timeoutMs: Math.min(defaultProviderTimeoutMs(inputPages.length), remaining),
       });
     });

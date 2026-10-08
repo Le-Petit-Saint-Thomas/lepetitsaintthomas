@@ -5,6 +5,7 @@ import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
 import { syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
 import { extractInvoices } from "./index";
 import { inferWithDeepSeek } from "./provider";
+import { openaiFinancialFormat } from "./openai-financial-schema";
 
 const countedBunchInstruction = "\nCounted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.";
 const partyVatInstruction = "\nIssuer-footer VAT belongs to seller; customer-box VAT belongs to buyer. Never swap them.";
@@ -53,6 +54,82 @@ function normalizeConjunctions(value: unknown): unknown {
   }
   return object;
 }
+
+describe("explicit strict OpenAI financial adapter", () => {
+  const options = { provider: "openai" as const, model: "gpt-6-luna" as const,
+    reasoningEffort: "medium" as const, apiRegion: "global" as const, apiKey: "synthetic-key",
+    documentId: "document-synthetic", openaiFinancialStructuredOutput: true as const };
+  const candidate = () => ({ complete: true, processedPages: [1], invoices: [syntheticInvoice({
+    nonBilledAmounts: [], lines: [syntheticLine({ nonContentMeasurements: [] })],
+  })] });
+  const envelope = (value: unknown) => ({ object: "response", id: "resp-synthetic-strict", model: "gpt-6-luna", status: "completed",
+    output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(value) }] }] });
+  it("requests the explicit strict format and returns observations unchanged", async () => {
+    const requests: Request[] = []; const value = candidate();
+    const result = await inferWithDeepSeek(pages, "f".repeat(64), { ...options,
+      fetch: async (input, init) => { requests.push(new Request(input, init)); return Response.json(envelope(value)); } });
+    expect(result).toEqual(value); expect(requests).toHaveLength(1);
+    const body = await requests[0]!.json();
+    expect(body.text.format).toEqual(openaiFinancialFormat); expect(body.store).toBe(false);
+    expect(body.input[1].content[0].text).toContain("document-synthetic");
+  });
+  it("preserves a bounded malformed-field error after receiving the raw response", async () => {
+    const value: any = candidate(); value.invoices[0].seller.taxId = "PRIVATE_SYNTHETIC_VALUE";
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json(envelope(value));
+    } })).rejects.toMatchObject({ code: "invalid_response", message: expect.stringContaining("invoices.0.seller.taxId") });
+    expect(calls).toBe(1); expect(value.invoices[0].seller.taxId).toBe("PRIVATE_SYNTHETIC_VALUE");
+  });
+  it("does not fall back to JSON mode after a strict-schema HTTP400", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return new Response("synthetic unsupported schema", { status: 400 });
+    } })).rejects.toMatchObject({ code: "network", message: "OpenAI HTTP 400" });
+    expect(calls).toBe(1);
+  });
+  it.each([401, 402, 403, 429])("suspends HTTP%s with one request", async (status) => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return new Response("synthetic refusal", { status });
+    } })).rejects.toMatchObject({ code: "suspended" });
+    expect(calls).toBe(1);
+  });
+  it("keeps wrong-model precedence over refusal and incomplete output", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json({ ...envelope(candidate()), model: "foreign-model", status: "incomplete",
+        output: [{ type: "refusal", refusal: "synthetic" }] });
+    } })).rejects.toMatchObject({ code: "invalid_response", message: "Provider model does not match the selected profile" });
+    expect(calls).toBe(1);
+  });
+  it("keeps exact-model refusal precedence over incomplete output", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json({ ...envelope(candidate()), status: "incomplete",
+        output: [{ type: "refusal", refusal: "synthetic" }] });
+    } })).rejects.toMatchObject({ code: "suspended" });
+    expect(calls).toBe(1);
+  });
+  it("retains cancellation before dispatch", async () => {
+    const controller = new AbortController(); controller.abort(); let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, signal: controller.signal,
+      fetch: async () => { calls++; return Response.json(envelope(candidate())); } })).rejects.toMatchObject({ code: "timeout" });
+    expect(calls).toBe(0);
+  });
+  it("retains the response byte limit", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options,
+      fetch: async () => { calls++; return new Response("x".repeat(350001)); } })).rejects.toMatchObject({ code: "limit" });
+    expect(calls).toBe(1);
+  });
+  it("rejects an explicit strict option for DeepSeek before dispatch", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, provider: "deepseek", model: "deepseek-v4.1-flash", reasoningEffort: "high",
+      fetch: async () => { calls++; return response(200, "{}"); } })).rejects.toMatchObject({ code: "invalid_response" });
+    expect(calls).toBe(0);
+  });
+});
 
 describe("DeepSeek adapter", () => {
   it.each(["ordinary", "canonical financial review"])("delivers a coherent quantity-null contract in the %s request", async (path) => {
