@@ -69,6 +69,51 @@ describe("complete interleaved native headers", () => {
     expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-postal-v1", reasons: [] });
     expect(JSON.stringify(invoice)).toBe(before);
   });
+
+  it.each(["sage", "farm"] as const)("consumes a preserved blank final discount cell as absent in %s", kind => {
+    const invoice = interleavedLayout(kind);
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ");
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(invoice.lines[0]!.discounts).toEqual([]);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each(["0", "10", "unknown", "Client : Autre Entreprise", " | Client : Autre Entreprise"])("keeps a nonempty or extra discount field from disappearing: %s", tail => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", `ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ${tail}`);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["0", "10"])("does not establish an observed %s percent discount from a blank cell", value => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | ");
+    invoice.lines[0]!.discounts = [{ kind: "percent", value, evidence: [{ page: 1, text: `Remise ${value}%` }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it("still consumes an explicitly printed zero discount only with its own observation", () => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5 | 0");
+    invoice.lines[0]!.discounts = [{ kind: "percent", value: "0", evidence: [{ page: 1, text: "Remise 0%" }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+  });
+
+  it.each(["", " | ", " | 0"])("does not borrow Code table roles from the Bio table heading: %s", tail => {
+    const invoice = interleavedLayout("sage");
+    native(invoice).text = native(invoice).text
+      .replace("Code | Description | Qté | P.U. HT | Montant HT | TVA | % Rem", "Ref | Désignation | Bio | Prix HT | Quantité | Montant € HT TVA")
+      .replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", `ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5${tail}`);
+    if (tail === " | 0") invoice.lines[0]!.discounts = [{ kind: "percent", value: "0", evidence: [{ page: 1, text: "Remise 0%" }] }];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each([true, false])("binds the farm body only to its own complete table heading (matching=%s)", matching => {
+    const invoice = interleavedLayout("farm");
+    if (matching) native(invoice).text = native(invoice).text.replace("Code | Description | Qté | P.U. HT | Montant HT | TVA | % Rem", "Ref | Désignation | Bio | Prix HT | Quantité | Montant € HT TVA");
+    native(invoice).text = native(invoice).text.replace("ART-1 | Produit synthétique | 1 | 10 | 10 | 5.5", "ART-1 | Oui | 10 €/kg | 1 1 kg | 10 5.5\nProduit synthétique");
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(matching);
+  });
   it.each(["sage", "farm"] as const)("retains a later competing recipient after the %s header", kind => {
     const invoice = interleavedLayout(kind);
     native(invoice).text += "\nClient : Autre Entreprise\n98 rue des Tests\n75001 Ville Exemple";

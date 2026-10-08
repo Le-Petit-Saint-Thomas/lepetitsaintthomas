@@ -616,6 +616,10 @@ function nativeInterleavedRemainder(invoice: ExtractedInvoice, header: Interleav
       && label(product.packFactors[0]!.toUnit) === label(field[3]!) && amount(field[2]!, product.packFactors[0]!.factor);
   };
   const used = new Set<string>();
+  const tableHeading = label(sources[0]?.[0] ?? "");
+  const codeTable = tableHeading === "code | description | qte | p u ht | montant ht | tva | % rem";
+  const farmTable = tableHeading === "ref | designation | bio | prix ht | quantite | montant € ht tva";
+  if (!codeTable && !farmTable) return false;
   // Wrapped fields own only rows printed on their page. Stripping a repeated
   // frame must not give an unmarked continuation a label from another page.
   for (const source of sources) {
@@ -627,11 +631,11 @@ function nativeInterleavedRemainder(invoice: ExtractedInvoice, header: Interleav
       if (index === 0 && /^(?:code \| description \| qte \| p u ht \| montant ht \| tva \| % rem|ref \| designation \| bio \| prix ht \| quantite \| montant € ht tva)$/u.test(value)) continue;
       if (!closed && fields.length >= 5 && products.some(product => product.supplierReference?.value === fields[0])) {
         const candidate = products.find(product => !used.has(product.id) && product.supplierReference?.value === fields[0]
-          && (fields.length === 6 || fields.length === 7
+          && (codeTable && (fields.length === 6 || fields.length === 7)
             ? amount(fields[2]!, product.quantity?.value) && amount(fields[3]!, product.unitPrice?.value) && amount(fields[4]!, product.netAmount?.value)
-              && decimal(fields[5]!) !== null && (fields.length === 6 ? !product.discounts.length
+              && decimal(fields[5]!) !== null && (fields.length === 6 || fields[6] === "" ? !product.discounts.length
                 : product.discounts.length === 1 && product.discounts[0]!.kind === "percent" && amount(fields[6]!, product.discounts[0]!.value))
-            : fields.length === 5 && /^(?:oui|non)$/u.test(label(fields[1]!))
+            : farmTable && fields.length === 5 && /^(?:oui|non)$/u.test(label(fields[1]!))
               && /^\d+(?:[.,]\d+)?\s*€\s*\/\s*(?:kg|g|l|piece)$/u.test(headingText(fields[2]!))
               && amount(fields[2]!.split("€")[0]!, product.unitPrice?.value)
               && farmQuantity(fields[3]!, product)
