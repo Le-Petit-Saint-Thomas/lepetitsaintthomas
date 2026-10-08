@@ -799,6 +799,92 @@ describe("layout review configured branding identities", () => {
   });
 });
 
+describe("whole native brand with non-authoritative product-attribute captions", () => {
+  function brandedInvoice(): ExtractedInvoice {
+    const invoice = fixture(), name = "GAEC VERGERS LUMIERE - VERGER HORIZON";
+    invoice.seller.name = printed(name);
+    review(invoice).panels[1]!.lines = [{ text: name, tag: "name" }];
+    native(invoice).text = `${name}\n${native(invoice).text.replaceAll(sellerLines[0]!, name)}`;
+    return invoice;
+  }
+  function withLogo(caption: string, brand = ["VERGER HORIZON"]): ExtractedInvoice {
+    const invoice = brandedInvoice();
+    review(invoice).panels.push(panel("logo", [...brand, caption], "issuer"));
+    return invoice;
+  }
+  it.each([
+    ["Producteurs Bio", ["VERGER HORIZON", "PRODUCTEURS BIO DEPUIS 2008"]],
+    ["Verger Horizon", ["VERGER", "HORIZON", "GROWERS 100% ORGANIC SINCE 1993"]],
+    ["Verger Horizon", ["VERGER", "HORIZON"]],
+  ] as const)("retains the whole configured buyer phrase %s across the complete branding panel", (name, lines) => {
+    const invoice = brandedInvoice(), configured = structuredClone(identity);
+    configured.buyerNames.push(name);
+    review(invoice).panels.push(panel("logo", [...lines], "issuer"));
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    ["CULTIVATEURS 80% LOCAUX DEPUIS 1974", ["VERGER HORIZON"]],
+    ["PRODUCTION 100% BIOLOGIQUE DEPUIS 2003", ["VERGER", "HORIZON"]],
+    ["GROWERS 100% ORGANIC SINCE 1993", ["VERGER HORIZON"]],
+    ["FABRICATION 75% ARTISANALE", ["VERGER HORIZON"]],
+    ["PRODUCTEURS BIO DEPUIS 1952", ["VERGER HORIZON"]],
+  ])("preserves whole ancillary caption %s beside the exact native trade brand", (caption, brand) => {
+    expect(visualBillingCorroboration(brandedInvoice(), identity).supported).toBe(true);
+    const invoice = withLogo(caption as string, brand as string[]), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each([
+    "CONTRIBUTION 5% DEPUIS 1974", "PRODUCTEURS 100% JEAN DUPONT DEPUIS 1974",
+    "PRODUCTEURS 100% BIO JEAN DUPONT DEPUIS 1974", "PRODUCTEURS 100% BIO - SARL AUTRE DEPUIS 1974",
+    "REMISE 10% DEPUIS 1974", "PRODUCTEURS 100% BIO 1974", "PRODUCTEURS 101% BIO DEPUIS 1974",
+    "PRODUCTEURS 1000% BIO DEPUIS 1974", "PRODUCTEURS -5% BIO DEPUIS 1974",
+    "PRODUCTEURS +5% BIO DEPUIS 1974", "PRODUCTEURS 100% BIO DEPUIS -1974",
+    "PRODUCTEURS 100% BIO DEPUIS 01/01/1974", "PRODUCTEURS 100% BIO DEPUIS 12345",
+    "PRODUCTEURS 100% BIO DEPUIS 1974 | Client : Restaurant témoin", "PRODUCTEURS 100% BIO 8 rue Autre",
+    "PRODUCTEURS 100% BIO TVA FR11111111111", "PRODUCTEURS 100% BIO IBAN FR7612345987650123456789014",
+    "PRODUCTEURS 100% BIO BENEFICIAIRE AUTRE", "PRODUCTEURS 100% BIO CONTACT JEAN DUPONT",
+  ])("withholds the complete unclassified or conflicting caption %s", caption => {
+    const invoice = withLogo(caption), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["HORIZON", "VERGER", "VERGER HORIZON AUTRE"])("does not establish a brand from the substring or extended name %s", brand => {
+    expect(visualBillingCorroboration(withLogo("PRODUCTEURS 100% BIO DEPUIS 1974", [brand]), identity).supported).toBe(false);
+  });
+  it.each(["billing_recipient", "shipping", "payment", "contact"] as const)("retains an explicitly hypothesized %s logo scope", role => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).panels.at(-1)!.roleHypothesis = role;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["name", "address", "legal_id", "label"] as const)("retains a caption reported as %s", tag => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).panels.at(-1)!.lines.at(-1)!.tag = tag;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it("does not substitute a logo and attribute caption for the selected full issuer", () => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974");
+    review(invoice).selectedIssuerPanelIds = ["logo"];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+  it.each(["uncertain", "extra_person", "no_native_heading", "other_native_heading", "conflicting_legal", "wrong_postal", "configured_buyer"])("does not bypass %s with a product-attribute caption", reason => {
+    const invoice = withLogo("PRODUCTEURS 100% BIO DEPUIS 1974"), configured = structuredClone(identity);
+    const logo = review(invoice).panels.at(-1)!;
+    if (reason === "uncertain") logo.issues.push("Unresolved ownership");
+    if (reason === "extra_person") logo.lines.push({ text: "Camille Autre", tag: "other" });
+    if (reason === "no_native_heading") invoice.sourceContext!.nativePages = [];
+    if (reason === "other_native_heading") native(invoice).text = native(invoice).text.replace(/^GAEC VERGERS LUMIERE - VERGER HORIZON/u, "GAEC AUTRE - AUTRE HORIZON");
+    if (reason === "conflicting_legal") review(invoice).panels[2]!.lines.at(-1)!.text = "TVA FR11111111111";
+    if (reason === "wrong_postal") review(invoice).panels[2]!.lines[0]!.text = "28 avenue Autre";
+    if (reason === "configured_buyer") configured.buyerNames.push(logo.lines.at(-1)!.text);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+});
+
 it("does not need the optional issuer caption for positive legal and postal support", () => {
   const invoice = completeLayout(); review(invoice).panels[1]!.lines.splice(1, 1);
   const before = JSON.stringify(invoice);

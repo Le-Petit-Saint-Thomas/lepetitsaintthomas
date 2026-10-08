@@ -320,19 +320,46 @@ function splitNativeBillingScope(block: string[]): string[][] {
   return [prefix, block.slice(boundary)];
 }
 
+/** A closed product-attribute/history phrase is ancillary context, not a
+ * billed percentage, party name or legal identifier. Consume every token. */
+function productAttributeCaption(text: string): boolean {
+  if (text.length > 120) return false;
+  const producer = "(?:producteurs?|cultivateurs?|agriculteurs?|agriculture|produits?|artisans?|fabrication|production|producers?|growers?|products?|manufacturing)";
+  const attribute = "(?:bio|biologiques?|local(?:e|es|s)?|locaux|naturel(?:le)?s?|organic|natural|artisanal(?:e|es|s)?|artisanaux)";
+  const percentage = "(?:100|[1-9]?\\d)\\s*%";
+  const history = "(?:depuis|since) (?:18|19|20)\\d{2}";
+  const value = headingText(text).replace(/\s+/gu, " ");
+  return new RegExp(`^${producer} (?:(?:${percentage} )?${attribute} ${history}|${percentage} ${attribute})$`, "u").test(value);
+}
+
 /** A brand caption cannot establish issuer identity. It is accounted for only
  * alongside the separate full name, postal and legal checks in issuerSupported. */
 function issuerBrandPanel(panel: Panel, invoice: ExtractedInvoice, buyerNames: readonly string[]): boolean {
   const content = panel.lines.map(line => line.text);
-  if (!content.length || content.length > 3 || content.some(line => !/^[\p{L} &'’.-]+$/u.test(line)
+  const caption = panel.lines.at(-1)!;
+  const hasCaption = content.length >= 2 && ["issuer", "unknown"].includes(panel.roleHypothesis)
+    && caption.tag === "other" && productAttributeCaption(caption.text)
+    && !matchesBuyerName(caption.text, buyerNames);
+  if (!content.length || content.length > 3 || content.some((line, index) =>
+    !(hasCaption && index === content.length - 1) && !/^[\p{L} &'’.-]+$/u.test(line)
     || nestedRole.test(headingText(line)) || payment(line) || buyerNames.some(name => label(name) === label(line)))) return false;
   const words = (text: string) => label(text).replaceAll("&", " ").replace(/\s+/gu, " ").trim();
-  const brand = words(content.join(" "));
+  // A known buyer phrase remains competing identity even when it is wrapped
+  // across brand lines or appears inside an otherwise closed caption.
+  const complete = ` ${words(content.join(" "))} `;
+  if (buyerNames.some(name => {
+    const known = words(name);
+    return !!known && complete.includes(` ${known} `);
+  })) return false;
+  // Keep the entire caption in the observation. Only its separate whole native
+  // brand can bind this panel; caption attributes/years never supply proof.
+  const brand = words((hasCaption ? content.slice(0, -1) : content).join(" "));
   if (brand.split(" ").length < 2) return false;
   // Read the complete literal native company heading. Only its whole business
   // name (legal-form formatting aside) or its explicitly separated trade name
   // can account for a caption. A personal/company substring is never enough.
   return (invoice.sourceContext?.nativePages ?? []).some(page => {
+    if (hasCaption && page.page !== panel.page) return false;
     const source = rows(page.text);
     for (let end = 1; end <= Math.min(source.length, 3); end++) {
       const heading = source.slice(0, end).join(" ");
