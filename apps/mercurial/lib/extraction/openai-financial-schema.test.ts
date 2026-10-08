@@ -111,7 +111,7 @@ describe("ordinary OpenAI financial wire schema", () => {
     }
   });
 
-  it("generates a sealed required referenced schema without weakening the legacy dialect", () => {
+  it("generates a required compatible schema without weakening the legacy dialect", () => {
     const legacyBefore = hash(responseJsonSchema);
     const root = openaiFinancialJsonSchema as Record<string, unknown>;
     expect(root.type).toBe("object"); expect(root.anyOf).toBeUndefined();
@@ -123,6 +123,9 @@ describe("ordinary OpenAI financial wire schema", () => {
       const entry = node as Record<string, unknown>;
       for (const key of Object.keys(entry)) expect(forbidden.has(key), key).toBe(false);
       if (typeof entry.$ref === "string") {
+        // The real Responses endpoint rejects $ref siblings, including the
+        // type/pattern emitted for reused refined decimal schemas by Zod.
+        expect(Object.keys(entry), entry.$ref).toEqual(["$ref"]);
         expect(trail.has(entry.$ref)).toBe(false);
         visit(readPointer(root, entry.$ref), level, new Set([...trail, entry.$ref]));
       }

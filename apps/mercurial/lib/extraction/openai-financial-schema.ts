@@ -15,7 +15,9 @@ export const openaiFinancialResponseSchema = responseSchema.extend({
   })),
 });
 
-const schema = z.toJSONSchema(openaiFinancialResponseSchema, { target: "draft-2020-12", reused: "ref" });
+// Zod's reused refined decimals can emit type/pattern beside $ref. OpenAI
+// rejects those siblings; inlining preserves their constraints on the wire.
+const schema = z.toJSONSchema(openaiFinancialResponseSchema, { target: "draft-2020-12", reused: "inline" });
 delete schema.$schema;
 export const openaiFinancialJsonSchema: Readonly<Record<string, unknown>> = Object.freeze(schema);
 export const openaiFinancialFormat = Object.freeze({
