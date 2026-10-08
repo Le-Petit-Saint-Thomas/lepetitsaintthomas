@@ -56,6 +56,9 @@ describe("visual party observation adapter", () => {
     expect(body.max_tokens).toBe(24_000);
     expect(body.messages[0].content).toContain("keep that heading, printed marker and number together as one literal frame fragment");
     expect(body.messages[0].content).toContain("Do not prepend a title from a different rectangle or add labels that are not printed");
+    expect(body.messages[0].content).toContain("Different VAT or registration identifiers for different parties are not a conflict by themselves");
+    expect(body.messages[0].content).toContain("Do not assume every VAT field identifies the issuer");
+    expect(body.messages[0].content).toContain("Unresolved ownership, unreadable identifiers or incompatible identifiers for the same established party remain issues");
     expect(JSON.stringify(body)).not.toContain("DO_NOT_LEAK");
     expect(JSON.stringify(body)).not.toContain("synthetic-test-key");
     expect(body.messages[1].content.filter((c: { type: string }) => c.type === "image_url")).toEqual([{ type: "image_url", image_url: { url: pages[0]!.image } }]);
