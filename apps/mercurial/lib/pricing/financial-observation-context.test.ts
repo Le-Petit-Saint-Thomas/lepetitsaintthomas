@@ -33,6 +33,23 @@ it.each([
 });
 
 it.each([
+  ["literal heading/newline/own row with trailing blank", `${header} | Note\n${row} |`, true, true],
+  ["flattened heading loses amount alignment but retains inline quantity", `${header} | Note | ${row} |`, true, false],
+  ["detached amount without own row", "Montant HT | 12", false, false],
+  ["competing quantities hold despite one complete own amount row", `${header}\n${row}\nArticle exemple | 3 | kg | 6 | 18`, false, true],
+] as const)("preserves headed-row source boundaries: %s", (_name, quote, quantitySupported, amountSupported) => {
+  const current = line(); const before = structuredClone(current);
+  current.quantity = printed("2", quote); current.netAmount = printed("12", quote);
+  expect(hasSupportedQuantityEvidence(current)).toBe(quantitySupported);
+  expect(hasSupportedNetAmountEvidence(current)).toBe(amountSupported);
+  const assessed = assessInvoice(syntheticInvoice({ lines: [current], totals: { net: printed("12"), tax: null, gross: null } }), identity).lines[0]!;
+  expect(assessed.unitPrice).toBe(quantitySupported && amountSupported ? "6.00000000" : null);
+  expect(current.quantity.value).toBe(before.quantity!.value);
+  expect(current.netAmount.value).toBe(before.netAmount!.value);
+  expect(current.quantity.evidence[0]!.text).toBe(quote);
+});
+
+it.each([
   ["mixed product mass", "Quantite 2 ; produit 5 kg", "kg", false],
   ["own billed unit", "Quantite facturee : 2 kg", "Quantite facturee : 2 kg", true],
   ["price denominator", "Quantite 2", "Prix NET / kg", false],

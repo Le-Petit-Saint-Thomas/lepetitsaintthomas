@@ -3,6 +3,9 @@ import type { ExtractedInvoice, PdfSource } from "../contracts";
 import { extractInvoices, ExtractionError } from "./index";
 import type { PdfPage } from "./pdf";
 import { assessInvoice } from "../pricing/assessment";
+import { responseSchema } from "./response-schema";
+import { openaiFinancialResponseSchema } from "./openai-financial-schema";
+import { ProviderModelMismatchError } from "./errors";
 
 const evidence = (page: number, text: string) => [{ page, text }];
 const observed = (page: number, value: string) => ({ value, evidence: evidence(page, value) });
@@ -27,6 +30,88 @@ const pages: PdfPage[] = [
   { page: 1, text: "Facture A\nThe vert 15.00\nLivraison", image: null },
   { page: 2, text: "Facture B\nThe vert 15.00", image: null },
 ];
+
+describe("strict financial integration and unchanged source boundaries", () => {
+  const billed = (id: string, description: string, amount: string, kind: "product" | "fee" = "product") => {
+    const heading = "Designation | Quantite | Unite | PU HT | Montant HT";
+    const row = `${description} | 1 | piece | ${amount} | ${amount}`;
+    return { ...line(id, 1, description, kind), nonContentMeasurements: [], discounts: [],
+      quantity: { value: "1", evidence: evidence(1, `${heading}\n${row}`) },
+      quantityUnit: { value: "piece" as const, evidence: evidence(1, `${heading}\n${row}`) },
+      unitPrice: { value: amount, evidence: evidence(1, `${heading}\n${row}`) },
+      unitPriceColumn: observed(1, "PU HT"), priceBasis: null,
+      netAmount: { value: amount, evidence: evidence(1, `${heading}\n${row}`) }, rawText: row };
+  };
+  const mixed = () => ({ ...invoice("A", [1]), nonBilledAmounts: [],
+    lines: [billed("l1", "Article témoin", "15.00"), billed("l2", "Article témoin", "15.00"), billed("l3", "Article offert", "0.00")],
+    charges: [billed("l4", "Location matériel", "12.00", "fee"), billed("l5", "Main-d'œuvre", "9.00", "fee")],
+    totals: { net: observed(1, "51.00"), tax: null, gross: null } });
+  const payload = () => ({ complete: true, processedPages: [1], invoices: [mixed()] });
+  const local = { readPdf: async () => [pages[0]!], renderPage: async () => "data:image/png;base64,AA==" };
+
+  it("retains merchandise, rental, service, repeated and genuinely zero-priced billed rows", async () => {
+    const value = payload(); const before = structuredClone(value);
+    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(true);
+    const result = await extractInvoices(source, { ...local, infer: async () => value });
+    expect(result.invoices[0]!.lines).toEqual(before.invoices[0]!.lines);
+    expect(result.invoices[0]!.charges).toEqual(before.invoices[0]!.charges);
+    const assessed = assessInvoice(result.invoices[0]!, { buyerNames: ["Restaurant"], buyerTaxIds: [] });
+    expect(assessed.lines.filter(row => ["l4", "l5"].includes(row.printed.id)).map(row => row.status)).toEqual(["excluded", "excluded"]);
+    expect(result.invoices[0]!.lines[2]!.netAmount!.value).toBe("0.00");
+    expect(value).toEqual(before);
+  });
+  it.each([false, true])("retains the malformed tax attempt and allows only the existing one repair (badAgain=%s)", async badAgain => {
+    const bad = { ...mixed(), seller: { ...mixed().seller, taxId: "synthetic-malformed-tax" } };
+    const seen: unknown[] = []; let reason = "";
+    const work = extractInvoices(source, { ...local, infer: async (_pages, _hash, repair) => {
+      reason = repair ?? "";
+      const value = { complete: true, processedPages: [1], invoices: [seen.length === 0 || badAgain ? bad : mixed()] };
+      seen.push(structuredClone(value)); return value;
+    } });
+    if (badAgain) await expect(work).rejects.toMatchObject({ code: "invalid_response" });
+    else expect((await work).invoices[0]!.lines).toEqual(mixed().lines);
+    expect(seen).toHaveLength(2); expect(reason).toContain("seller.taxId");
+    expect((seen[0] as any).invoices[0].seller.taxId).toBe("synthetic-malformed-tax");
+  });
+  it.each([new ExtractionError("suspended", "synthetic refusal"), new ProviderModelMismatchError()])("never repairs a refusal or wrong model: %s", async error => {
+    let calls = 0;
+    await expect(extractInvoices(source, { ...local, infer: async () => { calls++; throw error; } })).rejects.toBe(error);
+    expect(calls).toBe(1);
+  });
+  it.each(["party", "quantity", "unit", "amount", "factor", "discount", "non-content", "non-billed", "invoice"])("rejects another invoice's page in %s evidence despite valid shape", async field => {
+    const value: any = { complete: true, processedPages: [1, 2], invoices: [mixed(), { ...invoice("B", [2]), nonBilledAmounts: [] }] };
+    const current = value.invoices[0]; const row = current.lines[0];
+    const quote = evidence(2, "Valid-looking quote belonging to invoice B");
+    if (field === "party") current.seller.name.evidence = quote;
+    else if (field === "quantity") row.quantity.evidence = quote;
+    else if (field === "unit") row.quantityUnit.evidence = quote;
+    else if (field === "amount") row.netAmount.evidence = quote;
+    else if (field === "factor") row.packFactors = [{ factor: "0.5", fromUnit: "piece", toUnit: "L", evidence: quote }];
+    else if (field === "discount") row.discounts = [{ kind: "percent", value: "5", evidence: quote }];
+    else if (field === "non-content") row.nonContentMeasurements = [{ value: "0.5", unit: "L", kind: "capacity", evidence: quote }];
+    else if (field === "non-billed") current.nonBilledAmounts = [{ reason: "free_transport", description: { value: "Transport gratuit", evidence: quote }, amount: { value: "5", evidence: quote } }];
+    else current.evidence = quote;
+    expect(responseSchema.safeParse(value).success).toBe(true);
+    let calls = 0;
+    await expect(extractInvoices(source, { ...local, readPdf: async () => pages,
+      infer: async () => { calls++; return value; } })).rejects.toMatchObject({ code: "invalid_response", message: "Evidence references another invoice page" });
+    expect(calls).toBe(2);
+  });
+  it("keeps evidence on an established continuation within its own invoice", async () => {
+    const value = payload(); value.processedPages = [1, 2]; value.invoices[0]!.pages = [1, 2];
+    value.invoices[0]!.evidence = evidence(2, "Facture A — suite");
+    const result = await extractInvoices(source, { ...local, readPdf: async () => pages, infer: async () => value });
+    expect(result.invoices[0]!.pages).toEqual([1, 2]);
+    expect(result.invoices[0]!.evidence).toEqual(value.invoices[0]!.evidence);
+  });
+  it("records that schema validity alone cannot detect an omitted source row", () => {
+    const shortened = payload(); shortened.invoices[0]!.lines.pop();
+    expect(openaiFinancialResponseSchema.safeParse(shortened).success).toBe(true);
+    expect(responseSchema.safeParse(shortened).success).toBe(true);
+    expect(shortened.invoices[0]!.lines).toHaveLength(2);
+    // There is no model-independent source row-count oracle in the contract.
+  });
+});
 
 describe("extractInvoices", () => {
   it("uses one role-only visual slot for an exclusive native party conflict and preserves financial rows", async () => {
