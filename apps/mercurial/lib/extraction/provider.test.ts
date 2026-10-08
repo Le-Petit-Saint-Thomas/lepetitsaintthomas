@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
@@ -73,6 +74,20 @@ describe("explicit strict OpenAI financial adapter", () => {
     expect(body.text.format).toEqual(openaiFinancialFormat); expect(body.store).toBe(false);
     expect(body.input[1].content[0].text).toContain("document-synthetic");
   });
+  it.each([undefined, "Synthetic schema repair: re-inspect the source"])("embeds the strict schema and source rules in initial/recovery requests (%s)", async (reason) => {
+    let body: any;
+    await inferWithDeepSeek(pages, "f".repeat(64), { ...options, reason,
+      fetch: async (_input, init) => { body = JSON.parse(init!.body as string); return Response.json(envelope(candidate())); } });
+    const system = body.input[0].content[0].text as string;
+    const schema = JSON.parse(system.split("<OUTPUT_JSON_SCHEMA>\n")[1]!.split("\n</OUTPUT_JSON_SCHEMA>")[0]!);
+    expect(schema).toEqual(body.text.format.schema);
+    expect(system).not.toContain("optional nonContentMeasurements");
+    expect(system).not.toContain("Omit nonBilledAmounts");
+    expect(system).toContain("then a newline, then only the complete own row");
+    expect(system).toContain("re-enumerate every billed row");
+    expect(system).toContain("actual original PDF page within its own invoice.pages");
+    if (reason) expect(body.input[1].content[0].text).toContain(reason);
+  });
   it("preserves a bounded malformed-field error after receiving the raw response", async () => {
     const value: any = candidate(); value.invoices[0].seller.taxId = "PRIVATE_SYNTHETIC_VALUE";
     let calls = 0;
@@ -128,6 +143,24 @@ describe("explicit strict OpenAI financial adapter", () => {
     await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, provider: "deepseek", model: "deepseek-v4.1-flash", reasoningEffort: "high",
       fetch: async () => { calls++; return response(200, "{}"); } })).rejects.toMatchObject({ code: "invalid_response" });
     expect(calls).toBe(0);
+  });
+});
+
+describe("legacy whole financial request bytes", () => {
+  // Frozen from the genuine adapter before adding the OpenAI-only renderer.
+  it.each([
+    ["openai", "gpt-6-luna", "medium", "global", "aabf8bd4422d08fc156c888326f49eb5696b5715381f51252343bad6ac075fed"],
+    ["openai", "gpt-6-luna", "high", "eu", "3d98d0325a13bb8bf2c4532c4d6a42af0a8426d749ea52d6d4a728d3708bb1fb"],
+    ["deepseek", "deepseek-v4.1-flash", "high", undefined, "ca0e1e9d29d2099cc60ca55f4d0e7ea4cccb94a11dc7f32585ea62474dfd49a8"],
+    ["opencode-go", "gpt-6-luna", "max", undefined, "34ff159f3775770f10579ca2738d26fc05b91882c904dea7454fa442bd3c56c9"],
+    ["opencode-go", "deepseek-v4.1-flash", "max", undefined, "6a2337b21c435f8806a3c42bac5bef6784121b279abdedd2891995100f33d05f"],
+  ] as const)("preserves %s/%s/%s/%s without the explicit financial option", async (provider, model, reasoningEffort, apiRegion, sha256) => {
+    let body = "";
+    await expect(inferWithDeepSeek([{ page: 1, text: "TABLE HEADING\nITEM | QTY | AMOUNT |", image: "data:image/png;base64,AA==" }], "f".repeat(64), {
+      provider, model, reasoningEffort, apiRegion, apiKey: "synthetic-key", documentId: "document-synthetic",
+      fetch: async (_input, init) => { body = init!.body as string; return new Response("", { status: 403 }); },
+    })).rejects.toMatchObject({ code: "suspended" });
+    expect(createHash("sha256").update(body).digest("hex")).toBe(sha256);
   });
 });
 

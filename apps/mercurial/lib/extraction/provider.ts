@@ -9,6 +9,7 @@ import { ExtractionError } from "./errors";
 import { responseJsonSchema } from "./response-schema";
 import { FINANCIAL_TIMEOUT_MS } from "./timeouts";
 import { openaiFinancialFormat, validateOpenAiFinancialResponse } from "./openai-financial-schema";
+import { renderOpenAiFinancialSystem } from "./openai-financial-instructions";
 
 const SYSTEM = `Transcribe French supplier PDFs as JSON only. Follow the schema: all required keys, no extras, null for absent/unreadable nullable fields, exact types/enums and evidence.
 Counted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.
@@ -85,7 +86,8 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
   const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS));
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
-    const request = buildProviderRequest(profile, SYSTEM, content, 48_000,
+    const system = options.openaiFinancialStructuredOutput ? renderOpenAiFinancialSystem(SYSTEM, openaiFinancialFormat.schema) : SYSTEM;
+    const request = buildProviderRequest(profile, system, content, 48_000,
       options.openaiFinancialStructuredOutput ? { openaiFinancialFormat } : undefined);
     const retain = captureNativeSourceV3Dispatch(options.reason === undefined ? "financial" : "financial-recovery", request.body, pages.map(page => page.image), profile);
     const chunks: Uint8Array[] = [];
