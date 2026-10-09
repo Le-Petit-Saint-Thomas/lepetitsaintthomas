@@ -131,6 +131,8 @@ const email = (text: string) => /^[^\s@<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text)
 const phone = (text: string) => /^\+?[\d ().-]{6,}$/.test(text) && (text.match(/\d/g)?.length ?? 0) >= 6;
 export const contactLine = (text: string) => {
   if (email(text)) return true;
+  const fax = text.trim().match(/^Fax\s*:\s*(\+?[\d ().-]+)$/iu);
+  if (fax) return phone(fax[1]!);
   const website = text.trim().match(/^Site web\s*:\s*(\S+)$/iu)?.[1];
   if (website) return trackingUrl(/^www\./iu.test(website) ? `https://${website}` : website);
   const match = headingText(text).match(/^(votre contact|contact|sav|commande|tel(?:ephone)?\.?(?: fixe| mobile| portable)?|e-?mail|mail)\s*:\s*(.*)$/);
@@ -147,7 +149,7 @@ export const legalClause = (text: string) => {
     || /^(?:siren|siret) [\d ]+$/.test(value)
     || /^rcs (?:de )?[\p{L} '-]+(?: \d{9})?$/u.test(value);
 };
-const businessParts = (lines: string[]) => lines.flatMap(line => contactLine(line) ? [line] : line.split(/\s+[|/;]\s+|\s*;\s*/));
+const businessParts = (lines: string[]) => lines.flatMap(line => contactLine(line) || /^(?:Fax|N[°o.]?\s*SIRET)\s*:/iu.test(line.trim()) ? [line] : line.split(/\s+[|/;]\s+|\s*;\s*/));
 
 /** Consume complete registry clauses without dropping a neighbouring field.
  * Every printed registration must bind to the current issuer's business number. */
@@ -155,6 +157,8 @@ function issuerLegalLine(text: string, invoice: ExtractedInvoice): boolean {
   const source = text.normalize("NFKC").trim();
   const tax = taxValue(invoice.seller.taxId?.value ?? "");
   const business = /^FR[A-Z\d]{2}\d{9}$/u.test(tax) ? tax.slice(-9) : tax.length === 14 ? tax.slice(0, 9) : tax;
+  const standalone = source.match(/^N[°o.]?\s*SIRET\s*:\s*([\d ]+)$/iu);
+  if (standalone) return taxValue(standalone[1]!).length === 14 && taxValue(standalone[1]!).slice(0, 9) === business;
   const combined = source.match(/^SIRET\s*:?\s*([\d ]+)\s+(?:\|\s*)?N[°o.]?\s*TVA\s*:?\s*(FR[A-Z\d]{2}\d{9})$/iu);
   if (combined) return taxValue(combined[1]!).length === 14 && taxValue(combined[1]!).slice(0, 9) === business
     && taxValue(combined[2]!) === tax;
@@ -476,6 +480,14 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
   // street/locality must not borrow the native address to become admissible.
   const currentPostal = nativeIssuerRows ? issuerPostalRows(nativeIssuerRows).filter(line => street(line) || locality(line) || label(line) === "france")
     : invoice.seller.address ? issuerPostalRows(rows(invoice.seller.address.value)) : [];
+  if (nativeIssuerRows && invoice.seller.address) {
+    for (let index = 0; index + 1 < nativeIssuerRows.length; index++) {
+      const pair = nativeIssuerRows.slice(index, index + 2);
+      if (locality(pair[1]!) && postalValue(pair.join(" ")) === postalValue(invoice.seller.address.value)) {
+        currentPostal.splice(0, currentPostal.length, ...pair); break;
+      }
+    }
+  }
   const address = nativeIssuerRows ? currentPostal.join(" ") : invoice.seller.address?.value;
   const boundAddress = new Set<string>();
   if (address) for (const panel of panels) {
@@ -535,11 +547,135 @@ function issuerSupported(panels: Panel[], invoice: ExtractedInvoice, buyerNames:
 
 type InterleavedHeader = { end: number; metadata: string[]; pairedMetadata?: string[]; brand?: string; buyerIds: BuyerLegalIdentifier[] };
 
+/** A single-page labelled layout interleaves complete issuer fields with the
+ * recipient's own postal/legal cells. Consume the whole ordered header; no
+ * convenient legal line is removed from an otherwise unrecognized scope. */
+function nativeLabelledPartyHeader(invoice: ExtractedInvoice, record: BuyerPostalIdentity) {
+  const context = invoice.sourceContext;
+  if (invoice.pages.length !== 1 || context?.nativePages.length !== 1 || context.exclusivePages.length !== 1
+    || context.exclusivePages[0] !== invoice.pages[0] || context.nativePages[0]!.page !== invoice.pages[0]) return null;
+  const page = context.nativePages[0]!;
+  if (page.text.length > 8192) return null;
+  const source = rows(page.text);
+  const c = (i: number) => source[i] ?? "";
+  if (!/^Page 1 \/ 1$/iu.test(c(0)) || !invoiceFramesAgree(c(1), invoice.number!.value, true, invoice.date?.value)
+    || !/^FACTURE N[°o.] /iu.test(c(1)) || !issuerName(c(2), label(invoice.seller.name!.value))
+    || postalValue(`${c(3)} ${c(4)}`) !== postalValue(invoice.seller.address?.value ?? "")
+    || !locality(c(4)) || /[:|;]/u.test(c(3)) || nestedRole.test(headingText(c(3))) || payment(c(3))
+    || label(c(5)) !== "facture a" || !/^Tel\s*:/iu.test(c(6)) || !contactLine(c(6))
+    || !/^Fax\s*:/iu.test(c(8)) || !contactLine(c(8)) || !/^Email\s*:/iu.test(c(10)) || !contactLine(c(10))
+    || !/^N[°o.]?\s*SIRET\s*:\s*[\d ]+$/iu.test(c(12)) || !issuerLegalLine(c(12), invoice) || !/^TVA\s*:\s*FR[A-Z\d]{2}\d{9}$/iu.test(c(14))
+    || taxValue(c(14).slice(c(14).indexOf(":") + 1)) !== taxValue(invoice.seller.taxId?.value ?? "")
+    || label(c(16)) !== "livre a"
+    || c(21) !== "NB | POIDS | NB DE | PRIX | C MONTANT" || c(22) !== "DESIGNATION DE L'ARTICLE"
+    || c(23) !== "COLIS | NET | PIECES | UNITE | UNITAIRE | T | HT") return null;
+  const buyer = wholeBuyerFields([c(5), c(7), c(9), c(11), c(13), c(15)], record, false, invoice.buyer.name?.value);
+  const shipping = wholeBuyerFields(source.slice(16, 21), record, true, invoice.buyer.name?.value);
+  const ancillary = labelledAncillaryBlocks(source, invoice);
+  if (buyer === null || shipping === null || !buyerLegalField(c(15)) || !ancillary) return null;
+  return { issuerRows: [c(2), c(3), c(4), c(6), c(8), c(10), c(12), c(14)],
+    buyerIds: [...buyer, ...shipping], ends: new Map([[page.page, page.text.split(/\r?\n/u).findIndex(line => line.trim() === c(23)) + 1]]),
+    labelled: { buyerVat: c(15), ancillary, goods: source.slice(24, source.findIndex(line => /^Mode de règlement :/iu.test(line))), page: page.page } };
+}
+
+/** The whole intervening native table is consumed before any party scopes are
+ * sliced away. Matching observations account for complete printed rows; rawText
+ * and arbitrary source equality never make an unexplained row neutral. */
+function labelledGoodsSupported(invoice: ExtractedInvoice, source: string[]): boolean {
+  if (source.length < 4 || (source.length - 2) % 2 !== 0
+    || source.at(-1) !== "C: colis / P: pièce / K: kilo / Pa: palette") return false;
+  const delivery = source[0]!.match(/^BL n° \d+ Exp\. le (\d{2}\/\d{2}\/\d{4}) Client [A-Z\d_-]{1,40} Transporteur Non renseigné Départ$/u);
+  const date = delivery?.[1];
+  if (!date || !invoiceDateField(`Date : ${date}`, `${date.slice(6)}-${date.slice(3, 5)}-${date.slice(0, 2)}`)) return false;
+  const products = invoice.lines.filter(line => line.kind === "product");
+  if (!products.length || products.length !== invoice.lines.length || invoice.charges.length) return false;
+  const decimal = (value: string) => /^-?\d+(?:[.,]\d+)?$/u.test(value) ? new D(value.replace(",", ".")) : null;
+  const amount = (cell: string, observed?: string | null) => {
+    if (cell === "") return observed == null;
+    const actual = decimal(cell), expected = observed == null ? null : decimal(observed);
+    return actual !== null && expected !== null && actual.eq(expected);
+  };
+  const count = (cell: string) => cell === "" || /^\d+(?:[.,]\d+)?$/u.test(cell);
+  const used = new Set<number>();
+  for (let index = 1; index < source.length - 1; index += 2) {
+    // Do not filter empty cells: a blank carton/piece cell cannot move the own
+    // billed weight, unit, rate or net amount into a neighbouring column.
+    const cells = source[index]!.split("|").map(cell => cell.trim());
+    const certificate = source[index + 1]!;
+    if (cells.length !== 7 || !count(cells[1]!) || !count(cells[3]!) || cells[4] !== "K"
+      || nestedRole.test(headingText(cells[0]!)) || payment(cells[0]!)
+      // As in the native customer body, a legal-labelled field is not goods
+      // merely because a model repeats it as a description. Keep malformed,
+      // own and foreign identifiers, including appended whole fields, held.
+      || /(?:^|[^\p{L}\p{N}_])(?:n[°.]|no(?=\s|:|$)|(?:tva|vat|siret|siren|rcs|ape|uti)\b)/u.test(headingText(cells[0]!))
+      || /\b(?:factoring|affacturage|debiteur|debtor)\b/u.test(label(cells[0]!))
+      || !/^Certifié GLOBALG\.A\.P\. GGN : \d{13} \/ Exploitation certifiée HVE niveau [123]$/u.test(certificate)) return false;
+    const rate = cells[5] === "" ? "" : cells[5]!.match(/^(-?\d+(?:[.,]\d+)?) \d+$/u)?.[1];
+    if (rate === undefined) return false;
+    const candidate = products.findIndex((product, position) => !used.has(position)
+      && literalAncillary(product.description.value) === literalAncillary(cells[0]!)
+      && product.quantityUnit?.value === "kg" && !product.discounts.length
+      && amount(cells[2]!, product.quantity?.value) && amount(rate, product.unitPrice?.value)
+      && amount(cells[6]!, product.netAmount?.value));
+    if (candidate < 0) return false;
+    used.add(candidate);
+  }
+  // The native K/POIDS cells corroborate an already observed kg quantity.
+  // No quantity, unit, pack factor or price is derived or assigned here.
+  return used.size === products.length;
+}
+
+/** Ancillary evidence from the validated labelled layout has no party or
+ * price authority. Preserve every literal clause and every interleaved total. */
+function labelledAncillaryPanel(panel: Panel, header: NonNullable<ReturnType<typeof nativeLabelledPartyHeader>>): boolean {
+  if (panel.page !== header.labelled.page) return false;
+  const content = panel.lines.map(line => line.text);
+  const known = [[header.labelled.buyerVat], [header.issuerRows[0]!.replace(/^(?:SASU?|SARL|EURL|SA)\s+/iu, "")], ...header.labelled.ancillary];
+  return content.length > 0 && known.some(lines => literalAncillary(content.join(" ")) === literalAncillary(lines.join(" ")));
+}
+const literalAncillary = (text: string) => text.normalize("NFKC").replace(/[’‘]/gu, "'").replace(/\s+/gu, " ").trim().toLocaleLowerCase("fr");
+
+function labelledAncillaryBlocks(source: string[], invoice: ExtractedInvoice): string[][] | null {
+  const starts = source.flatMap((line, index) => /^Mode de règlement :/iu.test(line) ? [index] : []);
+  if (starts.length !== 1) return null;
+  const start = starts[0]!, block = source.slice(start, start + 14);
+  const numeric = "[-+]?\\d+(?:[.,]\\d+)?";
+  const patterns = [
+    /^Mode de règlement : VIREMENT \d+J DECADE \/ DATE LIVRAISON$/iu,
+    new RegExp(`^TOTAL COLIS \\| \\d+ \\| TOTAL MONTANT BRUT \\| ${numeric} EUR$`, "u"),
+    new RegExp(`^Date d'échéance : \\| \\d{2}/\\d{2}/\\d{4} \\| TOTAL POIDS NET \\| ${numeric} \\| TOTAL REMISE PIED ${numeric}% \\| ${numeric} EUR$`, "u"),
+    /^DETAIL TVA \| Base$/u, /^CC [\p{L} '’-]+$/u,
+    new RegExp(`^COMMISSION ${numeric}% \\| ${numeric} \\| ${numeric} EUR$`, "u"),
+    /^BASE \| % \| TVA$/u, /^RIB : \d{23}$/u,
+    new RegExp(`^${numeric} \\| ${numeric}% \\| ${numeric} \\| TOTAL HT$`, "u"),
+    new RegExp(`^${numeric} EUR$`, "u"), /^IBAN : [A-Z]{2}\d{2}(?: ?[A-Z\d]){11,30}$/u,
+    new RegExp(`^TOTAL TVA \\| ${numeric} EUR$`, "u"),
+    new RegExp(`^SWIFT : [A-Z\\d]{8}(?:[A-Z\\d]{3})? \\| TOTAL CONSIGNE \\| ${numeric} EUR$`, "u"),
+    new RegExp(`^NET A PAYER \\| ${numeric} EUR$`, "u"),
+  ];
+  if (block.length !== patterns.length || block.some((line, index) => !patterns[index]!.test(line))) return null;
+  if (nestedRole.test(headingText(block[4]!)) || /\b(?:factoring|affacturage|debiteur|debtor)\b/u.test(label(block[4]!))) return null;
+  const paymentRows = [block[0]!, `Date d'échéance : ${block[2]!.split("|")[1]!.trim()}`, block[4]!, block[7]!, block[10]!, block[12]!.split("|")[0]!.trim()];
+  const footer = source.slice(start + 14), text = literalAncillary(footer.join(" "));
+  // Closed complete statutory/packaging notice. The final certification must
+  // name the already proven issuer, never a new or conflicting party.
+  const certificate = footer.at(-1)?.match(/^La (.+) est certifiée GLOBALG\.A\.P\. COC (\d{13})$/iu);
+  if (!certificate || label(certificate[1]!) !== label(invoice.seller.name!.value)) return null;
+  const notice = literalAncillary(footer.slice(0, -1).join(" "));
+  const closed = /^conditions generales de vente : conformément aux dispositions de la loi n°\d+-\d+ du \d{1,2}-\d{1,2}-\d{2,4}, les marchandises vendues demeurent propriété du vendeur jusqu'au paiement intégral du prix\. en cas de retard de paiement, des pénalités seront calculées sur la base de \d+ fois le taux d'intérêt légal \(c\.com\. art l \d+-\d+, al\.\d+ modifié par la loi du \d{1,2}-\d{1,2}-\d{4}\)\. versement d'une indemnité de \d+(?:[.,]\d+)?€ pour frais de recouvrement \(loi \d+-\d+ du \d{1,2}-\d{1,2}-\d{4}\)\. pas d'escompte\. tous les litiges sont exclusivement du ressort du tribunal de commerce de (?<court>[\p{L} '-]{1,80})\. en application de l'accord interprofessionnel interfel du \d{1,2} [\p{L}]+ \d{4}, l'utilisation des palettes autres que celles visées à l'article iv de cet accord sera facturé au client selon les modalités suivantes : \d+(?:[.,]\d+)? €\/palette\.$/u;
+  const match = closed.exec(notice), court = match?.groups?.court;
+  return text.length <= 2000 && court && !nestedRole.test(headingText(court)) && !payment(court)
+    && !/\b(?:factoring|affacturage|debiteur|debtor)\b/u.test(label(court)) ? [paymentRows, footer] : null;
+}
+
 /** The complete two-column header owns every issuer/recipient cell. Derive
  * scopes from those native rows only; the original source stays unchanged. */
 function nativePairedPartyHeaders(invoice: ExtractedInvoice, record: BuyerPostalIdentity): {
   issuerRows: string[]; buyerIds: BuyerLegalIdentifier[]; ends: Map<number, number>;
+  labelled?: { buyerVat: string; ancillary: string[][]; goods: string[]; page: number };
 } | null {
+  const labelled = nativeLabelledPartyHeader(invoice, record);
+  if (labelled) return labelled;
   const context = invoice.sourceContext;
   if (!context || context.nativePages.length !== invoice.pages.length || !unique(invoice.pages)
     || !unique(context.nativePages.map(page => page.page)) || context.exclusivePages.length !== invoice.pages.length) return null;
@@ -797,6 +933,7 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
   const metadata = (line: string) => neutralInvoiceMetadata(line, invoice)
     || /^site de production [\p{L}\d '-]+$/u.test(label(line));
   const paired = requireNativeBilling ? null : nativePairedPartyHeaders(invoice, record);
+  if (paired?.labelled && !labelledGoodsSupported(invoice, paired.labelled.goods)) return false;
   if (paired) observedIds.push(...paired.buyerIds);
   const pages = invoice.sourceContext!.nativePages.map(page => paired
     ? { ...page, text: page.text.split(/\r?\n/u).slice(paired.ends.get(page.page)).join("\n") } : page);
@@ -947,6 +1084,7 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
     // An unselected panel is still evidence. Require a whole known party,
     // explicitly marked contact/payment field, or complete matching metadata.
     if (wholeBuyer(lines, record, true) || shippingAddress(lines, record) || neutralPayment(lines)
+      || pairedHeader?.labelled && labelledAncillaryPanel(panel, { ...pairedHeader, labelled: pairedHeader.labelled })
       || nativePairedAncillaryPanel(panel, invoice, pairedHeader?.issuerRows)
       // Repetition accounts for the whole corroborated header only. Native
       // legal fields cannot substitute for different or malformed visual IDs.
