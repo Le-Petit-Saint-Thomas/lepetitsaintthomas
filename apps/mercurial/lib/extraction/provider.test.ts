@@ -1,10 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { extractedInvoiceSchema, extractedLineSchema } from "../contracts";
 import { syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
 import { extractInvoices } from "./index";
 import { inferWithDeepSeek } from "./provider";
+import { openaiFinancialFormat } from "./openai-financial-schema";
 
 const countedBunchInstruction = "\nCounted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.";
 const partyVatInstruction = "\nIssuer-footer VAT belongs to seller; customer-box VAT belongs to buyer. Never swap them.";
@@ -53,6 +55,114 @@ function normalizeConjunctions(value: unknown): unknown {
   }
   return object;
 }
+
+describe("explicit strict OpenAI financial adapter", () => {
+  const options = { provider: "openai" as const, model: "gpt-6-luna" as const,
+    reasoningEffort: "medium" as const, apiRegion: "global" as const, apiKey: "synthetic-key",
+    documentId: "document-synthetic", openaiFinancialStructuredOutput: true as const };
+  const candidate = () => ({ complete: true, processedPages: [1], invoices: [syntheticInvoice({
+    nonBilledAmounts: [], lines: [syntheticLine({ nonContentMeasurements: [] })],
+  })] });
+  const envelope = (value: unknown) => ({ object: "response", id: "resp-synthetic-strict", model: "gpt-6-luna", status: "completed",
+    output: [{ type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(value) }] }] });
+  it("requests the explicit strict format and returns observations unchanged", async () => {
+    const requests: Request[] = []; const value = candidate();
+    const result = await inferWithDeepSeek(pages, "f".repeat(64), { ...options,
+      fetch: async (input, init) => { requests.push(new Request(input, init)); return Response.json(envelope(value)); } });
+    expect(result).toEqual(value); expect(requests).toHaveLength(1);
+    const body = await requests[0]!.json();
+    expect(body.text.format).toEqual(openaiFinancialFormat); expect(body.store).toBe(false);
+    expect(body.input[1].content[0].text).toContain("document-synthetic");
+  });
+  it.each([undefined, "Synthetic schema repair: re-inspect the source"])("embeds the strict schema and source rules in initial/recovery requests (%s)", async (reason) => {
+    let body: any;
+    await inferWithDeepSeek(pages, "f".repeat(64), { ...options, reason,
+      fetch: async (_input, init) => { body = JSON.parse(init!.body as string); return Response.json(envelope(candidate())); } });
+    const system = body.input[0].content[0].text as string;
+    const schema = JSON.parse(system.split("<OUTPUT_JSON_SCHEMA>\n")[1]!.split("\n</OUTPUT_JSON_SCHEMA>")[0]!);
+    expect(schema).toEqual(body.text.format.schema);
+    expect(system).not.toContain("optional nonContentMeasurements");
+    expect(system).not.toContain("Omit nonBilledAmounts");
+    expect(system).toContain("then a newline, then only the complete own row");
+    expect(system).toContain("re-enumerate every billed row");
+    expect(system).toContain("actual original PDF page within its own invoice.pages");
+    if (reason) expect(body.input[1].content[0].text).toContain(reason);
+  });
+  it("preserves a bounded malformed-field error after receiving the raw response", async () => {
+    const value: any = candidate(); value.invoices[0].seller.taxId = "PRIVATE_SYNTHETIC_VALUE";
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json(envelope(value));
+    } })).rejects.toMatchObject({ code: "invalid_response", message: expect.stringContaining("invoices.0.seller.taxId") });
+    expect(calls).toBe(1); expect(value.invoices[0].seller.taxId).toBe("PRIVATE_SYNTHETIC_VALUE");
+  });
+  it("does not fall back to JSON mode after a strict-schema HTTP400", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return new Response("synthetic unsupported schema", { status: 400 });
+    } })).rejects.toMatchObject({ code: "network", message: "OpenAI HTTP 400" });
+    expect(calls).toBe(1);
+  });
+  it.each([401, 402, 403, 429])("suspends HTTP%s with one request", async (status) => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return new Response("synthetic refusal", { status });
+    } })).rejects.toMatchObject({ code: "suspended" });
+    expect(calls).toBe(1);
+  });
+  it("keeps wrong-model precedence over refusal and incomplete output", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json({ ...envelope(candidate()), model: "foreign-model", status: "incomplete",
+        output: [{ type: "refusal", refusal: "synthetic" }] });
+    } })).rejects.toMatchObject({ code: "invalid_response", message: "Provider model does not match the selected profile" });
+    expect(calls).toBe(1);
+  });
+  it("keeps exact-model refusal precedence over incomplete output", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, fetch: async () => {
+      calls++; return Response.json({ ...envelope(candidate()), status: "incomplete",
+        output: [{ type: "refusal", refusal: "synthetic" }] });
+    } })).rejects.toMatchObject({ code: "suspended" });
+    expect(calls).toBe(1);
+  });
+  it("retains cancellation before dispatch", async () => {
+    const controller = new AbortController(); controller.abort(); let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, signal: controller.signal,
+      fetch: async () => { calls++; return Response.json(envelope(candidate())); } })).rejects.toMatchObject({ code: "timeout" });
+    expect(calls).toBe(0);
+  });
+  it("retains the response byte limit", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options,
+      fetch: async () => { calls++; return new Response("x".repeat(350001)); } })).rejects.toMatchObject({ code: "limit" });
+    expect(calls).toBe(1);
+  });
+  it("rejects an explicit strict option for DeepSeek before dispatch", async () => {
+    let calls = 0;
+    await expect(inferWithDeepSeek(pages, "f".repeat(64), { ...options, provider: "deepseek", model: "deepseek-v4.1-flash", reasoningEffort: "high",
+      fetch: async () => { calls++; return response(200, "{}"); } })).rejects.toMatchObject({ code: "invalid_response" });
+    expect(calls).toBe(0);
+  });
+});
+
+describe("legacy whole financial request bytes", () => {
+  // Frozen from the genuine adapter before adding the OpenAI-only renderer.
+  it.each([
+    ["openai", "gpt-6-luna", "medium", "global", "aabf8bd4422d08fc156c888326f49eb5696b5715381f51252343bad6ac075fed"],
+    ["openai", "gpt-6-luna", "high", "eu", "3d98d0325a13bb8bf2c4532c4d6a42af0a8426d749ea52d6d4a728d3708bb1fb"],
+    ["deepseek", "deepseek-v4.1-flash", "high", undefined, "ca0e1e9d29d2099cc60ca55f4d0e7ea4cccb94a11dc7f32585ea62474dfd49a8"],
+    ["opencode-go", "gpt-6-luna", "max", undefined, "34ff159f3775770f10579ca2738d26fc05b91882c904dea7454fa442bd3c56c9"],
+    ["opencode-go", "deepseek-v4.1-flash", "max", undefined, "6a2337b21c435f8806a3c42bac5bef6784121b279abdedd2891995100f33d05f"],
+  ] as const)("preserves %s/%s/%s/%s without the explicit financial option", async (provider, model, reasoningEffort, apiRegion, sha256) => {
+    let body = "";
+    await expect(inferWithDeepSeek([{ page: 1, text: "TABLE HEADING\nITEM | QTY | AMOUNT |", image: "data:image/png;base64,AA==" }], "f".repeat(64), {
+      provider, model, reasoningEffort, apiRegion, apiKey: "synthetic-key", documentId: "document-synthetic",
+      fetch: async (_input, init) => { body = init!.body as string; return new Response("", { status: 403 }); },
+    })).rejects.toMatchObject({ code: "suspended" });
+    expect(createHash("sha256").update(body).digest("hex")).toBe(sha256);
+  });
+});
 
 describe("DeepSeek adapter", () => {
   it.each(["ordinary", "canonical financial review"])("delivers a coherent quantity-null contract in the %s request", async (path) => {

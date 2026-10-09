@@ -12,6 +12,8 @@ import { inferNativePartySelection } from "./native-party-provider";
 import { extractInvoices, type ExtractionDependencies } from "./index";
 import type { ProviderCallDiagnostic } from "./provider-diagnostics";
 import { assessInvoice } from "../pricing/assessment";
+import { openaiFinancialFormat } from "./openai-financial-schema";
+import { renderOpenAiFinancialSystem } from "./openai-financial-instructions";
 const digest = (value: Uint8Array | string) => createHash("sha256").update(value).digest("hex");
 afterEach(() => vi.unstubAllEnvs());
 const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
@@ -60,7 +62,8 @@ async function atomFinancialFixture(unsupportedGeometry = false, seller = atomSe
       description: printed(index ? "Pommes exemple" : "Farine exemple", row.text), supplierReference: null,
       quantity: printed(index ? "1" : "2", `${header.text}\n${row.text}`), quantityUnit: printed("kg", `${header.text}\n${row.text}`),
       discounts: [], unitPrice: printed(index ? "3.5" : "10", row.text), unitPriceColumn: printed("Prix HT", header.text), priceBasis: null,
-      netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text })),
+      netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text, nonContentMeasurements: [] })),
+    nonBilledAmounts: [],
     totals: { net: printed("23.5"), tax: null, gross: null } });
   return { invoice, document: { id: "document-synthetic", origin: { kind: "upload" as const, externalId: null, connectionId: null }, hash: digest(input), readBytes: async () => input }, catalog };
 }
@@ -178,7 +181,24 @@ describe("actual-reader profile pipeline", () => {
     for (const index of [4, 5]) {
       expect(records[index]!.invoice.lines).toEqual(records[1]!.invoice.lines);
       expect(records[index]!.invoice.sourceContext).toEqual(records[1]!.invoice.sourceContext);
-      records[index]!.bodies.forEach((direct, stage) => expect({ ...direct, store: undefined }).toEqual({ ...records[1]!.bodies[stage], store: undefined }));
+      records[index]!.bodies.forEach((direct, stage) => {
+        const legacy = records[1]!.bodies[stage]!;
+        if (direct.max_output_tokens === 48_000) {
+          expect(direct.text.format).toEqual(openaiFinancialFormat);
+          expect(direct.input[0].content[0].text).toBe(renderOpenAiFinancialSystem(legacy.input[0].content[0].text, openaiFinancialFormat.schema));
+          const expectedUser = structuredClone(legacy.input[1]);
+          if (mode === "correction" && stage === 1) expectedUser.content[0].text = expectedUser.content[0].text.replace(
+            "Extraction JSON does not match the contract: complete: invalid_type; processedPages: invalid_type; invoices: invalid_type",
+            "OpenAI financial response is invalid: complete, processedPages, invoices");
+          expect({ ...direct, store: undefined, text: legacy.text, input: [legacy.input[0], direct.input[1]] })
+            .toEqual({ ...legacy, store: undefined, input: [legacy.input[0], expectedUser] });
+        } else if (mode === "visual" && direct.max_output_tokens === 24_000) {
+          const system = direct.input[0].content[0].text as string;
+          expect(system.startsWith(legacy.input[0].content[0].text + "\nPreserve the actual physical printed line boundaries and literal spelling")).toBe(true);
+          expect(system).toContain("postcode and town printed on the same physical line stay together in one panel line");
+          expect({ ...direct, store: undefined, input: [legacy.input[0], direct.input[1]] }).toEqual({ ...legacy, store: undefined });
+        } else expect({ ...direct, store: undefined }).toEqual({ ...legacy, store: undefined });
+      });
     }
     expect(records[0]!.invoice.nativePartyObservation?.imageHash ?? records[0]!.invoice.visualPartyObservation?.images).toEqual(records[1]!.invoice.nativePartyObservation?.imageHash ?? records[1]!.invoice.visualPartyObservation?.images);
     records[0]!.bodies.forEach((flash, index) => {

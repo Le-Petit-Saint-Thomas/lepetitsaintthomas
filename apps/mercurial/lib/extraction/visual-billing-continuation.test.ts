@@ -54,6 +54,18 @@ describe("complete interleaved purchase invoice continuations", () => {
     expect(JSON.stringify(invoice)).toBe(before);
   });
 
+  it.each([false, true])("preserves the native ownership hold when a source spelling is corrected: %s", corrected => {
+    // Entirely synthetic guard regression; this does not establish provider adherence.
+    const invoice = fixture();
+    const literal = "Produit synthétique surremballé";
+    invoice.sourceContext!.nativePages[0]!.text = invoice.sourceContext!.nativePages[0]!.text.replace("Produit synthétique", literal);
+    invoice.lines[0]!.description = printed(corrected ? "Produit synthétique suremballé" : literal);
+    const before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(!corrected);
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe(corrected ? null : "10.00000000");
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
   it("accounts for zero discount and freight summary rows without inventing extracted charges", () => {
     const invoice = fixture();
     invoice.sourceContext!.nativePages[1]!.text = invoice.sourceContext!.nativePages[1]!.text.replace("Total TVA | 0", "Remise 0,00% | 0,00\nPort HT | 0,00\nTotal TVA | 0");

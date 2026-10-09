@@ -308,7 +308,8 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         description: printed(index ? "Pommes exemple" : "Farine exemple", row.text), supplierReference: null,
         quantity: printed(index ? "1" : "2", `${header.text}\n${row.text}`), quantityUnit: printed("kg", `${header.text}\n${row.text}`),
         discounts: [], unitPrice: printed(index ? "3.5" : "10", row.text), unitPriceColumn: printed("Prix HT", header.text), priceBasis: null,
-        netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text })),
+        netAmount: printed(index ? "3.5" : "20", `${header.text}\n${row.text}`), rawText: row.text, nonContentMeasurements: [] })),
+      nonBilledAmounts: [],
       totals: { net: printed("23.5"), tax: null, gross: null } });
 
     const choice = atomChoice(catalog);

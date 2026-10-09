@@ -1,9 +1,36 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { resolveModelProfile } from "./model-profile";
 import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
+import { openaiFinancialFormat } from "./openai-financial-schema";
 const parts = [{ type: "text" as const, text: "PAGE 1\nfull native source hash abc" }, { type: "image_url" as const, image_url: { url: "data:image/png;base64,AA==" } }, { type: "text" as const, text: "second source" }];
 const completed = () => ({ object: "response", id: "resp-synthetic", model: "gpt-6-luna", status: "completed", output: [{ type: "reasoning", summary: [] }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: '{"complete":true}' }] }] });
 describe("provider wire protocol", () => {
+  it("uses strict financial output only with an explicit direct OpenAI option", () => {
+    const profile = resolveModelProfile("gpt-6-luna", "openai", "medium", "global");
+    const legacy = JSON.parse(buildProviderRequest(profile, "UNCHANGED SYSTEM", parts, 48000).body);
+    const strict = JSON.parse(buildProviderRequest(profile, "UNCHANGED SYSTEM", parts, 48000, { openaiFinancialFormat }).body);
+    expect(strict).toEqual({ ...legacy, text: { format: openaiFinancialFormat } });
+    expect(strict.store).toBe(false); expect(strict.input).toEqual(legacy.input);
+  });
+  it.each([
+    ["gpt-6-luna", "openai", "medium", "global", "6ea283dd0e69ce1c8852e58959a3a4698109c4f890c19b24aa5763a2beefd9c7"],
+    ["gpt-6-luna", "openai", "high", "eu", "c8521b542fb424e1867f8553aad0e8363e0c891f8c8c180d320dba5e873c8493"],
+    ["deepseek-v4.1-flash", "deepseek", "high", "global", "055c687e934511544a5d2fe6e61394b880f74bf32f9c1e1fecc6dbae270383eb"],
+    ["gpt-6-luna", "opencode-go", "max", "global", "d8a01598d89226bf7f1c82b52b642f46bdb9ec990a2e9142648c03e36374f7f8"],
+    ["deepseek-v4.1-flash", "opencode-go", "max", "global", "8215534d585160f05d311d552e627b6713fcbf4d3f07c8482cd9ddea3be6580b"],
+  ] as const)("preserves default body bytes for %s/%s/%s/%s", (model, provider, effort, region, sha) => {
+    const request = buildProviderRequest(resolveModelProfile(model, provider, effort, region), "UNCHANGED SYSTEM", parts, 48000);
+    expect(createHash("sha256").update(request.body).digest("hex")).toBe(sha);
+  });
+  it.each([
+    ["deepseek-v4.1-flash", "deepseek", "high"],
+    ["deepseek-v4.1-flash", "opencode-go", "max"],
+    ["gpt-6-luna", "opencode-go", "max"],
+  ] as const)("rejects explicit strict financial format for %s/%s", (model, provider, effort) => {
+    expect(() => buildProviderRequest(resolveModelProfile(model, provider, effort), "SYSTEM", parts, 48000, { openaiFinancialFormat }))
+      .toThrow(expect.objectContaining({ code: "invalid_response" }));
+  });
   it("flash_wire_bytes_unchanged", () => {
     expect(buildProviderRequest(resolveModelProfile("deepseek-v4.1-flash"), "UNCHANGED SYSTEM", parts, 48000)).toEqual({ endpoint: "https://opencode.ai/zen/go/v1/chat/completions", body: JSON.stringify({ model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "max", response_format: { type: "json_object" }, max_tokens: 48000, messages: [{ role: "system", content: "UNCHANGED SYSTEM" }, { role: "user", content: parts }] }) });
   });
