@@ -11,6 +11,17 @@ The MCP Lighthouse tool reports Accessibility, Best Practices, SEO and Agentic B
 | `/en` | Desktop | 95 | 96 | 100 | 100 | 1.5 s |
 | `/` | Desktop | 97 | 96 | 100 | 100 | 1.2 s |
 
+Final localhost preview (two mobile samples per locale; one per desktop):
+
+| Preview page | Device  | Performance | Accessibility | Best Practices | SEO |
+| ------------ | ------- | ----------: | ------------: | -------------: | --: |
+| `/en`        | Mobile  |       88–94 |            96 |            100 |  92 |
+| `/`          | Mobile  |       88–89 |            96 |            100 |  92 |
+| `/en`        | Desktop |         100 |            96 |            100 |  92 |
+| `/`          | Desktop |          99 |            96 |            100 |  92 |
+
+These are local preview results, with the Docker build sharing the machine; they do not establish deployed scores. The production canonical remains correct and points to the live URL, which causes the localhost SEO deduction. Chrome DevTools MCP also confirms the restored preview's Accessibility 96 and Best Practices 100. Its warm mobile trace with Slow 4G / 4× CPU records LCP 915 ms and CLS 0; this observed timing is separate from Lighthouse's simulated Performance score.
+
 The active public announcement becomes the mobile LCP. It previously arrived through a browser API request after hydration; the desktop headline also started invisible during an entrance animation. Both now render visibly in the first server response. The announcement fetch has a 30-second Next data cache and a bounded, fail-open initial request; the seeded client hook still refreshes on focus/reconnect.
 
 The decorative 2.2 MB video previously competed with initial content. A responsive optimized poster now paints first, and the original video starts after critical assets load. Reduced motion and Save-Data retain the poster. Booking photographs now use responsive Next images, including the confirmation state. The Docker runner retains Next's image configuration and negotiates AVIF/WebP.
@@ -26,3 +37,5 @@ Local Performance varies with the ordering of async framework scripts and the fi
 The baseline MCP trace reports CrUX p75 CLS 0.27, LCP 1.97 s and INP 123 ms for the French URL. Field data is an aggregate of real visits; a successful lab audit does not establish an immediate improvement in that historical data.
 
 Raw reports and browser evidence are retained in the task's ignored `.local/lighthouse/2026-10-10/` directory. Re-run the full CLI with fresh Chrome profiles, both URLs and both devices; repeat mobile runs and retain every result rather than selecting the best run.
+
+Publication status: implementation is in [PR #65](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/pull/65). GitHub did not start the [CI jobs](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/38074977425) or [Audit job](https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/actions/runs/38074977423), citing failed recent account payments or an Actions spending limit. The required CI gate remains in place; the PR is unmerged and production is unchanged. Restore Actions access, rerun the checks, then qualify the actual deployed HTTPS URLs before reporting the performance target as achieved.
