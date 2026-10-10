@@ -685,6 +685,8 @@ export async function synchronizeMailboxMercurial(
   userId: string,
   deps: GmailDependencies = {},
 ) {
+  if ((deps.provider ?? process.env.INVOICE_AI_PROVIDER) === 'codex-subscription')
+    throw new MercurialHttpError(409, 'La synchronisation est gérée par le traitement quotidien.', 'schedule_managed');
   const context = await accessContextForUser(userId, deps.db);
   const budgetMs = deps.budgetMs ?? 240_000;
   const deadline = Date.now() + budgetMs;
@@ -773,6 +775,8 @@ export async function synchronizeMailboxMercurial(
   };
 }
 export async function synchronizeAllMailboxesMercurial(deps: GmailDependencies = {}) {
+  if ((deps.provider ?? process.env.INVOICE_AI_PROVIDER) === 'codex-subscription')
+    return { attempted: 0, completed: 0, failed: 0, continued: 0, deferred: 1, progressed: 0 };
   const deadline = Date.now() + (deps.budgetMs ?? 480_000);
   const db = await database(deps);
   const connections = await db.gmailConnection.findMany({

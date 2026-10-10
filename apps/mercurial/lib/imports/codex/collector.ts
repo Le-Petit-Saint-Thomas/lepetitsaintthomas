@@ -1,0 +1,116 @@
+import { createHash } from 'node:crypto';
+import type { AccessContext } from '../../contracts';
+import type { CodexGmailClient, CodexGmailOperation, CodexToolEvent } from '../../codex/contracts';
+import { isRecord, parseCodexToolEvent } from '../../codex/tool-events';
+import { downloadCodexOriginal } from '../../codex/download';
+import { ExtractionError } from '../../extraction/errors';
+import { enqueuePdf, MAX_PDF_BYTES, type ImportDependencies } from '../index';
+import { withCodexMailboxLease, type CodexAttachmentAcknowledgment } from './checkpoints';
+import { codexExternalId } from './source-authorization';
+export { codexExternalId } from './source-authorization';
+const invalid = () => new ExtractionError('invalid_response', 'Invalid mailbox source response');
+type Attachment = { id: string; supported: boolean; size: number };
+function attachments(payload: unknown): Attachment[] {
+  const result: Attachment[] = []; let nodes = 0;
+  function walk(part: unknown, depth: number) {
+    if (++nodes > 500 || depth > 20 || !isRecord(part)) throw invalid();
+    if (part.mime_type === 'application/pdf' || typeof part.filename === 'string' && /\.pdf$/i.test(part.filename)) {
+      const body = isRecord(part.body) ? part.body : {};
+      const id = typeof body.attachment_id === 'string' && body.attachment_id.length <= 200 && body.attachment_id.length ? body.attachment_id
+        : `unsupported-${createHash('sha256').update(JSON.stringify([nodes,part.part_id])).digest('hex')}`;
+      result.push({ id, supported: part.read_attachment_supported === true && id === body.attachment_id, size: Number.isSafeInteger(body.size) ? body.size as number : -1 });
+    }
+    if (part.parts != null) {
+      if (!Array.isArray(part.parts)) throw invalid();
+      for (const child of part.parts) walk(child, depth+1);
+    }
+  }
+  walk(payload, 0);
+  if (result.length > 200 || new Set(result.map(a => a.id)).size !== result.length) throw invalid();
+  return result;
+}
+export async function collectCodexMailbox(context: AccessContext, mailboxId: string, options: ImportDependencies & { gmail: CodexGmailClient; deadline: number; maxDownloads: number }): Promise<{ downloaded: number; failures: number; suspended: boolean }> {
+  let downloaded = 0, failures = 0, suspended = false;
+  const cap = Math.max(0, Math.min(50, options.maxDownloads));
+  if (!Number.isFinite(options.deadline) || !Number.isSafeInteger(cap)) throw invalid();
+  return withCodexMailboxLease(context, mailboxId, async lease => {
+    const available = () => Date.now() < options.deadline - 1000;
+    async function request(op: CodexGmailOperation, consume?: (event: CodexToolEvent) => Promise<void>): Promise<Record<string, unknown>> {
+      await lease.assertActive();
+      if (!available()) throw new ExtractionError('timeout', 'Collection deadline exceeded');
+      let data: Record<string, unknown> | undefined;
+      await options.gmail(lease.binding, op, async event => {
+        if (data || !isRecord(event.result) || !parseCodexToolEvent({ type: 'item.completed', item: { type: 'mcp_tool_call', status: 'completed', ...event } }, lease.binding, op)) throw invalid();
+        data = event.result.structured_content as Record<string, unknown>;
+        await lease.assertActive(); await consume?.(event);
+      }, AbortSignal.timeout(Math.max(1, Math.min(480000, options.deadline-Date.now()))));
+      if (!data) throw invalid(); return data;
+    }
+    try {
+      if (!available() || !cap) return { downloaded, failures, suspended };
+      await request({ kind: 'profile' });
+      let tokenRestarted = false;
+      while (available() && downloaded < cap) {
+        if (!lease.enumerationDone) {
+          // Unix seconds preserve the frozen half-open range, independently of Gmail's date zone.
+          const query = `has:attachment filename:pdf after:${Math.floor(lease.window.start.getTime()/1000)} before:${Math.ceil(lease.window.end.getTime()/1000)}`;
+          let page: Record<string, unknown>;
+          try { page = await request({ kind: 'search', query, ...(lease.pageToken ? { pageToken: lease.pageToken } : {}) }); }
+          catch (error) {
+            // A stale cursor is restarted once with the same frozen range. Durable message IDs survive.
+            if (!lease.pageToken || tokenRestarted || error instanceof ExtractionError && error.retry === 'suspended') throw error;
+            await lease.restartSearch(); tokenRestarted = true; continue;
+          }
+          if (!Array.isArray(page.emails) || page.emails.length > 100 || !page.emails.every(e => isRecord(e) && typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 200)
+            || page.next_page_token != null && typeof page.next_page_token !== 'string') throw invalid();
+          await lease.persistSearchPage(page.emails.map(e => (e as { id: string }).id), page.next_page_token as string | null ?? null);
+        }
+        const pending = await lease.pendingMessages();
+        for (const message of pending) {
+          if (!available() || downloaded >= cap) return { downloaded, failures, suspended };
+          const id = message.gmailMessageId;
+          try {
+            const data = await request({ kind: 'message', messageId: id });
+            const pdfs = attachments(data.payload);
+            await lease.beginMessage(id, pdfs.map(p => p.id));
+            const acknowledgments = await lease.messageAcknowledgments(id);
+            for (const pdf of pdfs) {
+              if (acknowledgments.some(a => a.attachmentId === pdf.id)) continue;
+              if (!available() || downloaded >= cap) return { downloaded, failures, suspended };
+              const externalId = codexExternalId(lease.binding, id, pdf.id);
+              if (!pdf.supported || pdf.size < 5 || pdf.size > MAX_PDF_BYTES) {
+                const acknowledgment: CodexAttachmentAcknowledgment = { attachmentId: pdf.id, externalId, documentId: null, status: 'failed', errorCode: pdf.size > MAX_PDF_BYTES ? 'pdf_too_large' : 'invalid_response' };
+                await lease.recordAttachment(id, acknowledgment); acknowledgments.push(acknowledgment); failures++; continue;
+              }
+              let receipt: Awaited<ReturnType<typeof enqueuePdf>> | undefined;
+              await request({ kind: 'attachment', messageId: id, attachmentId: pdf.id }, async event => {
+                if (!isRecord(event.result)) throw invalid();
+                const data = event.result.structured_content;
+                if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
+                const source = await downloadCodexOriginal(event, lease.binding, AbortSignal.timeout(Math.max(1, Math.min(25000, options.deadline-Date.now()))));
+                await lease.assertActive();
+                receipt = await enqueuePdf({ context, bytes: source.bytes, filename: source.filename, origin: { kind: 'gmail', externalId, connectionId: null } }, { ...options, beforeEnqueueCommit: async tx => { await lease.assertActive(tx); await options.beforeEnqueueCommit?.(tx); } });
+                downloaded++;
+                const acknowledgment: CodexAttachmentAcknowledgment = { attachmentId: pdf.id, externalId, documentId: receipt.documentId, status: receipt.status === 'duplicate' ? 'duplicate' : 'queued' };
+                await lease.recordAttachment(id, acknowledgment); acknowledgments.push(acknowledgment);
+              });
+              if (!receipt) throw invalid();
+
+            }
+            await lease.acknowledgeMessage(id, acknowledgments);
+          } catch (error) {
+            const denial = error instanceof ExtractionError && error.retry === 'suspended';
+            await lease.failMessage(id, denial); failures++;
+            if (denial) throw error;
+          }
+        }
+        if (lease.enumerationDone) { await lease.completeWindow(); break; }
+      }
+    } catch (error) {
+      suspended = error instanceof ExtractionError && error.retry === 'suspended'; failures++;
+      // Revocation itself may have fenced this lease. Never overwrite the newer state.
+      await lease.failWindow(suspended).catch(() => undefined);
+    }
+    return { downloaded, failures, suspended };
+  }, { db: options.db, leaseMs: Math.max(1, options.deadline-Date.now()+60000) });
+}

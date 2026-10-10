@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { CodexMailbox, PrismaClient } from '@lpst/mercurial-database';
 import type { AccessContext } from '../../contracts';
 import type { CodexMailboxBinding } from '../../codex/contracts';
@@ -16,6 +17,8 @@ export interface CodexMailboxLease {
   assertActive(tx?: MercurialTransaction): Promise<void>;
   persistSearchPage(messageIds: readonly string[], nextPageToken: string | null): Promise<void>;
   beginMessage(messageId: string, attachmentIds: readonly string[]): Promise<void>;
+  messageAcknowledgments(messageId: string): Promise<CodexAttachmentAcknowledgment[]>;
+  recordAttachment(messageId: string, attachment: CodexAttachmentAcknowledgment): Promise<void>;
   pendingMessages(): Promise<Array<{ gmailMessageId: string }>>;
   acknowledgeMessage(messageId: string, attachments: readonly CodexAttachmentAcknowledgment[]): Promise<void>;
   restartSearch(): Promise<void>;
@@ -26,6 +29,7 @@ export interface CodexMailboxLease {
 const lost = () => new ExtractionError('suspended', 'Mailbox authorization or lease changed');
 const validId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200 && !/[\x00-\x1f]/.test(id);
 const safeErrors = new Set(['pdf_too_large','invalid_pdf','download_failed','storage_unavailable','invalid_response','source_failed','origin_conflict']);
+const validAck = (a: CodexAttachmentAcknowledgment) => a && validId(a.attachmentId) && validId(a.externalId) && (a.status === 'failed' ? a.documentId === null && !!a.errorCode && safeErrors.has(a.errorCode) : ['queued','duplicate'].includes(a.status) && validId(a.documentId) && !a.errorCode);
 export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId: string, work: (lease: CodexMailboxLease) => Promise<T>, options: { db?: PrismaClient; now?: Date; leaseMs?: number } = {}): Promise<T> {
   const db = await codexDatabase(options.db), token = randomUUID();
   const now = options.now ?? new Date();
@@ -88,12 +92,36 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
         await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,attempts=attempts+1,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
       });
     },
+    async messageAcknowledgments(messageId) {
+      return withMercurialTransaction(context, async tx => {
+        await assertActive(tx);
+        const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
+        const values = row.acknowledgments as unknown as CodexAttachmentAcknowledgment[];
+        if (!Array.isArray(values) || !values.every(validAck)) throw new Error('Invalid stored acknowledgment');
+        return values;
+      }, db);
+    },
+    async recordAttachment(messageId, attachment) {
+      if (!validId(messageId) || !validAck(attachment)) throw new Error('Invalid acknowledgment');
+      await mutate(async tx => {
+        const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
+        const values = row.acknowledgments as unknown as CodexAttachmentAcknowledgment[];
+        if (row.status !== 'queued' || !Array.isArray(row.expectedAttachments) || !row.expectedAttachments.includes(attachment.attachmentId) || !Array.isArray(values) || !values.every(validAck)) throw new Error('Invalid attachment manifest');
+        const prior = values.find(a => a.attachmentId === attachment.attachmentId);
+        if (prior && !isDeepStrictEqual(prior, attachment)) throw new Error('Attachment receipt changed');
+        if (attachment.documentId && !await tx.mercurialDocumentOrigin.findFirst({ where: { establishmentId: context.establishmentId, documentId: attachment.documentId, kind: 'gmail', externalId: attachment.externalId, connectionId: null } })) throw new Error('Missing durable source receipt');
+        if (!prior) values.push(attachment);
+        await tx.$executeRaw`UPDATE codex_message SET acknowledgments=${JSON.stringify(values)}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
+      });
+    },
     async acknowledgeMessage(messageId, attachments) {
-      if (!validId(messageId) || attachments.length > 200 || !attachments.every(a => validId(a.attachmentId) && validId(a.externalId) && (a.status === 'failed' ? a.documentId === null && !!a.errorCode && safeErrors.has(a.errorCode) : ['queued','duplicate'].includes(a.status) && validId(a.documentId) && !a.errorCode))) throw new Error('Invalid acknowledgment');
+      if (!validId(messageId) || attachments.length > 200 || !attachments.every(validAck)) throw new Error('Invalid acknowledgment');
       await mutate(async tx => {
         const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
         const expected = row.expectedAttachments;
         if (row.status !== 'queued' || !Array.isArray(expected) || attachments.length !== expected.length || new Set(attachments.map(a => a.attachmentId)).size !== attachments.length || !expected.every(id => attachments.some(a => a.attachmentId === id))) throw new Error('Incomplete attachment manifest');
+        const prior = row.acknowledgments as unknown as CodexAttachmentAcknowledgment[];
+        if (!Array.isArray(prior) || prior.some(p => !attachments.some(a => isDeepStrictEqual(a, p)))) throw new Error('Attachment receipt changed');
         for (const a of attachments) if (a.documentId && !await tx.mercurialDocumentOrigin.findFirst({ where: { establishmentId: context.establishmentId, documentId: a.documentId, kind: 'gmail', externalId: a.externalId, connectionId: null } })) throw new Error('Missing durable source receipt');
         const failed = attachments.some(a => a.status === 'failed');
         await tx.$executeRaw`UPDATE codex_message SET status=${failed ? 'failed' : 'completed'},acknowledgments=${JSON.stringify(attachments)}::jsonb,"lastErrorCode"=${failed ? 'source_failed' : null},revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;

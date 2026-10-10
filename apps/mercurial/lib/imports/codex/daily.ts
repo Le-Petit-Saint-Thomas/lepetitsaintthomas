@@ -1,0 +1,36 @@
+import type { AccessContext } from '../../contracts';
+import type { CodexGmailClient, CodexInferenceClient } from '../../codex/contracts';
+import { requireCodexOwner } from '../../codex/bindings';
+import { withMercurialTransaction } from '../../mercurial/data';
+import { drainImports, type ImportDependencies } from '../index';
+import { collectCodexMailbox } from './collector';
+export interface CodexDailyOptions extends ImportDependencies {
+  deadline: number; maxDownloads: number; maxAttempts: number; gmail: CodexGmailClient; infer: CodexInferenceClient;
+  mode?: 'collect' | 'drain' | 'daily';
+}
+export async function runCodexDaily(context: AccessContext, options: CodexDailyOptions): Promise<{ downloaded: number; attempted: number; pending: number; failures: number; suspended: boolean }> {
+  if (!Number.isFinite(options.deadline) || !Number.isSafeInteger(options.maxDownloads) || options.maxDownloads < 0 || !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 0) throw new Error('Invalid daily limits');
+  const deadline = Math.min(options.deadline, Date.now()+7200000), maxDownloads = Math.min(50,options.maxDownloads), maxAttempts = Math.min(6,options.maxAttempts);
+  const mode = options.mode ?? 'daily';
+  const mailboxes = await withMercurialTransaction(context, async tx => {
+    await requireCodexOwner(tx,context);
+    return tx.codexMailbox.findMany({ where: { establishmentId: context.establishmentId, ownerUserId: context.userId }, orderBy: { id: 'asc' } });
+  }, options.db);
+  let downloaded=0, attempted=0, failures=0, suspended=mailboxes.some(m => m.status === 'suspended');
+  const collectionDeadline = mode === 'collect' ? deadline : deadline-Math.min(maxAttempts*925000+35000, Math.max(0,deadline-Date.now()-1000));
+  if (mode !== 'drain' && !suspended) for (const mailbox of mailboxes) {
+    if (downloaded >= maxDownloads || Date.now() >= collectionDeadline || suspended) break;
+    if (mailbox.status !== 'connected') continue;
+    try {
+      const result=await collectCodexMailbox(context,mailbox.id,{...options,deadline:collectionDeadline,maxDownloads:maxDownloads-downloaded});
+      downloaded+=result.downloaded;failures+=result.failures;suspended||=result.suspended;
+    } catch { failures++; }
+  }
+  // Non-authorization collection failures do not block originals already in R2.
+  if (mode !== 'collect' && !suspended && maxAttempts>0) {
+    const result=await drainImports(context,{...options,provider:'codex-subscription',model:'gpt-6.1-sol',reasoningEffort:'max',codexInfer:options.infer,maxTasks:maxAttempts,budgetMs:Math.max(0,deadline-Date.now()),onAttempt:receipt=>{if(['failed','suspended','queued'].includes(receipt.status))failures++;}});
+    attempted=result.processed;suspended||=result.suspended;
+  }
+  const pending=await withMercurialTransaction(context,tx=>tx.mercurialImportTask.count({where:{establishmentId:context.establishmentId,status:{in:['queued','processing']}}}),options.db);
+  return {downloaded,attempted,pending,failures,suspended};
+}
