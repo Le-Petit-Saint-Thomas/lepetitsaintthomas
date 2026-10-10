@@ -8,6 +8,36 @@ vi.mock('../auth-api',()=>({requireApiSession:vi.fn()}));
 const db=process.env.MERCURIAL_TEST_DATABASE_URL?createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL):undefined;
 (db?describe:describe.skip)('safe scheduled mailbox projection (real PostgreSQL)',()=>{
   afterAll(async()=>db!.$disconnect());
+  it('a disconnect racing a verified profile cannot be overwritten by repair',async()=>{
+    const id=randomUUID(),context={userId:id,establishmentId:id};
+    await db!.user.create({data:{id,name:'Owner',email:`${id}@example.test`}});await db!.establishment.create({data:{id,name:'Synthetic'}});await db!.establishmentMember.create({data:{id,userId:id,establishmentId:id,role:'owner'}});
+    const binding={mailboxId:randomUUID(),establishmentId:id,ownerUserId:id,googleAccountId:randomUUID(),emailAddress:'admin@lepetitsaintthomas.com',linkId:'link_racing'};
+    await registerCodexMailbox(context,binding,db);
+    await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{status:'suspended'}});
+    const before=await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}});
+    await disconnectCodexMailbox(context,binding.mailboxId,db);
+    await resumeCodexMailbox(context,binding.mailboxId,db,before);
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({status:'disconnected',bindingRevision:before.bindingRevision+1,revision:before.revision+1});
+  });
+  it('subscription repair preserves a disconnected source and a disconnect during profile verification',async()=>{
+    const id=randomUUID(),context={userId:id,establishmentId:id};
+    await db!.user.create({data:{id,name:'Owner',email:`${id}@example.test`}});await db!.establishment.create({data:{id,name:'Synthetic'}});await db!.establishmentMember.create({data:{id,userId:id,establishmentId:id,role:'owner'}});
+    const first={mailboxId:randomUUID(),establishmentId:id,ownerUserId:id,googleAccountId:randomUUID(),emailAddress:'admin@lepetitsaintthomas.com',linkId:'link_first'};
+    const second={...first,mailboxId:randomUUID(),googleAccountId:randomUUID(),emailAddress:'david.bourmaud@gmail.com',linkId:'link_second'};
+    await registerCodexMailbox(context,first,db);await registerCodexMailbox(context,second,db);
+    await disconnectCodexMailbox(context,first.mailboxId,db);
+    await db!.codexMailbox.update({where:{id:second.mailboxId},data:{status:'suspended'}});
+    await resumeCodexMailbox(context,first.mailboxId,db);
+    await resumeCodexMailbox(context,second.mailboxId,db);
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:first.mailboxId}})).toMatchObject({status:'disconnected'});
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:second.mailboxId}})).toMatchObject({status:'connected'});
+    await db!.codexMailbox.update({where:{id:second.mailboxId},data:{status:'suspended'}});
+    const before=await db!.codexMailbox.findUniqueOrThrow({where:{id:second.mailboxId}});
+    await disconnectCodexMailbox(context,second.mailboxId,db);
+    await resumeCodexMailbox(context,second.mailboxId,db,before);
+    const after=await db!.codexMailbox.findUniqueOrThrow({where:{id:second.mailboxId}});
+    expect(after).toMatchObject({status:'disconnected',bindingRevision:before.bindingRevision+1,revision:before.revision+1});
+  });
   it('shows progress and suspension only to the bound tenant owner without private identifiers',async()=>{
     const id=randomUUID(),context={userId:id,establishmentId:id};
     await db!.user.create({data:{id,name:'Owner',email:`${id}@example.test`}});await db!.establishment.create({data:{id,name:'Synthetic'}});await db!.establishmentMember.create({data:{id,userId:id,establishmentId:id,role:'owner'}});

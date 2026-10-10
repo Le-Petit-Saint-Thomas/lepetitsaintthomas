@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
   chmodSync,
+  copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -34,6 +36,17 @@ const fixture = (t) => {
     path.join(root, 'runtime/compose.yaml'),
     'QUALIFIED_FIXED_COMPOSE'
   );
+  const idleCheck = path.resolve(
+    import.meta.dirname,
+    'verify-mercurial-codex-idle.sh'
+  );
+  if (existsSync(idleCheck)) {
+    copyFileSync(
+      idleCheck,
+      path.join(root, 'runtime/verify-mercurial-codex-idle.sh')
+    );
+    chmodSync(path.join(root, 'runtime/verify-mercurial-codex-idle.sh'), 0o755);
+  }
   writeFileSync(
     path.join(root, 'shared/image-refs.env'),
     `MERCURIAL_IMAGE=lepetitsaintthomas/mercurial@sha256:${'a'.repeat(64)}\n`
@@ -45,12 +58,22 @@ const fixture = (t) => {
 set -eu
 printf '%s\\n' "$*" >> "$LPST_CODEX_ROOT/calls"
 if [[ $1 == compose ]]; then
-  printf 'started\\n'
   trap 'exit 143' TERM
+  if [[ \${BLOCK_BEFORE_CREATE:-} == true ]]; then printf 'started\\n'; while :; do /bin/sleep .1; done; fi
+  touch "$LPST_CODEX_ROOT/worker-running"
+  printf 'started\\n'
   [[ \${BLOCK_JOB:-} != true ]] || while :; do /bin/sleep .1; done
+  rm -f "$LPST_CODEX_ROOT/worker-running"
   exit "\${EXIT_CODE:-0}"
-else
-  [[ $1 != stop ]] || printf 'stopped\\n'
+elif [[ $1 == stop ]]; then
+  [[ \${STOP_FAIL:-} != true ]] || exit 1
+  rm -f "$LPST_CODEX_ROOT/worker-running"
+  touch "$LPST_CODEX_ROOT/worker-stopped"
+  printf 'stopped\\n'
+elif [[ $1 == container ]]; then
+  [[ \${STATE_FAIL:-} != true || ! -e $LPST_CODEX_ROOT/worker-running && ! -e $LPST_CODEX_ROOT/worker-stopped ]] || exit 1
+  if [[ -f $LPST_CODEX_ROOT/worker-running ]]; then printf 'lpst-mercurial-codex-daily running\\n';
+  elif [[ -f $LPST_CODEX_ROOT/worker-stopped ]]; then printf 'lpst-mercurial-codex-daily exited\\n'; fi
 fi
 `,
     { mode: 0o755 }
@@ -125,3 +148,46 @@ test('termination stops the active container and releases the import lock before
     first.kill('SIGKILL');
   }
 });
+for (const [label, overrides] of [
+  [
+    'failed stop with surviving worker',
+    { BLOCK_JOB: 'true', STOP_FAIL: 'true' },
+  ],
+  ['unknown Docker state', { BLOCK_JOB: 'true', STATE_FAIL: 'true' }],
+  [
+    'cancellation during startup',
+    { BLOCK_BEFORE_CREATE: 'true', STOP_FAIL: 'true' },
+  ],
+]) {
+  test(`${label} retains a drain fence after the launcher exits`, async (t) => {
+    const f = fixture(t);
+    const first = f.run(overrides);
+    const closed = once(first, 'close');
+    try {
+      await Promise.race([
+        once(first.stdout, 'data'),
+        closed.then(() => {
+          throw new Error('worker did not reach controlled startup');
+        }),
+      ]);
+      first.kill('SIGTERM');
+      const [code] = await closed;
+      assert.notEqual(code, 0);
+      assert.ok(
+        existsSync(path.join(f.root, 'control/drain-required')),
+        'Unknown or running worker must retain the deployment fence'
+      );
+      const second = f.run();
+      const [next] = await once(second, 'close');
+      assert.notEqual(next, 0);
+      assert.equal(
+        readFileSync(path.join(f.root, 'calls'), 'utf-8')
+          .split('\n')
+          .filter((line) => line.startsWith('compose ')).length,
+        1
+      );
+    } finally {
+      first.kill('SIGKILL');
+    }
+  });
+}

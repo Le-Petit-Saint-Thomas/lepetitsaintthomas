@@ -99,6 +99,25 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
             await self.runner().run_job(*self.job(kind='gmail'), emit, asyncio.Event())
         self.assertEqual(observed, [])
 
+    async def test_bound_gmail_tool_authorization_and_quota_errors_suspend(self):
+        failures = [
+            dict(status='failed', error=dict(code=401, message='Authorization expired')),
+            dict(status='completed', result=dict(isError=True, content=[dict(type='text', text='HTTP 403: authorization denied')])),
+            dict(status='completed', result=dict(isError=True, structured_content=dict(error=dict(status=429, message='Quota exhausted')))),
+            dict(status='completed', result=dict(structured_content=dict(error=dict(code='UNAUTHENTICATED')))),
+        ]
+        for failure in failures:
+            event=dict(type='item.completed',item=dict(type='mcp_tool_call',tool='gmail.get_profile',arguments=dict(link_id='link_test'),**failure))
+            self.child('print('+repr(json.dumps(event))+',flush=True)')
+            with self.subTest(failure=failure):
+                with self.assertRaises(RequestFailure) as error:
+                    await self.runner().run_job(*self.job(kind='gmail'),self.emit,asyncio.Event())
+                self.assertEqual(error.exception.code,'suspended')
+        event['item']['arguments']['link_id']='foreign'
+        manifest=dict(kind='gmail',binding=self.binding,operation=dict(kind='profile'))
+        with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
+        self.assertEqual(error.exception.code,'invalid_response')
+
     async def test_attachment_event_precedes_final_turn(self):
         self.child("print(json.dumps({'type':'item.completed','item':{'type':'mcp_tool_call','status':'completed','tool':'gmail.get_profile','arguments':{'link_id':'link_test'},'result':{'structured_content':{'id':'google','email':'owner@example.invalid'}}}}),flush=True)\n"
                    "time.sleep(.1)\npathlib.Path(args[args.index('-o')+1]).write_text('{}')\nprint(json.dumps({'type':'turn.completed'}),flush=True)")

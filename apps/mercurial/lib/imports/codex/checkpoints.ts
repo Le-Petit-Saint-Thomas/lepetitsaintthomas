@@ -22,7 +22,7 @@ export interface CodexMailboxLease {
   pendingMessages(): Promise<Array<{ gmailMessageId: string }>>;
   acknowledgeMessage(messageId: string, attachments: readonly CodexAttachmentAcknowledgment[]): Promise<void>;
   restartSearch(): Promise<void>;
-  failMessage(messageId: string, suspended: boolean): Promise<void>;
+  failMessage(messageId: string, suspended: boolean, retryable?: boolean): Promise<void>;
   failWindow(suspended: boolean): Promise<void>;
   completeWindow(): Promise<void>;
 }
@@ -89,7 +89,7 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
       await mutate(async tx => {
         const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
         if (row.status !== 'queued' || row.expectedAttachments !== null && JSON.stringify(row.expectedAttachments) !== JSON.stringify(attachmentIds)) throw lost();
-        await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,attempts=attempts+1,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
+        await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
       });
     },
     async messageAcknowledgments(messageId) {
@@ -131,8 +131,10 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
       await mutate(tx => tx.$executeRaw`UPDATE codex_mailbox SET "pageToken"=NULL,"enumerationDone"=FALSE WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId}`);
       state.pageToken = null; state.enumerationDone = false;
     },
-    async failMessage(messageId, suspended) {
-      await mutate(tx => tx.$executeRaw`UPDATE codex_message SET status=${suspended ? 'suspended' : 'failed'},"lastErrorCode"=${suspended ? 'codex_suspended' : 'source_failed'},revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND "mailboxId"=${mailboxId} AND "gmailMessageId"=${messageId} AND status='queued'`);
+    async failMessage(messageId, suspended, retryable = false) {
+      // Count failed attempts, including failures before the attachment manifest.
+      // Daily bounds and partial acknowledgments do not spend this retry budget.
+      await mutate(tx => tx.$executeRaw`UPDATE codex_message SET status=CASE WHEN ${suspended} THEN 'suspended' WHEN ${retryable} AND attempts+1<3 THEN 'queued' ELSE 'failed' END,attempts=attempts+CASE WHEN ${suspended} THEN 0 ELSE 1 END,"nextAttemptAt"=CASE WHEN ${retryable} AND NOT ${suspended} THEN NOW()+INTERVAL '1 hour' ELSE "nextAttemptAt" END,"lastErrorCode"=${suspended ? 'codex_suspended' : 'source_failed'},revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND "mailboxId"=${mailboxId} AND "gmailMessageId"=${messageId} AND status='queued'`);
     },
     async failWindow(suspended) {
       await mutate(tx => tx.$executeRaw`UPDATE codex_mailbox SET status=${suspended ? 'suspended' : 'connected'},"syncState"='error',"lastErrorCode"=${suspended ? 'codex_suspended' : 'source_failed'},"nextAttemptAt"=NOW()+INTERVAL '1 hour' WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId}`);

@@ -41,6 +41,14 @@ const fixture = (t, runner = 'http') => {
   );
   mkdirSync(path.join(protectedRoot, 'runtime'), { mode: 0o755 });
   mkdirSync(path.join(protectedRoot, 'control'), { mode: 0o700 });
+  copyFileSync(
+    path.join(runtime, 'scripts/verify-mercurial-codex-idle.sh'),
+    path.join(protectedRoot, 'runtime/verify-mercurial-codex-idle.sh')
+  );
+  chmodSync(
+    path.join(protectedRoot, 'runtime/verify-mercurial-codex-idle.sh'),
+    0o755
+  );
   for (const name of [
     'scripts',
     'state',
@@ -97,7 +105,7 @@ const fixture = (t, runner = 'http') => {
     path.join(units, 'lpst-db-backup.timer'),
     'UNCHANGED_BACKUP_UNIT\n'
   );
-  for (const command of ['systemctl', 'systemd-analyze']) {
+  for (const command of ['systemctl', 'systemd-analyze', 'docker']) {
     writeFileSync(
       path.join(root, 'bin', command),
       `#!/usr/bin/env bash

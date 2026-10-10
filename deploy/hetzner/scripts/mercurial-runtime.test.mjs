@@ -143,6 +143,12 @@ test('Mercurial deployment stops daily work before waiting on the import lock, t
   const protectedRoot = await mkdtemp('/opt/lpst-codex-rollout-');
   await chmod(protectedRoot, 0o755);
   await mkdir(`${protectedRoot}/control`, { mode: 0o700 });
+  await mkdir(`${protectedRoot}/runtime`, { mode: 0o755 });
+  await copyFile(
+    `${runtime}/scripts/verify-mercurial-codex-idle.sh`,
+    `${protectedRoot}/runtime/verify-mercurial-codex-idle.sh`
+  );
+  await chmod(`${protectedRoot}/runtime/verify-mercurial-codex-idle.sh`, 0o755);
   t.onTestFinished(() => rm(protectedRoot, { force: true, recursive: true }));
   const holder = spawn(
     'bash',
@@ -198,6 +204,26 @@ test('a failed daily drain aborts a Mercurial rollout before Docker, image or en
     'deploy-service.sh',
     ['mercurial', image('mercurial', 'a')],
     { FAKE_CODEX_STOP: 'fail', LPST_CODEX_ROOT: protectedRoot }
+  );
+  assert.notEqual(result.code, 0);
+  assert.deepEqual(await f.refs(), previous);
+  const calls = await f.calls();
+  assert.ok(calls.every((call) => call.command !== 'docker'));
+});
+test('a retained uncertain-worker fence blocks rollout despite a successful systemd stop', async (t) => {
+  const f = await fixture(t);
+  await prepare(f);
+  const protectedRoot = await mkdtemp('/opt/lpst-codex-uncertain-');
+  await chmod(protectedRoot, 0o755);
+  await mkdir(`${protectedRoot}/control`, { mode: 0o700 });
+  await writeFile(`${protectedRoot}/control/drain-required`, 'active\n', {
+    mode: 0o600,
+  });
+  t.onTestFinished(() => rm(protectedRoot, { force: true, recursive: true }));
+  const result = await f.run(
+    'deploy-service.sh',
+    ['mercurial', image('mercurial', 'a')],
+    { FAKE_CODEX_STOP: 'true', LPST_CODEX_ROOT: protectedRoot }
   );
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);

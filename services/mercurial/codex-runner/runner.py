@@ -130,15 +130,27 @@ class Runner:
         item = event.get('item')
         if not isinstance(item, dict) or item.get('type') != 'mcp_tool_call': return False
         if event.get('type') != 'item.completed': return False
-        if manifest['kind'] != 'gmail' or item.get('status') != 'completed' or item.get('error') is not None:
+        if manifest['kind'] != 'gmail':
             raise RequestFailure('invalid_response')
         binding, operation = manifest['binding'], manifest['operation']
         if item.get('tool') != 'gmail.'+TOOLS[operation['kind']] or item.get('arguments') != expected_args(binding, operation):
             raise RequestFailure('invalid_response')
         result = item.get('result')
-        if not isinstance(result, dict) or result.get('isError') or not isinstance(result.get('structured_content'), dict):
+        data = result.get('structured_content') if isinstance(result, dict) else None
+        error = item.get('error')
+        if error is None and isinstance(data, dict): error = data.get('error')
+        if item.get('status') == 'failed' or error is not None or isinstance(result, dict) and result.get('isError'):
+            # Account/tool arguments are already bound above. Only an error
+            # envelope, never a successful email body, can suspend the source.
+            encoded = json.dumps(error if error is not None else result).lower()
+            if len(encoded) > MAX_FRAME: raise RequestFailure('limit')
+            if re.search(r'\b(?:401|403|429|unauthenticated|unauthorized|permission_denied|resource_exhausted)\b', encoded) or any(word in encoded for word in ['authorization expired', 'authorization denied', 'quota exhausted', 'usage limit', 'limit reached']):
+                raise RequestFailure('suspended')
+            if re.search(r'\b(?:500|502|503|504|unavailable|deadline_exceeded)\b', encoded) or any(word in encoded for word in ['timeout', 'timed out', 'network error', 'connection reset']):
+                raise RequestFailure('network')
             raise RequestFailure('invalid_response')
-        data = result['structured_content']
+        if item.get('status') != 'completed' or not isinstance(result, dict) or not isinstance(data, dict):
+            raise RequestFailure('invalid_response')
         if operation['kind'] == 'profile' and (data.get('id') != binding['googleAccountId'] or str(data.get('email', '')).lower() != binding['emailAddress'].lower()):
             raise RequestFailure('suspended')
         if operation['kind'] == 'message' and data.get('id') != operation['messageId']:

@@ -370,7 +370,7 @@ export async function processNextImport(
           establishmentId: context.establishmentId,
         },
       });
-      const origin = await tx.mercurialDocumentOrigin.findFirst({
+      const origins = await tx.mercurialDocumentOrigin.findMany({
         where: {
           documentId: document.id,
           establishmentId: context.establishmentId,
@@ -389,7 +389,7 @@ export async function processNextImport(
       // Roll back the attempt, lease, revision and document status together if
       // the claim itself used the extraction window before any work started.
       if (!admitted(deadline)) throw new ImportBudgetDeferred();
-      return { task: rows[0], document, origin };
+      return { task: rows[0], document, origin: origins[0] ?? null, hasCodexOrigin: origins.some(o => o.kind === 'gmail' && o.externalId?.startsWith('codex-gmail:')) };
     },
     deps.db,
   ).catch(error => {
@@ -402,7 +402,7 @@ export async function processNextImport(
   let committed: CaptureCommit | undefined;
   let sourceAuthorization: SourceAuthorization | undefined;
   try {
-    if (claim.origin?.kind === 'gmail' && claim.origin.externalId?.startsWith('codex-gmail:'))
+    if (profile.provider === 'codex-subscription' || claim.hasCodexOrigin)
       sourceAuthorization = await withMercurialTransaction(context, tx => authorizeCodexDocument(tx, context, claim.document.id), deps.db);
     const recovery = pendingReextraction(claim.document);
     if (recovery && claim.task.revision <= recovery.taskRevision) throw new ExtractionError("invalid_response", "Invalid recovery revision");

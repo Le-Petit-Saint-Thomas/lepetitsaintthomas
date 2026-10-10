@@ -48,6 +48,17 @@ if [[ -d $protected/control ]]; then
   [[ ! -L $protected/control/import.lock ]] || fail 'Unsafe Codex import lock'
   exec 8>"$protected/control/import.lock"
   flock --timeout 120 -x 8
+  [[ ! -e $protected/control/drain-required && ! -L $protected/control/drain-required ]] || fail 'Unverified Codex worker drain'
+  [[ -f $protected/runtime/verify-mercurial-codex-idle.sh && ! -L $protected/runtime/verify-mercurial-codex-idle.sh ]] || fail 'Codex drain verifier missing'
+  python3 - "$protected/runtime/verify-mercurial-codex-idle.sh" <<'PYVERIFY'
+import stat,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+for target in [p,*p.parents]:
+    st=target.lstat()
+    if stat.S_ISLNK(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022: sys.exit('Unsafe Codex drain verifier')
+PYVERIFY
+  LPST_CODEX_ROOT=$protected bash "$protected/runtime/verify-mercurial-codex-idle.sh"
 fi
 temporary=
 trap '[[ -z $temporary ]] || rm -f -- "$temporary"' EXIT

@@ -36,12 +36,13 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     if (command==='resume') {
       if (values.bindings || values.document) throw new Error('arguments');
       const {mailboxBinding,resumeCodexMailbox}=await import('../lib/codex/bindings');
-      const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId}});
+      const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'suspended'}});
+      let resumed=0;
       for (const row of rows) {
         let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
-        if(!verified)throw new Error('profile');await resumeCodexMailbox(context,row.id);
+        if(!verified)throw new Error('profile');if(await resumeCodexMailbox(context,row.id,undefined,row))resumed++;
       }
-      console.log(JSON.stringify({resumed:rows.length}));return 0;
+      console.log(JSON.stringify({resumed}));return 0;
     }
     if (command==='register') {
       if (!values.bindings || values.document) throw new Error('bindings');

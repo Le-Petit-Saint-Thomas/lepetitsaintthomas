@@ -102,7 +102,8 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
           } catch (error) {
             if (options.signal?.aborted) throw error;
             const denial = error instanceof ExtractionError && error.retry === 'suspended';
-            await lease.failMessage(id, denial); failures++;
+            const retryable = error instanceof ExtractionError ? error.retry === 'later' : true;
+            await lease.failMessage(id, denial, retryable); failures++;
             if (denial) throw error;
           }
         }

@@ -60,6 +60,10 @@ const fixture = (t) => {
     path.join(payload, 'run-mercurial-codex.sh')
   );
   copyFileSync(
+    path.join(runtime, 'scripts/verify-mercurial-codex-idle.sh'),
+    path.join(payload, 'verify-mercurial-codex-idle.sh')
+  );
+  copyFileSync(
     path.join(runtime, 'systemd/lpst-mercurial-codex-runner.service'),
     path.join(payload, 'lpst-mercurial-codex-runner.service')
   );
@@ -94,7 +98,7 @@ const fixture = (t) => {
     'DATABASE_URL=PRIVATE_SENTINEL\n',
     { mode: 0o600 }
   );
-  for (const command of ['systemctl', 'systemd-analyze']) {
+  for (const command of ['systemctl', 'systemd-analyze', 'docker']) {
     writeFileSync(
       path.join(root, 'bin', command),
       `#!/bin/bash\nprintf '%s %s\\n' '${command}' "$*" >> "$LPST_ROOT/calls"\nif [[ \${FAIL_COMMAND:-} == '${command}' ]]; then [[ '${command}' == systemctl && $1 != start ]]; fi\n`,

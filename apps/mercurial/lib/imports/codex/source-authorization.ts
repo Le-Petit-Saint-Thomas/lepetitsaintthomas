@@ -16,7 +16,8 @@ export async function authorizeCodexDocument(tx: MercurialTransaction, context: 
   if (!selected.length) { if (expected?.length) throw new ExtractionError('suspended', 'Source binding changed'); return []; }
   const rows = await tx.$queryRaw<Array<{ id: string; googleAccountId: string; ownerUserId: string; bindingRevision: number; status: string }>>`SELECT id,"googleAccountId","ownerUserId","bindingRevision",status FROM codex_mailbox WHERE "establishmentId"=${context.establishmentId} ORDER BY id FOR SHARE`;
   const matches = rows.filter(r => selected.some(o => o.externalId!.split(':')[1] === hash(r.googleAccountId)));
-  if (!matches.length || matches.some(r => r.status !== 'connected' || r.ownerUserId !== context.userId || expected && !expected.some(e => e.mailboxId === r.id && e.bindingRevision === r.bindingRevision))
+  if (!matches.length || selected.some(o => o.connectionId !== null || !/^codex-gmail:[a-f0-9]{64}:[a-f0-9]{64}$/.test(o.externalId!) || !matches.some(r => o.externalId!.split(':')[1] === hash(r.googleAccountId)))
+    || matches.some(r => r.status !== 'connected' || r.ownerUserId !== context.userId || expected && !expected.some(e => e.mailboxId === r.id && e.bindingRevision === r.bindingRevision))
     || expected && expected.some(e => !matches.some(r => r.id === e.mailboxId && r.bindingRevision === e.bindingRevision))) throw new ExtractionError('suspended', 'Source binding changed');
   for (const row of matches) await requireCodexOwner(tx, context, row.ownerUserId);
   return matches.map(r => ({ mailboxId: r.id, bindingRevision: r.bindingRevision }));

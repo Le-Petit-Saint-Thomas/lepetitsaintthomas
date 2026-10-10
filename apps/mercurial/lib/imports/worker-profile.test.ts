@@ -28,7 +28,7 @@ it.each(["high", "max"] as const)("carries explicit direct %s from the ordinary 
       findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: "0".repeat(64), storageLocator: "synthetic-locator" }),
       update: async (args: unknown) => { documentWrites.push(args); },
     },
-    mercurialDocumentOrigin: { findFirst: async () => null },
+    mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialImportTask: { update: async (args: unknown) => { taskWrites.push(args); } },
   };
   // Mock only the transaction boundary: run real worker claims, fences and state updates.
@@ -73,7 +73,7 @@ it.each(["record", "throw", "mutate", "reject"] as const)("ordinary default work
       findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: createHash("sha256").update(bytes).digest("hex"), storageLocator: "synthetic-locator" }),
       update: async () => undefined,
     },
-    mercurialDocumentOrigin: { findFirst: async () => null },
+    mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialImportTask: { update: async () => undefined },
   };
   vi.spyOn(data, "withMercurialTransaction").mockImplementation(async (_context, operation) => operation(tx as never));
@@ -152,7 +152,7 @@ it.each([
       $queryRaw: async () => ++queries === 1 ? [] : [{ id: "task-synthetic", documentId: "document-synthetic", attempts: 1, revision: 1 }],
       $executeRaw: async () => fenceSucceeds ? 1 : 0,
       mercurialDocument: { findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: catalog.sourceHash, storageLocator: "synthetic" }), update: async () => {} },
-      mercurialDocumentOrigin: { findFirst: async () => null }, mercurialImportTask: { update: async () => undefined },
+      mercurialDocumentOrigin: { findMany: async () => [] }, mercurialImportTask: { update: async () => undefined },
       mercurialInvoice: { findMany: async () => [], create: async ({ data }: any) => { invoices.push(data); } },
       mercurialInvoiceLine: { create: async ({ data }: any) => { lines.push(data); } },
       mercurialInventory: { update: vi.fn(() => { throw new Error("stock must remain unchanged"); }) },

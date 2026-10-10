@@ -56,6 +56,12 @@ const valueAfter = flag => args[args.indexOf(flag) + 1];
 const readRefs = filename => Object.fromEntries(readFileSync(filename, 'utf8').trim().split('\\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
 const pause = async value => { if (value) await new Promise(resolve => setTimeout(resolve, Number(value))); };
 if (COMMAND === 'docker') {
+  if (args[0] === 'container') {
+    appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+    if (process.env.FAKE_CODEX_STATE === 'unknown') process.exit(1);
+    if (process.env.FAKE_CODEX_STATE) process.stdout.write('lpst-mercurial-codex-daily ' + process.env.FAKE_CODEX_STATE + '\\n');
+    process.exit(0);
+  }
   if (args[0] !== 'compose' || !args.includes('-p') || valueAfter('-p') !== 'lpst') process.exit(99);
   const refs = readRefs(valueAfter('--env-file'));
   const service = args.at(-1);

@@ -43,6 +43,7 @@ export const readCodexArtifacts = (): MercurialArtifacts => {
   const result = readHetznerArtifacts([
     'scripts/install-mercurial-codex.sh',
     'scripts/run-mercurial-codex.sh',
+    'scripts/verify-mercurial-codex-idle.sh',
     'systemd/lpst-mercurial-codex-runner.service',
     'compose.yaml',
   ]);
@@ -60,6 +61,7 @@ export const readCodexArtifacts = (): MercurialArtifacts => {
       result.files['systemd/lpst-mercurial-codex-runner.service'],
     'run-mercurial-codex.sh': result.files['scripts/run-mercurial-codex.sh'],
     'runner.py': readFileSync(runnerPath, 'utf-8'),
+    'verify-mercurial-codex-idle.sh': result.files['scripts/verify-mercurial-codex-idle.sh'],
   };
   result.payloadSha256 = createHash('sha256')
     .update(

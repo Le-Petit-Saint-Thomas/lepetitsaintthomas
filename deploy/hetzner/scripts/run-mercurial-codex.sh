@@ -18,10 +18,12 @@ safe_path() {
 }
 safe_path "$protected/runtime/config.json"
 safe_path "$protected/runtime/compose.yaml"
+safe_path "$protected/runtime/verify-mercurial-codex-idle.sh"
 safe_path "$protected/control"
 [[ ! -L $protected/control/import.lock ]] || fail 'Unsafe worker lock'
 exec 8>"$protected/control/import.lock"
 flock --timeout 120 -x 8
+"$protected/runtime/verify-mercurial-codex-idle.sh"
 # Only literal approved image references enter Compose; never source shell data.
 metadata=$(python3 - "$protected/runtime/config.json" "$root/image-refs.env" <<'PY'
 import json,re,sys
@@ -50,15 +52,30 @@ export LPST_ROOT=$root LPST_CODEX_ROOT=$protected MERCURIAL_IMAGE=${values[2]}
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 job=
 active=false
+completed=false
 cleanup() {
   local result=$?
   trap - EXIT INT TERM HUP
-  if [[ $active == true ]]; then
-    docker stop --time 180 lpst-mercurial-codex-daily >/dev/null 2>&1 || true
-  fi
   if [[ -n $job ]]; then
-    kill "$job" 2>/dev/null || true
+    # Compose is only a client: kill its whole group before attesting Docker.
+    kill -TERM -- "-$job" 2>/dev/null || true
+    for ((waits=0; waits<20; waits++)); do
+      kill -0 -- "-$job" 2>/dev/null || break
+      sleep .1
+    done
+    kill -KILL -- "-$job" 2>/dev/null || true
     wait "$job" 2>/dev/null || true
+  fi
+  if [[ $active == true ]]; then
+    stopped=false
+    docker stop --time 180 lpst-mercurial-codex-daily >/dev/null 2>&1 && stopped=true
+    verification=--require-stopped
+    [[ $completed != true && $stopped != true ]] || verification=--completed
+    if "$protected/runtime/verify-mercurial-codex-idle.sh" "$verification"; then
+      rm -f -- "$protected/control/drain-required"
+    else
+      result=2
+    fi
   fi
   marker=$(mktemp "$protected/control/status.XXXXXXXX")
   printf '{"completedAt":%s,"exitCode":%s}\n' "$(date -u +%s)" "$result" > "$marker"
@@ -71,14 +88,16 @@ trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
 # FD8 stays in the launcher only. The long run holds no deployment lock.
-docker compose -p lpst -f "$protected/runtime/compose.yaml" --project-directory "$root" --env-file "$root/image-refs.env" --profile mercurial-codex \
+printf 'Worker drain must be verified\n' > "$protected/control/drain-required"
+active=true
+setsid docker compose -p lpst -f "$protected/runtime/compose.yaml" --project-directory "$root" --env-file "$root/image-refs.env" --profile mercurial-codex \
   run --no-deps --rm --pull never --name lpst-mercurial-codex-daily mercurial-codex-worker \
   daily --user "${values[0]}" --establishment "${values[1]}" --downloads 50 --attempts 6 --seconds 7200 8>&- </dev/null &
 job=$!
-active=true
 set +e
 wait "$job"
 result=$?
 set -e
 job=
+[[ $result != 0 && $result != 2 && $result != 3 ]] || completed=true
 exit "$result"

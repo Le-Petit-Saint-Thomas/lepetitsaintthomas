@@ -39,15 +39,19 @@ export async function disconnectCodexMailbox(context: AccessContext, mailboxId: 
   }, db);
 }
 /** Explicit operator repair after a verified profile; preserve attempts, windows and receipts. */
-export async function resumeCodexMailbox(context: AccessContext, mailboxId: string, db?: PrismaClient): Promise<void> {
-  await withMercurialTransaction(context, async tx => {
-    const rows = await tx.$queryRaw<Array<{ ownerUserId: string; googleAccountId: string }>>`SELECT "ownerUserId","googleAccountId" FROM codex_mailbox WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND "ownerUserId"=${context.userId} FOR UPDATE`;
+export async function resumeCodexMailbox(context: AccessContext, mailboxId: string, db?: PrismaClient, expected?: { revision: number; bindingRevision: number }): Promise<boolean> {
+  return withMercurialTransaction(context, async tx => {
+    const rows = await tx.$queryRaw<Array<{ ownerUserId: string; googleAccountId: string; status: string; revision: number; bindingRevision: number }>>`SELECT "ownerUserId","googleAccountId",status,revision,"bindingRevision" FROM codex_mailbox WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND "ownerUserId"=${context.userId} FOR UPDATE`;
     if (rows.length !== 1) throw new MercurialAccessError();
     await requireCodexOwner(tx,context,rows[0]!.ownerUserId);
-    await tx.$executeRaw`UPDATE codex_mailbox SET status='connected',"syncState"='idle',"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),"leaseToken"=NULL,"leaseUntil"=NULL,"bindingRevision"="bindingRevision"+1,revision=revision+1,"updatedAt"=NOW() WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId}`;
+    const row = rows[0]!;
+    if (row.status !== 'suspended' || expected && (expected.revision !== row.revision || expected.bindingRevision !== row.bindingRevision)) return false;
+    const changed = await tx.$executeRaw`UPDATE codex_mailbox SET status='connected',"syncState"='idle',"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),"leaseToken"=NULL,"leaseUntil"=NULL,"bindingRevision"="bindingRevision"+1,revision=revision+1,"updatedAt"=NOW() WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND status='suspended' AND revision=${row.revision} AND "bindingRevision"=${row.bindingRevision}`;
+    if (changed !== 1) return false;
     await tx.$executeRaw`UPDATE codex_message SET status='queued',"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE "mailboxId"=${mailboxId} AND "establishmentId"=${context.establishmentId} AND status='suspended'`;
     const prefix=`codex-gmail:${createHash('sha256').update(rows[0]!.googleAccountId).digest('hex')}:%`;
     await tx.$executeRaw`UPDATE import_task t SET status='queued',"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),revision=revision+1,"updatedAt"=NOW() WHERE t."establishmentId"=${context.establishmentId} AND t.status='suspended' AND t.attempts<3 AND EXISTS(SELECT 1 FROM document_origin o WHERE o."documentId"=t."documentId" AND o."establishmentId"=t."establishmentId" AND o.kind='gmail' AND o."connectionId" IS NULL AND o."externalId" LIKE ${prefix})`;
     await tx.$executeRaw`UPDATE document d SET status='queued',"updatedAt"=NOW() WHERE d."establishmentId"=${context.establishmentId} AND d.status='suspended' AND EXISTS(SELECT 1 FROM import_task t JOIN document_origin o ON o."establishmentId"=t."establishmentId" AND o."documentId"=t."documentId" WHERE t."establishmentId"=d."establishmentId" AND t."documentId"=d.id AND t.status='queued' AND o."externalId" LIKE ${prefix})`;
+    return true;
   },db);
 }

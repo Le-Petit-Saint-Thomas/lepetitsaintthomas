@@ -25,7 +25,7 @@ if [[ ! -e $protected ]]; then safe_path "$(dirname -- "$protected")"; install -
 safe_path "$protected"
 [[ $root == /* && -d $root && ! -L $root && $(realpath -e -- "$root") == "$root" ]] || fail 'Unsafe shared runtime path'
 [[ -d $payload && -f $bindings && ! -L $root/deploy.lock && -d $root/state && -d $root/env && -d $root/scripts ]] || fail 'Unsafe Codex runtime input'
-for name in codex.tar.gz helper.tar.gz runner.py run-mercurial-codex.sh compose.yaml lpst-mercurial-codex-runner.service; do
+for name in codex.tar.gz helper.tar.gz runner.py run-mercurial-codex.sh verify-mercurial-codex-idle.sh compose.yaml lpst-mercurial-codex-runner.service; do
   [[ -f $payload/$name ]] || fail 'Missing Codex artifact'
   safe_path "$payload/$name"
 done
@@ -54,16 +54,18 @@ flock --timeout 120 -x 9
 if [[ -f $units/lpst-mercurial-mailboxes.service ]]; then
   systemctl stop lpst-mercurial-mailboxes.service
 fi
-# The existing timer is retained; this installer neither installs nor enables it.
-if [[ -f $units/lpst-mercurial-codex-runner.service ]]; then
-  systemctl stop lpst-mercurial-codex-runner.service
-fi
 [[ ! -L $protected/control ]] || fail 'Unsafe Codex control directory'
 [[ ! -e $protected/control ]] || safe_path "$protected/control"
 install -d -o root -g root -m 0700 "$protected/control"
 [[ ! -L $protected/control/import.lock ]] || fail 'Unsafe Codex lock'
 exec 8>"$protected/control/import.lock"
 flock --timeout 120 -x 8
+LPST_CODEX_ROOT=$protected bash "$payload/verify-mercurial-codex-idle.sh"
+# Stop the bridge only after the independent Docker worker is attested idle.
+# The existing timer is retained; this installer neither installs nor enables it.
+if [[ -f $units/lpst-mercurial-codex-runner.service ]]; then
+  systemctl stop lpst-mercurial-codex-runner.service
+fi
 account=lpst-codex-trial
 home_directory=/var/lib/lpst-codex-trial
 if ! id "$account" >/dev/null 2>&1; then
@@ -126,6 +128,7 @@ tar -xOzf "$payload/helper.tar.gz" codex-code-mode-host-x86_64-unknown-linux-mus
 chmod 0755 "$staged/next/bin/"*
 install -o root -g root -m 0644 "$payload/runner.py" "$staged/next/runner.py"
 install -o root -g root -m 0755 "$payload/run-mercurial-codex.sh" "$staged/next/run-mercurial-codex.sh"
+install -o root -g root -m 0755 "$payload/verify-mercurial-codex-idle.sh" "$staged/next/verify-mercurial-codex-idle.sh"
 install -o root -g root -m 0644 "$payload/compose.yaml" "$staged/next/compose.yaml"
 python3 - "$bindings" "$staged/next/config.json" "$protected" "$home_directory" <<'PY'
 import json,sys
