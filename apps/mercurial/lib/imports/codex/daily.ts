@@ -12,11 +12,12 @@ export async function runCodexDaily(context: AccessContext, options: CodexDailyO
   if (!Number.isFinite(options.deadline) || !Number.isSafeInteger(options.maxDownloads) || options.maxDownloads < 0 || !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 0) throw new Error('Invalid daily limits');
   const deadline = Math.min(options.deadline, Date.now()+7200000), maxDownloads = Math.min(50,options.maxDownloads), maxAttempts = Math.min(6,options.maxAttempts);
   const mode = options.mode ?? 'daily';
-  const mailboxes = await withMercurialTransaction(context, async tx => {
+  const initial = await withMercurialTransaction(context, async tx => {
     await requireCodexOwner(tx,context);
-    return tx.codexMailbox.findMany({ where: { establishmentId: context.establishmentId, ownerUserId: context.userId }, orderBy: { id: 'asc' } });
+    return { mailboxes: await tx.codexMailbox.findMany({ where: { establishmentId: context.establishmentId, ownerUserId: context.userId }, orderBy: { id: 'asc' } }), suspended: (await tx.mercurialImportTask.count({where:{establishmentId:context.establishmentId,status:'suspended'}}))>0 };
   }, options.db);
-  let downloaded=0, attempted=0, failures=0, suspended=mailboxes.some(m => m.status === 'suspended');
+  const mailboxes=initial.mailboxes;
+  let downloaded=0, attempted=0, failures=0, suspended=initial.suspended || mailboxes.some(m => m.status === 'suspended');
   const collectionDeadline = mode === 'collect' ? deadline : deadline-Math.min(maxAttempts*925000+35000, Math.max(0,deadline-Date.now()-1000));
   if (mode !== 'drain' && !suspended) for (const mailbox of mailboxes) {
     if (downloaded >= maxDownloads || Date.now() >= collectionDeadline || suspended) break;

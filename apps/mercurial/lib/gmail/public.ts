@@ -4,6 +4,8 @@ export type GmailConnectionStatus = "connected" | "reauth_required" | "error" | 
 export type GmailSyncState = "idle" | "running" | "error";
 
 export interface PublicGmailConnection {
+  transport?: 'app-oauth' | 'codex-subscription';
+  scheduleManaged?: boolean;
   id: string;
   emailAddress: string;
   status: GmailConnectionStatus;

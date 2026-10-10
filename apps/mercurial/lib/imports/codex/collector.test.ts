@@ -49,6 +49,13 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(result).toMatchObject({ downloaded: 1, attempted: 0, pending: 1, suspended: true }); expect(infer).not.toHaveBeenCalled();
     expect(await db!.mercurialImportTask.findFirstOrThrow({ where: { establishmentId: context.establishmentId } })).toMatchObject({ status: 'queued', attempts: 0 });
   });
+  it('a known inference suspension stops Gmail as well until an explicit repair',async()=>{
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    await db!.mercurialImportTask.update({where:{id:receipt.taskId},data:{status:'suspended',lastErrorCode:'suspended'}});
+    const collect=vi.fn(gmail()),infer=vi.fn();
+    expect(await runCodexDaily(context,{...deps(),gmail:collect,infer,deadline:Date.now()+7200000,maxDownloads:50,maxAttempts:6})).toMatchObject({suspended:true,downloaded:0,attempted:0});
+    expect(collect).not.toHaveBeenCalled();expect(infer).not.toHaveBeenCalled();
+  });
   it('a message larger than the daily download remainder resumes individual durable attachments', async () => {
     const first = await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2}),deadline:Date.now()+100000,maxDownloads:1});
     expect(first.downloaded).toBe(1);

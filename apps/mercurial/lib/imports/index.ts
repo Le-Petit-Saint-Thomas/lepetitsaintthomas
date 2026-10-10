@@ -777,7 +777,7 @@ function pageCursor(
       (kind === "documents"
         ? c.length !== 4
         : c.length !== 6 ||
-          !["archive", "gmail"].includes(c[4]!) ||
+          !["archive", "gmail", "codex"].includes(c[4]!) ||
           !Number.isSafeInteger(c[5]) ||
           c[5]! < 0)
     )
@@ -1105,12 +1105,12 @@ export async function listImportIssues(
         const found =
           cursor[4] === "archive"
             ? await tx.mercurialArchiveCheckpoint.findFirst(args)
-            : await tx.mercurialGmailMessage.findFirst(args);
+            : cursor[4] === "codex" ? await tx.codexMessage.findFirst(args) : await tx.mercurialGmailMessage.findFirst(args);
         if (!found) invalidCursor();
       }
       const rows = await tx.$queryRaw<
         Array<{
-          kind: "archive" | "gmail";
+          kind: "archive" | "gmail" | "codex";
           id: string;
           sourceId: string;
           code: string;
@@ -1127,6 +1127,10 @@ export async function listImportIssues(
     SELECT 'gmail',m.id,m.id || ':' || (issue->>'partPath'),issue->>'code',NULL,ordinal,m."createdAt" FROM gmail_message m CROSS JOIN LATERAL jsonb_array_elements(m.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId}
     UNION ALL
     SELECT 'gmail',m.id,m.id,m."lastErrorCode",NULL,0::bigint,m."createdAt" FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode")
+    UNION ALL
+    SELECT 'codex',m.id,m.id || ':' || ordinal::text,CASE WHEN issue->>'errorCode' IN ('pdf_too_large','invalid_pdf','download_failed','storage_unavailable','invalid_response','source_failed','origin_conflict') THEN issue->>'errorCode' ELSE 'collection_failed' END,NULL,ordinal,m."createdAt" FROM codex_message m CROSS JOIN LATERAL jsonb_array_elements(m.acknowledgments) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId} AND issue->>'status'='failed'
+    UNION ALL
+    SELECT 'codex',m.id,m.id,CASE WHEN m."lastErrorCode" IN ('source_failed','codex_suspended') THEN m."lastErrorCode" ELSE 'collection_failed' END,NULL,0::bigint,m."createdAt" FROM codex_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed')
    ), ranked AS (SELECT *,COUNT(*) OVER() AS total,ROW_NUMBER() OVER(ORDER BY "createdAt" DESC,kind,id,ordinal) AS rank FROM errors)
    SELECT * FROM ranked WHERE ${!cursor} OR "createdAt"<${cursor ? new Date(cursor[2]) : new Date(0)} OR ("createdAt"=${cursor ? new Date(cursor[2]) : new Date(0)} AND (kind,id,ordinal)>(${cursor?.[4] ?? ""},${cursor?.[3] ?? ""},${BigInt(cursor?.[5] ?? 0)})) ORDER BY "createdAt" DESC,kind,id,ordinal LIMIT ${PAGE_SIZE + 1}`;
       const visible = rows.slice(0, PAGE_SIZE),
@@ -1136,12 +1140,12 @@ export async function listImportIssues(
       if (cursor && !rows.length) {
         const count = await tx.$queryRaw<
           Array<{ total: bigint }>
-        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
+        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM((SELECT COUNT(*) FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed')+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed') THEN 1 ELSE 0 END) FROM codex_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
         total = Number(count[0].total);
       }
       return {
         items: visible.map((row) => ({
-          kind: row.kind,
+          kind: row.kind === "codex" ? "gmail" : row.kind,
           sourceId: row.sourceId,
           code: codes([row.code])[0] ?? "collection_failed",
           ...(row.kind === "archive" && row.offset !== null
