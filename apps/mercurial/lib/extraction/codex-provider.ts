@@ -4,6 +4,7 @@ import { createCodexInferenceClient } from "../codex/client";
 import { ExtractionError } from "./errors";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ModelProfile } from "./model-profile";
+let configuredClient: { socketPath: string; spoolPath: string; client: CodexInferenceClient } | undefined;
 
 /** The bridge proves completion; stage validators retain all source authority. */
 export async function dispatchCodexInference(request: CodexInferenceRequest, client?: CodexInferenceClient, signal?: AbortSignal): Promise<unknown> {
@@ -16,7 +17,9 @@ export async function dispatchCodexInference(request: CodexInferenceRequest, cli
   if (!client) {
     const socketPath = process.env.MERCURIAL_CODEX_SOCKET, spoolPath = process.env.MERCURIAL_CODEX_SPOOL;
     if (!socketPath || !spoolPath || !path.isAbsolute(socketPath) || !path.isAbsolute(spoolPath)) throw new ExtractionError("suspended", "Codex runner is not configured");
-    client = createCodexInferenceClient({ socketPath, spoolPath });
+    if (!configuredClient || configuredClient.socketPath !== socketPath || configuredClient.spoolPath !== spoolPath)
+      configuredClient = { socketPath, spoolPath, client: createCodexInferenceClient({ socketPath, spoolPath }) };
+    client = configuredClient.client;
   }
   const controller = new AbortController(), abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });

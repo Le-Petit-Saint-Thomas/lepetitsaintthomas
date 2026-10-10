@@ -588,7 +588,9 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         try {
           // The source-only inspection replaces the party request; existing
           // financial/guarded-role recovery retains authority over final facts.
-          const [financial, candidate] = await Promise.all([readReviewed(), readNative()]);
+          const reviewed = readReviewed();
+          const native = profile.provider === 'codex-subscription' ? reviewed.then(() => readNative()) : readNative();
+          const [financial, candidate] = await Promise.all([reviewed, native]);
           const observation = nativePartyObservationAnySchema.safeParse(candidate);
           const bound = observation.success && observation.data.sourceHash === source.hash
             && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
@@ -632,7 +634,9 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           }
         };
         try {
-          const [financial, observations] = await Promise.all([readReviewed(), readParties()]);
+          const reviewed = readReviewed();
+          const parties = profile.provider === 'codex-subscription' ? reviewed.then(() => readParties()) : readParties();
+          const [financial, observations] = await Promise.all([reviewed, parties]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
           // Re-read an unusable response or invalid combined frame once from
           // the same original images and the remaining shared deadline.

@@ -30,3 +30,17 @@ it("cancellation closes the socket without accepting a later success", async () 
   try { await expect(createCodexInferenceClient({ socketPath, spoolPath: path.join(root, "jobs") })(request(), controller.signal)).rejects.toMatchObject({ code: "timeout" }); await disconnection; }
   finally { await new Promise<void>(resolve => server.close(() => resolve())); await rm(root, { recursive: true, force: true }); }
 });
+it('serializes parallel inference branches for the single runner without dropping a result',async()=>{
+  const root=await mkdtemp(path.join(tmpdir(),'codex-serial-')),socketPath=path.join(root,'socket');
+  let active=0,maximum=0;
+  const server=createServer(socket=>socket.once('data',raw=>{
+    const initial=JSON.parse(String(raw));active++;maximum=Math.max(maximum,active);
+    setTimeout(()=>{active--;socket.end(JSON.stringify({...initial,sequence:1,type:'result',result:{complete:true}})+'\n');},100);
+  }));
+  await new Promise<void>(resolve=>server.listen(socketPath,resolve));
+  try {
+    const client=createCodexInferenceClient({socketPath,spoolPath:path.join(root,'jobs')});
+    const input={...request(),content:[{type:'text' as const,text:'source'}]};
+    expect(await Promise.all([client(input),client(input)])).toEqual([{complete:true},{complete:true}]);expect(maximum).toBe(1);
+  } finally {await new Promise<void>(resolve=>server.close(()=>resolve()));await rm(root,{recursive:true,force:true});}
+});

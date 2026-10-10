@@ -69,10 +69,15 @@ async function job(options: Options, data: Record<string, unknown>, prompt: stri
   } finally { await chmod(directory, 0o2750).catch(() => undefined); await rm(directory, { recursive: true, force: true }); }
 }
 export function createCodexInferenceClient(options: Options): CodexInferenceClient {
+  let tail: Promise<unknown> = Promise.resolve();
   return (request, signal) => {
+    const result = tail.catch(() => undefined).then(() => {
     const images: string[] = [];
     const source = request.content.map(part => part.type === "text" ? part.text : (images.push(part.image_url.url), `[original page image ${images.length}]`)).join("\n\n");
     return job(options, { kind: "inference", stage: request.stage, documentId: request.documentId, sourceHash: request.sourceHash, deadline: request.deadline, maxResultBytes: request.maxResultBytes }, `${request.system}\n\nSOURCE_DATA\n${source}`, request.schema, images, signal);
+    });
+    tail = result.then(() => undefined, () => undefined);
+    return result;
   };
 }
 export function createCodexGmailClient(options: Options): CodexGmailClient {
