@@ -32,6 +32,13 @@ done
 python3 "$payload/scripts/check-mercurial-env.py" "$environment"
 exec 9>"$root/deploy.lock"
 flock -x 9
+protected=${LPST_CODEX_ROOT:-/opt/lpst-codex}
+if [[ -d $protected/control ]]; then
+  [[ ! -L $protected/control && ! -L $protected/control/import.lock ]] || fail 'Unsafe Codex runtime lock'
+  systemctl stop lpst-mercurial-mailboxes.service
+  exec 8>"$protected/control/import.lock"
+  flock --timeout 120 -x 8
+fi
 [[ $(sha256sum -- "$helper" | cut -d ' ' -f1) == "$(sha256sum -- "$payload/scripts/apply-config.sh" | cut -d ' ' -f1)" ]] || fail 'Trusted configuration helper changed while waiting for the runtime lock'
 work=$(mktemp -d "$root/state/mercurial-runtime.XXXXXXXX")
 staging=$(mktemp -d "$root/staging/config.XXXXXXXX")

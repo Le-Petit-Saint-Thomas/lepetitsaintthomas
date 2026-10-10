@@ -64,6 +64,7 @@ export interface DocumentSummary {
   invoices: Array<{ id: string; status: string; reasons: string[] }>;
 }
 export interface ImportDependencies {
+  signal?: AbortSignal;
   codexInfer?: CodexInferenceClient;
   nativeSourceVersion?: "native-source-v3";
   onProviderDiagnostic?: ProviderDiagnosticObserver;
@@ -342,7 +343,7 @@ export async function processNextImport(
     async (tx) => {
       // Recheck after membership and transaction acquisition, before any task
       // mutation. Tiny/invalid budgets still receive the usual access check.
-      if (!admitted(deadline)) return null;
+      if (!admitted(deadline) || deps.signal?.aborted) return null;
       const abandoned = await tx.$queryRaw<
         Array<{ documentId: string }>
       >`UPDATE import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
@@ -432,6 +433,7 @@ export async function processNextImport(
     }
     const timeLimitMs = deadline - Date.now();
     const extractionAbort = new AbortController();
+    const extractionSignal = deps.signal ? AbortSignal.any([extractionAbort.signal, deps.signal]) : extractionAbort.signal;
     let result: ExtractionResult;
     try {
       result = extractionResultSchema.parse(
@@ -459,17 +461,18 @@ export async function processNextImport(
                   : { kind: "upload", externalId: null, connectionId: null },
               ),
               readBytes: async () => {
-                const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal);
-                if (recovery && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
-                  throw new ExtractionError("corrupt_pdf", "Recovery original does not match");
+                const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionSignal);
+                if ((recovery || profile.provider === 'codex-subscription') && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
+                  throw new ExtractionError("corrupt_pdf", "Stored original does not match");
                 return bytes;
               },
             },
-            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: extractionTimeoutMs(profile), signal: extractionAbort.signal, trustedIdentity: identity, provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, codexInfer: deps.codexInfer, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
+            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: extractionTimeoutMs(profile), signal: extractionSignal, trustedIdentity: identity, provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, codexInfer: deps.codexInfer, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
             );
             return capture ? capture.run(extraction) : extraction();
           }),
           timeLimitMs,
+          extractionSignal,
         ),
       );
     } finally {
@@ -495,6 +498,7 @@ export async function processNextImport(
       context,
       async (tx) => {
         await fence(tx, context, claim.task.id, token, recovery ? claim.task.revision : undefined);
+        if (deps.signal?.aborted) throw new ExtractionError('timeout', 'Import cancelled');
         if (sourceAuthorization) await authorizeCodexDocument(tx, context, claim.document.id, sourceAuthorization);
         let retained: Awaited<ReturnType<typeof recoverySnapshot>> | undefined;
         if (recovery) {
@@ -625,6 +629,7 @@ export async function processNextImport(
   } catch (error) {
     capture?.discard();
     if (error instanceof LostLease) return { ...receipt, status: "processing" };
+    if (deps.signal?.aborted) error = new ExtractionError('timeout', 'Import cancelled');
     const code =
       error instanceof ExtractionError ? error.code : "internal_error";
     const status =
@@ -711,6 +716,7 @@ export async function drainImports(
   }, options.db);
   let state = await queueState();
   while (
+    !options.signal?.aborted &&
     !state.suspended &&
     processed < (options.maxTasks ?? 25) &&
     canStartExtraction(deadline - IMPORT_DRAIN_RESERVE_MS, timing.minimumWorkerBudgetMs)
@@ -1053,12 +1059,16 @@ export async function retryDocument(
 async function withDeadline<T>(
   work: Promise<T>,
   milliseconds: number,
+  signal?: AbortSignal,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
+        onAbort = () => reject(new ExtractionError('timeout', 'Import cancelled'));
+        if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
         timer = setTimeout(
           () =>
             reject(new ExtractionError("timeout", "Import deadline exceeded")),
@@ -1068,6 +1078,7 @@ async function withDeadline<T>(
     ]);
   } finally {
     if (timer) clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
   }
 }
 

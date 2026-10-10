@@ -102,4 +102,40 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await db!.mercurialInvoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
     expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toMatchObject({ status: 'suspended' });
   });
+  it('ordinary Codex originals must match their immutable hash and byte size before inference', async () => {
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const infer=vi.fn();
+    const extract=vi.fn(async source=>{await source.readBytes(); await infer(); return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};});
+    await processNextImport(context,{...deps(),provider:'codex-subscription',read:async()=>Buffer.from('%PDF-corrupted'),extract});
+    expect(infer).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'failed',lastErrorCode:'corrupt_pdf',leaseToken:null,leaseUntil:null});
+    expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+  });
+  it('graceful worker cancellation aborts inference and releases the claimed task without starting another', async () => {
+    const first=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    await enqueuePdf({context,bytes:Buffer.from('%PDF-next'),filename:'next.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const controller=new AbortController(); let unblock:()=>void=()=>{};
+    const extract=vi.fn(async (source,options)=>{
+      await new Promise<void>((resolve,reject)=>{unblock=resolve;options.signal.addEventListener('abort',()=>reject(new ExtractionError('timeout','Cancelled')),{once:true}); controller.abort();});
+      return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};
+    });
+    const cleanup=setTimeout(()=>unblock(),300);
+    try {
+      const result=await runCodexDaily(context,{...deps(),signal:controller.signal,extract,gmail:vi.fn(),infer:vi.fn(),deadline:Date.now()+7200000,maxDownloads:0,maxAttempts:6,mode:'drain'});
+      expect(result.attempted).toBe(1);expect(extract).toHaveBeenCalledTimes(1);
+      expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:first.taskId}})).toMatchObject({status:'queued',attempts:1,lastErrorCode:'timeout',leaseToken:null,leaseUntil:null});
+      expect(await db!.mercurialImportTask.count({where:{establishmentId:context.establishmentId,leaseToken:{not:null}}})).toBe(0);
+      expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+    } finally {clearTimeout(cleanup);unblock();}
+  });
+  it('collector cancellation preserves partial acknowledgments and queued source work without backoff or failure', async () => {
+    const controller=new AbortController();
+    const collect=gmail({pdfs:2,beforeFinish:async()=>controller.abort()});
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),signal:controller.signal,gmail:collect,deadline:Date.now()+100000,maxDownloads:50});
+    expect(result).toMatchObject({downloaded:1,failures:0,suspended:false});
+    const message=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    expect(message).toMatchObject({status:'queued',lastErrorCode:null});
+    expect(message.acknowledgments).toHaveLength(1);
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({status:'connected',leaseToken:null,leaseUntil:null,lastErrorCode:null});
+  });
 });

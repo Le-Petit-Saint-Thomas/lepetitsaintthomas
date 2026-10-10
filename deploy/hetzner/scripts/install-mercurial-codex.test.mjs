@@ -52,6 +52,14 @@ const fixture = (t) => {
     path.join(payload, 'runner.py')
   );
   copyFileSync(
+    path.join(runtime, 'compose.yaml'),
+    path.join(payload, 'compose.yaml')
+  );
+  copyFileSync(
+    path.join(runtime, 'scripts/run-mercurial-codex.sh'),
+    path.join(payload, 'run-mercurial-codex.sh')
+  );
+  copyFileSync(
     path.join(runtime, 'systemd/lpst-mercurial-codex-runner.service'),
     path.join(payload, 'lpst-mercurial-codex-runner.service')
   );

@@ -166,3 +166,31 @@ test('configured Mercurial joins host checks and its auth failure does not skip 
     ['admin', 'backend', 'housing', 'mercurial', 'restaurant']
   );
 });
+
+test('enabled Codex monitoring reports stale or suspended jobs without exposing private worker output', (t) => {
+  const f = fixture(t);
+  const protectedRoot = join(f.root, 'codex');
+  mkdirSync(protectedRoot);
+  mkdirSync(join(protectedRoot, 'status'));
+  writeFileSync(join(protectedRoot, 'status/schedule-enabled'), 'true\n');
+  for (const receipt of [
+    { completedAt: 2_000_000_000, exitCode: 3 },
+    { completedAt: 1_999_909_999, exitCode: 0 },
+  ]) {
+    writeFileSync(
+      join(protectedRoot, 'status/last-run.json'),
+      JSON.stringify(receipt)
+    );
+    const result = f.run({ LPST_CODEX_ROOT: protectedRoot });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Codex/u);
+  }
+  writeFileSync(
+    join(protectedRoot, 'status/last-run.json'),
+    JSON.stringify({ completedAt: 2_000_000_000, exitCode: 0 })
+  );
+  assert.equal(f.run({ LPST_CODEX_ROOT: protectedRoot }).status, 0);
+  writeFileSync(join(protectedRoot, 'status/schedule-enabled'), 'false\n');
+  rmSync(join(protectedRoot, 'status/last-run.json'));
+  assert.equal(f.run({ LPST_CODEX_ROOT: protectedRoot }).status, 0);
+});

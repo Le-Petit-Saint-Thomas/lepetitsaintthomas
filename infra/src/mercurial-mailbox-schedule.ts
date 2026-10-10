@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import * as command from '@pulumi/command';
 import * as pulumi from '@pulumi/pulumi';
 
@@ -10,6 +12,7 @@ import type { MercurialHost } from './mercurial-runtime.js';
 interface MailboxScheduleConfig {
   enabled: boolean;
   reconcileGeneration: string;
+  runner: 'http' | 'codex';
 }
 
 const invalid: (field: string) => never = (field) => {
@@ -17,7 +20,8 @@ const invalid: (field: string) => never = (field) => {
 };
 
 export const readMercurialMailboxScheduleConfig = (
-  runtime: MercurialRuntimeConfig | undefined
+  runtime: MercurialRuntimeConfig | undefined,
+  hasCodex = false
 ): MailboxScheduleConfig | undefined => {
   const raw = new pulumi.Config().getObject<ConfigurationValue>('mercurialMailboxSchedule');
   if (raw === undefined) {
@@ -27,7 +31,7 @@ export const readMercurialMailboxScheduleConfig = (
     invalid('enabled');
   }
   for (const key of Object.keys(raw)) {
-    if (!['enabled', 'reconcileGeneration'].includes(key)) {
+    if (!['enabled', 'reconcileGeneration', 'runner'].includes(key)) {
       invalid(key);
     }
   }
@@ -40,14 +44,27 @@ export const readMercurialMailboxScheduleConfig = (
   if (!runtime) {
     invalid('requires enabled mercurialRuntime');
   }
-  return { enabled: raw.enabled, reconcileGeneration: raw.reconcileGeneration };
+  const runner = raw.runner ?? 'http';
+  if (
+    (runner !== 'http' && runner !== 'codex') ||
+    raw.runner === null ||
+    (runner === 'codex' && !hasCodex)
+  ) {
+    invalid('runner');
+  }
+  return {
+    enabled: raw.enabled,
+    reconcileGeneration: raw.reconcileGeneration,
+    runner,
+  };
 };
 
 export const createMercurialMailboxSchedule = (
   config: MailboxScheduleConfig | undefined,
   runtimeConfig: MercurialRuntimeConfig | undefined,
   host: MercurialHost,
-  runtime: pulumi.Resource | undefined
+  runtime: pulumi.Resource | undefined,
+  codex?: pulumi.Resource
 ): command.remote.Command | undefined => {
   if (!config || !runtimeConfig || !runtime) {
     return undefined;
@@ -55,9 +72,31 @@ export const createMercurialMailboxSchedule = (
   const artifacts = readHetznerArtifacts([
     'scripts/install-mercurial-mailboxes.sh',
     'scripts/sync-mercurial-mailboxes.py',
-    'systemd/lpst-mercurial-mailboxes.service',
-    'systemd/lpst-mercurial-mailboxes.timer',
+    `systemd/lpst-mercurial-mailboxes${config.runner === 'codex' ? '-codex' : ''}.service`,
+    `systemd/lpst-mercurial-mailboxes${config.runner === 'codex' ? '-codex' : ''}.timer`,
   ]);
+  if (config.runner === 'codex') {
+    if (!codex) {
+      invalid('requires installed Codex runtime');
+    }
+    artifacts.files = Object.fromEntries(
+      Object.entries(artifacts.files).map(([name, value]) => [
+        name.replace('mailboxes-codex', 'mailboxes'),
+        value,
+      ])
+    );
+    artifacts.payloadSha256 = createHash('sha256')
+      .update(
+        Object.keys(artifacts.files)
+          .toSorted()
+          .map(
+            (name) =>
+              `${name}\0${createHash('sha256').update(artifacts.files[name]).digest('hex')}\n`
+          )
+          .join('')
+      )
+      .digest('hex');
+  }
   const names = Object.keys(artifacts.files).toSorted();
   const operation = `# LPST Mercurial mailbox reconciliation generation ${config.reconcileGeneration}
 set -eu
@@ -86,7 +125,7 @@ if hashlib.sha256(rows.encode()).hexdigest()!='${artifacts.payloadSha256}': rais
 for name,value in files.items():
  p=root/name; p.parent.mkdir(parents=True,exist_ok=True,mode=0o700);p.write_text(value);os.chmod(p,0o600)
 LPST_MAILBOX_STAGE
-timeout --signal=TERM --kill-after=10 180 bash "$work/payload/scripts/install-mercurial-mailboxes.sh" "$work/payload" ${config.enabled ? 'true' : 'false'} </dev/null
+timeout --signal=TERM --kill-after=30 600 bash "$work/payload/scripts/install-mercurial-mailboxes.sh" "$work/payload" ${config.enabled ? 'true' : 'false'} ${config.runner} </dev/null
 `;
   return new command.remote.Command(
     'lpst-mercurial-mailbox-schedule',
@@ -108,8 +147,8 @@ timeout --signal=TERM --kill-after=10 180 bash "$work/payload/scripts/install-me
     },
     {
       additionalSecretOutputs: ['stdout', 'stderr'],
-      customTimeouts: { create: '5m', update: '5m' },
-      dependsOn: [runtime],
+      customTimeouts: { create: '15m', update: '15m' },
+      dependsOn: codex ? [runtime, codex] : [runtime],
       // Command 1.2.1 replaces trigger changes; command bytes drive safe updates.
       ignoreChanges: ['triggers'],
       protect: true,

@@ -20,7 +20,7 @@ export async function runCodexDaily(context: AccessContext, options: CodexDailyO
   let downloaded=0, attempted=0, failures=0, suspended=initial.suspended || mailboxes.some(m => m.status === 'suspended');
   const collectionDeadline = mode === 'collect' ? deadline : deadline-Math.min(maxAttempts*925000+35000, Math.max(0,deadline-Date.now()-1000));
   if (mode !== 'drain' && !suspended) for (const mailbox of mailboxes) {
-    if (downloaded >= maxDownloads || Date.now() >= collectionDeadline || suspended) break;
+    if (options.signal?.aborted || downloaded >= maxDownloads || Date.now() >= collectionDeadline || suspended) break;
     if (mailbox.status !== 'connected') continue;
     try {
       const result=await collectCodexMailbox(context,mailbox.id,{...options,deadline:collectionDeadline,maxDownloads:maxDownloads-downloaded});
@@ -28,7 +28,7 @@ export async function runCodexDaily(context: AccessContext, options: CodexDailyO
     } catch { failures++; }
   }
   // Non-authorization collection failures do not block originals already in R2.
-  if (mode !== 'collect' && !suspended && maxAttempts>0) {
+  if (mode !== 'collect' && !options.signal?.aborted && !suspended && maxAttempts>0) {
     const result=await drainImports(context,{...options,provider:'codex-subscription',model:'gpt-6.1-sol',reasoningEffort:'max',codexInfer:options.infer,maxTasks:maxAttempts,budgetMs:Math.max(0,deadline-Date.now()),onAttempt:receipt=>{if(['failed','suspended','queued'].includes(receipt.status))failures++;}});
     attempted=result.processed;suspended||=result.suspended;
   }

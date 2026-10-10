@@ -25,7 +25,7 @@ if [[ ! -e $protected ]]; then safe_path "$(dirname -- "$protected")"; install -
 safe_path "$protected"
 [[ $root == /* && -d $root && ! -L $root && $(realpath -e -- "$root") == "$root" ]] || fail 'Unsafe shared runtime path'
 [[ -d $payload && -f $bindings && ! -L $root/deploy.lock && -d $root/state && -d $root/env && -d $root/scripts ]] || fail 'Unsafe Codex runtime input'
-for name in codex.tar.gz helper.tar.gz runner.py lpst-mercurial-codex-runner.service; do
+for name in codex.tar.gz helper.tar.gz runner.py run-mercurial-codex.sh compose.yaml lpst-mercurial-codex-runner.service; do
   [[ -f $payload/$name ]] || fail 'Missing Codex artifact'
   safe_path "$payload/$name"
 done
@@ -50,6 +50,10 @@ PY
 systemd-analyze verify --man=no "$payload/lpst-mercurial-codex-runner.service"
 exec 9>"$root/deploy.lock"
 flock --timeout 120 -x 9
+# Drain daily work before stopping the bridge or waiting on its stable job lock.
+if [[ -f $units/lpst-mercurial-mailboxes.service ]]; then
+  systemctl stop lpst-mercurial-mailboxes.service
+fi
 # The existing timer is retained; this installer neither installs nor enables it.
 if [[ -f $units/lpst-mercurial-codex-runner.service ]]; then
   systemctl stop lpst-mercurial-codex-runner.service
@@ -95,6 +99,9 @@ done
 [[ ! -L $units/lpst-mercurial-codex-runner.service && ( ! -e $units/lpst-mercurial-codex-runner.service || -f $units/lpst-mercurial-codex-runner.service ) ]] || fail 'Unsafe Codex unit destination'
 [[ ! -d $protected/runtime ]] || safe_path "$protected/runtime"
 install -d -o root -g "$bridge_group" -m 2770 "$protected/bridge" "$protected/bridge/spool"
+[[ ! -L $protected/status ]] || fail 'Unsafe Codex status directory'
+[[ ! -e $protected/status ]] || safe_path "$protected/status"
+install -d -o root -g root -m 0755 "$protected/status"
 install -d -o "$account" -g "$(id -g "$account")" -m 0700 "$home_directory/receipts"
 staged=$(mktemp -d "$protected/control/codex-install.XXXXXXXX")
 prior=false
@@ -118,6 +125,8 @@ tar -xOzf "$payload/codex.tar.gz" codex-x86_64-unknown-linux-musl > "$staged/nex
 tar -xOzf "$payload/helper.tar.gz" codex-code-mode-host-x86_64-unknown-linux-musl > "$staged/next/bin/codex-code-mode-host"
 chmod 0755 "$staged/next/bin/"*
 install -o root -g root -m 0644 "$payload/runner.py" "$staged/next/runner.py"
+install -o root -g root -m 0755 "$payload/run-mercurial-codex.sh" "$staged/next/run-mercurial-codex.sh"
+install -o root -g root -m 0644 "$payload/compose.yaml" "$staged/next/compose.yaml"
 python3 - "$bindings" "$staged/next/config.json" "$protected" "$home_directory" <<'PY'
 import json,sys
 from pathlib import Path

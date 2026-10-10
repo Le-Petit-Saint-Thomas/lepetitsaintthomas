@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import {
   chmod,
@@ -112,6 +113,96 @@ test('invoice runtime rejects empty and unknown provider selections', async (t) 
     assert.equal(result.status, 2);
     assert.match(result.stderr, /INVOICE_AI_PROVIDER/u);
   }
+});
+
+test('Codex subscription validates its fixed profile while retaining unused legacy recovery settings', async (t) => {
+  const result = await checkEnvironment(t, [
+    'INVOICE_AI_PROVIDER=codex-subscription',
+    'INVOICE_AI_REASONING_EFFORT=max',
+    'OPENAI_API_KEY=retained-unused.key',
+    'MERCURIAL_SCREENING_PROVIDER=retained-unused-provider',
+    'MERCURIAL_CLEF_URL=retained-unused-url',
+    'MERCURIAL_CLEF_KEY=retained-unused-key',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  for (const setting of [
+    'INVOICE_AI_REASONING_EFFORT=high',
+    'INVOICE_AI_NATIVE_SOURCE_VERSION=native-source-v3',
+  ]) {
+    const failed = await checkEnvironment(t, [
+      'INVOICE_AI_PROVIDER=codex-subscription',
+      setting,
+    ]);
+    assert.equal(failed.status, 2);
+  }
+});
+
+test('Mercurial deployment stops daily work before waiting on the import lock, then changes only its image', async (t) => {
+  const f = await fixture(t);
+  await prepare(f);
+  const protectedRoot = await mkdtemp('/opt/lpst-codex-rollout-');
+  await chmod(protectedRoot, 0o755);
+  await mkdir(`${protectedRoot}/control`, { mode: 0o700 });
+  t.onTestFinished(() => rm(protectedRoot, { force: true, recursive: true }));
+  const holder = spawn(
+    'bash',
+    ['-c', 'exec 8>"$LOCK"; /usr/bin/flock -x 8; printf "locked\\n"; read -r'],
+    { env: { ...process.env, LOCK: `${protectedRoot}/control/import.lock` } }
+  );
+  await once(holder.stdout, 'data');
+  const rollout = f.start(
+    'deploy-service.sh',
+    ['mercurial', image('mercurial', 'a')],
+    { FAKE_CODEX_STOP: 'true', LPST_CODEX_ROOT: protectedRoot }
+  );
+  try {
+    let calls = [];
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      calls = await f.calls();
+      if (
+        calls.some((call) => call.command === 'systemctl') ||
+        calls.some((call) => call.args.includes('pull'))
+      ) {
+        break;
+      }
+      await delay(10);
+    }
+    assert.ok(
+      calls.some(
+        (call) =>
+          call.command === 'systemctl' &&
+          call.args.join(' ') === 'stop lpst-mercurial-mailboxes.service'
+      ),
+      JSON.stringify(calls)
+    );
+    assert.ok(calls.every((call) => !call.args.includes('pull')));
+  } finally {
+    holder.stdin.end('\n');
+  }
+  const result = await rollout.result;
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(await f.refs(), {
+    ...previous,
+    MERCURIAL_IMAGE: image('mercurial', 'a'),
+  });
+});
+
+test('a failed daily drain aborts a Mercurial rollout before Docker, image or environment changes', async (t) => {
+  const f = await fixture(t);
+  await prepare(f);
+  const protectedRoot = await mkdtemp('/opt/lpst-codex-drain-');
+  await chmod(protectedRoot, 0o755);
+  await mkdir(`${protectedRoot}/control`, { mode: 0o700 });
+  t.onTestFinished(() => rm(protectedRoot, { force: true, recursive: true }));
+  const result = await f.run(
+    'deploy-service.sh',
+    ['mercurial', image('mercurial', 'a')],
+    { FAKE_CODEX_STOP: 'fail', LPST_CODEX_ROOT: protectedRoot }
+  );
+  assert.notEqual(result.code, 0);
+  assert.deepEqual(await f.refs(), previous);
+  const calls = await f.calls();
+  assert.ok(calls.every((call) => call.command !== 'docker'));
 });
 
 test('invoice runtime preserves each provider reasoning default and supported efforts', async (t) => {

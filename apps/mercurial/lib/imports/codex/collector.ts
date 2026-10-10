@@ -34,7 +34,8 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
   const cap = Math.max(0, Math.min(50, options.maxDownloads));
   if (!Number.isFinite(options.deadline) || !Number.isSafeInteger(cap)) throw invalid();
   return withCodexMailboxLease(context, mailboxId, async lease => {
-    const available = () => Date.now() < options.deadline - 1000;
+    const available = () => !options.signal?.aborted && Date.now() < options.deadline - 1000;
+    const signal = (ms: number) => options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(Math.max(1,ms))]) : AbortSignal.timeout(Math.max(1,ms));
     async function request(op: CodexGmailOperation, consume?: (event: CodexToolEvent) => Promise<void>): Promise<Record<string, unknown>> {
       await lease.assertActive();
       if (!available()) throw new ExtractionError('timeout', 'Collection deadline exceeded');
@@ -43,7 +44,7 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
         if (data || !isRecord(event.result) || !parseCodexToolEvent({ type: 'item.completed', item: { type: 'mcp_tool_call', status: 'completed', ...event } }, lease.binding, op)) throw invalid();
         data = event.result.structured_content as Record<string, unknown>;
         await lease.assertActive(); await consume?.(event);
-      }, AbortSignal.timeout(Math.max(1, Math.min(480000, options.deadline-Date.now()))));
+      }, signal(Math.min(480000, options.deadline-Date.now())));
       if (!data) throw invalid(); return data;
     }
     try {
@@ -87,7 +88,7 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
                 if (!isRecord(event.result)) throw invalid();
                 const data = event.result.structured_content;
                 if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
-                const source = await downloadCodexOriginal(event, lease.binding, AbortSignal.timeout(Math.max(1, Math.min(25000, options.deadline-Date.now()))));
+                const source = await downloadCodexOriginal(event, lease.binding, signal(Math.min(25000, options.deadline-Date.now())));
                 await lease.assertActive();
                 receipt = await enqueuePdf({ context, bytes: source.bytes, filename: source.filename, origin: { kind: 'gmail', externalId, connectionId: null } }, { ...options, beforeEnqueueCommit: async tx => { await lease.assertActive(tx); await options.beforeEnqueueCommit?.(tx); } });
                 downloaded++;
@@ -99,6 +100,7 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
             }
             await lease.acknowledgeMessage(id, acknowledgments);
           } catch (error) {
+            if (options.signal?.aborted) throw error;
             const denial = error instanceof ExtractionError && error.retry === 'suspended';
             await lease.failMessage(id, denial); failures++;
             if (denial) throw error;
@@ -107,6 +109,7 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
         if (lease.enumerationDone) { await lease.completeWindow(); break; }
       }
     } catch (error) {
+      if (options.signal?.aborted) return { downloaded, failures, suspended };
       suspended = error instanceof ExtractionError && error.retry === 'suspended'; failures++;
       // Revocation itself may have fenced this lease. Never overwrite the newer state.
       await lease.failWindow(suspended).catch(() => undefined);

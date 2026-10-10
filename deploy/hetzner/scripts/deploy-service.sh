@@ -24,6 +24,15 @@ unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 exec 9>"$root/deploy.lock"
 flock -x 9
+if [[ $service == mercurial && -d ${LPST_CODEX_ROOT:-/opt/lpst-codex}/control ]]; then
+  protected=${LPST_CODEX_ROOT:-/opt/lpst-codex}
+  [[ ! -L $protected/control && ! -L $protected/control/import.lock ]] || fail 'Unsafe Codex deployment lock'
+  # Holding the deployment lock cannot block the active job's cleanup: it owns
+  # only import.lock. Drain it first, then keep new work out of this rollout.
+  systemctl stop lpst-mercurial-mailboxes.service
+  exec 8>"$protected/control/import.lock"
+  flock --timeout 120 -x 8
+fi
 [[ -f $root/image-refs.env && ! -L $root/image-refs.env ]] || fail 'Missing regular image-refs.env'
 declare -A refs=()
 while IFS= read -r line || [[ -n $line ]]; do

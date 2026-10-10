@@ -143,6 +143,9 @@ if (COMMAND === 'docker') {
   if (args[0] === 'adapt') process.stdout.write(JSON.stringify({ fixture_source: source }));
 } else if (COMMAND === 'systemctl') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+  if (process.env.FAKE_CODEX_STOP && args.join(' ') === 'stop lpst-mercurial-mailboxes.service') {
+    process.exit(process.env.FAKE_CODEX_STOP === 'fail' ? 1 : 0);
+  }
   if (args.join(' ') !== 'reload caddy') process.exit(94);
   const marker = path.join(root, 'state', 'reload-failed');
   if (process.env.FAKE_RELOAD_FAILURE && !existsSync(marker)) { writeFileSync(marker, '1'); process.exit(1); }

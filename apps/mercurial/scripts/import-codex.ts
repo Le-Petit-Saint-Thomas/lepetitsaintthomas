@@ -9,6 +9,11 @@ Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <coll
 Source failures and suspensions remain visible. No accounts, memberships or paid API fallbacks are created.`;
 export async function runCodexImportCli(args: string[]): Promise<number> {
   let database: typeof import('@lpst/mercurial-database').database | undefined;
+  const controller=new AbortController();
+  const stop=()=>controller.abort();
+  process.on('SIGTERM',stop);process.on('SIGINT',stop);
+  const signal=(ms:number)=>AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]);
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' } } });
     if (values.help) { console.log(help); return 0; }
@@ -16,6 +21,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const limit = (raw: string | undefined, fallback: number, max: number) => { const n = raw === undefined ? fallback : Number(raw); if (!Number.isSafeInteger(n) || n < 0 || n > max) throw new Error('limits'); return n; };
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
     if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','reextract'].includes(command!)) throw new Error('arguments');
+    deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
     if (process.env.INVOICE_AI_PROVIDER !== 'codex-subscription' || process.env.INVOICE_AI_NATIVE_SOURCE_VERSION) throw new Error('profile');
     const socketPath=process.env.MERCURIAL_CODEX_SOCKET,spoolPath=process.env.MERCURIAL_CODEX_SPOOL;
     if (!socketPath?.startsWith('/') || !spoolPath?.startsWith('/')) throw new Error('bridge');
@@ -32,7 +38,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       const {mailboxBinding,resumeCodexMailbox}=await import('../lib/codex/bindings');
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId}});
       for (const row of rows) {
-        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},AbortSignal.timeout(480000));
+        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
         if(!verified)throw new Error('profile');await resumeCodexMailbox(context,row.id);
       }
       console.log(JSON.stringify({resumed:rows.length}));return 0;
@@ -47,7 +53,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       for (const binding of bindings) {
         if (binding.ownerUserId!==context.userId || binding.establishmentId!==context.establishmentId) throw new Error('bindings');
         let verified=false;
-        await gmail(binding,{kind:'profile'},async event=>{ if (!isRecord(event.result)) throw new Error('profile'); const data=event.result.structured_content; verified=!!data && typeof data==='object' && 'id' in data && data.id===binding.googleAccountId && 'email' in data && data.email===binding.emailAddress; },AbortSignal.timeout(480000));
+        await gmail(binding,{kind:'profile'},async event=>{ if (!isRecord(event.result)) throw new Error('profile'); const data=event.result.structured_content; verified=!!data && typeof data==='object' && 'id' in data && data.id===binding.googleAccountId && 'email' in data && data.email===binding.emailAddress; },signal(480000));
         if (!verified) throw new Error('profile'); await registerCodexMailbox(context,binding);
       }
       console.log(JSON.stringify({registered:2})); return 0;
@@ -57,13 +63,13 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       if (!values.document || values.document.length>200 || values.bindings) throw new Error('document');
       const { reextractDocument,drainImports }=await import('../lib/imports');
       const receipt=await reextractDocument(context,values.document);
-      const result=await drainImports(context,{provider:'codex-subscription',model:'gpt-6.1-sol',reasoningEffort:'max',codexInfer:infer,documentIds:[receipt.documentId],maxTasks:1,budgetMs:seconds*1000});
+      const result=await drainImports(context,{signal:controller.signal,provider:'codex-subscription',model:'gpt-6.1-sol',reasoningEffort:'max',codexInfer:infer,documentIds:[receipt.documentId],maxTasks:1,budgetMs:seconds*1000});
       console.log(JSON.stringify({processed:result.processed,pending:result.pending,suspended:result.suspended}));return result.suspended?3:0;
     }
     if (values.bindings || values.document) throw new Error('arguments');
-    const result=await runCodexDaily(context,{gmail,infer,deadline:Date.now()+seconds*1000,maxDownloads:downloads,maxAttempts:attempts,mode:command as 'collect'|'drain'|'daily'});
-    console.log(JSON.stringify(result));return result.suspended?3:result.failures?2:0;
-  } catch { console.error('Import quotidien interrompu. Vérifiez les connexions, la configuration et les erreurs dans Mercurial.');return 1; }
-  finally { await database?.$disconnect(); }
+    const result=await runCodexDaily(context,{signal:controller.signal,gmail,infer,deadline:Date.now()+seconds*1000,maxDownloads:downloads,maxAttempts:attempts,mode:command as 'collect'|'drain'|'daily'});
+    console.log(JSON.stringify(result));return controller.signal.aborted?143:result.suspended?3:result.failures?2:0;
+  } catch { console.error('Import quotidien interrompu. Vérifiez les connexions, la configuration et les erreurs dans Mercurial.');return controller.signal.aborted?143:1; }
+  finally { if(deadlineTimer)clearTimeout(deadlineTimer);process.removeListener('SIGTERM',stop);process.removeListener('SIGINT',stop);await database?.$disconnect(); }
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) void runCodexImportCli(process.argv.slice(2)).then(code=>{process.exitCode=code;});
