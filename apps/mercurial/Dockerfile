@@ -44,6 +44,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     corepack enable pnpm && pnpm install --prod --frozen-lockfile --filter "{./apps/mercurial}..."
 COPY apps/mercurial apps/mercurial
 COPY libs/mercurial libs/mercurial
+COPY services/mercurial/invoice-screening services/mercurial/invoice-screening
 COPY --from=builder /repo/libs/mercurial/database/generated libs/mercurial/database/generated
 
 FROM node:${NODE_VERSION} AS runner
