@@ -1,3 +1,6 @@
+import type { CodexInferenceClient } from "../codex/contracts";
+import { inferCodex } from "./codex-provider";
+import { inferenceTimeoutMs } from "./timeouts";
 import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
@@ -14,13 +17,12 @@ Shape: ${JSON.stringify(roleResponseJsonSchema)}
 For each party use exactly {name,taxId,address}; each is null or {value,evidence:[{page,text}]}. issuerSupport, recipientSupport, contradictions and paymentContext.evidence are arrays of {page,text}. paymentContext has exactly {role,evidence}, where role is issuer_receives, third_party_collection, buyer_debit, refund, absent or unresolved. All evidence must quote native source literally, including complete relevant blocks in support. No extra keys.`;
 
 export interface RoleProviderOptions {
-  onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
+  codexInfer?: CodexInferenceClient; onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
 
 /** Images guide roles; complete native pages supply literal citations. Trusted
  * identities and previous model observations never enter this request. */
 export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: string, options: RoleProviderOptions): Promise<unknown> {
   const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
-  const apiKey = providerApiKey(profile, options.apiKey);
   if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new ExtractionError("timeout", "Role recovery time budget exhausted");
   if (pages.some((page) => !page.image)) throw new ExtractionError("invalid_response", "Role recovery requires page images");
   if (!pages.length || pages.some(page => !page.text.trim()))
@@ -36,6 +38,9 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     content.push({ type: "text", text: `NATIVE_SOURCE ${JSON.stringify({ page: page.page, text: page.text })}` });
     content.push({ type: "image_url", image_url: { url: page.image! } });
   }
+  if (profile.protocol === "codex-cli") return inferCodex({ stage: "role", documentId: options.documentId, sourceHash,
+    system: SYSTEM, content, schema: roleResponseJsonSchema, deadline: Date.now() + Math.min(options.timeoutMs, inferenceTimeoutMs(profile, 60_000)), maxResultBytes: 32_000 }, profile, options);
+  const apiKey = providerApiKey(profile, options.apiKey);
   const diagnostic = providerDiagnostics("role", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;

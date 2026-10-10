@@ -1,3 +1,7 @@
+import type { CodexInferenceClient, CodexInferenceRequest } from "../codex/contracts";
+import type { ProviderPart } from "./provider-protocol";
+import { dispatchCodexInference } from "./codex-provider";
+import { inferenceTimeoutMs } from "./timeouts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
@@ -44,6 +48,7 @@ const unique = (values: readonly unknown[]) => new Set(values).size === values.l
 const sameSet = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && unique(a) && unique(b) && a.every(value => b.includes(value));
 
 export interface VisualPartyProviderOptions {
+  codexInfer?: CodexInferenceClient;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string;
   fetch?: typeof globalThis.fetch;
@@ -60,9 +65,10 @@ export async function inferVisualPartyPanels(
 ): Promise<VisualPartyObservation[]> {
   const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
   if (options.openaiVisualLiteralBoundaries && profile.provider !== "openai") invalid("Literal OpenAI visual guidance requires direct OpenAI");
-  const budget = options.timeoutMs ?? 120_000;
+  const cap = inferenceTimeoutMs(profile, 120_000);
+  const budget = options.timeoutMs ?? cap;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
-  const deadline = Date.now() + Math.min(budget, 120_000);
+  const deadline = Date.now() + Math.min(budget, cap);
   if (!visualPartyObservationSchema.shape.sourceHash.safeParse(sourceHash).success) invalid("Visual party source hash is invalid");
   // Project locators explicitly: runtime extra fields must not leak old roles or trusted identities.
   const parsedInput = inputSchema.safeParse({ documentId: options.documentId, invoices: Array.isArray(options.invoices)
@@ -91,13 +97,17 @@ export async function inferVisualPartyPanels(
   ];
   if (options.frameReinspection) content.push({ type: "text", text: "Reinspect invoice frames independently from these original images. The previous combined frame could not establish source ownership. Preserve literal printed order and separate complete reference/date/page fragments; retain conflicts and all complete party panels. No previous quote or party interpretation is supplied." });
   for (const page of sourcePages) content.push({ type: "text", text: `ORIGINAL PAGE ${page.page}` }, { type: "image_url", image_url: { url: page.image! } });
-  const system = options.openaiVisualLiteralBoundaries ? SYSTEM + OPENAI_LITERAL_BOUNDARIES : SYSTEM;
-  const { endpoint, body } = buildProviderRequest(profile, system, content, 24_000);
+  const system = (options.openaiVisualLiteralBoundaries || profile.protocol === "codex-cli") ? SYSTEM + OPENAI_LITERAL_BOUNDARIES : SYSTEM;
+  const codexRequest: CodexInferenceRequest | undefined = profile.protocol === "codex-cli" ? { stage: "visual-party", documentId: options.documentId,
+    sourceHash: sourceHash, system: system, content, schema: z.toJSONSchema(responseSchema, { target: "draft-7", reused: "inline" }), deadline, maxResultBytes: MAX_CONTENT_BYTES } : undefined;
+  const httpRequest = codexRequest ? undefined : buildProviderRequest(profile, system, content, 24_000);
+  const body = httpRequest?.body ?? JSON.stringify(codexRequest);
+
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Visual party request exceeds limit");
   const requestHash = digest(body);
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
-  const apiKey = providerApiKey(profile, options.apiKey);
+  const apiKey = codexRequest ? undefined : providerApiKey(profile, options.apiKey);
   const diagnostic = providerDiagnostics("visual-party", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -110,32 +120,39 @@ export async function inferVisualPartyPanels(
   const timeout = setTimeout(onAbort, remainingMs);
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-    const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: providerHeaders(profile, apiKey, sourceHash), body }));
-    diagnostic.headers(response.status);
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
-    }
-    if (!response.body) invalid("Visual party response has no body");
-    reader = response.body.getReader();
-    const chunks: Uint8Array[] = []; let byteLength = 0;
-    while (true) {
+    let raw: Buffer; let completion: { model: ExtractionModel; text: string };
+    if (codexRequest) {
+      const value = await diagnostic.dispatch(transportDeadline, () => dispatchCodexInference(codexRequest, options.codexInfer, controller.signal));
+      raw = Buffer.from(JSON.stringify(value)); completion = { model: profile.model, text: raw.toString("utf8") };
+      diagnostic.body(raw.length); diagnostic.cliCompleted();
+    } else {
+      const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(httpRequest!.endpoint, { method: "POST", redirect: "error", signal: controller.signal,
+        headers: providerHeaders(profile, apiKey!, sourceHash), body }));
+      diagnostic.headers(response.status);
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => undefined);
+        throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
+      }
+      if (!response.body) invalid("Visual party response has no body");
+      reader = response.body.getReader();
+      const chunks: Uint8Array[] = []; let byteLength = 0;
+      while (true) {
+        if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
+        const next = await reader.read();
+        if (next.done) break;
+        byteLength += next.value.byteLength;
+        if (byteLength > MAX_RESPONSE_BYTES) { cancelBody(); throw new ExtractionError("limit", "Visual party response exceeds limit"); }
+        chunks.push(next.value);
+      }
       if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-      const next = await reader.read();
-      if (next.done) break;
-      byteLength += next.value.byteLength;
-      if (byteLength > MAX_RESPONSE_BYTES) { cancelBody(); throw new ExtractionError("limit", "Visual party response exceeds limit"); }
-      chunks.push(next.value);
+      raw = Buffer.concat(chunks);
+      diagnostic.body(byteLength);
+      let envelope: unknown;
+      try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
+      catch { invalid("Visual party envelope is not valid JSON"); }
+      diagnostic.envelope(envelope);
+      completion = parseProviderEnvelope(envelope, profile);
     }
-    if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-    const raw = Buffer.concat(chunks);
-    diagnostic.body(byteLength);
-    let envelope: unknown;
-    try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
-    catch { invalid("Visual party envelope is not valid JSON"); }
-    diagnostic.envelope(envelope);
-    const completion = parseProviderEnvelope(envelope, profile);
     if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Visual party JSON exceeds limit");
     let value: unknown;
     try { value = JSON.parse(completion.text); } catch { invalid("Visual party content is not JSON"); }

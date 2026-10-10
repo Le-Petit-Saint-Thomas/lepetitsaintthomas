@@ -1,3 +1,7 @@
+import type { CodexInferenceClient, CodexInferenceRequest } from "../codex/contracts";
+import type { ProviderPart } from "./provider-protocol";
+import { dispatchCodexInference } from "./codex-provider";
+import { inferenceTimeoutMs } from "./timeouts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
 import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
@@ -36,6 +40,7 @@ Record unresolved actual role/source problems in conflicts/issues and the explic
 <OUTPUT_JSON_SCHEMA>${JSON.stringify(z.toJSONSchema(responseSchema, { target: "draft-7" }))}</OUTPUT_JSON_SCHEMA>`;
 
 export interface NativePartyProviderOptions {
+  codexInfer?: CodexInferenceClient;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentId: string; invoiceId: string; observedNumber?: string;
   provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs?: number;
@@ -44,9 +49,10 @@ export interface NativePartyProviderOptions {
 export async function inferNativePartySelection(page: PdfPage, catalog: NativePartyCatalog,
   options: NativePartyProviderOptions): Promise<NativePartyObservation> {
   const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
-  const budget = options.timeoutMs ?? 120_000;
+  const cap = inferenceTimeoutMs(profile, 120_000);
+  const budget = options.timeoutMs ?? cap;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
-  const deadline = Date.now() + Math.min(budget, 120_000);
+  const deadline = Date.now() + Math.min(budget, cap);
   if (!canInspectNativePartyCatalog(catalog) || !isDeepStrictEqual(buildNativePartyCatalog(page, catalog.sourceHash), catalog))
     invalid("Native party source catalog is invalid");
   const locators = z.strictObject({ documentId: z.string().min(1).max(200), invoiceId: z.string().min(1).max(200),
@@ -65,15 +71,20 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
       fragments: row.fragments.map(fragment => ({ regionId: fragment.regionId, text: fragment.text, bounds: fragment.bounds, itemIds: fragment.itemIds })) })),
     residual: catalog.nativeLayout.items.filter(item => catalog.residualItemIds.includes(item.id) && item.str.trim())
       .map(item => ({ id: item.id, text: item.str })), };
-  const { endpoint, body } = buildProviderRequest(profile, SYSTEM, [
+  const content: ProviderPart[] = [
       { type: "text", text: JSON.stringify({ ...locators.data, catalog: projection }) },
       { type: "image_url", image_url: { url: page.image! } },
-    ], 24_000);
+    ];
+  const codexRequest: CodexInferenceRequest | undefined = profile.protocol === "codex-cli" ? { stage: "native-party", documentId: options.documentId,
+    sourceHash: catalog.sourceHash, system: SYSTEM, content, schema: z.toJSONSchema(responseSchema, { target: "draft-7", reused: "inline" }), deadline, maxResultBytes: MAX_CONTENT_BYTES } : undefined;
+  const httpRequest = codexRequest ? undefined : buildProviderRequest(profile, SYSTEM, content, 24_000);
+  const body = httpRequest?.body ?? JSON.stringify(codexRequest);
+
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Native party request exceeds limit");
   const requestHash = digest(body);
   const remaining = deadline - Date.now();
   if (remaining <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Native party review time budget exhausted");
-  const apiKey = providerApiKey(profile, options.apiKey);
+  const apiKey = codexRequest ? undefined : providerApiKey(profile, options.apiKey);
   const diagnostic = providerDiagnostics("native-party", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -85,32 +96,39 @@ export async function inferNativePartySelection(page: PdfPage, catalog: NativePa
   const transportDeadline = Date.now() + remaining;
   const timeout = setTimeout(abort, remaining);
   try {
-    const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-      headers: providerHeaders(profile, apiKey, catalog.sourceHash), body }));
-    diagnostic.headers(response.status);
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
-    }
-    if (!response.body) invalid("Native party response has no body");
-    reader = response.body.getReader();
-    const chunks: Uint8Array[] = []; let length = 0;
-    while (true) {
+    let raw: Buffer; let completion: { model: ExtractionModel; text: string };
+    if (codexRequest) {
+      const value = await diagnostic.dispatch(transportDeadline, () => dispatchCodexInference(codexRequest, options.codexInfer, controller.signal));
+      raw = Buffer.from(JSON.stringify(value)); completion = { model: profile.model, text: raw.toString("utf8") };
+      diagnostic.body(raw.length); diagnostic.cliCompleted();
+    } else {
+      const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(httpRequest!.endpoint, { method: "POST", redirect: "error", signal: controller.signal,
+        headers: providerHeaders(profile, apiKey!, catalog.sourceHash), body }));
+      diagnostic.headers(response.status);
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => undefined);
+        throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
+      }
+      if (!response.body) invalid("Native party response has no body");
+      reader = response.body.getReader();
+      const chunks: Uint8Array[] = []; let length = 0;
+      while (true) {
+        if (controller.signal.aborted) throw new ExtractionError("timeout", "Native party review timed out");
+        const next = await reader.read();
+        if (next.done) break;
+        length += next.value.byteLength;
+        if (length > MAX_RESPONSE_BYTES) { cancel(); throw new ExtractionError("limit", "Native party response exceeds limit"); }
+        chunks.push(next.value);
+      }
       if (controller.signal.aborted) throw new ExtractionError("timeout", "Native party review timed out");
-      const next = await reader.read();
-      if (next.done) break;
-      length += next.value.byteLength;
-      if (length > MAX_RESPONSE_BYTES) { cancel(); throw new ExtractionError("limit", "Native party response exceeds limit"); }
-      chunks.push(next.value);
+      raw = Buffer.concat(chunks);
+      diagnostic.body(length);
+      let envelope: unknown;
+      try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
+      catch { invalid("Native party envelope is not valid JSON"); }
+      diagnostic.envelope(envelope);
+      completion = parseProviderEnvelope(envelope, profile);
     }
-    if (controller.signal.aborted) throw new ExtractionError("timeout", "Native party review timed out");
-    const raw = Buffer.concat(chunks);
-    diagnostic.body(length);
-    let envelope: unknown;
-    try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
-    catch { invalid("Native party envelope is not valid JSON"); }
-    diagnostic.envelope(envelope);
-    const completion = parseProviderEnvelope(envelope, profile);
     if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Native party JSON exceeds limit");
     let value: unknown;
     try { value = JSON.parse(completion.text); } catch { invalid("Native party content is not JSON"); }
