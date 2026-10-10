@@ -199,7 +199,7 @@ export const reviewFindingSchema = z.strictObject({
   scope: z.enum(["eligibility", "financial"]),
 });
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
-export const extractionModelSchema = z.enum(["deepseek-v4.1-flash", "gpt-6-luna"]);
+export const extractionModelSchema = z.enum(["deepseek-v4.1-flash", "gpt-6-luna", "gpt-6.1-sol"]);
 export type ExtractionModel = z.infer<typeof extractionModelSchema>;
 const role = z.enum(["buyer", "issuer-header", "registered-issuer", "frame", "shipping", "contact", "payment", "table", "unknown"]);
 const verdict = z.enum(["supported", "conflict", "unknown"]);
