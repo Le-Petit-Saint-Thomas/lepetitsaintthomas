@@ -35,26 +35,50 @@
 Define these names in Task 2 and import them unchanged later:
 
 ```ts
-type CodexStage = "financial" | "financial-recovery" | "role" | "native-party" | "native-party-atom" | "visual-party";
+type CodexStage =
+  | 'financial'
+  | 'financial-recovery'
+  | 'role'
+  | 'native-party'
+  | 'native-party-atom'
+  | 'visual-party';
 type CodexInferenceRequest = {
-  stage: CodexStage; documentId: string; sourceHash: string;
-  system: string; content: readonly ProviderPart[];
-  schema: Readonly<Record<string, unknown>>; deadline: number; maxResultBytes: number;
+  stage: CodexStage;
+  documentId: string;
+  sourceHash: string;
+  system: string;
+  content: readonly ProviderPart[];
+  schema: Readonly<Record<string, unknown>>;
+  deadline: number;
+  maxResultBytes: number;
 };
-type CodexInferenceClient = (request: CodexInferenceRequest, signal?: AbortSignal) => Promise<unknown>;
+type CodexInferenceClient = (
+  request: CodexInferenceRequest,
+  signal?: AbortSignal
+) => Promise<unknown>;
 type CodexMailboxBinding = {
-  mailboxId: string; establishmentId: string; ownerUserId: string;
-  googleAccountId: string; emailAddress: string; linkId: string;
+  mailboxId: string;
+  establishmentId: string;
+  ownerUserId: string;
+  googleAccountId: string;
+  emailAddress: string;
+  linkId: string;
 };
 type CodexGmailOperation =
-  | { kind: "profile" }
-  | { kind: "search"; query: string; pageToken?: string }
-  | { kind: "message"; messageId: string }
-  | { kind: "attachment"; messageId: string; attachmentId: string };
-type CodexToolEvent = { tool: string; arguments: Record<string, unknown>; result: unknown };
+  | { kind: 'profile' }
+  | { kind: 'search'; query: string; pageToken?: string }
+  | { kind: 'message'; messageId: string }
+  | { kind: 'attachment'; messageId: string; attachmentId: string };
+type CodexToolEvent = {
+  tool: string;
+  arguments: Record<string, unknown>;
+  result: unknown;
+};
 type CodexGmailClient = (
-  binding: CodexMailboxBinding, operation: CodexGmailOperation,
-  onEvent: (event: CodexToolEvent) => Promise<void>, signal?: AbortSignal,
+  binding: CodexMailboxBinding,
+  operation: CodexGmailOperation,
+  onEvent: (event: CodexToolEvent) => Promise<void>,
+  signal?: AbortSignal
 ) => Promise<void>;
 ```
 

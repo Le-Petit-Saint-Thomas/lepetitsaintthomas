@@ -6,8 +6,17 @@ COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 RUN useradd --system --create-home --home-dir /var/lib/caddy --shell /usr/sbin/nologin caddy
-RUN apt-get update && apt-get install -y --no-install-recommends age sqlite3 python3 postgresql-15 systemd openssh-client openssh-server \
+RUN apt-get update && apt-get install -y --no-install-recommends age sqlite3 python3 postgresql-15 systemd openssh-client openssh-server curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /opt/codex-assets && \
+    curl -fsSL https://github.com/openai/codex/releases/download/rust-v0.160.0/codex-x86_64-unknown-linux-musl.tar.gz -o /opt/codex-assets/codex.tar.gz && \
+    curl -fsSL https://github.com/openai/codex/releases/download/rust-v0.160.0/codex-code-mode-host-x86_64-unknown-linux-musl.tar.gz -o /opt/codex-assets/helper.tar.gz && \
+    echo '306865417d4ee7a927785852910a527f41e1e159add390ac5ae3accb67d44a13  /opt/codex-assets/codex.tar.gz' | sha256sum -c - && \
+    echo 'ac6cd6288f0e39f46a33eba1cfd37711651f14f33dbc73d6a1b82eb45e038cac  /opt/codex-assets/helper.tar.gz' | sha256sum -c - && \
+    useradd --system --create-home --home-dir /var/lib/lpst-codex-trial --shell /usr/sbin/nologin lpst-codex-trial && \
+    chmod 0700 /var/lib/lpst-codex-trial && \
+    printf '%s' '{"synthetic":"existing-login"}' > /var/lib/lpst-codex-trial/auth.json && \
+    chown lpst-codex-trial:lpst-codex-trial /var/lib/lpst-codex-trial/auth.json && chmod 0600 /var/lib/lpst-codex-trial/auth.json
 ENV PATH="/usr/lib/postgresql/15/bin:${PATH}"
 
 # Keep the reviewed workspace resolutions, including security overrides. Native

@@ -15,6 +15,11 @@ import { copyStandaloneRuntime } from "./copy-standalone-runtime";
 /** Smoke the files actually traced by Next, without access to the source node_modules. */
 async function main() {
   if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Use Node 22 or newer: unpdf requires it.");
+  // This unbundled entrypoint must survive alongside the standalone HTTP app.
+  const workerHelp = await promisify(execFile)(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/import-codex.ts", "--help"], {
+    cwd: process.cwd(), timeout: 15_000, env: { PATH: "", NODE_ENV: "production" },
+  });
+  if (!workerHelp.stdout.includes("Mercurial scheduled imports") || workerHelp.stderr) throw new Error("Codex worker entrypoint failed");
   const routes = ["mercurial/documents", "mailboxes/[id]/sync", "mailboxes/google/callback", "cron/mailboxes"];
   const required = ["package.json", "dist/index.cjs", "dist/index.mjs", "dist/pdfjs.mjs"];
   const packages = ["unpdf", "pdfjs-dist", "@napi-rs/canvas"];

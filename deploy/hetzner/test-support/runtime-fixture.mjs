@@ -254,7 +254,9 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     FAKE_CALLS: `${root}/calls.jsonl`,
     LPST_CADDY_CONFIG: `${root}/host-Caddyfile`,
     LPST_CONFIG_HISTORY: `${root}/config-history`,
-    LPST_HEALTH_TIMEOUT_SECONDS: '1',
+    // Two real Node curl shims must boot across the whole-second clock boundary,
+    // including when the pinned amd64 fixture runs under emulation.
+    LPST_HEALTH_TIMEOUT_SECONDS: '3',
     LPST_MEMINFO: `${root}/meminfo`,
     LPST_ROOT: root,
     PATH: `${root}/bin:${process.env.PATH}`,
