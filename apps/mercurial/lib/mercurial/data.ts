@@ -4,7 +4,7 @@ import type { AccessContext } from '../contracts';
 
 /** Only Mercurial business delegates are exposed: callers must scope every predicate by context.establishmentId. */
 export type MercurialTransaction = Pick<Prisma.TransactionClient,
-  '$executeRaw' | '$queryRaw' | 'mercurialArchiveCheckpoint' | 'mercurialDocument' | 'mercurialDocumentOrigin' | 'mercurialImportTask' | 'mercurialGmailCheckpoint' | 'mercurialGmailMessage' |
+  '$executeRaw' | '$queryRaw' | 'codexMailbox' | 'codexMessage' | 'mercurialArchiveCheckpoint' | 'mercurialDocument' | 'mercurialDocumentOrigin' | 'mercurialImportTask' | 'mercurialGmailCheckpoint' | 'mercurialGmailMessage' |
   'mercurialInvoice' | 'mercurialInvoiceLine' | 'mercurialInventory' | 'mercurialInventoryLine' | 'mercurialExportSnapshot'>;
 export class MercurialAccessError extends Error { readonly status = 403; constructor() {super('Establishment access denied');} }
 export class MercurialConflictError extends Error { readonly status = 409; constructor() {super('Inventory revision conflict');} }

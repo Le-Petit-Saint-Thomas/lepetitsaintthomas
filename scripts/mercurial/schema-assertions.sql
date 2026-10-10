@@ -8,7 +8,8 @@ BEGIN
     '_prisma_migrations','user','session','account','verification','rateLimit',
     'establishment','establishment_member','gmail_connection','gmail_oauth_state',
     'document','document_origin','import_task','gmail_checkpoint','gmail_message',
-    'invoice','invoice_line','inventory','inventory_line','export_snapshot','archive_checkpoint'
+    'invoice','invoice_line','inventory','inventory_line','export_snapshot','archive_checkpoint',
+    'codex_mailbox','codex_message'
   ]) AS name;
   IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Canonical table set mismatch: %', actual; END IF;
   IF EXISTS (SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace AND left(relname,3)='v2_')
@@ -32,9 +33,14 @@ BEGIN
   THEN RAISE EXCEPTION 'Mailbox ownership remains nullable'; END IF;
   IF to_regclass('public."gmail_message_establishmentId_checkpointId_gmailMessageId_key"') IS NULL
   THEN RAISE EXCEPTION 'Canonical Gmail unique index missing'; END IF;
+  IF (SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid WHERE r.relname IN ('codex_mailbox','codex_message') AND r.relnamespace='public'::regnamespace AND c.contype='f' AND c.convalidated AND c.confdeltype='r')<>3
+    OR (SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid WHERE r.relname IN ('codex_mailbox','codex_message') AND r.relnamespace='public'::regnamespace AND c.contype='c' AND c.convalidated)<>7
+  THEN RAISE EXCEPTION 'Codex source constraints missing'; END IF;
 END $$;
 
 INSERT INTO establishment (id,name,"updatedAt") VALUES ('qualification-immutability','Synthetic',NOW());
+INSERT INTO "user" (id,name,email,"updatedAt") VALUES ('qualification-codex-owner','Synthetic','qualification-codex@example.test',NOW());
+INSERT INTO codex_mailbox (id,"establishmentId","ownerUserId","googleAccountId","emailAddress","linkId","updatedAt") VALUES ('qualification-codex','qualification-immutability','qualification-codex-owner','synthetic','synthetic@example.test','link_synthetic',NOW());
 INSERT INTO inventory (id,"establishmentId",date,"updatedAt") VALUES ('qualification-immutability','qualification-immutability','2026-10-06',NOW());
 INSERT INTO export_snapshot (id,"establishmentId","inventoryId",revision,date,lines,total)
 VALUES ('qualification-immutability','qualification-immutability','qualification-immutability',0,'2026-10-06','[]',0);
@@ -55,6 +61,18 @@ DO $$ BEGIN
   BEGIN
     UPDATE inventory SET revision=-1 WHERE id='qualification-immutability';
     RAISE EXCEPTION 'Invalid inventory revision was admitted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO codex_message(id,"establishmentId","mailboxId","gmailMessageId","updatedAt") VALUES ('qualification-codex-foreign','absent-establishment','qualification-codex','one',NOW());
+    RAISE EXCEPTION 'Foreign Codex mailbox reference was admitted';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    UPDATE codex_mailbox SET "leaseToken"='unpaired' WHERE id='qualification-codex';
+    RAISE EXCEPTION 'Unpaired Codex lease was admitted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE codex_mailbox SET attempts=-1 WHERE id='qualification-codex';
+    RAISE EXCEPTION 'Negative Codex attempts were admitted';
   EXCEPTION WHEN check_violation THEN NULL; END;
 END $$;
 ROLLBACK;

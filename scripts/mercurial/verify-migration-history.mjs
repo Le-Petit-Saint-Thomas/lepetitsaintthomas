@@ -7,6 +7,8 @@ const migrations = resolve("libs/mercurial/database/prisma/migrations");
 const historical = JSON.parse(readFileSync("scripts/mercurial/historical-migrations.json", "utf8"));
 const checksum = name => createHash("sha256").update(readFileSync(resolve(migrations, name, "migration.sql"))).digest("hex");
 for (const [name, hash] of Object.entries(historical)) assert.equal(checksum(name), hash, `Applied migration changed: ${name}`);
+// Keep the genuine eight-migration upgrade fixture; pin the applied cleanup separately.
+assert.equal(checksum('20261006000000_canonical_schema'), 'aa36c871b6207a54fc71d579ca2fadf16df6d3132a38a03440ee51f98a92947b', 'Applied canonical migration changed');
 const [mode, destination, previous] = process.argv.slice(2);
 if (mode === "prepare") {
   mkdirSync(resolve(destination, "migrations"));
