@@ -1,11 +1,15 @@
 'use client';
 
-// App Router cookie-consent mount. The legacy tree styles the banner via
-// _cookieconsent.scss (not loaded here), so we pull the library's base CSS +
-// the ported brand theme locally — scoped to App Router routes only. Reuses the
-// existing consent configuration verbatim (GA4 wiring, categories).
-import 'vanilla-cookieconsent/dist/cookieconsent.css';
-import '@/components/cookie-consent-theme.css';
-import { CookieConsent } from '@/components/cookie-consent/cookie-consent';
+import dynamic from 'next/dynamic';
+
+// The DOM-only consent library and its styles load after the initial HTML.
+// Analytics still loads exclusively from the visitor's consent callback.
+const CookieConsent = dynamic(
+  async () => {
+    const consent = await import('./cookie-consent/cookie-consent');
+    return consent.CookieConsent;
+  },
+  { ssr: false }
+);
 
 export const CookieConsentMount = () => <CookieConsent />;

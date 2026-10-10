@@ -11,7 +11,7 @@ import {
   DEFAULT_DESCRIPTION,
 } from '@/config/site';
 
-import { goudy, barlow } from './fonts';
+import { goudy, barlow, barlowWeights, barlowBold } from './fonts';
 
 export const metadata: Metadata = {
   applicationName: SITE_NAME,
@@ -60,7 +60,10 @@ export const viewport: Viewport = {
 const RootLayout = async ({ children }: { children: React.ReactNode }) => {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={`${goudy.variable} ${barlow.variable}`}>
+    <html
+      lang={locale}
+      className={`${goudy.variable} ${barlow.variable} ${barlowWeights.variable} ${barlowBold.variable}`}
+    >
       {/* Kill the translucent blue tap-highlight mobile browsers paint on tap.
           Set inline + inherited so it covers every button/link; doing it in CSS
           fails because Lightning CSS strips the non-standard property. */}

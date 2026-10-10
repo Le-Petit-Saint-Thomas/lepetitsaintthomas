@@ -1,21 +1,29 @@
 'use client';
 
 import { usePublicAnnouncement } from '@lpst/api-hooks/announcement';
-import { AnimatePresence, motion } from 'framer-motion';
+import type { PublicAnnouncement } from '@lpst/api-hooks/types';
+import { AnimatePresence } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 /**
  * Site-wide announcement modal (App Router). Modern, Ant-free replacement for
- * the legacy LPSTModal — reuses the same `usePublicAnnouncement` hook and renders
- * the rich-text content. Shown once per load when an announcement is active.
+ * the legacy LPSTModal. The public layout supplies the announcement so an active
+ * notice is visible in the initial HTML instead of becoming a late LCP.
  */
-export const AnnouncementModal = () => {
+export const AnnouncementModal = ({
+  announcement: initialAnnouncement,
+}: {
+  announcement: PublicAnnouncement;
+}) => {
   const t = useTranslations('common');
-  const { announcement, isLoading } = usePublicAnnouncement();
-  // Derive visibility from the (async) announcement + a local dismiss flag —
-  // no setState-in-effect needed for opening.
+  // SSR supplies the first paint; focus/reconnect still refresh an open tab.
+  const { announcement = initialAnnouncement } = usePublicAnnouncement({
+    fallbackData: initialAnnouncement,
+    revalidateOnMount: false,
+  });
   const [dismissed, setDismissed] = useState(false);
   const open = !!announcement?.active && !dismissed;
 
@@ -29,16 +37,16 @@ export const AnnouncementModal = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (isLoading || !announcement?.active) {
+  if (!announcement.active) {
     return null;
   }
 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-[60] flex items-center justify-center p-5"
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
@@ -48,12 +56,12 @@ export const AnnouncementModal = () => {
             onClick={() => setDismissed(true)}
             aria-hidden
           />
-          <motion.dialog
+          <m.dialog
             open
             aria-modal="true"
             aria-label={announcement.title ?? t('announcement')}
             className="bg-cream text-foreground relative z-10 m-0 max-h-none w-full max-w-lg border-0 p-8 shadow-xl md:p-10"
-            initial={{ opacity: 0, scale: 0.98, y: 24 }}
+            initial={false}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 12 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
@@ -75,8 +83,8 @@ export const AnnouncementModal = () => {
               className="font-barlow text-foreground/80 [&_a]:text-primary text-[15px] leading-relaxed font-light [&_a]:underline [&_h1]:font-serif [&_h2]:font-serif [&_li]:mb-1 [&_p]:mb-3 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
               dangerouslySetInnerHTML={{ __html: announcement.content || '' }}
             />
-          </motion.dialog>
-        </motion.div>
+          </m.dialog>
+        </m.div>
       )}
     </AnimatePresence>
   );

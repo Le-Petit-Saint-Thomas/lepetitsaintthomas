@@ -11,6 +11,7 @@ import { Label } from '@lpst/shared-ui/label';
 import { Textarea } from '@lpst/shared-ui/textarea';
 import { cn } from '@lpst/shared-ui/utils';
 import { useLocale, useTranslations } from 'next-intl';
+import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -27,10 +28,10 @@ const SUNDAY = 0;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
-// Background image utility per variant (text lives in the "booking" messages).
+// Next/Image keeps the below-the-fold background lazy and sized to the device.
 const BG: Record<Variant, string> = {
-  catering: 'bg-booking-catering-form',
-  restaurant: 'bg-booking-restaurant-form',
+  catering: '/photos/booking/form-catering.jpg',
+  restaurant: '/photos/booking/form-restaurant.jpg',
 };
 
 type Errors = Partial<
@@ -209,7 +210,14 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
 
   if (status === 'ok') {
     return (
-      <div className={cn(bg, 'bg-cover bg-center px-5 py-16 lg:py-24')}>
+      <div className="relative isolate px-5 py-16 lg:py-24">
+        <Image
+          src={bg}
+          alt=""
+          fill
+          sizes="100vw"
+          className="-z-10 object-cover"
+        />
         <div className="mx-auto max-w-3xl bg-white/85 p-10 text-center backdrop-blur">
           <h2 className="text-primary font-serif text-2xl italic md:text-3xl">
             {t('thanks')}
@@ -223,7 +231,14 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   }
 
   return (
-    <div className={cn(bg, 'bg-cover bg-center px-5 py-16 lg:py-24')}>
+    <div className="relative isolate px-5 py-16 lg:py-24">
+      <Image
+        src={bg}
+        alt=""
+        fill
+        sizes="100vw"
+        className="-z-10 object-cover"
+      />
       <div className="mx-auto max-w-3xl bg-white/85 p-6 backdrop-blur md:p-10">
         <h2 className="text-primary text-center font-serif text-2xl italic md:text-3xl">
           {t(`${variant}.title`)}

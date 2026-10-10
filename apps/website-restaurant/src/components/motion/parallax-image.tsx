@@ -1,11 +1,7 @@
 'use client';
 
-import {
-  motion,
-  useScroll,
-  useTransform,
-  useReducedMotion,
-} from 'framer-motion';
+import { useScroll, useTransform, useReducedMotion } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import Image from 'next/image';
 import type { ImageProps } from 'next/image';
 import { useEffect, useRef, useState } from 'react';
@@ -95,7 +91,7 @@ export const ParallaxImage = ({
       className={containerClassName ?? 'absolute inset-0'}
       style={containerStyle}
     >
-      <motion.div
+      <m.div
         className="absolute inset-0 will-change-transform"
         style={{
           bottom: align === 'center' ? -overflow / 2 : -overflow,
@@ -104,7 +100,7 @@ export const ParallaxImage = ({
         }}
       >
         <Image alt={alt} className={className} {...imgProps} />
-      </motion.div>
+      </m.div>
     </div>
   );
 };

@@ -1,4 +1,3 @@
-import bundleAnalyzer from '@next/bundle-analyzer';
 import createNextIntlPlugin from 'next-intl/plugin';
 
 /** @type {import('next').NextConfig} */
@@ -39,9 +38,11 @@ const nextConfig = {
 
 // Wrap with the bundle analyzer (already a devDependency). Run `npm run analyze`
 // (ANALYZE=true) to open the treemap of client/server bundles.
-const withBundleAnalyzer = bundleAnalyzer({
-  enabled: process.env.ANALYZE === 'true',
-});
+let withBundleAnalyzer = (config) => config;
+if (process.env.ANALYZE === 'true') {
+  const { default: bundleAnalyzer } = await import('@next/bundle-analyzer');
+  withBundleAnalyzer = bundleAnalyzer({ enabled: true });
+}
 
 // next-intl: points at the request config that assembles per-locale messages.
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');

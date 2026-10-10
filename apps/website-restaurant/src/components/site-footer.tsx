@@ -1,10 +1,9 @@
 'use client';
 
 import { cn } from '@lpst/shared-ui/utils';
-import { motion } from 'framer-motion';
-import { useTranslations } from 'next-intl';
+import * as m from 'framer-motion/m';
+import { useLocale, useTranslations } from 'next-intl';
 import Image from 'next/image';
-import * as CookieConsent from 'vanilla-cookieconsent';
 
 import {
   FacebookIcon,
@@ -15,6 +14,11 @@ import { NewsletterSignup } from '@/components/newsletter-signup';
 import { Link } from '@/i18n/navigation';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+
+const showCookiePreferences = async (locale: string) => {
+  const consent = await import('./cookie-consent/cookie-consent');
+  await consent.openCookiePreferences(locale);
+};
 const container = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.08 } },
@@ -61,13 +65,14 @@ const Column = ({
   className?: string;
   children: React.ReactNode;
 }) => (
-  <motion.div variants={item} className={cn('flex flex-col gap-5', className)}>
+  <m.div variants={item} className={cn('flex flex-col gap-5', className)}>
     <ColumnLabel>{label}</ColumnLabel>
     {children}
-  </motion.div>
+  </m.div>
 );
 
 export const SiteFooter = () => {
+  const locale = useLocale();
   const t = useTranslations('footer');
   const tn = useTranslations('newsletter');
   return (
@@ -89,7 +94,7 @@ export const SiteFooter = () => {
           <div className="bg-cream/25 h-px w-full" aria-hidden />
 
           {/* Columns */}
-          <motion.div
+          <m.div
             initial="hidden"
             whileInView="visible"
             viewport={{ amount: 0.2, once: true }}
@@ -157,7 +162,7 @@ export const SiteFooter = () => {
               </p>
               <NewsletterSignup />
             </Column>
-          </motion.div>
+          </m.div>
         </div>
 
         <div className="bg-cream/25 h-px w-full" aria-hidden />
@@ -173,7 +178,7 @@ export const SiteFooter = () => {
             </Link>
             <button
               type="button"
-              onClick={() => CookieConsent.showPreferences()}
+              onClick={() => showCookiePreferences(locale)}
               className={cn(link, 'cursor-pointer border-0 bg-transparent p-0')}
             >
               {t('manageCookies')}

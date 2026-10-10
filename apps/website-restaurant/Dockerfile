@@ -56,6 +56,8 @@ COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/package.json ./apps/websit
 COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/node_modules ./apps/website-restaurant/node_modules
 COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/.next ./apps/website-restaurant/.next
 COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/public ./apps/website-restaurant/public
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/next.config.mjs ./apps/website-restaurant/next.config.mjs
+COPY --from=BUILD_IMAGE /repo/apps/website-restaurant/src/i18n/request.ts ./apps/website-restaurant/src/i18n/request.ts
 
 WORKDIR /repo/apps/website-restaurant
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
 
@@ -67,7 +68,7 @@ export const MotionH2 = ({
 
   if (!staggerWords || text === null || reduce) {
     return (
-      <motion.h2
+      <m.h2
         className={headingClass}
         initial={reduce ? false : { filter: 'blur(10px)', opacity: 0 }}
         whileInView={{ filter: 'blur(0px)', opacity: 1 }}
@@ -75,13 +76,13 @@ export const MotionH2 = ({
         transition={{ delay, duration: WORD_DURATION, ease: EASE }}
       >
         {children}
-      </motion.h2>
+      </m.h2>
     );
   }
 
   const words = text.split(/\s+/u).filter(Boolean);
   return (
-    <motion.h2
+    <m.h2
       className={headingClass}
       initial="hidden"
       whileInView="visible"
@@ -90,16 +91,16 @@ export const MotionH2 = ({
     >
       {words.map((word, i) => (
         <Fragment key={`${word}-${i}`}>
-          <motion.span
+          <m.span
             className="inline-block"
             variants={wordVariants}
             transition={{ duration: WORD_DURATION, ease: EASE }}
           >
             {word}
-          </motion.span>
+          </m.span>
           {i < words.length - 1 ? ' ' : ''}
         </Fragment>
       ))}
-    </motion.h2>
+    </m.h2>
   );
 };

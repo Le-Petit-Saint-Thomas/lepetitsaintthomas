@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
+import * as m from 'framer-motion/m';
 
 import { KenBurnsImage } from '@/components/motion/ken-burns-image';
 
@@ -47,16 +48,16 @@ export const InnerPageHero = ({
       <div className="absolute inset-0 bg-gradient-to-t from-[#c25e1c]/25 via-transparent to-transparent" />
       <div className="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-14 md:px-10 md:pb-20">
         {eyebrow && (
-          <motion.p {...rise(0.1)} className="text-label text-white/85">
+          <m.p {...rise(0.1)} className="text-label text-white/85">
             {eyebrow}
-          </motion.p>
+          </m.p>
         )}
-        <motion.h1
+        <m.h1
           {...rise(0.2)}
           className="mt-3 font-serif text-[44px] leading-[1.02] text-white italic md:text-[72px]"
         >
           {title}
-        </motion.h1>
+        </m.h1>
       </div>
     </section>
   );

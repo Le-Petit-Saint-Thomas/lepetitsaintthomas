@@ -1,7 +1,8 @@
 'use client';
 
 import { cn } from '@lpst/shared-ui/utils';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, useReducedMotion } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
@@ -83,7 +84,7 @@ export const Carousel = ({
       onMouseLeave={() => setPaused(false)}
     >
       <AnimatePresence initial={false}>
-        <motion.div
+        <m.div
           key={active}
           className="absolute inset-0"
           initial={{ opacity: 0, scale: 1.04 }}
@@ -102,7 +103,7 @@ export const Carousel = ({
             className="object-cover"
             draggable={false}
           />
-        </motion.div>
+        </m.div>
       </AnimatePresence>
 
       {/* Bottom scrim for control legibility */}
@@ -117,7 +118,7 @@ export const Carousel = ({
 
       {/* Arrows — bare white chevrons; framer-motion spring nudge on hover */}
       <div className="absolute right-5 bottom-5 flex gap-1.5">
-        <motion.button
+        <m.button
           type="button"
           aria-label={t('previousImage')}
           onClick={() => go(active - 1)}
@@ -127,8 +128,8 @@ export const Carousel = ({
           transition={{ damping: 15, stiffness: 400, type: 'spring' }}
         >
           <ChevronLeft className="size-6" />
-        </motion.button>
-        <motion.button
+        </m.button>
+        <m.button
           type="button"
           aria-label={t('nextImage')}
           onClick={() => go(active + 1)}
@@ -138,7 +139,7 @@ export const Carousel = ({
           transition={{ damping: 15, stiffness: 400, type: 'spring' }}
         >
           <ChevronRight className="size-6" />
-        </motion.button>
+        </m.button>
       </div>
     </div>
   );

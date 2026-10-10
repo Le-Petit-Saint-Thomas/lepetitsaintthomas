@@ -26,7 +26,7 @@ export const LocaleSwitcher = ({ className }: { className?: string }) => {
           ) : null}
           <button
             type="button"
-            aria-label={loc === 'fr' ? 'Français' : 'English'}
+            aria-label={loc === 'fr' ? 'FR — Français' : 'EN — English'}
             aria-current={loc === locale ? 'true' : undefined}
             onClick={() => router.replace(pathname, { locale: loc })}
             className={cn(

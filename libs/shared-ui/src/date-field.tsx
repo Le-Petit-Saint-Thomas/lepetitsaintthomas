@@ -1,8 +1,7 @@
 'use client';
 
 import { Calendar as CalendarIcon, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { DayPicker } from 'react-day-picker';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import 'react-day-picker/style.css';
 import './date-field.css';
@@ -10,12 +9,25 @@ import type { Matcher } from 'react-day-picker';
 
 import { cn } from './utils';
 
+const DayPicker = lazy(async () => {
+  const { DayPicker: Calendar } = await import('react-day-picker');
+  return { default: Calendar };
+});
+
 // Built-in strings, keyed by language. `locale` is a BCP-47 tag; the admin tree
 // renders outside next-intl's provider so it relies on the "fr-FR" default,
 // while the public booking form passes the active locale (see ReservationForm).
 const STRINGS = {
-  en: { clear: 'Clear date', placeholder: 'Choose a date' },
-  fr: { clear: 'Effacer la date', placeholder: 'Choisir une date' },
+  en: {
+    clear: 'Clear date',
+    loading: 'Loading calendar…',
+    placeholder: 'Choose a date',
+  },
+  fr: {
+    clear: 'Effacer la date',
+    loading: 'Chargement du calendrier…',
+    placeholder: 'Choisir une date',
+  },
 } as const;
 
 export const DateField = ({
@@ -97,6 +109,7 @@ export const DateField = ({
         <button
           type="button"
           id={id}
+          aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className={cn(
             'font-barlow flex h-full flex-1 items-center justify-between gap-2 px-3.5 text-sm outline-none',
@@ -124,20 +137,28 @@ export const DateField = ({
 
       {open && (
         <div className="border-border bg-popover absolute top-[calc(100%+6px)] left-0 z-50 border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]">
-          <DayPicker
-            className="lpst-rdp"
-            mode="single"
-            selected={value}
-            onSelect={(d) => {
-              onChange(d);
-              setOpen(false);
-            }}
-            disabled={disabled}
-            formatters={{
-              formatCaption: (m) => capFmt.format(m),
-              formatWeekdayName: (d) => dowFmt.format(d),
-            }}
-          />
+          <Suspense
+            fallback={
+              <output className="font-barlow text-muted-foreground flex min-h-72 w-[280px] items-center justify-center text-sm">
+                {strings.loading}
+              </output>
+            }
+          >
+            <DayPicker
+              className="lpst-rdp"
+              mode="single"
+              selected={value}
+              onSelect={(d) => {
+                onChange(d);
+                setOpen(false);
+              }}
+              disabled={disabled}
+              formatters={{
+                formatCaption: (m) => capFmt.format(m),
+                formatWeekdayName: (d) => dowFmt.format(d),
+              }}
+            />
+          </Suspense>
         </div>
       )}
     </div>

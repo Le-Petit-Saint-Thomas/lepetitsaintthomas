@@ -1,4 +1,5 @@
 import useSWR from 'swr';
+import type { SWRConfiguration } from 'swr';
 
 import { API_URL } from '../config/api';
 import type { Announcement, PublicAnnouncement } from '../types/announcement';
@@ -27,10 +28,13 @@ export const useAnnouncement = () => {
 };
 
 // Public hook - no authentication required
-export const usePublicAnnouncement = () => {
+export const usePublicAnnouncement = (
+  options?: SWRConfiguration<PublicAnnouncement>
+) => {
   const { data, error, isLoading } = useSWR<PublicAnnouncement>(
     `${API_URL}/announcement/public`,
-    fetcher
+    fetcher,
+    options
   );
 
   return {

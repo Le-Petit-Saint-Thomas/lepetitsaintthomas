@@ -15,17 +15,34 @@ import { Barlow, Sorts_Mill_Goudy } from 'next/font/google';
 export const goudy = Sorts_Mill_Goudy({
   display: 'swap',
   style: 'italic',
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin'],
   variable: '--font-goudy-loaded',
   weight: '400',
 });
 
-// Body face. preload:false avoids emitting a preload link per weight; swap +
-// fallback metrics keep it smooth without competing with the LCP for bandwidth.
+// Light body text renders the announcement, which can be the mobile LCP.
+// The visible control/announcement weights are also preloaded below, avoiding
+// a CSS → font waterfall and swaps after the first paint. Bold stays on demand.
 export const barlow = Barlow({
   display: 'swap',
-  preload: false,
-  subsets: ['latin', 'latin-ext'],
+  preload: true,
+  subsets: ['latin'],
   variable: '--font-barlow-loaded',
-  weight: ['300', '400', '500', '600', '700'],
+  weight: '300',
+});
+
+export const barlowWeights = Barlow({
+  display: 'swap',
+  preload: true,
+  subsets: ['latin'],
+  variable: '--font-barlow-weights-loaded',
+  weight: ['400', '500', '600'],
+});
+
+export const barlowBold = Barlow({
+  display: 'swap',
+  preload: false,
+  subsets: ['latin'],
+  variable: '--font-barlow-bold-loaded',
+  weight: '700',
 });

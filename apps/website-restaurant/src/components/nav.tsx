@@ -1,7 +1,8 @@
 'use client';
 
 import { cn } from '@lpst/shared-ui/utils';
-import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { useMotionValueEvent, useScroll } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
@@ -104,7 +105,7 @@ export const Nav = () => {
   return (
     <>
       {/* Readability scrim behind the bar when it sits over the hero. */}
-      <motion.div
+      <m.div
         aria-hidden
         initial={false}
         animate={{ opacity: onLight ? 0 : 1, y: hidden ? '-100%' : '0%' }}
@@ -112,7 +113,7 @@ export const Nav = () => {
         className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[120px] bg-gradient-to-b from-black/45 to-transparent"
       />
 
-      <motion.header
+      <m.header
         initial={false}
         animate={{ y: hidden ? '-100%' : '0%' }}
         transition={BAR_TRANSITION}
@@ -221,7 +222,7 @@ export const Nav = () => {
               className="relative h-[30px] w-10 cursor-pointer"
             >
               {/* Top line — closed: 40w at (0, -5.5) → open: 22w centered + rotate(45°) */}
-              <motion.span
+              <m.span
                 aria-hidden
                 className="absolute block h-px origin-center bg-current"
                 style={{ left: 9, top: 14.5, width: 22 }}
@@ -235,7 +236,7 @@ export const Nav = () => {
                 transition={HAMBURGER_TRANSITION}
               />
               {/* Bottom line — closed: 30w right-aligned [hover: 15w] → open: 22w centered + rotate(-45°) */}
-              <motion.span
+              <m.span
                 aria-hidden
                 className="absolute block h-px origin-center bg-current"
                 style={{ left: 9, top: 14.5, width: 22 }}
@@ -246,7 +247,7 @@ export const Nav = () => {
             </button>
           </div>
         </nav>
-      </motion.header>
+      </m.header>
 
       {/* Mobile overlay + panel */}
       <button

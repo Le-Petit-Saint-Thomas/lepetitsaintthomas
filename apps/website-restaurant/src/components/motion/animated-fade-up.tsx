@@ -1,7 +1,8 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import type { MotionProps } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import type { ReactNode } from 'react';
 
 interface AnimatedFadeUpProps {
@@ -28,6 +29,21 @@ interface AnimatedFadeUpProps {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+const ELEMENTS = {
+  article: m.article,
+  aside: m.aside,
+  div: m.div,
+  h1: m.h1,
+  h2: m.h2,
+  h3: m.h3,
+  h4: m.h4,
+  header: m.header,
+  li: m.li,
+  nav: m.nav,
+  p: m.p,
+  section: m.section,
+  ul: m.ul,
+};
 
 /**
  * Scroll-reveal: opacity fade with a small upward translate, ~0.9s ease-out.
@@ -44,7 +60,7 @@ export const AnimatedFadeUp = (props: AnimatedFadeUpProps) => {
     margin,
   } = props;
   const reduce = useReducedMotion();
-  const Comp = motion[as];
+  const Comp = ELEMENTS[as];
   const viewport: NonNullable<MotionProps['viewport']> = { amount, once: true };
   if (margin) {
     viewport.margin = margin;

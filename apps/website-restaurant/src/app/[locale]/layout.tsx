@@ -1,12 +1,29 @@
 import type { Metadata } from 'next';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
-import { setRequestLocale, getTranslations } from 'next-intl/server';
+import {
+  setRequestLocale,
+  getTranslations,
+  getMessages,
+} from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
 import { HtmlLangSync } from '@/components/html-lang-sync';
 import { DEFAULT_OG_IMAGE_META } from '@/config/seo';
 import { SITE_URL, SITE_NAME } from '@/config/site';
 import { routing } from '@/i18n/routing';
+
+// Server-only page and legal copy need not be serialized into every response.
+// Keep this list aligned with the namespaces used by client components.
+const CLIENT_NAMESPACES = [
+  'common',
+  'nav',
+  'footer',
+  'newsletter',
+  'booking',
+  'menu',
+  'offer',
+  'takeaway',
+] as const;
 
 export const generateStaticParams = () =>
   routing.locales.map((locale) => ({ locale }));
@@ -55,8 +72,12 @@ const LocaleLayout = async ({
     notFound();
   }
   setRequestLocale(locale);
+  const messages = await getMessages();
+  const clientMessages = Object.fromEntries(
+    CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]])
+  );
   return (
-    <NextIntlClientProvider>
+    <NextIntlClientProvider messages={clientMessages}>
       <HtmlLangSync />
       {children}
     </NextIntlClientProvider>

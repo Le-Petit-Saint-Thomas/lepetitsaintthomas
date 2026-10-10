@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import Image from 'next/image';
 import type { ImageProps } from 'next/image';
 
@@ -18,7 +19,7 @@ export const KenBurnsImage = ({
 }: Omit<ImageProps, 'ref'> & { maskImage?: string; initialScale?: number }) => {
   const reduce = useReducedMotion();
   return (
-    <motion.div
+    <m.div
       className="absolute inset-0"
       initial={reduce ? false : { scale: initialScale }}
       animate={reduce ? undefined : { scale: 1 }}
@@ -26,6 +27,6 @@ export const KenBurnsImage = ({
       style={maskImage ? { WebkitMaskImage: maskImage, maskImage } : undefined}
     >
       <Image alt={alt} {...imgProps} />
-    </motion.div>
+    </m.div>
   );
 };
