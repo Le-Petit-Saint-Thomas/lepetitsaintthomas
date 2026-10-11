@@ -8,6 +8,8 @@ Run invoice collection and PDF extraction daily on the existing Hetzner server, 
 
 Success means new PDFs arrive without a laptop being awake, survive a restart, retain their exact source, and produce reusable observations. A completed extraction can retain held prices when the source cannot establish a unit, buyer or financial basis. The stronger model does not change Mercurial's admission rules.
 
+On 2026-10-11 the owner explicitly accepted daily data with price holds for the first release. Qualification requires accurate source observations, preserved originals, correct holds, recovery, the installed service and a genuine owner-interface readback. A usable inventory price is deferred as a release requirement. Preserve the failed price-usefulness measurements; this choice does not change their results or authorize prices unsupported by the source.
+
 The owner selected this server/subscription approach over a separate database. Alternatives remain useful recovery choices: direct API extraction gives ordinary application transport with separate API billing; a laptop can run the same worker but depends on power, connectivity and sleep settings. Neither is an automatic fallback in this design.
 
 ## Evidence and its limits
