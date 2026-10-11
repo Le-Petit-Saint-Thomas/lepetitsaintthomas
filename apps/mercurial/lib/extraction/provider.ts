@@ -11,7 +11,7 @@ import { ExtractionError } from "./errors";
 import { responseJsonSchema } from "./response-schema";
 import { inferenceTimeoutMs, FINANCIAL_TIMEOUT_MS } from "./timeouts";
 import { openaiFinancialFormat, validateOpenAiFinancialResponse } from "./openai-financial-schema";
-import { renderOpenAiFinancialSystem } from "./openai-financial-instructions";
+import { renderCodexFinancialSystem, renderOpenAiFinancialSystem } from "./openai-financial-instructions";
 
 const SYSTEM = `Transcribe French supplier PDFs as JSON only. Follow the schema: all required keys, no extras, null for absent/unreadable nullable fields, exact types/enums and evidence.
 Counted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.
@@ -78,7 +78,7 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
   if (profile.protocol === "codex-cli") {
     const cap = inferenceTimeoutMs(profile, FINANCIAL_TIMEOUT_MS);
     const value = await inferCodex({ stage: options.reason === undefined ? "financial" : "financial-recovery", documentId: options.documentId ?? sourceHash,
-      sourceHash, system: renderOpenAiFinancialSystem(SYSTEM, openaiFinancialFormat.schema), content,
+      sourceHash, system: renderCodexFinancialSystem(SYSTEM, openaiFinancialFormat.schema), content,
       schema: openaiFinancialFormat.schema, deadline: Date.now() + Math.min(options.timeoutMs ?? cap, cap), maxResultBytes: 240_000 }, profile, options);
     validateOpenAiFinancialResponse(value);
     return value;

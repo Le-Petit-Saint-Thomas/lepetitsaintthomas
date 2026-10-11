@@ -45,6 +45,8 @@ it("all_original_pages_and_text_are_sent_and_missing_units_stay_null_and_held", 
   expect(JSON.stringify(received.content)).toContain("native source ".repeat(400));
   expect(JSON.stringify(received.content)).toContain("complete second page");
   expect(received.system).toContain("Set complete:true only when every page");
+  expect(received.system).toContain("For quantity.evidence, quote its complete aligned quantity heading and own quantity cell");
+  expect(received.system).toContain("Do not prepend a table heading to either non-billed evidence list");
   expect(received.schema).toHaveProperty("properties.invoices");
   expect(result).toEqual({ complete: true, processedPages: [1,2], invoices: [invoice] });
   expect(invoice.lines[0]!.quantityUnit).toBeNull();
