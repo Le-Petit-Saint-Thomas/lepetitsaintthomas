@@ -67,4 +67,14 @@ describe("ordinary OpenAI financial instructions", () => {
     expect(ordinary).not.toContain("Do not prepend a table heading to either non-billed evidence list");
     expect(renderCodexFinancialSystem(legacy, {})).toContain("Keep other measurement rules.");
   });
+  it("keeps separate issuer name fields literal without shortening the billing recipient", () => {
+    const result = renderCodexFinancialSystem(legacy, {});
+    expect(result).toContain("Observe seller.name from one complete printed issuer name field");
+    expect(result).toContain("Do not splice nonadjacent trading-name and registered-company fields into a synthetic name");
+    expect(result).toContain("Preserve every separate issuer name, intervening capital clause and legal identifier in complete invoice.evidence");
+    expect(result).toContain("This field rule does not shorten buyer.name");
+    expect(result).toContain("keep the whole printed billing identity with every recipient name and unmarked co-addressee");
+    expect(result).toContain("retain an unresolved role and issue");
+    expect(renderOpenAiFinancialSystem(legacy, {})).not.toContain("Observe seller.name from one complete printed issuer name field");
+  });
 });
