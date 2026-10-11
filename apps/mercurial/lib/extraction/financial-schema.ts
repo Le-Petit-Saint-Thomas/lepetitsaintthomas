@@ -2,12 +2,12 @@ import { z } from "zod";
 import { ExtractionError } from "./errors";
 import { responseSchema } from "./response-schema";
 
-// Direct OpenAI and subscription Sol financial output require these otherwise optional
+// Codex financial output requires these otherwise optional
 // observation arrays. Historical/local contracts retain their original shape.
 const invoice = responseSchema.shape.invoices.element;
 const product = invoice.shape.lines.element;
 const charge = invoice.shape.charges.element;
-export const openaiFinancialResponseSchema = responseSchema.extend({
+export const financialResponseSchema = responseSchema.extend({
   invoices: z.array(invoice.extend({
     nonBilledAmounts: invoice.shape.nonBilledAmounts.unwrap(),
     lines: z.array(product.extend({ nonContentMeasurements: product.shape.nonContentMeasurements.unwrap() })),
@@ -15,24 +15,17 @@ export const openaiFinancialResponseSchema = responseSchema.extend({
   })),
 });
 
-// Zod's reused refined decimals can emit type/pattern beside $ref. OpenAI
-// rejects those siblings; inlining preserves their constraints on the wire.
-const schema = z.toJSONSchema(openaiFinancialResponseSchema, { target: "draft-2020-12", reused: "inline" });
+// Inline reused refined decimals so the runner receives their complete constraints.
+const schema = z.toJSONSchema(financialResponseSchema, { target: "draft-2020-12", reused: "inline" });
 delete schema.$schema;
-export const openaiFinancialJsonSchema: Readonly<Record<string, unknown>> = Object.freeze(schema);
-export const openaiFinancialFormat = Object.freeze({
-  type: "json_schema" as const,
-  name: "mercurial_financial_v1",
-  schema: openaiFinancialJsonSchema,
-  strict: true as const,
-});
+export const financialJsonSchema: Readonly<Record<string, unknown>> = Object.freeze(schema);
 
 /** Validate without filling arrays, normalizing observations or replacing input. */
-export function validateOpenAiFinancialResponse(raw: unknown): void {
-  const wire = openaiFinancialResponseSchema.safeParse(raw);
+export function validateFinancialResponse(raw: unknown): void {
+  const wire = financialResponseSchema.safeParse(raw);
   const local = wire.success ? responseSchema.safeParse(raw) : wire;
   if (!local.success) {
     const paths = local.error.issues.slice(0, 8).map(issue => issue.path.join(".") || "response").join(", ");
-    throw new ExtractionError("invalid_response", `OpenAI financial response is invalid: ${paths}`.slice(0, 800));
+    throw new ExtractionError("invalid_response", `Codex financial response is invalid: ${paths}`.slice(0, 800));
   }
 }

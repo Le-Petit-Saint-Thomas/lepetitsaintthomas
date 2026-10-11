@@ -14,7 +14,7 @@ import { sourceRoleConflicts } from "./source-role";
 import { matchesBuyerName } from "../buyer-name";
 
 export { nativeSourceV3ResponseSchema } from "../contracts";
-import { nativeSourceV3ResponseSchema, type NativeSourceV3Response } from "../contracts";
+import { nativeSourceV3ResponseSchema } from "../contracts";
 const role = z.enum(["buyer", "issuer-header", "registered-issuer", "frame", "shipping", "contact", "payment", "table", "unknown"]);
 type Bounds = { x0: number; x1: number; y0: number; y1: number };
 type Item = Bounds & { id: string; index: number; text: string; height: number };

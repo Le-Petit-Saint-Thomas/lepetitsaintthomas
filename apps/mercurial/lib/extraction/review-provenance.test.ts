@@ -4,7 +4,6 @@ import { extractedInvoiceSchema, type ExtractedInvoice, type PdfSource } from ".
 import { assessInvoice } from "../pricing/assessment";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
 import { extractInvoices } from "./index";
-import { inferWithDeepSeek } from "./provider";
 import { responseJsonSchema, responseSchema } from "./response-schema";
 
 const identity = { buyerNames: ["Restaurant synthétique"], buyerTaxIds: [] };
@@ -21,13 +20,9 @@ async function extract(first: ExtractedInvoice, second = first) {
   const result = await extractInvoices(source, { trustedIdentity: identity,
     readPdf: async () => [{ page: 1, text: "Synthetic invoice", image: null }],
     renderPage: async () => "data:image/png;base64,AA==",
-    infer: async (pages, hash, reason, signal) => {
+    infer: async (_pages, _hash, reason) => {
       if (reason) reasons.push(reason);
-      return inferWithDeepSeek(pages, hash, { apiKey: "synthetic-key", documentId: source.id, reason, signal,
-        fetch: async () => new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop", message: {
-          content: JSON.stringify({ complete: true, processedPages: [1], invoices: [++calls === 1 ? first : second] }),
-        } }] })),
-      });
+      return { complete: true, processedPages: [1], invoices: [++calls === 1 ? first : second] };
     },
   });
   return { invoice: result.invoices[0]!, reasons };

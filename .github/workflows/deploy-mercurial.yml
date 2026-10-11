@@ -10,7 +10,6 @@ on:
       - 'apps/mercurial/**'
       - 'libs/mercurial/**'
       - 'scripts/mercurial/**'
-      - 'services/mercurial/invoice-screening/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'

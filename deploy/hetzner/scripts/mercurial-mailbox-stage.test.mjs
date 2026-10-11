@@ -25,6 +25,20 @@ const fixture = (t, resourceName = 'lpst-mercurial-mailbox-schedule') => {
   assert.equal(process.getuid(), 0);
   const configuration = {
     ...baseConfig,
+    mercurialCodex: {
+      bindings: [
+        'admin@lepetitsaintthomas.com',
+        'david.bourmaud@gmail.com',
+      ].map((emailAddress, index) => ({
+        emailAddress,
+        establishmentId: 'existing-establishment',
+        googleAccountId: `google-${index}`,
+        linkId: `link_${index}`,
+        mailboxId: `mailbox-${index}`,
+        ownerUserId: 'existing-owner',
+      })),
+      reconcileGeneration: 'initial',
+    },
     mercurialMailboxSchedule: { enabled: true, reconcileGeneration: 'initial' },
     mercurialRuntime: {
       enabled: true,

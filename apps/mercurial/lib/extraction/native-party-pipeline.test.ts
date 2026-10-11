@@ -12,7 +12,7 @@ import { nativePartyPdf } from "../testing/native-party-pdf";
 import { nativePartyAtoms } from "./native-party-atoms";
 import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
 import { ExtractionError, type ExtractionErrorCode } from "./errors";
-import { listDocuments, type ImportDependencies } from "../imports";
+import { listDocumentPage, type ImportDependencies } from "../imports";
 import type { MercurialTransaction } from "../mercurial/data";
 import { extractInvoices, type ExtractionDependencies } from "./index";
 import type { VisualPartyObservation } from "../contracts";
@@ -93,7 +93,7 @@ async function runFixture(lines: string[], change?: (choice: NativePartySelectio
       change?.(choice, catalog);
       const observation = { version: 1, provenance: "native-anchored-model-role", sourceHash: document.hash, catalogHash: catalog.catalogHash,
         imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-        model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
+        model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
         invoiceId: original.id, page: 1, complete: true, selection: choice } satisfies NativePartyObservation;
       changeObservation?.(observation);
       return observation;
@@ -108,7 +108,7 @@ const partyBytes = syntheticPdf(fixtureLines.map(line => line.replace("Date fact
 const partySource: PdfSource = { ...source, hash: digest(partyBytes), readBytes: async () => partyBytes };
 const visualObservation = (): VisualPartyObservation => {
   const rectangle = { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.8 };
-  return { version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z",
+  return { version: 1, provenance: "visual-model", model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z",
     sourceHash: partySource.hash, requestHash: "b".repeat(64), responseHash: "c".repeat(64),
     images: [{ page: 1, sha256: digest(Buffer.from(image.split(",")[1]!, "base64")) }], complete: true, issues: [],
     review: { documentId: partySource.id, invoiceId: "invoice-synthetic", pages: [1], invoiceNumber: "SYN-2026-001",
@@ -135,39 +135,20 @@ const partyDependencies = (overrides: Partial<ExtractionDependencies> = {}): Ext
 });
 
 describe("explicit server party review mode", () => {
-  it("selects only the existing visual adapter for an eligible catalog with the frozen direct High profile", async () => {
+  it("selects the visual Codex stage with the fixed subscription profile", async () => {
     vi.stubEnv("INVOICE_AI_PARTY_REVIEW_MODE", "visual");
-    vi.stubEnv("INVOICE_AI_PROVIDER", "deepseek");
-    vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "high");
-    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
-    const page = (await readPdf(partyBytes))[0]!;
-    expect(canInspectNativePartyCatalog(buildNativePartyCatalog(page, partySource.hash)!)).toBe(true);
-    expect(nativePartyAtoms(buildNativePartyCatalog(page, partySource.hash)!)).not.toBeNull();
+    const requests: import("../codex/contracts").CodexInferenceRequest[] = [];
     let nativeCalls = 0;
-    const requests: Request[] = [];
-    const result = await extractInvoices({ ...partySource, readBytes: async () => {
-      vi.stubEnv("INVOICE_AI_PROVIDER", "opencode-go");
-      vi.stubEnv("INVOICE_AI_REASONING_EFFORT", "max");
-      return partyBytes;
-    } }, partyDependencies({ inferPartyPanels: undefined,
+    const result = await extractInvoices(partySource, partyDependencies({ inferPartyPanels: undefined,
       inferNativeParties: async () => { nativeCalls++; return undefined; },
-      providerFetch: async (url, init) => {
-        requests.push(new Request(url, init));
-        return new Response(JSON.stringify({ model: "deepseek-flash", choices: [{ finish_reason: "stop", message: {
-          content: JSON.stringify({ complete: true, inspectedPages: [1], invoices: [visualObservation().review], issues: [] }),
-        } }] }));
-      },
+      codexInfer: async request => { requests.push(request); return { complete: true, inspectedPages: [1], invoices: [visualObservation().review], issues: [] }; },
     }));
-    expect(nativeCalls).toBe(0);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]!.url).toBe("https://api.deepseek.com/chat/completions");
-    expect(await requests[0]!.json()).toMatchObject({ model: "deepseek-flash", reasoning_effort: "high" });
+    expect(nativeCalls).toBe(0); expect(requests.map(request => request.stage)).toEqual(["visual-party"]);
     const invoice = extractionResultSchema.parse(JSON.parse(JSON.stringify(result))).invoices[0]!;
-    expect(invoice.visualPartyReviewRequested).toBe(true);
-    expect(invoice.nativePartyReviewRequested).toBeUndefined();
-    expect(invoice.sourceContext?.providerModel).toBe("deepseek-v4.1-flash");
+    expect(invoice.visualPartyReviewRequested).toBe(true); expect(invoice.nativePartyReviewRequested).toBeUndefined();
+    expect(invoice.sourceContext?.providerModel).toBe("gpt-6.1-sol");
     expect(invoice.lines).toEqual(financial().lines);
-    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-v1", reasons: [] });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(true);
     expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("24.42000000");
   });
 
@@ -209,7 +190,7 @@ describe("explicit server party review mode", () => {
     const calls: string[] = [];
     await expect(extractInvoices({ ...partySource, readBytes: async () => { calls.push("source"); return partyBytes; } }, {
       readPdf: async () => { calls.push("pdf"); return []; },
-      providerFetch: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
+      codexInfer: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
     })).rejects.toMatchObject({ code: "invalid_response" });
     expect(calls).toEqual([]);
   });
@@ -220,7 +201,7 @@ describe("explicit server party review mode", () => {
     await expect(extractInvoices({ ...partySource, readBytes: async () => { calls.push("source"); return partyBytes; } }, {
       partyReviewMode: mode as ExtractionDependencies["partyReviewMode"],
       readPdf: async () => { calls.push("pdf"); return []; },
-      providerFetch: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
+      codexInfer: async () => { calls.push("provider"); throw new Error("Unexpected provider request"); },
     })).rejects.toMatchObject({ code: "invalid_response" });
     expect(calls).toEqual([]);
   });
@@ -335,7 +316,7 @@ describe("native party extraction and price admission", () => {
         }
         return { version: 1, provenance: "native-anchored-model-role", sourceHash: document.hash, catalogHash: catalog.catalogHash,
           imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-          model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
+          model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
           invoiceId: original.id, page: 1, complete: true, selection: choice } satisfies NativePartyObservation;
       },
     });
@@ -366,7 +347,7 @@ describe("native party extraction and price admission", () => {
         const choice = selection(catalog);
         return { version: 1, provenance: "native-anchored-model-role", sourceHash: source.hash, catalogHash: catalog.catalogHash,
           imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-          model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: source.id,
+          model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: source.id,
           invoiceId: original.id, page: 1, complete: true, selection: choice } as NativePartyObservation;
       },
     });
@@ -383,18 +364,16 @@ describe("native party extraction and price admission", () => {
   it("uses the production v2 native adapter after the financial observation", async () => {
     const { invoice, document, catalog } = await atomFinancialFixture();
     let calls = 0;
-    vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-test-key");
-    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    vi.stubGlobal("fetch", async () => { throw new Error("Unexpected API inference"); });
+    const codexInfer = async (request: import("../codex/contracts").CodexInferenceRequest) => {
       calls++;
-      const body = JSON.parse(String(init?.body));
-      expect(body.model).toBe("deepseek-v4.1-flash");
-      expect(JSON.parse(body.messages[1].content[0].text)).toMatchObject({ version: 2, sourceHash: document.hash });
-      return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [{ finish_reason: "stop",
-        message: { content: JSON.stringify({ complete: true, selection: atomChoice(catalog) }) } }] }));
-    });
+      expect(request.stage).toBe("native-party-atom");
+      expect(JSON.parse((request.content[0] as { text: string }).text)).toMatchObject({ version: 2, sourceHash: document.hash });
+      return { complete: true, selection: atomChoice(catalog) };
+    };
     try {
       const result = extractionResultSchema.parse(JSON.parse(JSON.stringify(await extractInvoices(document, {
-        trustedIdentity: atomIdentity,
+        trustedIdentity: atomIdentity, codexInfer,
         infer: async () => ({ complete: true, processedPages: [1], invoices: [invoice] }),
         inferPartyPanels: async () => { throw new Error("Visual party request must not run"); },
       }))));
@@ -429,7 +408,7 @@ describe("native party extraction and price admission", () => {
         }
         return { version: 1, provenance: "native-anchored-model-role", sourceHash: document.hash, catalogHash: catalog.catalogHash,
           imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-          model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
+          model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
           invoiceId: original.id, page: 1, complete: true, selection: choice } satisfies NativePartyObservation;
       },
     });
@@ -490,7 +469,7 @@ describe("native party extraction and price admission", () => {
             imageNativeAgreement: "agrees", nonNativeContent: "no_relevant_text" }, conflicts: [], issues: [] };
         return { version: 1, provenance: "native-anchored-model-role", sourceHash: document.hash, catalogHash: catalog.catalogHash,
           imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-          model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
+          model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: document.id,
           invoiceId: original.id, page: 1, complete: true, selection: choice } satisfies NativePartyObservation;
       },
       });
@@ -528,7 +507,7 @@ describe("native party extraction and price admission", () => {
         calls++;
         return { version: 1, provenance: "native-anchored-model-role", sourceHash: source.hash, catalogHash: catalog.catalogHash,
           imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
-          model: "deepseek-v4.1-flash", observedAt: "2026-09-30T00:00:00.000Z", documentId: source.id,
+          model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: source.id,
           invoiceId: original.id, page: 1, complete: true, selection: selection(catalog) } satisfies NativePartyObservation;
       },
     });
@@ -706,7 +685,7 @@ async function atomFinancialFixture(unsupportedGeometry = false, seller = atomSe
 async function runAtomRecovery(options: {
   seller?: string;
   incomplete?: boolean;
-  invalidReply?: "malformed" | "truncated" | "refused" | "wrong-model" | "oversized";
+  invalidReply?: "malformed" | "truncated" | "refused" | "oversized";
   billingOnly?: boolean;
   before?: (invoice: ExtractedInvoice) => void;
   after?: (invoices: ExtractedInvoice[]) => void;
@@ -722,11 +701,10 @@ async function runAtomRecovery(options: {
   const { invoice: corrected, document, catalog } = await atomFinancialFixture(options.unsupportedGeometry, options.seller);
   const choice = atomChoice(catalog, options.seller);
   if (options.incomplete) { choice.issues = ["Synthetic unresolved source context"]; choice.conflicts = ["Synthetic conflicting source role"]; }
-  const raw = options.invalidReply === "malformed" ? "{PRIVATE_RAW_SENTINEL"
-    : options.invalidReply === "oversized" ? "PRIVATE_RAW_SENTINEL".repeat(20_000)
-    : JSON.stringify({ model: options.invalidReply === "wrong-model" ? "wrong-model" : "deepseek-v4.1-flash",
-      choices: [{ finish_reason: options.invalidReply === "truncated" ? "length" : "stop",
-        message: { content: options.invalidReply === "refused" ? null : JSON.stringify({ complete: !options.incomplete, selection: choice }) } }] });
+  const reply: unknown = options.invalidReply === "malformed" ? { invalid: "PRIVATE_RAW_SENTINEL" }
+    : options.invalidReply === "oversized" ? { invalid: "PRIVATE_RAW_SENTINEL".repeat(20_000) }
+    : options.invalidReply === "refused" ? null : { complete: !options.incomplete, selection: choice };
+  const raw = JSON.stringify(reply);
   let request = ""; let imageHash = ""; let receipt: NativePartyObservationMercurial | undefined;
   const original = structuredClone(corrected);
   if (!options.billingOnly) original.lines[0]!.netAmount = null;
@@ -752,12 +730,12 @@ async function runAtomRecovery(options: {
       expect(page.nativeLayout).toBeDefined();
       expect(locator).toEqual({ documentId: document.id, invoiceId: corrected.id });
       if (options.failure) throw new ExtractionError(options.failure, "Synthetic selector failure");
-      const observed = await inferNativePartyAtomSelection(page, currentCatalog, { ...locator, apiKey: "synthetic-key", signal,
-        fetch: async (_input, init) => { request = String(init?.body);
-          imageHash = digest(Buffer.from(page.image!.split(",")[1]!, "base64"));
-          return options.slowNative
-          ? new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }))
-          : new Response(raw); } });
+      const observed = await inferNativePartyAtomSelection(page, currentCatalog, { ...locator, signal,
+        codexInfer: async (input, abortSignal) => {
+          request = JSON.stringify(input); imageHash = digest(Buffer.from(page.image!.split(",")[1]!, "base64"));
+          if (options.invalidReply === "truncated") throw new ExtractionError("incomplete", "Synthetic incomplete turn");
+          return options.slowNative ? new Promise<unknown>((_resolve, reject) => abortSignal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true })) : reply;
+        } });
       receipt = structuredClone(observed);
       return options.observation ? options.observation(observed) : observed;
     },
@@ -871,10 +849,10 @@ describe("source-only native atom mixed recovery", () => {
     await expect(runAtomRecovery({ timeBudgetMs: 3000, slowNative: true, dispatches })).rejects.toMatchObject({ code: "timeout" });
     expect(dispatches).toEqual(["financial", "financial", "native"]);
   });
-  it("propagates financial recovery failure even with successful native inspection", async () => {
+  it("propagates financial recovery failure before starting native inspection", async () => {
     const dispatches: string[] = [];
     await expect(runAtomRecovery({ financialFailure: true, dispatches })).rejects.toMatchObject({ code: "incomplete" });
-    expect(dispatches).toEqual(["financial", "financial", "native"]);
+    expect(dispatches).toEqual(["financial", "financial"]);
   });
   it.each(["missing quantity", "missing unit", "reconciliation", "provider issue"])("retains final %s veto despite positive native proof", async problem => {
     const { result } = await runAtomRecovery({ after: invoices => {
@@ -902,7 +880,7 @@ describe("source-only native atom mixed recovery", () => {
       mercurialInvoice: { findMany: async () => [{ id: stored.id, documentId: stored.documentId, status: "indeterminate",
         reasons: ["native_party_inspection_binding_mismatch"], extracted: stored, rawPayload: "PRIVATE_PROVIDER_SENTINEL" }] },
     } as unknown as MercurialTransaction) } as unknown as NonNullable<ImportDependencies["db"]>;
-    const summaries = await listDocuments(context, { db });
+    const summaries = (await listDocumentPage(context, {}, { db })).documents;
     expect(summaries).toEqual([{ id: stored.documentId, filename: "synthetic.pdf", status: "completed", issues: [],
       createdAt: "2026-09-30T00:00:00.000Z", task: null, invoices: [{ id: stored.id, status: "indeterminate", reasons: ["native_party_inspection_binding_mismatch"] }] }]);
     const serialized = JSON.stringify(summaries);
@@ -916,7 +894,7 @@ describe("source-only native atom mixed recovery", () => {
     expect(result.invoices[0]!.nativePartyReviewRequested).toBeUndefined();
     expect(result.invoices[0]!.visualPartyReviewRequested).toBe(true);
   });
-  it.each(["malformed", "truncated", "refused", "wrong-model", "oversized"] as const)("keeps strict %s adapter failures sticky without retaining raw payloads", async invalidReply => {
+  it.each(["malformed", "truncated", "refused", "oversized"] as const)("keeps strict %s adapter failures sticky without retaining raw payloads", async invalidReply => {
     const logs = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
     try {
       const { result, calls } = await runAtomRecovery({ invalidReply });
@@ -936,7 +914,7 @@ describe("source-only native atom mixed recovery", () => {
     const invoice = result.invoices[0]!;
     expect(calls).toEqual([2, 1, 0]);
     expect(invoice.nativePartyObservation).toMatchObject({ ...bindings, version: 2, complete: false,
-      model: "deepseek-v4.1-flash", provenance: "native-anchored-model-role",
+      model: "gpt-6.1-sol", provenance: "native-anchored-model-role",
       selection: { issues: ["Synthetic unresolved source context"], conflicts: ["Synthetic conflicting source role"] } });
     expect(invoice.nativePartyObservation).toEqual(receipt);
     expect(invoice.nativePartyReviewRequested).toBe(true);

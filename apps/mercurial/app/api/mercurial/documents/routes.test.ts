@@ -77,7 +77,7 @@ it("rejects cross-origin reassessment before mutation", async () => {
   expect(response.status).toBe(403);
   expect(mocks.reassess).not.toHaveBeenCalled();
 });
-it("accepts one bounded PDF and schedules the durable worker after persistence", async () => {
+it("accepts one bounded PDF and leaves it queued for the Codex worker", async () => {
   const form = new FormData();
   form.append(
     "files",
@@ -92,7 +92,7 @@ it("accepts one bounded PDF and schedules the durable worker after persistence",
   );
   expect(result.status).toBe(202);
   expect(mocks.enqueue.mock.calls[0][0].context).toEqual(context);
-  expect(mocks.after).toHaveBeenCalledOnce();
+  expect(mocks.after).not.toHaveBeenCalled();
 });
 it("rejects multiple files and over-limit request bodies before creating a task", async () => {
   const form = new FormData();
@@ -189,15 +189,14 @@ describe.each(["upload", "retry"] as const)("%s request drain budget", (route) =
     return POST(new Request(`https://test/api/mercurial/documents${query}`, { method: "POST", headers, body: form }));
   }
 
-  it.each(["", "?processing=auto"])("scopes auto processing to the server receipt for %s", async query => {
+  it.each(["", "?processing=auto"])("queues legacy auto processing without trusting worker overrides for %s", async query => {
     const receipt = { documentId: "existing-document", taskId: "existing-task", status: route === "upload" ? "duplicate" : "queued" };
     (route === "upload" ? mocks.enqueue : mocks.retry).mockResolvedValue(receipt);
     const response = await submit(`${query}${query ? "&" : "?"}model=gpt-6-luna&documentIds=foreign&providerFetch=evil`);
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual(receipt);
-    expect(mocks.after).toHaveBeenCalledOnce();
-    await mocks.after.mock.calls[0]![0]();
-    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 280_000, documentIds: ["existing-document"] });
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.drain).not.toHaveBeenCalled();
     if (route === "upload") {
       expect(mocks.enqueue.mock.calls[0]).toHaveLength(1);
       expect(Object.keys(mocks.enqueue.mock.calls[0]![0]).sort()).toEqual(["bytes", "context", "filename", "origin"]);
@@ -234,42 +233,4 @@ describe.each(["upload", "retry"] as const)("%s request drain budget", (route) =
     expect(mocks.drain).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { callbackDelay: 0, remaining: 247_000 },
-    { callbackDelay: 10_000, remaining: 237_000 },
-  ])("deducts authentication, persistence and $callbackDelay ms callback delay", async ({ callbackDelay, remaining }) => {
-    mocks.auth.mockImplementation(async () => {
-      vi.setSystemTime(Date.now() + 7_000);
-      return { session: { user: { id: "session" } } };
-    });
-    (route === "upload" ? mocks.enqueue : mocks.retry).mockImplementation(async () => {
-      vi.setSystemTime(Date.now() + 26_000);
-      return { documentId: "d", taskId: "t", status: "queued" };
-    });
-    expect((await submit()).status).toBe(202);
-    expect(mocks.after).toHaveBeenCalledOnce();
-    expect(mocks.drain).not.toHaveBeenCalled();
-    vi.setSystemTime(Date.now() + callbackDelay);
-    await mocks.after.mock.calls[0]![0]();
-    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: remaining, documentIds: ["d"] });
-  });
-
-  it("starts draining just before the persistence reserve is all that remains", async () => {
-    expect((await submit()).status).toBe(202);
-    vi.setSystemTime(Date.now() + 244_999);
-    await mocks.after.mock.calls[0]![0]();
-    expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 35_001, documentIds: ["d"] });
-  });
-
-  it.each([245_000, 260_000, 300_000])("leaves the persisted task queued without starting drain at %i ms", async (callbackDelay) => {
-    const response = await submit();
-    expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ documentId: "d", taskId: "t", status: "queued" });
-    expect(mocks.after).toHaveBeenCalledOnce();
-    vi.setSystemTime(Date.now() + callbackDelay);
-    await mocks.after.mock.calls[0]![0]();
-    // drainImports starts with a database queue read, so even calling it with
-    // an exhausted budget would start unnecessary work after the response.
-    expect(mocks.drain).not.toHaveBeenCalled();
-  });
 });

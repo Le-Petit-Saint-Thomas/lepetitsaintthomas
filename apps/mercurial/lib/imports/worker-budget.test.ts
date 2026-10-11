@@ -39,7 +39,7 @@ function queue(size = 1, options: { claimLatency?: number; commitLatency?: numbe
       current.attempts++;
       current.revision++;
       current.leaseToken = values[0] as string;
-      current.leaseUntil = now + 280_000;
+      current.leaseUntil = now + 960_000;
       return [{ id: current.id, documentId: current.documentId, attempts: current.attempts, revision: current.revision }];
     },
     $executeRaw: async (parts: TemplateStringsArray) => {
@@ -120,7 +120,7 @@ it.each([0, -1, 1, 240_000, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIV
   },
 );
 
-it.each([50_000, 275_999, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+it.each([50_000, 935_999, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
   "retains queue state when a drain cannot reserve a full extraction with %s ms", async budgetMs => {
     const fixture = queue();
     expect(await drainImports(context, { budgetMs, extract: fixture.extract })).toEqual({ processed: 0, pending: 1, suspended: false });
@@ -132,20 +132,20 @@ it.each([50_000, 275_999, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_
 it.each([0, -1, 240_000, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
   "retains an invalid or insufficient worker override in a sufficient drain: %s ms", async timeLimitMs => {
     const fixture = queue();
-    expect(await drainImports(context, { budgetMs: 400_000, timeLimitMs, extract: fixture.extract })).toEqual({ processed: 0, pending: 1, suspended: false });
+    expect(await drainImports(context, { budgetMs: 1_000_000, timeLimitMs, extract: fixture.extract })).toEqual({ processed: 0, pending: 1, suspended: false });
     expect(fixture.claimQueries()).toBe(0);
     expect(fixture.rows).toEqual(fixture.initial);
   },
 );
 
-it.each([undefined, 276_000, 280_000])("gives an admitted drain the full extraction window with budget %s", async budgetMs => {
+it.each([undefined, 936_000, 960_000])("gives an admitted drain the full extraction window with budget %s", async budgetMs => {
   const fixture = queue();
   let budget: number | undefined;
   expect(await drainImports(context, { budgetMs, extract: async (source, options) => {
     budget = options?.timeBudgetMs;
     return fixture.extract(source);
   } })).toEqual({ processed: 1, pending: 0, suspended: false });
-  expect(budget).toBe(240_000);
+  expect(budget).toBe(900_000);
   expect(fixture.rows[0]).toMatchObject({ status: "completed", documentStatus: "completed", attempts: 1, leaseToken: null, leaseUntil: null });
   expect(fixture.invoices).toHaveLength(1);
 });
@@ -153,18 +153,18 @@ it.each([undefined, 276_000, 280_000])("gives an admitted drain the full extract
 it("stops before a deadline tail after completing two full extractions", async () => {
   const fixture = queue(3);
   const budgets: number[] = [];
-  expect(await drainImports(context, { budgetMs: 520_000, extract: async (source, options) => {
+  expect(await drainImports(context, { budgetMs: 1_900_000, extract: async (source, options) => {
     budgets.push(options!.timeBudgetMs!);
-    fixture.advance(240_000);
+    fixture.advance(900_000);
     return fixture.extract(source);
   } })).toEqual({ processed: 2, pending: 1, suspended: false });
-  expect(budgets).toEqual([240_000, 240_000]);
+  expect(budgets).toEqual([900_000, 900_000]);
   expect(fixture.rows.map(row => row.attempts)).toEqual([1, 1, 0]);
   expect(fixture.rows[2]).toEqual(fixture.initial[2]);
 });
 
 it.each([0, 2])("rolls back a claim that exhausts admission without consuming prior attempts %i", async priorAttempts => {
-  const fixture = queue(1, { claimLatency: 245_000, priorAttempts });
+  const fixture = queue(1, { claimLatency: 925_000, priorAttempts });
   expect(await processNextImport(context, { extract: fixture.extract })).toBeNull();
   expect(fixture.rows).toEqual(fixture.initial);
   expect(fixture.invoices).toEqual([]);
@@ -172,20 +172,20 @@ it.each([0, 2])("rolls back a claim that exhausts admission without consuming pr
 
 it("refunds an unstarted attempt when setup exhausts the extraction window", async () => {
   const fixture = queue();
-  expect(await processNextImport(context, { get extract() { fixture.advance(4_001); return fixture.extract; } })).toBeNull();
+  expect(await processNextImport(context, { get extract() { fixture.advance(24_001); return fixture.extract; } })).toBeNull();
   expect(fixture.rows[0]).toMatchObject({ status: "queued", documentStatus: "queued", attempts: 0, lastErrorCode: null, nextAttemptAt: 0, leaseToken: null, leaseUntil: null });
   expect(fixture.invoices).toEqual([]);
 });
 
 it("refunds only the unstarted attempt if admission expires while the claim commits", async () => {
-  const fixture = queue(1, { commitLatency: 4_001, priorAttempts: 2 });
+  const fixture = queue(1, { commitLatency: 24_001, priorAttempts: 2 });
   expect(await processNextImport(context, { extract: fixture.extract })).toBeNull();
   expect(fixture.rows[0]).toMatchObject({ status: "queued", documentStatus: "queued", attempts: 2, lastErrorCode: null, nextAttemptAt: 0, leaseToken: null, leaseUntil: null });
   expect(fixture.invoices).toEqual([]);
 });
 
 it("preserves a prior failure and backoff when refunding an unstarted attempt", async () => {
-  const fixture = queue(1, { commitLatency: 4_001, priorAttempts: 1 });
+  const fixture = queue(1, { commitLatency: 24_001, priorAttempts: 1 });
   Object.assign(fixture.rows[0], { lastErrorCode: "network", issues: ["network"], nextAttemptAt: -1_000 });
   expect(await processNextImport(context, { extract: fixture.extract })).toBeNull();
   expect(fixture.rows[0]).toMatchObject({ status: "queued", documentStatus: "queued", attempts: 1, lastErrorCode: "network", issues: ["network"], nextAttemptAt: -1_000, leaseToken: null, leaseUntil: null });
@@ -193,7 +193,7 @@ it("preserves a prior failure and backoff when refunding an unstarted attempt", 
 });
 
 it("cannot refund an unstarted claim after losing its lease fence", async () => {
-  const fixture = queue(1, { commitLatency: 4_001, priorAttempts: 2, releaseFence: false });
+  const fixture = queue(1, { commitLatency: 24_001, priorAttempts: 2, releaseFence: false });
   expect((await processNextImport(context, { extract: fixture.extract }))?.status).toBe("processing");
   expect(fixture.rows[0]).toMatchObject({ status: "processing", documentStatus: "processing", attempts: 3, lastErrorCode: null, nextAttemptAt: 0 });
   expect(fixture.rows[0]!.leaseToken).toBeTruthy();
@@ -215,7 +215,7 @@ it("keeps a started timeout as a consumed attempt and aborts late extraction", a
     return fixture.extract(source);
   } });
   await entered;
-  await vi.advanceTimersByTimeAsync(245_000);
+  await vi.advanceTimersByTimeAsync(925_000);
   expect((await work)?.status).toBe("queued");
   expect(signal?.aborted).toBe(true);
   expect(fixture.rows[0]).toMatchObject({ attempts: 1, lastErrorCode: "timeout", status: "queued", leaseToken: null, leaseUntil: null });

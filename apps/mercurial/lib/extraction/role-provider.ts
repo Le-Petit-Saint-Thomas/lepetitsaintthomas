@@ -1,11 +1,9 @@
+import { resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import type { CodexInferenceClient } from "../codex/contracts";
 import { inferCodex } from "./codex-provider";
 import { inferenceTimeoutMs } from "./timeouts";
-import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
-import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
+import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
-import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 import { ExtractionError } from "./errors";
 import { roleResponseJsonSchema } from "./role-recovery";
@@ -17,12 +15,12 @@ Shape: ${JSON.stringify(roleResponseJsonSchema)}
 For each party use exactly {name,taxId,address}; each is null or {value,evidence:[{page,text}]}. issuerSupport, recipientSupport, contradictions and paymentContext.evidence are arrays of {page,text}. paymentContext has exactly {role,evidence}, where role is issuer_receives, third_party_collection, buyer_debit, refund, absent or unresolved. All evidence must quote native source literally, including complete relevant blocks in support. No extra keys.`;
 
 export interface RoleProviderOptions {
-  codexInfer?: CodexInferenceClient; onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
+  codexInfer?: CodexInferenceClient; onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; signal?: AbortSignal; timeoutMs: number; documentId: string; invoices: Array<{ id: string; pages: number[] }> }
 
 /** Images guide roles; complete native pages supply literal citations. Trusted
  * identities and previous model observations never enter this request. */
-export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: string, options: RoleProviderOptions): Promise<unknown> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
+export async function inferRoles(pages: PdfPage[], sourceHash: string, options: RoleProviderOptions): Promise<unknown> {
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
   if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new ExtractionError("timeout", "Role recovery time budget exhausted");
   if (pages.some((page) => !page.image)) throw new ExtractionError("invalid_response", "Role recovery requires page images");
   if (!pages.length || pages.some(page => !page.text.trim()))
@@ -38,64 +36,6 @@ export async function inferRolesWithDeepSeek(pages: PdfPage[], sourceHash: strin
     content.push({ type: "text", text: `NATIVE_SOURCE ${JSON.stringify({ page: page.page, text: page.text })}` });
     content.push({ type: "image_url", image_url: { url: page.image! } });
   }
-  if (profile.protocol === "codex-cli") return inferCodex({ stage: "role", documentId: options.documentId, sourceHash,
-    system: SYSTEM, content, schema: roleResponseJsonSchema, deadline: Date.now() + Math.min(options.timeoutMs, inferenceTimeoutMs(profile, 60_000)), maxResultBytes: 32_000 }, profile, options);
-  const apiKey = providerApiKey(profile, options.apiKey);
-  const diagnostic = providerDiagnostics("role", profile, options.onProviderDiagnostic);
-  const controller = new AbortController();
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-  const cancel = () => { void reader?.cancel().catch(() => undefined); };
-  controller.signal.addEventListener("abort", cancel);
-  const onAbort = () => controller.abort();
-  if (options.signal?.aborted) controller.abort();
-  else options.signal?.addEventListener("abort", onAbort, { once: true });
-  const transportDeadline = Date.now() + Math.min(options.timeoutMs, 60_000);
-  const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs, 60_000));
-  try {
-    if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
-    const request = buildProviderRequest(profile, SYSTEM, content, 8000);
-    const retain = captureNativeSourceV3Dispatch("role", request.body, pages.map(page => page.image), profile);
-    const chunks: Uint8Array[] = [];
-    const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, { method: "POST", signal: controller.signal, redirect: "error",
-      headers: providerHeaders(profile, apiKey, sourceHash),
-      body: request.body,
-    }));
-    diagnostic.headers(result.status);
-    if ([401, 402, 403, 429].includes(result.status)) throw new ExtractionError("suspended", `${providerName(profile)} HTTP ${result.status}`);
-    if (!result.ok) throw new ExtractionError("network", `${providerName(profile)} HTTP ${result.status}`);
-    if (!result.body) throw new ExtractionError("invalid_response", "Role response has no body");
-    reader = result.body.getReader();
-    const decoder = new TextDecoder();
-    let body = "";
-    let bytes = 0;
-    while (true) {
-      if (controller.signal.aborted) throw new ExtractionError("timeout", "Provider request timed out");
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > 48_000) { await reader.cancel().catch(() => {}); throw new ExtractionError("limit", "Role response exceeds limit"); }
-      chunks.push(Uint8Array.from(value));
-      body += decoder.decode(value, { stream: true });
-    }
-    if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
-    body += decoder.decode();
-    diagnostic.body(bytes);
-    let envelope: unknown;
-    try { envelope = JSON.parse(body); } catch { throw new ExtractionError("invalid_response", "Role envelope is not JSON"); }
-    diagnostic.envelope(envelope);
-    const completion = parseProviderEnvelope(envelope, profile);
-    if (completion.text.length > 32_000) throw new ExtractionError("limit", "Role JSON exceeds limit");
-    try { const parsed = JSON.parse(completion.text); retain(Buffer.concat(chunks), parsed); return parsed; } catch { throw new ExtractionError("invalid_response", "Role content is not JSON"); }
-  } catch (error) {
-    diagnostic.fail(error, controller.signal.aborted);
-    if (error instanceof ExtractionError) throw error;
-    if (controller.signal.aborted) throw new ExtractionError("timeout", "Role recovery timed out");
-    throw new ExtractionError("network", "Role request failed");
-  } finally {
-    diagnostic.settle();
-    clearTimeout(timeout);
-    controller.signal.removeEventListener("abort", cancel);
-    cancel(); reader?.releaseLock();
-    options.signal?.removeEventListener("abort", onAbort);
-  }
+  return inferCodex({ stage: "role", documentId: options.documentId, sourceHash,
+    system: SYSTEM, content, schema: roleResponseJsonSchema, deadline: Date.now() + Math.min(options.timeoutMs, inferenceTimeoutMs()), maxResultBytes: 32_000 }, profile, options);
 }

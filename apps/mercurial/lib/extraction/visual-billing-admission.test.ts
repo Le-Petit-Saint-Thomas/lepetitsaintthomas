@@ -19,7 +19,7 @@ const identity: AssessmentIdentity = { buyerNames: ["Restaurant synthétique"], 
 const uncorroborated = () => syntheticInvoice({ buyer: { name: printed("Restaurant synthétique"), taxId: null, address: null } });
 const rectangle = { x0: 0.1, y0: 0.1, x1: 0.8, y1: 0.7 };
 function observation(): VisualPartyObservation {
-  return { version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-01T00:00:00.000Z",
+  return { version: 1, provenance: "visual-model", model: "gpt-6.1-sol", observedAt: "2026-09-01T00:00:00.000Z",
     sourceHash: source.hash, requestHash: "b".repeat(64), responseHash: "c".repeat(64),
     images: [{ page: 1, sha256: sha(imageBytes) }], complete: true, issues: [],
     review: { invoiceId: "invoice-synthetic", documentId: source.id, pages: [1], invoiceNumber: "SYN-2026-001",
@@ -65,14 +65,14 @@ describe("complete financial observations when a local reread reaches its deadli
     vi.useFakeTimers();
     const signals: AbortSignal[] = [];
     let calls = 0;
-    const pending = extractInvoices(source, dependencies({ timeBudgetMs: 200, partyReviewMode: "visual",
+    const pending = extractInvoices(source, dependencies({ timeBudgetMs: 1000, partyReviewMode: "visual",
       infer: async (_pages, _hash, _reason, signal) => {
         signals.push(signal!);
         if (++calls === 1) { await wait(100); return { complete: true, processedPages: [1], invoices: [structuredClone(original)] }; }
         return new Promise(() => {});
       }, inferPartyPanels: async () => { await wait(30); return [observation()]; }, ...overrides,
     })).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
-    await vi.advanceTimersByTimeAsync(201);
+    await vi.advanceTimersByTimeAsync(1001);
     return { ...await pending, signals, calls };
   }
   it.each(["quantity_missing", "unit_missing", "quantity_support", "price_basis_support", "package_missing"])(

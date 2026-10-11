@@ -15,13 +15,11 @@ import * as buyerIdentity from "../extraction/identity";
 import * as data from "../mercurial/data";
 import { extractedInvoiceSchema, extractionResultSchema, type AssessmentIdentity, type NativePartyCatalog, type NativePartySelectionMercurial, type NativePartyObservationMercurial, type AssessedInvoice, type ExtractedInvoice, type PdfSource } from "../contracts";
 import { nativePartyPdf } from "../testing/native-party-pdf";
-import { syntheticDecisionsResponse } from "../testing/synthetic-decisions";
 import { readPdf } from "../extraction/pdf";
 import * as pdfReader from "../extraction/pdf";
 import { nativeCustomerInvoice } from "../extraction/native-customer-invoice";
 import { buildNativePartyCatalog } from "../extraction/native-party-catalog";
 import { nativePartyAtoms } from "../extraction/native-party-atoms";
-import { inferNativePartyAtomSelection } from "../extraction/native-party-atom-provider";
 import { extractInvoices } from "../extraction";
 import { nativePartyCorroboration } from "../extraction/native-party-billing";
 import { assessInvoice } from "../pricing/assessment";
@@ -30,7 +28,7 @@ import {
   enqueuePdf,
   drainImports,
   processNextImport,
-  listDocuments,
+  listDocumentPage,
   listImportIssues,
   readOriginal,
   retryDocument,
@@ -127,8 +125,8 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         claimed = true;
         await afterClaimCommit?.();
         observedNow += milliseconds;
-        clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
       }
+      clock = vi.spyOn(Date, "now").mockReturnValue(observedNow);
       return result;
     });
     return {
@@ -257,12 +255,8 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     expect(await fixture.snapshot([fixture.older.documentId, fixture.exhausted.documentId, fixture.reclaimable.documentId, fixture.target.documentId])).toEqual(foreignBefore);
   });
 
-  it.each([
-    { complete: false, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "opencode-go" as const },
-    { complete: false, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const }, { complete: true, model: "deepseek-v4.1-flash" as const, provider: "deepseek" as const },
-    { complete: false, model: "gpt-6-luna" as const, provider: "opencode-go" as const }, { complete: true, model: "gpt-6-luna" as const, provider: "opencode-go" as const },
-    { complete: false, model: "gpt-6-luna" as const, provider: "openai" as const }, { complete: true, model: "gpt-6-luna" as const, provider: "openai" as const },
-  ])("persists the real native adapter receipt through extraction and PostgreSQL ($provider $model complete=$complete)", async ({ complete, model, provider }) => {
+  it.each([false, true])("persists the real Codex native adapter receipt through extraction and PostgreSQL (complete=%s)", async complete => {
+    const model = "gpt-6.1-sol";
     const atomSeller = "FOURNISSEUR SYNTHETIQUE DES CHAMPS";
     const atomIdentity: AssessmentIdentity = { buyerNames: ["Restaurant Exemple"], buyerTaxIds: [], buyerPostalIdentities: [{
       version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant Exemple"],
@@ -317,49 +311,21 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       choice.issues = ["Synthetic unresolved source context"];
       choice.conflicts = ["Synthetic conflicting source role"];
     }
-    const wireModel = provider === "deepseek" ? "deepseek-flash" : model;
-    const envelope = (value: unknown) => JSON.stringify(model === "gpt-6-luna"
-      ? { object: "response", id: "resp-synthetic", model, status: "completed", output: [{ type: "reasoning" }, { type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(value) }] }] }
-      : { model: wireModel, choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] });
-    const raw = envelope({ complete, selection: choice });
+    const reply = { complete, selection: choice }; const raw = JSON.stringify(reply);
     const receipt = await enqueuePdf({ ...input(), bytes: pdf }, deps);
     let observed: NativePartyObservationMercurial | undefined;
     let request = ""; let imageHash = ""; let nativeCalls = 0; let financialCalls = 0;
     let extracted: unknown;
-    const providerFetch: typeof globalThis.fetch = async (url, init) => {
-      const body = JSON.parse(String(init?.body));
-      expect(body.model).toBe(wireModel);
-      expect(String(url)).toBe(provider === "deepseek" ? "https://api.deepseek.com/chat/completions" : provider === "openai" ? "https://api.openai.com/v1/responses" : `https://opencode.ai/zen/go/v1/${model === "gpt-6-luna" ? "responses" : "chat/completions"}`);
-      expect(new Headers(init?.headers).get("authorization")).toBe(provider === "deepseek" ? "Bearer synthetic-direct" : provider === "openai" ? "Bearer synthetic_openai_key_12345678901234567890" : "Bearer synthetic-key");
-      if (provider === "openai") expect(body.store).toBe(false);
-      if ((body.max_tokens ?? body.max_output_tokens) === 48000) {
-        financialCalls++;
-        return new Response(envelope({ complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: receipt.documentId }] }));
-      }
-      nativeCalls++; request = String(init?.body);
-      const parts = model === "gpt-6-luna" ? body.input[1].content : body.messages[1].content;
-      const image = model === "gpt-6-luna" ? parts.find((part: { type: string }) => part.type === "input_image").image_url
-        : parts.find((part: { type: string }) => part.type === "image_url").image_url.url;
-      imageHash = hash(Buffer.from(image.split(",")[1], "base64"));
-      return new Response(raw);
+    const codexInfer: import("../codex/contracts").CodexInferenceClient = async requestValue => {
+      if (requestValue.stage === "financial") { financialCalls++; return { complete: true, processedPages: [1], invoices: [{ ...invoice, documentId: receipt.documentId }] }; }
+      expect(requestValue.stage).toBe("native-party-atom"); nativeCalls++; request = JSON.stringify(requestValue);
+      const image = requestValue.content.find(part => part.type === "image_url")!;
+      if (image.type !== "image_url") throw Error("Missing test image");
+      imageHash = hash(Buffer.from(image.image_url.url.split(",")[1]!, "base64")); return reply;
     };
-    vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-key");
-    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct");
-    vi.stubEnv("OPENAI_API_KEY", "synthetic_openai_key_12345678901234567890");
-    vi.stubEnv("OPENAI_API_REGION", "global");
-    vi.stubEnv("MERCURIAL_SCREENING_PROVIDER", provider === "openai" ? "openai-decisions" : undefined);
-    let screeningCalls = 0;
-    // Explicit worker choice survives an opposing server environment.
-    vi.stubEnv("INVOICE_AI_PROVIDER", provider === "deepseek" ? "opencode-go" : "deepseek");
-    await processNextImport(context, { ...deps, provider, model, providerFetch, assess: assessInvoice, identity: atomIdentity,
-      screeningFetch: async (url, init) => {
-        screeningCalls++;
-        expect(String(url)).toBe("https://api.openai.com/v1/decisions");
-        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer synthetic_openai_key_12345678901234567890");
-        return new Response(JSON.stringify(syntheticDecisionsResponse()), { headers: { "content-type": "application/json" } });
-      },
+    await processNextImport(context, { ...deps, codexInfer, assess: assessInvoice, identity: atomIdentity,
       extract: async (source, options) => {
-        expect(options?.provider).toBe(provider); expect(options?.model).toBe(model); expect(options?.providerFetch).toBe(providerFetch);
+        expect(options?.provider).toBe("codex-subscription"); expect(options?.model).toBe(model); expect(options?.codexInfer).toBe(codexInfer);
         const result = await extractInvoices(source, options);
         const parsed = extractionResultSchema.parse(JSON.parse(JSON.stringify(result)));
         extracted = parsed.invoices[0];
@@ -373,25 +339,18 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const stored = await fresh.mercurialInvoice.findFirstOrThrow({ where: { establishmentId: context.establishmentId, documentId: receipt.documentId } })
       .finally(() => fresh.$disconnect());
     const loaded = extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(stored.extracted)));
-    expect(screeningCalls).toBe(provider === "openai" ? 1 : 0);
-    if (provider === "openai") {
-      expect(loaded.invoiceScreening).toMatchObject({ provider: "openai-decisions", model: "gpt-6-luna", region: "global", documentId: receipt.documentId, sourceHash: hash(pdf), images: [{ page: 1 }] });
-      expect(loaded.invoiceScreening).toEqual((extracted as ExtractedInvoice).invoiceScreening);
-      expect(JSON.stringify(await listDocuments(context, { db }))).not.toContain("invoiceScreening");
-    }
     expect(loaded.nativePartyObservation).toMatchObject({ version: 2, complete, provenance: "native-anchored-model-role",
       sourceHash: hash(pdf), catalogHash: catalog.catalogHash, imageHash, requestHash: hash(request), responseHash: hash(raw),
       model, documentId: receipt.documentId, invoiceId: invoice.id, page: 1, selection: choice });
     expect(loaded.nativePartyObservation).toEqual(observed);
     expect(loaded).toEqual(extracted);
     expect(loaded.sourceContext!.providerModel).toBe(model);
-    vi.stubEnv("OPENCODE_GO_MODEL", model === "gpt-6-luna" ? "deepseek-v4.1-flash" : "gpt-6-luna");
     expect(loaded.nativePartyReviewRequested).toBe(true);
     expect(loaded.nativePartySource).toEqual(catalog);
     expect(nativePartyCorroboration(loaded, atomIdentity).supported).toBe(complete);
     expect(assessInvoice(loaded, atomIdentity).lines[0]!.unitPrice).toBe(complete ? "10.00000000" : null);
     expect(stored.status === "accepted").toBe(complete);
-    const publicJson = JSON.stringify(await listDocuments(context, deps));
+    const publicJson = JSON.stringify((await listDocumentPage(context, {}, deps)).documents);
     expect(publicJson).not.toMatch(/nativeParty|catalogHash|requestHash|responseHash|Synthetic unresolved|Synthetic conflicting|synthetic-secret|FOURNISSEUR/);
     const prices = await getMercuriale(context, "2026-09-30", db);
     expect(prices.some(row => row.unitPrice !== null)).toBe(complete);
@@ -502,7 +461,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         where: { establishmentId: context.establishmentId },
       }),
     ).toBe(1);
-    expect((await listDocuments(context, deps))[0].task?.status).toBe(
+    expect((await listDocumentPage(context, {}, deps)).documents[0].task?.status).toBe(
       "completed",
     );
   });
@@ -531,7 +490,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         where: { establishmentId: context.establishmentId },
       }),
     ).toBe(1);
-    expect((await listDocuments(context, deps))[0].task?.attempts).toBe(2);
+    expect((await listDocumentPage(context, {}, deps)).documents[0].task?.attempts).toBe(2);
   });
   it("keeps original and fails closed for partial extraction", async () => {
     const r = await enqueuePdf(input(), deps);
@@ -547,7 +506,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         where: { establishmentId: context.establishmentId },
       }),
     ).toBe(0);
-    expect((await listDocuments(context, deps))[0]).toMatchObject({
+    expect((await listDocumentPage(context, {}, deps)).documents[0]).toMatchObject({
       status: "failed",
       task: { lastErrorCode: "incomplete" },
     });
@@ -564,7 +523,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const reader = vi.spyOn(pdfReader, "readPdf").mockResolvedValueOnce([{ page: 1, text: syntheticNativeCustomerText, image: null }]);
     try {
       await expect(retryDocument(context, receipt.documentId, { ...deps, identity: syntheticNativeCustomerIdentity })).resolves.toMatchObject({ ...receipt, status: "queued" });
-      expect((await listDocuments(context, deps))[0]).toMatchObject({ status: "queued", task: { attempts: 1, lastErrorCode: "invalid_response" } });
+      expect((await listDocumentPage(context, {}, deps)).documents[0]).toMatchObject({ status: "queued", task: { attempts: 1, lastErrorCode: "invalid_response" } });
       expect((await readOriginal(context, receipt.documentId, deps)).bytes).toEqual(input().bytes);
     } finally { reader.mockRestore(); }
   });
@@ -580,7 +539,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         if (condition === "revision") await db!.$executeRaw`UPDATE import_task SET revision=revision+1 WHERE id=${receipt.taskId}`;
         return condition === "source_hash" ? Buffer.from("%PDF-another-original") : bytes.get(locator.slice(3))!;
       } })).rejects.toMatchObject({ status: 409 });
-      expect((await listDocuments(context, deps))[0]?.task?.status).toBe("failed");
+      expect((await listDocumentPage(context, {}, deps)).documents[0]?.task?.status).toBe("failed");
     } finally { reader.mockRestore(); }
   });
   const savedVisualIdentity: AssessmentIdentity = { ...syntheticNativeCustomerIdentity,
@@ -610,7 +569,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     expect(extract).not.toHaveBeenCalled();
     const after = await db!.mercurialInvoice.findFirstOrThrow({ where: { id: before.id } });
     expect(after).toMatchObject({ status: "accepted", extracted: before.extracted, identityKey: before.identityKey });
-    expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
+    expect((await listDocumentPage(context, {}, deps)).documents[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
     expect((await getMercuriale(context, "2026-09-01", db)).map(row => row.unitPrice).sort()).toEqual(["1.1", "3"]);
   });
   it.each(["native_obligation", "missing_visual", "opaque_issue"])("retains saved %s during reassessment", async condition => {
@@ -669,7 +628,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     expect(await getMercuriale(context, "2026-09-30", db)).toMatchObject([
       { description: "Café synthétique", unitPrice: "24.42" },
     ]);
-    expect((await listDocuments(context, deps))[0].task).toMatchObject({
+    expect((await listDocumentPage(context, {}, deps)).documents[0].task).toMatchObject({
       status: "completed", attempts: 1, lastErrorCode: null,
     });
   });
@@ -739,7 +698,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     expect(await db!.mercurialInvoiceLine.count({
       where: { establishmentId: context.establishmentId },
     })).toBe(0);
-    expect((await listDocuments(context, deps))[0].task?.status).toBe("failed");
+    expect((await listDocumentPage(context, {}, deps)).documents[0].task?.status).toBe("failed");
   });
   it("bounds transient retries and suspends quota errors without leaking payloads", async () => {
     const r = await enqueuePdf(input(), deps);
@@ -754,7 +713,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       await db!
         .$executeRaw`UPDATE import_task SET "nextAttemptAt"=NOW() WHERE id=${r.taskId}`;
     }
-    expect((await listDocuments(context, deps))[0].task).toMatchObject({
+    expect((await listDocumentPage(context, {}, deps)).documents[0].task).toMatchObject({
       status: "failed",
       attempts: 3,
       lastErrorCode: "network",
@@ -767,11 +726,11 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         throw new ExtractionError("suspended", "SECRET");
       },
     });
-    expect(JSON.stringify(await listDocuments(context, deps))).not.toContain(
+    expect(JSON.stringify((await listDocumentPage(context, {}, deps)).documents)).not.toContain(
       "SECRET",
     );
     expect(
-      (await listDocuments(context, deps)).some(
+      (await listDocumentPage(context, {}, deps)).documents.some(
         (d) => d.status === "suspended",
       ),
     ).toBe(true);
@@ -840,7 +799,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     await db!
       .$executeRaw`UPDATE import_task SET status='processing',attempts=3,"leaseToken"='dead',"leaseUntil"=NOW()-INTERVAL '1 second' WHERE id=${r.taskId}`;
     expect(await processNextImport(context, deps)).toBeNull();
-    expect((await listDocuments(context, deps))[0]).toMatchObject({
+    expect((await listDocumentPage(context, {}, deps)).documents[0]).toMatchObject({
       status: "failed",
       task: { lastErrorCode: "timeout" },
     });
@@ -858,7 +817,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const clock = elapsedAfterClaim(0);
     const work = processNextImport(context, {
       ...deps,
-      timeLimitMs: 245_000,
+      timeLimitMs: 925_000,
       extract: async (source, options) => {
         extractionSignal = options?.signal;
         extractionBudget = options?.timeBudgetMs;
@@ -868,27 +827,31 @@ suite("durable PDF imports (real PostgreSQL)", () => {
         return extract(source);
       },
     }).finally(() => clock.restore());
-    await started;
-    // The timer is created after extraction starts. Restore Prisma's real
-    // timers before the expiry invokes the failure transaction.
-    vi.advanceTimersByTime(245_000);
-    vi.useRealTimers();
-    const result = await work;
-    expect(result?.status).toBe("queued");
-    expect(extractionSignal?.aborted).toBe(true);
-    expect(extractionBudget).toBe(240_000);
-    finish();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(
-      await db!.mercurialInvoice.count({
-        where: { establishmentId: context.establishmentId },
-      }),
-    ).toBe(0);
-    expect((await listDocuments(context, deps))[0].task?.lastErrorCode).toBe(
-      "timeout",
-    );
+    try {
+      await started;
+      // Let the deadline wrapper install its timer after the extractor yields.
+      await Promise.resolve();
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      // Restore Prisma's real timers before expiry invokes the failure transaction.
+      vi.advanceTimersByTime(925_000);
+      vi.useRealTimers();
+      const result = await work;
+      expect(result?.status).toBe("queued");
+      expect(extractionSignal?.aborted).toBe(true);
+      expect(extractionBudget).toBe(900_000);
+      finish();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(
+        await db!.mercurialInvoice.count({
+          where: { establishmentId: context.establishmentId },
+        }),
+      ).toBe(0);
+      expect((await listDocumentPage(context, {}, deps)).documents[0].task?.lastErrorCode).toBe(
+        "timeout",
+      );
+    } finally { finish(); vi.useRealTimers(); clock.restore(); }
   });
-  it.each([244_000, undefined, 300_000])("keeps a full extraction window after bounded claim/setup with budget %s", async timeLimitMs => {
+  it.each([904_000, undefined, 1_000_000])("keeps a full extraction window after bounded claim/setup with budget %s", async timeLimitMs => {
     const receipt = await enqueuePdf(input("claim-budget"), deps);
     const clock = elapsedAfterClaim(1_500);
     const identity = vi.spyOn(buyerIdentity, "configuredAssessmentIdentity").mockImplementationOnce(() => {
@@ -906,10 +869,10 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       expect(result?.status).toBe("completed");
       expect(extractor).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: receipt.documentId }),
-        expect.objectContaining({ timeBudgetMs: 240_000 }),
+        expect.objectContaining({ timeBudgetMs: 900_000 }),
       );
       expect(extractorReads).toBe(1);
-      expect((await listDocuments(context, deps))[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
+      expect((await listDocumentPage(context, {}, deps)).documents[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
     } finally { identity.mockRestore(); clock.restore(); }
   });
 
@@ -926,13 +889,13 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
     });
     expect(task).toMatchObject({ status: "failed", attempts: 1, lastErrorCode: "internal_error", leaseToken: null, leaseUntil: null });
-    expect((await listDocuments(context, deps))[0]?.status).toBe("failed");
+    expect((await listDocumentPage(context, {}, deps)).documents[0]?.status).toBe("failed");
     expect(await db!.mercurialInvoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
   });
 
   it.each([
-    { elapsed: 245_000, priorAttempts: 0 },
-    { elapsed: 246_000, priorAttempts: 2 },
+    { elapsed: 925_000, priorAttempts: 0 },
+    { elapsed: 926_000, priorAttempts: 2 },
   ])("returns an unstarted claim to the queue after a $elapsed ms commit", async ({ elapsed, priorAttempts }) => {
     const receipt = await enqueuePdf(input("expired-claim"), deps);
     if (priorAttempts) await db!.mercurialImportTask.update({
@@ -942,14 +905,14 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const clock = elapsedAfterClaim(elapsed);
     const extractor = vi.fn(extract);
     try {
-      const result = await processNextImport(context, { ...deps, timeLimitMs: 245_000, extract: extractor });
+      const result = await processNextImport(context, { ...deps, timeLimitMs: 925_000, extract: extractor });
       expect(result).toBeNull();
       expect(extractor).not.toHaveBeenCalled();
       const task = await db!.mercurialImportTask.findUniqueOrThrow({
         where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
       });
       expect(task).toMatchObject({ status: "queued", attempts: priorAttempts, lastErrorCode: null, leaseToken: null, leaseUntil: null });
-      expect((await listDocuments(context, deps))[0]?.status).toBe("queued");
+      expect((await listDocumentPage(context, {}, deps)).documents[0]?.status).toBe("queued");
       expect(await db!.mercurialInvoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
     } finally { clock.restore(); }
   });
@@ -988,7 +951,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       let clock: ReturnType<typeof vi.spyOn> | undefined;
       const wrapped = { ...tx, mercurialDocument: { ...tx.mercurialDocument, update: async (args: Parameters<typeof tx.mercurialDocument.update>[0]) => {
         const result = await tx.mercurialDocument.update(args);
-        clock = vi.spyOn(Date, "now").mockReturnValue(initialNow + 245_000);
+        clock = vi.spyOn(Date, "now").mockReturnValue(initialNow + 925_000);
         return result;
       } } };
       try { return await operation(wrapped as never); }
@@ -1006,7 +969,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   it.each(["stolen_token", "expired_lease", "changed_attempts"] as const)("does not refund an unstarted attempt across a %s fence", async changedFence => {
     const receipt = await enqueuePdf(input(`refund-fence-${changedFence}`), deps);
     let taskAfterTakeover: unknown;
-    const clock = elapsedAfterClaim(4_001, async () => {
+    const clock = elapsedAfterClaim(24_001, async () => {
       taskAfterTakeover = await db!.mercurialImportTask.update({
         where: { establishmentId_id: { establishmentId: context.establishmentId, id: receipt.taskId } },
         data: changedFence === "stolen_token" ? { leaseToken: "synthetic-takeover" }
@@ -1019,7 +982,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       expect(await processNextImport(context, { ...deps, extract: extractor })).toEqual({ ...receipt, status: "processing" });
       expect(extractor).not.toHaveBeenCalled();
       expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toEqual(taskAfterTakeover);
-      expect((await listDocuments(context, deps))[0]?.status).toBe("processing");
+      expect((await listDocumentPage(context, {}, deps)).documents[0]?.status).toBe("processing");
     } finally { clock.restore(); }
   });
 
@@ -1039,19 +1002,19 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       await started;
       // Advance only the worker timer, then restore real timers before any
       // completion/failure transaction starts. PostgreSQL keeps its own clock.
-      vi.advanceTimersByTime(210_000);
+      vi.advanceTimersByTime(810_000);
       vi.useRealTimers();
       release();
       const result = await work;
       expect(result).toMatchObject({ processed: 1, pending: 0, suspended: false });
-      expect((await listDocuments(context, deps)).find(document => document.id === receipt.documentId)?.status).toBe("completed");
+      expect((await listDocumentPage(context, {}, deps)).documents.find(document => document.id === receipt.documentId)?.status).toBe("completed");
     } finally { release(); vi.useRealTimers(); }
   });
 
   it("rejects cross tenant reads and redacts internal originals and extraction", async () => {
     const r = await enqueuePdf(input(), deps);
     await processNextImport(context, deps);
-    expect(JSON.stringify(await listDocuments(context, deps))).not.toMatch(
+    expect(JSON.stringify((await listDocumentPage(context, {}, deps)).documents)).not.toMatch(
       /storageLocator|contentHash|rawText|r2:/,
     );
     const foreign = { ...context, establishmentId: randomUUID() };

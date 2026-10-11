@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import * as command from '@pulumi/command';
 import * as pulumi from '@pulumi/pulumi';
 
@@ -12,7 +10,7 @@ import type { MercurialHost } from './mercurial-runtime.js';
 interface MailboxScheduleConfig {
   enabled: boolean;
   reconcileGeneration: string;
-  runner: 'http' | 'codex';
+  runner: 'codex';
 }
 
 const invalid: (field: string) => never = (field) => {
@@ -44,12 +42,8 @@ export const readMercurialMailboxScheduleConfig = (
   if (!runtime) {
     invalid('requires enabled mercurialRuntime');
   }
-  const runner = raw.runner ?? 'http';
-  if (
-    (runner !== 'http' && runner !== 'codex') ||
-    raw.runner === null ||
-    (runner === 'codex' && !hasCodex)
-  ) {
+  const runner = raw.runner ?? 'codex';
+  if (runner !== 'codex' || raw.runner === null || !hasCodex) {
     invalid('runner');
   }
   return {
@@ -71,31 +65,11 @@ export const createMercurialMailboxSchedule = (
   }
   const artifacts = readHetznerArtifacts([
     'scripts/install-mercurial-mailboxes.sh',
-    'scripts/sync-mercurial-mailboxes.py',
-    `systemd/lpst-mercurial-mailboxes${config.runner === 'codex' ? '-codex' : ''}.service`,
-    `systemd/lpst-mercurial-mailboxes${config.runner === 'codex' ? '-codex' : ''}.timer`,
+    'systemd/lpst-mercurial-mailboxes.service',
+    'systemd/lpst-mercurial-mailboxes.timer',
   ]);
-  if (config.runner === 'codex') {
-    if (!codex) {
-      invalid('requires installed Codex runtime');
-    }
-    artifacts.files = Object.fromEntries(
-      Object.entries(artifacts.files).map(([name, value]) => [
-        name.replace('mailboxes-codex', 'mailboxes'),
-        value,
-      ])
-    );
-    artifacts.payloadSha256 = createHash('sha256')
-      .update(
-        Object.keys(artifacts.files)
-          .toSorted()
-          .map(
-            (name) =>
-              `${name}\0${createHash('sha256').update(artifacts.files[name]).digest('hex')}\n`
-          )
-          .join('')
-      )
-      .digest('hex');
+  if (!codex) {
+    invalid('requires installed Codex runtime');
   }
   const names = Object.keys(artifacts.files).toSorted();
   const operation = `# LPST Mercurial mailbox reconciliation generation ${config.reconcileGeneration}
@@ -148,7 +122,7 @@ timeout --signal=TERM --kill-after=30 600 bash "$work/payload/scripts/install-me
     {
       additionalSecretOutputs: ['stdout', 'stderr'],
       customTimeouts: { create: '15m', update: '15m' },
-      dependsOn: codex ? [runtime, codex] : [runtime],
+      dependsOn: [runtime, codex],
       // Command 1.2.1 replaces trigger changes; command bytes drive safe updates.
       ignoreChanges: ['triggers'],
       protect: true,

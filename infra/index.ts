@@ -8,10 +8,6 @@ import {
   readMercurialMailboxScheduleConfig,
 } from './src/mercurial-mailbox-schedule.js';
 import { createMercurialRuntime, readMercurialRuntimeConfig } from './src/mercurial-runtime.js';
-import {
-  createMercurialScreening,
-  readMercurialScreeningConfig,
-} from './src/mercurial-screening.js';
 import { readMonitoringConfig } from './src/monitoring-config.js';
 import { createMonitoringRuntime } from './src/monitoring-runtime.js';
 import { createMonitoringInfrastructure } from './src/monitoring.js';
@@ -25,7 +21,6 @@ const mercurialMailboxScheduleConfig = readMercurialMailboxScheduleConfig(
   !!mercurialCodexConfig
 );
 const mercurialGoogleConfig = readMercurialGoogleConfig();
-const mercurialScreeningConfig = readMercurialScreeningConfig();
 const host = createHetzner(config);
 const storage = createCloudflare(config);
 
@@ -36,9 +31,6 @@ export const { menusBucketName } = storage;
 export const { backupsBucketName } = storage;
 export const { r2Endpoint } = storage;
 export const { menusPublicBaseUrl } = storage;
-export const mercurialScreening = mercurialScreeningConfig
-  ? createMercurialScreening(mercurialScreeningConfig, config.cloudflareAccountId)
-  : undefined;
 const google = createMercurialGoogle(mercurialGoogleConfig, mercurialRuntimeConfig);
 export const mercurialGoogle = google.outputs;
 const mercurialRuntime = createMercurialRuntime(google.runtime, host, google.gmailApi);

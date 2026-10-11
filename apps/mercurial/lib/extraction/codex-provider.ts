@@ -8,7 +8,9 @@ let configuredClient: { socketPath: string; spoolPath: string; client: CodexInfe
 
 /** The bridge proves completion; stage validators retain all source authority. */
 export async function dispatchCodexInference(request: CodexInferenceRequest, client?: CodexInferenceClient, signal?: AbortSignal): Promise<unknown> {
-  const budget = Math.min(480_000, request.deadline - Date.now());
+  const now = Date.now();
+  const deadline = Math.min(request.deadline, now + 480_000);
+  const budget = deadline - now;
   if (!Number.isFinite(budget) || budget <= 0 || signal?.aborted) throw new ExtractionError("timeout", "Codex inference deadline exhausted");
   if (!Number.isSafeInteger(request.maxResultBytes) || request.maxResultBytes <= 0 || request.maxResultBytes > 350_000
     || !/^[a-f0-9]{64}$/.test(request.sourceHash) || !request.documentId || request.documentId.length > 200)
@@ -28,7 +30,7 @@ export async function dispatchCodexInference(request: CodexInferenceRequest, cli
   const interrupted = new Promise<never>((_, reject) => { rejectAbort = () => reject(new ExtractionError("timeout", "Codex inference cancelled")); controller.signal.addEventListener("abort", rejectAbort, { once: true }); });
   try {
     if (signal?.aborted) abort();
-    const value = await Promise.race([client({ ...request, deadline: Date.now() + budget }, controller.signal), interrupted]);
+    const value = await Promise.race([client({ ...request, deadline }, controller.signal), interrupted]);
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Codex inference cancelled");
     const raw = JSON.stringify(value);
     if (raw === undefined) throw new ExtractionError("invalid_response", "Codex returned no JSON");

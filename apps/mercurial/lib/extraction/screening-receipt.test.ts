@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { extractedInvoiceSchema } from "../contracts";
 import { syntheticInvoice } from "../test-fixtures/mercurial";
 import { invoiceScreeningReceiptSchema, type InvoiceScreeningReceipt } from "./screening-receipt";
-import { qualifiedClefNonInvoice } from "./clef-skip";
 
 const receipt = (): InvoiceScreeningReceipt => ({ version: 1, provider: "openai-decisions", model: "gpt-6-luna", region: "global",
   documentId: "document-synthetic", sourceHash: "a".repeat(64), observedAt: "2026-10-08T00:00:00.000Z", identityPolicyHash: "b".repeat(64),
@@ -16,7 +15,6 @@ const receipt = (): InvoiceScreeningReceipt => ({ version: 1, provider: "openai-
       probabilities: { readable: 0.85, partially_readable: 0.05, unreadable: 0.05, uncertain: 0.05 } },
     usage: { inputTokens: 120, outputTokens: 0, totalTokens: 120, cachedInputTokens: 0, cacheWriteInputTokens: 0, reasoningOutputTokens: 0 } },
 });
-const marketing = [{ page: 1, image: null, text: "Document publicitaire\nCatalogue promotionnel synthétique\nOffre valable du 01/10/2026 au 31/10/2026\nSans valeur contractuelle" }];
 const source = { id: "document-synthetic", hash: "a".repeat(64) };
 const invalidReceipts: [string, (value: InvoiceScreeningReceipt) => unknown][] = [
   ["unrecognized provider", value => ({ ...value, provider: "clef" })],
@@ -36,13 +34,11 @@ describe("private screening receipt compatibility and membership", () => {
   it("reloads the private Decisions audit without introducing financial fields", () => {
     const stored = syntheticInvoice({ invoiceScreening: receipt() });
     expect(extractedInvoiceSchema.parse(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
-    expect(qualifiedClefNonInvoice(source, marketing, receipt())?.kind).toBe("non_invoice");
   });
 
-  it.each(invalidReceipts)("cannot authorize a native skip with %s", (_reason, corrupt) => {
+  it.each(invalidReceipts)("rejects a corrupt historical audit with %s", (_reason, corrupt) => {
     const value = corrupt(receipt());
     expect(invoiceScreeningReceiptSchema.safeParse(value).success).toBe(false);
-    expect(qualifiedClefNonInvoice(source, marketing, value as InvoiceScreeningReceipt)).toBeNull();
   });
 
   it("continues to load a historical Clef receipt under its original field and model", () => {

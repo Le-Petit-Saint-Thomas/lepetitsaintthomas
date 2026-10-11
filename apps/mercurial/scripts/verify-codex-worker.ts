@@ -28,7 +28,6 @@ async function main() {
       MERCURIAL_URL: 'https://mercurial.synthetic.example',
       AUTH_ALLOWED_DOMAIN: 'lepetitsaintthomas.com',
       GOOGLE_CLIENT_ID: 'synthetic-client', GOOGLE_CLIENT_SECRET: 'synthetic-secret',
-      INVOICE_AI_PROVIDER: 'codex-subscription', INVOICE_AI_REASONING_EFFORT: 'max',
     },
   });
   assert.match(imports.stdout, /Worker pipeline imports resolved/);

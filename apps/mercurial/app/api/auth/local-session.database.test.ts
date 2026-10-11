@@ -118,11 +118,11 @@ suite("local Better Auth with the real Prisma adapter", () => {
     expect(await database!.establishmentMember.findMany({ where: { userId: session!.user.id }, select: { establishmentId: true, role: true } }))
       .toEqual([{ establishmentId: context.establishmentId, role: "owner" }]);
     const { getMercuriale, listInventories } = await import("../../../lib/inventory");
-    const { listDocuments } = await import("../../../lib/imports");
+    const { listDocumentPage } = await import("../../../lib/imports");
     const { listMercurialGmailConnections } = await import("../../../lib/imports/gmail");
     expect(await getMercuriale(context, "2026-10-06", database!)).toEqual([]);
     expect(await listInventories(context, database!)).toEqual([]);
-    expect(await listDocuments(context, { db: database! })).toEqual([]);
+    expect((await listDocumentPage(context, {}, { db: database! })).documents).toEqual([]);
     expect(await listMercurialGmailConnections(context, { db: database! })).toEqual([]);
   });
 

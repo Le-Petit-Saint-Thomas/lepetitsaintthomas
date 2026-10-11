@@ -7,14 +7,14 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 const context = new AsyncLocalStorage<LogContext>();
 const ephemeralKey = randomBytes(32);
 type LogContext = { requestId: string; jobId?: string; parentJobId?: string; actorRef?: string; tenantRef?: string; connectionRef?: string; documentRef?: string; taskRef?: string };
-const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.provider", "ai.provider.capture.event", "ai.provider.capture", "document.original", "inventory.export"] as const;
+const events = ["http.request", "authorization.denied", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.revoke", "pdf.upload", "pdf.import", "pdf.extract", "pdf.retry", "ai.provider", "ai.provider.capture.event", "ai.provider.capture", "document.original", "inventory.export"] as const;
 export type LogEvent = typeof events[number];
 const outcomes = ["started", "success", "failed", "partial", "review", "duplicate", "skipped", "denied", "conflict", "continued"] as const;
-const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "initial_sync", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "mutation", "export"] as const;
+const stages = ["request", "authorization", "oauth_state", "token_exchange", "profile", "connection", "listing", "message", "attachment", "storage", "extraction", "embedded", "javascript", "ocr", "classification", "structure", "verification", "mutation", "export"] as const;
 const actions = ["approve-line", "reject-line", "approve-document", "reject-document", "correct-line", "set-stock", "create-product", "update-product", "save-snapshot", "close-snapshot", "reopen-snapshot"] as const;
 const reasons = ["unauthenticated", "forbidden", "not_found", "invalid_input", "too_large", "ocr_unavailable", "encrypted", "corrupt", "empty", "sparse_text", "deadline", "upstream", "revision_conflict", "lease_busy", "reconnect_required", "history_expired", "unknown"] as const;
 const counters = ["bytes", "files", "pages", "lines", "reviewLines", "confirmedLines", "processedMessages", "totalMessages", "discoveredDocuments", "importedDocuments", "duplicateDocuments", "failures", "attempted", "completed", "failed", "continued", "deferred", "processed", "matched", "created", "confirmed", "remaining", "counted", "uncounted", "zeroCounts"] as const;
-const routes = ["auth", "auth.guard", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "gmail.cron", "mercurial.api"] as const;
+const routes = ["auth", "auth.guard", "pdf.upload", "pdf.retry", "document.original", "inventory.export", "gmail.list", "gmail.connect", "gmail.callback", "gmail.disconnect", "gmail.sync", "mercurial.api"] as const;
 export type LogFields = {
   outcome: typeof outcomes[number]; stage?: typeof stages[number]; action?: typeof actions[number]; reason?: typeof reasons[number];
   route?: typeof routes[number];
@@ -36,10 +36,6 @@ export function setLogContext(values: Partial<Omit<LogContext, "requestId">>): v
 export function requestId(): string | undefined { return context.getStore()?.requestId; }
 export function withRequestLogContext<T>(work: () => Promise<T>): Promise<T> {
   return context.run({ requestId: randomUUID(), jobId: randomUUID() }, work);
-}
-export function bindLogContext<T>(work: () => Promise<T>): () => Promise<T> {
-  const scope = { ...context.getStore(), requestId: requestId() ?? randomUUID() };
-  return () => context.run({ ...scope }, work);
 }
 
 const errorNames = new Set(["Error", "TypeError", "SyntaxError", "RangeError", "AbortError", "TimeoutError", "GmailApiError", "PrismaClientKnownRequestError", "PrismaClientInitializationError", "PrismaClientUnknownRequestError", "APIError", "APIConnectionError", "APIConnectionTimeoutError"]);
@@ -109,7 +105,7 @@ export function logEvent(event: LogEvent, fields: LogFields): boolean {
   } catch { return false; /* Observability must never turn an accepted write into a failed request. */ }
 }
 
-/** A job keeps its request correlation through nested work and Next after() callbacks. */
+/** A job keeps its request correlation through nested work. */
 export function observe<T>(event: LogEvent, fields: Omit<LogFields, "outcome">, work: () => Promise<T>, summarize?: (result: T) => LogFields): Promise<T> {
   const parent = context.getStore();
   return context.run({ ...parent, requestId: parent?.requestId ?? randomUUID(), parentJobId: parent?.jobId, jobId: randomUUID() }, async () => {

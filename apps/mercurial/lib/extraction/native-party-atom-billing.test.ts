@@ -973,7 +973,7 @@ describe("native atom party corroboration", () => {
   });
 
   it.each([
-    ["footer-only IDs", (invoice: ExtractedInvoice, selection: NativePartySelectionMercurial) => { selection.issuerNameAddressAtomIds = selection.issuerNameAddressAtomIds.slice(1); }],
+    ["footer-only IDs", (_invoice: ExtractedInvoice, selection: NativePartySelectionMercurial) => { selection.issuerNameAddressAtomIds = selection.issuerNameAddressAtomIds.slice(1); }],
     ["seller tax mismatch", (invoice: ExtractedInvoice) => { invoice.seller.taxId = printed("FR00987654321"); }],
     ["personal buyer", (invoice: ExtractedInvoice) => { invoice.buyer.name = printed("Mme Camille"); }],
     ["foreign buyer", (invoice: ExtractedInvoice) => { invoice.buyer.name = printed("Restaurant Etranger"); }],

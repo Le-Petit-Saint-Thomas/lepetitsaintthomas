@@ -173,8 +173,6 @@ services:
         format: raw
     environment:
       NODE_ENV: production
-      INVOICE_AI_PROVIDER: codex-subscription
-      INVOICE_AI_REASONING_EFFORT: max
       MERCURIAL_CODEX_SOCKET: /bridge/runner.sock
       MERCURIAL_CODEX_SPOOL: /bridge/spool
     working_dir: /worker/apps/mercurial

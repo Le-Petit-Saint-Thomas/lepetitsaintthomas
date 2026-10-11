@@ -22,13 +22,13 @@ For each invoice, include its complete printed monetary summary block in invoice
 
 Every observed quote must cite its actual original PDF page within its own invoice.pages. Establish continuation ownership from the printed source. Never renumber pages or reassign a quote to another page to pass validation. Retain ambiguity and existing source-ownership holds.`;
 
-/** Target only the explicitly selected ordinary OpenAI financial request. */
-export function renderOpenAiFinancialSystem(legacySystem: string, strictSchema: Readonly<Record<string, unknown>>): string {
+/** Bind the required financial schema and complete source rules. */
+function renderFinancialSystem(legacySystem: string, strictSchema: Readonly<Record<string, unknown>>): string {
   const count = (text: string) => legacySystem.split(text).length - 1;
   const block = /<OUTPUT_JSON_SCHEMA>[\s\S]*?<\/OUTPUT_JSON_SCHEMA>/g;
   if (count("<OUTPUT_JSON_SCHEMA>") !== 1 || count("</OUTPUT_JSON_SCHEMA>") !== 1
     || [...legacySystem.matchAll(block)].length !== 1 || count(optionalMeasurements) !== 1 || count(optionalNonBilled) !== 1)
-    throw new ExtractionError("invalid_response", "OpenAI financial instruction template changed");
+    throw new ExtractionError("invalid_response", "Codex financial instruction template changed");
   return legacySystem
     .replace(block, () => `<OUTPUT_JSON_SCHEMA>\n${JSON.stringify(strictSchema)}\n</OUTPUT_JSON_SCHEMA>`)
     .replace(optionalMeasurements, "The required nonContentMeasurements array records source-supported object attributes separately from product contents. Use [] when no supported non-content measurement is established.")
@@ -38,7 +38,7 @@ export function renderOpenAiFinancialSystem(legacySystem: string, strictSchema: 
 /** The subscription worker retains the same observations and validators, but
  * quantity cells and native informational rows need their own quotation scope. */
 export function renderCodexFinancialSystem(legacySystem: string, strictSchema: Readonly<Record<string, unknown>>): string {
-  const system = renderOpenAiFinancialSystem(legacySystem, strictSchema);
+  const system = renderFinancialSystem(legacySystem, strictSchema);
   const generalTableLead = "For table evidence, quote the complete literal table heading";
   if (system.split(generalTableLead).length !== 2)
     throw new ExtractionError("invalid_response", "Codex financial quotation template changed");

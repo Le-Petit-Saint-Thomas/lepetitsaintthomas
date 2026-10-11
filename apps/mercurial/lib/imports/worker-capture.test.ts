@@ -9,14 +9,13 @@ import { logRef, withRequestLogContext } from "../server-log";
 vi.mock("server-only", () => ({}));
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
+const wire = (value: { complete: boolean; processedPages: number[]; invoices: any[] }) => ({ ...value, invoices: value.invoices.map(invoice => ({ ...invoice, nonBilledAmounts: invoice.nonBilledAmounts ?? [], lines: (invoice.lines ?? []).map((line: any) => ({ ...line, nonContentMeasurements: line.nonContentMeasurements ?? [] })), charges: (invoice.charges ?? []).map((line: any) => ({ ...line, nonContentMeasurements: line.nonContentMeasurements ?? [] })) })) });
 const context = { userId: "synthetic-user", establishmentId: "synthetic-tenant" };
-const envelope = (content: unknown) => JSON.stringify({ model: "deepseek-flash", choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] });
 
 async function run(options: { deps?: ImportDependencies; failure?: "fence" | "rollback" | "commit"; conflict?: boolean; loggerFailure?: boolean; commitMetadata?: object; bytes?: Uint8Array; beforeCommit?: () => Promise<void> } = {}) {
-  vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-only");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-mapping-key");
   const lines: string[] = []; const writes: any[] = []; const sql: string[] = [];
-  let committed = false; let transaction = 0; let query = 0;
+  let committed = false; let query = 0;
   for (const method of ["info", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation(line => {
     if (JSON.parse(line).event === "ai.provider.capture") {
       expect(committed).toBe(true);
@@ -28,22 +27,21 @@ async function run(options: { deps?: ImportDependencies; failure?: "fence" | "ro
   const tx = {
     $queryRaw: async (parts: TemplateStringsArray) => { sql.push(parts.join("?")); return ++query === 1 ? [] : [{ id: "task-synthetic", documentId: "document-synthetic", attempts: 1, revision: 7 }]; },
     $executeRaw: async () => options.failure === "fence" ? 0 : 1,
-    mercurialDocument: { findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: createHash("sha256").update(bytes).digest("hex"), storageLocator: "synthetic-private" }), update: async (arg: any) => { writes.push(arg); return { ...arg.data }; } },
+    mercurialDocument: { findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: createHash("sha256").update(bytes).digest("hex"), storageLocator: "synthetic-private", byteSize: bytes.byteLength }), update: async (arg: any) => { writes.push(arg); return { ...arg.data }; } },
     mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialInvoice: { findMany: async () => options.conflict ? [{ extracted: syntheticInvoice({ issues: ["previous"] }) }] : [], create: async (arg: any) => { if (options.failure === "rollback") throw new Error("synthetic rollback"); writes.push(arg); } },
     mercurialInvoiceLine: { create: async (arg: any) => { writes.push(arg); } },
     mercurialImportTask: { update: async (arg: any) => { writes.push(arg); return { id: "task-synthetic", documentId: "document-synthetic", establishmentId: "synthetic-tenant", attempts: 1, revision: 11, status: arg.data.status, ...options.commitMetadata }; } },
   };
   vi.spyOn(data, "withMercurialTransaction").mockImplementation(async (_context, operation) => {
-    const n = ++transaction;
     const result = await operation(tx as never);
-    if (n === 2) { await options.beforeCommit?.(); if (options.failure === "commit") throw new Error("synthetic failed commit"); committed = true; }
+    if (result && typeof result === "object" && "documentStatus" in result && "revision" in result) { await options.beforeCommit?.(); if (options.failure === "commit") throw new Error("synthetic failed commit"); committed = true; }
     return result;
   });
   const requests: string[] = [];
   const receipt = await withRequestLogContext(() => processNextImport(context, {
-    provider: "deepseek", reasoningEffort: "high", identity: { buyerNames: [], buyerTaxIds: [] }, read: async () => bytes,
-    providerFetch: async (_url, init) => { requests.push(String(init?.body)); return new Response(envelope({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] })); },
+    identity: { buyerNames: [], buyerTaxIds: [] }, read: async () => bytes,
+    codexInfer: async request => { requests.push(JSON.stringify(request)); return wire({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] }); },
     ...options.deps,
   }));
   return { receipt, lines, records: lines.map(line => JSON.parse(line)), writes, requests, sql };
@@ -84,7 +82,7 @@ it("custom extractors remain ineligible even if they return a complete schema-va
   expect(output.receipt?.status).toBe("completed"); expect(output.records.some(row => row.event === "ai.provider.capture")).toBe(false);
 });
 it("discards schema failures from the real ordinary provider path", async () => {
-  const output = await run({ deps: { providerFetch: async () => new Response(envelope({ complete: true, processedPages: [1], invoices: [{ invalid: true }] })) } });
+  const output = await run({ deps: { codexInfer: async () => ({ complete: true, processedPages: [1], invoices: [{ invalid: true }] }) } });
   expect(output.receipt?.status).toBe("failed"); expect(output.records.some(row => row.event === "ai.provider.capture")).toBe(false);
 });
 
@@ -93,33 +91,32 @@ function fourCallFixture(mode: "success" | "failed-sibling" | "timeout-sibling" 
   const bytes = syntheticPdf(["Fournisseur synthetique", "8 avenue des Nuages", "69001 Ville Fictive", "TVA FR00000000000", "", "", "Facture SYN-2026-001", "Date facture : 01/09/2026", "", "", "Restaurant synthetique", "12 rue des Tests", "75001 Ville Exemple", "France", "", "", "Designation Quantite PU HT Montant HT", "Cafe synthetique 8 kg 30.52 195.36", "", "", "Total HT : 195.36"]);
   const invoice = syntheticInvoice({ seller: { name: printed("Fournisseur synthetique"), address: printed("8 avenue des Nuages, 69001 Ville Fictive, France"), taxId: printed("FR00000000000") }, buyer: { name: printed("Restaurant synthetique"), address: null, taxId: null } });
   const initial = { ...invoice, lines: [syntheticLine({ netAmount: null })] };
-  let releaseParty: ((response: Response) => void) | undefined;
-  let financial = 0; let concurrentFinancial = false; let sawConcurrent = false; let release!: () => void;
-  const waiting = new Promise<void>(resolve => { release = resolve; });
+  let releaseParty: ((value: unknown) => void) | undefined;
+  let financial = 0; let partyAfterFinancial = false; let started!: () => void;
+  const waiting = new Promise<void>(resolve => { started = resolve; });
   const deps: ImportDependencies = {
     identity: { buyerNames: ["Restaurant synthetique"], buyerTaxIds: [], buyerPostalIdentities: [{ version: "synthetic-v1", sourceUrl: "https://example.invalid/registry", buyerNames: ["Restaurant synthetique"], addressLines: ["12 rue des Tests", "75001 Ville Exemple"], countryNames: ["France"] }] },
-    providerFetch: async (_url, init) => {
-      const body = JSON.parse(String(init?.body));
-      if (body.max_tokens === 48000) {
+    codexInfer: async request => {
+      if (request.stage !== "visual-party") {
         financial++;
-        if (financial === 1) return new Response(envelope({})); // valid envelope, schema correction required
-        if (financial === 3) { concurrentFinancial = true; await waiting; if (mode === "failed-sibling") throw new Error("synthetic financial transport failure"); }
-        return new Response(envelope({ complete: true, processedPages: [1], invoices: [financial === 2 ? initial : invoice] }));
+        if (financial === 1) return {}; // schema correction required
+        return wire({ complete: true, processedPages: [1], invoices: [financial === 2 ? initial : invoice] });
       }
-      sawConcurrent = concurrentFinancial; release();
-      if (mode !== "success") return new Promise<Response>(resolve => { releaseParty = resolve; });
-      // The adapter can settle successfully while business evidence remains incomplete.
-      return new Response(envelope({ complete: false, inspectedPages: [1], issues: [], invoices: [{ invoiceId: invoice.id, documentId: invoice.documentId, pages: [1], invoiceNumber: "SYN-2026-001", frameEvidence: [], panels: [], selectedBillingPanelIds: [], selectedIssuerPanelIds: [], issues: [] }] }));
+      partyAfterFinancial = financial === 3; started();
+      if (mode === "failed-sibling") throw Error("Synthetic party transport failure");
+      if (mode === "timeout-sibling") return new Promise<unknown>(resolve => { releaseParty = resolve; });
+      return { complete: false, inspectedPages: [1], issues: [], invoices: [{ invoiceId: invoice.id, documentId: invoice.documentId, pages: [1], invoiceNumber: "SYN-2026-001", frameEvidence: [], panels: [], selectedBillingPanelIds: [], selectedIssuerPanelIds: [], issues: [] }] };
     },
   };
-  return { bytes, deps, partyStarted: waiting, concurrent: () => sawConcurrent, releaseParty: () => { expect(releaseParty).toBeTypeOf("function"); releaseParty!(new Response(envelope({}))); } };
+  return { bytes, deps, partyStarted: waiting, partyAfterFinancial: () => partyAfterFinancial, releaseParty: () => { releaseParty?.({}); } };
 }
-it("captures both financial recoveries and joins the concurrent party branch without granting business acceptance", async () => {
+
+it("captures both financial recoveries and finishes the serial Codex party stage without granting business acceptance", async () => {
   const fixture = fourCallFixture(); const output = await run(fixture);
   expect(output.receipt?.status, JSON.stringify(output.writes)).toBe("completed");
   const events = output.records.filter(row => row.event === "ai.provider.capture.event").map(row => row.providerCaptureEvent);
   expect(events.filter(e => e.diagnostic.phase === "start").map(e => e.diagnostic.stage)).toEqual(["financial", "financial-recovery", "financial-recovery", "visual-party"]);
-  expect(fixture.concurrent()).toBe(true);
+  expect(fixture.partyAfterFinancial()).toBe(true);
   const summary = output.records.find(row => row.event === "ai.provider.capture")?.providerCapture;
   expect(summary).toMatchObject({ callCount: 4, eventCount: 8 });
   expect(output.writes.filter(w => w.data.extracted).every(w => w.data.status !== "accepted" || w.data.reconciliation !== "matched" || w.data.reasons.length > 0)).toBe(true);
@@ -134,10 +131,10 @@ it("invalidates unexpected scoped activity between provisional seal and commit p
   const { providerDiagnostics } = await import("../extraction/provider-diagnostics");
   const { resolveModelProfile } = await import("../extraction/model-profile");
   let late!: () => void;
-  const output = await run({ deps: { providerFetch: async () => {
+  const output = await run({ deps: { codexInfer: async () => {
     const capture = currentProviderAttemptCapture()!;
-    late = () => capture.run(() => { const d = providerDiagnostics("role", resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high")); d.dispatch(Date.now()+1000, () => 1); d.settle(); });
-    return new Response(envelope({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] }));
+    late = () => capture.run(() => { const d = providerDiagnostics("role", resolveModelProfile()); d.dispatch(Date.now()+1000, () => 1); d.settle(); });
+    return wire({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] });
   } }, beforeCommit: async () => late() });
   expect(output.receipt?.status).toBe("completed"); expect(output.records.some(row => row.event === "ai.provider.capture")).toBe(false);
 });
@@ -147,16 +144,16 @@ it("permanently discards a deadline-failed ordinary attempt when its transport l
   vi.spyOn(pdf, "readPdf").mockResolvedValue(pages);
   await import("../extraction");
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-  let release!: (response: Response) => void;
+  let release!: (response: unknown) => void;
   let dispatched!: () => void;
   const started = new Promise<void>(resolve => { dispatched = resolve; });
-  const pending = run({ bytes, deps: { timeLimitMs: 245_000, providerFetch: () => new Promise<Response>(resolve => { release = resolve; dispatched(); }) } });
+  const pending = run({ bytes, deps: { timeLimitMs: 925_000, codexInfer: () => new Promise<unknown>(resolve => { release = resolve; dispatched(); }) } });
   await started;
-  await vi.advanceTimersByTimeAsync(245_000);
+  await vi.advanceTimersByTimeAsync(925_000);
   const output = await pending;
   expect(output.receipt?.status).toBe("queued");
   expect(release).toBeTypeOf("function");
-  release(new Response(envelope({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] })));
+  release(wire({ complete: true, processedPages: [1], invoices: [syntheticInvoice({ kind: "non_invoice" })] }));
   await vi.advanceTimersByTimeAsync(10);
   expect(output.lines.some(line => JSON.parse(line).event === "ai.provider.capture")).toBe(false);
 });
@@ -184,7 +181,7 @@ function offlineAck(lines: string[], boundaries: { authenticatedSource?: boolean
     const mapped = { tenantRef: logRef(context.establishmentId), documentRef: logRef("document-synthetic"), taskRef: logRef("task-synthetic") };
     if (s.schema !== "provider-capture-summary-v1" || s.summarySha256 !== digest(JSON.stringify(canonicalSummary(s))) || JSON.stringify(s.scope) !== JSON.stringify(mapped)
       || s.claimRevision !== 7 || s.committedRevision !== trusted.durableRevision || s.attempt !== 1 || s.taskStatus !== "completed" || s.documentStatus !== "completed"
-      || JSON.stringify(s.profile) !== JSON.stringify({ provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high" })
+      || JSON.stringify(s.profile) !== JSON.stringify({ provider: "codex-subscription", model: "gpt-6.1-sol", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max" })
       || !Number.isInteger(s.callCount) || s.callCount < 1 || s.callCount > 4 || s.eventCount !== 2*s.callCount || s.events.length !== s.eventCount
       || s.receipt.documentAgreement !== true || s.receipt.complete !== true || s.receipt.issueCount !== 0 || s.receipt.pageCount !== 1 || s.receipt.invoiceCount !== 1) return null;
     const found = rows.filter(e => e.row.event === "ai.provider.capture.event");
@@ -231,11 +228,11 @@ it("requires authenticated exact-set retrieval, durable mapping and fsynced arch
     (r: any[]) => { r[eventIndex].providerCaptureEvent.scope.taskRef = "d".repeat(24); },
     (r: any[]) => { r[eventIndex].providerCaptureEvent.captureId = "00000000-0000-4000-8000-000000000000"; },
     (r: any[]) => { r[eventIndex].providerCaptureEvent.diagnostic.elapsedMs++; },
-    (r: any[]) => { r[eventIndex].providerCaptureEvent.diagnostic.effort = "max"; },
+    (r: any[]) => { r[eventIndex].providerCaptureEvent.diagnostic.effort = "high"; },
     (r: any[]) => { r[summaryIndex].providerCapture.committedRevision++; },
-    (r: any[]) => { r[summaryIndex].providerCapture.profile.effort = "max"; },
-    (r: any[]) => { const s = r[summaryIndex].providerCapture; s.profile.effort = "max";
-      for (const row of r.filter(row => row.providerCaptureEvent)) { const e = row.providerCaptureEvent; e.diagnostic.effort = "max"; e.eventSha256 = digest(JSON.stringify(canonicalEvent(e))); s.events[e.eventSequence-1].eventSha256 = e.eventSha256; }
+    (r: any[]) => { r[summaryIndex].providerCapture.profile.effort = "high"; },
+    (r: any[]) => { const s = r[summaryIndex].providerCapture; s.profile.effort = "high";
+      for (const row of r.filter(row => row.providerCaptureEvent)) { const e = row.providerCaptureEvent; e.diagnostic.effort = "high"; e.eventSha256 = digest(JSON.stringify(canonicalEvent(e))); s.events[e.eventSequence-1].eventSha256 = e.eventSha256; }
       s.summarySha256 = digest(JSON.stringify(canonicalSummary(s))); },
     (r: any[]) => { const s = r[summaryIndex].providerCapture; s.committedRevision = 12; s.summarySha256 = digest(JSON.stringify(canonicalSummary(s))); },
     (r: any[]) => { const settled = r.find(row => row.providerCaptureEvent?.diagnostic.phase === "settle").providerCaptureEvent; settled.diagnostic.outcome = "network";
@@ -244,7 +241,7 @@ it("requires authenticated exact-set retrieval, durable mapping and fsynced arch
   ]) { const altered = structuredClone(records); mutate(altered); expect(offlineAck(altered.map(row => JSON.stringify(row)))).toBeNull(); }
 });
 
-it.each(["failed-sibling", "timeout-sibling"] as const)("withholds closure with a late concurrent party after %s", async mode => {
+it.each(["failed-sibling", "timeout-sibling"] as const)("withholds closure with a failed or timed-out Codex party stage after %s", async mode => {
   const fixture = fourCallFixture(mode);
   // Keep real PDF evidence, but exclude subprocess startup from this sibling-lifecycle test.
   // The ordinary four-call controls above still read and render inside the worker deadline.
@@ -253,10 +250,10 @@ it.each(["failed-sibling", "timeout-sibling"] as const)("withholds closure with 
   vi.spyOn(pdf, "readPdf").mockResolvedValue(pages);
   vi.spyOn(pdf, "renderPdfPage").mockResolvedValue(image);
   vi.useFakeTimers();
-  const pending = run({ ...fixture, deps: { ...fixture.deps, timeLimitMs: 245_000 } });
-  await Promise.race([fixture.partyStarted, pending.then(() => { throw new Error("Ordinary extraction ended before the party sibling started"); })]);
-  expect(fixture.concurrent()).toBe(true);
-  if (mode === "timeout-sibling") await vi.advanceTimersByTimeAsync(245_000);
+  const pending = run({ ...fixture, deps: { ...fixture.deps, timeLimitMs: 925_000 } });
+  await Promise.race([fixture.partyStarted, pending.then(() => { throw new Error("Ordinary extraction ended before the party stage started"); })]);
+  expect(fixture.partyAfterFinancial()).toBe(true);
+  if (mode === "timeout-sibling") await vi.advanceTimersByTimeAsync(925_000);
   const output = await pending;
   expect(output.receipt?.status).toBe("queued");
   const events = output.records.filter(row => row.event === "ai.provider.capture.event").map(row => row.providerCaptureEvent);

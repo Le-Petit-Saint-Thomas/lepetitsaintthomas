@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { gmailConfig, gmailCronSecret, gmailHistoryQuery, sanitizeOAuthRedirectPath } from "./config";
+import { gmailConfig, gmailHistoryQuery, sanitizeOAuthRedirectPath } from "./config";
 
 afterEach(() => {
-  delete process.env.GMAIL_CRON_SECRET;
-  delete process.env.CRON_SECRET;
   vi.unstubAllEnvs();
 });
 
@@ -15,7 +13,7 @@ describe("fenêtre et secret Gmail", () => {
     vi.stubEnv("NEON_AUTH_BASE_URL", "https://synthetic.neonauth.example/auth");
     vi.stubEnv("BETTER_AUTH_URL", "https://retired.example");
     vi.stubEnv("GMAIL_OAUTH_REDIRECT_URI", "");
-    expect(gmailConfig("https://internal.example/api/cron/mailboxes").redirectURI)
+    expect(gmailConfig("https://internal.example/api/mailboxes").redirectURI)
       .toBe("https://mercurial.lepetitsaintthomas.com/api/mailboxes/google/callback");
   });
   test("builds a spam/trash-free bounded initial history query", () => {
@@ -23,12 +21,7 @@ describe("fenêtre et secret Gmail", () => {
     expect(gmailHistoryQuery({ days: 365 })).toContain("-in:spam");
   });
 
-  test("aligne le cron sur CRON_SECRET si GMAIL_CRON_SECRET est absent", () => {
-    process.env.CRON_SECRET = "vercel-cron";
-    expect(gmailCronSecret()).toBe("vercel-cron");
-    process.env.GMAIL_CRON_SECRET = "gmail-cron";
-    expect(gmailCronSecret()).toBe("gmail-cron");
-  });
+
 });
 
 test.each(["/\t/untrusted.example", "/\r\n/untrusted.example", "/\n/untrusted.example"])(

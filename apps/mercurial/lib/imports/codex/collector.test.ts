@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { createDatabase } from '../../../../../libs/mercurial/database/client';
 import { registerCodexMailbox, disconnectCodexMailbox } from '../../codex/bindings';
 import { ExtractionError } from '../../extraction/errors';
-import { collectCodexMailbox, codexExternalId } from './collector';
+import { collectCodexMailbox } from './collector';
+import { codexExternalId } from './source-authorization';
 import { runCodexDaily } from './daily';
 import { enqueuePdf, processNextImport } from '../index';
 import { syntheticInvoice } from '../../test-fixtures/mercurial';
@@ -131,6 +132,30 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     const collect=vi.fn(gmail()),infer=vi.fn();
     expect(await runCodexDaily(context,{...deps(),gmail:collect,infer,deadline:Date.now()+7200000,maxDownloads:50,maxAttempts:6})).toMatchObject({suspended:true,downloaded:0,attempted:0});
     expect(collect).not.toHaveBeenCalled();expect(infer).not.toHaveBeenCalled();
+  });
+  it('daily Codex continues a queued upload without a connected mailbox', async () => {
+    await db!.codexMailbox.delete({ where: { id: binding.mailboxId } });
+    const receipt = await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const collect = vi.fn<CodexGmailClient>(), infer = vi.fn();
+    const extract = vi.fn(async source => ({documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]}));
+    expect(await runCodexDaily(context,{...deps(),extract,gmail:collect,infer,deadline:Date.now()+7200000,maxDownloads:50,maxAttempts:6})).toEqual({downloaded:0,attempted:1,pending:0,failures:0,suspended:false});
+    expect(collect).not.toHaveBeenCalled();
+    expect(extract).toHaveBeenCalledOnce();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'completed',attempts:1,leaseToken:null});
+  });
+  it('a collection failure still drains durable uploads, and a removed owner cannot start another run', async () => {
+    const receipt = await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const collect = vi.fn<CodexGmailClient>(async () => { throw new ExtractionError('network','Private collection failure'); });
+    const extract = vi.fn(async source => ({documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]}));
+    const options = {...deps(),extract,gmail:collect,infer:vi.fn(),deadline:Date.now()+7200000,maxDownloads:50,maxAttempts:6};
+    expect(await runCodexDaily(context,options)).toMatchObject({downloaded:0,attempted:1,pending:0,failures:1,suspended:false});
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'completed',attempts:1});
+    const queued = await enqueuePdf({context,bytes:Buffer.from('%PDF-later-upload'),filename:'later.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    await db!.establishmentMember.update({where:{id:context.userId},data:{role:'member'}});
+    collect.mockClear(); extract.mockClear();
+    await expect(runCodexDaily(context,options)).rejects.toThrow();
+    expect(collect).not.toHaveBeenCalled(); expect(extract).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:queued.taskId}})).toMatchObject({status:'queued',attempts:0});
   });
   it('a message larger than the daily download remainder resumes individual durable attachments', async () => {
     const first = await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2}),deadline:Date.now()+100000,maxDownloads:1});

@@ -1,11 +1,9 @@
+import type { ExtractionModel } from "../contracts";
+import { resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import type { CodexInferenceClient, CodexInferenceRequest } from "../codex/contracts";
-import type { ProviderPart } from "./provider-protocol";
 import { dispatchCodexInference } from "./codex-provider";
 import { inferenceTimeoutMs } from "./timeouts";
 import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
-import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
-import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { visualPartyObservationSchema, visualPartyReviewSchema, type VisualPartyObservation, type VisualPartyReview } from "../contracts";
@@ -13,7 +11,6 @@ import { ExtractionError } from "./errors";
 import { PDF_LIMITS, type PdfPage } from "./pdf";
 
 const MAX_REQUEST_BYTES = 30_000_000;
-const MAX_RESPONSE_BYTES = 350_000;
 const MAX_CONTENT_BYTES = 240_000;
 const responseSchema = z.strictObject({
   complete: z.boolean(), inspectedPages: z.array(z.number().int().positive()).min(1).max(16),
@@ -41,7 +38,7 @@ Do not output product rows, quantity/price/total fields, derived seller/buyer ob
 <OUTPUT_JSON_SCHEMA>
 ${JSON.stringify(z.toJSONSchema(responseSchema, { target: "draft-7" }))}
 </OUTPUT_JSON_SCHEMA>`;
-const OPENAI_LITERAL_BOUNDARIES = "\nPreserve the actual physical printed line boundaries and literal spelling in every complete party panel. A postcode and town printed on the same physical line stay together in one panel line. Do not split a printed locality row or join different physical rows. Keep the complete recipient, co-addressees, blank labels, legal identifiers, contacts, conflicting text and panel boundaries unchanged. Copy every observed letter, repeated letter, accent and punctuation from its own printed field, including unusual names and addresses; never proofread, autocorrect or substitute a more familiar spelling. Preserve complete literal invoice reference/date/page fields in their own source order; never add a missing number or reference to establish ownership. Source ambiguity remains an issue and cannot be repaired from expected identity.\nA separate conditions-of-sale or payment-terms panel is complete context and must remain in its own panel with every printed line. Its contractual relationship to the invoice alone does not establish it as an issuer identity panel. Select it as issuer evidence only when its complete printed context actually supplies the issuer's name, address or registration identifiers. Otherwise preserve the complete terms as separate unselected payment or unknown context, including attached names, identifiers and conflicts. When a complete independent issuer header already establishes its identity, a certification that only repeats that same issuer name remains in the complete separate unselected terms panel; repetition alone does not make that footer necessary issuer evidence. A separate legal panel needed to establish the issuer's identity remains selected in full. Different identities, additional roles or unresolved ownership in any footer remain intact with their conflicts and issues. Keep side-by-side issuer contacts and legal identifiers in their own complete physical panel; never move them into a neighbouring recipient panel or delete them to resolve native text interleaving.";
+const LITERAL_BOUNDARIES = "\nPreserve the actual physical printed line boundaries and literal spelling in every complete party panel. A postcode and town printed on the same physical line stay together in one panel line. Do not split a printed locality row or join different physical rows. Keep the complete recipient, co-addressees, blank labels, legal identifiers, contacts, conflicting text and panel boundaries unchanged. Copy every observed letter, repeated letter, accent and punctuation from its own printed field, including unusual names and addresses; never proofread, autocorrect or substitute a more familiar spelling. Preserve complete literal invoice reference/date/page fields in their own source order; never add a missing number or reference to establish ownership. Source ambiguity remains an issue and cannot be repaired from expected identity.\nA separate conditions-of-sale or payment-terms panel is complete context and must remain in its own panel with every printed line. Its contractual relationship to the invoice alone does not establish it as an issuer identity panel. Select it as issuer evidence only when its complete printed context actually supplies the issuer's name, address or registration identifiers. Otherwise preserve the complete terms as separate unselected payment or unknown context, including attached names, identifiers and conflicts. When a complete independent issuer header already establishes its identity, a certification that only repeats that same issuer name remains in the complete separate unselected terms panel; repetition alone does not make that footer necessary issuer evidence. A separate legal panel needed to establish the issuer's identity remains selected in full. Different identities, additional roles or unresolved ownership in any footer remain intact with their conflicts and issues. Keep side-by-side issuer contacts and legal identifiers in their own complete physical panel; never move them into a neighbouring recipient panel or delete them to resolve native text interleaving.";
 const digest = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 function invalid(message: string): never { throw new ExtractionError("invalid_response", message); }
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length;
@@ -50,12 +47,10 @@ const sameSet = (a: readonly unknown[], b: readonly unknown[]) => a.length === b
 export interface VisualPartyProviderOptions {
   codexInfer?: CodexInferenceClient;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
-  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string;
-  fetch?: typeof globalThis.fetch;
+  provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort;
   signal?: AbortSignal;
   timeoutMs?: number;
   frameReinspection?: boolean;
-  openaiVisualLiteralBoundaries?: true;
   documentId: string;
   invoices: ReadonlyArray<{ id: string; pages: readonly number[]; observedNumber?: string }>;
 }
@@ -63,9 +58,8 @@ export interface VisualPartyProviderOptions {
 export async function inferVisualPartyPanels(
   pages: PdfPage[], sourceHash: string, options: VisualPartyProviderOptions,
 ): Promise<VisualPartyObservation[]> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
-  if (options.openaiVisualLiteralBoundaries && profile.provider !== "openai") invalid("Literal OpenAI visual guidance requires direct OpenAI");
-  const cap = inferenceTimeoutMs(profile, 120_000);
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
+  const cap = inferenceTimeoutMs();
   const budget = options.timeoutMs ?? cap;
   if (!Number.isFinite(budget) || budget <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
   const deadline = Date.now() + Math.min(budget, cap);
@@ -97,62 +91,28 @@ export async function inferVisualPartyPanels(
   ];
   if (options.frameReinspection) content.push({ type: "text", text: "Reinspect invoice frames independently from these original images. The previous combined frame could not establish source ownership. Preserve literal printed order and separate complete reference/date/page fragments; retain conflicts and all complete party panels. No previous quote or party interpretation is supplied." });
   for (const page of sourcePages) content.push({ type: "text", text: `ORIGINAL PAGE ${page.page}` }, { type: "image_url", image_url: { url: page.image! } });
-  const system = (options.openaiVisualLiteralBoundaries || profile.protocol === "codex-cli") ? SYSTEM + OPENAI_LITERAL_BOUNDARIES : SYSTEM;
-  const codexRequest: CodexInferenceRequest | undefined = profile.protocol === "codex-cli" ? { stage: "visual-party", documentId: options.documentId,
-    sourceHash: sourceHash, system: system, content, schema: z.toJSONSchema(responseSchema, { target: "draft-7", reused: "inline" }), deadline, maxResultBytes: MAX_CONTENT_BYTES } : undefined;
-  const httpRequest = codexRequest ? undefined : buildProviderRequest(profile, system, content, 24_000);
-  const body = httpRequest?.body ?? JSON.stringify(codexRequest);
+  const system = SYSTEM + LITERAL_BOUNDARIES;
+  const codexRequest: CodexInferenceRequest = { stage: "visual-party", documentId: options.documentId,
+    sourceHash: sourceHash, system: system, content, schema: z.toJSONSchema(responseSchema, { target: "draft-7", reused: "inline" }), deadline, maxResultBytes: MAX_CONTENT_BYTES };
+  const body = JSON.stringify(codexRequest);
 
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new ExtractionError("limit", "Visual party request exceeds limit");
   const requestHash = digest(body);
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0 || options.signal?.aborted) throw new ExtractionError("timeout", "Visual party review time budget exhausted");
-  const apiKey = codexRequest ? undefined : providerApiKey(profile, options.apiKey);
   const diagnostic = providerDiagnostics("visual-party", profile, options.onProviderDiagnostic);
   const controller = new AbortController();
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-  const cancelBody = () => { void reader?.cancel().catch(() => undefined); };
   const onAbort = () => controller.abort();
-  controller.signal.addEventListener("abort", cancelBody);
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener("abort", onAbort, { once: true });
   const transportDeadline = Date.now() + remainingMs;
   const timeout = setTimeout(onAbort, remainingMs);
   try {
     if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-    let raw: Buffer; let completion: { model: ExtractionModel; text: string };
-    if (codexRequest) {
-      const value = await diagnostic.dispatch(transportDeadline, () => dispatchCodexInference(codexRequest, options.codexInfer, controller.signal));
-      raw = Buffer.from(JSON.stringify(value)); completion = { model: profile.model, text: raw.toString("utf8") };
-      diagnostic.body(raw.length); diagnostic.cliCompleted();
-    } else {
-      const response = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(httpRequest!.endpoint, { method: "POST", redirect: "error", signal: controller.signal,
-        headers: providerHeaders(profile, apiKey!, sourceHash), body }));
-      diagnostic.headers(response.status);
-      if (!response.ok) {
-        void response.body?.cancel().catch(() => undefined);
-        throw new ExtractionError([401, 402, 403, 429].includes(response.status) ? "suspended" : "network", `${providerName(profile)} HTTP ${response.status}`);
-      }
-      if (!response.body) invalid("Visual party response has no body");
-      reader = response.body.getReader();
-      const chunks: Uint8Array[] = []; let byteLength = 0;
-      while (true) {
-        if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-        const next = await reader.read();
-        if (next.done) break;
-        byteLength += next.value.byteLength;
-        if (byteLength > MAX_RESPONSE_BYTES) { cancelBody(); throw new ExtractionError("limit", "Visual party response exceeds limit"); }
-        chunks.push(next.value);
-      }
-      if (controller.signal.aborted) throw new ExtractionError("timeout", "Visual party review timed out");
-      raw = Buffer.concat(chunks);
-      diagnostic.body(byteLength);
-      let envelope: unknown;
-      try { envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
-      catch { invalid("Visual party envelope is not valid JSON"); }
-      diagnostic.envelope(envelope);
-      completion = parseProviderEnvelope(envelope, profile);
-    }
+    const valueFromRunner = await diagnostic.dispatch(transportDeadline, () => dispatchCodexInference(codexRequest, options.codexInfer, controller.signal));
+    const raw = Buffer.from(JSON.stringify(valueFromRunner));
+    const completion = { model: profile.model, text: raw.toString("utf8") };
+    diagnostic.body(raw.length); diagnostic.cliCompleted();
     if (Buffer.byteLength(completion.text) > MAX_CONTENT_BYTES) throw new ExtractionError("limit", "Visual party JSON exceeds limit");
     let value: unknown;
     try { value = JSON.parse(completion.text); } catch { invalid("Visual party content is not JSON"); }
@@ -176,9 +136,6 @@ export async function inferVisualPartyPanels(
     diagnostic.settle();
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", onAbort);
-    controller.signal.removeEventListener("abort", cancelBody);
-    cancelBody();
-    reader?.releaseLock();
   }
 }
 

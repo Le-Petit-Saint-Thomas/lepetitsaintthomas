@@ -4,8 +4,7 @@ import { extractInvoices, ExtractionError } from "./index";
 import type { PdfPage } from "./pdf";
 import { assessInvoice } from "../pricing/assessment";
 import { responseSchema } from "./response-schema";
-import { openaiFinancialResponseSchema } from "./openai-financial-schema";
-import { ProviderModelMismatchError } from "./errors";
+import { financialResponseSchema } from "./financial-schema";
 
 const evidence = (page: number, text: string) => [{ page, text }];
 const observed = (page: number, value: string) => ({ value, evidence: evidence(page, value) });
@@ -51,7 +50,7 @@ describe("strict financial integration and unchanged source boundaries", () => {
 
   it("retains merchandise, rental, service, repeated and genuinely zero-priced billed rows", async () => {
     const value = payload(); const before = structuredClone(value);
-    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(true);
+    expect(financialResponseSchema.safeParse(value).success).toBe(true);
     const result = await extractInvoices(source, { ...local, infer: async () => value });
     expect(result.invoices[0]!.lines).toEqual(before.invoices[0]!.lines);
     expect(result.invoices[0]!.charges).toEqual(before.invoices[0]!.charges);
@@ -73,7 +72,7 @@ describe("strict financial integration and unchanged source boundaries", () => {
     expect(seen).toHaveLength(2); expect(reason).toContain("seller.taxId");
     expect((seen[0] as any).invoices[0].seller.taxId).toBe("synthetic-malformed-tax");
   });
-  it.each([new ExtractionError("suspended", "synthetic refusal"), new ProviderModelMismatchError()])("never repairs a refusal or wrong model: %s", async error => {
+  it.each([new ExtractionError("suspended", "synthetic refusal")])("never repairs a refusal: %s", async error => {
     let calls = 0;
     await expect(extractInvoices(source, { ...local, infer: async () => { calls++; throw error; } })).rejects.toBe(error);
     expect(calls).toBe(1);
@@ -106,7 +105,7 @@ describe("strict financial integration and unchanged source boundaries", () => {
   });
   it("records that schema validity alone cannot detect an omitted source row", () => {
     const shortened = payload(); shortened.invoices[0]!.lines.pop();
-    expect(openaiFinancialResponseSchema.safeParse(shortened).success).toBe(true);
+    expect(financialResponseSchema.safeParse(shortened).success).toBe(true);
     expect(responseSchema.safeParse(shortened).success).toBe(true);
     expect(shortened.invoices[0]!.lines).toHaveLength(2);
     // There is no model-independent source row-count oracle in the contract.

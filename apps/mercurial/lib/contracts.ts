@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { decimalSchema, nonnegativeDecimalSchema } from "./decimal-contract";
-import { clefScreeningReceiptSchema } from "./extraction/clef-receipt";
+import { clefScreeningReceiptSchema } from "./extraction/screening-receipt";
 import { invoiceScreeningReceiptSchema } from "./extraction/screening-receipt";
 import { nativePartyCatalogSchema } from "./extraction/native-source";
 export { nativeLayoutSchema, nativePartyCatalogSchema } from "./extraction/native-source";

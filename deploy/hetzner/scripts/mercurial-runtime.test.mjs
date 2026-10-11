@@ -13,8 +13,6 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { test } from 'vitest';
@@ -42,100 +40,6 @@ const prepare = async (f, content = environment) => {
   await writeFile(`${f.root}/env/mercurial.env`, content, { mode: 0o600 });
   await chmod(`${f.root}/env/mercurial.env`, 0o600);
 };
-const checkEnvironment = async (t, lines = []) => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'lpst-mercurial-env-'));
-  t.onTestFinished(() => rm(directory, { force: true, recursive: true }));
-  const filename = path.join(directory, 'mercurial.env');
-  await writeFile(filename, `${environment}${lines.join('\n')}\n`, {
-    mode: 0o600,
-  });
-  const result = spawnSync(
-    'python3',
-    [`${runtime}/scripts/check-mercurial-env.py`, filename],
-    { encoding: 'utf-8' }
-  );
-  assert.doesNotMatch(
-    result.stdout + result.stderr,
-    /COOKIE_SENTINEL|R2_SECRET_SENTINEL|OPENAI_KEY_SENTINEL/u
-  );
-  return result;
-};
-
-test('OpenAI invoice runtime requires its own valid API key', async (t) => {
-  const variants = [
-    [],
-    ['OPENCODE_GO_API_KEY=OPENAI_KEY_SENTINEL_fallback'],
-    ['DEEPSEEK_API_KEY=OPENAI_KEY_SENTINEL_fallback'],
-    ['OPENAI_API_KEY='],
-    [`OPENAI_API_KEY=${'a'.repeat(31)}`],
-    [`OPENAI_API_KEY=${'a'.repeat(4097)}`],
-    ['OPENAI_API_KEY=OPENAI_KEY_SENTINEL_with-invalid.dot'],
-    ['OPENAI_API_KEY=OPENAI_KEY_SENTINEL_with invalid space'],
-    ['OPENAI_API_KEY=OPENAI_KEY_SENTINEL_with\ttab'],
-    ['OPENAI_API_KEY=OPENAI_KEY_SENTINEL_with_nonascii_é'],
-    ['OPENAI_API_KEY="OPENAI_KEY_SENTINEL_quoted_value"'],
-  ];
-  for (const lines of variants) {
-    const result = await checkEnvironment(t, [
-      'INVOICE_AI_PROVIDER=openai',
-      ...lines,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /OPENAI_API_KEY/u);
-  }
-});
-
-test('OpenAI invoice runtime accepts key boundaries independently of Go model settings', async (t) => {
-  for (const length of [32, 4096]) {
-    const result = await checkEnvironment(t, [
-      'INVOICE_AI_PROVIDER=openai',
-      `OPENAI_API_KEY=${'a'.repeat(length)}`,
-      'OPENCODE_GO_MODEL=unsupported-for-go',
-    ]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, '');
-  }
-});
-
-test('invoice runtime rejects empty and unknown provider selections', async (t) => {
-  for (const provider of [
-    '',
-    'go',
-    'OpenAI',
-    'unknown',
-    ' openai',
-    'openai ',
-  ]) {
-    const result = await checkEnvironment(t, [
-      `INVOICE_AI_PROVIDER=${provider}`,
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /INVOICE_AI_PROVIDER/u);
-  }
-});
-
-test('Codex subscription validates its fixed profile while retaining unused legacy recovery settings', async (t) => {
-  const result = await checkEnvironment(t, [
-    'INVOICE_AI_PROVIDER=codex-subscription',
-    'INVOICE_AI_REASONING_EFFORT=max',
-    'OPENAI_API_KEY=retained-unused.key',
-    'MERCURIAL_SCREENING_PROVIDER=retained-unused-provider',
-    'MERCURIAL_CLEF_URL=retained-unused-url',
-    'MERCURIAL_CLEF_KEY=retained-unused-key',
-  ]);
-  assert.equal(result.status, 0, result.stderr);
-  for (const setting of [
-    'INVOICE_AI_REASONING_EFFORT=high',
-    'INVOICE_AI_NATIVE_SOURCE_VERSION=native-source-v3',
-  ]) {
-    const failed = await checkEnvironment(t, [
-      'INVOICE_AI_PROVIDER=codex-subscription',
-      setting,
-    ]);
-    assert.equal(failed.status, 2);
-  }
-});
 
 test('Mercurial deployment stops daily work before waiting on the import lock, then changes only its image', async (t) => {
   const f = await fixture(t);
@@ -231,178 +135,6 @@ test('a retained uncertain-worker fence blocks rollout despite a successful syst
   assert.ok(calls.every((call) => call.command !== 'docker'));
 });
 
-test('invoice runtime preserves each provider reasoning default and supported efforts', async (t) => {
-  const variants = [
-    [],
-    ['INVOICE_AI_PROVIDER=opencode-go'],
-    ['INVOICE_AI_PROVIDER=opencode-go', 'INVOICE_AI_REASONING_EFFORT=max'],
-    ['INVOICE_AI_PROVIDER=deepseek'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=high'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=low'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=max'],
-    ['INVOICE_AI_PROVIDER=openai'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=max'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=none'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=low'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=medium'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=high'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=xhigh'],
-  ];
-  for (const lines of variants) {
-    const result = await checkEnvironment(t, [
-      ...lines,
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-    ]);
-    assert.equal(result.status, 0, result.stderr);
-  }
-});
-
-test('invoice runtime rejects unsupported and nonexact reasoning efforts', async (t) => {
-  const variants = [
-    ['INVOICE_AI_REASONING_EFFORT=high'],
-    ['INVOICE_AI_PROVIDER=opencode-go', 'INVOICE_AI_REASONING_EFFORT=high'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=minimal'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=HIGH'],
-    ['INVOICE_AI_PROVIDER=openai', 'INVOICE_AI_REASONING_EFFORT=high '],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT='],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=medium'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=MAX'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT= max'],
-    ['INVOICE_AI_PROVIDER=deepseek', 'INVOICE_AI_REASONING_EFFORT=max '],
-  ];
-  for (const lines of variants) {
-    const result = await checkEnvironment(t, [
-      ...lines,
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /INVOICE_AI_REASONING_EFFORT/u);
-  }
-});
-
-test('Decisions screening runtime requires the same explicit valid OpenAI key', async (t) => {
-  const variants = [
-    [],
-    ['OPENCODE_GO_API_KEY=OPENAI_KEY_SENTINEL_fallback'],
-    ['DEEPSEEK_API_KEY=OPENAI_KEY_SENTINEL_fallback'],
-    ['OPENAI_API_KEY='],
-    [`OPENAI_API_KEY=${'a'.repeat(31)}`],
-    [`OPENAI_API_KEY=${'a'.repeat(4097)}`],
-    ['OPENAI_API_KEY=OPENAI_KEY_SENTINEL_with-invalid.dot'],
-  ];
-  for (const lines of variants) {
-    const result = await checkEnvironment(t, [
-      'MERCURIAL_SCREENING_PROVIDER=openai-decisions',
-      ...lines,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /OPENAI_API_KEY/u);
-  }
-});
-
-test('Decisions screening runtime can use OpenAI with independent financial provider selection', async (t) => {
-  for (const provider of ['opencode-go', 'deepseek', 'openai']) {
-    const result = await checkEnvironment(t, [
-      `INVOICE_AI_PROVIDER=${provider}`,
-      'MERCURIAL_SCREENING_PROVIDER=openai-decisions',
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-    ]);
-    assert.equal(result.status, 0, result.stderr);
-  }
-});
-
-test('screening runtime rejects empty and unsupported explicit provider selections', async (t) => {
-  for (const provider of [
-    '',
-    'clef',
-    'openai',
-    'OpenAI-Decisions',
-    ' openai-decisions',
-    'openai-decisions ',
-  ]) {
-    const result = await checkEnvironment(t, [
-      `MERCURIAL_SCREENING_PROVIDER=${provider}`,
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /MERCURIAL_SCREENING_PROVIDER/u);
-  }
-});
-
-test('Decisions screening runtime rejects any simultaneous Clef setting', async (t) => {
-  const variants = [
-    [
-      'MERCURIAL_CLEF_URL=https://lpst-mercurial-invoice-screening.fixture.workers.dev/screen',
-      `MERCURIAL_CLEF_KEY=${'s'.repeat(40)}`,
-    ],
-    ['MERCURIAL_CLEF_URL='],
-    ['MERCURIAL_CLEF_KEY='],
-    [
-      'MERCURIAL_CLEF_URL=https://lpst-mercurial-invoice-screening.fixture.workers.dev/screen',
-    ],
-    [`MERCURIAL_CLEF_KEY=${'s'.repeat(40)}`],
-  ];
-  for (const lines of variants) {
-    const result = await checkEnvironment(t, [
-      'MERCURIAL_SCREENING_PROVIDER=openai-decisions',
-      `OPENAI_API_KEY=${'a'.repeat(32)}`,
-      ...lines,
-    ]);
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /MERCURIAL_SCREENING_PROVIDER/u);
-  }
-});
-
-test('OpenAI runtime accepts absent or exact supported regions for either selected service', async (t) => {
-  for (const selection of [
-    'INVOICE_AI_PROVIDER=openai',
-    'MERCURIAL_SCREENING_PROVIDER=openai-decisions',
-  ]) {
-    for (const region of [undefined, 'global', 'eu']) {
-      const result = await checkEnvironment(t, [
-        selection,
-        `OPENAI_API_KEY=${'a'.repeat(32)}`,
-        ...(region === undefined ? [] : [`OPENAI_API_REGION=${region}`]),
-      ]);
-      assert.equal(result.status, 0, result.stderr);
-    }
-  }
-});
-
-test('OpenAI runtime rejects empty and nonexact regions for either selected service', async (t) => {
-  for (const selection of [
-    'INVOICE_AI_PROVIDER=openai',
-    'MERCURIAL_SCREENING_PROVIDER=openai-decisions',
-  ]) {
-    for (const region of ['', 'EU', 'europe', ' global', 'global ', 'eu\t']) {
-      const result = await checkEnvironment(t, [
-        selection,
-        `OPENAI_API_KEY=${'a'.repeat(32)}`,
-        `OPENAI_API_REGION=${region}`,
-      ]);
-      assert.equal(result.status, 2);
-      assert.match(result.stderr, /OPENAI_API_REGION/u);
-    }
-  }
-});
-
-test('legacy runtime does not activate OpenAI through unused keys or region settings', async (t) => {
-  for (const lines of [
-    [],
-    ['INVOICE_AI_PROVIDER=deepseek'],
-    [
-      'MERCURIAL_CLEF_URL=https://lpst-mercurial-invoice-screening.fixture.workers.dev/screen',
-      `MERCURIAL_CLEF_KEY=${'s'.repeat(40)}`,
-    ],
-  ]) {
-    const result = await checkEnvironment(t, [
-      ...lines,
-      'OPENAI_API_KEY=OPENAI_KEY_SENTINEL_unused-invalid.key',
-      'OPENAI_API_REGION=unused-invalid-region',
-    ]);
-    assert.equal(result.status, 0, result.stderr);
-  }
-});
 const dockerCalls = (calls) =>
   calls.filter((call) => call.command === 'docker');
 const startCalls = (calls) =>
@@ -647,7 +379,7 @@ test('Mercurial fails before Docker for missing/private-invalid env, insufficien
   }
 });
 
-test('literal Mercurial env never executes shell expressions and malformed Clef pairs fail without disclosing credentials', async (t) => {
+test('literal Mercurial env never executes shell expressions or discloses credentials', async (t) => {
   const f = await fixture(t);
   const marker = `${f.root}/executed`;
   await prepare(f, `${environment}EXTRA=$(touch ${marker})\n`);
@@ -668,18 +400,6 @@ test('literal Mercurial env never executes shell expressions and malformed Clef 
   };
   assert.equal(check().status, 0);
   assert.equal(existsSync(marker), false);
-  await prepare(f, `${environment}MERCURIAL_CLEF_KEY=${'s'.repeat(40)}\n`);
-  assert.notEqual(check().status, 0);
-  await prepare(
-    f,
-    `${environment}MERCURIAL_CLEF_URL=https://lpst-mercurial-invoice-screening.fixture.workers.dev/screen\nMERCURIAL_CLEF_KEY=${'s'.repeat(40)}\n`
-  );
-  assert.equal(check().status, 0);
-  await prepare(
-    f,
-    `${environment}MERCURIAL_CLEF_URL=https://lpst-mercurial-invoice-screening.fixture.workers.dev/screen?key=PRIVATE_SENTINEL\nMERCURIAL_CLEF_KEY=${'s'.repeat(40)}\n`
-  );
-  assert.notEqual(check().status, 0);
 });
 
 const payloadFiles = [
