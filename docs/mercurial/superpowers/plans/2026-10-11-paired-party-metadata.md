@@ -45,8 +45,8 @@
 - [x] Add negative cases for changed/extra/duplicate fields, wrong pages, absent or conflicting native headers, mismatched registrations, registry-only issuer selection and preserved financial uncertainty.
 - [x] Run the focused tests and retain the expected behavioral failures before editing production code.
 - [x] Implement only the complete source-bound readers, visual panel classification and independent native completeness veto.
-- [ ] Run focused tests, the full real PostgreSQL qualification, typechecks, production build and artifact verification. Review the entire diff and preserve migration checksums.
-- [ ] Commit the qualified repair and its tests.
+- [x] Run focused tests, the full real PostgreSQL qualification, typechecks, production build and artifact verification. Review the entire diff and preserve migration checksums.
+- [x] Commit the qualified repair and its tests.
 
 ### Task 2: Qualify production before any reset
 
@@ -55,7 +55,8 @@
 **Interfaces:** Consume Task 1's exact tested source/image and the existing guarded deployment and reassessment paths.
 
 - [x] Review the complete candidate, fix material findings and rerun affected checks.
-- [ ] Prepare fresh compatible encrypted recovery with deployment/import locks and stopped Mercurial writers; preserve unrelated services and original first failure evidence.
-- [ ] Deploy the exact qualified image using the existing release procedure.
-- [ ] Use ordinary authenticated reassessment for the preserved real invoice. Check independently calculated prices, unchanged source observations, owner UI and private original hash. Verify negative controls and a fresh different purchase when available through the normal worker.
-- [ ] Record exact scope and remaining failures; do not claim every invoice format is qualified or erase production before the owner can review the live result.
+- [x] Prepare fresh compatible encrypted recovery with deployment/import locks and stopped Mercurial writers; preserve unrelated services and original first failure evidence.
+- [x] Deploy the exact qualified image using the existing release procedure.
+- [x] Use ordinary authenticated reassessment for the preserved real invoice. Check independently calculated prices, unchanged source observations, owner UI and private original hash. Verify negative controls.
+- [x] Run the available fresh different purchase through the normal worker and preserve its first result. Both financial passes matched four products and all 15 printed numeric checks; its second visual review timed out at the existing deadline. Full extraction/persistence qualification failed for this case; it remains queued with one consumed attempt and no new invoice or price.
+- [x] Record exact scope and remaining failures. The bounded paired-layout repair is deployed and verified; the scheduler remains off, normal service qualification and historical rebuilding remain outstanding, and production has not been erased.
