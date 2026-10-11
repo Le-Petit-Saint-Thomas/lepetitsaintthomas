@@ -26,18 +26,22 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
   });
   afterAll(async () => db!.$disconnect()); afterEach(() => vi.unstubAllGlobals());
   const deps = () => ({ db, store: async (b: Uint8Array, h: string) => { objects.set(h, b); return `r2:${h}`; }, read: async (locator: string) => objects.get(locator.slice(3))! });
-  function gmail(options: { quota?: boolean; count?: number; pdfs?: number; attachmentId?: string; beforeFinish?: () => Promise<void> } = {}): CodexGmailClient {
+  function gmail(options: { quota?: boolean; count?: number; pdfs?: number; attachmentId?: string | ((n: number) => string); partIds?: unknown[]; unsupportedPart?: number; rootPdf?: boolean; beforeFinish?: () => Promise<void> } = {}): CodexGmailClient {
     return async (b, op, onEvent) => {
       const args: Record<string, unknown> = { link_id: b.linkId }; let data: Record<string, unknown>, tool: string;
       if (op.kind === 'profile') { tool = 'get_profile'; data = { id: b.googleAccountId, email: b.emailAddress }; }
       else if (op.kind === 'search') { tool = 'search_emails'; Object.assign(args, { query: op.query, max_results: 100, ...(op.pageToken ? { next_page_token: op.pageToken } : {}) }); data = { emails: Array.from({ length: options.count ?? 1 }, (_, n) => ({ id: `message-${n}` })), next_page_token: null }; }
-      else if (op.kind === 'message') { tool = 'read_email'; Object.assign(args, { message_id: op.messageId, format: 'full' }); data = { id: op.messageId, payload: { mime_type: 'multipart/mixed', parts: Array.from({length:options.pdfs??1},(_,n)=>({ part_id: `pdf-${n}`, mime_type: 'application/pdf', filename: 'one.pdf', read_attachment_supported: true, body: { attachment_id: options.attachmentId ?? `pdf-${n}`, size: bytes.length }, parts: null })) } }; }
+      else if (op.kind === 'message') {
+        tool = 'read_email'; Object.assign(args, { message_id: op.messageId, format: 'full' });
+        const pdf=(n:number)=>({part_id:options.partIds?options.partIds[n]:`pdf-${n}`,mime_type:'application/pdf',filename:'one.pdf',read_attachment_supported:options.unsupportedPart!==n,body:{attachment_id:typeof options.attachmentId==='function'?options.attachmentId(n):options.attachmentId??`pdf-${n}`,size:bytes.length},parts:null});
+        data={id:op.messageId,payload:options.rootPdf?pdf(0):{mime_type:'multipart/mixed',parts:Array.from({length:options.pdfs??1},(_,n)=>pdf(n))}};
+      }
       else { tool = 'read_attachment'; Object.assign(args, { message_id: op.messageId, attachment_id: op.attachmentId }); data = { message_id: op.messageId, attachment_id: op.attachmentId, filename: 'one.pdf', mime_type: 'application/pdf', size_bytes: bytes.length, file_uri: { download_url: 'https://files.oaiusercontent.com/files/one/raw?sig=synthetic' } }; }
       await onEvent({ tool: `gmail.${tool}`, arguments: args, result: { structured_content: data } } satisfies CodexToolEvent);
       if (op.kind === 'attachment') { await options.beforeFinish?.(); if (options.quota) throw new ExtractionError('suspended', 'Quota'); }
     };
   }
-  it('retains the complete opaque Gmail attachment ID through download and durable acknowledgment', async () => {
+  it('downloads with the complete opaque locator and persists the immutable MIME part identity', async () => {
     const attachmentId = 'opaque_'.repeat(80);
     const calls: CodexGmailOperation[] = [];
     const ordinary=gmail({attachmentId});
@@ -46,9 +50,51 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(result).toEqual({downloaded:1,failures:0,suspended:false});
     expect(calls).toContainEqual({kind:'attachment',messageId:'message-0',attachmentId});
     const message=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
-    expect(message).toMatchObject({status:'completed',expectedAttachments:[attachmentId],acknowledgments:[{attachmentId,status:'queued'}]});
-    expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({where:{establishmentId:context.establishmentId}})).toMatchObject({externalId:codexExternalId(binding,'message-0',attachmentId)});
+    expect(message).toMatchObject({status:'completed',expectedAttachments:['gmail-part:pdf-0'],acknowledgments:[{attachmentId:'gmail-part:pdf-0',status:'queued'}]});
+    expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({where:{establishmentId:context.establishmentId}})).toMatchObject({externalId:codexExternalId(binding,'message-0','gmail-part:pdf-0')});
     expect(objects.size).toBe(1);
+  });
+  it('rotating download locators preserve accepted parts across a bounded partial batch', async () => {
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2,attachmentId:n=>`first-locator-${n}`}),deadline:Date.now()+100000,maxDownloads:1})).toEqual({downloaded:1,failures:0,suspended:false});
+    const before=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    const origins=await db!.mercurialDocumentOrigin.findMany({where:{establishmentId:context.establishmentId}});
+    expect(before).toMatchObject({status:'queued',attempts:0,expectedAttachments:['gmail-part:pdf-0','gmail-part:pdf-1']});
+    const next=vi.fn(gmail({pdfs:2,attachmentId:n=>`fresh-locator-${n}`}));
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:next,deadline:Date.now()+100000,maxDownloads:1})).toEqual({downloaded:1,failures:0,suspended:false});
+    expect(next.mock.calls.filter(c=>c[1].kind==='attachment').map(c=>c[1])).toEqual([{kind:'attachment',messageId:'message-0',attachmentId:'fresh-locator-1'}]);
+    const after=await db!.codexMessage.findUniqueOrThrow({where:{id:before.id}});
+    expect(after).toMatchObject({status:'completed',attempts:0,expectedAttachments:before.expectedAttachments});
+    expect((after.acknowledgments as unknown[])[0]).toEqual((before.acknowledgments as unknown[])[0]);
+    expect(await db!.mercurialDocumentOrigin.findUniqueOrThrow({where:{id:origins[0]!.id}})).toEqual(origins[0]);
+    expect(await db!.mercurialDocumentOrigin.count({where:{establishmentId:context.establishmentId}})).toBe(2);
+  });
+  it('a fresh locator completes an unacknowledged legacy manifest without losing its audit or attempts', async () => {
+    const history=[{version:1,reason:'attachment_metadata_retry',previous:{status:'failed'}}];
+    const before=await db!.codexMessage.create({data:{id:randomUUID(),establishmentId:context.establishmentId,mailboxId:binding.mailboxId,gmailMessageId:'message-0',expectedAttachments:['prior-opaque-locator'],attempts:1,recoveryHistory:history}});
+    const client=vi.fn(gmail({attachmentId:'fresh-opaque-locator'}));
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50})).toEqual({downloaded:1,failures:0,suspended:false});
+    expect(client.mock.calls.filter(c=>c[1].kind==='attachment').map(c=>c[1])).toEqual([{kind:'attachment',messageId:'message-0',attachmentId:'fresh-opaque-locator'}]);
+    const after=await db!.codexMessage.findUniqueOrThrow({where:{id:before.id}});
+    expect(after).toMatchObject({status:'completed',attempts:1,expectedAttachments:['gmail-part:pdf-0'],recoveryHistory:[history[0],{reason:'attachment_identity_upgrade',previous:{expectedAttachments:before.expectedAttachments,acknowledgments:before.acknowledgments,attempts:1}}]});
+    expect(after.acknowledgments).toMatchObject([{attachmentId:'gmail-part:pdf-0',externalId:codexExternalId(binding,'message-0','gmail-part:pdf-0')}]);
+  });
+  it('an empty root MIME part ID has a stable nonempty source identity', async () => {
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({partIds:[''],rootPdf:true}),deadline:Date.now()+100000,maxDownloads:50})).toEqual({downloaded:1,failures:0,suspended:false});
+    expect(await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}})).toMatchObject({status:'completed',expectedAttachments:['gmail-part:']});
+  });
+  it.each([undefined, null, 7, 'bad\u0000part', 'x'.repeat(201)])('holds a PDF without a valid immutable part ID: %s', async partId => {
+    const client=vi.fn(gmail({partIds:[partId]}));
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50})).toEqual({downloaded:0,failures:1,suspended:false});
+    expect(client.mock.calls.some(c=>c[1].kind==='attachment')).toBe(false);
+    expect(objects.size).toBe(0);
+  });
+  it.each(['supported','invalid-locator','unsupported'] as const)('duplicate MIME part identities fail before any download with a %s second part', async scenario => {
+    const client=vi.fn(gmail({pdfs:2,partIds:['one','one'],...(scenario==='invalid-locator'?{attachmentId:n=>n===1?'invalid\u0000locator':`locator-${n}`}:{}) ,...(scenario==='unsupported'?{unsupportedPart:1}:{})}));
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50});
+    expect(result).toMatchObject({downloaded:0,suspended:false});
+    expect(result.failures).toBeGreaterThan(0);
+    expect(client.mock.calls.some(c=>c[1].kind==='attachment')).toBe(false);
+    expect(objects.size).toBe(0);
   });
   it.each(['x'.repeat(4097), 'embedded\u0000control', 'embedded\u007fcontrol'])('holds invalid attachment metadata without downloading an original', async attachmentId => {
     const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({attachmentId}),deadline:Date.now()+100000,maxDownloads:50});
