@@ -7,8 +7,11 @@ import { isCodexAttachmentId } from '../../codex/contracts';
 import { codexDatabase, mailboxBinding, requireCodexOwner } from '../../codex/bindings';
 import { withMercurialTransaction, type MercurialTransaction } from '../../mercurial/data';
 import { ExtractionError } from '../../extraction/errors';
+import { isRecord } from '../../codex/tool-events';
+import { isCodexMimePartIdentity, isLegacyCodexLocator } from './attachment-identity';
 
 export interface CodexAttachmentAcknowledgment {
+  // New receipts use the immutable MIME part key; legacy opaque receipts remain intact.
   attachmentId: string; externalId: string; documentId: string | null;
   status: 'queued' | 'duplicate' | 'failed'; errorCode?: string;
 }
@@ -89,8 +92,21 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
       if (!validId(messageId) || attachmentIds.length > 200 || !attachmentIds.every(isCodexAttachmentId) || new Set(attachmentIds).size !== attachmentIds.length) throw new Error('Invalid attachment manifest');
       await mutate(async tx => {
         const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
-        if (row.status !== 'queued' || row.expectedAttachments !== null && JSON.stringify(row.expectedAttachments) !== JSON.stringify(attachmentIds)) throw lost();
-        await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
+        if (row.status !== 'queued') throw lost();
+        let history = row.recoveryHistory;
+        if (row.expectedAttachments !== null && JSON.stringify(row.expectedAttachments) !== JSON.stringify(attachmentIds)) {
+          // There is no safe mapping from an accepted legacy locator to a MIME part.
+          // Upgrade only an entirely unacknowledged, complete legacy manifest once.
+          const previous = row.expectedAttachments;
+          if (!Array.isArray(previous) || !previous.length || previous.length !== attachmentIds.length
+            || !previous.every(id => isCodexAttachmentId(id) && isLegacyCodexLocator(id)) || new Set(previous).size !== previous.length
+            || !attachmentIds.every(isCodexMimePartIdentity) || !Array.isArray(row.acknowledgments) || row.acknowledgments.length !== 0 || row.attempts >= 3
+            || !Array.isArray(history) || history.length >= 3 || !history.every(entry => isRecord(entry) && entry.version === 1 && entry.reason === 'attachment_metadata_retry')) throw lost();
+          history = [...history, { version: 1, reason: 'attachment_identity_upgrade', actorUserId: context.userId, at: new Date().toISOString(), bindingRevision: state.bindingRevision, binding: mailboxBinding(state),
+            previous: { status: row.status, attempts: row.attempts, revision: row.revision, expectedAttachments: previous, acknowledgments: row.acknowledgments, lastErrorCode: row.lastErrorCode, nextAttemptAt: row.nextAttemptAt.toISOString(), updatedAt: row.updatedAt.toISOString() } }];
+        }
+        const changed = await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,"recoveryHistory"=${JSON.stringify(history)}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND "mailboxId"=${mailboxId} AND revision=${row.revision}`;
+        if (changed !== 1) throw lost();
       });
     },
     async messageAcknowledgments(messageId) {

@@ -22,6 +22,25 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     await registerCodexMailbox(context, binding, db);
   });
   afterAll(async () => db!.$disconnect());
+  it('upgrades an unacknowledged legacy locator manifest with an append-only snapshot and preserved progress', async () => {
+    const legacy=['opaque-previous-locator'];
+    const history=[{version:1,reason:'attachment_metadata_retry',previous:{status:'failed',attempts:2}}];
+    const first=await db!.codexMessage.create({data:{id:randomUUID(),establishmentId:context.establishmentId,mailboxId:binding.mailboxId,gmailMessageId:'legacy-message',attempts:2,revision:5,expectedAttachments:legacy,recoveryHistory:history}});
+    const mailbox=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{windowStart:new Date('2026-01-01T00:00:00Z'),windowEnd:new Date('2026-10-01T00:00:00Z'),pageToken:'unchanged-page',enumerationDone:false}});
+    await withCodexMailboxLease(context,binding.mailboxId,async lease=>{await lease.beginMessage('legacy-message',['gmail-part:1']);},{db});
+    const after=await db!.codexMessage.findUniqueOrThrow({where:{id:first.id}});
+    expect(after).toMatchObject({status:'queued',attempts:2,expectedAttachments:['gmail-part:1'],acknowledgments:[],recoveryHistory:[history[0],{version:1,reason:'attachment_identity_upgrade',actorUserId:context.userId,bindingRevision:mailbox.bindingRevision,binding,previous:{status:first.status,attempts:first.attempts,revision:first.revision,expectedAttachments:legacy,acknowledgments:[],lastErrorCode:first.lastErrorCode,nextAttemptAt:first.nextAttemptAt.toISOString(),updatedAt:first.updatedAt.toISOString()}}]});
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:mailbox.id}})).toMatchObject({windowStart:mailbox.windowStart,windowEnd:mailbox.windowEnd,pageToken:mailbox.pageToken,enumerationDone:false,completedUntil:mailbox.completedUntil,bindingRevision:mailbox.bindingRevision});
+    await expect(db!.$executeRaw`UPDATE codex_message SET "recoveryHistory"=${JSON.stringify(history)}::jsonb WHERE id=${first.id}`).rejects.toThrow('immutable');
+  });
+  it.each(['accepted-legacy','changed-count','changed-stable','unsupported-legacy','unsupported-fresh','mixed-identities','full-history','exhausted'] as const)('manifest upgrade preserves nonrepairable %s checkpoints', async scenario => {
+    const manifest=scenario==='changed-stable'?['gmail-part:old']:scenario==='unsupported-legacy'?[`unsupported-${'e'.repeat(64)}`]:scenario==='mixed-identities'?['legacy-locator','gmail-part:old']:['legacy-locator'];
+    const incoming=scenario==='unsupported-fresh'?[`unsupported-${'f'.repeat(64)}`]:scenario==='changed-count'||scenario==='mixed-identities'?['gmail-part:1','gmail-part:2']:['gmail-part:1'];
+    const acknowledgments=scenario==='accepted-legacy'?[{attachmentId:manifest[0]!,externalId:codexExternalId(binding,'legacy-message',manifest[0]!),documentId:'accepted-document',status:'queued'}]:[];
+    const first=await db!.codexMessage.create({data:{id:randomUUID(),establishmentId:context.establishmentId,mailboxId:binding.mailboxId,gmailMessageId:'legacy-message',attempts:scenario==='exhausted'?3:0,expectedAttachments:manifest,acknowledgments,recoveryHistory:scenario==='full-history'?Array.from({length:3},()=>({version:1,reason:'attachment_metadata_retry'})):[]}});
+    await withCodexMailboxLease(context,binding.mailboxId,async lease=>{await expect(lease.beginMessage('legacy-message',incoming)).rejects.toThrow();},{db});
+    expect(await db!.codexMessage.findUniqueOrThrow({where:{id:first.id}})).toEqual(first);
+  });
   it('source metadata retry preserves the failed first receipt and attempt budget', async () => {
     const attachmentId = `unsupported-${'a'.repeat(64)}`;
     const acknowledgment = { attachmentId, externalId: codexExternalId(binding, 'failed-source', attachmentId), documentId: null, status: 'failed', errorCode: 'invalid_response' };

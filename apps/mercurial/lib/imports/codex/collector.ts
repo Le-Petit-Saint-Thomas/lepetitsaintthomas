@@ -8,17 +8,25 @@ import { ExtractionError } from '../../extraction/errors';
 import { enqueuePdf, MAX_PDF_BYTES, type ImportDependencies } from '../index';
 import { withCodexMailboxLease, type CodexAttachmentAcknowledgment } from './checkpoints';
 import { codexExternalId } from './source-authorization';
+import { codexMimePartIdentity } from './attachment-identity';
 const invalid = () => new ExtractionError('invalid_response', 'Invalid mailbox source response');
-type Attachment = { id: string; supported: boolean; size: number };
+type Attachment = { id: string; locator: string | null; supported: boolean; size: number };
 function attachments(payload: unknown): Attachment[] {
-  const result: Attachment[] = []; let nodes = 0;
+  const result: Attachment[] = [], partIdentities = new Set<string>(); let nodes = 0;
   function walk(part: unknown, depth: number) {
     if (++nodes > 500 || depth > 20 || !isRecord(part)) throw invalid();
     if (part.mime_type === 'application/pdf' || typeof part.filename === 'string' && /\.pdf$/i.test(part.filename)) {
       const body = isRecord(part.body) ? part.body : {};
-      const id = isCodexAttachmentId(body.attachment_id) ? body.attachment_id
-        : `unsupported-${createHash('sha256').update(JSON.stringify([nodes,part.part_id])).digest('hex')}`;
-      result.push({ id, supported: part.read_attachment_supported === true && id === body.attachment_id, size: Number.isSafeInteger(body.size) ? body.size as number : -1 });
+      const identity = codexMimePartIdentity(part.part_id);
+      // Reject duplicate immutable parts even if one has unsupported locator metadata.
+      if (identity !== null) {
+        if (partIdentities.has(identity)) throw invalid();
+        partIdentities.add(identity);
+      }
+      const locator = isCodexAttachmentId(body.attachment_id) ? body.attachment_id : null;
+      const supported = part.read_attachment_supported === true && identity !== null && locator !== null;
+      const id = supported ? identity! : `unsupported-${createHash('sha256').update(JSON.stringify([nodes,part.part_id])).digest('hex')}`;
+      result.push({ id, locator, supported, size: Number.isSafeInteger(body.size) ? body.size as number : -1 });
     }
     if (part.parts != null) {
       if (!Array.isArray(part.parts)) throw invalid();
@@ -26,7 +34,8 @@ function attachments(payload: unknown): Attachment[] {
     }
   }
   walk(payload, 0);
-  if (result.length > 200 || new Set(result.map(a => a.id)).size !== result.length) throw invalid();
+  const locators = result.flatMap(a => a.supported ? [a.locator] : []);
+  if (result.length > 200 || new Set(result.map(a => a.id)).size !== result.length || new Set(locators).size !== locators.length) throw invalid();
   return result;
 }
 export async function collectCodexMailbox(context: AccessContext, mailboxId: string, options: ImportDependencies & { gmail: CodexGmailClient; deadline: number; maxDownloads: number }): Promise<{ downloaded: number; failures: number; suspended: boolean }> {
@@ -79,12 +88,12 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
               if (acknowledgments.some(a => a.attachmentId === pdf.id)) continue;
               if (!available() || downloaded >= cap) return { downloaded, failures, suspended };
               const externalId = codexExternalId(lease.binding, id, pdf.id);
-              if (!pdf.supported || pdf.size < 5 || pdf.size > MAX_PDF_BYTES) {
+              if (!pdf.supported || !pdf.locator || pdf.size < 5 || pdf.size > MAX_PDF_BYTES) {
                 const acknowledgment: CodexAttachmentAcknowledgment = { attachmentId: pdf.id, externalId, documentId: null, status: 'failed', errorCode: pdf.size > MAX_PDF_BYTES ? 'pdf_too_large' : 'invalid_response' };
                 await lease.recordAttachment(id, acknowledgment); acknowledgments.push(acknowledgment); failures++; continue;
               }
               let receipt: Awaited<ReturnType<typeof enqueuePdf>> | undefined;
-              await request({ kind: 'attachment', messageId: id, attachmentId: pdf.id }, async event => {
+              await request({ kind: 'attachment', messageId: id, attachmentId: pdf.locator }, async event => {
                 if (!isRecord(event.result)) throw invalid();
                 const data = event.result.structured_content;
                 if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
