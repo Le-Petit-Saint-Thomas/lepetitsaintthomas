@@ -69,13 +69,18 @@ def validate(filename):
             fail("R2_ENDPOINT")
 
     invoice_provider = values.get("INVOICE_AI_PROVIDER", "opencode-go")
-    if invoice_provider not in ("opencode-go", "deepseek", "openai"):
+    if invoice_provider not in ("opencode-go", "deepseek", "openai", "codex-subscription"):
         fail("INVOICE_AI_PROVIDER")
     reasoning_effort = values.get("INVOICE_AI_REASONING_EFFORT", "max")
-    supported_efforts = {"opencode-go": ("max",), "deepseek": ("low", "high", "max"),
+    supported_efforts = {"codex-subscription": ("max",), "opencode-go": ("max",), "deepseek": ("low", "high", "max"),
                          "openai": ("none", "low", "medium", "high", "xhigh", "max")}
     if reasoning_effort not in supported_efforts[invoice_provider]:
         fail("INVOICE_AI_REASONING_EFFORT")
+    if invoice_provider == "codex-subscription":
+        if values.get("INVOICE_AI_NATIVE_SOURCE_VERSION"):
+            fail("INVOICE_AI_NATIVE_SOURCE_VERSION")
+        # The subscription worker never dispatches to retained recovery providers.
+        return
     screening_provider = values.get("MERCURIAL_SCREENING_PROVIDER")
     if screening_provider is not None and screening_provider != "openai-decisions":
         fail("MERCURIAL_SCREENING_PROVIDER")
@@ -110,6 +115,7 @@ if __name__ == "__main__":
             "BETTER_AUTH_SECRET", "MERCURIAL_URL", "AUTH_ALLOWED_DOMAIN", "retired managed auth configuration", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
             "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "INVOICE_AI_PROVIDER",
             "INVOICE_AI_REASONING_EFFORT", "MERCURIAL_SCREENING_PROVIDER", "OPENAI_API_KEY",
+            "INVOICE_AI_NATIVE_SOURCE_VERSION",
             "OPENAI_API_REGION", "MERCURIAL_CLEF_URL",
             "MERCURIAL_CLEF_KEY", "MERCURIAL_CLEF_URL/MERCURIAL_CLEF_KEY pair", "file argument"
         } else "file format"

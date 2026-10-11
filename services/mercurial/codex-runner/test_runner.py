@@ -1,0 +1,197 @@
+import asyncio
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import signal
+import tempfile
+import time
+import unittest
+import uuid
+
+try:
+    from runner import Runner, RequestFailure
+except ImportError:
+    Runner = None
+    class RequestFailure(RuntimeError): pass
+
+
+class RunnerTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.spool = self.root / 'spool'
+        self.spool.mkdir()
+        self.receipts = self.root / 'receipts'
+        self.receipts.mkdir()
+        self.binary = self.root / 'codex'
+        self.binding = dict(mailboxId='mailbox', establishmentId='tenant', ownerUserId='owner',
+                            googleAccountId='google', emailAddress='owner@example.invalid', linkId='link_test')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def runner(self):
+        self.assertIsNotNone(Runner, 'isolated runner is missing')
+        return Runner(dict(binary=str(self.binary), home=str(self.root), spool=str(self.spool),
+                           receipts=str(self.receipts), connector='connector_test', bindings=[self.binding],
+                           allowedUids=[os.getuid()]))
+
+    def child(self, body):
+        self.binary.write_text('#!/usr/bin/env python3\nimport json,os,pathlib,subprocess,sys,time\n'
+                               'args=sys.argv[1:]\nprompt=sys.stdin.read()\n' + body + '\n')
+        self.binary.chmod(0o755)
+
+    def job(self, kind='inference', prompt='native source', timeout=3):
+        job_id = str(uuid.uuid4())
+        directory = self.spool / job_id
+        directory.mkdir()
+        def save(name, data):
+            raw = data.encode()
+            (directory / name).write_bytes(raw)
+            (directory / name).chmod(0o440)
+            return dict(file=name, sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
+        manifest = dict(version=1, kind=kind, deadline=int((time.time()+timeout)*1000), maxResultBytes=20000,
+                        prompt=save('prompt.txt', prompt), schema=save('schema.json', json.dumps(dict(type='object'))),
+                        images=[], documentId='doc', sourceHash='a'*64, stage='financial')
+        if kind == 'gmail':
+            manifest.update(binding=self.binding, operation=dict(kind='profile'))
+        raw = json.dumps(manifest).encode()
+        (directory/'manifest.json').write_bytes(raw)
+        (directory/'manifest.json').chmod(0o440)
+        directory.chmod(0o550)
+        return job_id, hashlib.sha256(raw).hexdigest()
+
+    async def emit(self, kind, value):
+        pass
+
+    async def test_complete_event_required(self):
+        for final, exit_code in [(False, 0), (True, 1)]:
+            self.child("pathlib.Path(args[args.index('-o')+1]).write_text('{\"complete\":true}')\n"
+                       + ("print(json.dumps({'type':'turn.completed'}),flush=True)\n" if final else '')
+                       + f'sys.exit({exit_code})')
+            with self.assertRaises(RequestFailure):
+                await self.runner().run_job(*self.job(), self.emit, asyncio.Event())
+
+    async def test_stdin_prompt_preserves_long_input_and_filters_environment(self):
+        self.child("pathlib.Path(args[args.index('-o')+1]).write_text(json.dumps({'length':len(prompt),'args':args,'secret':os.environ.get('DATABASE_URL')}))\n"
+                   "print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tokens':5}}),flush=True)")
+        os.environ['DATABASE_URL'] = 'synthetic-secret'
+        try:
+            result = await self.runner().run_job(*self.job(prompt='source '*40000), self.emit, asyncio.Event())
+        finally:
+            os.environ.pop('DATABASE_URL', None)
+        self.assertEqual(result['length'], 280000)
+        self.assertIsNone(result['secret'])
+        self.assertEqual(result['args'][-2:], ['--', '-'])
+        self.assertIn('gpt-6.1-sol', result['args'])
+        self.assertIn('shell_tool', result['args'])
+        self.assertIn('multi_agent', result['args'])
+        self.assertIn('apps._default.enabled=false', result['args'])
+
+    async def test_wrong_account_or_operation_rejected(self):
+        self.child("print(json.dumps({'type':'item.completed','item':{'type':'mcp_tool_call','status':'completed','tool':'gmail.get_profile','arguments':{'link_id':'foreign'},'result':{'structured_content':{'id':'google','email':'owner@example.invalid'}}}}),flush=True)\n"
+                   "pathlib.Path(args[args.index('-o')+1]).write_text('{}')\nprint(json.dumps({'type':'turn.completed'}),flush=True)")
+        observed = []
+        async def emit(kind, value): observed.append(value)
+        with self.assertRaises(RequestFailure):
+            await self.runner().run_job(*self.job(kind='gmail'), emit, asyncio.Event())
+        self.assertEqual(observed, [])
+
+    async def test_bound_gmail_tool_authorization_and_quota_errors_suspend(self):
+        failures = [
+            dict(status='failed', error=dict(code=401, message='Authorization expired')),
+            dict(status='completed', result=dict(isError=True, content=[dict(type='text', text='HTTP 403: authorization denied')])),
+            dict(status='completed', result=dict(isError=True, structured_content=dict(error=dict(status=429, message='Quota exhausted')))),
+            dict(status='completed', result=dict(structured_content=dict(error=dict(code='UNAUTHENTICATED')))),
+        ]
+        for failure in failures:
+            event=dict(type='item.completed',item=dict(type='mcp_tool_call',tool='gmail.get_profile',arguments=dict(link_id='link_test'),**failure))
+            self.child('print('+repr(json.dumps(event))+',flush=True)')
+            with self.subTest(failure=failure):
+                with self.assertRaises(RequestFailure) as error:
+                    await self.runner().run_job(*self.job(kind='gmail'),self.emit,asyncio.Event())
+                self.assertEqual(error.exception.code,'suspended')
+        event['item']['arguments']['link_id']='foreign'
+        manifest=dict(kind='gmail',binding=self.binding,operation=dict(kind='profile'))
+        with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
+        self.assertEqual(error.exception.code,'invalid_response')
+
+    async def test_attachment_event_precedes_final_turn(self):
+        self.child("print(json.dumps({'type':'item.completed','item':{'type':'mcp_tool_call','status':'completed','tool':'gmail.get_profile','arguments':{'link_id':'link_test'},'result':{'structured_content':{'id':'google','email':'owner@example.invalid'}}}}),flush=True)\n"
+                   "time.sleep(.1)\npathlib.Path(args[args.index('-o')+1]).write_text('{}')\nprint(json.dumps({'type':'turn.completed'}),flush=True)")
+        observed = asyncio.Event()
+        async def emit(kind, value): observed.set()
+        task = asyncio.create_task(self.runner().run_job(*self.job(kind='gmail'), emit, asyncio.Event()))
+        await asyncio.wait_for(observed.wait(), 2)
+        self.assertFalse(task.done())
+        await task
+
+    async def test_private_artifacts_reject_symlinks(self):
+        self.child("raise RuntimeError('must not launch')")
+        job_id, digest = self.job()
+        directory = self.spool/job_id
+        directory.chmod(0o750)
+        original = directory/'prompt.txt'
+        original.unlink()
+        original.symlink_to(self.binary)
+        with self.assertRaises(RequestFailure):
+            await self.runner().run_job(job_id, digest, self.emit, asyncio.Event())
+
+    def sleeping_child(self):
+        self.child("helper=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])\n"
+                   "pathlib.Path('pids.json').write_text(json.dumps([os.getpid(),helper.pid]))\ntime.sleep(60)")
+
+    async def pids(self, job_id):
+        file = self.receipts/job_id/'pids.json'
+        for _ in range(150):
+            if file.exists(): return json.loads(file.read_text())
+            await asyncio.sleep(.02)
+        self.fail('child did not start')
+
+    def assert_dead(self, pids):
+        for pid in pids:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                continue
+            # A terminated helper can await adoption/reaping by init on Linux.
+            stat = Path(f'/proc/{pid}/stat')
+            if stat.exists() and stat.read_text().split()[2] == 'Z': continue
+            self.fail(f'process {pid} survived cancellation')
+
+    async def test_cancel_kills_child_and_helper(self):
+        self.sleeping_child()
+        job_id, digest = self.job(timeout=5)
+        cancel = asyncio.Event()
+        task = asyncio.create_task(self.runner().run_job(job_id, digest, self.emit, cancel))
+        pids = await self.pids(job_id)
+        cancel.set()
+        with self.assertRaises(RequestFailure): await task
+        await asyncio.sleep(.1)
+        self.assert_dead(pids)
+
+    async def test_socket_disconnect_cancels_job(self):
+        self.sleeping_child()
+        runner = self.runner()
+        job_id, digest = self.job(timeout=5)
+        socket = str(self.root/'socket')
+        server = await runner.start_server(socket)
+        try:
+            reader, writer = await asyncio.open_unix_connection(socket)
+            writer.write((json.dumps(dict(version=1, jobId=job_id, requestHash=digest))+'\n').encode())
+            await writer.drain()
+            pids = await self.pids(job_id)
+            writer.close()
+            await writer.wait_closed()
+            for _ in range(100):
+                if not runner.busy: break
+                await asyncio.sleep(.02)
+            self.assertFalse(runner.busy)
+            self.assert_dead(pids)
+        finally:
+            server.close()
+            await server.wait_closed()
+
+if __name__ == '__main__': unittest.main()

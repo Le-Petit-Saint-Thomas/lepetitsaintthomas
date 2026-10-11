@@ -1,0 +1,30 @@
+[Unit]
+Description=Isolated Mercurial Codex subscription bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lpst-codex-trial
+Group=lpst-codex-trial
+SupplementaryGroups=lpst-codex-bridge
+WorkingDirectory=/var/lib/lpst-codex-trial
+Environment=HOME=/var/lib/lpst-codex-trial
+ExecStart=/usr/bin/python3 /opt/lpst-codex/runtime/runner.py /opt/lpst-codex/runtime/config.json
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=15
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lpst-codex-trial /opt/lpst-codex/bridge
+InaccessiblePaths=/opt/lpst/env /run/docker.sock /var/run/docker.sock
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=2G
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

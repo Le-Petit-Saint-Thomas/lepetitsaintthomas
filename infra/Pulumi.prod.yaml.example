@@ -44,8 +44,17 @@ config:
   # Keep GitHub mailbox scheduling disabled while this timer is enabled.
   # Retain this object with enabled:false to suspend it; do not remove its state.
   # lepetitsaintthomas:mercurialMailboxSchedule:
+  #   runner: codex # absent retains legacy HTTP; enable only after qualification
   #   enabled: true
   #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
+
+  # Optional subscription runner. Keep the schedule enabled:false until the
+  # installed-service/source/price/authorized-UI gates pass. Supply the COMPLETE
+  # mercurialCodex object as encrypted JSON through private stdin:
+  # {"reconcileGeneration":"REVIEWED_GENERATION","bindings":[...two bindings...]}
+  # Each binding has mailboxId, establishmentId, ownerUserId, googleAccountId,
+  # emailAddress and linkId. Exactly david.bourmaud@gmail.com and
+  # admin@lepetitsaintthomas.com must share one existing owner/establishment.
 
   # Gmail API activation in existing mercurial-510806, checked against its
   # project number and lepetitsaintthomas.com organization. No project creation.

@@ -4,6 +4,7 @@ import * as pulumi from '@pulumi/pulumi';
 import type { createHetzner } from './hetzner.js';
 import { readMercurialArtifacts } from './mercurial-artifacts.js';
 import type { MercurialRuntimeConfig } from './mercurial-config.js';
+import { protectedMercurialStage } from './mercurial-staging.js';
 
 export { readMercurialRuntimeConfig } from './mercurial-config.js';
 export type { MercurialRuntimeConfig } from './mercurial-config.js';
@@ -24,7 +25,7 @@ export const createMercurialRuntime = (
   const operation = `# LPST Mercurial reconciliation generation ${config.reconcileGeneration}
 set -eu
 umask 077
-work=$(mktemp -d /opt/lpst/state/pulumi-mercurial.XXXXXX)
+${protectedMercurialStage('pulumi-mercurial')}
 trap 'rm -rf "$work"' EXIT
 cat > "$work/bundle.json"
 python3 - "$work/bundle.json" "$work" <<'LPST_MERCURIAL_STAGE'

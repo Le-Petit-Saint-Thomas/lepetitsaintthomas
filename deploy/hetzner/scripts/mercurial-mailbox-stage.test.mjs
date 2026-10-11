@@ -20,10 +20,10 @@ import {
   runStack,
 } from '../../../infra/test-support/stack.ts';
 
-const fixture = (t) => {
+const fixture = (t, resourceName = 'lpst-mercurial-mailbox-schedule') => {
   assert.equal(process.platform, 'linux');
   assert.equal(process.getuid(), 0);
-  const resource = runStack({
+  const configuration = {
     ...baseConfig,
     mercurialMailboxSchedule: { enabled: true, reconcileGeneration: 'initial' },
     mercurialRuntime: {
@@ -33,8 +33,25 @@ const fixture = (t) => {
     },
     mercurialRuntimeEnv: 'GMAIL_CRON_SECRET=CRON_SECRET_SENTINEL\n',
     mercurialRuntimeSshPrivateKey: 'PRIVATE_KEY_SENTINEL',
-  }).resources.find(
-    (candidate) => candidate.name === 'lpst-mercurial-mailbox-schedule'
+  };
+  if (resourceName === 'lpst-mercurial-codex-runtime') {
+    configuration.mercurialCodex = {
+      bindings: [
+        'admin@lepetitsaintthomas.com',
+        'david.bourmaud@gmail.com',
+      ].map((emailAddress, index) => ({
+        emailAddress,
+        establishmentId: 'tenant',
+        googleAccountId: `google-${index}`,
+        linkId: `link_${index}`,
+        mailboxId: `mailbox-${index}`,
+        ownerUserId: 'owner',
+      })),
+      reconcileGeneration: 'initial',
+    };
+  }
+  const resource = runStack(configuration).resources.find(
+    (candidate) => candidate.name === resourceName
   );
   assert.ok(resource);
   const root = mkdtempSync('/var/lib/lpst-mailbox-fixture-');
@@ -53,10 +70,12 @@ const fixture = (t) => {
       'bash',
       [
         '-c',
-        operation.replace(
-          /timeout --signal=TERM --kill-after=10 180 bash[^\n]+\n$/u,
-          `${execute}\n`
-        ),
+        operation
+          .replace(/\ncurl --fail[\s\S]*$/u, `\n${execute}\n`)
+          .replace(
+            /timeout --signal=TERM --kill-after=\d+ \d+ bash[^\n]+\n$/u,
+            `${execute}\n`
+          ),
       ],
       { encoding: 'utf-8', input, timeout: 5000 }
     );
@@ -120,3 +139,22 @@ touch '${f.marker}'`
   assert.equal(existsSync(f.marker), true);
   assert.deepEqual(readdirSync(f.parent), []);
 });
+
+for (const resourceName of [
+  'lpst-mercurial-runtime',
+  'lpst-mercurial-codex-runtime',
+]) {
+  test(`${resourceName} verifies code under protected staging ancestors before accepting its private input`, (t) => {
+    const f = fixture(t, resourceName);
+    assert.equal(f.run().status, 0);
+    rmSync(f.marker);
+    const altered = JSON.parse(f.stdin);
+    altered.files['compose.yaml'] += '\ntampered\n';
+    assert.notEqual(f.run(JSON.stringify(altered)).status, 0);
+    assert.equal(existsSync(f.marker), false);
+    chmodSync(f.root, 0o777);
+    const unsafe = f.run();
+    assert.notEqual(unsafe.status, 0);
+    assert.match(unsafe.stderr, /unsafe staging ancestor/u);
+  });
+}

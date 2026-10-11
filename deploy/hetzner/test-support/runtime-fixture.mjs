@@ -56,6 +56,12 @@ const valueAfter = flag => args[args.indexOf(flag) + 1];
 const readRefs = filename => Object.fromEntries(readFileSync(filename, 'utf8').trim().split('\\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
 const pause = async value => { if (value) await new Promise(resolve => setTimeout(resolve, Number(value))); };
 if (COMMAND === 'docker') {
+  if (args[0] === 'container') {
+    appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+    if (process.env.FAKE_CODEX_STATE === 'unknown') process.exit(1);
+    if (process.env.FAKE_CODEX_STATE) process.stdout.write('lpst-mercurial-codex-daily ' + process.env.FAKE_CODEX_STATE + '\\n');
+    process.exit(0);
+  }
   if (args[0] !== 'compose' || !args.includes('-p') || valueAfter('-p') !== 'lpst') process.exit(99);
   const refs = readRefs(valueAfter('--env-file'));
   const service = args.at(-1);
@@ -143,6 +149,9 @@ if (COMMAND === 'docker') {
   if (args[0] === 'adapt') process.stdout.write(JSON.stringify({ fixture_source: source }));
 } else if (COMMAND === 'systemctl') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+  if (process.env.FAKE_CODEX_STOP && args.join(' ') === 'stop lpst-mercurial-mailboxes.service') {
+    process.exit(process.env.FAKE_CODEX_STOP === 'fail' ? 1 : 0);
+  }
   if (args.join(' ') !== 'reload caddy') process.exit(94);
   const marker = path.join(root, 'state', 'reload-failed');
   if (process.env.FAKE_RELOAD_FAILURE && !existsSync(marker)) { writeFileSync(marker, '1'); process.exit(1); }
@@ -254,7 +263,9 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     FAKE_CALLS: `${root}/calls.jsonl`,
     LPST_CADDY_CONFIG: `${root}/host-Caddyfile`,
     LPST_CONFIG_HISTORY: `${root}/config-history`,
-    LPST_HEALTH_TIMEOUT_SECONDS: '1',
+    // Two real Node curl shims must boot across the whole-second clock boundary,
+    // including when the pinned amd64 fixture runs under emulation.
+    LPST_HEALTH_TIMEOUT_SECONDS: '3',
     LPST_MEMINFO: `${root}/meminfo`,
     LPST_ROOT: root,
     PATH: `${root}/bin:${process.env.PATH}`,

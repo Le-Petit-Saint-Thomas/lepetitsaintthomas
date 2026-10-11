@@ -34,3 +34,21 @@ export function renderOpenAiFinancialSystem(legacySystem: string, strictSchema: 
     .replace(optionalMeasurements, "The required nonContentMeasurements array records source-supported object attributes separately from product contents. Use [] when no supported non-content measurement is established.")
     .replace(optionalNonBilled, "Always include nonBilledAmounts; use [] when absent.") + sourceRules;
 }
+
+/** The subscription worker retains the same observations and validators, but
+ * quantity cells and native informational rows need their own quotation scope. */
+export function renderCodexFinancialSystem(legacySystem: string, strictSchema: Readonly<Record<string, unknown>>): string {
+  const system = renderOpenAiFinancialSystem(legacySystem, strictSchema);
+  const generalTableLead = "For table evidence, quote the complete literal table heading";
+  if (system.split(generalTableLead).length !== 2)
+    throw new ExtractionError("invalid_response", "Codex financial quotation template changed");
+  return system.replace(generalTableLead, "For netAmount table evidence, quote the complete literal table heading") + `
+
+Keep evidence scoped to the observed field. For quantity.evidence, quote its complete aligned quantity heading and own quantity cell as separate literal lines. Keep wrapped product designations, supplier references, contents and shipping counts in their own complete source evidence and rawText; do not append those other numeric lines to the quantity-cell quote. When using a whole table quote, retain only one complete aligned own row with all actual before-tax amount columns and source blanks.
+
+For quantityUnit.evidence, quote the complete printed unit or container expression that establishes that billed unit, independently from price columns. Preserve relevant quantity-cell evidence and complete printed count/content expressions, including any actual continuation page. Do not infer a missing billed unit from a price denominator, multiplication, an inner package size or customary packaging. If the source does not establish it, keep quantityUnit null and retain the source observations and existing holds.
+
+For nonBilledAmounts with reason free_transport, copy only the complete literal native transport row into both description.evidence and amount.evidence, exactly as the supplied PAGE native text records it. Keep its full description, parenthesized amount and any printed tax code. Do not prepend a table heading to either non-billed evidence list, add cells absent from that native row, borrow another row or create an explanatory quotation. This native-row exception does not apply to billed net amounts. If the complete native row or its informational role is unestablished, retain the ordinary unresolved charge and issue instead of asserting free_transport.
+
+Observe seller.name from one complete printed issuer name field, with its own literal source evidence. Do not splice nonadjacent trading-name and registered-company fields into a synthetic name. Preserve every separate issuer name, intervening capital clause and legal identifier in complete invoice.evidence; separate printed issuer fields do not authorize omitting their context or resolving an uncertain issuer. When the issuer role is unestablished, retain an unresolved role and issue. This field rule does not shorten buyer.name: keep the whole printed billing identity with every recipient name and unmarked co-addressee, and preserve the full recipient panel and any explicit role, postal or legal conflict.`;
+}

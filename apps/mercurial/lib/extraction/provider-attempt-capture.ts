@@ -10,7 +10,7 @@ export const outcomes = ["dispatched", "success", "invalid_response", "incomplet
 export type ProviderCallDiagnostic = Readonly<{
   stage: typeof stages[number]; phase: "start" | "settle";
   provider: ModelProfile["provider"]; model: ModelProfile["model"];
-  wireModel: "deepseek-flash" | "deepseek-v4.1-flash" | "gpt-6-luna";
+  wireModel: "deepseek-flash" | "deepseek-v4.1-flash" | "gpt-6-luna" | "gpt-6.1-sol";
   protocol: ModelProfile["protocol"]; effort: ModelProfile["effort"];
   allocatedBudgetMs: number; elapsedMs: number; outcome: typeof outcomes[number];
   httpStatus: number | null; finishCategory: typeof finishes[number] | null;
@@ -47,7 +47,9 @@ export function sanitizeProviderDiagnostic(input: unknown): ProviderCallDiagnost
     || value.httpStatus !== null && (!Number.isInteger(value.httpStatus) || (value.httpStatus as number) < 100 || (value.httpStatus as number) > 599)
     || value.responseBytes !== null && !bounded(value.responseBytes)
     || value.finishCategory !== null && !finishes.includes(value.finishCategory as never)) return null;
-  const validProfile = value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && supportsReasoningEffort("deepseek", value.effort)
+  if (value.protocol === "codex-cli" && value.httpStatus !== null) return null;
+  const validProfile = value.provider === "codex-subscription" && value.model === "gpt-6.1-sol" && value.wireModel === "gpt-6.1-sol" && value.protocol === "codex-cli" && value.effort === "max"
+    || value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && supportsReasoningEffort("deepseek", value.effort)
     || value.provider === "openai" && value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses" && supportsReasoningEffort("openai", value.effort)
     || value.provider === "opencode-go" && value.effort === "max" && (value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-v4.1-flash" && value.protocol === "chat-completions"
       || value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses");

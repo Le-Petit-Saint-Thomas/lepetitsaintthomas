@@ -64,6 +64,8 @@ export function providerDiagnostics(stage: ProviderCallDiagnostic["stage"], prof
     },
     headers(status: number) { httpStatus = status; },
     body(bytes: number) { responseBytes = bytes; },
+    // Called only after the bridge verifies an actual completed turn and exit zero.
+    cliCompleted() { if (profile.protocol === "codex-cli") finish = "completed"; },
     envelope(value: unknown) { usage = readProviderUsage(value, profile.protocol); finish = finishCategory(value, profile.protocol); },
     fail(error: unknown, aborted: boolean) { outcome = error instanceof ExtractionError
       ? outcomes.includes(error.code as never) ? error.code as ProviderCallDiagnostic["outcome"] : "invalid_response"

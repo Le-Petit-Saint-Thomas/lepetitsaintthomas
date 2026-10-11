@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ExtractionError } from "./errors";
 import { responseSchema } from "./response-schema";
 
-// Only the direct OpenAI financial wire requires these otherwise optional
+// Direct OpenAI and subscription Sol financial output require these otherwise optional
 // observation arrays. Historical/local contracts retain their original shape.
 const invoice = responseSchema.shape.invoices.element;
 const product = invoice.shape.lines.element;

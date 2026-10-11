@@ -25,7 +25,7 @@ it.each([401, 402, 403, 429])("the ordinary worker persists screening HTTP %i su
       findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: createHash("sha256").update(bytes).digest("hex"), storageLocator: "synthetic-locator", issues: [] }),
       update: async (args: unknown) => { documentWrites.push(args); },
     },
-    mercurialDocumentOrigin: { findFirst: async () => null },
+    mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialImportTask: {
       update: async (args: { data: { status: string } }) => { taskWrites.push(args); suspended = args.data.status === "suspended"; },
       count: async (args: { where: { status: string | object; documentId?: { in: readonly string[] } } }) =>

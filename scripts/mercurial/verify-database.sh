@@ -80,5 +80,6 @@ history upgrade "$scratch/upgrade-repeat.json"
 node scripts/mercurial/verify-migration-history.mjs verify "$scratch/upgrade-repeat.json" "$scratch/upgrade-after.json"
 
 export DATABASE_URL="$MERCURIAL_TEST_DATABASE_URL"
+bash scripts/mercurial/verify-source-recovery.sh
 pnpm mercurial:test:database
 printf 'Canonical fresh and upgrade migrations, checksums, no-op deploys, guards and real database suite passed.\n'

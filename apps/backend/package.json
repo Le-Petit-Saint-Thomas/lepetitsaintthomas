@@ -33,7 +33,7 @@
     "dotenv": "^16.0.3",
     "express": "^4.22.3",
     "express-session": "^1.18.2",
-    "handlebars": "^4.7.7",
+    "handlebars": "4.7.10",
     "helmet": "^7.0.0",
     "html-to-text": "^9.0.5",
     "moment-timezone": "^0.5.45",

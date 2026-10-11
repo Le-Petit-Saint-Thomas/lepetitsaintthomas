@@ -5,6 +5,7 @@ import type { openaiFinancialFormat } from "./openai-financial-schema";
 export type ProviderPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export function buildProviderRequest(profile: ModelProfile, system: string, content: readonly ProviderPart[], maxTokens: number,
   options?: { openaiFinancialFormat?: typeof openaiFinancialFormat }): { endpoint: string; body: string } {
+  if (profile.protocol === "codex-cli") throw new ExtractionError("invalid_response", "Codex is not an HTTP transport");
   if (options?.openaiFinancialFormat && (profile.provider !== "openai" || profile.protocol !== "responses"))
     throw new ExtractionError("invalid_response", "Strict financial output requires direct OpenAI Responses");
   const body = profile.protocol === "chat-completions"
@@ -21,6 +22,7 @@ function invalid(): never { throw new ExtractionError("invalid_response", "Provi
 function incomplete(): never { throw new ExtractionError("incomplete", "Provider completion is truncated"); }
 function suspended(): never { throw new ExtractionError("suspended", "Provider completion was refused"); }
 export function parseProviderEnvelope(envelope: unknown, profile: ModelProfile): { model: ExtractionModel; text: string } {
+  if (profile.protocol === "codex-cli") throw new ExtractionError("invalid_response", "Codex is not an API envelope");
   if (!record(envelope) || envelope.model !== profile.wireModel) throw new ProviderModelMismatchError();
   // A provider denial stops work even when the same envelope is ambiguous or
   // incomplete. Inspect only explicit refusal fields, after model binding.

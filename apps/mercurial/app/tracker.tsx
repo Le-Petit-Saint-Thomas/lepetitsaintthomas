@@ -140,9 +140,9 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     if (!targets.length) { setNotice("Connectez d’abord un compte Gmail."); return; }
     setGmailSyncing(id ?? "all");
     try {
-      for (const connection of targets) await json(`/api/mailboxes/${encodeURIComponent(connection.id)}/sync`, { method: "POST" });
+      for (const connection of targets.filter(() => !connections.some(c => c.scheduleManaged))) await json(`/api/mailboxes/${encodeURIComponent(connection.id)}/sync`, { method: "POST" });
       await Promise.all([loadConnections(), loadDocuments(), loadMercuriale(date)]);
-      setNotice("Synchronisation lancée. Les nouveaux documents apparaîtront progressivement.");
+      setNotice(connections.some(c => c.scheduleManaged) ? "État actualisé. Les documents en attente seront analysés lors du traitement quotidien." : "Synchronisation lancée. Les nouveaux documents apparaîtront progressivement.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Synchronisation impossible."); }
     finally { setGmailSyncing(undefined); }
   };
@@ -160,7 +160,7 @@ export default function Tracker({ user }: { user: { name: string; email: string;
     {notice ? <div className="mercurial-notice" role="status">{notice}<button aria-label="Fermer le message" type="button" onClick={() => setNotice("")}>×</button></div> : null}
     {view === "inventaire" ? controller ? <InventoryMercurialView controller={controller} inventories={inventories} mercurialeRows={mercurialeRows} onCreate={createInventory} onSelect={selectInventory} onExport={performExport} onReapply={reapply} /> : <section className="mercurial-page"><h1>Inventaire</h1><p>Créez votre premier inventaire pour commencer à compter.</p><form onSubmit={(event) => { event.preventDefault(); void createInventory(date); }}><label htmlFor="first-inventory-date">Date de l’inventaire</label><input id="first-inventory-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /><button className="button primary" type="submit">Créer l’inventaire</button></form></section> : null}
     {view === "mercuriale" ? <MercurialeMercurialView key={date} rows={mercurialeRows} date={date} onDateChange={(value) => { setDate(value); void loadMercuriale(value).catch((error) => setNotice(error instanceof Error ? error.message : "Prix indisponibles.")); }} loadHistory={async (variantKey) => (await json<{ rows: MercurialeRow[] }>(`/api/mercurial/mercuriale/history?variantKey=${encodeURIComponent(variantKey)}&date=${encodeURIComponent(date)}`)).rows} /> : null}
-    {view === "documents" ? <DocumentsMercurialView documents={documents} importIssues={importIssues} pagination={pagination} busy={documentController.loading} error={documentController.error}
+    {view === "documents" ? <DocumentsMercurialView scheduledImports={connections.some(c => c.scheduleManaged)} documents={documents} importIssues={importIssues} pagination={pagination} busy={documentController.loading} error={documentController.error}
       onRefresh={() => void loadDocuments().catch(() => undefined)} onReset={() => void documentController.reset().catch(() => undefined)}
       documentNavigation={{canPrevious:documentController.canPrevious("documents"),onNext:()=>void documentController.next("documents").catch(()=>undefined),onPrevious:()=>void documentController.previous("documents").catch(()=>undefined),onFirst:()=>void documentController.first("documents").catch(()=>undefined)}}
       issueNavigation={{canPrevious:documentController.canPrevious("issues"),onNext:()=>void documentController.next("issues").catch(()=>undefined),onPrevious:()=>void documentController.previous("issues").catch(()=>undefined),onFirst:()=>void documentController.first("issues").catch(()=>undefined)}}

@@ -71,7 +71,12 @@ test('Mercurial SSH entrypoint verifies exact artifact names and bytes before ru
   try {
     const marker = nodePath.join(root, 'executed');
     const operation = runtime.inputs.create
-      .replace('/opt/lpst/state/', `${root}/state/`)
+      // Staging ownership/ancestor enforcement is exercised on actual Linux.
+      // This portable test isolates the verified bundle decoder after that gate.
+      .replace(
+        /work=\$\(python3 - <<'LPST_PROTECTED_STAGE_ROOT'[\s\S]*?\n\)/u,
+        `work=$(mktemp -d '${root}/state/stage.XXXXXX')`
+      )
       .replace(/timeout --signal=TERM --kill-after=10 180 bash[^\n]+\n$/u, `touch '${marker}'\n`);
     const result = spawnSync('bash', ['-c', operation], {
       encoding: 'utf-8',

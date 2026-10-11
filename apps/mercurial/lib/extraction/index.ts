@@ -1,3 +1,4 @@
+import type { CodexInferenceClient } from "../codex/contracts";
 import { recordNativeSourceV3Selection, runNativeSourceV3Session, prepareNativeSourceV3Context, type NativeSourceV3Capability } from "./source-proof-receipts";
 import { buildNativeSourceV3Registry } from "./native-source-v3";
 import { inferNativeSourceV3 } from "./native-party-atom-provider";
@@ -25,7 +26,7 @@ import { buildNativePartyCatalog } from "./native-party-catalog";
 import { canInspectNativePartyCatalog } from "./native-party-billing";
 import { nativePartyAtoms } from "./native-party-atoms";
 import { inferNativePartyAtomSelection } from "./native-party-atom-provider";
-import { EXTRACTION_TIMEOUT_MS } from "./timeouts";
+import { extractionTimeoutMs, inferenceTimeoutMs } from "./timeouts";
 import { nativeCustomerInvoice } from "./native-customer-invoice";
 import { assessInvoice } from "../pricing/assessment";
 import { visualSourceOwnershipDiagnostics } from "./visual-source";
@@ -35,6 +36,7 @@ import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
+  codexInfer?: CodexInferenceClient;
   nativeSourceVersion?: "native-source-v3";
   establishmentId?: string;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
@@ -266,21 +268,24 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
   return extractInvoicesInSession(source, dependencies, v3Selected);
 }
 async function extractInvoicesInSession(source: PdfSource, dependencies: ExtractionDependencies, v3Selected: boolean): Promise<ExtractionResult> {
-  let screeningConfig;
-  try { screeningConfig = readScreeningConfig(); }
-  catch { throw new ExtractionError("invalid_response", "Invalid invoice screening configuration"); }
   const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort, dependencies.apiRegion);
+  if (profile.protocol === "codex-cli" && v3Selected) throw new ExtractionError("invalid_response", "Codex cannot select native source V3");
+  let screeningConfig;
+  if (profile.protocol !== "codex-cli") {
+    try { screeningConfig = readScreeningConfig(); }
+    catch { throw new ExtractionError("invalid_response", "Invalid invoice screening configuration"); }
+  }
   const partyReviewMode = dependencies.partyReviewMode === undefined
     ? process.env.INVOICE_AI_PARTY_REVIEW_MODE ?? "native" : dependencies.partyReviewMode;
   if (partyReviewMode !== "native" && partyReviewMode !== "visual")
     throw new ExtractionError("invalid_response", "Unsupported invoice AI party review mode");
-  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, apiRegion: profile.apiRegion, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic };
+  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, apiRegion: profile.apiRegion, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic, codexInfer: dependencies.codexInfer };
   const financialOptions = { ...providerOptions,
     ...(profile.provider === "openai" && !v3Selected ? { openaiFinancialStructuredOutput: true as const } : {}) };
-  const requestedBudget = dependencies.timeBudgetMs ?? EXTRACTION_TIMEOUT_MS;
+  const requestedBudget = dependencies.timeBudgetMs ?? extractionTimeoutMs(profile);
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
-  const deadline = Date.now() + Math.min(requestedBudget, EXTRACTION_TIMEOUT_MS);
+  const deadline = Date.now() + Math.min(requestedBudget, extractionTimeoutMs(profile));
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort();
   if (dependencies.signal?.aborted) controller.abort();
@@ -364,7 +369,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
       return inferWithDeepSeek(inputPages, hash, {
         ...financialOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
-        timeoutMs: Math.min(defaultProviderTimeoutMs(inputPages.length), remaining),
+        timeoutMs: Math.min(inferenceTimeoutMs(profile, defaultProviderTimeoutMs(inputPages.length)), remaining),
       });
     });
     const v3Catalog = v3Selected && pages.length === 1 && sha256(bytes) === source.hash ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
@@ -520,7 +525,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           const remaining = deadline - Date.now();
           if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
           return inferRolesWithDeepSeek(rolePages, hash, { ...providerOptions, documentId: source.id, invoices: selectedInvoices,
-            signal, timeoutMs: Math.min(60_000, remaining) });
+            signal, timeoutMs: Math.min(inferenceTimeoutMs(profile, 60_000), remaining) });
         });
         let candidate: unknown = null;
         try { candidate = await withinBudget(() => roleInfer(selected, source.hash, locators, controller.signal)); }
@@ -545,7 +550,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           && profile.provider === "deepseek" && profile.effort === "high" && profile.model === "deepseek-v4.1-flash";
         const [financial, response] = await Promise.all([readReviewed(), eligible ? withinBudget(() => inferNativeSourceV3(visual[0]!, v3Catalog, v3Registry, {
           ...providerOptions, documentId: source.id, invoiceId: invoices[0]!.id, signal: controller.signal,
-          timeoutMs: Math.min(120_000, deadline - Date.now()),
+          timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
         })).catch(error => {
           if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return null;
           throw error;
@@ -571,7 +576,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         const imageHash = sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"));
         const inferNative = dependencies.inferNativeParties ?? ((inputPage: PdfPage, catalog: NativePartyCatalog,
           inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartyAtomSelection(inputPage, catalog, {
-          ...providerOptions, ...inputLocator, signal, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          ...providerOptions, ...inputLocator, signal, timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
         }));
         const readNative = async () => {
           try { return await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
@@ -583,7 +588,9 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         try {
           // The source-only inspection replaces the party request; existing
           // financial/guarded-role recovery retains authority over final facts.
-          const [financial, candidate] = await Promise.all([readReviewed(), readNative()]);
+          const reviewed = readReviewed();
+          const native = profile.provider === 'codex-subscription' ? reviewed.then(() => readNative()) : readNative();
+          const [financial, candidate] = await Promise.all([reviewed, native]);
           const observation = nativePartyObservationAnySchema.safeParse(candidate);
           const bound = observation.success && observation.data.sourceHash === source.hash
             && observation.data.catalogHash === nativeCatalog.catalogHash && observation.data.imageHash === imageHash
@@ -613,7 +620,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
           selectedInvoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => inferVisualPartyPanels(inputPages, hash, {
           ...providerOptions, ...(profile.provider === "openai" && !v3Selected ? { openaiVisualLiteralBoundaries: true as const } : {}),
-          documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(120_000, deadline - Date.now()),
+          documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
         }));
         let unusableVisualResponse = false;
         const readParties = async (frameReinspection = false) => {
@@ -627,7 +634,9 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           }
         };
         try {
-          const [financial, observations] = await Promise.all([readReviewed(), readParties()]);
+          const reviewed = readReviewed();
+          const parties = profile.provider === 'codex-subscription' ? reviewed.then(() => readParties()) : readParties();
+          const [financial, observations] = await Promise.all([reviewed, parties]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
           // Re-read an unusable response or invalid combined frame once from
           // the same original images and the remaining shared deadline.

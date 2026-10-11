@@ -25,8 +25,9 @@ import { withMercurialTransaction, type MercurialTransaction } from "../mercuria
 import { MercurialHttpError } from "../mercurial/http";
 import { ExtractionError } from "../extraction/errors";
 import { configuredAssessmentIdentity } from "../extraction/identity";
-import { EXTRACTION_TIMEOUT_MS } from "../extraction/timeouts";
-import type { InvoiceAiProvider, InvoiceAiReasoningEffort } from "../extraction/model-profile";
+import { EXTRACTION_TIMEOUT_MS, extractionTimeoutMs } from "../extraction/timeouts";
+import { resolveModelProfile, type ModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "../extraction/model-profile";
+import type { CodexInferenceClient } from "../codex/contracts";
 import type { ExtractionDependencies } from "../extraction";
 import { nativeCustomerInvoice } from "../extraction/native-customer-invoice";
 import { readPdf } from "../extraction/pdf";
@@ -35,6 +36,7 @@ import { assessInvoice } from "../pricing/assessment";
 import { invoiceFingerprint } from "./fingerprint";
 import type { ProviderDiagnosticObserver } from "../extraction/provider-diagnostics";
 import { logEvent, logRef, observe, setLogContext } from "../server-log";
+import { authorizeCodexDocument, type SourceAuthorization } from './codex/source-authorization';
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTEMPTS = 3;
@@ -43,6 +45,11 @@ const IMPORT_ASSESSMENT_RESERVE_MS = 1_000;
 export const IMPORT_MIN_WORKER_BUDGET_MS = EXTRACTION_TIMEOUT_MS + IMPORT_ASSESSMENT_RESERVE_MS;
 const LEASE_MS = EXTRACTION_TIMEOUT_MS + 40_000;
 const DEFAULT_WORKER_BUDGET_MS = LEASE_MS - IMPORT_DRAIN_RESERVE_MS;
+export function importTiming(profile: ModelProfile) {
+  return profile.provider === 'codex-subscription'
+    ? { minimumWorkerBudgetMs: 901_000, leaseMs: 960_000, defaultWorkerBudgetMs: 925_000 }
+    : { minimumWorkerBudgetMs: IMPORT_MIN_WORKER_BUDGET_MS, leaseMs: LEASE_MS, defaultWorkerBudgetMs: DEFAULT_WORKER_BUDGET_MS };
+}
 export interface DocumentSummary {
   id: string;
   filename: string;
@@ -57,6 +64,8 @@ export interface DocumentSummary {
   invoices: Array<{ id: string; status: string; reasons: string[] }>;
 }
 export interface ImportDependencies {
+  signal?: AbortSignal;
+  codexInfer?: CodexInferenceClient;
   nativeSourceVersion?: "native-source-v3";
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentIds?: readonly string[];
@@ -70,7 +79,7 @@ export interface ImportDependencies {
   beforeEnqueueCommit?: (tx: MercurialTransaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "screeningFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "codexInfer" | "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "screeningFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -286,8 +295,8 @@ function documentSelection(documentIds: string[] | undefined): Prisma.Sql {
 }
 class LostLease extends Error {}
 class ImportBudgetDeferred extends Error {}
-function canStartExtraction(deadline: number): boolean {
-  return Number.isFinite(deadline) && deadline - Date.now() >= IMPORT_MIN_WORKER_BUDGET_MS;
+function canStartExtraction(deadline: number, minimum = IMPORT_MIN_WORKER_BUDGET_MS): boolean {
+  return Number.isFinite(deadline) && deadline - Date.now() >= minimum;
 }
 async function fence(
   tx: MercurialTransaction,
@@ -323,16 +332,18 @@ export async function processNextImport(
   const observer = deps.onProviderDiagnostic;
   const documentIds = normalizedDocumentIds(deps.documentIds);
   const selection = documentSelection(documentIds);
+  const profile = resolveModelProfile(deps.model, deps.provider, deps.reasoningEffort), timing = importTiming(profile);
+  const admitted = (deadline: number) => canStartExtraction(deadline, timing.minimumWorkerBudgetMs);
   // Claiming and loading extraction dependencies consume the caller's budget.
-  const budgetMs = deps.timeLimitMs ?? DEFAULT_WORKER_BUDGET_MS;
-  const deadline = Date.now() + (Number.isFinite(budgetMs) ? Math.min(DEFAULT_WORKER_BUDGET_MS, budgetMs) : Number.NaN);
+  const budgetMs = deps.timeLimitMs ?? timing.defaultWorkerBudgetMs;
+  const deadline = Date.now() + (Number.isFinite(budgetMs) ? Math.min(timing.defaultWorkerBudgetMs, budgetMs) : Number.NaN);
   const token = randomUUID();
   const claim = await withMercurialTransaction(
     context,
     async (tx) => {
       // Recheck after membership and transaction acquisition, before any task
       // mutation. Tiny/invalid budgets still receive the usual access check.
-      if (!canStartExtraction(deadline)) return null;
+      if (!admitted(deadline) || deps.signal?.aborted) return null;
       const abandoned = await tx.$queryRaw<
         Array<{ documentId: string }>
       >`UPDATE import_task SET status='failed',"lastErrorCode"='timeout',"leaseToken"=NULL,"leaseUntil"=NULL,revision=revision+1,"updatedAt"=NOW() WHERE "establishmentId"=${context.establishmentId} AND status='processing' AND "leaseUntil"<=NOW() AND attempts>=${MAX_ATTEMPTS} ${selection} RETURNING "documentId"`;
@@ -348,10 +359,10 @@ export async function processNextImport(
           data: { status: "failed", issues: issuesWithAudits(document.issues, ["timeout"]) },
         });
       }
-      if (!canStartExtraction(deadline)) throw new ImportBudgetDeferred();
+      if (!admitted(deadline)) throw new ImportBudgetDeferred();
       const rows = await tx.$queryRaw<
         Array<{ id: string; documentId: string; attempts: number; revision: number }>
-      >`UPDATE import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${LEASE_MS}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
+      >`UPDATE import_task SET status='processing',attempts=attempts+1,"leaseToken"=${token},"leaseUntil"=NOW()+${timing.leaseMs}*INTERVAL '1 millisecond',revision=revision+1,"updatedAt"=NOW() WHERE id=(SELECT id FROM import_task WHERE "establishmentId"=${context.establishmentId} AND ((status='queued' AND "nextAttemptAt"<=NOW()) OR (status='processing' AND "leaseUntil"<=NOW())) AND attempts<${MAX_ATTEMPTS} ${selection} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT 1) AND "establishmentId"=${context.establishmentId} ${selection} RETURNING id,"documentId",attempts,revision`;
       if (!rows[0]) return null;
       const document = await tx.mercurialDocument.findFirstOrThrow({
         where: {
@@ -359,7 +370,7 @@ export async function processNextImport(
           establishmentId: context.establishmentId,
         },
       });
-      const origin = await tx.mercurialDocumentOrigin.findFirst({
+      const origins = await tx.mercurialDocumentOrigin.findMany({
         where: {
           documentId: document.id,
           establishmentId: context.establishmentId,
@@ -377,8 +388,8 @@ export async function processNextImport(
       });
       // Roll back the attempt, lease, revision and document status together if
       // the claim itself used the extraction window before any work started.
-      if (!canStartExtraction(deadline)) throw new ImportBudgetDeferred();
-      return { task: rows[0], document, origin };
+      if (!admitted(deadline)) throw new ImportBudgetDeferred();
+      return { task: rows[0], document, origin: origins[0] ?? null, hasCodexOrigin: origins.some(o => o.kind === 'gmail' && o.externalId?.startsWith('codex-gmail:')) };
     },
     deps.db,
   ).catch(error => {
@@ -389,7 +400,10 @@ export async function processNextImport(
   const receipt = { documentId: claim.document.id, taskId: claim.task.id };
   let capture: ProviderAttemptCapture | undefined;
   let committed: CaptureCommit | undefined;
+  let sourceAuthorization: SourceAuthorization | undefined;
   try {
+    if (profile.provider === 'codex-subscription' || claim.hasCodexOrigin)
+      sourceAuthorization = await withMercurialTransaction(context, tx => authorizeCodexDocument(tx, context, claim.document.id), deps.db);
     const recovery = pendingReextraction(claim.document);
     if (recovery && claim.task.revision <= recovery.taskRevision) throw new ExtractionError("invalid_response", "Invalid recovery revision");
     const identity = await identityFor(deps);
@@ -403,7 +417,7 @@ export async function processNextImport(
         attempt: claim.task.attempts, claimRevision: claim.task.revision, scope, eligible: injectedExtract === undefined },
         providerCaptureEvent => logEvent("ai.provider.capture.event", { outcome: providerCaptureEvent.diagnostic.phase === "start" ? "started" : providerCaptureEvent.diagnostic.outcome === "success" ? "success" : "failed", providerCaptureEvent }));
     } catch { /* Capture setup must not affect the claimed business attempt. */ }
-    if (!canStartExtraction(deadline)) {
+    if (!admitted(deadline)) {
       capture?.discard();
       // Commit/setup can expire admission after the claim transaction. Refund
       // only our still-owned unstarted attempt, preserving prior errors/backoff.
@@ -419,6 +433,7 @@ export async function processNextImport(
     }
     const timeLimitMs = deadline - Date.now();
     const extractionAbort = new AbortController();
+    const extractionSignal = deps.signal ? AbortSignal.any([extractionAbort.signal, deps.signal]) : extractionAbort.signal;
     let result: ExtractionResult;
     try {
       result = extractionResultSchema.parse(
@@ -446,17 +461,18 @@ export async function processNextImport(
                   : { kind: "upload", externalId: null, connectionId: null },
               ),
               readBytes: async () => {
-                const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionAbort.signal);
-                if (recovery && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
-                  throw new ExtractionError("corrupt_pdf", "Recovery original does not match");
+                const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionSignal);
+                if ((recovery || profile.provider === 'codex-subscription') && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
+                  throw new ExtractionError("corrupt_pdf", "Stored original does not match");
                 return bytes;
               },
             },
-            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: EXTRACTION_TIMEOUT_MS, signal: extractionAbort.signal, trustedIdentity: identity, provider: deps.provider, model: deps.model, reasoningEffort: deps.reasoningEffort, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
+            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: extractionTimeoutMs(profile), signal: extractionSignal, trustedIdentity: identity, provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, codexInfer: deps.codexInfer, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
             );
             return capture ? capture.run(extraction) : extraction();
           }),
           timeLimitMs,
+          extractionSignal,
         ),
       );
     } finally {
@@ -482,6 +498,8 @@ export async function processNextImport(
       context,
       async (tx) => {
         await fence(tx, context, claim.task.id, token, recovery ? claim.task.revision : undefined);
+        if (deps.signal?.aborted) throw new ExtractionError('timeout', 'Import cancelled');
+        if (sourceAuthorization) await authorizeCodexDocument(tx, context, claim.document.id, sourceAuthorization);
         let retained: Awaited<ReturnType<typeof recoverySnapshot>> | undefined;
         if (recovery) {
           await tx.$queryRaw`SELECT id FROM document WHERE id=${claim.document.id} AND "establishmentId"=${context.establishmentId} FOR UPDATE`;
@@ -611,6 +629,7 @@ export async function processNextImport(
   } catch (error) {
     capture?.discard();
     if (error instanceof LostLease) return { ...receipt, status: "processing" };
+    if (deps.signal?.aborted) error = new ExtractionError('timeout', 'Import cancelled');
     const code =
       error instanceof ExtractionError ? error.code : "internal_error";
     const status =
@@ -675,10 +694,11 @@ export async function drainImports(
   options: ImportDependencies & { budgetMs?: number; maxTasks?: number; onAttempt?: (receipt: ImportReceipt) => void } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
   const documentIds = normalizedDocumentIds(options.documentIds);
+  const timing = importTiming(resolveModelProfile(options.model, options.provider, options.reasoningEffort));
   // HTTP callers supply the remaining request budget; operators use this default.
-  const budgetMs = options.budgetMs ?? LEASE_MS;
+  const budgetMs = options.budgetMs ?? timing.leaseMs;
   const deadline = Date.now() + (Number.isFinite(budgetMs) ? budgetMs : Number.NaN);
-  const workerBudgetMs = options.timeLimitMs ?? DEFAULT_WORKER_BUDGET_MS;
+  const workerBudgetMs = options.timeLimitMs ?? timing.defaultWorkerBudgetMs;
   let processed = 0;
   const queueState = () => withMercurialTransaction(context, async (tx) => {
     const pending = await tx.mercurialImportTask.count({
@@ -696,9 +716,10 @@ export async function drainImports(
   }, options.db);
   let state = await queueState();
   while (
+    !options.signal?.aborted &&
     !state.suspended &&
     processed < (options.maxTasks ?? 25) &&
-    canStartExtraction(deadline - IMPORT_DRAIN_RESERVE_MS)
+    canStartExtraction(deadline - IMPORT_DRAIN_RESERVE_MS, timing.minimumWorkerBudgetMs)
   ) {
     const result = await processNextImport(context, {
       ...options,
@@ -762,7 +783,7 @@ function pageCursor(
       (kind === "documents"
         ? c.length !== 4
         : c.length !== 6 ||
-          !["archive", "gmail"].includes(c[4]!) ||
+          !["archive", "gmail", "codex"].includes(c[4]!) ||
           !Number.isSafeInteger(c[5]) ||
           c[5]! < 0)
     )
@@ -1038,12 +1059,16 @@ export async function retryDocument(
 async function withDeadline<T>(
   work: Promise<T>,
   milliseconds: number,
+  signal?: AbortSignal,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
+        onAbort = () => reject(new ExtractionError('timeout', 'Import cancelled'));
+        if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
         timer = setTimeout(
           () =>
             reject(new ExtractionError("timeout", "Import deadline exceeded")),
@@ -1053,6 +1078,7 @@ async function withDeadline<T>(
     ]);
   } finally {
     if (timer) clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -1090,12 +1116,12 @@ export async function listImportIssues(
         const found =
           cursor[4] === "archive"
             ? await tx.mercurialArchiveCheckpoint.findFirst(args)
-            : await tx.mercurialGmailMessage.findFirst(args);
+            : cursor[4] === "codex" ? await tx.codexMessage.findFirst(args) : await tx.mercurialGmailMessage.findFirst(args);
         if (!found) invalidCursor();
       }
       const rows = await tx.$queryRaw<
         Array<{
-          kind: "archive" | "gmail";
+          kind: "archive" | "gmail" | "codex";
           id: string;
           sourceId: string;
           code: string;
@@ -1112,6 +1138,10 @@ export async function listImportIssues(
     SELECT 'gmail',m.id,m.id || ':' || (issue->>'partPath'),issue->>'code',NULL,ordinal,m."createdAt" FROM gmail_message m CROSS JOIN LATERAL jsonb_array_elements(m.issues) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId}
     UNION ALL
     SELECT 'gmail',m.id,m.id,m."lastErrorCode",NULL,0::bigint,m."createdAt" FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode")
+    UNION ALL
+    SELECT 'codex',m.id,m.id || ':' || ordinal::text,CASE WHEN issue->>'errorCode' IN ('pdf_too_large','invalid_pdf','download_failed','storage_unavailable','invalid_response','source_failed','origin_conflict') THEN issue->>'errorCode' ELSE 'collection_failed' END,NULL,ordinal,m."createdAt" FROM codex_message m CROSS JOIN LATERAL jsonb_array_elements(m.acknowledgments) WITH ORDINALITY AS entry(issue,ordinal) WHERE m."establishmentId"=${context.establishmentId} AND issue->>'status'='failed'
+    UNION ALL
+    SELECT 'codex',m.id,m.id,CASE WHEN m."lastErrorCode" IN ('source_failed','codex_suspended') THEN m."lastErrorCode" ELSE 'collection_failed' END,NULL,0::bigint,m."createdAt" FROM codex_message m WHERE m."establishmentId"=${context.establishmentId} AND m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed')
    ), ranked AS (SELECT *,COUNT(*) OVER() AS total,ROW_NUMBER() OVER(ORDER BY "createdAt" DESC,kind,id,ordinal) AS rank FROM errors)
    SELECT * FROM ranked WHERE ${!cursor} OR "createdAt"<${cursor ? new Date(cursor[2]) : new Date(0)} OR ("createdAt"=${cursor ? new Date(cursor[2]) : new Date(0)} AND (kind,id,ordinal)>(${cursor?.[4] ?? ""},${cursor?.[3] ?? ""},${BigInt(cursor?.[5] ?? 0)})) ORDER BY "createdAt" DESC,kind,id,ordinal LIMIT ${PAGE_SIZE + 1}`;
       const visible = rows.slice(0, PAGE_SIZE),
@@ -1121,12 +1151,12 @@ export async function listImportIssues(
       if (cursor && !rows.length) {
         const count = await tx.$queryRaw<
           Array<{ total: bigint }>
-        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
+        >`SELECT (COALESCE((SELECT SUM(jsonb_array_length(issues)) FROM archive_checkpoint WHERE "establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM(jsonb_array_length(m.issues)+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.issues) issue WHERE issue->>'code'=m."lastErrorCode") THEN 1 ELSE 0 END) FROM gmail_message m WHERE m."establishmentId"=${context.establishmentId}),0)+COALESCE((SELECT SUM((SELECT COUNT(*) FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed')+CASE WHEN m.status IN ('failed','suspended') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(m.acknowledgments) issue WHERE issue->>'status'='failed') THEN 1 ELSE 0 END) FROM codex_message m WHERE m."establishmentId"=${context.establishmentId}),0))::bigint AS total`;
         total = Number(count[0].total);
       }
       return {
         items: visible.map((row) => ({
-          kind: row.kind,
+          kind: row.kind === "codex" ? "gmail" : row.kind,
           sourceId: row.sourceId,
           code: codes([row.code])[0] ?? "collection_failed",
           ...(row.kind === "archive" && row.offset !== null

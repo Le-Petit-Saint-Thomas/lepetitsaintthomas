@@ -27,13 +27,28 @@ const files = [
   'systemd/lpst-mercurial-mailboxes.timer',
 ];
 
-const fixture = (t) => {
+const fixture = (t, runner = 'http') => {
   assert.equal(process.platform, 'linux');
   assert.equal(process.getuid(), 0);
   const root = mkdtempSync(path.join(tmpdir(), 'mailbox-install-'));
   t.onTestFinished(() => rmSync(root, { force: true, recursive: true }));
   const payload = path.join(root, 'payload');
   const units = path.join(root, 'units');
+  const protectedRoot = mkdtempSync('/opt/lpst-codex-schedule-');
+  chmodSync(protectedRoot, 0o755);
+  t.onTestFinished(() =>
+    rmSync(protectedRoot, { force: true, recursive: true })
+  );
+  mkdirSync(path.join(protectedRoot, 'runtime'), { mode: 0o755 });
+  mkdirSync(path.join(protectedRoot, 'control'), { mode: 0o700 });
+  copyFileSync(
+    path.join(runtime, 'scripts/verify-mercurial-codex-idle.sh'),
+    path.join(protectedRoot, 'runtime/verify-mercurial-codex-idle.sh')
+  );
+  chmodSync(
+    path.join(protectedRoot, 'runtime/verify-mercurial-codex-idle.sh'),
+    0o755
+  );
   for (const name of [
     'scripts',
     'state',
@@ -46,9 +61,39 @@ const fixture = (t) => {
     mkdirSync(path.join(root, name), { recursive: true });
   }
   for (const name of files) {
-    copyFileSync(path.join(runtime, name), path.join(payload, name));
+    const source =
+      runner === 'codex' && name.startsWith('systemd/')
+        ? name.replace('mailboxes.', 'mailboxes-codex.')
+        : name;
+    copyFileSync(path.join(runtime, source), path.join(payload, name));
     chownSync(path.join(payload, name), 0, 0);
     chmodSync(path.join(payload, name), 0o600);
+  }
+  if (runner === 'codex') {
+    writeFileSync(
+      path.join(protectedRoot, 'runtime/config.json'),
+      JSON.stringify({
+        bindings: [{ establishmentId: 'tenant', ownerUserId: 'owner' }],
+      }),
+      { mode: 0o440 }
+    );
+    writeFileSync(
+      path.join(protectedRoot, 'runtime/run-mercurial-codex.sh'),
+      'QUALIFIED_FIXED_LAUNCHER',
+      { mode: 0o755 }
+    );
+    writeFileSync(
+      path.join(units, 'lpst-mercurial-codex-runner.service'),
+      'INSTALLED_RUNNER'
+    );
+    writeFileSync(
+      path.join(units, 'lpst-mercurial-mailboxes.service'),
+      'OLD_HTTP_SERVICE'
+    );
+    writeFileSync(
+      path.join(units, 'lpst-mercurial-mailboxes.timer'),
+      'OLD_HTTP_TIMER'
+    );
   }
   writeFileSync(
     path.join(root, 'env/mercurial.env'),
@@ -60,7 +105,7 @@ const fixture = (t) => {
     path.join(units, 'lpst-db-backup.timer'),
     'UNCHANGED_BACKUP_UNIT\n'
   );
-  for (const command of ['systemctl', 'systemd-analyze']) {
+  for (const command of ['systemctl', 'systemd-analyze', 'docker']) {
     writeFileSync(
       path.join(root, 'bin', command),
       `#!/usr/bin/env bash
@@ -78,6 +123,7 @@ printf '%s %s\\n' '${command}' "$*" >> "$LPST_ROOT/calls"
   );
   const env = {
     ...process.env,
+    LPST_CODEX_ROOT: protectedRoot,
     LPST_ROOT: root,
     LPST_SYSTEMD_DIR: units,
     PATH: `${root}/bin:${process.env.PATH}`,
@@ -89,6 +135,7 @@ printf '%s %s\\n' '${command}' "$*" >> "$LPST_ROOT/calls"
         path.join(runtime, 'scripts/install-mercurial-mailboxes.sh'),
         payload,
         enabled,
+        runner,
       ],
       {
         encoding: 'utf-8',
@@ -96,7 +143,7 @@ printf '%s %s\\n' '${command}' "$*" >> "$LPST_ROOT/calls"
         timeout: 5000,
       }
     );
-  return { env, payload, root, run, units };
+  return { env, payload, protectedRoot, root, run, units };
 };
 
 test('trusted mailbox installation is idempotent and preserves runtime secrets, images and unrelated units', (t) => {
@@ -159,6 +206,41 @@ test('explicit scheduler disable retains its artifacts and stops automatic work'
     /systemctl disable --now lpst-mercurial-mailboxes.timer/u
   );
   assert.match(calls, /systemctl stop lpst-mercurial-mailboxes.service/u);
+});
+
+test('Codex reconciliation drains the current service before acquiring its stable import lock or changing units', (t) => {
+  const f = fixture(t, 'codex');
+  const result = f.run('false');
+  assert.equal(result.status, 0, result.stderr);
+  const calls = readFileSync(path.join(f.root, 'calls'), 'utf-8');
+  const stop = calls.indexOf('systemctl stop lpst-mercurial-mailboxes.service');
+  const reload = calls.indexOf('systemctl daemon-reload');
+  const locks = [...calls.matchAll(/flock/gu)].map((match) => match.index);
+  assert.equal(locks.length, 2);
+  assert.ok(locks[0] < stop && stop < locks[1] && locks[1] < reload, calls);
+  assert.doesNotMatch(calls, /systemctl enable/u);
+  const service = readFileSync(
+    path.join(f.units, 'lpst-mercurial-mailboxes.service'),
+    'utf-8'
+  );
+  const timer = readFileSync(
+    path.join(f.units, 'lpst-mercurial-mailboxes.timer'),
+    'utf-8'
+  );
+  assert.match(service, /TimeoutStartSec=7500/u);
+  assert.doesNotMatch(service, /deploy.lock/u);
+  assert.doesNotMatch(timer, /OnBootSec|OnUnitInactiveSec/u);
+});
+
+test('Codex activation refuses an absent installed runner before enabling a timer', (t) => {
+  const f = fixture(t, 'codex');
+  rmSync(path.join(f.units, 'lpst-mercurial-codex-runner.service'));
+  const result = f.run();
+  assert.notEqual(result.status, 0);
+  const calls = existsSync(path.join(f.root, 'calls'))
+    ? readFileSync(path.join(f.root, 'calls'), 'utf-8')
+    : '';
+  assert.doesNotMatch(calls, /systemctl enable/u);
 });
 
 for (const [name, corrupt] of [

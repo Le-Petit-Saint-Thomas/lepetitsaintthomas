@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDatabase } from '../../../../../libs/mercurial/database/client';
+import { registerCodexMailbox, disconnectCodexMailbox } from '../../codex/bindings';
+import { ExtractionError } from '../../extraction/errors';
+import { collectCodexMailbox, codexExternalId } from './collector';
+import { runCodexDaily } from './daily';
+import { enqueuePdf, processNextImport } from '../index';
+import { syntheticInvoice } from '../../test-fixtures/mercurial';
+import type { AccessContext } from '../../contracts';
+import type { CodexGmailClient, CodexGmailOperation, CodexMailboxBinding, CodexToolEvent } from '../../codex/contracts';
+vi.mock('../../auth-api', () => ({ requireApiSession: vi.fn() }));
+const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL) : undefined;
+(db ? describe : describe.skip)('subscription collector and worker (real PostgreSQL)', () => {
+  let context: AccessContext, binding: CodexMailboxBinding, objects: Map<string, Uint8Array>;
+  const bytes = Buffer.from('%PDF-collector');
+  beforeEach(async () => {
+    const id = randomUUID(); context = { userId: id, establishmentId: id };
+    await db!.user.create({ data: { id, name: 'Owner', email: `${id}@example.test` } });
+    await db!.establishment.create({ data: { id, name: 'Synthetic' } });
+    await db!.establishmentMember.create({ data: { id, establishmentId: id, userId: id, role: 'owner' } });
+    binding = { mailboxId: randomUUID(), establishmentId: id, ownerUserId: id, googleAccountId: randomUUID(), emailAddress: 'admin@lepetitsaintthomas.com', linkId: 'link_selected' };
+    await registerCodexMailbox(context, binding, db); objects = new Map();
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response(bytes)));
+  });
+  afterAll(async () => db!.$disconnect()); afterEach(() => vi.unstubAllGlobals());
+  const deps = () => ({ db, store: async (b: Uint8Array, h: string) => { objects.set(h, b); return `r2:${h}`; }, read: async (locator: string) => objects.get(locator.slice(3))! });
+  function gmail(options: { quota?: boolean; count?: number; pdfs?: number; attachmentId?: string; beforeFinish?: () => Promise<void> } = {}): CodexGmailClient {
+    return async (b, op, onEvent) => {
+      const args: Record<string, unknown> = { link_id: b.linkId }; let data: Record<string, unknown>, tool: string;
+      if (op.kind === 'profile') { tool = 'get_profile'; data = { id: b.googleAccountId, email: b.emailAddress }; }
+      else if (op.kind === 'search') { tool = 'search_emails'; Object.assign(args, { query: op.query, max_results: 100, ...(op.pageToken ? { page_token: op.pageToken } : {}) }); data = { emails: Array.from({ length: options.count ?? 1 }, (_, n) => ({ id: `message-${n}` })), next_page_token: null }; }
+      else if (op.kind === 'message') { tool = 'read_email'; Object.assign(args, { message_id: op.messageId, format: 'full' }); data = { id: op.messageId, payload: { mime_type: 'multipart/mixed', parts: Array.from({length:options.pdfs??1},(_,n)=>({ part_id: `pdf-${n}`, mime_type: 'application/pdf', filename: 'one.pdf', read_attachment_supported: true, body: { attachment_id: options.attachmentId ?? `pdf-${n}`, size: bytes.length }, parts: null })) } }; }
+      else { tool = 'read_attachment'; Object.assign(args, { message_id: op.messageId, attachment_id: op.attachmentId }); data = { message_id: op.messageId, attachment_id: op.attachmentId, filename: 'one.pdf', mime_type: 'application/pdf', size_bytes: bytes.length, file_uri: { download_url: 'https://files.oaiusercontent.com/files/one/raw?sig=synthetic' } }; }
+      await onEvent({ tool: `gmail.${tool}`, arguments: args, result: { structured_content: data } } satisfies CodexToolEvent);
+      if (op.kind === 'attachment') { await options.beforeFinish?.(); if (options.quota) throw new ExtractionError('suspended', 'Quota'); }
+    };
+  }
+  it('retains the complete opaque Gmail attachment ID through download and durable acknowledgment', async () => {
+    const attachmentId = 'opaque_'.repeat(80);
+    const calls: CodexGmailOperation[] = [];
+    const ordinary=gmail({attachmentId});
+    const client:CodexGmailClient=async (...args)=>{calls.push(args[1]);await ordinary(...args);};
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50});
+    expect(result).toEqual({downloaded:1,failures:0,suspended:false});
+    expect(calls).toContainEqual({kind:'attachment',messageId:'message-0',attachmentId});
+    const message=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    expect(message).toMatchObject({status:'completed',expectedAttachments:[attachmentId],acknowledgments:[{attachmentId,status:'queued'}]});
+    expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({where:{establishmentId:context.establishmentId}})).toMatchObject({externalId:codexExternalId(binding,'message-0',attachmentId)});
+    expect(objects.size).toBe(1);
+  });
+  it.each(['x'.repeat(4097), 'embedded\u0000control', 'embedded\u007fcontrol'])('holds invalid attachment metadata without downloading an original', async attachmentId => {
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({attachmentId}),deadline:Date.now()+100000,maxDownloads:50});
+    expect(result).toEqual({downloaded:0,failures:1,suspended:false});
+    expect(objects.size).toBe(0);
+    const message=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    expect(message).toMatchObject({status:'failed',acknowledgments:[{status:'failed',documentId:null,errorCode:'invalid_response'}]});
+  });
+  it('signed_link_consumed_before_turn_finishes and duplicate_origins_are_idempotent', async () => {
+    const result = await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: gmail({ beforeFinish: async () => { expect(objects.size).toBe(1); expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(1); } }), deadline: Date.now() + 100000, maxDownloads: 50 });
+    expect(result.downloaded).toBe(1);
+    await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: gmail(), deadline: Date.now()+100000, maxDownloads: 50 });
+    expect(await db!.mercurialDocumentOrigin.count({ where: { establishmentId: context.establishmentId } })).toBe(1);
+    expect(await db!.mercurialImportTask.count({ where: { establishmentId: context.establishmentId } })).toBe(1);
+  });
+  it.each(['network','timeout'] as const)('a retryable %s resumes the remaining attachments on a later run',async code=>{
+    const ordinary=gmail({pdfs:2});
+    const failing:CodexGmailClient=async (...args)=>{
+      if(args[1].kind==='attachment'&&args[1].attachmentId==='pdf-1')throw new ExtractionError(code,'Temporary source failure');
+      await ordinary(...args);
+    };
+    const first=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:failing,deadline:Date.now()+100000,maxDownloads:50});
+    expect(first).toMatchObject({downloaded:1,suspended:false});
+    const pending=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    expect(pending).toMatchObject({status:'queued',attempts:1});
+    expect(pending.acknowledgments).toHaveLength(1);expect(pending.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+    const mailbox=await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}});
+    expect(mailbox.completedUntil).toBeNull();expect(mailbox.windowStart).not.toBeNull();
+    await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{nextAttemptAt:new Date(0)}});
+    await db!.codexMessage.update({where:{id:pending.id},data:{nextAttemptAt:new Date(0)}});
+    const next=vi.fn(ordinary);
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:next,deadline:Date.now()+100000,maxDownloads:50})).toMatchObject({downloaded:1,failures:0,suspended:false});
+    expect(next.mock.calls.filter(c=>c[1].kind==='attachment').map(c=>(c[1] as {attachmentId:string}).attachmentId)).toEqual(['pdf-1']);
+    expect(await db!.codexMessage.findUniqueOrThrow({where:{id:pending.id}})).toMatchObject({status:'completed',attempts:1});
+    expect(await db!.mercurialDocumentOrigin.count({where:{establishmentId:context.establishmentId}})).toBe(2);
+    expect(await db!.mercurialImportTask.count({where:{establishmentId:context.establishmentId}})).toBe(1);
+  });
+  it('a transient failure before the message manifest receives three bounded attempts',async()=>{
+    const ordinary=gmail();
+    const failing:CodexGmailClient=async(...args)=>{if(args[1].kind==='message')throw new ExtractionError('network','Temporary read failure');await ordinary(...args);};
+    for(let attempt=1;attempt<=3;attempt++){
+      await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:failing,deadline:Date.now()+100000,maxDownloads:50});
+      const row=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+      expect(row).toMatchObject({status:attempt<3?'queued':'failed',attempts:attempt});
+      await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{nextAttemptAt:new Date(0)}});
+      await db!.codexMessage.update({where:{id:row.id},data:{nextAttemptAt:new Date(0)}});
+    }
+    expect(await db!.mercurialDocument.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+  });
+  it.each(['upload','gmail'] as const)('a later Codex origin fences an earlier %s original before publishing',async kind=>{
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind,externalId:kind==='gmail'?'legacy-gmail-source':null,connectionId:null}},deps());
+    await db!.mercurialDocumentOrigin.updateMany({where:{establishmentId:context.establishmentId,documentId:receipt.documentId},data:{createdAt:new Date(0)}});
+    const duplicate=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'gmail',externalId:codexExternalId(binding,'message','pdf'),connectionId:null}},deps());
+    expect(duplicate.documentId).toBe(receipt.documentId);
+    const extract=vi.fn(async source=>{await disconnectCodexMailbox(context,binding.mailboxId,db);return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};});
+    await processNextImport(context,{...deps(),provider:'codex-subscription',extract});
+    expect(extract).toHaveBeenCalledTimes(1);
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'suspended',leaseToken:null,leaseUntil:null});
+    expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+  });
+  it('a Codex origin added during an upload extraction cannot inherit an unchecked binding',async()=>{
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const extract=vi.fn(async source=>{
+      await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'gmail',externalId:codexExternalId(binding,'message','pdf'),connectionId:null}},deps());
+      await disconnectCodexMailbox(context,binding.mailboxId,db);
+      return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};
+    });
+    await processNextImport(context,{...deps(),provider:'codex-subscription',extract});
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'suspended'});
+    expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+  });
+  it('quota_after_commit_preserves_work_without_fallback', async () => {
+    const infer = vi.fn();
+    const result = await runCodexDaily(context, { ...deps(), gmail: gmail({ quota: true }), infer, deadline: Date.now()+7200000, maxDownloads: 50, maxAttempts: 6 });
+    expect(result).toMatchObject({ downloaded: 1, attempted: 0, pending: 1, suspended: true }); expect(infer).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findFirstOrThrow({ where: { establishmentId: context.establishmentId } })).toMatchObject({ status: 'queued', attempts: 0 });
+  });
+  it('a known inference suspension stops Gmail as well until an explicit repair',async()=>{
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    await db!.mercurialImportTask.update({where:{id:receipt.taskId},data:{status:'suspended',lastErrorCode:'suspended'}});
+    const collect=vi.fn(gmail()),infer=vi.fn();
+    expect(await runCodexDaily(context,{...deps(),gmail:collect,infer,deadline:Date.now()+7200000,maxDownloads:50,maxAttempts:6})).toMatchObject({suspended:true,downloaded:0,attempted:0});
+    expect(collect).not.toHaveBeenCalled();expect(infer).not.toHaveBeenCalled();
+  });
+  it('a message larger than the daily download remainder resumes individual durable attachments', async () => {
+    const first = await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2}),deadline:Date.now()+100000,maxDownloads:1});
+    expect(first.downloaded).toBe(1);
+    expect(await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}})).toMatchObject({status:'queued'});
+    const second = await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2}),deadline:Date.now()+100000,maxDownloads:1});
+    expect(second.downloaded).toBe(1);
+    expect(await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}})).toMatchObject({status:'completed'});
+    expect(await db!.mercurialDocumentOrigin.count({where:{establishmentId:context.establishmentId}})).toBe(2);
+  });
+  it('bounded collection retains the entire pending page', async () => {
+    const result = await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: gmail({ count: 52 }), deadline: Date.now()+100000, maxDownloads: 50 });
+    expect(result.downloaded).toBe(50); expect(await db!.codexMessage.count({ where: { mailboxId: binding.mailboxId, status: 'queued' } })).toBe(2);
+  });
+  it('daily attempts stop at six and a short remaining window leaves every attempt untouched', async () => {
+    for (let n=0;n<7;n++) await enqueuePdf({context,bytes:Buffer.from(`%PDF-synthetic-${n}`),filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const extract=vi.fn(async source=>({documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]}));
+    const infer=vi.fn();
+    const short=await runCodexDaily(context,{...deps(),extract,gmail:gmail(),infer,deadline:Date.now()+900000,maxDownloads:50,maxAttempts:99,mode:'drain'});
+    expect(short.attempted).toBe(0);expect(extract).not.toHaveBeenCalled();
+    const full=await runCodexDaily(context,{...deps(),extract,gmail:gmail(),infer,deadline:Date.now()+99_000_000,maxDownloads:99,maxAttempts:99,mode:'drain'});
+    expect(full).toMatchObject({attempted:6,pending:1});expect(extract).toHaveBeenCalledTimes(6);expect(infer).not.toHaveBeenCalled();
+  });
+  it('the shared two hour deadline stops new work even when a caller requests longer', async () => {
+    for (let n=0;n<2;n++) await enqueuePdf({context,bytes:Buffer.from(`%PDF-deadline-${n}`),filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    let now=Date.now();const clock=vi.spyOn(Date,'now').mockImplementation(()=>now);
+    const extract=vi.fn(async source=>{now+=6_500_000;return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};});
+    try {
+      const result=await runCodexDaily(context,{...deps(),extract,gmail:gmail(),infer:vi.fn(),deadline:now+99_000_000,maxDownloads:50,maxAttempts:6,mode:'drain'});
+      expect(result.attempted).toBe(1);expect(extract).toHaveBeenCalledTimes(1);
+    } finally {clock.mockRestore();}
+  });
+  it('codex_claim_needs_901_seconds_and_960_second_lease and stale binding cannot publish', async () => {
+    const receipt = await enqueuePdf({ context, bytes, filename: 'one.pdf', origin: { kind: 'gmail', connectionId: null, externalId: codexExternalId(binding, 'message', 'pdf') } }, deps());
+    const extract = vi.fn(async (source, options) => {
+      expect(options.timeBudgetMs).toBe(900000);
+      const task = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } });
+      expect(task.leaseUntil!.getTime() - task.updatedAt.getTime()).toBeGreaterThan(959000);
+      await disconnectCodexMailbox(context, binding.mailboxId, db);
+      return { documentId: source.id, invoices: [syntheticInvoice({ documentId: source.id })], pageCount: 1, complete: true, issues: [] };
+    });
+    expect(await processNextImport(context, { ...deps(), provider: 'codex-subscription', timeLimitMs: 900000, extract })).toBeNull();
+    expect(extract).not.toHaveBeenCalled();
+    await processNextImport(context, { ...deps(), provider: 'codex-subscription', extract });
+    expect(await db!.mercurialInvoice.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } })).toMatchObject({ status: 'suspended' });
+  });
+  it('ordinary Codex originals must match their immutable hash and byte size before inference', async () => {
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const infer=vi.fn();
+    const extract=vi.fn(async source=>{await source.readBytes(); await infer(); return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};});
+    await processNextImport(context,{...deps(),provider:'codex-subscription',read:async()=>Buffer.from('%PDF-corrupted'),extract});
+    expect(infer).not.toHaveBeenCalled();
+    expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:receipt.taskId}})).toMatchObject({status:'failed',lastErrorCode:'corrupt_pdf',leaseToken:null,leaseUntil:null});
+    expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+  });
+  it('graceful worker cancellation aborts inference and releases the claimed task without starting another', async () => {
+    const first=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    await enqueuePdf({context,bytes:Buffer.from('%PDF-next'),filename:'next.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
+    const controller=new AbortController(); let unblock:()=>void=()=>{};
+    const extract=vi.fn(async (source,options)=>{
+      await new Promise<void>((resolve,reject)=>{unblock=resolve;options.signal.addEventListener('abort',()=>reject(new ExtractionError('timeout','Cancelled')),{once:true}); controller.abort();});
+      return {documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]};
+    });
+    const cleanup=setTimeout(()=>unblock(),300);
+    try {
+      const result=await runCodexDaily(context,{...deps(),signal:controller.signal,extract,gmail:vi.fn(),infer:vi.fn(),deadline:Date.now()+7200000,maxDownloads:0,maxAttempts:6,mode:'drain'});
+      expect(result.attempted).toBe(1);expect(extract).toHaveBeenCalledTimes(1);
+      expect(await db!.mercurialImportTask.findUniqueOrThrow({where:{id:first.taskId}})).toMatchObject({status:'queued',attempts:1,lastErrorCode:'timeout',leaseToken:null,leaseUntil:null});
+      expect(await db!.mercurialImportTask.count({where:{establishmentId:context.establishmentId,leaseToken:{not:null}}})).toBe(0);
+      expect(await db!.mercurialInvoice.count({where:{establishmentId:context.establishmentId}})).toBe(0);
+    } finally {clearTimeout(cleanup);unblock();}
+  });
+  it('collector cancellation preserves partial acknowledgments and queued source work without backoff or failure', async () => {
+    const controller=new AbortController();
+    const collect=gmail({pdfs:2,beforeFinish:async()=>controller.abort()});
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),signal:controller.signal,gmail:collect,deadline:Date.now()+100000,maxDownloads:50});
+    expect(result).toMatchObject({downloaded:1,failures:0,suspended:false});
+    const message=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
+    expect(message).toMatchObject({status:'queued',lastErrorCode:null});
+    expect(message.acknowledgments).toHaveLength(1);
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({status:'connected',leaseToken:null,leaseUntil:null,lastErrorCode:null});
+  });
+});

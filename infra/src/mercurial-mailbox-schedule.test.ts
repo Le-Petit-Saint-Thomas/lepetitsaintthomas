@@ -83,3 +83,52 @@ test('invalid schedule metadata or missing runtime fails before scheduler regist
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Invalid Mercurial mailbox schedule configuration/u);
 });
+
+test('Codex uses the retained scheduler, calendar-only artifacts and installed runner dependency', () => {
+  const bindings = ['admin@lepetitsaintthomas.com', 'david.bourmaud@gmail.com'].map(
+    (emailAddress, index) => ({
+      emailAddress,
+      establishmentId: 'existing-establishment',
+      googleAccountId: `google-${index}`,
+      linkId: `link_PRIVATE_SENTINEL_${index}`,
+      mailboxId: `mailbox-${index}`,
+      ownerUserId: 'existing-owner',
+    })
+  );
+  const configuration = {
+    ...config,
+    mercurialCodex: { bindings, reconcileGeneration: 'initial' },
+    mercurialMailboxSchedule: {
+      ...config.mercurialMailboxSchedule,
+      enabled: false,
+      runner: 'codex',
+    },
+  };
+  const resource = scheduler(configuration);
+  assert.ok(resource);
+  assert.match(resource.inputs.create, /false codex/u);
+  const bundle = JSON.parse(resource.inputs.stdin.value);
+  const service = bundle.files['systemd/lpst-mercurial-mailboxes.service'];
+  const timer = bundle.files['systemd/lpst-mercurial-mailboxes.timer'];
+  assert.match(service, /TimeoutStartSec=7500/u);
+  assert.match(service, /Requires=lpst-mercurial-codex-runner.service/u);
+  assert.match(service, /ExecStart=\/opt\/lpst-codex\/runtime\/run-mercurial-codex.sh/u);
+  assert.match(timer, /OnCalendar=\*-\*-\* 03:00:00 UTC/u);
+  assert.match(timer, /Persistent=true/u);
+  assert.doesNotMatch(timer, /OnBootSec|OnUnitInactiveSec/u);
+  assert.doesNotMatch(JSON.stringify(bundle), /PRIVATE_SENTINEL_0/u);
+  for (const runner of ['unknown', null]) {
+    assert.notEqual(
+      run({ ...config, mercurialMailboxSchedule: { ...config.mercurialMailboxSchedule, runner } })
+        .status,
+      0
+    );
+  }
+  assert.notEqual(
+    run({
+      ...config,
+      mercurialMailboxSchedule: { ...config.mercurialMailboxSchedule, runner: 'codex' },
+    }).status,
+    0
+  );
+});

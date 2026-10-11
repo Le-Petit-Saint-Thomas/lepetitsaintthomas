@@ -61,7 +61,7 @@ function queue(size = 1, options: { claimLatency?: number; commitLatency?: numbe
         if (values.status === "processing") now += options.claimLatency ?? 0;
       },
     },
-    mercurialDocumentOrigin: { findFirst: async () => null },
+    mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialImportTask: {
       count: async ({ where }: { where: { status: string | { in: string[] }; documentId?: { in: string[] } } }) => rows.filter(row =>
         (typeof where.status === "string" ? row.status === where.status : where.status.in.includes(row.status))

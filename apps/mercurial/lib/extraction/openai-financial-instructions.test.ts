@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderOpenAiFinancialSystem } from "./openai-financial-instructions";
+import { renderCodexFinancialSystem, renderOpenAiFinancialSystem } from "./openai-financial-instructions";
 
 const legacy = `Before\n<OUTPUT_JSON_SCHEMA>\n{"old":true}\n</OUTPUT_JSON_SCHEMA>\nThe optional nonContentMeasurements array records source-supported object attributes separately from product contents. Keep other measurement rules. Omit nonBilledAmounts or use [] when absent. After`;
 
@@ -48,5 +48,33 @@ describe("ordinary OpenAI financial instructions", () => {
     expect(result).toContain("actual original PDF page within its own invoice.pages");
     expect(result).toContain("Never renumber pages or reassign a quote to another page");
     expect(result).toContain("Retain ambiguity and existing source-ownership holds");
+  });
+  it("scopes Codex table quotations to the observation being supported", () => {
+    const result = renderCodexFinancialSystem(legacy, {});
+    expect(result).toContain("For netAmount table evidence, quote the complete literal table heading");
+    expect(result).not.toContain("For table evidence, quote the complete literal table heading");
+    expect(result).toContain("For quantity.evidence, quote its complete aligned quantity heading and own quantity cell");
+    expect(result).toContain("For quantityUnit.evidence, quote the complete printed unit or container expression");
+    expect(result).toContain("For nonBilledAmounts with reason free_transport, copy only the complete literal native transport row");
+    expect(result).toContain("Do not prepend a table heading to either non-billed evidence list");
+    expect(result).toContain("Do not infer a missing billed unit");
+    expect(result).toContain("all actual before-tax amount columns and source blanks");
+  });
+  it("preserves the ordinary OpenAI request while refining the subscription quote scopes", () => {
+    const ordinary = renderOpenAiFinancialSystem(legacy, {});
+    expect(ordinary).toContain("For table evidence, quote the complete literal table heading");
+    expect(ordinary).not.toContain("For quantity.evidence,");
+    expect(ordinary).not.toContain("Do not prepend a table heading to either non-billed evidence list");
+    expect(renderCodexFinancialSystem(legacy, {})).toContain("Keep other measurement rules.");
+  });
+  it("keeps separate issuer name fields literal without shortening the billing recipient", () => {
+    const result = renderCodexFinancialSystem(legacy, {});
+    expect(result).toContain("Observe seller.name from one complete printed issuer name field");
+    expect(result).toContain("Do not splice nonadjacent trading-name and registered-company fields into a synthetic name");
+    expect(result).toContain("Preserve every separate issuer name, intervening capital clause and legal identifier in complete invoice.evidence");
+    expect(result).toContain("This field rule does not shorten buyer.name");
+    expect(result).toContain("keep the whole printed billing identity with every recipient name and unmarked co-addressee");
+    expect(result).toContain("retain an unresolved role and issue");
+    expect(renderOpenAiFinancialSystem(legacy, {})).not.toContain("Observe seller.name from one complete printed issuer name field");
   });
 });

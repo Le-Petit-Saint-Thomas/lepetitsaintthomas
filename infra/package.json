@@ -52,6 +52,7 @@
           "{workspaceRoot}/.github/**/*",
           "{workspaceRoot}/deploy/monitoring/**/*",
           "{workspaceRoot}/services/mercurial/invoice-screening/**/*",
+          "{workspaceRoot}/services/mercurial/codex-runner/**/*",
           "{workspaceRoot}/docs/operations/kuma-monitoring.md",
           "{workspaceRoot}/vitest.config.mts"
         ]
@@ -69,6 +70,7 @@
           "{workspaceRoot}/deploy/hetzner/**/*",
           "{workspaceRoot}/docs/operations/hetzner-migration.md",
           "{workspaceRoot}/.github/**/*",
+          "{workspaceRoot}/services/mercurial/codex-runner/**/*",
           "{workspaceRoot}/vitest.config.mts"
         ]
       },

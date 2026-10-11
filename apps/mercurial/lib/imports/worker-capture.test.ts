@@ -29,7 +29,7 @@ async function run(options: { deps?: ImportDependencies; failure?: "fence" | "ro
     $queryRaw: async (parts: TemplateStringsArray) => { sql.push(parts.join("?")); return ++query === 1 ? [] : [{ id: "task-synthetic", documentId: "document-synthetic", attempts: 1, revision: 7 }]; },
     $executeRaw: async () => options.failure === "fence" ? 0 : 1,
     mercurialDocument: { findFirstOrThrow: async () => ({ id: "document-synthetic", contentHash: createHash("sha256").update(bytes).digest("hex"), storageLocator: "synthetic-private" }), update: async (arg: any) => { writes.push(arg); return { ...arg.data }; } },
-    mercurialDocumentOrigin: { findFirst: async () => null },
+    mercurialDocumentOrigin: { findMany: async () => [] },
     mercurialInvoice: { findMany: async () => options.conflict ? [{ extracted: syntheticInvoice({ issues: ["previous"] }) }] : [], create: async (arg: any) => { if (options.failure === "rollback") throw new Error("synthetic rollback"); writes.push(arg); } },
     mercurialInvoiceLine: { create: async (arg: any) => { writes.push(arg); } },
     mercurialImportTask: { update: async (arg: any) => { writes.push(arg); return { id: "task-synthetic", documentId: "document-synthetic", establishmentId: "synthetic-tenant", attempts: 1, revision: 11, status: arg.data.status, ...options.commitMetadata }; } },
