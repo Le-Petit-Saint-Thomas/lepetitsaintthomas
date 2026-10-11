@@ -34,7 +34,7 @@ BEGIN
   IF to_regclass('public."gmail_message_establishmentId_checkpointId_gmailMessageId_key"') IS NULL
   THEN RAISE EXCEPTION 'Canonical Gmail unique index missing'; END IF;
   IF (SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid WHERE r.relname IN ('codex_mailbox','codex_message') AND r.relnamespace='public'::regnamespace AND c.contype='f' AND c.convalidated AND c.confdeltype='r')<>3
-    OR (SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid WHERE r.relname IN ('codex_mailbox','codex_message') AND r.relnamespace='public'::regnamespace AND c.contype='c' AND c.convalidated)<>7
+    OR (SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid WHERE r.relname IN ('codex_mailbox','codex_message') AND r.relnamespace='public'::regnamespace AND c.contype='c' AND c.convalidated)<>8
   THEN RAISE EXCEPTION 'Codex source constraints missing'; END IF;
 END $$;
 

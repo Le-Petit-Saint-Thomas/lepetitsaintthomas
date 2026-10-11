@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AccessContext } from '../../contracts';
 import type { CodexGmailClient, CodexGmailOperation, CodexToolEvent } from '../../codex/contracts';
+import { isCodexAttachmentId } from '../../codex/contracts';
 import { isRecord, parseCodexToolEvent } from '../../codex/tool-events';
 import { downloadCodexOriginal } from '../../codex/download';
 import { ExtractionError } from '../../extraction/errors';
@@ -16,7 +17,7 @@ function attachments(payload: unknown): Attachment[] {
     if (++nodes > 500 || depth > 20 || !isRecord(part)) throw invalid();
     if (part.mime_type === 'application/pdf' || typeof part.filename === 'string' && /\.pdf$/i.test(part.filename)) {
       const body = isRecord(part.body) ? part.body : {};
-      const id = typeof body.attachment_id === 'string' && body.attachment_id.length <= 200 && body.attachment_id.length ? body.attachment_id
+      const id = isCodexAttachmentId(body.attachment_id) ? body.attachment_id
         : `unsupported-${createHash('sha256').update(JSON.stringify([nodes,part.part_id])).digest('hex')}`;
       result.push({ id, supported: part.read_attachment_supported === true && id === body.attachment_id, size: Number.isSafeInteger(body.size) ? body.size as number : -1 });
     }

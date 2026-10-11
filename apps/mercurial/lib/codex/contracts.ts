@@ -14,3 +14,6 @@ export type CodexGmailClient = (binding: CodexMailboxBinding, operation: CodexGm
 export const CODEX_GMAIL_TOOLS = Object.freeze({ profile: "get_profile", search: "search_emails", message: "read_email", attachment: "read_attachment" });
 export const CODEX_MAX_FRAME_BYTES = 1_500_000;
 export const CODEX_MAX_INPUT_BYTES = 30_000_000;
+// Gmail attachment IDs are opaque and longer than message/account identifiers.
+export const isCodexAttachmentId = (id: unknown): id is string =>
+  typeof id === "string" && id.length > 0 && id.length <= 4096 && !/[\x00-\x1f\x7f]/.test(id);

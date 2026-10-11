@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CodexMailbox, PrismaClient } from '@lpst/mercurial-database';
 import type { AccessContext } from '../../contracts';
 import type { CodexMailboxBinding } from '../../codex/contracts';
+import { isCodexAttachmentId } from '../../codex/contracts';
 import { codexDatabase, mailboxBinding, requireCodexOwner } from '../../codex/bindings';
 import { withMercurialTransaction, type MercurialTransaction } from '../../mercurial/data';
 import { ExtractionError } from '../../extraction/errors';
@@ -29,7 +30,7 @@ export interface CodexMailboxLease {
 const lost = () => new ExtractionError('suspended', 'Mailbox authorization or lease changed');
 const validId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200 && !/[\x00-\x1f]/.test(id);
 const safeErrors = new Set(['pdf_too_large','invalid_pdf','download_failed','storage_unavailable','invalid_response','source_failed','origin_conflict']);
-const validAck = (a: CodexAttachmentAcknowledgment) => a && validId(a.attachmentId) && validId(a.externalId) && (a.status === 'failed' ? a.documentId === null && !!a.errorCode && safeErrors.has(a.errorCode) : ['queued','duplicate'].includes(a.status) && validId(a.documentId) && !a.errorCode);
+const validAck = (a: CodexAttachmentAcknowledgment) => a && isCodexAttachmentId(a.attachmentId) && validId(a.externalId) && (a.status === 'failed' ? a.documentId === null && !!a.errorCode && safeErrors.has(a.errorCode) : ['queued','duplicate'].includes(a.status) && validId(a.documentId) && !a.errorCode);
 export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId: string, work: (lease: CodexMailboxLease) => Promise<T>, options: { db?: PrismaClient; now?: Date; leaseMs?: number } = {}): Promise<T> {
   const db = await codexDatabase(options.db), token = randomUUID();
   const now = options.now ?? new Date();
@@ -85,7 +86,7 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
       return withMercurialTransaction(context, async tx => { await assertActive(tx); return tx.codexMessage.findMany({ where: { establishmentId: context.establishmentId, mailboxId, status: 'queued', nextAttemptAt: { lte: new Date() } }, select: { gmailMessageId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 100 }); }, db);
     },
     async beginMessage(messageId, attachmentIds) {
-      if (!validId(messageId) || attachmentIds.length > 200 || !attachmentIds.every(validId) || new Set(attachmentIds).size !== attachmentIds.length) throw new Error('Invalid attachment manifest');
+      if (!validId(messageId) || attachmentIds.length > 200 || !attachmentIds.every(isCodexAttachmentId) || new Set(attachmentIds).size !== attachmentIds.length) throw new Error('Invalid attachment manifest');
       await mutate(async tx => {
         const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
         if (row.status !== 'queued' || row.expectedAttachments !== null && JSON.stringify(row.expectedAttachments) !== JSON.stringify(attachmentIds)) throw lost();

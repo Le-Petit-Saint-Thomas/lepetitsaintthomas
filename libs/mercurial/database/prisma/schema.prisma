@@ -417,6 +417,7 @@ model CodexMessage {
   revision            Int       @default(0)
   expectedAttachments Json?
   acknowledgments     Json      @default("[]")
+  recoveryHistory     Json      @default("[]")
   lastErrorCode       String?
   nextAttemptAt       DateTime  @default(now())
   createdAt           DateTime  @default(now())

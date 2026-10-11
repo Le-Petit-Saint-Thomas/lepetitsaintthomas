@@ -1,9 +1,10 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 const help = `Mercurial scheduled imports (Node 22)
-Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <collect|drain|daily|register|resume|reextract> --user <existing-owner> --establishment <existing-establishment>
+Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <collect|drain|daily|register|resume|retry-source|reextract> --user <existing-owner> --establishment <existing-establishment>
   --bindings <protected-file>    Register independently verified selected Gmail accounts
   --document <id>               Guarded owner re-extraction of one nonusable document
+  retry-source                  Profile-verified attachment metadata retry; previous failures and attempts retained
   --downloads <0..50> --attempts <0..6> --seconds <1..7200>
   --help                        No credentials or service connection needed
 Source failures and suspensions remain visible. No accounts, memberships or paid API fallbacks are created.`;
@@ -20,7 +21,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const command = positionals[0];
     const limit = (raw: string | undefined, fallback: number, max: number) => { const n = raw === undefined ? fallback : Number(raw); if (!Number.isSafeInteger(n) || n < 0 || n > max) throw new Error('limits'); return n; };
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
-    if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','reextract'].includes(command!)) throw new Error('arguments');
+    if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','retry-source','reextract'].includes(command!)) throw new Error('arguments');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
     if (process.env.INVOICE_AI_PROVIDER !== 'codex-subscription' || process.env.INVOICE_AI_NATIVE_SOURCE_VERSION) throw new Error('profile');
     const socketPath=process.env.MERCURIAL_CODEX_SOCKET,spoolPath=process.env.MERCURIAL_CODEX_SPOOL;
@@ -33,6 +34,18 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const { isRecord }=await import('../lib/codex/tool-events');
     const { createCodexGmailClient,createCodexInferenceClient }=await import('../lib/codex/client');
     const gmail=createCodexGmailClient({socketPath,spoolPath}),infer=createCodexInferenceClient({socketPath,spoolPath});
+    if (command==='retry-source') {
+      if (values.bindings || values.document) throw new Error('arguments');
+      const {mailboxBinding}=await import('../lib/codex/bindings');
+      const {retryCodexSourceMetadata}=await import('../lib/imports/codex/source-recovery');
+      const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'connected'}});
+      let retried=0;
+      for (const row of rows) {
+        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
+        if(!verified)throw new Error('profile');retried+=await retryCodexSourceMetadata(context,row.id,row);
+      }
+      console.log(JSON.stringify({retried}));return 0;
+    }
     if (command==='resume') {
       if (values.bindings || values.document) throw new Error('arguments');
       const {mailboxBinding,resumeCodexMailbox}=await import('../lib/codex/bindings');
