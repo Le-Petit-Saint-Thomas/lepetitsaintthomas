@@ -1,0 +1,15 @@
+# Preserve explicit visual abstentions during extraction
+
+> **For agentic workers:** Use superpowers:executing-plans to implement these tasks in order.
+
+**Goal:** Complete conservative invoice imports when a source-bound visual review explicitly reports unreadable or uncertain evidence, then qualify and restore the daily production import service.
+
+**Architecture:** Reinspection remains available once for unusable responses and issue-free rejected frames. An incomplete observation or uncertainty at response, invoice or panel scope is an abstention. Preserve it unchanged instead of inspecting that invoice again. In a multi-invoice PDF, reinspect only eligible invoices and retain other first observations. Existing billing, source ownership, financial and deadline guards continue to decide price eligibility.
+
+**Constraints:** Keep the sole Codex subscription profile (`gpt-6.1-sol`, `max`), the shared 900-second deadline, all applied migration bytes, historical attempts and private first-failure evidence. Use synthetic committed fixtures. Keep the production database intact and the timer paused until the installed service passes.
+
+- [x] Write regressions for every abstention scope and independent multi-invoice reinspection. Retain their first behavioral failures before implementing.
+- [ ] Implement the bounded retry decision, run focused and complete database checks, and review the frozen candidate.
+- [ ] Replay the preserved failed source through the real extraction path without replacing its original production measurement; qualify the immutable Linux artifact and fresh encrypted compatible recovery.
+- [ ] Deploy the exact qualified image, complete an ordinary eligible attempt on the preserved original, and verify conservative persistence and owner UI.
+- [ ] Run the installed mailbox service with the timer disabled. After success and exit zero, restore the protected calendar schedule and record its exact state and remaining backlog.

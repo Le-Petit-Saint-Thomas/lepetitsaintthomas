@@ -130,6 +130,86 @@ describe("bounded visual party stage in canonical extraction", () => {
     expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
   });
 
+  // Catches a frame retry discarding a complete financial read when the first
+  // visual response already abstained and a needless second request times out.
+  it.each([
+    ["response", (observation: VisualPartyObservation) => { observation.issues = ["Recipient is unreadable"]; }],
+    ["invoice", (observation: VisualPartyObservation) => { observation.review.issues = ["Recipient name is clipped"]; }],
+    ["panel", (observation: VisualPartyObservation) => { observation.review.panels[0]!.issues = ["Recipient name is clipped"]; }],
+    ["incomplete observation", (observation: VisualPartyObservation) => { observation.complete = false; }],
+  ] as const)("preserves a %s abstention without repeating its rejected frame inspection", async (_scope, abstain) => {
+    const first = makeObservation();
+    first.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
+    abstain(first);
+    const original = makeInvoice();
+    original.lines[0]!.quantityUnit = null;
+    const frozen = structuredClone(first);
+    let panelCalls = 0;
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      infer: async () => ({ complete: true, processedPages: [1], invoices: [original] }),
+      inferPartyPanels: async () => {
+        if (++panelCalls > 1) throw new ExtractionError("timeout", "Unnecessary abstention reinspection");
+        return [first];
+      },
+    }));
+    const invoice = result.invoices[0]!;
+    expect(result.complete).toBe(true);
+    expect(invoice.lines).toEqual(original.lines);
+    expect(invoice.totals).toEqual(original.totals);
+    expect(invoice.visualPartyObservation).toEqual(frozen);
+    expect(invoice.priorVisualPartyObservations).toBeUndefined();
+    expect(first).toEqual(frozen);
+    expect(hasVisualSourceOwnership(invoice, first)).toBe(false);
+    const assessed = assessInvoice(invoice, identity);
+    expect(assessed.status).toBe("indeterminate");
+    expect(assessed.lines[0]!.unitPrice).toBeNull();
+    expect(panelCalls).toBe(1);
+  });
+
+  // Catches a batch-wide reinspection overwriting another invoice's explicit
+  // abstention, or preventing an independent issue-free frame from being repaired.
+  it("reinspects only the eligible invoice while retaining another invoice's first abstention", async () => {
+    const invoiceA = makeInvoice();
+    const invoiceB = assignedToPage(makeInvoice(), 2);
+    invoiceB.id = "invoice-b";
+    invoiceB.lines[0]!.id = "line-b";
+    invoiceB.number = { ...printed("SYN-2026-002"), evidence: [{ page: 2, text: "SYN-2026-002" }] };
+    const firstA = makeObservation();
+    firstA.review.issues = ["Recipient name is clipped"];
+    firstA.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
+    const firstB = makeObservation();
+    firstB.images[0]!.page = 2;
+    firstB.review.invoiceId = invoiceB.id;
+    firstB.review.pages = [2];
+    firstB.review.invoiceNumber = "SYN-2026-002";
+    firstB.review.frameEvidence[0] = { page: 2, quote: "Page 2 Client 42 FACTURE N° SYN-2026-002 REGLEMENT Virement", rectangle };
+    firstB.review.panels[0]!.page = 2;
+    const repairedB = structuredClone(firstB);
+    repairedB.responseHash = "d".repeat(64);
+    repairedB.review.frameEvidence[0]!.quote = "FACTURE SYN-2026-002";
+    const frozenA = structuredClone(firstA);
+    let calls = 0;
+    const result = await extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      readPdf: async () => [{ page: 1, text: "", image }, { page: 2, text: "", image }],
+      infer: async () => ({ complete: true, processedPages: [1, 2], invoices: [invoiceA, invoiceB] }),
+      inferPartyPanels: async (pages, _hash, locators, _signal, reinspection) => {
+        if (++calls === 1) return [firstA, firstB];
+        expect(pages.map(page => page.page)).toEqual([2]);
+        expect(locators).toEqual([{ id: invoiceB.id, pages: [2], observedNumber: "SYN-2026-002" }]);
+        expect(reinspection).toBe(true);
+        return [repairedB];
+      },
+    }));
+    expect(result.invoices[0]!.visualPartyObservation).toEqual(frozenA);
+    expect(result.invoices[0]!.priorVisualPartyObservations).toBeUndefined();
+    expect(assessInvoice(result.invoices[0]!, identity).lines[0]!.unitPrice).toBeNull();
+    expect(result.invoices[1]!.visualPartyObservation).toEqual(repairedB);
+    expect(result.invoices[1]!.priorVisualPartyObservations).toEqual([firstB]);
+    expect(hasVisualSourceOwnership(result.invoices[1]!, repairedB)).toBe(true);
+    expect(firstA).toEqual(frozenA);
+    expect(calls).toBe(2);
+  });
+
   it.each([
     { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
     { label: "480-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 480_000, completes: false },
