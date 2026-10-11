@@ -18,7 +18,7 @@ const makeInvoice = () => syntheticInvoice({ buyer: {
   name: printed("Restaurant synthétique"), address: null, taxId: null,
 } });
 const makeObservation = (): VisualPartyObservation => ({
-  version: 1, provenance: "visual-model", model: "deepseek-v4.1-flash", observedAt: "2026-09-29T06:00:00.000Z",
+  version: 1, provenance: "visual-model", model: "gpt-6.1-sol", observedAt: "2026-09-29T06:00:00.000Z",
   sourceHash: source.hash, requestHash: "b".repeat(64), responseHash: "c".repeat(64),
   images: [{ page: 1, sha256: hash(imageBytes) }], complete: true, issues: [],
   review: { invoiceId: "invoice-synthetic", documentId: source.id, pages: [1], invoiceNumber: "SYN-2026-001",
@@ -80,7 +80,7 @@ describe("bounded visual party stage in canonical extraction", () => {
     let financialCalls = 0, panelCalls = 0;
     let panelSignal: AbortSignal | undefined;
     try {
-      const outcome = extractInvoices(source, dependencies({ partyReviewMode: "visual",
+      const outcome = extractInvoices(source, dependencies({ partyReviewMode: "visual", timeBudgetMs: 240_000,
         infer: async () => {
           if (++financialCalls === 1) await new Promise(resolve => setTimeout(resolve, 100_000));
           return { complete: true, processedPages: [1], invoices: [makeInvoice()] };
@@ -132,49 +132,48 @@ describe("bounded visual party stage in canonical extraction", () => {
 
   it.each([
     { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
-    { label: "120-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 120_000, completes: false },
-    { label: "70 seconds remaining of the global budget", timeBudgetMs: undefined, financialMs: 170_000, visualMs: 70_000, completes: false },
+    { label: "480-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 480_000, completes: false },
+    { label: "470 seconds remaining of the global budget", timeBudgetMs: undefined, financialMs: 430_000, visualMs: 470_000, completes: false },
     { label: "40 seconds remaining of a shorter caller budget", timeBudgetMs: 150_000, financialMs: 110_000, visualMs: 40_000, completes: false },
-  ])("uses the canonical adapters for $label", async ({ timeBudgetMs, financialMs, visualMs, completes }) => {
-    vi.useFakeTimers(); vi.stubEnv("OPENCODE_GO_API_KEY", "synthetic-test-key");
-    let calls = 0; let settled = false; let cancelled = false;
-    let panelSignal: AbortSignal | null | undefined;
-    let bodyController!: ReadableStreamDefaultController<Uint8Array>;
-    const body = new ReadableStream<Uint8Array>({ start(controller) { bodyController = controller; }, cancel() { cancelled = true; } });
-    const envelope = (content: unknown) => JSON.stringify({ model: "deepseek-v4.1-flash",
-      choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] });
-    const fetch: typeof globalThis.fetch = async (_input, init) => {
+  ])("uses the canonical Codex adapters for $label", async ({ timeBudgetMs, financialMs, visualMs, completes }) => {
+    vi.useFakeTimers();
+    let calls = 0, settled = false, cancelled = false;
+    let panelSignal: AbortSignal | undefined;
+    const codexInfer: import("../codex/contracts").CodexInferenceClient = async (request, signal) => {
       if (++calls === 1) {
+        expect(request.stage).toBe("financial");
         await new Promise(resolve => setTimeout(resolve, financialMs));
-        return new Response(envelope({ complete: true, processedPages: [1], invoices: [makeInvoice()] }));
+        const invoice = makeInvoice();
+        return { complete: true, processedPages: [1], invoices: [{ ...invoice, nonBilledAmounts: [], lines: invoice.lines.map(line => ({ ...line, nonContentMeasurements: [] })), charges: [] }] };
       }
-      if (calls !== 2) throw new Error("Unexpected provider request");
-      panelSignal = init?.signal;
-      return new Response(body);
+      expect(calls).toBe(2); expect(request.stage).toBe("visual-party");
+      panelSignal = signal;
+      return new Promise((resolve, reject) => {
+        const abort = () => { cancelled = true; clearTimeout(timer); reject(new ExtractionError("timeout", "Synthetic cancellation")); };
+        const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve({ complete: true, inspectedPages: [1], invoices: [makeObservation().review], issues: [] }); }, visualMs);
+        signal?.addEventListener("abort", abort, { once: true });
+      });
     };
-    vi.stubGlobal("fetch", fetch);
     try {
       const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
       const outcome = extractInvoices(source, {
-        timeBudgetMs, readPdf: async () => [{ page: 1, text: "", image: png }],
+        timeBudgetMs, codexInfer, readPdf: async () => [{ page: 1, text: "", image: png }],
         trustedIdentity: { ...identity, buyerPostalIdentities: [{ version: "synthetic-v1", sourceUrl: "https://example.org/registry",
           buyerNames: identity.buyerNames, addressLines: ["12 rue des Tests", "75001 Ville Exemple"], countryNames: ["France"] }] },
       }).then(value => ({ value, error: undefined }), error => ({ value: undefined, error })).finally(() => { settled = true; });
       await vi.advanceTimersByTimeAsync(financialMs + visualMs - 1);
       expect(calls).toBe(2); expect(settled).toBe(false); expect(panelSignal?.aborted).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
+      const result = await outcome;
       if (completes) {
-        bodyController.enqueue(new TextEncoder().encode(envelope({ complete: true, inspectedPages: [1], invoices: [makeObservation().review], issues: [] })));
-        bodyController.close();
-        const result = await outcome;
         expect(result.error).toBeUndefined();
         expect(result.value?.invoices[0]?.visualPartyObservation?.review).toEqual(makeObservation().review);
       } else {
-        expect((await outcome).error).toMatchObject({ code: "timeout" });
+        expect(result.error).toMatchObject({ code: "timeout" });
         expect(cancelled).toBe(true); expect(panelSignal?.aborted).toBe(true);
       }
       expect(vi.getTimerCount()).toBe(0);
-    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); }
+    } finally { vi.useRealTimers(); }
   });
 
   it("allows a slow financial read followed by a complete visual inspection within the total budget", async () => {
@@ -308,23 +307,20 @@ describe("bounded visual party stage in canonical extraction", () => {
     expect([financialCalls, partyCalls]).toEqual([1, 1]);
   });
 
-  it("starts independent financial and panel readings in the same visual stage", async () => {
-    let startFinancial!: () => void;
-    let startPanels!: () => void;
-    const financialStarted = new Promise<void>(resolve => { startFinancial = resolve; });
-    const panelsStarted = new Promise<void>(resolve => { startPanels = resolve; });
+  it("finishes financial recovery before starting the Codex panel inspection", async () => {
+    const stages: string[] = [];
     let calls = 0;
     const result = await extractInvoices(source, dependencies({ timeBudgetMs: 3000,
       infer: async () => {
-        if (++calls > 1) { startFinancial(); await panelsStarted; }
+        stages.push(++calls === 1 ? "financial" : "recovery");
         const invoice = makeInvoice();
         if (calls === 1) invoice.lines[0]!.quantity = null;
         return { complete: true, processedPages: [1], invoices: [invoice] };
       },
-      inferPartyPanels: async () => { startPanels(); await financialStarted; return [makeObservation()]; },
+      inferPartyPanels: async () => { stages.push("panels"); expect(calls).toBe(2); return [makeObservation()]; },
     }));
+    expect(stages).toEqual(["financial", "recovery", "panels"]);
     expect(result.invoices[0]!.visualPartyObservation?.sourceHash).toBe(source.hash);
-    expect(calls).toBe(2);
   });
 
   it.each([
@@ -363,22 +359,21 @@ describe("bounded visual party stage in canonical extraction", () => {
     expect(result.invoices[0]!.reviewFindings).toContainEqual(expect.objectContaining({ code: "billing_role", scope: "eligibility" }));
   });
 
-  it.each(["suspended", "network", "timeout"] as const)("propagates %s and cancels the other visual request", async code => {
+  it.each(["suspended", "network", "timeout"] as const)("propagates %s after the financial recovery", async code => {
     let financialCalls = 0;
-    let financialSignal: AbortSignal | undefined;
+    let panelSignal: AbortSignal | undefined;
     await expect(extractInvoices(source, dependencies({
-      infer: async (_pages, _hash, _reason, signal) => {
+      infer: async () => {
         if (++financialCalls > 1) {
-          financialSignal = signal;
-          await new Promise<void>(resolve => signal!.addEventListener("abort", () => resolve(), { once: true }));
         }
         const invoice = makeInvoice();
         if (financialCalls === 1) invoice.lines[0]!.quantity = null;
         return { complete: true, processedPages: [1], invoices: [invoice] };
       },
-      inferPartyPanels: async () => { throw new ExtractionError(code, "Synthetic provider failure"); },
+      inferPartyPanels: async (_pages, _hash, _locators, signal) => { panelSignal = signal; throw new ExtractionError(code, "Synthetic provider failure"); },
     }))).rejects.toMatchObject({ code });
-    expect(financialSignal?.aborted).toBe(true);
+    expect(financialCalls).toBe(2);
+    expect(panelSignal?.aborted).toBe(true);
   });
 
   it("rejects a PDF hash that does not describe the actual source bytes before any panel request", async () => {

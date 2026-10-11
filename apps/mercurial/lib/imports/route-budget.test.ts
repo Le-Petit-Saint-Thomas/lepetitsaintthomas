@@ -1,17 +1,9 @@
-import { afterEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ drain: vi.fn() }));
+import { expect, it, vi } from "vitest";
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
-vi.mock(".", () => ({ drainImports: mocks.drain, IMPORT_DRAIN_RESERVE_MS: 35_000 }));
-import { drainImportsBefore } from "./route-budget";
-const context = { userId: "member", establishmentId: "tenant" };
-afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
-it.each([{ documentIds: undefined }, { documentIds: [] }, { documentIds: ["selected"] }])("forwards the selection and remaining deadline: $documentIds", async ({ documentIds }) => {
-  vi.spyOn(Date, "now").mockReturnValue(1000);
-  await drainImportsBefore(context, 81_000, { documentIds });
-  expect(mocks.drain).toHaveBeenCalledExactlyOnceWith(context, { budgetMs: 80_000, documentIds });
+import { importProcessingMode } from "./route-budget";
+it.each(["", "?processing=auto", "?processing=deferred"])("queues HTTP requests for Codex: %s", query => {
+  expect(importProcessingMode(new Request("https://mercurial.test/" + query))).toBe("deferred");
 });
-it.each([0, 34_999, 35_000])("does not invoke a worker with only %i ms left", async remaining => {
-  vi.spyOn(Date, "now").mockReturnValue(1000);
-  await drainImportsBefore(context, 1000 + remaining, { documentIds: ["selected"] });
-  expect(mocks.drain).not.toHaveBeenCalled();
+it.each(["?processing=invalid", "?processing=", "?processing=auto&processing=deferred"])("rejects malformed processing before enqueue: %s", query => {
+  expect(() => importProcessingMode(new Request("https://mercurial.test/" + query))).toThrow();
 });

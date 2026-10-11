@@ -116,7 +116,6 @@ interface StackOutputs {
   menusBucketName: string;
   menusPublicBaseUrl: string;
   monitoring?: { publicIpv4: string; serverId: string; url: string };
-  mercurialScreening?: { workerName: string; screeningUrl: string };
   mercurialGoogle?: {
     audience: string;
     clientConfigured: boolean;

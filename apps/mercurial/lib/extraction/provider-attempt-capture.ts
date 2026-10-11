@@ -1,16 +1,16 @@
 // Server-only Node instrumentation; no logger, provider, database or network dependency.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import { supportsReasoningEffort, type ModelProfile } from "./model-profile";
+import { type ModelProfile } from "./model-profile";
 
 export type ProviderUsage = { inputTokens: number; outputTokens: number; reasoningTokens: number | null };
-const stages = ["financial", "financial-recovery", "role", "native-party", "native-party-atom", "visual-party"] as const;
-const finishes = ["stop", "length", "content_filter", "completed", "incomplete", "refusal", "unknown"] as const;
+const stages = ["financial", "financial-recovery", "role", "native-party-atom", "visual-party"] as const;
+const finishes = ["completed"] as const;
 export const outcomes = ["dispatched", "success", "invalid_response", "incomplete", "suspended", "network", "timeout", "limit"] as const;
 export type ProviderCallDiagnostic = Readonly<{
   stage: typeof stages[number]; phase: "start" | "settle";
   provider: ModelProfile["provider"]; model: ModelProfile["model"];
-  wireModel: "deepseek-flash" | "deepseek-v4.1-flash" | "gpt-6-luna" | "gpt-6.1-sol";
+  wireModel: ModelProfile["wireModel"];
   protocol: ModelProfile["protocol"]; effort: ModelProfile["effort"];
   allocatedBudgetMs: number; elapsedMs: number; outcome: typeof outcomes[number];
   httpStatus: number | null; finishCategory: typeof finishes[number] | null;
@@ -24,16 +24,6 @@ function safeUsage(input: unknown, output: unknown, reasoning: unknown): Provide
   if (!bounded(input) || !bounded(output) || reasoning !== null && (!bounded(reasoning) || reasoning > output)) return null;
   return { inputTokens: input, outputTokens: output, reasoningTokens: reasoning as number | null };
 }
-export function readProviderUsage(envelope: unknown, protocol: ModelProfile["protocol"]): ProviderUsage | null {
-  if (!record(envelope) || !record(envelope.usage)) return null;
-  const usage = envelope.usage;
-  const chat = protocol === "chat-completions";
-  const details = usage[chat ? "completion_tokens_details" : "output_tokens_details"];
-  if (details != null && !record(details)) return null;
-  const reasoning = record(details) && "reasoning_tokens" in details ? details.reasoning_tokens : null;
-  return safeUsage(usage[chat ? "prompt_tokens" : "input_tokens"], usage[chat ? "completion_tokens" : "output_tokens"], reasoning);
-}
-
 /** Closed runtime projection: even JS callers and hostile extra fields cannot add payload text. */
 export function sanitizeProviderDiagnostic(input: unknown): ProviderCallDiagnostic | null {
   if (!record(input)) return null;
@@ -48,11 +38,7 @@ export function sanitizeProviderDiagnostic(input: unknown): ProviderCallDiagnost
     || value.responseBytes !== null && !bounded(value.responseBytes)
     || value.finishCategory !== null && !finishes.includes(value.finishCategory as never)) return null;
   if (value.protocol === "codex-cli" && value.httpStatus !== null) return null;
-  const validProfile = value.provider === "codex-subscription" && value.model === "gpt-6.1-sol" && value.wireModel === "gpt-6.1-sol" && value.protocol === "codex-cli" && value.effort === "max"
-    || value.provider === "deepseek" && value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-flash" && value.protocol === "chat-completions" && supportsReasoningEffort("deepseek", value.effort)
-    || value.provider === "openai" && value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses" && supportsReasoningEffort("openai", value.effort)
-    || value.provider === "opencode-go" && value.effort === "max" && (value.model === "deepseek-v4.1-flash" && value.wireModel === "deepseek-v4.1-flash" && value.protocol === "chat-completions"
-      || value.model === "gpt-6-luna" && value.wireModel === "gpt-6-luna" && value.protocol === "responses");
+  const validProfile = value.provider === "codex-subscription" && value.model === "gpt-6.1-sol" && value.wireModel === "gpt-6.1-sol" && value.protocol === "codex-cli" && value.effort === "max";
   if (!validProfile) return null;
   const usage = value.usage === null ? null : record(value.usage) ? safeUsage(value.usage.inputTokens, value.usage.outputTokens, value.usage.reasoningTokens) : null;
   if (value.usage !== null && !usage) return null;

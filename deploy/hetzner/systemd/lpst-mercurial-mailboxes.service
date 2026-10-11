@@ -1,19 +1,22 @@
 [Unit]
-Description=Mercurial automatic mailbox synchronization
-After=network-online.target
+Description=Mercurial daily Codex subscription imports
+After=network-online.target docker.service lpst-mercurial-codex-runner.service
 Wants=network-online.target
+Requires=lpst-mercurial-codex-runner.service docker.service
 
 [Service]
 Type=oneshot
-User=deploy
-Group=deploy
+User=root
+Group=root
 Environment=PATH=/usr/bin:/bin
-ExecStart=/usr/bin/flock --timeout 120 /opt/lpst/deploy.lock /usr/bin/python3 /opt/lpst/scripts/sync-mercurial-mailboxes.py
-TimeoutStartSec=1800
+ExecStart=/opt/lpst-codex/runtime/run-mercurial-codex.sh
+TimeoutStartSec=7500
+TimeoutStopSec=240
+KillMode=process
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=/opt/lpst/deploy.lock
+ReadWritePaths=/opt/lpst-codex/control /opt/lpst-codex/status
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

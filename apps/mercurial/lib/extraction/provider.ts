@@ -1,17 +1,14 @@
+import { resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
+import { renderCodexFinancialSystem } from "./financial-instructions";
 import type { CodexInferenceClient } from "../codex/contracts";
 import { inferCodex } from "./codex-provider";
-import { captureNativeSourceV3Dispatch } from "./source-proof-receipts";
-import { providerDiagnostics, type ProviderDiagnosticObserver } from "./provider-diagnostics";
+import type { ProviderDiagnosticObserver } from "./provider-diagnostics";
 import type { ExtractionModel } from "../contracts";
-import { resolveModelProfile, providerApiKey, providerHeaders, providerName, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
-import { buildProviderRequest, parseProviderEnvelope } from "./provider-protocol";
 import type { PdfPage } from "./pdf";
 import type { AssessmentIdentity } from "../contracts";
-import { ExtractionError } from "./errors";
 import { responseJsonSchema } from "./response-schema";
-import { inferenceTimeoutMs, FINANCIAL_TIMEOUT_MS } from "./timeouts";
-import { openaiFinancialFormat, validateOpenAiFinancialResponse } from "./openai-financial-schema";
-import { renderCodexFinancialSystem, renderOpenAiFinancialSystem } from "./openai-financial-instructions";
+import { inferenceTimeoutMs } from "./timeouts";
+import { financialJsonSchema, validateFinancialResponse } from "./financial-schema";
 
 const SYSTEM = `Transcribe French supplier PDFs as JSON only. Follow the schema: all required keys, no extras, null for absent/unreadable nullable fields, exact types/enums and evidence.
 Counted produce bunches (botte/bottes) use canonical piece. Preserve the bunch spelling; never infer its weight or contents.
@@ -56,15 +53,10 @@ Classify mixed invoices row by row: purchased parts can be products while labor 
 
 Put separately priced delivery and deposits in charges with kind fee, and global discounts in charges with kind discount. A free-shipping or delivery note without a financial row is not an extra unknown charge. A parenthesized transport amount beside an explicit "Transport Franco de port" label may be informational rather than a charged fee or credit: inspect the complete row and printed totals; parentheses alone never establish a negative billed adjustment. If the source explicitly establishes free transport and all billed rows already reconcile with the printed net total, preserve this observation in nonBilledAmounts with reason free_transport, its full literal description, and its unsigned printed amount. Both evidence lists must quote the complete own native row, preserving its pipe-separated cells and any tax code. Do not put it in charges, invent a zero amount, drop its evidence or create an issue for a role resolved by the printed source. This representation is supported only by complete native text; when the source is ambiguous, image-only, or billed amounts do not settle its treatment, keep the charge and unresolved issue. Omit nonBilledAmounts or use [] when absent. Preserve a separately printed zero-priced charge as zero. Tax totals belong in totals.tax, not charges unless a separate printed tax line exists. Distinguish the TVA percentage from the TVA amount, total HT from total TTC, and row HT from row TTC; netAmount and totals.net are before tax. Use sums and rate-times-quantity only to detect a possible misread and re-inspect the source, never to invent or replace a printed value. Do not call a gross unit price net. Do not invent missing or contradictory values. Except for the null-only absences above, explain unresolved fields in issues. Dates use YYYY-MM-DD; currency is the scalar EUR or null. No commentary.`;
 
-export interface ProviderOptions { codexInfer?: CodexInferenceClient; onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; apiRegion?: InvoiceAiApiRegion; apiKey?: string; fetch?: typeof globalThis.fetch; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; openaiFinancialStructuredOutput?: true; }
-export function defaultProviderTimeoutMs(_pageCount: number): number {
-  return FINANCIAL_TIMEOUT_MS;
-}
+export interface ProviderOptions { codexInfer?: CodexInferenceClient; onProviderDiagnostic?: ProviderDiagnosticObserver; provider?: InvoiceAiProvider; model?: ExtractionModel; reasoningEffort?: InvoiceAiReasoningEffort; timeoutMs?: number; signal?: AbortSignal; documentId?: string; reason?: string; trustedIdentity?: AssessmentIdentity; }
 
-export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
-  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort, options.apiRegion);
-  if (options.openaiFinancialStructuredOutput && profile.provider !== "openai")
-    throw new ExtractionError("invalid_response", "Strict financial output requires direct OpenAI Responses");
+export async function inferFinancial(pages: PdfPage[], sourceHash: string, options: ProviderOptions = {}): Promise<unknown> {
+  const profile = resolveModelProfile(options.model, options.provider, options.reasoningEffort);
   const content: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> = [
     { type: "text", text: `Use documentId ${JSON.stringify(options.documentId ?? sourceHash)} for every invoice. ${options.reason ?? ""}` },
   ];
@@ -75,83 +67,10 @@ export async function inferWithDeepSeek(pages: PdfPage[], sourceHash: string, op
     content.push({ type: "text", text: `PAGE ${page.page}\n${page.text || "[no extractable text; read the image]"}` });
     if (page.image) content.push({ type: "image_url", image_url: { url: page.image } });
   }
-  if (profile.protocol === "codex-cli") {
-    const cap = inferenceTimeoutMs(profile, FINANCIAL_TIMEOUT_MS);
-    const value = await inferCodex({ stage: options.reason === undefined ? "financial" : "financial-recovery", documentId: options.documentId ?? sourceHash,
-      sourceHash, system: renderCodexFinancialSystem(SYSTEM, openaiFinancialFormat.schema), content,
-      schema: openaiFinancialFormat.schema, deadline: Date.now() + Math.min(options.timeoutMs ?? cap, cap), maxResultBytes: 240_000 }, profile, options);
-    validateOpenAiFinancialResponse(value);
-    return value;
-  }
-  const apiKey = providerApiKey(profile, options.apiKey);
-  const diagnostic = providerDiagnostics(options.reason === undefined ? "financial" : "financial-recovery", profile, options.onProviderDiagnostic);
-  const controller = new AbortController();
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-  const cancel = () => { void reader?.cancel().catch(() => undefined); };
-  controller.signal.addEventListener("abort", cancel);
-  const onExternalAbort = () => controller.abort();
-  if (options.signal?.aborted) controller.abort();
-  else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
-  const transportDeadline = Date.now() + Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS);
-  const timeout = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? defaultProviderTimeoutMs(pages.length), FINANCIAL_TIMEOUT_MS));
-  try {
-    if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
-    const system = options.openaiFinancialStructuredOutput ? renderOpenAiFinancialSystem(SYSTEM, openaiFinancialFormat.schema) : SYSTEM;
-    const request = buildProviderRequest(profile, system, content, 48_000,
-      options.openaiFinancialStructuredOutput ? { openaiFinancialFormat } : undefined);
-    const retain = captureNativeSourceV3Dispatch(options.reason === undefined ? "financial" : "financial-recovery", request.body, pages.map(page => page.image), profile);
-    const chunks: Uint8Array[] = [];
-    const result = await diagnostic.dispatch(transportDeadline, () => (options.fetch ?? fetch)(request.endpoint, {
-      method: "POST", signal: controller.signal, redirect: "error",
-      headers: providerHeaders(profile, apiKey, sourceHash),
-      body: request.body,
-    }));
-    diagnostic.headers(result.status);
-    if (result.status === 429 || result.status === 403 || result.status === 401 || result.status === 402)
-      throw new ExtractionError("suspended", `${providerName(profile)} HTTP ${result.status}`);
-    if (!result.ok) throw new ExtractionError("network", `${providerName(profile)} HTTP ${result.status}`);
-    if (!result.body) throw new ExtractionError("invalid_response", "Provider response has no body");
-    reader = result.body.getReader();
-    const decoder = new TextDecoder();
-    const segments: string[] = [];
-    let responseBytes = 0;
-    while (true) {
-      if (controller.signal.aborted) throw new ExtractionError("timeout", "Provider request timed out");
-      const { done, value } = await reader.read();
-      if (done) break;
-      responseBytes += value.byteLength;
-      if (responseBytes > 350_000) {
-        await reader.cancel().catch(() => {});
-        controller.abort();
-        throw new ExtractionError("limit", "Provider response exceeds limit");
-      }
-      chunks.push(Uint8Array.from(value));
-      segments.push(decoder.decode(value, { stream: true }));
-    }
-    if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
-    segments.push(decoder.decode());
-    const raw = segments.join("");
-    diagnostic.body(responseBytes);
-    let envelope: unknown;
-    try { envelope = JSON.parse(raw); } catch { throw new ExtractionError("invalid_response", "Provider envelope is not JSON"); }
-    diagnostic.envelope(envelope);
-    const completion = parseProviderEnvelope(envelope, profile);
-    if (completion.text.length > 240_000) throw new ExtractionError("limit", "Provider JSON exceeds limit");
-    let parsed: unknown;
-    try { parsed = JSON.parse(completion.text); retain(Buffer.concat(chunks), parsed); }
-    catch { throw new ExtractionError("invalid_response", "Provider content is not JSON"); }
-    if (options.openaiFinancialStructuredOutput) validateOpenAiFinancialResponse(parsed);
-    return parsed;
-  } catch (error) {
-    diagnostic.fail(error, controller.signal.aborted);
-    if (error instanceof ExtractionError) throw error;
-    if (controller.signal.aborted) throw new ExtractionError("timeout", `${providerName(profile)} timed out`);
-    throw new ExtractionError("network", `${providerName(profile)} request failed`);
-  } finally {
-    diagnostic.settle();
-    clearTimeout(timeout);
-    controller.signal.removeEventListener("abort", cancel);
-    cancel(); reader?.releaseLock();
-    options.signal?.removeEventListener("abort", onExternalAbort);
-  }
+  const cap = inferenceTimeoutMs();
+  const value = await inferCodex({ stage: options.reason === undefined ? "financial" : "financial-recovery", documentId: options.documentId ?? sourceHash,
+    sourceHash, system: renderCodexFinancialSystem(SYSTEM, financialJsonSchema), content,
+    schema: financialJsonSchema, deadline: Date.now() + Math.min(options.timeoutMs ?? cap, cap), maxResultBytes: 240_000 }, profile, options);
+  validateFinancialResponse(value);
+  return value;
 }

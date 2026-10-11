@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
-import { createProviderAttemptCapture, currentProviderAttemptCapture, sanitizeCaptureEvent, sanitizeCaptureSummary, type CaptureEvent, type CaptureSummary } from "./provider-attempt-capture";
+import { createProviderAttemptCapture, currentProviderAttemptCapture, sanitizeCaptureEvent, sanitizeCaptureSummary, type CaptureEvent } from "./provider-attempt-capture";
 import { providerDiagnostics, type ProviderCallDiagnostic } from "./provider-diagnostics";
 import { resolveModelProfile } from "./model-profile";
 vi.mock("node:crypto", async importOriginal => {
@@ -11,25 +11,21 @@ const scope = { tenantRef: "a".repeat(24), documentRef: "b".repeat(24), taskRef:
 const claim = { tenantId: "private-tenant", documentId: "private-doc", taskId: "private-task", attempt: 1, claimRevision: 7, scope, eligible: true };
 const commit = { establishmentId: claim.tenantId, documentId: claim.documentId, id: claim.taskId, attempts: 1, revision: 11, status: "completed", documentStatus: "completed" };
 const receipt = { documentAgreement: true, complete: true, pageCount: 1, invoiceCount: 1, issueCount: 0 };
-const profile = () => resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high");
-const event = (phase: "start" | "settle" = "start"): ProviderCallDiagnostic => ({ stage: "financial", phase, provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high", allocatedBudgetMs: 1000, elapsedMs: 0, outcome: phase === "start" ? "dispatched" : "success", httpStatus: null, finishCategory: null, responseBytes: null, usage: null });
+const profile = () => resolveModelProfile();
+const event = (phase: "start" | "settle" = "start"): ProviderCallDiagnostic => ({ stage: "financial", phase, provider: "codex-subscription", model: "gpt-6.1-sol", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max", allocatedBudgetMs: 1000, elapsedMs: 0, outcome: phase === "start" ? "dispatched" : "success", httpStatus: null, finishCategory: null, responseBytes: null, usage: null });
 function setup(eligible = true) { const events: CaptureEvent[] = []; const capture = createProviderAttemptCapture({ ...claim, eligible }, value => { events.push(value); return true; })!; return { capture, events }; }
 function call(capture: ReturnType<typeof setup>["capture"], stage: ProviderCallDiagnostic["stage"] = "financial") { return capture.run(() => { const d = providerDiagnostics(stage, profile()); expect(d.dispatch(Date.now() + 1000, () => 42)).toBe(42); return d; }); }
 function finish(capture: ReturnType<typeof setup>["capture"]) { capture.seal(receipt); return capture.publish(commit); }
 afterEach(() => vi.restoreAllMocks());
 
-it.each(["none", "low", "medium", "high", "xhigh", "max"] as const)("retains direct OpenAI %s diagnostics and complete attempt closure without private fields", effort => {
+it("retains completed Codex diagnostics and attempt closure without private fields", () => {
   const { capture, events } = setup();
-  capture.run(() => {
-    const d = providerDiagnostics("financial", { provider: "openai", model: "gpt-6-luna", wireModel: "gpt-6-luna", protocol: "responses", endpoint: "https://api.openai.com/v1/responses", effort, apiRegion: "global" });
+  capture.run(() => { const d = providerDiagnostics("financial", profile());
     expect(d.dispatch(Date.now() + 1000, () => "actual transport value")).toBe("actual transport value");
-    d.envelope({ status: "completed", usage: { input_tokens: 10, output_tokens: 5, output_tokens_details: { reasoning_tokens: 3 } } });
-    d.settle();
-  });
-  const summary = finish(capture);
+    d.cliCompleted(); d.settle(); });
   expect(events).toHaveLength(2);
-  expect(events[1]?.diagnostic).toMatchObject({ provider: "openai", wireModel: "gpt-6-luna", protocol: "responses", effort, usage: { inputTokens: 10, outputTokens: 5, reasoningTokens: 3 } });
-  expect(summary).toMatchObject({ callCount: 1, profile: { provider: "openai", model: "gpt-6-luna", wireModel: "gpt-6-luna", protocol: "responses", effort } });
+  expect(events[1]?.diagnostic).toMatchObject({ provider: "codex-subscription", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max", usage: null, finishCategory: "completed" });
+  expect(finish(capture)).toMatchObject({ callCount: 1, profile: { provider: "codex-subscription", model: "gpt-6.1-sol", effort: "max" } });
 });
 
 it("pairs four interleaved actual dispatches including repeated stage names with distinct IDs", () => {
@@ -67,7 +63,7 @@ it.each(["missing", "duplicate", "unknown", "badphase", "badcounter", "badprofil
   if (reason !== "zero") {
     const id = capture.register(event())!;
     if (reason === "unknown") capture.record("00000000-0000-4000-8000-000000000000", event("settle"));
-    if (reason !== "missing") capture.record(id, { ...event("settle"), ...(reason === "badphase" ? { phase: "unknown" } : {}), ...(reason === "badcounter" ? { elapsedMs: -1 } : {}), ...(reason === "badprofile" ? { model: "raw-secret" } : {}), ...(reason === "changedprofile" ? { effort: "max" } : {}), ...(reason === "failed" ? { outcome: "network" } : {}) });
+    if (reason !== "missing") capture.record(id, { ...event("settle"), ...(reason === "badphase" ? { phase: "unknown" } : {}), ...(reason === "badcounter" ? { elapsedMs: -1 } : {}), ...(reason === "badprofile" ? { model: "raw-secret" } : {}), ...(reason === "changedprofile" ? { effort: "high" } : {}), ...(reason === "failed" ? { outcome: "network" } : {}) });
     if (reason === "duplicate") capture.record(id, event("settle"));
   }
   capture.seal(receipt);

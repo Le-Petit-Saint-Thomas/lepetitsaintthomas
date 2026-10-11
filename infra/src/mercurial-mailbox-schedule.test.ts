@@ -6,6 +6,19 @@ import { baseConfig, publicKey, run, runStack } from '../test-support/stack.js';
 
 const config = {
   ...baseConfig,
+  mercurialCodex: {
+    bindings: ['admin@lepetitsaintthomas.com', 'david.bourmaud@gmail.com'].map(
+      (emailAddress, index) => ({
+        emailAddress,
+        establishmentId: 'existing-establishment',
+        googleAccountId: `google-${index}`,
+        linkId: `link_${index}`,
+        mailboxId: `mailbox-${index}`,
+        ownerUserId: 'existing-owner',
+      })
+    ),
+    reconcileGeneration: 'initial',
+  },
   mercurialMailboxSchedule: { enabled: true, reconcileGeneration: 'initial' },
   mercurialRuntime: { enabled: true, reconcileGeneration: 'initial', sshHostKey: publicKey(4) },
   mercurialRuntimeEnv: 'GMAIL_CRON_SECRET=CRON_SECRET_SENTINEL\n',
@@ -117,7 +130,7 @@ test('Codex uses the retained scheduler, calendar-only artifacts and installed r
   assert.match(timer, /Persistent=true/u);
   assert.doesNotMatch(timer, /OnBootSec|OnUnitInactiveSec/u);
   assert.doesNotMatch(JSON.stringify(bundle), /PRIVATE_SENTINEL_0/u);
-  for (const runner of ['unknown', null]) {
+  for (const runner of ['http', 'unknown', null]) {
     assert.notEqual(
       run({ ...config, mercurialMailboxSchedule: { ...config.mercurialMailboxSchedule, runner } })
         .status,
@@ -127,6 +140,7 @@ test('Codex uses the retained scheduler, calendar-only artifacts and installed r
   assert.notEqual(
     run({
       ...config,
+      mercurialCodex: undefined,
       mercurialMailboxSchedule: { ...config.mercurialMailboxSchedule, runner: 'codex' },
     }).status,
     0

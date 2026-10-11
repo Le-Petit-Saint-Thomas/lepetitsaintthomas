@@ -5,9 +5,9 @@ import { syntheticInvoice, syntheticLine, printed } from "../test-fixtures/mercu
 import { nonContentMeasurementSchema, packFactorSchema, priceBasisSchema } from "../contracts";
 import { responseJsonSchema, responseSchema } from "./response-schema";
 import {
-  openaiFinancialFormat, openaiFinancialJsonSchema,
-  openaiFinancialResponseSchema, validateOpenAiFinancialResponse,
-} from "./openai-financial-schema";
+  financialJsonSchema,
+  financialResponseSchema, validateFinancialResponse,
+} from "./financial-schema";
 
 function payload() {
   return { complete: true, processedPages: [1], invoices: [syntheticInvoice({
@@ -26,16 +26,13 @@ const readPointer = (root: Record<string, unknown>, reference: string): Record<s
   return node as Record<string, unknown>;
 };
 
-describe("ordinary OpenAI financial wire schema", () => {
+describe("Codex financial schema", () => {
   it("keeps observed tax IDs and canonical units with literal evidence", () => {
     const value = payload();
     value.invoices[0]!.lines[0]!.quantityUnit = printed("piece", "Qté bouteilles");
-    expect(openaiFinancialResponseSchema.parse(value)).toEqual(value);
-    expect(() => validateOpenAiFinancialResponse(value)).not.toThrow();
-    expect(openaiFinancialFormat).toEqual({
-      type: "json_schema", name: "mercurial_financial_v1", strict: true, schema: openaiFinancialJsonSchema,
-    });
-    expect(Object.isFrozen(openaiFinancialFormat)).toBe(true);
+    expect(financialResponseSchema.parse(value)).toEqual(value);
+    expect(() => validateFinancialResponse(value)).not.toThrow();
+    expect(Object.isFrozen(financialJsonSchema)).toBe(true);
   });
 
   it.each([
@@ -53,9 +50,9 @@ describe("ordinary OpenAI financial wire schema", () => {
   ])("rejects %s without rewriting the input", (_name, change) => {
     const value = payload(); change(value);
     const before = structuredClone(value);
-    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(false);
+    expect(financialResponseSchema.safeParse(value).success).toBe(false);
     expect(responseSchema.safeParse(value).success).toBe(false);
-    expect(() => validateOpenAiFinancialResponse(value)).toThrow(/OpenAI financial response/);
+    expect(() => validateFinancialResponse(value)).toThrow(/Codex financial response/);
     expect(value).toEqual(before);
   });
 
@@ -65,12 +62,12 @@ describe("ordinary OpenAI financial wire schema", () => {
     const key = scope === "invoice" ? "nonBilledAmounts" : "nonContentMeasurements";
     delete object[key];
     expect(responseSchema.safeParse(value).success).toBe(true);
-    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(false);
+    expect(financialResponseSchema.safeParse(value).success).toBe(false);
     object[key] = [];
-    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(true);
+    expect(financialResponseSchema.safeParse(value).success).toBe(true);
     expect(responseSchema.safeParse(value).success).toBe(true);
     object[key] = null;
-    expect(openaiFinancialResponseSchema.safeParse(value).success).toBe(false);
+    expect(financialResponseSchema.safeParse(value).success).toBe(false);
     expect(responseSchema.safeParse(value).success).toBe(false);
   });
 
@@ -85,9 +82,9 @@ describe("ordinary OpenAI financial wire schema", () => {
     value.invoices[0]!.buyer.taxId = null;
     Object.assign(value.invoices[0]!.lines[0]!, { quantity: null, quantityUnit: null, priceBasis: null });
     const before = structuredClone(value);
-    validateOpenAiFinancialResponse(value);
+    validateFinancialResponse(value);
     expect(value).toEqual(before);
-    expect(openaiFinancialResponseSchema.parse(value)).toEqual(value);
+    expect(financialResponseSchema.parse(value)).toEqual(value);
   });
 
   it.each(["0", "-1"])("retains genuine positive refinements for %s", (amount) => {
@@ -97,12 +94,12 @@ describe("ordinary OpenAI financial wire schema", () => {
     expect(nonContentMeasurementSchema.safeParse({ value: amount, unit: "L", kind: "capacity", evidence }).success).toBe(false);
     const value = payload();
     value.invoices[0]!.lines[0]!.packFactors = [{ factor: amount, fromUnit: "piece", toUnit: "L", evidence }];
-    expect(() => validateOpenAiFinancialResponse(value)).toThrow(/packFactors/);
+    expect(() => validateFinancialResponse(value)).toThrow(/packFactors/);
   });
 
   it("bounds validation paths without exposing original observations", () => {
     const value: any = payload(); value.invoices[0].seller.taxId = "private-unprinted-value";
-    try { validateOpenAiFinancialResponse(value); throw new Error("Validation unexpectedly passed"); }
+    try { validateFinancialResponse(value); throw new Error("Validation unexpectedly passed"); }
     catch (error: any) {
       expect(error.code).toBe("invalid_response");
       expect(error.message).toContain("invoices.0.seller.taxId");
@@ -113,7 +110,7 @@ describe("ordinary OpenAI financial wire schema", () => {
 
   it("generates a required compatible schema without weakening the legacy dialect", () => {
     const legacyBefore = hash(responseJsonSchema);
-    const root = openaiFinancialJsonSchema as Record<string, unknown>;
+    const root = financialJsonSchema as Record<string, unknown>;
     expect(root.type).toBe("object"); expect(root.anyOf).toBeUndefined();
     const forbidden = new Set(["allOf", "not", "if", "then", "else", "dependentRequired", "dependentSchemas"]);
     let objects = 0; let properties = 0; let depth = 0;
@@ -123,8 +120,7 @@ describe("ordinary OpenAI financial wire schema", () => {
       const entry = node as Record<string, unknown>;
       for (const key of Object.keys(entry)) expect(forbidden.has(key), key).toBe(false);
       if (typeof entry.$ref === "string") {
-        // The real Responses endpoint rejects $ref siblings, including the
-        // type/pattern emitted for reused refined decimal schemas by Zod.
+        // Reused refinements must not leave constraints beside an ignored $ref.
         expect(Object.keys(entry), entry.$ref).toEqual(["$ref"]);
         expect(trail.has(entry.$ref)).toBe(false);
         visit(readPointer(root, entry.$ref), level, new Set([...trail, entry.$ref]));

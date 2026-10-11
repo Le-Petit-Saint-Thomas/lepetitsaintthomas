@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDatabase } from "../../../../libs/mercurial/database/client";
 import type { AccessContext, ExtractedInvoice, PdfSource } from "../contracts";
 import { ExtractionError } from "../extraction/errors";
 import { createInventory, exportInventory, getExportSnapshot, getMercuriale, patchInventory } from "../inventory";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
-import { fixture as nativeV3Fixture, financial, sourceAnswer, envelope, identity as nativeV3Identity } from "../extraction/native-source-v3.fixture";
-import { drainImports, enqueuePdf, listDocuments, processNextImport, reassessDocument, reextractDocument, retryDocument, type ImportDependencies } from "./index";
+import { drainImports, enqueuePdf, listDocumentPage, processNextImport, reassessDocument, reextractDocument, retryDocument, type ImportDependencies } from "./index";
 
 vi.mock("../auth-api", () => ({ requireApiSession: vi.fn() }));
 const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL) : undefined;
@@ -67,7 +63,7 @@ suite("explicit operator re-extraction (real PostgreSQL)", () => {
     const audit = (await auditFor(receipt.documentId)).find(value => value.kind === "operator_reextraction")!;
     expect(audit).toMatchObject({ version: 1, establishmentId: context.establishmentId, documentId: receipt.documentId, contentHash: original.contentHash, pending: false, actorUserId: context.userId });
     expect((audit.invoices as Array<{ extracted: unknown }>)[0]!.extracted).toEqual(oldInvoice.extracted);
-    expect(JSON.stringify(await listDocuments(context, deps))).not.toMatch(/PRIVATE_OLD_OBSERVATION|operator_reextraction|synthetic-private/);
+    expect(JSON.stringify((await listDocumentPage(context, {}, deps)).documents)).not.toMatch(/PRIVATE_OLD_OBSERVATION|operator_reextraction|synthetic-private/);
     expect((await getMercuriale(context, "2026-09-01", db))[0]).toMatchObject({ unitPrice: "24.42", status: "ready" });
   });
 
@@ -94,46 +90,6 @@ suite("explicit operator re-extraction (real PostgreSQL)", () => {
     await processNextImport(context, { ...deps, documentIds: [receipt.documentId], read: reader, extract: extractor });
     expect(extractor).toHaveBeenCalledOnce();
     expect((await invoiceFor(receipt.documentId)).status).toBe("accepted");
-  });
-
-  it.each(["success", "suspended"] as const)("uses the real extractor and mocked provider transport for fresh %s recovery", async outcome => {
-    const privateStorage = await mkdtemp(path.join(os.tmpdir(), "synthetic-reextract-"));
-    vi.stubEnv("MERCURIAL_RECEIPT_STORAGE", privateStorage);
-    vi.stubEnv("DEEPSEEK_API_KEY", "synthetic-direct-key");
-    vi.stubEnv("MERCURIAL_CLEF_URL", undefined); vi.stubEnv("MERCURIAL_CLEF_KEY", undefined);
-    try {
-      const { bytes } = await nativeV3Fixture();
-      const receipt = await enqueuePdf({ context, bytes, filename: "synthetic.pdf", origin: { kind: "upload", externalId: null, connectionId: null } }, deps);
-      await processNextImport(context, { ...deps, identity: nativeV3Identity, documentIds: [receipt.documentId], extract: async source => ({ documentId: source.id, complete: true, pageCount: 1, issues: [], invoices: [{ ...financial(source.id), issues: ["PRIVATE_OLD_OBSERVATION"] }] }) });
-      const oldInvoice = await invoiceFor(receipt.documentId);
-      await reextractDocument(context, receipt.documentId, deps);
-      const requests: Request[] = [];
-      const result = await processNextImport(context, { ...deps, identity: nativeV3Identity, extract: undefined, nativeSourceVersion: "native-source-v3",
-        documentIds: [receipt.documentId], provider: "deepseek", model: "deepseek-v4.1-flash", reasoningEffort: "high",
-        providerFetch: async (url, init) => {
-          const request = new Request(url, init); requests.push(request.clone());
-          if (outcome === "suspended") return new Response("synthetic provider denial", { status: 403 });
-          const body = await request.json(), input = body.messages[1].content.find((part: any) => part.type === "text" && part.text.startsWith('{"version":3'));
-          return new Response(envelope(input ? sourceAnswer(JSON.parse(input.text).registry) : { complete: true, processedPages: [1], invoices: [financial(receipt.documentId)] }));
-        },
-      });
-      expect(requests.every(request => request.url === "https://api.deepseek.com/chat/completions")).toBe(true);
-      expect(result?.status).toBe(outcome === "success" ? "completed" : "suspended");
-      // V3 always performs the financial recheck before its source response.
-      expect(requests.length).toBe(outcome === "success" ? 3 : 1);
-      if (outcome === "success") {
-        const current = await invoiceFor(receipt.documentId);
-        expect(current).toMatchObject({ status: "accepted", reasons: [], reconciliation: "matched" });
-        expect(current.id).not.toBe(oldInvoice.id);
-        expect(await db!.mercurialInvoiceLine.count({ where: { invoiceId: current.id, status: "ready" } })).toBe(1);
-      } else {
-        expect(await invoiceFor(receipt.documentId)).toEqual(oldInvoice);
-        expect((await drainImports(context, { ...deps, documentIds: [receipt.documentId] })).suspended).toBe(true);
-      }
-      const audit = (await auditFor(receipt.documentId)).find(value => value.kind === "operator_reextraction")!;
-      expect(audit.pending).toBe(outcome !== "success");
-      expect((audit.invoices as Array<{ extracted: unknown }>)[0]!.extracted).toEqual(oldInvoice.extracted);
-    } finally { await rm(privateStorage, { recursive: true, force: true }); }
   });
 
   it("rejects changed original bytes without publishing new observations", async () => {

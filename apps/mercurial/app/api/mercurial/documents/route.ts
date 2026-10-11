@@ -1,11 +1,10 @@
-import { after } from "next/server";
 import { authenticatedMercurial, MercurialHttpError } from "@/lib/mercurial/http";
 import {
   enqueuePdf,
   listDocumentPage,
   listImportIssues,
 } from "@/lib/imports";
-import { drainImportsBefore, importProcessingMode, importRequestDeadline } from "@/lib/imports/route-budget";
+import { importProcessingMode } from "@/lib/imports/route-budget";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 const UPLOAD_LIMIT = 4 * 1024 * 1024;
@@ -27,9 +26,8 @@ export async function GET(request: Request) {
   });
 }
 export async function POST(request: Request) {
-  const deadline = importRequestDeadline(maxDuration);
   return authenticatedMercurial(request, async (context) => {
-    const processing = importProcessingMode(request);
+    importProcessingMode(request);
     const maxBody = UPLOAD_LIMIT + 64 * 1024;
     const tooLarge = () =>
       new MercurialHttpError(413, "Le PDF doit faire moins de 4 Mo.", "pdf_too_large");
@@ -77,8 +75,6 @@ export async function POST(request: Request) {
       filename: file.name,
       origin: { kind: "upload", externalId: null, connectionId: null },
     });
-    if (processing === "auto")
-      after(() => drainImportsBefore(context, deadline, { documentIds: [receipt.documentId] }));
     return Response.json(receipt, { status: 202 });
   });
 }

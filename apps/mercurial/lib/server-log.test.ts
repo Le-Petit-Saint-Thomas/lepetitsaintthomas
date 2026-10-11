@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { bindLogContext, errorDiagnostic, logEvent, logRef, observe, setLogContext, withRouteLog, type LogFields } from "./server-log";
+import { errorDiagnostic, logEvent, logRef, observe, setLogContext, withRouteLog, type LogFields } from "./server-log";
 
 let records: Record<string, any>[];
 beforeEach(() => {
@@ -33,18 +33,16 @@ describe("structured operator logs", () => {
     expect(logged.error).not.toHaveProperty("stack");
   });
 
-  test("isolates concurrent requests and keeps request/job ancestry through after callbacks", async () => {
-    const callbacks: Array<() => Promise<void>> = [];
+  test("isolates concurrent requests and keeps nested request/job ancestry", async () => {
     const route = withRouteLog("gmail.callback", async (actor: string) => {
       setLogContext({ actorRef: logRef(actor) });
       await observe("gmail.callback", { stage: "connection" }, async () => {
         await Promise.resolve();
-        callbacks.push(bindLogContext(() => observe("gmail.sync", {}, async () => undefined)));
+        await observe("gmail.sync", {}, async () => undefined);
       });
       return Response.json({ ok: true });
     });
     const responses = await Promise.all([route("operator-a"), route("operator-b")]);
-    await Promise.all(callbacks.map((callback) => callback()));
     expect(new Set(responses.map((r) => r.headers.get("X-Request-Id"))).size).toBe(2);
     for (const response of responses) {
       const group = records.filter((r) => r.requestId === response.headers.get("X-Request-Id"));
@@ -97,13 +95,13 @@ describe("structured operator logs", () => {
   const route = withRouteLog("pdf.upload", async () => {
     setLogContext({ tenantRef: logRef(marker), documentRef: logRef(marker) });
     logEvent("ai.provider", { outcome: "started", providerCall: {
-      stage: "financial", phase: "start", provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high",
+      stage: "financial", phase: "start", provider: "codex-subscription", model: "gpt-6.1-sol", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max",
       allocatedBudgetMs: 120000, elapsedMs: 0, outcome: "dispatched", httpStatus: null, responseBytes: null, finishCategory: null, usage: null,
       headers: marker, body: marker, secret: marker,
     }, key: marker } as unknown as LogFields);
     logEvent("ai.provider", { outcome: "failed", providerCall: {
-      stage: "visual-party", phase: "settle", provider: "deepseek", model: "deepseek-v4.1-flash", wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high",
-      allocatedBudgetMs: 120000, elapsedMs: 12, outcome: "invalid_response", httpStatus: 200, responseBytes: 240, finishCategory: "length",
+      stage: "visual-party", phase: "settle", provider: "codex-subscription", model: "gpt-6.1-sol", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max",
+      allocatedBudgetMs: 120000, elapsedMs: 12, outcome: "invalid_response", httpStatus: null, responseBytes: 240, finishCategory: "completed",
       usage: { inputTokens: 21, outputTokens: 9, reasoningTokens: 7, reasoning: marker }, modelReturned: marker,
     } } as unknown as LogFields);
     return Response.json({ ok: true });
@@ -131,7 +129,7 @@ async function captureFixture(calls = 1, sink?: (event: any) => boolean) {
   await observe("pdf.extract", {}, async () => {
     setLogContext({ ...scope, actorRef: logRef("PRIVATE_ACTOR") });
     capture.run(() => { for (let i=0;i<calls;i++) {
-      const d = providerDiagnostics("financial-recovery", resolveModelProfile("deepseek-v4.1-flash", "deepseek", "high"));
+      const d = providerDiagnostics("financial-recovery", resolveModelProfile());
       d.dispatch(Date.now()+1000, () => 1); d.settle();
     } });
   });
@@ -176,8 +174,8 @@ test.each(["missing", "throwing"])("keeps %s console business-nonthrowing and pr
 
 test("samples hostile diagnostic getters once so a validated field cannot later leak raw text", () => {
   let reads = 0;
-  const diagnostic = { stage: "financial", phase: "start", provider: "deepseek", get model() { return reads++ === 0 ? "deepseek-v4.1-flash" : "PRIVATE_LATE_GETTER"; }, wireModel: "deepseek-flash", protocol: "chat-completions", effort: "high", allocatedBudgetMs: 10, elapsedMs: 0, outcome: "dispatched", httpStatus: null, finishCategory: null, responseBytes: null, usage: null };
+  const diagnostic = { stage: "financial", phase: "start", provider: "codex-subscription", get model() { return reads++ === 0 ? "gpt-6.1-sol" : "PRIVATE_LATE_GETTER"; }, wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max", allocatedBudgetMs: 10, elapsedMs: 0, outcome: "dispatched", httpStatus: null, finishCategory: null, responseBytes: null, usage: null };
   logEvent("ai.provider", { outcome: "started", providerCall: diagnostic as any });
   expect(JSON.stringify(records)).not.toContain("PRIVATE_");
-  expect(records.at(-1)?.providerCall.model).toBe("deepseek-v4.1-flash");
+  expect(records.at(-1)?.providerCall.model).toBe("gpt-6.1-sol");
 });

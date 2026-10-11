@@ -32,6 +32,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!sign-in|api/auth|api/mailboxes/google/callback|api/cron/mailboxes|_next/static|_next/image|favicon.ico|.*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ico|woff2?|map|txt)).*)",
+    "/((?!sign-in|api/auth|api/mailboxes/google/callback|_next/static|_next/image|favicon.ico|.*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ico|woff2?|map|txt)).*)",
   ],
 };

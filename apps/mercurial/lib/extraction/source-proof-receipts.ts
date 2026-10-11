@@ -1,12 +1,21 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { extractedInvoiceSchema, type ExtractedInvoice, type AssessmentIdentity, type PdfSource, type NativePartyCatalog } from "../contracts";
-import { createPrivateReceiptObject, readPrivateReceiptObject, type PrivateReceiptScope } from "../private-storage";
-import { buildNativeSourceV3Registry, verifyNativeSourceV3, type NativeSourceV3Registry } from "./native-source-v3";
-import { parseProviderEnvelope } from "./provider-protocol";
-import { resolveModelProfile } from "./model-profile";
-import { PDF_LIMITS, type PdfPage } from "./pdf";
-import { nativeSourceV3Sessions as sessions, type SourceProofReceipt as Receipt } from "./source-proof-context";
+import { extractedInvoiceSchema, type ExtractedInvoice, type AssessmentIdentity, type NativePartyCatalog } from "../contracts";
+import { readPrivateReceiptObject, type PrivateReceiptScope } from "../private-storage";
+import { verifyNativeSourceV3, type NativeSourceV3Registry } from "./native-source-v3";
+import { PDF_LIMITS } from "./pdf";
+
+// Retired V3 manifests can be verified, but this module cannot create new receipts or dispatch inference.
+type Receipt = { attempt: string; stage: "financial" | "financial-recovery" | "role" | "native-v3";
+  request: Buffer; response: Buffer; images: Buffer[];
+  profile: { provider: "opencode-go" | "deepseek"; model: "deepseek-v4.1-flash" | "gpt-6-luna"; effort: "high" | "max" } };
+function parseHistoricalResponse(bytes: Uint8Array): unknown {
+  const envelope = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!envelope || envelope.model !== "deepseek-flash" || envelope.error != null || !Array.isArray(envelope.choices) || envelope.choices.length !== 1) throw new Error("v3_response_binding");
+  const choice = envelope.choices[0];
+  if (!choice || choice.finish_reason !== "stop" || !choice.message || typeof choice.message.content !== "string" || choice.message.refusal != null || choice.message.tool_calls != null || choice.message.function_call != null) throw new Error("v3_response_incomplete");
+  return JSON.parse(choice.message.content);
+}
 
 export const NATIVE_V3_VERIFIER = "native-source-v3-verifier-3";
 export const NATIVE_V3_REPLAY = "native-source-v3-replay-1";
@@ -24,39 +33,7 @@ function digest(invoice: ExtractedInvoice, identity: AssessmentIdentity): string
   const { manifestRef: _manifest, ...binding } = nativeSourceV3 ?? {};
   return hash(canonical({ invoice: observed, binding, identity, replay: NATIVE_V3_REPLAY, verifier: NATIVE_V3_VERIFIER }));
 }
-const returnedReceipts = new WeakMap<object, string>();
-export function recordNativeSourceV3Selection(result: unknown): void {
-  const session = sessions.getStore();
-  if (!session || !result || typeof result !== "object") return;
-  const attempt = returnedReceipts.get(result);
-  if (attempt && !session.selected.includes(attempt)) session.selected.push(attempt);
-}
-export function runNativeSourceV3Session<T>(source: PdfSource, identity: AssessmentIdentity, scope: PrivateReceiptScope, work: () => Promise<T>): Promise<T> {
-  return sessions.run({ source, identity: structuredClone(identity), scope: { ...scope }, receipts: [], selected: [], dispatched: 0 }, work);
-}
-/** Called by adapters immediately before their actual HTTP dispatch. Completion
- * receives their exact copied chunks, never diagnostic observer output. */
-export function captureNativeSourceV3Dispatch(stage: Receipt["stage"], request: string, images: (string | null | undefined)[], profile: Receipt["profile"]): (response: Uint8Array, parsed?: unknown) => void {
-  const session = sessions.getStore(); if (!session) return () => {};
-  if (++session.dispatched > 4 || Buffer.byteLength(request) > 30_000_000) throw new Error("v3_dispatch_limit");
-  const attempt = randomUUID(); const body = Buffer.from(request, "utf8");
-  const imageBytes = images.filter((value): value is string => !!value).map(value => {
-    const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
-    if (!match) throw new Error("v3_image_encoding");
-    const bytes = Buffer.from(match[1]!, "base64");
-    if (!bytes.length || bytes.toString("base64") !== match[1] || bytes.length > PDF_LIMITS.imageBytes) throw new Error("v3_image_limit");
-    return bytes;
-  });
-  let completed = false;
-  return (response, parsed) => {
-    if (completed || !response.length || response.length > (stage === "role" ? 48_000 : 350_000)) throw new Error("v3_receipt_limit");
-    completed = true;
-    if (parsed && typeof parsed === "object") returnedReceipts.set(parsed, attempt);
-    session.receipts.push({ attempt, stage, request: body, response: Buffer.from(response), images: imageBytes, profile });
-  };
-}
 const capabilities = new WeakMap<object, { digest: string; amounts: readonly string[]; scope: PrivateReceiptScope }>();
-export type NativeSourceV3Capability = object;
 export function verifiedNativeSourceV3Amounts(invoice: ExtractedInvoice, identity: AssessmentIdentity | undefined, capability?: object): readonly string[] | null {
   if (!identity || !capability) return null;
   const bound = capabilities.get(capability);
@@ -108,7 +85,7 @@ function requestBound(receipt: Receipt, catalog: NativePartyCatalog, registry: N
 async function replay(receipts: Receipt[], selected: string[], catalog: NativePartyCatalog, registry: NativeSourceV3Registry, invoice: ExtractedInvoice, identity: AssessmentIdentity): Promise<boolean> {
   if (receipts.length > 4 || receipts.filter(r => r.stage === "native-v3").length !== 1 || receipts.some(r => r.profile.provider !== "deepseek" || r.profile.effort !== "high" || r.profile.model !== "deepseek-v4.1-flash")) return false;
   if (receipts.some(r => !requestBound(r, catalog, registry, invoice, identity))) return false;
-  const parsed = receipts.map(r => ({ stage: r.stage, value: JSON.parse(parseProviderEnvelope(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.response)), r.profile).text) }));
+  const parsed = receipts.map(r => ({ stage: r.stage, value: parseHistoricalResponse(r.response) }));
   const native = parsed.find(r => r.stage === "native-v3")!;
   if (canonical(native.value) !== canonical(invoice.nativeSourceV3?.response)) return false;
   const { replayNativeSourceV3Financial } = await import("./index");
@@ -124,34 +101,6 @@ function capability(invoice: ExtractedInvoice, identity: AssessmentIdentity, sco
   const result = Object.freeze({});
   capabilities.set(result, { digest: digest(invoice, identity), amounts: Object.freeze([...amounts]), scope: { ...scope } });
   return result;
-}
-export async function prepareNativeSourceV3Context(invoice: ExtractedInvoice, registry: NativeSourceV3Registry,
-  page: PdfPage, signal?: AbortSignal): Promise<{ manifestRef: string; capability: object } | null> {
-  const session = sessions.getStore(); if (!session || !invoice.nativeSourceV3 || !invoice.nativePartySource || !page.image) return null;
-  try {
-    const { scope, identity, receipts, selected } = session;
-    const amounts = verifyNativeSourceV3(invoice.nativePartySource, registry, invoice.nativeSourceV3.response, invoice, identity);
-    if (!amounts || !await replay(receipts, selected, invoice.nativePartySource, registry, invoice, identity)) return null;
-    const dedup = new Map<string, z.infer<typeof object>>(); let total = 0;
-    const save = async (bytes: Buffer) => {
-      signal?.throwIfAborted(); const sha256 = hash(bytes); const prior = dedup.get(sha256); if (prior) return prior;
-      total += bytes.length; if (total > AGGREGATE_LIMIT) throw new Error("v3_bundle_limit");
-      const locator = await createPrivateReceiptObject(scope, randomUUID(), bytes, signal);
-      const result = { locator, length: bytes.length, sha256 }; dedup.set(sha256, result); return result;
-    };
-    const catalog = await save(Buffer.from(canonical(invoice.nativePartySource)));
-    const savedRegistry = await save(Buffer.from(canonical(registry)));
-    const image = await save(Buffer.from(page.image.split(",")[1]!, "base64"));
-    if (image.sha256 !== invoice.nativeSourceV3.imageHash) return null;
-    const recorded = [];
-    for (const receipt of receipts) recorded.push({ attempt: receipt.attempt, stage: receipt.stage, request: await save(receipt.request), response: await save(receipt.response),
-      images: await Promise.all(receipt.images.map(save)), provider: receipt.profile.provider, model: receipt.profile.model, effort: receipt.profile.effort });
-    const manifest = manifestSchema.parse({ version: 3, replay: NATIVE_V3_REPLAY, verifier: NATIVE_V3_VERIFIER, ...scope, sourceHash: session.source.hash,
-      identityHash: hash(canonical(identity)), observedDigest: digest(invoice, identity), catalog, registry: savedRegistry, image, selected, receipts: recorded });
-    const bytes = Buffer.from(canonical(manifest)); if (bytes.length > 300_000) return null;
-    const manifestRef = await createPrivateReceiptObject(scope, randomUUID(), bytes, signal);
-    return { manifestRef, capability: capability(invoice, identity, scope, amounts) };
-  } catch { return null; }
 }
 export async function resolveNativeSourceV3Context(invoice: ExtractedInvoice, identity: AssessmentIdentity,
   scope: PrivateReceiptScope, signal?: AbortSignal): Promise<object | null> {
@@ -177,7 +126,7 @@ export async function resolveNativeSourceV3Context(invoice: ExtractedInvoice, id
       || registry.registryHash !== invoice.nativeSourceV3.registryHash) return null;
     const receipts: Receipt[] = [];
     for (const r of manifest.receipts) receipts.push({ attempt: r.attempt, stage: r.stage, request: await read(r.request), response: await read(r.response),
-      images: await Promise.all(r.images.map(read)), profile: resolveModelProfile(r.model, r.provider, r.effort) });
+      images: await Promise.all(r.images.map(read)), profile: { provider: r.provider, model: r.model, effort: r.effort } });
     const sourceReceipt = receipts.find(r => r.stage === "native-v3");
     if (!sourceReceipt || sourceReceipt.images.length !== 1 || !sourceReceipt.images[0]!.equals(image)) return null;
     const amounts = verifyNativeSourceV3(catalog, registry, invoice.nativeSourceV3.response, invoice, identity);

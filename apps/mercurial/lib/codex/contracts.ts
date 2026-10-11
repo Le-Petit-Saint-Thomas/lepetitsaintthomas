@@ -1,9 +1,9 @@
-import type { ProviderPart } from "../extraction/provider-protocol";
+export type CodexContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
-export type CodexStage = "financial" | "financial-recovery" | "role" | "native-party" | "native-party-atom" | "visual-party";
+export type CodexStage = "financial" | "financial-recovery" | "role" | "native-party-atom" | "visual-party";
 export type CodexInferenceRequest = {
   stage: CodexStage; documentId: string; sourceHash: string; system: string;
-  content: readonly ProviderPart[]; schema: Readonly<Record<string, unknown>>;
+  content: readonly CodexContentPart[]; schema: Readonly<Record<string, unknown>>;
   deadline: number; maxResultBytes: number;
 };
 export type CodexInferenceClient = (request: CodexInferenceRequest, signal?: AbortSignal) => Promise<unknown>;

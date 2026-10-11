@@ -16,7 +16,7 @@ import sys
 import time
 
 TOOLS = dict(profile='get_profile', search='search_emails', message='read_email', attachment='read_attachment')
-STAGES = {'financial', 'financial-recovery', 'role', 'native-party', 'native-party-atom', 'visual-party'}
+STAGES = {'financial', 'financial-recovery', 'role', 'native-party-atom', 'visual-party'}
 MAX_FRAME = 1_500_000
 MAX_INPUT = 30_000_000
 

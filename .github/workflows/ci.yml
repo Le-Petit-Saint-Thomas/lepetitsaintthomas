@@ -95,9 +95,9 @@ jobs:
       - name: Verify canonical fresh migrations, guarded upgrades and all app tests
         run: pnpm mercurial:verify:database
       - run: pnpm --filter @lpst/mercurial typecheck
-      - name: Test Clef Worker and historical evaluation tools with synthetic fixtures
+      - name: Test Codex runner and historical evaluation tools with synthetic fixtures
         run: |
-          pnpm mercurial:test:screening
+          python -B -m unittest discover -s services/mercurial/codex-runner -p 'test_*.py'
           python -B -m unittest discover -s tools/mercurial/invoice-evaluation -v
       - name: Build and verify the production Docker artifact with synthetic environment
         run: docker build --file apps/mercurial/Dockerfile --tag lpst-mercurial-ci .

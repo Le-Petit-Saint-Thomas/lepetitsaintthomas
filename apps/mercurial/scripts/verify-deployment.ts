@@ -20,7 +20,7 @@ async function main() {
     cwd: process.cwd(), timeout: 15_000, env: { PATH: "", NODE_ENV: "production" },
   });
   if (!workerHelp.stdout.includes("Mercurial scheduled imports") || workerHelp.stderr) throw new Error("Codex worker entrypoint failed");
-  const routes = ["mercurial/documents", "mailboxes/[id]/sync", "mailboxes/google/callback", "cron/mailboxes"];
+  const routes = ["mercurial/documents", "mailboxes/[id]/sync", "mailboxes/google/callback"];
   const required = ["package.json", "dist/index.cjs", "dist/index.mjs", "dist/pdfjs.mjs"];
   const packages = ["unpdf", "pdfjs-dist", "@napi-rs/canvas"];
   const diagnostic = ".next/server/app/api/mercurial/diagnostics/pdf/route.js.nft.json";

@@ -8,7 +8,6 @@ import { ExtractionError } from '../../extraction/errors';
 import { enqueuePdf, MAX_PDF_BYTES, type ImportDependencies } from '../index';
 import { withCodexMailboxLease, type CodexAttachmentAcknowledgment } from './checkpoints';
 import { codexExternalId } from './source-authorization';
-export { codexExternalId } from './source-authorization';
 const invalid = () => new ExtractionError('invalid_response', 'Invalid mailbox source response');
 type Attachment = { id: string; supported: boolean; size: number };
 function attachments(payload: unknown): Attachment[] {

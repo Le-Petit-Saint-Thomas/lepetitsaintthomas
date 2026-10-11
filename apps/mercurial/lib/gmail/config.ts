@@ -8,11 +8,6 @@ export interface GmailRuntimeConfig {
   clientId: string;
   clientSecret: string;
   redirectURI: string;
-  cronSecret: string;
-}
-
-export function gmailCronSecret(): string {
-  return process.env.GMAIL_CRON_SECRET?.trim() || process.env.CRON_SECRET?.trim() || "";
 }
 
 export function formatGmailDate(value: Date): string {
@@ -43,7 +38,6 @@ export function gmailConfig(requestURL?: string): GmailRuntimeConfig {
     clientId: required(process.env.GOOGLE_CLIENT_ID, "GOOGLE_CLIENT_ID"),
     clientSecret: required(process.env.GOOGLE_CLIENT_SECRET, "GOOGLE_CLIENT_SECRET"),
     redirectURI,
-    cronSecret: gmailCronSecret(),
   };
 }
 

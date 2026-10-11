@@ -26,7 +26,7 @@ import { MercurialHttpError } from "../mercurial/http";
 import { ExtractionError } from "../extraction/errors";
 import { configuredAssessmentIdentity } from "../extraction/identity";
 import { EXTRACTION_TIMEOUT_MS, extractionTimeoutMs } from "../extraction/timeouts";
-import { resolveModelProfile, type ModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "../extraction/model-profile";
+import { resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "../extraction/model-profile";
 import type { CodexInferenceClient } from "../codex/contracts";
 import type { ExtractionDependencies } from "../extraction";
 import { nativeCustomerInvoice } from "../extraction/native-customer-invoice";
@@ -43,12 +43,10 @@ export const MAX_ATTEMPTS = 3;
 export const IMPORT_DRAIN_RESERVE_MS = 35_000;
 const IMPORT_ASSESSMENT_RESERVE_MS = 1_000;
 export const IMPORT_MIN_WORKER_BUDGET_MS = EXTRACTION_TIMEOUT_MS + IMPORT_ASSESSMENT_RESERVE_MS;
-const LEASE_MS = EXTRACTION_TIMEOUT_MS + 40_000;
+const LEASE_MS = EXTRACTION_TIMEOUT_MS + 60_000;
 const DEFAULT_WORKER_BUDGET_MS = LEASE_MS - IMPORT_DRAIN_RESERVE_MS;
-export function importTiming(profile: ModelProfile) {
-  return profile.provider === 'codex-subscription'
-    ? { minimumWorkerBudgetMs: 901_000, leaseMs: 960_000, defaultWorkerBudgetMs: 925_000 }
-    : { minimumWorkerBudgetMs: IMPORT_MIN_WORKER_BUDGET_MS, leaseMs: LEASE_MS, defaultWorkerBudgetMs: DEFAULT_WORKER_BUDGET_MS };
+export function importTiming() {
+  return { minimumWorkerBudgetMs: IMPORT_MIN_WORKER_BUDGET_MS, leaseMs: LEASE_MS, defaultWorkerBudgetMs: DEFAULT_WORKER_BUDGET_MS };
 }
 export interface DocumentSummary {
   id: string;
@@ -66,20 +64,17 @@ export interface DocumentSummary {
 export interface ImportDependencies {
   signal?: AbortSignal;
   codexInfer?: CodexInferenceClient;
-  nativeSourceVersion?: "native-source-v3";
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   documentIds?: readonly string[];
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   reasoningEffort?: InvoiceAiReasoningEffort;
-  providerFetch?: typeof globalThis.fetch;
-  screeningFetch?: typeof globalThis.fetch;
   db?: PrismaClient;
   timeLimitMs?: number;
   beforeEnqueueCommit?: (tx: MercurialTransaction) => Promise<void>;
   store?: (bytes: Uint8Array, hash: string) => Promise<string>;
   read?: (locator: string, signal?: AbortSignal) => Promise<Uint8Array>;
-  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "codexInfer" | "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "providerFetch" | "screeningFetch" | "onProviderDiagnostic" | "nativeSourceVersion" | "establishmentId">) => Promise<ExtractionResult>;
+  extract?: (source: PdfSource, options?: Pick<ExtractionDependencies, "codexInfer" | "timeBudgetMs" | "signal" | "trustedIdentity" | "provider" | "model" | "reasoningEffort" | "onProviderDiagnostic">) => Promise<ExtractionResult>;
   assess?: (
     invoice: ExtractedInvoice,
     identity?: AssessmentIdentity,
@@ -325,14 +320,10 @@ export async function processNextImport(
   context: AccessContext,
   deps: ImportDependencies = {},
 ): Promise<ImportReceipt | null> {
-  const selectedNativeSource = deps.nativeSourceVersion ?? process.env.INVOICE_AI_NATIVE_SOURCE_VERSION;
-  if (selectedNativeSource && selectedNativeSource !== "native-source-v3")
-    throw new ExtractionError("invalid_response", "Unsupported native source version");
-  const nativeSourceVersion = selectedNativeSource === "native-source-v3" ? selectedNativeSource : undefined;
   const observer = deps.onProviderDiagnostic;
   const documentIds = normalizedDocumentIds(deps.documentIds);
   const selection = documentSelection(documentIds);
-  const profile = resolveModelProfile(deps.model, deps.provider, deps.reasoningEffort), timing = importTiming(profile);
+  const profile = resolveModelProfile(deps.model, deps.provider, deps.reasoningEffort), timing = importTiming();
   const admitted = (deadline: number) => canStartExtraction(deadline, timing.minimumWorkerBudgetMs);
   // Claiming and loading extraction dependencies consume the caller's budget.
   const budgetMs = deps.timeLimitMs ?? timing.defaultWorkerBudgetMs;
@@ -389,7 +380,7 @@ export async function processNextImport(
       // Roll back the attempt, lease, revision and document status together if
       // the claim itself used the extraction window before any work started.
       if (!admitted(deadline)) throw new ImportBudgetDeferred();
-      return { task: rows[0], document, origin: origins[0] ?? null, hasCodexOrigin: origins.some(o => o.kind === 'gmail' && o.externalId?.startsWith('codex-gmail:')) };
+      return { task: rows[0], document, origin: origins[0] ?? null };
     },
     deps.db,
   ).catch(error => {
@@ -402,8 +393,7 @@ export async function processNextImport(
   let committed: CaptureCommit | undefined;
   let sourceAuthorization: SourceAuthorization | undefined;
   try {
-    if (profile.provider === 'codex-subscription' || claim.hasCodexOrigin)
-      sourceAuthorization = await withMercurialTransaction(context, tx => authorizeCodexDocument(tx, context, claim.document.id), deps.db);
+    sourceAuthorization = await withMercurialTransaction(context, tx => authorizeCodexDocument(tx, context, claim.document.id), deps.db);
     const recovery = pendingReextraction(claim.document);
     if (recovery && claim.task.revision <= recovery.taskRevision) throw new ExtractionError("invalid_response", "Invalid recovery revision");
     const identity = await identityFor(deps);
@@ -462,12 +452,12 @@ export async function processNextImport(
               ),
               readBytes: async () => {
                 const bytes = await (deps.read ?? read)(claim.document.storageLocator, extractionSignal);
-                if ((recovery || profile.provider === 'codex-subscription') && (bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
+                if ((bytes.byteLength !== claim.document.byteSize || bytes.byteLength > MAX_PDF_BYTES || hashOf(bytes) !== claim.document.contentHash))
                   throw new ExtractionError("corrupt_pdf", "Stored original does not match");
                 return bytes;
               },
             },
-            { nativeSourceVersion, establishmentId: context.establishmentId, timeBudgetMs: extractionTimeoutMs(profile), signal: extractionSignal, trustedIdentity: identity, provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, codexInfer: deps.codexInfer, providerFetch: deps.providerFetch, screeningFetch: deps.screeningFetch, onProviderDiagnostic },
+            { timeBudgetMs: extractionTimeoutMs(), signal: extractionSignal, trustedIdentity: identity, provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, codexInfer: deps.codexInfer, onProviderDiagnostic },
             );
             return capture ? capture.run(extraction) : extraction();
           }),
@@ -694,8 +684,8 @@ export async function drainImports(
   options: ImportDependencies & { budgetMs?: number; maxTasks?: number; onAttempt?: (receipt: ImportReceipt) => void } = {},
 ): Promise<{ processed: number; pending: number; suspended: boolean }> {
   const documentIds = normalizedDocumentIds(options.documentIds);
-  const timing = importTiming(resolveModelProfile(options.model, options.provider, options.reasoningEffort));
-  // HTTP callers supply the remaining request budget; operators use this default.
+  const timing = importTiming();
+  // Operators can narrow the shared deadline; the default covers one full worker.
   const budgetMs = options.budgetMs ?? timing.leaseMs;
   const deadline = Date.now() + (Number.isFinite(budgetMs) ? budgetMs : Number.NaN);
   const workerBudgetMs = options.timeLimitMs ?? timing.defaultWorkerBudgetMs;
@@ -792,12 +782,6 @@ function pageCursor(
   } catch {
     return invalidCursor();
   }
-}
-export async function listDocuments(
-  context: AccessContext,
-  deps: ImportDependencies = {},
-): Promise<DocumentSummary[]> {
-  return (await listDocumentPage(context, {}, deps)).documents;
 }
 export async function listDocumentPage(
   context: AccessContext,
@@ -1019,7 +1003,7 @@ export async function retryDocument(
     return document ? { task, document } : null;
   }, deps.db);
   let nativeRepair = false;
-  if (repair && !(deps.nativeSourceVersion ?? process.env.INVOICE_AI_NATIVE_SOURCE_VERSION)) {
+  if (repair) {
     try {
       const bytes = await (deps.read ?? read)(repair.document.storageLocator);
       if (bytes.byteLength === repair.document.byteSize && bytes.byteLength <= MAX_PDF_BYTES && hashOf(bytes) === repair.document.contentHash) {

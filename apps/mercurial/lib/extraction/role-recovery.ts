@@ -37,10 +37,6 @@ export function parseRoleResponses(raw: unknown, invoices: readonly ExtractedInv
   return result.data.reviews;
 }
 
-export function parseRoleResponse(raw: unknown, invoice: ExtractedInvoice): RoleReview | null {
-  return parseRoleResponses(raw, [invoice])?.[0] ?? null;
-}
-
 const canonical = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const sourceNorm = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ");
 const plain = (text: string) => canonical(text).normalize("NFKD").replace(/\p{M}/gu, "");

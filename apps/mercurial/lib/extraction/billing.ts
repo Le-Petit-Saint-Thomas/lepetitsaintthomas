@@ -370,7 +370,7 @@ export function nativeCustomerBoxBilling(invoice: ExtractedInvoice, identity?: A
     || record.legalIds?.length && !buyerLegalFieldsAgree([legal], record))) return false;
   // Consume the entire issuer prefix too. An unmarked name beside the customer
   // cannot hide as arbitrary metadata or as a shortened model quote.
-  const issuerEnd = box.prefix.findIndex((line, index) => canonical(box.prefix.slice(0, index + 1).join(" ")) === canonical(invoice.seller.name!.value));
+  const issuerEnd = box.prefix.findIndex((_, index) => canonical(box.prefix.slice(0, index + 1).join(" ")) === canonical(invoice.seller.name!.value));
   if (issuerEnd < 0 || issuerEnd > 2) return false;
   const prefix = box.prefix.slice(issuerEnd + 1);
   if (labels(prefix[0] ?? "") === "ventes de fruits et legumes biologiques") prefix.shift();

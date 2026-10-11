@@ -23,7 +23,6 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
     if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','retry-source','reextract'].includes(command!)) throw new Error('arguments');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
-    if (process.env.INVOICE_AI_PROVIDER !== 'codex-subscription' || process.env.INVOICE_AI_NATIVE_SOURCE_VERSION) throw new Error('profile');
     const socketPath=process.env.MERCURIAL_CODEX_SOCKET,spoolPath=process.env.MERCURIAL_CODEX_SPOOL;
     if (!socketPath?.startsWith('/') || !spoolPath?.startsWith('/')) throw new Error('bridge');
     database=(await import('@lpst/mercurial-database')).database;

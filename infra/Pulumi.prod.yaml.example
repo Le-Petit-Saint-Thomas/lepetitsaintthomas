@@ -44,7 +44,7 @@ config:
   # Keep GitHub mailbox scheduling disabled while this timer is enabled.
   # Retain this object with enabled:false to suspend it; do not remove its state.
   # lepetitsaintthomas:mercurialMailboxSchedule:
-  #   runner: codex # absent retains legacy HTTP; enable only after qualification
+  #   runner: codex # the subscription runtime is required
   #   enabled: true
   #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
 
@@ -65,9 +65,3 @@ config:
   # mercurialGoogleOAuthClient. Both canonical callbacks are validated.
   # When present it configures the runtime from one secret, without calling Neon Auth;
   # keep corporate Google ADC available for the existing project's Gmail API.
-
-  # Optional private Clef screening; use the account's EXISTING Workers subdomain.
-  # lepetitsaintthomas:mercurialScreening:
-  #   enabled: true
-  #   workersDevSubdomain: REPLACE_EXISTING_ACCOUNT_LABEL
-  # Supply mercurialClefKey as a separate secret. It must match the runtime key.

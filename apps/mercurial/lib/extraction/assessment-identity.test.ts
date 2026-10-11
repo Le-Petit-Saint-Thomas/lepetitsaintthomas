@@ -1,6 +1,7 @@
+import { syntheticInvoice } from "../test-fixtures/mercurial";
 import { describe, expect, it } from "vitest";
 import { assessmentIdentitySchema } from "../contracts";
-import { inferWithDeepSeek } from "./provider";
+import { inferFinancial } from "./provider";
 
 const postalIdentity = {
   version: "official-postal-2026-09-01",
@@ -54,17 +55,15 @@ describe("independent buyer postal configuration", () => {
 
   it("does not disclose independent postal verification data to the financial model", async () => {
     let body: Record<string, unknown> | undefined;
-    await inferWithDeepSeek([{ page: 1, text: "Synthetic invoice", image: null }], "source-hash", {
-      apiKey: "synthetic-key", trustedIdentity: { ...identity, buyerPostalIdentities: [{ ...postalIdentity,
+    await inferFinancial([{ page: 1, text: "Synthetic invoice", image: null }], "a".repeat(64), {
+      trustedIdentity: { ...identity, buyerPostalIdentities: [{ ...postalIdentity,
         legalIds: [{ kind: "siren", value: "123456789" }] }] },
-      fetch: async (_input, init) => {
-        body = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify({ model: "deepseek-v4.1-flash", choices: [
-          { finish_reason: "stop", message: { content: "{}" } },
-        ] }), { status: 200 });
+      codexInfer: async request => {
+        body = request as unknown as Record<string, unknown>;
+        return { complete: true, processedPages: [1], invoices: [syntheticInvoice({ nonBilledAmounts: [], lines: [], charges: [] })] };
       },
     });
-    const content = (body!.messages as Array<{ content: Array<{ text?: string }> }>)[1]!.content;
+    const content = body!.content as Array<{ text?: string }>;
     const context = content.find(item => item.text?.startsWith("TRUSTED_RESTAURANT_IDENTITY\n"))!.text!;
     expect(JSON.parse(context.split("\n")[1]!)).toEqual({ buyerNames: identity.buyerNames, buyerTaxIds: [] });
     expect(JSON.stringify(body)).not.toContain(postalIdentity.sourceUrl);

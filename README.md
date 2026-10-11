@@ -54,19 +54,19 @@ Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnp
 
 ## CI / deploy
 
-GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial uses the same Hetzner Docker deployment and CI gate, with Neon PostgreSQL, app-managed Google/Better Auth and Pulumi-managed Cloudflare Clef screening. Preview deployments are disabled. Manual app deployments bypass that gate.
+GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Mercurial uses the same Hetzner Docker deployment and CI gate, with Neon PostgreSQL, app-managed Google/Better Auth and the Pulumi-managed Codex subscription runner. Preview deployments are disabled. Manual app deployments bypass that gate.
 
 Set repository variable `DEPLOY_TARGET=hetzner`. Leave `PULUMI_STACK` unset: Pulumi runs locally with the existing encrypted state.
 
 GitHub secrets:
 
 - Repository: `DOCKER_USERNAME`, `DOCKER_PASSWORD`.
-- `mercurial` environment: the four `HETZNER_*` SSH secrets, restricted to `main`, and optional `MERCURIAL_CRON_SECRET`; runtime secrets are installed privately through Pulumi. See the [Mercurial runbook](docs/operations/mercurial-production.md) for activation and current cutover status.
+- `mercurial` environment: the four `HETZNER_*` SSH secrets, restricted to `main`; runtime secrets are installed privately through Pulumi. See the [Mercurial runbook](docs/operations/mercurial-production.md) for activation and current cutover status.
 - Each app environment and `infrastructure`: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`. Verify SSH host keys before setting known hosts.
 
 ## Infrastructure commands
 
-Pulumi manages Hetzner, private EU R2 buckets and the optional Mercurial Clef Worker; DNS stays at OVH. Use the CLI version required by [infra/Pulumi.yaml](infra/Pulumi.yaml) and the existing stack. Configuration is described in the [stack example](infra/Pulumi.prod.yaml.example) and [operator runbook](docs/operations/hetzner-migration.md).
+Pulumi manages Hetzner, private EU R2 buckets and the Mercurial Codex runtime; DNS stays at OVH. Use the CLI version required by [infra/Pulumi.yaml](infra/Pulumi.yaml) and the existing stack. Configuration is described in the [stack example](infra/Pulumi.prod.yaml.example) and [operator runbook](docs/operations/hetzner-migration.md).
 
 ```sh
 pnpm nx run infra:preview

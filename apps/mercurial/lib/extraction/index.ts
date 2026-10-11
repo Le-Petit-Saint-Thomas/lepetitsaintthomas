@@ -1,18 +1,10 @@
 import type { CodexInferenceClient } from "../codex/contracts";
-import { recordNativeSourceV3Selection, runNativeSourceV3Session, prepareNativeSourceV3Context, type NativeSourceV3Capability } from "./source-proof-receipts";
-import { buildNativeSourceV3Registry } from "./native-source-v3";
-import { inferNativeSourceV3 } from "./native-party-atom-provider";
-import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort, type InvoiceAiApiRegion } from "./model-profile";
+import { persistedProviderModel, resolveModelProfile, type InvoiceAiProvider, type InvoiceAiReasoningEffort } from "./model-profile";
 import { createHash } from "node:crypto";
 import { nativePartyObservationAnySchema, pdfSourceSchema, visualPartyObservationSchema, type AssessmentIdentity, type ExtractedInvoice, type ExtractionModel, type ExtractionResult, type NativePartyCatalog, type PdfSource } from "../contracts";
-import { ExtractionError, ProviderModelMismatchError } from "./errors";
-import { defaultProviderTimeoutMs, inferWithDeepSeek } from "./provider";
-import { PDF_LIMITS, readPdf, renderPdfPage, renderPdfPageJpeg, type PdfPage } from "./pdf";
-import { ClefScreeningError, screenInvoiceWithClef } from "./clef";
-import { DecisionsScreeningError, readScreeningConfig, screenInvoiceWithDecisions } from "./decisions";
-import type { InvoiceScreeningReceipt } from "./screening-receipt";
-import type { ClefScreeningReceipt } from "./clef-receipt";
-import { qualifiedScreeningNonInvoice } from "./clef-skip";
+import { ExtractionError } from "./errors";
+import { inferFinancial } from "./provider";
+import { PDF_LIMITS, readPdf, renderPdfPage, type PdfPage } from "./pdf";
 import { responseSchema } from "./response-schema";
 import { reviewFindings, reviewReasons } from "./review";
 import { withNativeBillingEvidence } from "./billing";
@@ -20,7 +12,7 @@ import { withNativePaymentEvidence } from "./payment-role";
 import { sourceRoleConflicts } from "./source-role";
 import { mergeProvenRole, parseRoleResponses } from "./role-recovery";
 import { nativeOutgoingRoleCandidate } from "./outgoing-role";
-import { inferRolesWithDeepSeek } from "./role-provider";
+import { inferRoles } from "./role-provider";
 import { inferVisualPartyPanels } from "./visual-party-provider";
 import { buildNativePartyCatalog } from "./native-party-catalog";
 import { canInspectNativePartyCatalog } from "./native-party-billing";
@@ -37,23 +29,16 @@ type PartyLocator = { id: string; pages: number[]; observedNumber?: string };
 
 export interface ExtractionDependencies {
   codexInfer?: CodexInferenceClient;
-  nativeSourceVersion?: "native-source-v3";
-  establishmentId?: string;
   onProviderDiagnostic?: ProviderDiagnosticObserver;
   provider?: InvoiceAiProvider;
   model?: ExtractionModel;
   reasoningEffort?: InvoiceAiReasoningEffort;
-  apiRegion?: InvoiceAiApiRegion;
   partyReviewMode?: "native" | "visual";
-  providerFetch?: typeof globalThis.fetch;
   timeBudgetMs?: number;
   signal?: AbortSignal;
   trustedIdentity?: AssessmentIdentity;
   readPdf?: (bytes: Uint8Array, signal?: AbortSignal) => Promise<PdfPage[]>;
   renderPage?: (bytes: Uint8Array, page: number, signal?: AbortSignal) => Promise<string>;
-  renderJpegPage?: (bytes: Uint8Array, page: number, signal?: AbortSignal) => Promise<string>;
-  clefFetch?: typeof globalThis.fetch;
-  screeningFetch?: typeof globalThis.fetch;
   infer?: (pages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => Promise<unknown>;
   inferRoles?: (pages: PdfPage[], hash: string, invoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => Promise<unknown>;
   inferPartyPanels?: (pages: PdfPage[], hash: string, invoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => Promise<unknown>;
@@ -190,11 +175,10 @@ function parseCompleteResponse(raw: unknown, source: PdfSource, pages: PdfPage[]
     };
     return withNativePaymentEvidence(withNativeBillingEvidence({ ...invoice, sourceContext }, pages), pages);
   });
-  recordNativeSourceV3Selection(raw);
   return invoices;
 }
 
-function attachReviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity, capability?: NativeSourceV3Capability): ExtractedInvoice {
+function attachReviewFindings(invoice: ExtractedInvoice, identity?: AssessmentIdentity, capability?: object): ExtractedInvoice {
   return { ...invoice, reviewFindings: reviewFindings(invoice, identity, capability) };
 }
 
@@ -258,34 +242,16 @@ function preservePartyConflicts(before: ExtractedInvoice[], after: ExtractedInvo
 
 /** Canonical Mercurial extraction entrypoint. It returns only fully accounted PDF documents. */
 export async function extractInvoices(source: PdfSource, dependencies: ExtractionDependencies = {}): Promise<ExtractionResult> {
-  const nativeSourceVersion = dependencies.nativeSourceVersion;
-  if (nativeSourceVersion !== undefined && nativeSourceVersion !== "native-source-v3")
-    throw new ExtractionError("invalid_response", "Unsupported native source version");
-  const v3Selected = nativeSourceVersion === "native-source-v3";
-  if (v3Selected && dependencies.trustedIdentity && dependencies.establishmentId)
-    return runNativeSourceV3Session(source, dependencies.trustedIdentity, { establishmentId: dependencies.establishmentId, documentId: source.id },
-      () => extractInvoicesInSession(source, dependencies, v3Selected));
-  return extractInvoicesInSession(source, dependencies, v3Selected);
-}
-async function extractInvoicesInSession(source: PdfSource, dependencies: ExtractionDependencies, v3Selected: boolean): Promise<ExtractionResult> {
-  const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort, dependencies.apiRegion);
-  if (profile.protocol === "codex-cli" && v3Selected) throw new ExtractionError("invalid_response", "Codex cannot select native source V3");
-  let screeningConfig;
-  if (profile.protocol !== "codex-cli") {
-    try { screeningConfig = readScreeningConfig(); }
-    catch { throw new ExtractionError("invalid_response", "Invalid invoice screening configuration"); }
-  }
+  const profile = resolveModelProfile(dependencies.model, dependencies.provider, dependencies.reasoningEffort);
   const partyReviewMode = dependencies.partyReviewMode === undefined
     ? process.env.INVOICE_AI_PARTY_REVIEW_MODE ?? "native" : dependencies.partyReviewMode;
   if (partyReviewMode !== "native" && partyReviewMode !== "visual")
     throw new ExtractionError("invalid_response", "Unsupported invoice AI party review mode");
-  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, apiRegion: profile.apiRegion, fetch: dependencies.providerFetch, onProviderDiagnostic: dependencies.onProviderDiagnostic, codexInfer: dependencies.codexInfer };
-  const financialOptions = { ...providerOptions,
-    ...(profile.provider === "openai" && !v3Selected ? { openaiFinancialStructuredOutput: true as const } : {}) };
-  const requestedBudget = dependencies.timeBudgetMs ?? extractionTimeoutMs(profile);
+  const providerOptions = { provider: profile.provider, model: profile.model, reasoningEffort: profile.effort, onProviderDiagnostic: dependencies.onProviderDiagnostic, codexInfer: dependencies.codexInfer };
+  const requestedBudget = dependencies.timeBudgetMs ?? extractionTimeoutMs();
   if (!Number.isFinite(requestedBudget) || requestedBudget <= 0)
     throw new ExtractionError("timeout", "Extraction time budget exhausted");
-  const deadline = Date.now() + Math.min(requestedBudget, extractionTimeoutMs(profile));
+  const deadline = Date.now() + Math.min(requestedBudget, extractionTimeoutMs());
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort();
   if (dependencies.signal?.aborted) controller.abort();
@@ -322,61 +288,15 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
     const pages = await withinBudget(() => pdf(bytes, controller.signal));
     if (!pages.length || pages.some((page, index) => page.page !== index + 1)) throw new ExtractionError("incomplete", "PDF pages are missing");
     if (pages.length > PDF_LIMITS.pages) throw new ExtractionError("limit", "PDF exceeds page limit");
-    let clefScreening: ClefScreeningReceipt | undefined;
-    let invoiceScreening: InvoiceScreeningReceipt | undefined;
-    // Longer supported PDFs use complete ordinary extraction. Never screen a
-    // prefix and present its classification as covering the whole document.
-    if (screeningConfig && pages.length <= 4) {
-      if (sha256(bytes) !== source.hash || !dependencies.trustedIdentity)
-        throw new ExtractionError("invalid_response", "Invoice screening requires verified source identity and configured buyer identity");
-      const render = dependencies.renderJpegPage ?? renderPdfPageJpeg;
-      const images: { page: number; image: string }[] = [];
-      for (const page of pages) images.push({ page: page.page,
-        image: await withinBudget(() => render(bytes, page.page, controller.signal)) });
-      try {
-        const document = { pageCount: pages.length, pages: images, trustedIdentity: dependencies.trustedIdentity! };
-        // Image bytes are hashed only after the adapter has accepted complete
-        // membership and canonical bounded JPEG data URLs.
-        const bindings = () => ({ documentId: source.id, sourceHash: source.hash, observedAt: new Date().toISOString(),
-          images: images.map(image => ({ page: image.page, sha256: sha256(Buffer.from(image.image.split(",")[1]!, "base64")) })) });
-        if (screeningConfig.provider === "openai-decisions") {
-          const screened = await withinBudget(() => screenInvoiceWithDecisions(document, {
-            config: screeningConfig, fetch: dependencies.screeningFetch, signal: controller.signal }));
-          invoiceScreening = { ...bindings(), version: 1, provider: "openai-decisions", model: "gpt-6-luna", region: screeningConfig.region, ...screened };
-        } else {
-          const result = await withinBudget(() => screenInvoiceWithClef(document, { config: screeningConfig,
-            fetch: dependencies.clefFetch ?? dependencies.screeningFetch, signal: controller.signal }));
-          clefScreening = { ...bindings(), result };
-        }
-      } catch (error) {
-        if (error instanceof ClefScreeningError || error instanceof DecisionsScreeningError)
-          throw new ExtractionError(error.code === "configuration" || error.code === "invalid_request" ? "invalid_response" : error.code, error.message);
-        throw error;
-      }
-    }
-    const screeningReceipt = invoiceScreening ?? clefScreening;
-    const screeningFields = invoiceScreening ? { invoiceScreening } : clefScreening ? { clefScreening } : {};
-    const nonInvoice = screeningReceipt && qualifiedScreeningNonInvoice(source, pages, screeningReceipt);
-    if (nonInvoice) {
-      const invoices = parseCompleteResponse({ complete: true, processedPages: pages.map(page => page.page),
-        invoices: [nonInvoice] }, source, pages, profile.model);
-      assertBudget();
-      return { documentId: source.id, invoices: invoices.map(invoice => attachReviewFindings({ ...invoice, ...screeningFields }, dependencies.trustedIdentity)),
-        pageCount: pages.length, complete: true, issues: [] };
-    }
     const infer = dependencies.infer ?? ((inputPages: PdfPage[], hash: string, reason?: string, signal?: AbortSignal) => {
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
-      return inferWithDeepSeek(inputPages, hash, {
-        ...financialOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
-        timeoutMs: Math.min(inferenceTimeoutMs(profile, defaultProviderTimeoutMs(inputPages.length)), remaining),
+      return inferFinancial(inputPages, hash, {
+        ...providerOptions, documentId: source.id, reason, signal, trustedIdentity: dependencies.trustedIdentity,
+        timeoutMs: Math.min(inferenceTimeoutMs(), remaining),
       });
     });
-    const v3Catalog = v3Selected && pages.length === 1 && sha256(bytes) === source.hash ? buildNativePartyCatalog(pages[0]!, source.hash) : null;
-    const v3Registry = v3Catalog && dependencies.trustedIdentity && dependencies.establishmentId
-      ? buildNativeSourceV3Registry(v3Catalog, dependencies.trustedIdentity) : null;
-    const capabilities = new Map<string, NativeSourceV3Capability>();
-    const nativeFinancial = !v3Selected && pages.length === 1 && dependencies.trustedIdentity && sha256(bytes) === source.hash
+    const nativeFinancial = pages.length === 1 && dependencies.trustedIdentity && sha256(bytes) === source.hash
       ? nativeCustomerInvoice(pages[0]!, source.id, dependencies.trustedIdentity) : null;
     const nativeImageReview = Boolean(nativeFinancial && pages[0]!.image);
     let invoices: ExtractedInvoice[];
@@ -396,7 +316,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           controller.signal)), source, pages, profile.model);
         preserveIdentities(error.identities, invoices);
       } else {
-        if (error instanceof ProviderModelMismatchError || !(error instanceof ExtractionError) || error.code !== "invalid_response") throw error;
+        if (!(error instanceof ExtractionError) || error.code !== "invalid_response") throw error;
         invoices = parseCompleteResponse(await withinBudget(() => infer(pages, source.hash,
           `Your previous JSON violated the exact schema. Correct these validation paths without omitting documents or rows: ${error.message.slice(0, 2000)}. Return all required keys on every line and charge, with evidence and no shorthand.`,
           controller.signal)), source, pages, profile.model);
@@ -422,12 +342,12 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       return { ...merged, priorPartyObservations: proof.audit, issues: [...new Set([...proof.issues, ...merged.issues])] };
     });
     invoices = applyNativeSales(invoices);
-    const needsRetry = v3Selected ? invoices : invoices.filter((invoice) => nativeImageReview || reviewReasons(invoice, dependencies.trustedIdentity).length);
+    const needsRetry = invoices.filter((invoice) => nativeImageReview || reviewReasons(invoice, dependencies.trustedIdentity).length);
     if (needsRetry.length) {
       const before = invoices;
       const partyEnabled = nativeImageReview || Boolean(dependencies.inferPartyPanels || dependencies.inferNativeParties)
         || (!dependencies.infer && Boolean(dependencies.trustedIdentity?.buyerPostalIdentities?.length));
-      const partyInvoices = v3Selected ? needsRetry.filter(invoice => invoice.kind === "purchase_invoice") : partyEnabled ? needsRetry.filter(invoice => nativeImageReview || reviewFindings(invoice, dependencies.trustedIdentity)
+      const partyInvoices = partyEnabled ? needsRetry.filter(invoice => nativeImageReview || reviewFindings(invoice, dependencies.trustedIdentity)
         .some(finding => ["billing_role", "party_role", "sales_role", "buyer_payment_role", "document_role"].includes(finding.code))) : [];
       // Billing evidence alone is handled by the bound panel inspection; it
       // does not require retranscribing otherwise unchanged financial fields.
@@ -468,7 +388,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       // Only complete first observations with line-local uncertainties can
       // survive an optional reread timeout. Required repairs and invoice-wide
       // doubts still fail, and the bound party inspection must finish below.
-      const localRecoveryCandidate = !v3Selected && !repairedFinancial && !nativeFinancial
+      const localRecoveryCandidate = !repairedFinancial && !nativeFinancial
         && before.length === 1 && partyInvoices.length === 1 && before[0]!.kind === "purchase_invoice"
         && before[0]!.currency === "EUR" && before[0]!.lines.every(line => line.kind === "product")
         && samePages(before[0]!.pages, pages.map(page => page.page))
@@ -524,8 +444,8 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           selectedInvoices: Array<{ id: string; pages: number[] }>, signal?: AbortSignal) => {
           const remaining = deadline - Date.now();
           if (remaining <= 0) throw new ExtractionError("timeout", "Extraction time budget exhausted");
-          return inferRolesWithDeepSeek(rolePages, hash, { ...providerOptions, documentId: source.id, invoices: selectedInvoices,
-            signal, timeoutMs: Math.min(inferenceTimeoutMs(profile, 60_000), remaining) });
+          return inferRoles(rolePages, hash, { ...providerOptions, documentId: source.id, invoices: selectedInvoices,
+            signal, timeoutMs: Math.min(inferenceTimeoutMs(), remaining) });
         });
         let candidate: unknown = null;
         try { candidate = await withinBudget(() => roleInfer(selected, source.hash, locators, controller.signal)); }
@@ -539,44 +459,17 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           const review = reviews.find((entry) => entry.invoiceId === invoice.id);
           return review ? mergeProvenRole(invoice, review, dependencies.trustedIdentity) : invoice;
         }) : before;
-        if (merged.some((invoice, index) => invoice !== before[index])) recordNativeSourceV3Selection(candidate);
         return merged;
       };
       const readReviewed = billingOnly ? async () => before : roleOnly ? readRoles : readFinancial;
-      if (v3Selected) {
-        // The version was frozen before reading source. Unavailable V3 keeps
-        // the obligation and cannot enter the visual or legacy-native branch.
-        const eligible = v3Catalog && v3Registry && invoices.length === 1 && partyInvoices.length === 1
-          && profile.provider === "deepseek" && profile.effort === "high" && profile.model === "deepseek-v4.1-flash";
-        const [financial, response] = await Promise.all([readReviewed(), eligible ? withinBudget(() => inferNativeSourceV3(visual[0]!, v3Catalog, v3Registry, {
-          ...providerOptions, documentId: source.id, invoiceId: invoices[0]!.id, signal: controller.signal,
-          timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
-        })).catch(error => {
-          if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) return null;
-          throw error;
-        }) : Promise.resolve(null)]);
-        if (response) recordNativeSourceV3Selection(response);
-        invoices = financial.map(invoice => ({ ...invoice, nativePartyReviewRequested: true,
-          ...(v3Catalog ? { nativePartySource: v3Catalog } : {}),
-          ...(eligible && response ? { nativeSourceV3: { version: 3 as const, establishmentId: dependencies.establishmentId!,
-            sourceHash: source.hash, catalogHash: v3Catalog.catalogHash, registryHash: v3Registry.registryHash,
-            imageHash: sha256(Buffer.from(visual[0]!.image!.split(",")[1]!, "base64")), response } } : {}),
-        }));
-        if (eligible && response && invoices.length === 1) {
-          const prepared = await withinBudget(() => prepareNativeSourceV3Context(invoices[0]!, v3Registry, visual[0]!, controller.signal));
-          if (prepared) {
-            invoices[0]!.nativeSourceV3!.manifestRef = prepared.manifestRef;
-            capabilities.set(invoices[0]!.id, prepared.capability);
-          }
-        }
-      } else if (partyReviewMode === "native" && nativeCatalog) {
+      if (partyReviewMode === "native" && nativeCatalog) {
         const original = partyInvoices[0]!;
         const page = visual[0]!;
         const locator = { documentId: source.id, invoiceId: original.id };
         const imageHash = sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"));
         const inferNative = dependencies.inferNativeParties ?? ((inputPage: PdfPage, catalog: NativePartyCatalog,
           inputLocator: typeof locator, signal?: AbortSignal) => inferNativePartyAtomSelection(inputPage, catalog, {
-          ...providerOptions, ...inputLocator, signal, timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
+          ...providerOptions, ...inputLocator, signal, timeoutMs: Math.min(inferenceTimeoutMs(), deadline - Date.now()),
         }));
         const readNative = async () => {
           try { return await withinBudget(() => inferNative(page, nativeCatalog, locator, controller.signal)); }
@@ -589,7 +482,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           // The source-only inspection replaces the party request; existing
           // financial/guarded-role recovery retains authority over final facts.
           const reviewed = readReviewed();
-          const native = profile.provider === 'codex-subscription' ? reviewed.then(() => readNative()) : readNative();
+          const native = reviewed.then(() => readNative());
           const [financial, candidate] = await Promise.all([reviewed, native]);
           const observation = nativePartyObservationAnySchema.safeParse(candidate);
           const bound = observation.success && observation.data.sourceHash === source.hash
@@ -619,8 +512,8 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
           .map(page => [page.page, sha256(Buffer.from(page.image!.slice("data:image/png;base64,".length), "base64"))]));
         const inferPanels = dependencies.inferPartyPanels ?? ((inputPages: PdfPage[], hash: string,
           selectedInvoices: PartyLocator[], signal?: AbortSignal, frameReinspection?: boolean) => inferVisualPartyPanels(inputPages, hash, {
-          ...providerOptions, ...(profile.provider === "openai" && !v3Selected ? { openaiVisualLiteralBoundaries: true as const } : {}),
-          documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(inferenceTimeoutMs(profile, 120_000), deadline - Date.now()),
+          ...providerOptions,
+          documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(inferenceTimeoutMs(), deadline - Date.now()),
         }));
         let unusableVisualResponse = false;
         const readParties = async (frameReinspection = false) => {
@@ -635,7 +528,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
         };
         try {
           const reviewed = readReviewed();
-          const parties = profile.provider === 'codex-subscription' ? reviewed.then(() => readParties()) : readParties();
+          const parties = reviewed.then(() => readParties());
           const [financial, observations] = await Promise.all([reviewed, parties]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
           // Re-read an unusable response or invalid combined frame once from
@@ -659,7 +552,7 @@ async function extractInvoicesInSession(source: PdfSource, dependencies: Extract
       preserveIdentities(identities, invoices);
     }
     const result = { documentId: source.id, invoices: invoices.map((invoice) => attachReviewFindings(
-      { ...invoice, ...screeningFields }, dependencies.trustedIdentity, capabilities.get(invoice.id))), pageCount: pages.length, complete: true as const, issues: [] };
+      invoice, dependencies.trustedIdentity)), pageCount: pages.length, complete: true as const, issues: [] };
     assertBudget();
     return result;
   } finally {
