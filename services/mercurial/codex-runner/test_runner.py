@@ -11,7 +11,7 @@ import unittest
 import uuid
 
 try:
-    from runner import Runner, RequestFailure
+    from runner import Runner, RequestFailure, expected_args
 except ImportError:
     Runner = None
     class RequestFailure(RuntimeError): pass
@@ -43,7 +43,7 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                                'args=sys.argv[1:]\nprompt=sys.stdin.read()\n' + body + '\n')
         self.binary.chmod(0o755)
 
-    def job(self, kind='inference', prompt='native source', timeout=3):
+    def job(self, kind='inference', prompt='native source', timeout=3, operation=None):
         job_id = str(uuid.uuid4())
         directory = self.spool / job_id
         directory.mkdir()
@@ -56,7 +56,7 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                         prompt=save('prompt.txt', prompt), schema=save('schema.json', json.dumps(dict(type='object'))),
                         images=[], documentId='doc', sourceHash='a'*64, stage='financial')
         if kind == 'gmail':
-            manifest.update(binding=self.binding, operation=dict(kind='profile'))
+            manifest.update(binding=self.binding, operation=operation or dict(kind='profile'))
         raw = json.dumps(manifest).encode()
         (directory/'manifest.json').write_bytes(raw)
         (directory/'manifest.json').chmod(0o440)
@@ -98,6 +98,33 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RequestFailure):
             await self.runner().run_job(*self.job(kind='gmail'), emit, asyncio.Event())
         self.assertEqual(observed, [])
+
+    def test_search_continuation_binds_exact_current_connector_arguments(self):
+        operation=dict(kind='search',query='has:attachment filename:pdf',pageToken='opaque-next-page')
+        expected=dict(link_id='link_test',query=operation['query'],max_results=100,next_page_token=operation['pageToken'])
+        self.assertEqual(expected_args(self.binding,operation),expected)
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.search_emails',arguments=expected,result=dict(structured_content=dict(emails=[],next_page_token='following-page'))))
+        self.assertTrue(self.runner().tool_event(event,manifest))
+        invalid=[dict(expected,link_id='foreign'),dict(expected,query='foreign'),dict(expected,max_results=101),dict(expected,next_page_token='foreign'),dict(expected,page_token='opaque-next-page')]
+        invalid.append(dict(link_id='link_test',query=operation['query'],max_results=100,page_token=operation['pageToken']))
+        invalid.append(dict(link_id='link_test',query=operation['query'],max_results=100))
+        for arguments in invalid:
+            with self.subTest(arguments=arguments):
+                event['item']['arguments']=arguments
+                with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
+                self.assertEqual(error.exception.code,'invalid_response')
+
+    async def test_paginated_search_emits_one_bound_current_connector_event(self):
+        operation=dict(kind='search',query='has:attachment filename:pdf',pageToken='opaque-next-page')
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.search_emails',arguments=dict(link_id='link_test',query=operation['query'],max_results=100,next_page_token=operation['pageToken']),result=dict(structured_content=dict(emails=[],next_page_token=None))))
+        self.child('print('+repr(json.dumps(event))+',flush=True)\n'
+                   "pathlib.Path(args[args.index('-o')+1]).write_text('{\"done\":true}')\nprint(json.dumps({'type':'turn.completed'}),flush=True)")
+        observed=[]
+        async def emit(kind,value):observed.append((kind,value))
+        result=await self.runner().run_job(*self.job(kind='gmail',operation=operation),emit,asyncio.Event())
+        self.assertEqual(result,dict(done=True))
+        self.assertEqual(observed,[('tool',event)])
 
     async def test_bound_gmail_tool_authorization_and_quota_errors_suspend(self):
         failures = [

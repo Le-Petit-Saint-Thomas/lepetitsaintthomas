@@ -8,10 +8,10 @@ export function parseCodexToolEvent(value: unknown, binding: CodexMailboxBinding
     || !isRecord(item.result.structured_content)) return null;
   const args = item.arguments, data = item.result.structured_content;
   if (operation.kind === "profile" && (data.id !== binding.googleAccountId || typeof data.email !== "string" || data.email.toLowerCase() !== binding.emailAddress.toLowerCase())) return null;
-  if (operation.kind === "search" && (args.query !== operation.query || args.page_token !== operation.pageToken || args.max_results !== 100)) return null;
+  if (operation.kind === "search" && (args.query !== operation.query || args.next_page_token !== operation.pageToken || args.max_results !== 100)) return null;
   if (operation.kind === "message" && (args.message_id !== operation.messageId || data.id !== operation.messageId)) return null;
   if (operation.kind === "attachment" && (args.message_id !== operation.messageId || args.attachment_id !== operation.attachmentId || data.message_id !== operation.messageId || data.attachment_id !== operation.attachmentId)) return null;
-  const allowed = operation.kind === "profile" ? ["link_id"] : operation.kind === "search" ? ["link_id", "query", "page_token", "max_results"] : operation.kind === "message" ? ["link_id", "message_id", "format"] : ["link_id", "message_id", "attachment_id"];
+  const allowed = operation.kind === "profile" ? ["link_id"] : operation.kind === "search" ? ["link_id", "query", "next_page_token", "max_results"] : operation.kind === "message" ? ["link_id", "message_id", "format"] : ["link_id", "message_id", "attachment_id"];
   if (Object.keys(args).some(key => !allowed.includes(key)) || operation.kind === "message" && args.format !== "full") return null;
   return { tool: item.tool as string, arguments: args, result: item.result };
 }

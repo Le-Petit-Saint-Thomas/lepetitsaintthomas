@@ -50,7 +50,7 @@ def expected_args(binding, operation):
     kind = operation['kind']
     if kind == 'search':
         result.update(query=operation['query'], max_results=100)
-        if operation.get('pageToken'): result['page_token'] = operation['pageToken']
+        if operation.get('pageToken'): result['next_page_token'] = operation['pageToken']
     elif kind == 'message': result.update(message_id=operation['messageId'], format='full')
     elif kind == 'attachment': result.update(message_id=operation['messageId'], attachment_id=operation['attachmentId'])
     return result
