@@ -516,8 +516,9 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           documentId: source.id, invoices: selectedInvoices, signal, frameReinspection, timeoutMs: Math.min(inferenceTimeoutMs(), deadline - Date.now()),
         }));
         let unusableVisualResponse = false;
-        const readParties = async (frameReinspection = false) => {
-          try { return await withinBudget(() => inferPanels(selected, source.hash, locators, controller.signal, frameReinspection)); }
+        const readParties = async (frameReinspection = false, requested = locators) => {
+          const requestedPages = selected.filter(page => requested.some(locator => locator.pages.includes(page.page)));
+          try { return await withinBudget(() => inferPanels(requestedPages, source.hash, requested, controller.signal, frameReinspection)); }
           catch (error) {
             if (error instanceof ExtractionError && ["invalid_response", "incomplete", "limit"].includes(error.code)) {
               unusableVisualResponse = error.code !== "limit";
@@ -531,16 +532,25 @@ export async function extractInvoices(source: PdfSource, dependencies: Extractio
           const parties = reviewed.then(() => readParties());
           const [financial, observations] = await Promise.all([reviewed, parties]);
           invoices = attachPartyObservations(financial, observations, locators, source, imageHashes);
-          // Re-read an unusable response or invalid combined frame once from
-          // the same original images and the remaining shared deadline.
+          // Re-read an unusable response or issue-free invalid frame once from
+          // the same original images and the remaining shared deadline. An
+          // explicit abstention at any scope remains the final observation.
           // Never rewrite a quote, retarget a binding or relax source ownership.
-          const invalidFrame = invoices.some(invoice => invoice.visualPartyObservation
-            && visualSourceOwnershipDiagnostics(invoice, invoice.visualPartyObservation).includes("visual_source_frame_quote"));
-          if (unusableVisualResponse || invalidFrame) {
+          const invalidFrames = invoices.filter(invoice => {
+            const observation = invoice.visualPartyObservation;
+            return observation?.complete && !observation.issues.length && !observation.review.issues.length
+              && !observation.review.panels.some(panel => panel.issues.length)
+              && visualSourceOwnershipDiagnostics(invoice, observation).includes("visual_source_frame_quote");
+          });
+          const retryLocators = unusableVisualResponse ? locators
+            : locators.filter(locator => invalidFrames.some(invoice => invoice.id === locator.id));
+          if (retryLocators.length) {
             const previous = invoices;
-            invoices = attachPartyObservations(financial, await readParties(invalidFrame), locators, source, imageHashes)
+            invoices = attachPartyObservations(financial, await readParties(invalidFrames.length > 0, retryLocators), retryLocators, source, imageHashes)
               .map(invoice => {
-                const first = previous.find(item => item.id === invoice.id)?.visualPartyObservation;
+                const prior = previous.find(item => item.id === invoice.id)!;
+                if (!retryLocators.some(locator => locator.id === invoice.id)) return prior;
+                const first = prior.visualPartyObservation;
                 return first ? { ...invoice, priorVisualPartyObservations: [first] } : invoice;
               });
           }
