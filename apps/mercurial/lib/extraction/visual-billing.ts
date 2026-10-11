@@ -7,6 +7,7 @@ import { sourceRoleConflicts } from "./source-role";
 import { hasVisualSourceOwnership, invoiceCustomerBox, invoiceDateField, invoiceFramesAgree, nativeJoinedInvoiceHeader, nativePaymentCoupon } from "./visual-source";
 import { buyerLegalField, buyerLegalFieldsAgree, buyerLocality, sameBuyerLegalIdentity } from "./buyer-legal-fields";
 import { matchesBuyerName } from "../buyer-name";
+import { pairedPartyMetadata, pairedPartyRegistrationsAgree } from "./paired-party-metadata";
 
 type Panel = VisualPartyReview["panels"][number];
 type Result = { supported: boolean; identityVersion?: string; reasons: string[] };
@@ -721,6 +722,7 @@ function nativePairedPartyHeaders(invoice: ExtractedInvoice, record: BuyerPostal
  * must already be the independently validated issuer. */
 function nativePairedAncillaryPanel(panel: Panel, invoice: ExtractedInvoice, issuerRows?: string[]): boolean {
   if (!issuerRows) return false;
+  if (pairedPartyMetadata(panel, invoice, issuerRows)) return true;
   const native = invoice.sourceContext?.nativePages.find(page => page.page === panel.page);
   if (!native) return false;
   const lines = panel.lines.map(line => line.text);
@@ -1062,6 +1064,7 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const customerBox = nativeCustomer === true ? invoiceCustomerBox(invoice.sourceContext!.nativePages[0]!.text,
     invoice.number!.value, invoice.date?.value) : null;
   const pairedHeader = customerBox ? null : nativePairedPartyHeaders(invoice, record);
+  if (pairedHeader && !pairedHeader.labelled && !pairedPartyRegistrationsAgree(invoice, pairedHeader.issuerRows)) return no("visual_billing_native_conflict");
   // The native activity code occupies its own right-hand cell. A repeated
   // visual issuer panel may leave that cell outside its bounds, while every
   // identity, address and contact field still matches the complete source.
@@ -1073,7 +1076,11 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const buyerIds = review.panels.flatMap(panel => wholeBuyerFields(panel.lines.map(line => line.text), record, true) ?? []);
   if (!buyerLegalFieldsAgree(buyerIds, record)) return no("visual_billing_whole_recipient");
   const issuers = review.panels.filter(panel => review.selectedIssuerPanelIds.includes(panel.id));
-  if (!issuerSupported(issuers, invoice, identity.buyerNames, nativeIssuerRows)) return no("visual_billing_issuer_unproven");
+  // A complete source-bound registration repeat may be selected as issuer
+  // context. It cannot replace the name, postal and legal issuer proof.
+  const identityPanels = issuers.filter(panel => !pairedHeader
+    || pairedPartyMetadata(panel, invoice, pairedHeader.issuerRows) !== "export_registry");
+  if (!issuerSupported(identityPanels, invoice, identity.buyerNames, nativeIssuerRows)) return no("visual_billing_issuer_unproven");
   const interleaved = nativeInterleavedHeader(invoice, record, issuers);
   if (nativeCustomer !== true && !nativeRecipientsAgree(invoice, record, issuers, review.panels.filter(panel => !selected.includes(panel.id)), buyerIds)) return no("visual_billing_native_conflict");
   for (const panel of review.panels) {

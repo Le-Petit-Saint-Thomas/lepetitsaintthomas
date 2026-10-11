@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AssessmentIdentity, VisualPartyObservation } from "../contracts";
-import { printed, syntheticInvoice } from "../test-fixtures/mercurial";
+import { extractedInvoiceSchema, type AssessmentIdentity, type VisualPartyObservation, type VisualPartyReview } from "../contracts";
+import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
+import { assessInvoice } from "../pricing/assessment";
 import { visualBillingCorroboration } from "./visual-billing";
 
 const issuer = ["EXEMPLE VIGNOBLES", "SARL au capital social de 100 €", "SARL EXEMPLE", "14 RUE DES TESTS",
@@ -35,6 +36,140 @@ function sample() {
   invoice.visualPartyObservation = observation;
   return invoice;
 }
+
+function metadataSample(pages = 1, selectedRegistry = true) {
+  const invoice = sample();
+  const row = "Produit Exemple | 4 kg | 2,50 | 10,00 | 20";
+  const financial = `${header.at(-1)}\n${row}`;
+  invoice.lines = [syntheticLine({ description: printed("Produit Exemple"), supplierReference: null,
+    quantity: printed("4", "4 kg"), quantityUnit: printed("kg", "4 kg"), discounts: [],
+    unitPrice: printed("2.50", financial), unitPriceColumn: printed("PU HT", financial), priceBasis: null,
+    netAmount: printed("10.00", financial), rawText: row })];
+  invoice.pages = Array.from({ length: pages }, (_, index) => index + 1);
+  invoice.sourceContext = { providerModel: "gpt-6.1-sol", exclusivePages: [...invoice.pages], nativePages: invoice.pages.map(page => ({
+    page, text: `${header.join("\n").replace("Page 1", `Page ${page}`)}${page === 1 ? `\n${row}` : ""}`,
+  })) };
+  const observation = invoice.visualPartyObservation!;
+  observation.model = "gpt-6.1-sol";
+  observation.images = invoice.pages.map(page => ({ page, sha256: String(page).repeat(64) }));
+  observation.review.pages = [...invoice.pages];
+  observation.review.frameEvidence = invoice.pages.map(page => ({ page, quote: "FACTURE N° SYN-2026-001", rectangle }));
+  const append = (id: string, page: number, lines: string[], roleHypothesis: VisualPartyReview["panels"][number]["roleHypothesis"]) => {
+    observation.review.panels.push({ id, page, rectangle, roleHypothesis, issues: [], lines: lines.map(text => ({ text, tag: "other" })) });
+  };
+  for (const page of invoice.pages) {
+    append(`account-${page}`, page, ["N° client 42"], "billing_recipient");
+    append(`carrier-${page}`, page, ["Transporteur TEST MESSAGERIE"], "shipping");
+    append(`controls-${page}`, page, ["REGLEMENT Mode Virement", "Echéance 31/10/2026"], "payment");
+  }
+  const registration = ["N° EORI Expéditeur : FR12345678900012", "N° REX : FRREX20261234"];
+  invoice.sourceContext.nativePages.at(-1)!.text += `\n${registration.join("\n")}`;
+  append("export-registry", pages, registration, "issuer");
+  if (selectedRegistry) observation.review.selectedIssuerPanelIds.push("export-registry");
+  return invoice;
+}
+
+describe("source-bound paired control and export panels", () => {
+  it.each([1, 2, 3])("admits a complete %s-page purchase without changing its observed panels", pages => {
+    const invoice = metadataSample(pages), before = JSON.stringify(invoice);
+    expect(visualBillingCorroboration(invoice, identity)).toEqual({ supported: true, identityVersion: "synthetic-v1", reasons: [] });
+    const result = assessInvoice(invoice, identity);
+    expect(result.status).toBe("accepted");
+    expect(result.reconciliation).toBe("matched");
+    expect(result.lines[0]).toMatchObject({ status: "ready", unit: "kg", baseQuantity: "4", unitPrice: "2.50000000" });
+    expect(assessInvoice(extractedInvoiceSchema.parse(JSON.parse(before)), identity).lines[0]!.unitPrice).toBe("2.50000000");
+    expect(JSON.stringify(invoice)).toBe(before);
+  });
+
+  it.each([false, true])("accounts for complete registry metadata independently of issuer selection (%s)", selected => {
+    expect(visualBillingCorroboration(metadataSample(2, selected), identity).supported).toBe(true);
+  });
+
+  it.each(["selected", "unselected", "omitted"])("checks every native registration with its visual panel %s", selection => {
+    for (const extra of ["N° EORI Expéditeur : FR98765432100012", "N° EORI Expéditeur : FR12345678900012",
+      "N° REX : FRREX99999999", "N° REX : FRREX20261234", "N° REX : FRREX20261234 | Client : AUTRE RESTAURANT",
+      "Note : N° EORI Expéditeur : FR98765432100012"]) {
+      const invoice = metadataSample(2, selection === "selected");
+      if (selection === "omitted") invoice.visualPartyObservation!.review.panels = invoice.visualPartyObservation!.review.panels.filter(panel => panel.id !== "export-registry");
+      invoice.sourceContext!.nativePages[1]!.text += `\n${extra}`;
+      expect(visualBillingCorroboration(invoice, identity).supported, extra).toBe(false);
+      expect(assessInvoice(invoice, identity).lines[0]!.unitPrice, extra).toBeNull();
+    }
+  });
+
+  it("checks an omitted conflicting registration on another invoice page", () => {
+    const invoice = metadataSample(2);
+    invoice.sourceContext!.nativePages[0]!.text += "\nN° EORI Expéditeur : FR98765432100012";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it("cannot establish the issuer from selected registry fields alone", () => {
+    const invoice = metadataSample();
+    invoice.visualPartyObservation!.review.selectedIssuerPanelIds = ["export-registry"];
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["account-1", "carrier-1", "controls-1", "export-registry"])("retains an appended recipient in %s", id => {
+    const invoice = metadataSample();
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === id)!.lines.push({ text: "Client : AUTRE RESTAURANT", tag: "other" });
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+  });
+
+  it.each(["account-1", "carrier-1", "controls-1", "export-registry"])("consumes the whole field in %s without discarding a suffix", id => {
+    const invoice = metadataSample();
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === id)!.lines[0]!.text += " | Client : AUTRE RESTAURANT";
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each([
+    ["account-1", "N° client 43"], ["carrier-1", "Transporteur AUTRE MESSAGERIE"],
+    ["controls-1", "REGLEMENT Mode Chèque"], ["export-registry", "N° EORI Expéditeur : FR98765432100012"],
+  ])("holds the changed value in %s: %s", (id, changed) => {
+    const invoice = metadataSample();
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === id)!.lines[0]!.text = changed;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["account-1", "carrier-1", "controls-1", "export-registry"])("retains duplicated fields in %s", id => {
+    const invoice = metadataSample();
+    const panel = invoice.visualPartyObservation!.review.panels.find(panel => panel.id === id)!;
+    panel.lines.push({ ...panel.lines[0]! });
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it("binds the exporter repetition to its actual source page", () => {
+    const invoice = metadataSample(2);
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === "export-registry")!.page = 1;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it("binds each customer account to its own page's controls", () => {
+    const invoice = metadataSample(2);
+    invoice.sourceContext!.nativePages[1]!.text = invoice.sourceContext!.nativePages[1]!.text.replace("N° client 42", "N° client 77");
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === "account-2")!.lines[0]!.text = "N° client 77";
+    invoice.visualPartyObservation!.review.panels.find(panel => panel.id === "account-1")!.page = 2;
+    expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+  });
+
+  it.each(["missing repetition", "foreign native registry", "missing native header", "extra header recipient", "wrong page counter", "foreign invoice"])(
+    "holds registry/control observations with %s", mode => {
+      const invoice = metadataSample(2), page = invoice.sourceContext!.nativePages[1]!;
+      if (mode === "missing repetition") page.text = page.text.replace("\nN° EORI Expéditeur : FR12345678900012\nN° REX : FRREX20261234", "");
+      if (mode === "foreign native registry") page.text = page.text.replace("N° REX : FRREX20261234", "N° REX : FRREX99999999");
+      if (mode === "missing native header") page.text = "FACTURE N° SYN-2026-001\nN° EORI Expéditeur : FR12345678900012\nN° REX : FRREX20261234";
+      if (mode === "extra header recipient") page.text = page.text.replace("FACTURE\nN° client", "Client : AUTRE RESTAURANT\nFACTURE\nN° client");
+      if (mode === "wrong page counter") page.text = page.text.replace("Page 2", "Page 1");
+      if (mode === "foreign invoice") page.text = page.text.replace("SYN-2026-001", "AUTRE-2026-002");
+      expect(visualBillingCorroboration(invoice, identity).supported).toBe(false);
+    });
+
+  it("does not rescue an unsupported financial observation with correct metadata", () => {
+    const invoice = metadataSample();
+    invoice.issues.push("Unresolved financial source");
+    expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBeNull();
+  });
+});
 
 describe("complete paired native party header", () => {
   it("binds the complete issuer and co-addressee blocks from their own native columns", () => {
