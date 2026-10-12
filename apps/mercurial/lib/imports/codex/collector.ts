@@ -10,6 +10,7 @@ import { withCodexMailboxLease, type CodexAttachmentAcknowledgment } from './che
 import { codexExternalId } from './source-authorization';
 import { codexMimePartIdentity } from './attachment-identity';
 const invalid = () => new ExtractionError('invalid_response', 'Invalid mailbox source response');
+class CollectionBudgetExpired extends Error {}
 type Attachment = { id: string; locator: string | null; supported: boolean; size: number };
 function attachments(payload: unknown): Attachment[] {
   const result: Attachment[] = [], partIdentities = new Set<string>(); let nodes = 0;
@@ -38,7 +39,7 @@ function attachments(payload: unknown): Attachment[] {
   if (result.length > 200 || new Set(result.map(a => a.id)).size !== result.length || new Set(locators).size !== locators.length) throw invalid();
   return result;
 }
-export async function collectCodexMailbox(context: AccessContext, mailboxId: string, options: ImportDependencies & { gmail: CodexGmailClient; deadline: number; maxDownloads: number }): Promise<{ downloaded: number; failures: number; suspended: boolean }> {
+export async function collectCodexMailbox(context: AccessContext, mailboxId: string, options: ImportDependencies & { gmail: CodexGmailClient; deadline: number; maxDownloads: number; collectionUntil?: Date }): Promise<{ downloaded: number; failures: number; suspended: boolean }> {
   let downloaded = 0, failures = 0, suspended = false;
   const cap = Math.max(0, Math.min(50, options.maxDownloads));
   if (!Number.isFinite(options.deadline) || !Number.isSafeInteger(cap)) throw invalid();
@@ -47,13 +48,18 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
     const signal = (ms: number) => options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(Math.max(1,ms))]) : AbortSignal.timeout(Math.max(1,ms));
     async function request(op: CodexGmailOperation, consume?: (event: CodexToolEvent) => Promise<void>): Promise<Record<string, unknown>> {
       await lease.assertActive();
-      if (!available()) throw new ExtractionError('timeout', 'Collection deadline exceeded');
+      if (!available()) throw new CollectionBudgetExpired();
       let data: Record<string, unknown> | undefined;
-      await options.gmail(lease.binding, op, async event => {
+      const remaining = options.deadline-Date.now();
+      const requestSignal = signal(Math.min(480000, remaining));
+      try { await options.gmail(lease.binding, op, async event => {
         if (data || !isRecord(event.result) || !parseCodexToolEvent({ type: 'item.completed', item: { type: 'mcp_tool_call', status: 'completed', ...event } }, lease.binding, op)) throw invalid();
         data = event.result.structured_content as Record<string, unknown>;
         await lease.assertActive(); await consume?.(event);
-      }, signal(Math.min(480000, options.deadline-Date.now())));
+      }, requestSignal); } catch (error) {
+        if (!options.signal?.aborted && remaining <= 480000 && (requestSignal.aborted || Date.now()>=options.deadline) && error instanceof ExtractionError && error.retry === 'later') throw new CollectionBudgetExpired();
+        throw error;
+      }
       if (!data) throw invalid(); return data;
     }
     try {
@@ -63,10 +69,14 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
       while (available() && downloaded < cap) {
         if (!lease.enumerationDone) {
           // Unix seconds preserve the frozen half-open range, independently of Gmail's date zone.
-          const query = `has:attachment filename:pdf after:${Math.floor(lease.window.start.getTime()/1000)} before:${Math.ceil(lease.window.end.getTime()/1000)}`;
+          // A one-second search overlap includes messages exactly on the boundary;
+          // durable message/part receipts prevent older originals being reimported.
+          const after = lease.window.start.getTime() === 0 ? '' : ` after:${Math.max(0,Math.floor(lease.window.start.getTime()/1000)-1)}`;
+          const query = `in:anywhere has:attachment filename:pdf${after} before:${Math.ceil(lease.window.end.getTime()/1000)}`;
           let page: Record<string, unknown>;
           try { page = await request({ kind: 'search', query, ...(lease.pageToken ? { pageToken: lease.pageToken } : {}) }); }
           catch (error) {
+            if (error instanceof CollectionBudgetExpired || options.signal?.aborted) throw error;
             // A stale cursor is restarted once with the same frozen range. Durable message IDs survive.
             if (!lease.pageToken || tokenRestarted || error instanceof ExtractionError && error.retry === 'suspended') throw error;
             await lease.restartSearch(); tokenRestarted = true; continue;
@@ -110,6 +120,7 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
             await lease.acknowledgeMessage(id, acknowledgments);
           } catch (error) {
             if (options.signal?.aborted) throw error;
+            if (error instanceof CollectionBudgetExpired) return { downloaded, failures, suspended };
             const denial = error instanceof ExtractionError && error.retry === 'suspended';
             const retryable = error instanceof ExtractionError ? error.retry === 'later' : true;
             await lease.failMessage(id, denial, retryable); failures++;
@@ -119,11 +130,11 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
         if (lease.enumerationDone) { await lease.completeWindow(); break; }
       }
     } catch (error) {
-      if (options.signal?.aborted) return { downloaded, failures, suspended };
+      if (options.signal?.aborted || error instanceof CollectionBudgetExpired) return { downloaded, failures, suspended };
       suspended = error instanceof ExtractionError && error.retry === 'suspended'; failures++;
       // Revocation itself may have fenced this lease. Never overwrite the newer state.
       await lease.failWindow(suspended).catch(() => undefined);
     }
     return { downloaded, failures, suspended };
-  }, { db: options.db, leaseMs: Math.max(1, options.deadline-Date.now()+60000) });
+  }, { db: options.db, leaseMs: Math.max(1, options.deadline-Date.now()+60000), collectionUntil: options.collectionUntil });
 }

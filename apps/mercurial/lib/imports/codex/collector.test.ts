@@ -54,6 +54,57 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({where:{establishmentId:context.establishmentId}})).toMatchObject({externalId:codexExternalId(binding,'message-0','gmail-part:pdf-0')});
     expect(objects.size).toBe(1);
   });
+  it.each(['message','search'] as const)('collection budget expiry during %s defers without spending a source retry',async kind=>{
+    const ordinary=gmail();
+    const client:CodexGmailClient=async (...args)=>{
+      if(args[1].kind===kind){
+        const signal=args[3]!;
+        await new Promise<void>((_,reject)=>{
+          const stopped=()=>reject(new ExtractionError('timeout','Collection request cancelled'));
+          signal.addEventListener('abort',stopped,{once:true});
+          if(signal.aborted)stopped();
+        });
+      }
+      await ordinary(...args);
+    };
+    const result=await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+5000,maxDownloads:50});
+    expect(result).toEqual({downloaded:0,failures:0,suspended:false});
+    const mailbox=await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}});
+    expect(mailbox).toMatchObject({leaseToken:null,completedUntil:null,lastErrorCode:null});
+    expect(mailbox.windowStart).not.toBeNull();
+    if(kind==='message')expect(await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}})).toMatchObject({status:'queued',attempts:0,lastErrorCode:null});
+  },15000);
+  it('collection budget expiry preserves a saved continuation cursor',async()=>{
+    const before=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{windowStart:new Date(0),windowEnd:new Date('2026-10-01T03:00:00Z'),pageToken:'next-history-page',enumerationDone:false}});
+    const ordinary=gmail();
+    const client:CodexGmailClient=async(...args)=>{
+      if(args[1].kind==='search'){
+        expect(args[1].pageToken).toBe(before.pageToken);
+        await new Promise<void>((_,reject)=>args[3]!.addEventListener('abort',()=>reject(new ExtractionError('timeout','Collection cancelled')),{once:true}));
+      }
+      await ordinary(...args);
+    };
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+5000,maxDownloads:50})).toEqual({downloaded:0,failures:0,suspended:false});
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({pageToken:before.pageToken,enumerationDone:false,windowStart:before.windowStart,windowEnd:before.windowEnd,completedUntil:null,leaseToken:null});
+  },15000);
+  it('collection budget expiry during original download defers without spending a retry',async()=>{
+    vi.stubGlobal('fetch',vi.fn<typeof fetch>(async(_url,options)=>new Promise<Response>((_,reject)=>{
+      const signal=options!.signal!;
+      const stopped=()=>reject(new DOMException('Download cancelled','AbortError'));
+      signal.addEventListener('abort',stopped,{once:true});if(signal.aborted)stopped();
+    })));
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail(),deadline:Date.now()+5000,maxDownloads:50})).toEqual({downloaded:0,failures:0,suspended:false});
+    expect(await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}})).toMatchObject({status:'queued',attempts:0,lastErrorCode:null,acknowledgments:[]});
+    expect(objects.size).toBe(0);
+  },15000);
+  it('a completed historical cutoff skips Gmail and leaves the source checkpoint unchanged',async()=>{
+    const collectionUntil=new Date('2026-10-01T03:00:00Z');
+    const before=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{completedUntil:collectionUntil,windowStart:null,windowEnd:null}});
+    const client=vi.fn<CodexGmailClient>(async()=>{throw Error('Unexpected Gmail request');});
+    expect(await runCodexDaily(context,{...deps(),gmail:client,infer:async()=>{throw Error('Unexpected inference');},collectionUntil,deadline:Date.now()+100000,maxDownloads:50,maxAttempts:0,mode:'collect'})).toEqual({downloaded:0,attempted:0,pending:0,failures:0,suspended:false});
+    expect(client).not.toHaveBeenCalled();
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toEqual(before);
+  });
   it('rotating download locators preserve accepted parts across a bounded partial batch', async () => {
     expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:gmail({pdfs:2,attachmentId:n=>`first-locator-${n}`}),deadline:Date.now()+100000,maxDownloads:1})).toEqual({downloaded:1,failures:0,suspended:false});
     const before=await db!.codexMessage.findFirstOrThrow({where:{mailboxId:binding.mailboxId}});
