@@ -60,7 +60,10 @@ def expected_args(binding, operation):
     if kind == 'search':
         result.update(query=operation['query'], max_results=100)
         if operation.get('pageToken'): result['next_page_token'] = operation['pageToken']
-    elif kind == 'message': result.update(message_id=operation['messageId'], format='full')
+    elif kind == 'message':
+        representation = operation.get('format', 'full')
+        if representation not in {'full', 'raw'}: raise RequestFailure('invalid_response')
+        result.update(message_id=operation['messageId'], format=representation)
     elif kind == 'attachment': result.update(message_id=operation['messageId'], attachment_id=operation['attachmentId'])
     return result
 
@@ -168,6 +171,17 @@ class Runner:
             raise RequestFailure('suspended')
         if operation['kind'] == 'message' and data.get('id') != operation['messageId']:
             raise RequestFailure('invalid_response')
+        if operation['kind'] == 'message' and operation.get('format') == 'raw':
+            import base64
+            raw = data.get('raw')
+            if not isinstance(raw, str) or not raw or len(raw) > 1_000_000 or re.fullmatch(r'[A-Za-z0-9_-]+={0,2}', raw) is None:
+                raise RequestFailure('invalid_response')
+            unpadded = raw.rstrip('=')
+            if len(unpadded) % 4 == 1: raise RequestFailure('invalid_response')
+            decoded = base64.urlsafe_b64decode(unpadded + '=' * (-len(unpadded) % 4))
+            canonical = base64.urlsafe_b64encode(decoded).decode()
+            if not decoded or len(decoded) > 750_000 or raw not in {canonical, canonical.rstrip('=')}:
+                raise RequestFailure('invalid_response')
         if operation['kind'] == 'attachment' and (data.get('message_id') != operation['messageId'] or data.get('attachment_id') != operation['attachmentId']):
             raise RequestFailure('invalid_response')
         return True

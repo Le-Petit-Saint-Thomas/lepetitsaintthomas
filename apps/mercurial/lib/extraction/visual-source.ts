@@ -322,6 +322,29 @@ function nativeSeparatedFrame(text: string, invoice: ExtractedInvoice, page: num
     && lines.slice(Math.max(0, index - 2), index).some(field => /^Num[eé]ro$/iu.test(field))).length === 1;
 }
 
+/** A detached du-date has meaning only beside its own complete native invoice
+ * header. It is ancillary; a separate reference observation still owns the page. */
+function nativeDetachedInvoiceDate(frame: { quote: string; page: number }, invoice: ExtractedInvoice): boolean {
+  const dateValue = (value: string) => value.normalize("NFKC").trim().match(/^du[ \t]*(\d{2}([/.-])\d{2}\2\d{4})$/iu)?.[1];
+  const date = dateValue(frame.quote);
+  if (!date || !invoiceDateField(`Date : ${date}`, invoice.date?.value)) return false;
+  const native = invoice.sourceContext?.nativePages.find(native => native.page === frame.page);
+  if (!native) return false;
+  const lines = native.text.normalize("NFKC").split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+  const matches = lines.flatMap((line, index) => {
+    if (dateValue(line) !== date || index === 0) return [];
+    const cells = lines[index - 1]!.split("|").map(cell => cell.trim());
+    if (cells.length > 2 || labelledReferenceAnchor(cells[0]!, invoice.number!.value, invoice.date?.value) !== true
+      || !invoiceFramesAgree(cells[0]!, invoice.number!.value, true, invoice.date?.value)) return [];
+    if (cells.length === 2) {
+      const delivery = cells[1]!.match(/^Livraison du[ \t]*:[ \t]*(\d{2}([/.-])\d{2}\2(?:\d{2}|\d{4}))$/iu)?.[1];
+      if (!delivery || !invoiceDateField(`Date facture ${delivery}`, invoice.date?.value)) return [];
+    }
+    return [index];
+  });
+  return matches.length === 1;
+}
+
 /** A repeated print header is ancillary only. Its complete native line,
  * recipient, date and file reference must all agree; it never supplies an anchor. */
 function nativeRepeatedFrameHeader(frame: { quote: string; page: number }, invoice: ExtractedInvoice): boolean {
@@ -365,6 +388,9 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   // every page. Unnumbered appendices still need a separate ownership mechanism.
   const frames = review.frameEvidence;
   const anchors = (quote: string, page: number) => {
+    // A du-date cannot become a reference through substring matching, even
+    // when the invoice's actual number happens to have the shape of a date.
+    if (/^du(?=[ \t]|\d)/iu.test(quote.normalize("NFKC").trim())) return false;
     const joined = nativeJoinedFrameObservation({ quote, page }, invoice);
     if (joined) return joined.anchor;
     if (nativeSeparatedFrame(quote, invoice, page)) return true;
@@ -389,6 +415,7 @@ export function visualSourceOwnershipDiagnostics(invoice: ExtractedInvoice, obse
   if (frames.some(frame => !rectValid(frame.rectangle))) return ["visual_source_frame_rectangle"];
   const invalidFrames = frames.filter(frame => !serializedFrame(frame.quote, invoice, frame.page)
     && !nativeSeparatedFrame(frame.quote, invoice, frame.page)
+    && !nativeDetachedInvoiceDate(frame, invoice)
     && !nativeRepeatedFrameHeader(frame, invoice)
     && !nativeJoinedFrameObservation(frame, invoice)
     && !groupedReferenceFrame(frame.quote, invoice.number!.value, invoice.date?.value)

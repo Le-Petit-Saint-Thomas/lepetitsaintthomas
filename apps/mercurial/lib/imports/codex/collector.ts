@@ -7,6 +7,7 @@ import { enqueuePdf, MAX_PDF_BYTES, type ImportDependencies } from '../index';
 import { withCodexMailboxLease, type CodexAttachmentAcknowledgment } from './checkpoints';
 import { codexExternalId } from './source-authorization';
 import { codexPdfAttachments } from './attachment-metadata';
+import { rawCodexPdfCandidate, readCodexRawPdf } from './raw-message';
 const invalid = () => new ExtractionError('invalid_response', 'Invalid mailbox source response');
 class CollectionBudgetExpired extends Error {}
 export async function collectCodexMailbox(context: AccessContext, mailboxId: string, options: ImportDependencies & { gmail: CodexGmailClient; deadline: number; maxDownloads: number; collectionUntil?: Date }): Promise<{ downloaded: number; failures: number; suspended: boolean }> {
@@ -61,24 +62,32 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
           const id = message.gmailMessageId;
           try {
             const data = await request({ kind: 'message', messageId: id });
-            const pdfs = codexPdfAttachments(data.payload);
-            await lease.beginMessage(id, pdfs.map(p => p.id));
             const acknowledgments = await lease.messageAcknowledgments(id);
+            let rawCandidate = rawCodexPdfCandidate(data.payload);
+            // A crash can leave the old unsupported manifest's failed receipt queued.
+            // Finish that exact receipt before an owner-audited original recovery.
+            if (rawCandidate && acknowledgments.some(a => a.attachmentId === rawCandidate!.previousMetadataId && a.status === 'failed'
+              && a.documentId === null && a.errorCode === 'invalid_response' && a.externalId === codexExternalId(lease.binding, id, a.attachmentId))) rawCandidate = null;
+            const pdfs = codexPdfAttachments(data.payload).map(pdf => rawCandidate && pdf.id === rawCandidate.previousMetadataId ? { ...pdf, id: rawCandidate.attachmentId } : pdf);
+            let rawSource: Awaited<ReturnType<typeof readCodexRawPdf>> | undefined;
+            if (rawCandidate && !acknowledgments.some(a => a.attachmentId === rawCandidate!.attachmentId)) await request({ kind: 'message', messageId: id, format: 'raw' }, async event => {
+              if (!isRecord(event.result) || !isRecord(event.result.structured_content)) throw invalid();
+              rawSource = await readCodexRawPdf(event.result.structured_content, id, rawCandidate, signal(Math.min(480000, options.deadline-Date.now())));
+            });
+            await lease.beginMessage(id, pdfs.map(p => p.id), rawCandidate && rawSource ? { attachmentId: rawCandidate.attachmentId, previousMetadataId: rawCandidate.previousMetadataId, hash: rawSource.hash, byteSize: rawSource.bytes.byteLength, pages: rawSource.pages } : undefined);
             const recovered = await lease.recoveredOriginal(id);
             for (const pdf of pdfs) {
-              if (acknowledgments.some(a => a.attachmentId === pdf.id)) continue;
+              const prior = acknowledgments.find(a => a.attachmentId === pdf.id);
+              if (prior) { if (prior.status === 'failed') failures++; continue; }
               if (!available() || downloaded >= cap) return { downloaded, failures, suspended };
               const externalId = codexExternalId(lease.binding, id, pdf.id);
-              if (!pdf.supported || !pdf.locator || pdf.size < 5 || pdf.size > MAX_PDF_BYTES) {
+              const useRaw = rawCandidate?.attachmentId === pdf.id;
+              if ((!pdf.supported || !pdf.locator) && !useRaw || pdf.size < 5 || pdf.size > MAX_PDF_BYTES) {
                 const acknowledgment: CodexAttachmentAcknowledgment = { attachmentId: pdf.id, externalId, documentId: null, status: 'failed', errorCode: pdf.size > MAX_PDF_BYTES ? 'pdf_too_large' : 'invalid_response' };
                 await lease.recordAttachment(id, acknowledgment); acknowledgments.push(acknowledgment); failures++; continue;
               }
               let receipt: Awaited<ReturnType<typeof enqueuePdf>> | undefined;
-              await request({ kind: 'attachment', messageId: id, attachmentId: pdf.locator }, async event => {
-                if (!isRecord(event.result)) throw invalid();
-                const data = event.result.structured_content;
-                if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
-                const source = await downloadCodexOriginal(event, lease.binding, signal(Math.min(25000, options.deadline-Date.now())));
+              async function persist(source: { bytes: Uint8Array; hash: string; filename: string }) {
                 const verified = recovered?.find(original => original.attachmentId === pdf.id);
                 if (recovered && (!verified || verified.hash !== source.hash || verified.byteSize !== source.bytes.byteLength)) throw new ExtractionError('corrupt_pdf', 'Recovered original changed before collection');
                 await lease.assertActive();
@@ -86,6 +95,13 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
                 downloaded++;
                 const acknowledgment: CodexAttachmentAcknowledgment = { attachmentId: pdf.id, externalId, documentId: receipt.documentId, status: receipt.status === 'duplicate' ? 'duplicate' : 'queued' };
                 await lease.recordAttachment(id, acknowledgment); acknowledgments.push(acknowledgment);
+              }
+              if (useRaw) { if (!rawSource) throw invalid(); await persist(rawSource); }
+              else await request({ kind: 'attachment', messageId: id, attachmentId: pdf.locator! }, async event => {
+                if (!isRecord(event.result)) throw invalid();
+                const data = event.result.structured_content;
+                if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
+                await persist(await downloadCodexOriginal(event, lease.binding, signal(Math.min(25000, options.deadline-Date.now()))));
               });
               if (!receipt) throw invalid();
 

@@ -126,6 +126,31 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result,dict(done=True))
         self.assertEqual(observed,[('tool',event)])
 
+    def test_raw_message_binds_representation_and_bounded_complete_bytes(self):
+        import base64
+        operation=dict(kind='message',messageId='synthetic-message',format='raw')
+        args=dict(link_id='link_test',message_id=operation['messageId'],format='raw')
+        self.assertEqual(expected_args(self.binding,operation),args)
+        raw=base64.urlsafe_b64encode(b'Message-ID: <synthetic@example.invalid>\r\n\r\ncomplete source').decode().rstrip('=')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.read_email',arguments=args,result=dict(structured_content=dict(id=operation['messageId'],raw=raw))))
+        self.assertTrue(self.runner().tool_event(event,manifest))
+        for size in [1,2,3]:
+            padded=base64.urlsafe_b64encode(b'A'*size).decode()
+            for value in [padded,padded.rstrip('=')]:
+                event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=value)
+                self.assertTrue(self.runner().tool_event(event,manifest))
+        for value in ['AB==','AA=','AAA==','AAAA=','AA===']:
+            event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=value)
+            with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+        for data in [dict(id='foreign',raw=raw),dict(id=operation['messageId'],raw=None),dict(id=operation['messageId'],raw='!invalid!'),dict(id=operation['messageId'],raw='A'),dict(id=operation['messageId'],raw=base64.urlsafe_b64encode(b'x'*750001).decode().rstrip('='))]:
+            with self.subTest(data_size=len(str(data.get('raw')))):
+                event['item']['result']['structured_content']=data
+                with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+        event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=raw)
+        event['item']['arguments']=dict(args,format='full')
+        with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+
     async def test_bound_attachment_service_failures_are_retryable_without_changing_auth_classification(self):
         operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
         manifest=dict(kind='gmail',binding=self.binding,operation=operation)

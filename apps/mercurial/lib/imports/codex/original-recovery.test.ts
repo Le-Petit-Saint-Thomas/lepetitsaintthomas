@@ -9,6 +9,7 @@ import { retryCodexSourceMetadata } from './source-recovery';
 import { runCodexDaily } from './daily';
 import { enqueuePdf } from '../index';
 import { codexExternalId } from './source-authorization';
+import { codexPdfAttachments } from './attachment-metadata';
 vi.mock('../../auth-api', () => ({ requireApiSession: vi.fn() }));
 
 const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL) : undefined;
@@ -46,6 +47,37 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
       if (operation.kind === 'attachment') data.file_uri = { download_url: `https://files.oaiusercontent.com/files/synthetic/${operation.attachmentId}/raw` };
     }, after: options.after });
   }
+  it.each(['valid','hash-mismatch','revoked'] as const)('selected refused MIME recovery preserves progress and prior failure (%s)', async scenario => {
+    const headerId = '<raw-recovery@example.invalid>';
+    const payload = { part_id: '', mime_type: 'multipart/mixed', headers: [{ name: 'Message-ID', value: headerId }], parts: [{ part_id: '0', mime_type: 'text/plain', filename: '', body: { size: 4 } }, { part_id: '1', filename: 'synthetic.pdf', mime_type: 'file', read_attachment_supported: false, body: { size: bytes.length, attachment_id: 'refused-locator' } }] };
+    const priorId = codexPdfAttachments(payload)[0]!.id;
+    const ack = { attachmentId: priorId, externalId: codexExternalId(binding, 'rejected-original', priorId), documentId: null, status: 'failed', errorCode: 'invalid_response' };
+    const first = await source({ expectedAttachments: [priorId], acknowledgments: [ack], attempts: 0 });
+    const expected = await db!.codexMailbox.update({ where: { id: binding.mailboxId }, data: { windowStart: new Date(0), windowEnd: new Date('2026-10-12T03:00:00Z'), pageToken: 'frozen-cursor' } });
+    const raw = Buffer.from(`Message-ID: ${headerId}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="raw"\r\n\r\n--raw\r\nContent-Type: text/plain\r\n\r\nBody\r\n--raw\r\nContent-Type: text/plain; name="synthetic.pdf"\r\nContent-Disposition: attachment; filename="synthetic.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n${bytes.toString('base64')}\r\n--raw--\r\n`).toString('base64url');
+    const calls: CodexGmailOperation[] = [];
+    const client: CodexGmailClient = async (selected, op, consume) => {
+      calls.push(op);
+      if (op.kind !== 'message') return gmail()(selected, op, consume);
+      await consume({ tool: 'gmail.read_email', arguments: { link_id: selected.linkId, message_id: op.messageId, format: op.format ?? 'full' }, result: { structured_content: op.format === 'raw' ? { id: op.messageId, raw } : { id: op.messageId, payload } } });
+      if (op.format === 'raw' && scenario === 'revoked') await disconnectCodexMailbox(context, binding.mailboxId, db);
+    };
+    const action = retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHash: scenario === 'hash-mismatch' ? 'a'.repeat(64) : hash });
+    if (scenario !== 'valid') {
+      await expect(action).rejects.toThrow();
+      expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toEqual(first);
+      expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+      if (scenario === 'hash-mismatch') expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } })).toEqual(expected);
+      return;
+    }
+    expect(await action).toBe(1);
+    const after = await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } });
+    expect(after).toMatchObject({ status: 'queued', attempts: 0, revision: first.revision+1, expectedAttachments: ['gmail-part:1'], acknowledgments: [], recoveryHistory: [{ reason: 'original_pdf_retry', originals: [{ attachmentId: 'gmail-part:1', hash, byteSize: bytes.length, pages: 1 }], previous: { status: 'failed', expectedAttachments: [priorId], acknowledgments: [ack], attempts: 0 } }] });
+    expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } })).toMatchObject({ windowStart: expected.windowStart, windowEnd: expected.windowEnd, completedUntil: expected.completedUntil, pageToken: expected.pageToken, bindingRevision: expected.bindingRevision, attempts: expected.attempts });
+    expect(calls.map(c => c.kind)).toEqual(['profile','message','message']);
+    expect(calls[2]).toEqual({ kind: 'message', messageId: first.gmailMessageId, format: 'raw' });
+    expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+  });
   it('retries and collects a historical original at an already completed cutoff without reopening the search', async () => {
     const cutoff = new Date('2026-10-12T03:00:00Z');
     const previous = [{ version: 1, reason: 'attachment_metadata_retry' }, { version: 1, reason: 'attachment_identity_upgrade' }];

@@ -14,8 +14,9 @@ declare module "mailparser" {
       filename?: string;
       contentType?: string;
       cid?: string;
+      partId?: string | null;
     }>;
   }
 
-  export function simpleParser(source: string, options?: { skipHtmlToText?: boolean }): Promise<ParsedMail>;
+  export function simpleParser(source: string | Buffer, options?: { skipHtmlToText?: boolean }): Promise<ParsedMail>;
 }

@@ -28,3 +28,27 @@ it('binds Gmail continuation to the exact next_page_token and rejects the obsole
   expect(parseCodexToolEvent(searchEvent({ link_id: binding.linkId, query: search.query, max_results: 100 }), binding, firstPage)).not.toBeNull();
   expect(parseCodexToolEvent(searchEvent(args), binding, firstPage)).toBeNull();
 });
+
+it('binds a raw original-email read to its exact account, message and representation', () => {
+  const rawOperation = { kind: 'message', messageId: 'message', format: 'raw' } as const;
+  const raw = Buffer.from('Message-ID: <synthetic@example.invalid>\r\n\r\ncomplete source').toString('base64url');
+  const rawEvent = { type: 'item.completed', item: { type: 'mcp_tool_call', status: 'completed', tool: 'gmail.read_email', arguments: { link_id: binding.linkId, message_id: 'message', format: 'raw' }, result: { structured_content: { id: 'message', raw } } } };
+  expect(parseCodexToolEvent(rawEvent, binding, rawOperation)?.tool).toBe('gmail.read_email');
+  for (const arguments_ of [
+    { ...rawEvent.item.arguments, format: 'full' }, { ...rawEvent.item.arguments, link_id: 'foreign' },
+    { ...rawEvent.item.arguments, message_id: 'foreign' }, { ...rawEvent.item.arguments, query: 'another source' },
+  ]) expect(parseCodexToolEvent({ ...rawEvent, item: { ...rawEvent.item, arguments: arguments_ } }, binding, rawOperation)).toBeNull();
+  for (const data of [{ id: 'foreign', raw }, { id: 'message', raw: null }, { id: 'message', raw: '!invalid!' }, { id: 'message', raw: Buffer.alloc(750001).toString('base64url') }]) {
+    expect(parseCodexToolEvent({ ...rawEvent, item: { ...rawEvent.item, result: { structured_content: data } } }, binding, rawOperation)).toBeNull();
+  }
+  expect(parseCodexToolEvent(rawEvent, binding, { kind: 'message', messageId: 'message' })).toBeNull();
+  for (const size of [1,2,3]) {
+    const bytes = Buffer.alloc(size, 65), canonical = bytes.toString('base64url');
+    for (const value of [canonical, canonical+'='.repeat((4-canonical.length%4)%4)]) {
+      expect(parseCodexToolEvent({ ...rawEvent, item: { ...rawEvent.item, result: { structured_content: { id: 'message', raw: value } } } }, binding, rawOperation)).not.toBeNull();
+    }
+  }
+  for (const raw of ['AB==','AA=','AAA==','AAAA=','AA===']) {
+    expect(parseCodexToolEvent({ ...rawEvent, item: { ...rawEvent.item, result: { structured_content: { id: 'message', raw } } } }, binding, rawOperation)).toBeNull();
+  }
+});

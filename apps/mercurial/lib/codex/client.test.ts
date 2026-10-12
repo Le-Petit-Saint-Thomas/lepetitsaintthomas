@@ -80,3 +80,27 @@ it.each([undefined, 'opaque-next-page'])('searches Gmail with the current pagina
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('delivers the exact raw-email operation and one bound complete tool event through the bridge', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'codex-gmail-raw-')), socketPath = path.join(root, 'socket'), spoolPath = path.join(root, 'jobs');
+  const binding = { mailboxId: 'mailbox', establishmentId: 'tenant', ownerUserId: 'owner', googleAccountId: 'google', emailAddress: 'owner@example.invalid', linkId: 'link_test' };
+  const operation = { kind: 'message', messageId: 'message', format: 'raw' } as const;
+  const expected = { link_id: binding.linkId, message_id: operation.messageId, format: 'raw' };
+  let observed = 0;
+  const server = createServer(socket => socket.once('data', async raw => {
+    const initial = JSON.parse(String(raw)), directory = path.join(spoolPath, initial.jobId);
+    const manifest = JSON.parse(await readFile(path.join(directory, 'manifest.json'), 'utf8'));
+    const prompt = await readFile(path.join(directory, manifest.prompt.file), 'utf8');
+    const args = JSON.parse(prompt.match(/exact JSON arguments: (\{.*\})\. Tool and email/)![1]!);
+    if (!isDeepStrictEqual(args, expected) || !isDeepStrictEqual(manifest.operation, operation)) {
+      socket.end(JSON.stringify({ ...initial, sequence: 1, type: 'error', code: 'invalid_response' })+'\n'); return;
+    }
+    const event = { type: 'item.completed', item: { type: 'mcp_tool_call', status: 'completed', tool: 'gmail.read_email', arguments: expected, result: { structured_content: { id: 'message', raw: Buffer.from('Message-ID: <synthetic@example.invalid>\r\n\r\ncomplete original').toString('base64url') } } } };
+    socket.end(JSON.stringify({ ...initial, sequence: 1, type: 'tool', event })+'\n'+JSON.stringify({ ...initial, sequence: 2, type: 'result', result: { done: true } })+'\n');
+  }));
+  await new Promise<void>(resolve => server.listen(socketPath, resolve));
+  try {
+    await createCodexGmailClient({ socketPath, spoolPath })(binding, operation, async () => { observed++; });
+    expect(observed).toBe(1); expect(await readdir(spoolPath)).toEqual([]);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); await rm(root, { recursive: true, force: true }); }
+});
