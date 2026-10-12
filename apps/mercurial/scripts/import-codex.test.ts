@@ -9,3 +9,12 @@ it('help works in a real process without credentials or database initialization'
 it('rejects a job longer than two hours before connecting to services',async()=>{
   expect(await runCodexImportCli(['daily','--user','owner','--establishment','tenant','--seconds','7201'])).toBe(1);
 });
+it.each([
+  ['retry-source','--mailbox','selected'],
+  ['retry-source','--message','message','--hash','a'.repeat(64)],
+  ['retry-source','--mailbox','selected','--message','message','--hash','A'.repeat(64)],
+  ['collect','--mailbox','selected','--message','message','--hash','a'.repeat(64)],
+  ['retry-source','--mailbox','selected','--message','x'.repeat(201),'--hash','a'.repeat(64)],
+].map(args=>({args})))('rejects incomplete or invalid selected-original arguments before connecting to services: $args',async ({args})=>{
+  expect(await runCodexImportCli([...args,'--user','owner','--establishment','tenant'])).toBe(1);
+});

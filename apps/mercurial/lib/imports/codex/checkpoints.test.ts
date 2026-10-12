@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabase } from '../../../../../libs/mercurial/database/client';
 import { registerCodexMailbox, disconnectCodexMailbox } from '../../codex/bindings';
@@ -8,6 +8,8 @@ import { withCodexMailboxLease } from './checkpoints';
 import { enqueuePdf } from '../index';
 import type { AccessContext } from '../../contracts';
 import type { CodexMailboxBinding } from '../../codex/contracts';
+import type { CodexGmailClient, CodexToolEvent } from '../../codex/contracts';
+import { syntheticInvoice as originalPdf } from '../../testing/synthetic-pdf';
 vi.mock('../../auth-api', () => ({ requireApiSession: vi.fn() }));
 
 const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL) : undefined;
@@ -22,6 +24,29 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     await registerCodexMailbox(context, binding, db);
   });
   afterAll(async () => db!.$disconnect());
+  it('retries one freshly verified readable original with an append-only audit and unchanged attempts and cursor', async () => {
+    const bytes = Buffer.concat([Buffer.from('<br />Synthetic producer notice<br />\n'), originalPdf()]);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const first = await db!.codexMessage.create({ data: { id: randomUUID(), establishmentId: context.establishmentId, mailboxId: binding.mailboxId, gmailMessageId: 'rejected-original', status: 'failed', attempts: 1, revision: 3, expectedAttachments: ['gmail-part:1'], lastErrorCode: 'source_failed' } });
+    const expected = await db!.codexMailbox.update({ where: { id: binding.mailboxId }, data: { windowStart: new Date(0), windowEnd: new Date('2026-10-12T03:00:00Z'), pageToken: 'unchanged-page' } });
+    const gmail: CodexGmailClient = async (selected, operation, consume) => {
+      const args: Record<string, unknown> = { link_id: selected.linkId };
+      let tool: string, data: Record<string, unknown>;
+      if (operation.kind === 'profile') { tool = 'get_profile'; data = { id: selected.googleAccountId, email: selected.emailAddress }; }
+      else if (operation.kind === 'message') { tool = 'read_email'; Object.assign(args, { message_id: operation.messageId, format: 'full' }); data = { id: operation.messageId, payload: { part_id: '1', mime_type: 'application/pdf', filename: 'synthetic.pdf', read_attachment_supported: true, body: { attachment_id: 'fresh-locator', size: bytes.length }, parts: null } }; }
+      else if (operation.kind === 'attachment') { tool = 'read_attachment'; Object.assign(args, { message_id: operation.messageId, attachment_id: operation.attachmentId }); data = { message_id: operation.messageId, attachment_id: operation.attachmentId, filename: 'synthetic.pdf', mime_type: 'application/pdf', size_bytes: bytes.length, file_uri: { download_url: 'https://files.oaiusercontent.com/files/synthetic/raw' } }; }
+      else throw new Error('Unexpected search during selected original retry');
+      await consume({ tool: `gmail.${tool}`, arguments: args, result: { structured_content: data } } satisfies CodexToolEvent);
+    };
+    vi.stubGlobal('fetch', async () => new Response(bytes));
+    try {
+      expect(await retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail, messageId: first.gmailMessageId, originalHash: hash })).toBe(1);
+      const after = await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } });
+      expect(after).toMatchObject({ status: 'queued', attempts: 1, expectedAttachments: ['gmail-part:1'], acknowledgments: [], recoveryHistory: [{ version: 1, reason: 'original_pdf_retry', originals: [{ attachmentId: 'gmail-part:1', hash, byteSize: bytes.length, pages: 1 }], previous: { status: 'failed', attempts: 1, revision: 3 } }] });
+      expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: expected.id } })).toMatchObject({ windowStart: expected.windowStart, windowEnd: expected.windowEnd, pageToken: expected.pageToken, completedUntil: expected.completedUntil, bindingRevision: expected.bindingRevision, attempts: expected.attempts });
+      expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('upgrades an unacknowledged legacy locator manifest with an append-only snapshot and preserved progress', async () => {
     const legacy=['opaque-previous-locator'];
     const history=[{version:1,reason:'attachment_metadata_retry',previous:{status:'failed',attempts:2}}];

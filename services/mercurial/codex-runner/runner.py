@@ -146,6 +146,10 @@ class Runner:
             if len(encoded) > MAX_FRAME: raise RequestFailure('limit')
             if re.search(r'\b(?:401|403|429|unauthenticated|unauthorized|permission_denied|resource_exhausted)\b', encoded) or any(word in encoded for word in ['authorization expired', 'authorization denied', 'quota exhausted', 'usage limit', 'limit reached']):
                 raise RequestFailure('suspended')
+            attachment_service_busy = isinstance(error, str) and 'httpresponseerror:' in encoded and 'errorcode:serverbusy' in encoded
+            mcp_internal = isinstance(error, dict) and isinstance(error.get('message'), str) and re.search(r'\bmcp error:\s*-32603:\s*internal error\b', error['message'], re.I)
+            if attachment_service_busy or mcp_internal:
+                raise RequestFailure('network')
             if re.search(r'\b(?:500|502|503|504|unavailable|deadline_exceeded)\b', encoded) or any(word in encoded for word in ['timeout', 'timed out', 'network error', 'connection reset']):
                 raise RequestFailure('network')
             raise RequestFailure('invalid_response')

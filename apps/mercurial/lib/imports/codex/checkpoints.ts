@@ -22,6 +22,7 @@ export interface CodexMailboxLease {
   persistSearchPage(messageIds: readonly string[], nextPageToken: string | null): Promise<void>;
   beginMessage(messageId: string, attachmentIds: readonly string[]): Promise<void>;
   messageAcknowledgments(messageId: string): Promise<CodexAttachmentAcknowledgment[]>;
+  recoveredOriginal(messageId: string): Promise<{ attachmentId: string; hash: string; byteSize: number } | null>;
   recordAttachment(messageId: string, attachment: CodexAttachmentAcknowledgment): Promise<void>;
   pendingMessages(): Promise<Array<{ gmailMessageId: string }>>;
   acknowledgeMessage(messageId: string, attachments: readonly CodexAttachmentAcknowledgment[]): Promise<void>;
@@ -46,16 +47,17 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
     const row = rows[0];
     if (!row || row.status !== 'connected' || row.ownerUserId !== context.userId || row.nextAttemptAt > now || row.leaseUntil && row.leaseUntil > now) throw lost();
     await requireCodexOwner(tx, context, row.ownerUserId);
-    if (!row.windowStart || !row.windowEnd) {
+    const sourceOnly = !row.windowStart && !row.windowEnd && row.completedUntil?.getTime() === until.getTime();
+    if ((!row.windowStart || !row.windowEnd) && !sourceOnly) {
       // The first source pass covers the entire mailbox. Later passes continue
       // from the durable boundary, independently of inventory display settings.
       row.windowStart = row.completedUntil ?? new Date(0);
       row.windowEnd = until; row.pageToken = null; row.enumerationDone = false;
     }
-    if (row.windowEnd > until || row.windowStart > row.windowEnd) throw lost();
+    if (!sourceOnly && (!row.windowEnd || !row.windowStart || row.windowEnd > until || row.windowStart >= row.windowEnd)) throw lost();
     const count = await tx.$executeRaw`UPDATE codex_mailbox SET "leaseToken"=${token},"leaseUntil"=${new Date(now.getTime()+leaseMs)},revision=revision+1,attempts=attempts+1,"syncState"='running',"lastAttemptedSyncAt"=${now},"windowStart"=${row.windowStart},"windowEnd"=${row.windowEnd},"pageToken"=${row.pageToken},"enumerationDone"=${row.enumerationDone},"updatedAt"=NOW() WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
     if (count !== 1) throw lost();
-    return { ...row, revision: row.revision + 1 };
+    return { ...row, revision: row.revision + 1, sourceOnly };
   }, db);
   async function assertActive(tx?: MercurialTransaction): Promise<void> {
     if (!tx) return withMercurialTransaction(context, inner => assertActive(inner), db);
@@ -75,8 +77,8 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
   }
   const lease: CodexMailboxLease = {
     binding: mailboxBinding(state), bindingRevision: state.bindingRevision,
-    window: { start: state.windowStart!, end: state.windowEnd! },
-    get pageToken() { return state.pageToken; }, get enumerationDone() { return state.enumerationDone; }, assertActive,
+    window: { start: state.windowStart ?? until, end: state.windowEnd ?? until },
+    get pageToken() { return state.pageToken; }, get enumerationDone() { return state.sourceOnly || state.enumerationDone; }, assertActive,
     async persistSearchPage(messageIds, nextPageToken) {
       if (messageIds.length > 100 || !messageIds.every(validId) || nextPageToken !== null && (!nextPageToken || nextPageToken.length > 4000)) throw new Error('Invalid search page');
       await mutate(async tx => {
@@ -116,6 +118,22 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
         const values = row.acknowledgments as unknown as CodexAttachmentAcknowledgment[];
         if (!Array.isArray(values) || !values.every(validAck)) throw new Error('Invalid stored acknowledgment');
         return values;
+      }, db);
+    },
+    async recoveredOriginal(messageId) {
+      return withMercurialTransaction(context, async tx => {
+        await assertActive(tx);
+        const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
+        if (!Array.isArray(row.recoveryHistory)) throw new Error('Invalid source recovery history');
+        const audit = [...row.recoveryHistory].reverse().find(entry => isRecord(entry) && entry.reason === 'original_pdf_retry');
+        if (!audit) return null;
+        if (!isRecord(audit) || audit.version !== 1 || !isRecord(audit.binding)
+          || audit.binding.googleAccountId !== state.googleAccountId || audit.binding.ownerUserId !== context.userId || audit.binding.establishmentId !== context.establishmentId
+          || !Array.isArray(audit.originals) || audit.originals.length !== 1 || !isRecord(audit.originals[0])) throw new Error('Invalid recovered original binding');
+        const original = audit.originals[0];
+        if (typeof original.attachmentId !== 'string' || typeof original.hash !== 'string' || !/^[a-f0-9]{64}$/.test(original.hash)
+          || typeof original.byteSize !== 'number' || !Number.isSafeInteger(original.byteSize) || original.byteSize < 5) throw new Error('Invalid recovered original binding');
+        return { attachmentId: original.attachmentId, hash: original.hash, byteSize: original.byteSize };
       }, db);
     },
     async recordAttachment(messageId, attachment) {
@@ -159,9 +177,9 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
     },
     async completeWindow() {
       await mutate(async tx => {
-        if (!state.enumerationDone || await tx.codexMessage.count({ where: { establishmentId: context.establishmentId, mailboxId, status: { in: ['queued','suspended'] } } })) throw new Error('Pending source work');
+        if (!lease.enumerationDone || await tx.codexMessage.count({ where: { establishmentId: context.establishmentId, mailboxId, status: { in: ['queued','suspended'] } } })) throw new Error('Pending source work');
         const failed = (await tx.codexMessage.count({ where: { establishmentId: context.establishmentId, mailboxId, status: 'failed' } })) > 0;
-        await tx.$executeRaw`UPDATE codex_mailbox SET "completedUntil"=${state.windowEnd},"rescanMonth"=${state.windowEnd!.toISOString().slice(0,7)},"windowStart"=NULL,"windowEnd"=NULL,"pageToken"=NULL,"enumerationDone"=FALSE,"syncState"=${failed ? 'error' : 'idle'},"lastErrorCode"=${failed ? 'source_failed' : null},"lastSuccessfulSyncAt"=CASE WHEN ${failed} THEN "lastSuccessfulSyncAt" ELSE NOW() END WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId}`;
+        await tx.$executeRaw`UPDATE codex_mailbox SET "completedUntil"=${lease.window.end},"rescanMonth"=${lease.window.end.toISOString().slice(0,7)},"windowStart"=NULL,"windowEnd"=NULL,"pageToken"=NULL,"enumerationDone"=FALSE,"syncState"=${failed ? 'error' : 'idle'},"lastErrorCode"=${failed ? 'source_failed' : null},"lastSuccessfulSyncAt"=CASE WHEN ${failed} THEN "lastSuccessfulSyncAt" ELSE NOW() END WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId}`;
         state.syncState = failed ? 'error' : 'idle';
       });
     },

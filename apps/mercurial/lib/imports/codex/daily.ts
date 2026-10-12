@@ -19,15 +19,16 @@ export async function runCodexDaily(context: AccessContext, options: CodexDailyO
   if (!Number.isFinite(collectionUntil.getTime()) || collectionUntil.getTime()<0 || collectionUntil>now || collectionUntil.getTime()%1000!==0) throw new Error('Invalid collection cutoff');
   const initial = await withMercurialTransaction(context, async tx => {
     await requireCodexOwner(tx,context);
-    return { mailboxes: await tx.codexMailbox.findMany({ where: { establishmentId: context.establishmentId, ownerUserId: context.userId }, orderBy: { id: 'asc' } }), suspended: (await tx.mercurialImportTask.count({where:{establishmentId:context.establishmentId,status:'suspended'}}))>0 };
+    return { mailboxes: await tx.codexMailbox.findMany({ where: { establishmentId: context.establishmentId, ownerUserId: context.userId }, orderBy: { id: 'asc' } }), pendingSources: await tx.codexMessage.findMany({ where: { establishmentId: context.establishmentId, status: 'queued', nextAttemptAt: { lte: now } }, distinct: ['mailboxId'], select: { mailboxId: true } }), suspended: (await tx.mercurialImportTask.count({where:{establishmentId:context.establishmentId,status:'suspended'}}))>0 };
   }, options.db);
   const mailboxes=initial.mailboxes;
+  const pendingMailboxes=new Set(initial.pendingSources.map(source=>source.mailboxId));
   let downloaded=0, attempted=0, failures=0, suspended=initial.suspended || mailboxes.some(m => m.status === 'suspended');
   const collectionDeadline = mode === 'collect' ? deadline : deadline-Math.min(maxAttempts*925000+35000, Math.max(0,deadline-Date.now()-1000));
   if (mode !== 'drain' && !suspended) for (const mailbox of mailboxes) {
     if (options.signal?.aborted || downloaded >= maxDownloads || Date.now() >= collectionDeadline || suspended) break;
     if (mailbox.status !== 'connected') continue;
-    if (!mailbox.windowStart && !mailbox.windowEnd && mailbox.completedUntil && mailbox.completedUntil >= collectionUntil) continue;
+    if (!mailbox.windowStart && !mailbox.windowEnd && mailbox.completedUntil && (mailbox.completedUntil > collectionUntil || mailbox.completedUntil.getTime() === collectionUntil.getTime() && !pendingMailboxes.has(mailbox.id))) continue;
     try {
       const result=await collectCodexMailbox(context,mailbox.id,{...options,collectionUntil,deadline:collectionDeadline,maxDownloads:maxDownloads-downloaded});
       downloaded+=result.downloaded;failures+=result.failures;suspended||=result.suspended;

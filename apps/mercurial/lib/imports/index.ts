@@ -31,6 +31,7 @@ import type { CodexInferenceClient } from "../codex/contracts";
 import type { ExtractionDependencies } from "../extraction";
 import { nativeCustomerInvoice } from "../extraction/native-customer-invoice";
 import { readPdf } from "../extraction/pdf";
+import { hasPdfHeader } from "../extraction/pdf-header";
 import { invoiceBillingDiagnostics } from "../extraction/billing-support";
 import { assessInvoice } from "../pricing/assessment";
 import { invoiceFingerprint } from "./fingerprint";
@@ -198,10 +199,7 @@ export async function enqueuePdf(
       "Ce PDF dépasse la taille autorisée.",
       "pdf_too_large",
     );
-  if (
-    bytes.length < 5 ||
-    Buffer.from(bytes.subarray(0, 5)).toString("ascii") !== "%PDF-"
-  )
+  if (!hasPdfHeader(bytes))
     throw new MercurialHttpError(400, "Un fichier PDF est requis.", "invalid_pdf");
   await withMercurialTransaction(context, async () => undefined, deps.db);
   const hash = hashOf(bytes);

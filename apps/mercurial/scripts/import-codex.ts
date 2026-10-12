@@ -5,6 +5,7 @@ Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <coll
   --bindings <protected-file>    Register independently verified selected Gmail accounts
   --document <id>               Guarded owner re-extraction of one nonusable document
   retry-source                  Profile-verified attachment metadata retry; previous failures and attempts retained
+  --mailbox --message --hash     Select one unacknowledged failed original for a fresh profile, exact hash and complete PDF verification
   --downloads <0..50> --attempts <0..6> --seconds <1..7200>
   --until <UTC ISO timestamp>    Past whole-second cutoff for collect/daily; default latest 03:00 UTC
                                 First pass covers all mailbox years; subsequent passes continue the completed boundary
@@ -18,12 +19,14 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
   const signal=(ms:number)=>AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]);
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' }, until: { type: 'string' } } });
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, mailbox: { type: 'string' }, message: { type: 'string' }, hash: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' }, until: { type: 'string' } } });
     if (values.help) { console.log(help); return 0; }
     const command = positionals[0];
     const limit = (raw: string | undefined, fallback: number, max: number) => { const n = raw === undefined ? fallback : Number(raw); if (!Number.isSafeInteger(n) || n < 0 || n > max) throw new Error('limits'); return n; };
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
     if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','retry-source','reextract'].includes(command!)) throw new Error('arguments');
+    const originalRetry = values.mailbox !== undefined || values.message !== undefined || values.hash !== undefined;
+    if (originalRetry && (command !== 'retry-source' || !values.mailbox || values.mailbox.length > 200 || !values.message || values.message.length > 200 || !values.hash || !/^[a-f0-9]{64}$/.test(values.hash))) throw new Error('arguments');
     const collectionUntil=values.until ? new Date(values.until) : undefined;
     if (values.until && (!['collect','daily'].includes(command!) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.000)?Z$/.test(values.until) || !Number.isFinite(collectionUntil!.getTime()) || collectionUntil!.getTime()<0 || collectionUntil!.getTime()>Date.now() || collectionUntil!.toISOString()!==values.until.replace(/Z$/,values.until.includes('.')?'Z':'.000Z'))) throw new Error('cutoff');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
@@ -41,6 +44,12 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       if (values.bindings || values.document) throw new Error('arguments');
       const {mailboxBinding}=await import('../lib/codex/bindings');
       const {retryCodexSourceMetadata}=await import('../lib/imports/codex/source-recovery');
+      if (originalRetry) {
+        const row = await database.codexMailbox.findFirst({ where: { id: values.mailbox, establishmentId: context.establishmentId, ownerUserId: context.userId, status: 'connected' } });
+        if (!row) throw new Error('binding');
+        const retried = await retryCodexSourceMetadata(context, row.id, row, undefined, { gmail, messageId: values.message!, originalHash: values.hash!, signal: controller.signal });
+        console.log(JSON.stringify({ retried })); return 0;
+      }
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'connected'}});
       let retried=0;
       for (const row of rows) {
