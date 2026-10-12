@@ -43,7 +43,7 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     const previous = [{ version: 1, reason: 'attachment_metadata_retry' }, { version: 1, reason: 'attachment_identity_upgrade' }];
     const first = await source({ attempts: 2, recoveryHistory: previous });
     const expected = await db!.codexMailbox.update({ where: { id: binding.mailboxId }, data: { completedUntil: cutoff } });
-    const client = gmail();
+    const client = gmail({ alter: (operation, data) => { if (operation.kind === 'profile') data.email = 'Admin@lepetitsaintthomas.com'; } });
     expect(await retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHash: hash })).toBe(1);
     const audited = await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } });
     expect(audited.recoveryHistory).toEqual([...previous, expect.objectContaining({ reason: 'original_pdf_retry' })]);

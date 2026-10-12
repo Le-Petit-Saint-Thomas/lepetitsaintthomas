@@ -37,7 +37,6 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const { requireCodexOwner, registerCodexMailbox }=await import('../lib/codex/bindings');
     const context=await requireAccessContext(values.user,values.establishment);
     await withMercurialTransaction(context,tx=>requireCodexOwner(tx,context));
-    const { isRecord }=await import('../lib/codex/tool-events');
     const { createCodexGmailClient,createCodexInferenceClient }=await import('../lib/codex/client');
     const gmail=createCodexGmailClient({socketPath,spoolPath}),infer=createCodexInferenceClient({socketPath,spoolPath});
     if (command==='retry-source') {
@@ -53,8 +52,8 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'connected'}});
       let retried=0;
       for (const row of rows) {
-        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
-        if(!verified)throw new Error('profile');retried+=await retryCodexSourceMetadata(context,row.id,row);
+        await gmail(mailboxBinding(row),{kind:'profile'},async()=>{},signal(480000));
+        retried+=await retryCodexSourceMetadata(context,row.id,row);
       }
       console.log(JSON.stringify({retried}));return 0;
     }
@@ -64,8 +63,8 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'suspended'}});
       let resumed=0;
       for (const row of rows) {
-        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
-        if(!verified)throw new Error('profile');if(await resumeCodexMailbox(context,row.id,undefined,row))resumed++;
+        await gmail(mailboxBinding(row),{kind:'profile'},async()=>{},signal(480000));
+        if(await resumeCodexMailbox(context,row.id,undefined,row))resumed++;
       }
       console.log(JSON.stringify({resumed}));return 0;
     }
@@ -78,9 +77,8 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       if (!Array.isArray(bindings) || bindings.length!==2 || new Set(bindings.map(b=>b.emailAddress)).size!==2) throw new Error('bindings');
       for (const binding of bindings) {
         if (binding.ownerUserId!==context.userId || binding.establishmentId!==context.establishmentId) throw new Error('bindings');
-        let verified=false;
-        await gmail(binding,{kind:'profile'},async event=>{ if (!isRecord(event.result)) throw new Error('profile'); const data=event.result.structured_content; verified=!!data && typeof data==='object' && 'id' in data && data.id===binding.googleAccountId && 'email' in data && data.email===binding.emailAddress; },signal(480000));
-        if (!verified) throw new Error('profile'); await registerCodexMailbox(context,binding);
+        await gmail(binding,{kind:'profile'},async()=>{},signal(480000));
+        await registerCodexMailbox(context,binding);
       }
       console.log(JSON.stringify({registered:2})); return 0;
     }

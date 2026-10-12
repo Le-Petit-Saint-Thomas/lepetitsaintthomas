@@ -129,11 +129,17 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
     async def test_bound_attachment_service_failures_are_retryable_without_changing_auth_classification(self):
         operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
         manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        service_busy='HttpResponseError: The server is busy. ErrorCode:ServerBusy\n<Error><Code>ServerBusy</Code><Message>The server is busy.</Message></Error>'
         for failure,expected in [
-            (dict(result=dict(structured_content=dict(error='HttpResponseError: The server is busy. ErrorCode:ServerBusy',error_code='UNKNOWN'))),'network'),
+            (dict(result=dict(structured_content=dict(error=service_busy,error_code='UNKNOWN'))),'network'),
             (dict(error=dict(message='tool call failed: Mcp error: -32603: Internal error')),'network'),
             (dict(error=dict(code=401,message='ServerBusy')),'suspended'),
+            (dict(error=dict(code=401,message='tool call failed: Mcp error: -32603: Internal error')),'suspended'),
             (dict(error=dict(message='Unrecognized attachment failure')),'invalid_response'),
+            (dict(error=dict(code='UNKNOWN',message='tool call failed: Mcp error: -32603: Internal error')),'invalid_response'),
+            (dict(error=dict(message='tool call failed: Mcp error: -32603: Internal error; another failure')),'invalid_response'),
+            (dict(error=dict(message='failure quoted "tool call failed: Mcp error: -32603: Internal error"')),'invalid_response'),
+            (dict(result=dict(structured_content=dict(error=f'Failure quoted "{service_busy}"'))),'invalid_response'),
         ]:
             event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',tool='gmail.read_attachment',arguments=dict(link_id='link_test',message_id=operation['messageId'],attachment_id=operation['attachmentId']),**failure))
             with self.subTest(failure=failure):
@@ -142,6 +148,14 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
             event['item']['arguments']['link_id']='foreign'
             with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
             self.assertEqual(error.exception.code,'invalid_response')
+        for kind,tool,args in [('profile','gmail.get_profile',dict(link_id='link_test')),
+                               ('message','gmail.read_email',dict(link_id='link_test',message_id='synthetic-message',format='full'))]:
+            for failure in [dict(error=dict(message='tool call failed: Mcp error: -32603: Internal error')),
+                            dict(result=dict(structured_content=dict(error=service_busy)))]:
+                event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',tool=tool,arguments=args,**failure))
+                with self.subTest(kind=kind,failure=failure):
+                    with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,dict(kind='gmail',binding=self.binding,operation=dict(kind=kind,messageId='synthetic-message')))
+                    self.assertEqual(error.exception.code,'invalid_response')
 
     async def test_successful_email_text_cannot_be_classified_as_a_service_failure(self):
         operation=dict(kind='message',messageId='synthetic-message')

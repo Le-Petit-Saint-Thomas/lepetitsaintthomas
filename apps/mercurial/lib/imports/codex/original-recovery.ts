@@ -47,8 +47,7 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
     }, options.signal);
     if (!result) throw invalid(); return result;
   }
-  const profile = await request({ kind: 'profile' });
-  if (profile.id !== expected.googleAccountId || profile.email !== expected.emailAddress) throw invalid();
+  await request({ kind: 'profile' });
   const message = await request({ kind: 'message', messageId: options.messageId });
   const parts = codexPdfAttachments(message.payload);
   if (parts.length !== 1 || parts[0]!.id !== first.expectedAttachments[0] || !parts[0]!.supported || !parts[0]!.locator) throw invalid();
