@@ -34,17 +34,16 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       const { open } = await import('node:fs/promises'), { constants } = await import('node:fs');
       const file = await open(values.manifest, constants.O_RDONLY | constants.O_NOFOLLOW);
       let parsed: unknown;
-      try { const stat = await file.stat(); if (!stat.isFile() || stat.mode & 0o077 || stat.size > 10000) throw new Error('manifest'); parsed = JSON.parse(await file.readFile('utf8')); } finally { await file.close(); }
+      try { const stat = await file.stat(); if (!stat.isFile() || stat.mode & 0o077 || stat.size > 65536) throw new Error('manifest'); parsed = JSON.parse(await file.readFile('utf8')); } finally { await file.close(); }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.keys(parsed).sort().join(',') !== 'originals,version'
         || (parsed as {version?: unknown}).version !== 1 || !Array.isArray((parsed as {originals?: unknown}).originals)) throw new Error('manifest');
       const entries = (parsed as {originals: unknown[]}).originals;
-      if (entries.length < 2 || entries.length > 50 || !entries.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)
+      if (entries.length < 1 || entries.length > 200 || !entries.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)
         && Object.keys(entry).sort().join(',') === 'attachmentId,hash'
         && typeof (entry as {attachmentId?: unknown}).attachmentId === 'string' && /^gmail-part:.{1,200}$/.test((entry as {attachmentId: string}).attachmentId)
         && typeof (entry as {hash?: unknown}).hash === 'string' && /^[a-f0-9]{64}$/.test((entry as {hash: string}).hash))) throw new Error('manifest');
       originalHashes = entries as { attachmentId: string; hash: string }[];
-      if (new Set(originalHashes.map(entry => entry.attachmentId)).size !== originalHashes.length
-        || new Set(originalHashes.map(entry => entry.hash)).size !== originalHashes.length) throw new Error('manifest');
+      if (new Set(originalHashes.map(entry => entry.attachmentId)).size !== originalHashes.length) throw new Error('manifest');
     }
     const collectionUntil=values.until ? new Date(values.until) : undefined;
     if (values.until && (!['collect','daily'].includes(command!) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.000)?Z$/.test(values.until) || !Number.isFinite(collectionUntil!.getTime()) || collectionUntil!.getTime()<0 || collectionUntil!.getTime()>Date.now() || collectionUntil!.toISOString()!==values.until.replace(/Z$/,values.until.includes('.')?'Z':'.000Z'))) throw new Error('cutoff');

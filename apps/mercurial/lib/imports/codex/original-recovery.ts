@@ -21,10 +21,9 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
   const selected = options.originalHashes;
   if (!options.messageId || options.messageId.length > 200 || (options.originalHash === undefined) === (selected === undefined)
     || options.originalHash !== undefined && !/^[a-f0-9]{64}$/.test(options.originalHash)
-    || selected !== undefined && (!Array.isArray(selected) || selected.length < 2 || selected.length > 50
+    || selected !== undefined && (!Array.isArray(selected) || selected.length < 1 || selected.length > 200
       || !selected.every(item => isRecord(item) && typeof item.attachmentId === 'string' && /^gmail-part:.{1,200}$/.test(item.attachmentId) && typeof item.hash === 'string' && /^[a-f0-9]{64}$/.test(item.hash))
-      || new Set(selected.map(item => item.attachmentId)).size !== selected.length
-      || new Set(selected.map(item => item.hash)).size !== selected.length)) throw invalid();
+      || new Set(selected.map(item => item.attachmentId)).size !== selected.length)) throw invalid();
   const binding = mailboxBinding(expected);
   async function snapshot(): Promise<CodexMessage | null> {
     return withMercurialTransaction(context, async tx => {
@@ -38,7 +37,7 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
   }
   const first = await snapshot();
   if (!first || first.status !== 'failed' || first.lastErrorCode !== 'source_failed' || first.attempts >= 3
-    || !Array.isArray(first.expectedAttachments) || first.expectedAttachments.length < 1 || first.expectedAttachments.length > 50
+    || !Array.isArray(first.expectedAttachments) || first.expectedAttachments.length < 1 || first.expectedAttachments.length > 200
     || !first.expectedAttachments.every(id => typeof id === 'string' && /^gmail-part:.{1,200}$/.test(id))
     || new Set(first.expectedAttachments).size !== first.expectedAttachments.length
     || !Array.isArray(first.acknowledgments) || !first.acknowledgments.every(ack => isRecord(ack) && typeof ack.attachmentId === 'string'

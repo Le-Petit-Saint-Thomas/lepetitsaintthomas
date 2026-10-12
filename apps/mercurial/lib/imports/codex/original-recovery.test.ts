@@ -58,9 +58,13 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await db!.mercurialDocument.findFirstOrThrow({ where: { establishmentId: context.establishmentId } })).toMatchObject({ contentHash: hash, byteSize: bytes.length });
     expect(await db!.mercurialInvoiceLine.count({ where: { establishmentId: context.establishmentId, status: 'ready' } })).toBe(0);
   });
-  it('recovers every pending part while retaining an accepted part and its task', async () => {
+  it.each([
+    { name: 'six pending parts', count: 7, repeated: false },
+    { name: 'one pending part', count: 2, repeated: false },
+    { name: 'repeated raw hash at distinct parts', count: 3, repeated: true },
+  ])('recovers $name while retaining an accepted part and its task', async ({ count, repeated }) => {
     const cutoff = new Date('2026-10-12T03:00:00Z');
-    const originals = Array.from({ length: 7 }, (_, i) => Buffer.concat([Buffer.from(`<br />Synthetic notice ${i}<br />\n`), syntheticInvoice()]));
+    const originals = Array.from({ length: count }, (_, i) => Buffer.concat([Buffer.from(`<br />Synthetic notice ${repeated && i === 2 ? 1 : i}<br />\n`), syntheticInvoice()]));
     const hashes = originals.map(value => createHash('sha256').update(value).digest('hex'));
     const stored = new Map<string, Uint8Array>();
     const accepted = await enqueuePdf({ context, bytes: originals[0]!, filename: 'accepted.pdf', origin: { kind: 'gmail', externalId: codexExternalId(binding, 'rejected-original', 'gmail-part:0'), connectionId: null } }, { db, store: async (value, valueHash) => { stored.set(valueHash, value); return `r2:${valueHash}`; } });
@@ -87,22 +91,37 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     const audited = await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } });
     expect(audited).toMatchObject({ status: 'queued', attempts: 1, acknowledgments: [acknowledgment], recoveryHistory: [{ reason: 'original_pdf_retry', originals: hashes.slice(1).map((value, i) => ({ attachmentId: `gmail-part:${i + 1}`, hash: value })) }] });
     const result = await runCodexDaily(context, { db, mode: 'collect', collectionUntil: cutoff, gmail: client, infer: async () => { throw new Error('No inference'); }, maxDownloads: 50, maxAttempts: 0, deadline: Date.now() + 100000, store: async (value, valueHash) => { stored.set(valueHash, value); return `r2:${valueHash}`; } });
-    expect(result.downloaded).toBe(6);
+    expect(result.downloaded).toBe(count - 1);
     expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'completed', attempts: 1, acknowledgments: expect.arrayContaining([acknowledgment]) });
     expect(await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: accepted.taskId } })).toMatchObject({ documentId: accepted.documentId });
-    expect(await db!.mercurialDocumentOrigin.count({ where: { establishmentId: context.establishmentId } })).toBe(7);
-    for (let i = 1; i < 7; i++) expect(stored.get(hashes[i]!)).toEqual(originals[i]);
+    expect(await db!.mercurialDocumentOrigin.count({ where: { establishmentId: context.establishmentId } })).toBe(count);
+    expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(repeated ? count - 1 : count);
+    expect(await db!.mercurialImportTask.count({ where: { establishmentId: context.establishmentId } })).toBe(repeated ? count - 1 : count);
+    for (let i = 1; i < count; i++) expect(stored.get(hashes[i]!)).toEqual(originals[i]);
   });
-  it.each(['missing', 'duplicate', 'duplicate-hash', 'extra', 'accepted', 'singleton'] as const)('rejects %s selected parts before contacting Gmail', async scenario => {
+  it.each(['missing', 'duplicate', 'extra', 'accepted', 'singleton'] as const)('rejects %s selected parts before contacting Gmail', async scenario => {
     const receipt = { attachmentId: 'gmail-part:0', externalId: codexExternalId(binding, 'rejected-original', 'gmail-part:0'), documentId: 'existing-document', status: 'queued' };
     const first = await source({ expectedAttachments: ['gmail-part:0', 'gmail-part:1', 'gmail-part:2'], acknowledgments: [receipt] });
     const expected = await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } });
     const selected = [{ attachmentId: 'gmail-part:1', hash }, { attachmentId: 'gmail-part:2', hash: 'a'.repeat(64) }];
-    const originals = scenario === 'missing' ? selected.slice(0, 1) : scenario === 'duplicate' ? [selected[0]!, selected[0]!] : scenario === 'duplicate-hash' ? [{ ...selected[0]! }, { ...selected[1]!, hash }] : scenario === 'extra' ? [...selected, { attachmentId: 'gmail-part:3', hash: 'b'.repeat(64) }] : scenario === 'accepted' ? [selected[0]!, { attachmentId: 'gmail-part:0', hash: selected[1]!.hash }] : selected;
+    const originals = scenario === 'missing' ? selected.slice(0, 1) : scenario === 'duplicate' ? [selected[0]!, selected[0]!] : scenario === 'extra' ? [...selected, { attachmentId: 'gmail-part:3', hash: 'b'.repeat(64) }] : scenario === 'accepted' ? [selected[0]!, { attachmentId: 'gmail-part:0', hash: selected[1]!.hash }] : selected;
     const client = vi.fn<CodexGmailClient>();
     const request = scenario === 'singleton' ? { gmail: client, messageId: first.gmailMessageId, originalHash: hash } : { gmail: client, messageId: first.gmailMessageId, originalHashes: originals };
     const result = retryCodexSourceMetadata(context, binding.mailboxId, expected, db, request);
-    if (scenario === 'duplicate' || scenario === 'duplicate-hash' || scenario === 'missing') await expect(result).rejects.toThrow(); else expect(await result).toBe(0);
+    if (scenario === 'duplicate') await expect(result).rejects.toThrow(); else expect(await result).toBe(0);
+    expect(client).not.toHaveBeenCalled();
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toEqual(first);
+  });
+  it('accepts the existing 200-part MIME bound and rejects a larger selection', async () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `gmail-part:${i}`);
+    const first = await source({ expectedAttachments: ids });
+    const expected = await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } });
+    const client = vi.fn<CodexGmailClient>(async () => { throw new Error('profile requested'); });
+    const selected = ids.map(attachmentId => ({ attachmentId, hash }));
+    await expect(retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHashes: selected })).rejects.toThrow('profile requested');
+    expect(client).toHaveBeenCalledTimes(1);
+    client.mockClear();
+    await expect(retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHashes: [...selected, { attachmentId: 'gmail-part:200', hash }] })).rejects.toThrow();
     expect(client).not.toHaveBeenCalled();
     expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toEqual(first);
   });
