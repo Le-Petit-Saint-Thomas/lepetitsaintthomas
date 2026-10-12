@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ExtractionError, type PdfFailureStage } from "./errors";
+import { hasPdfHeader } from "./pdf-header";
 import { PDF_WORKER_SOURCE } from "./worker-source";
 import { resolvePdfDependencies } from "./runtime-dependencies";
 import { NATIVE_LAYOUT_LIMITS, nativeLayoutSchema, type NativeLayout } from "./native-source";
@@ -111,7 +112,7 @@ export function layoutText(items: { str: string; x: number; y: number; width: nu
 async function runPdfWorker(bytes: Uint8Array, mode: "read" | "render" | "render-jpeg", page?: number, signal?: AbortSignal): Promise<unknown> {
   if (signal?.aborted) throw new ExtractionError("timeout", "PDF processing was cancelled");
   if (bytes.byteLength > PDF_LIMITS.bytes) throw new ExtractionError("limit", "PDF exceeds byte limit");
-  if (bytes.byteLength < 5 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-")
+  if (!hasPdfHeader(bytes))
     throw new ExtractionError("corrupt_pdf", "Invalid PDF signature");
   const paths = resolvePdfDependencies(typeof __filename === "string" ? __filename : import.meta.url);
   if (signal?.aborted) throw new ExtractionError("timeout", "PDF processing was cancelled");

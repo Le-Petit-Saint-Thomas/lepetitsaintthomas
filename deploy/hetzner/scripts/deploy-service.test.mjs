@@ -287,6 +287,7 @@ test('loopback health checks use the four correct URLs and accept redirects with
   const before = performance.now();
   const runResult6 = await f.run('check-service.sh', ['admin'], {
     FAKE_ALL_UNHEALTHY: '1',
+    LPST_HEALTH_TIMEOUT_SECONDS: '1',
   });
   assert.notEqual(runResult6.code, 0);
   assert.ok(

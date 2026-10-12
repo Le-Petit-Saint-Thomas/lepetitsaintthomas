@@ -4,10 +4,12 @@ import { MercurialAccessError, MercurialConflictError, withMercurialTransaction 
 import { mailboxBinding, requireCodexOwner } from '../../codex/bindings';
 import { isRecord } from '../../codex/tool-events';
 import { codexExternalId } from './source-authorization';
+import { retryCodexSourceOriginal, type OriginalRetryRequest } from './original-recovery';
 
 /** Explicit profile-verified repair of unsupported attachment metadata only. */
-export async function retryCodexSourceMetadata(context: AccessContext, mailboxId: string, expected: CodexMailbox, db?: PrismaClient): Promise<number> {
+export async function retryCodexSourceMetadata(context: AccessContext, mailboxId: string, expected: CodexMailbox, db?: PrismaClient, original?: OriginalRetryRequest): Promise<number> {
   if (expected.id !== mailboxId || expected.establishmentId !== context.establishmentId || expected.ownerUserId !== context.userId) throw new MercurialAccessError();
+  if (original) return retryCodexSourceOriginal(context, expected, original, db);
   return withMercurialTransaction(context, async tx => {
     const rows = await tx.$queryRaw<CodexMailbox[]>`SELECT * FROM codex_mailbox WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND "ownerUserId"=${context.userId} FOR UPDATE`;
     if (rows.length !== 1) throw new MercurialAccessError();

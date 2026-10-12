@@ -297,6 +297,16 @@ describe("Mercurial PDF reader", () => {
     expect(pages[0]!.nativeLayout?.items.length).toBeGreaterThan(0);
     expect(pages[0]!.nativeLayout?.items[0]?.id).toMatch(/:1:0$/);
   });
+  it("reads a complete PDF after a short text preamble and binds native evidence to the unchanged original", async () => {
+    const bytes = Buffer.concat([Buffer.from("<br />Synthetic server notice<br />\n"), syntheticInvoice()]);
+    const original = Buffer.from(bytes);
+    const pages = await readPdf(bytes);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toContain("Farine");
+    expect(pages[0]!.nativeLayout?.sourceHash).toBe(createHash("sha256").update(original).digest("hex"));
+    expect(await hasVisibleInk(await renderPdfPage(bytes, 1))).toBe(true);
+    expect(bytes).toEqual(original);
+  });
   it("keeps French billing labels intact in generated qualification PDFs", async () => {
     const pages = await readPdf(syntheticPdf(["Facturé à : Restaurant Démonstration", "Quantité : 2 kg"]));
     expect(pages[0]!.text).toContain("Facturé à : Restaurant Démonstration");

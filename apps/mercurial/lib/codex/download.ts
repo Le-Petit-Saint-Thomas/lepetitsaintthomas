@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ExtractionError } from '../extraction/errors';
+import { hasPdfHeader } from '../extraction/pdf-header';
 import { MAX_PDF_BYTES } from '../imports';
 import { isRecord, parseCodexToolEvent } from './tool-events';
 import type { CodexMailboxBinding, CodexToolEvent } from './contracts';
@@ -42,7 +43,7 @@ export async function downloadCodexOriginal(event: CodexToolEvent, binding: Code
     throw new ExtractionError('network', 'Original download failed');
   } finally { reader.releaseLock(); }
   const bytes = Buffer.concat(chunks);
-  if (length !== size || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw new ExtractionError('corrupt_pdf', 'Invalid original PDF');
+  if (length !== size || !hasPdfHeader(bytes)) throw new ExtractionError('corrupt_pdf', 'Invalid original PDF');
   const hash = createHash('sha256').update(bytes).digest('hex');
   const expected = data.sha256 ?? data.file_uri.sha256;
   if (expected !== undefined && expected !== hash) throw invalid();

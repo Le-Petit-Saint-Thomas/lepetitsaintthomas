@@ -126,6 +126,60 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result,dict(done=True))
         self.assertEqual(observed,[('tool',event)])
 
+    async def test_bound_attachment_service_failures_are_retryable_without_changing_auth_classification(self):
+        operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        service_busy=('HttpResponseError: The server is busy.\n'
+                      'RequestId:00000000-0000-0000-0000-000000000000\n'
+                      'Time:2026-01-01T00:00:00.0000000Z\n'
+                      'ErrorCode:ServerBusy\n'
+                      'Content: <?xml version="1.0" encoding="utf-8"?>'
+                      '<Error><Code>ServerBusy</Code><Message>The server is busy.\n'
+                      'RequestId:00000000-0000-0000-0000-000000000000\n'
+                      'Time:2026-01-01T00:00:00.0000000Z</Message></Error>')
+        mcp_internal=('tool call error: tool call failed for `codex_apps/gmail.read_attachment`\n\n'
+                      'Caused by:\n Mcp error: -32603: Internal error')
+        alternate_busy=(service_busy.replace('00000000-0000-0000-0000-000000000000',
+                                            '12345678-1234-abcd-9876-abcdef123456')
+                                    .replace('2026-01-01T00:00:00.0000000Z',
+                                             '2026-10-12T03:00:00.1234567Z'))
+        for failure,expected in [
+            (dict(result=dict(structured_content=dict(error=service_busy,error_code='UNKNOWN'))),'network'),
+            (dict(error=alternate_busy),'network'),
+            (dict(error=dict(message=mcp_internal)),'network'),
+            (dict(error=dict(code=401,message='ServerBusy')),'suspended'),
+            (dict(error=dict(code=401,message=mcp_internal)),'suspended'),
+            (dict(error=dict(message='Unrecognized attachment failure')),'invalid_response'),
+            (dict(error=dict(code='UNKNOWN',message=mcp_internal)),'invalid_response'),
+            (dict(error=dict(message=mcp_internal+'; another failure')),'invalid_response'),
+            (dict(error=dict(message='failure quoted "'+mcp_internal+'"')),'invalid_response'),
+            (dict(error=dict(message='tool call failed: Mcp error: -32603: Internal error')),'invalid_response'),
+            (dict(result=dict(structured_content=dict(error=f'Failure quoted "{service_busy}"'))),'invalid_response'),
+            (dict(error=service_busy.replace('Time:2026-01-01T00:00:00.0000000Z</Message>',
+                                             'Time:2026-01-01T00:00:01.0000000Z</Message>')),'invalid_response'),
+            (dict(result=dict(structured_content=dict(error='HttpResponseError: The server is busy. ErrorCode:ServerBusy\n<Error><Code>ServerBusy</Code><Message>The server is busy.</Message></Error>'))),'invalid_response'),
+        ]:
+            event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',tool='gmail.read_attachment',arguments=dict(link_id='link_test',message_id=operation['messageId'],attachment_id=operation['attachmentId']),**failure))
+            with self.subTest(failure=failure):
+                with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
+                self.assertEqual(error.exception.code,expected)
+            event['item']['arguments']['link_id']='foreign'
+            with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,manifest)
+            self.assertEqual(error.exception.code,'invalid_response')
+        for kind,tool,args in [('profile','gmail.get_profile',dict(link_id='link_test')),
+                               ('message','gmail.read_email',dict(link_id='link_test',message_id='synthetic-message',format='full'))]:
+            for failure in [dict(error=dict(message=mcp_internal)),
+                            dict(result=dict(structured_content=dict(error=service_busy)))]:
+                event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',tool=tool,arguments=args,**failure))
+                with self.subTest(kind=kind,failure=failure):
+                    with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,dict(kind='gmail',binding=self.binding,operation=dict(kind=kind,messageId='synthetic-message')))
+                    self.assertEqual(error.exception.code,'invalid_response')
+
+    async def test_successful_email_text_cannot_be_classified_as_a_service_failure(self):
+        operation=dict(kind='message',messageId='synthetic-message')
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.read_email',arguments=dict(link_id='link_test',message_id=operation['messageId'],format='full'),result=dict(structured_content=dict(id=operation['messageId'],body='HttpResponseError: ErrorCode:ServerBusy Mcp error: -32603: Internal error 401'))))
+        self.assertTrue(self.runner().tool_event(event,dict(kind='gmail',binding=self.binding,operation=operation)))
+
     async def test_bound_gmail_tool_authorization_and_quota_errors_suspend(self):
         failures = [
             dict(status='failed', error=dict(code=401, message='Authorization expired')),

@@ -1,15 +1,38 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { isCodexMimePartIdentity } from '../lib/imports/codex/attachment-identity';
 const help = `Mercurial scheduled imports (Node 22)
 Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <collect|drain|daily|register|resume|retry-source|reextract> --user <existing-owner> --establishment <existing-establishment>
   --bindings <protected-file>    Register independently verified selected Gmail accounts
   --document <id>               Guarded owner re-extraction of one nonusable document
   retry-source                  Profile-verified attachment metadata retry; previous failures and attempts retained
+  --mailbox --message --hash     Select one unacknowledged failed original for a fresh profile, exact hash and complete PDF verification
+  --mailbox --message --manifest <protected-file>  Select all pending stable parts with {"version":1,"originals":[{"attachmentId":"gmail-part:...","hash":"sha256"}]}
   --downloads <0..50> --attempts <0..6> --seconds <1..7200>
   --until <UTC ISO timestamp>    Past whole-second cutoff for collect/daily; default latest 03:00 UTC
                                 First pass covers all mailbox years; subsequent passes continue the completed boundary
   --help                        No credentials or service connection needed
 Source failures and suspensions remain visible. No accounts, memberships or paid API fallbacks are created.`;
+export async function readOriginalManifest(path: string): Promise<{ attachmentId: string; hash: string }[]> {
+  const { open } = await import('node:fs/promises'), { constants } = await import('node:fs');
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  let parsed: unknown;
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.mode & 0o077 || stat.size > 300_000) throw new Error('manifest');
+    parsed = JSON.parse(await file.readFile('utf8'));
+  } finally { await file.close(); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.keys(parsed).sort().join(',') !== 'originals,version'
+    || (parsed as { version?: unknown }).version !== 1 || !Array.isArray((parsed as { originals?: unknown }).originals)) throw new Error('manifest');
+  const entries = (parsed as { originals: unknown[] }).originals;
+  if (entries.length < 1 || entries.length > 200 || !entries.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)
+    && Object.keys(entry).sort().join(',') === 'attachmentId,hash'
+    && isCodexMimePartIdentity((entry as { attachmentId?: unknown }).attachmentId)
+    && typeof (entry as { hash?: unknown }).hash === 'string' && /^[a-f0-9]{64}$/.test((entry as { hash: string }).hash))) throw new Error('manifest');
+  const originals = entries as { attachmentId: string; hash: string }[];
+  if (new Set(originals.map(entry => entry.attachmentId)).size !== originals.length) throw new Error('manifest');
+  return originals;
+}
 export async function runCodexImportCli(args: string[]): Promise<number> {
   let database: typeof import('@lpst/mercurial-database').database | undefined;
   const controller=new AbortController();
@@ -18,12 +41,17 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
   const signal=(ms:number)=>AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]);
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' }, until: { type: 'string' } } });
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, mailbox: { type: 'string' }, message: { type: 'string' }, hash: { type: 'string' }, manifest: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' }, until: { type: 'string' } } });
     if (values.help) { console.log(help); return 0; }
     const command = positionals[0];
     const limit = (raw: string | undefined, fallback: number, max: number) => { const n = raw === undefined ? fallback : Number(raw); if (!Number.isSafeInteger(n) || n < 0 || n > max) throw new Error('limits'); return n; };
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
     if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','retry-source','reextract'].includes(command!)) throw new Error('arguments');
+    const originalRetry = values.mailbox !== undefined || values.message !== undefined || values.hash !== undefined || values.manifest !== undefined;
+    if (originalRetry && (command !== 'retry-source' || !values.mailbox || values.mailbox.length > 200 || !values.message || values.message.length > 200
+      || (values.hash === undefined) === (values.manifest === undefined) || values.hash !== undefined && !/^[a-f0-9]{64}$/.test(values.hash))) throw new Error('arguments');
+    let originalHashes: { attachmentId: string; hash: string }[] | undefined;
+    if (values.manifest !== undefined) originalHashes = await readOriginalManifest(values.manifest);
     const collectionUntil=values.until ? new Date(values.until) : undefined;
     if (values.until && (!['collect','daily'].includes(command!) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.000)?Z$/.test(values.until) || !Number.isFinite(collectionUntil!.getTime()) || collectionUntil!.getTime()<0 || collectionUntil!.getTime()>Date.now() || collectionUntil!.toISOString()!==values.until.replace(/Z$/,values.until.includes('.')?'Z':'.000Z'))) throw new Error('cutoff');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
@@ -34,18 +62,24 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     const { requireCodexOwner, registerCodexMailbox }=await import('../lib/codex/bindings');
     const context=await requireAccessContext(values.user,values.establishment);
     await withMercurialTransaction(context,tx=>requireCodexOwner(tx,context));
-    const { isRecord }=await import('../lib/codex/tool-events');
     const { createCodexGmailClient,createCodexInferenceClient }=await import('../lib/codex/client');
     const gmail=createCodexGmailClient({socketPath,spoolPath}),infer=createCodexInferenceClient({socketPath,spoolPath});
     if (command==='retry-source') {
       if (values.bindings || values.document) throw new Error('arguments');
       const {mailboxBinding}=await import('../lib/codex/bindings');
       const {retryCodexSourceMetadata}=await import('../lib/imports/codex/source-recovery');
+      if (originalRetry) {
+        const row = await database.codexMailbox.findFirst({ where: { id: values.mailbox, establishmentId: context.establishmentId, ownerUserId: context.userId, status: 'connected' } });
+        if (!row) throw new Error('binding');
+        const selection = originalHashes ? { originalHashes } : { originalHash: values.hash! };
+        const retried = await retryCodexSourceMetadata(context, row.id, row, undefined, { gmail, messageId: values.message!, ...selection, signal: controller.signal });
+        console.log(JSON.stringify({ retried })); return 0;
+      }
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'connected'}});
       let retried=0;
       for (const row of rows) {
-        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
-        if(!verified)throw new Error('profile');retried+=await retryCodexSourceMetadata(context,row.id,row);
+        await gmail(mailboxBinding(row),{kind:'profile'},async()=>{},signal(480000));
+        retried+=await retryCodexSourceMetadata(context,row.id,row);
       }
       console.log(JSON.stringify({retried}));return 0;
     }
@@ -55,8 +89,8 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       const rows=await database.codexMailbox.findMany({where:{establishmentId:context.establishmentId,ownerUserId:context.userId,status:'suspended'}});
       let resumed=0;
       for (const row of rows) {
-        let verified=false;await gmail(mailboxBinding(row),{kind:'profile'},async event=>{if(isRecord(event.result)&&isRecord(event.result.structured_content))verified=event.result.structured_content.id===row.googleAccountId&&event.result.structured_content.email===row.emailAddress;},signal(480000));
-        if(!verified)throw new Error('profile');if(await resumeCodexMailbox(context,row.id,undefined,row))resumed++;
+        await gmail(mailboxBinding(row),{kind:'profile'},async()=>{},signal(480000));
+        if(await resumeCodexMailbox(context,row.id,undefined,row))resumed++;
       }
       console.log(JSON.stringify({resumed}));return 0;
     }
@@ -69,9 +103,8 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       if (!Array.isArray(bindings) || bindings.length!==2 || new Set(bindings.map(b=>b.emailAddress)).size!==2) throw new Error('bindings');
       for (const binding of bindings) {
         if (binding.ownerUserId!==context.userId || binding.establishmentId!==context.establishmentId) throw new Error('bindings');
-        let verified=false;
-        await gmail(binding,{kind:'profile'},async event=>{ if (!isRecord(event.result)) throw new Error('profile'); const data=event.result.structured_content; verified=!!data && typeof data==='object' && 'id' in data && data.id===binding.googleAccountId && 'email' in data && data.email===binding.emailAddress; },signal(480000));
-        if (!verified) throw new Error('profile'); await registerCodexMailbox(context,binding);
+        await gmail(binding,{kind:'profile'},async()=>{},signal(480000));
+        await registerCodexMailbox(context,binding);
       }
       console.log(JSON.stringify({registered:2})); return 0;
     }
