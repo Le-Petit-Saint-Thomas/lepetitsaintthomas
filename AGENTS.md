@@ -56,45 +56,12 @@ Keep this file for knowledge useful to almost every future agent session in this
 - `libs/mercurial/auth` retains browser-bound Google state/PKCE/nonce/fixed-JWKS verification and a signed proof bound to the exact fresh local Better Auth session. Its private provider accepts only the already-verified token/nonce; omit `nextCookies` so cookies cannot publish before proof checks. Legacy/managed OTP sessions need a fresh Google login. All auth work shares a 5s deadline with bounded unabortable DB operations. Synthetic builds must supply `MERCURIAL_URL` when env validation is skipped. The retired managed Auth project stays separate and unused; remove only its retained Pulumi reconciliation Command, never the business database.
 
 <!-- graft:start -->
-## Graft — repo context graph
 
-This repo is indexed in `graft/`: small linked markdown nodes that explain each
-system and carry exact file:line spans, kept in sync with the code through git.
+## Graft code navigation
 
-For ANY task here — understanding how something works, finding where code lives,
-or scoping a change — get context from the graph before grepping or opening
-source files. Re-ask freely (it's cheap) and reuse literal identifiers you
-already have (symbol, error string, file name) as the query. New to this repo?
-Run `graft map` first — a token-budgeted orientation (dir clusters, hubs,
-hotspots), no LLM, no key.
+Use the pinned CLI with `pnpm -w graft` from any workspace directory. Start with `pnpm -w graft map`, then `pnpm -w graft ask "<question>" --source`; use `--in apps/backend/` (or another scope) to narrow results. `skeleton <file>` lists an API and `callers <symbol>` traces dependencies. Confirm relevant source spans before editing; ranked query results are not exhaustive, so use `graft grep` or `rg` when you need every occurrence.
 
-- Run `graft ask "<your question>" --source` → ranked nodes with the relevant
-  code spans inlined (each hit's ≤8-line crux by default; `--full` for whole
-  definitions when the crux isn't enough). Match the tool to the task shape:
-  for understanding or editing, the top node IS the answer — cite its
-  `covers:` file:line spans and edit straight from `--source`. For
-  exhaustive tasks ("every occurrence / every caller of this pattern"), ranked
-  results are top-N, not complete — run `graft grep "<literal>"` instead
-  (exhaustive over indexed files, grouped by enclosing symbol), falling back
-  to raw `grep -rn` only for unindexed files.
-- `graft skeleton <file>` → every definition's signature + span, ~10× cheaper
-  than reading the file; use it to skim an API surface.
-- `graft callers <symbol>` gives precomputed, exact edges — who calls this.
-  Add `--direction out` for what it calls, or `--depth N` to walk
-  transitively for the full blast radius. For structural questions, skip
-  ranking and use this directly.
-- Or browse: `graft/INDEX.md` lists every node; follow the links.
-- Monorepos and folders of multiple repos rank fairly across sub-projects —
-  hits carry `[scope/]` labels naming which one they're from. Narrow with
-  `graft ask "<task>" --in <scope>/` once you know where you're working.
-
-If a returned span is truncated ("+N more lines"), open the file at that exact
-range before finalizing. Only open source files when a node genuinely lacks a
-needed detail, and then at the exact file:line the node points to — never
-re-read whole files.
-
-After big code changes, refresh the graph with `graft build` (deterministic,
-no API key, $0).
+The structural graph covers all apps, libs and infra without a model key. Run `pnpm -w graft build` after large changes or in a fresh checkout; queries refresh changed files automatically. `graft/` and `.graft/` stay local and gitignored. `.codex/config.toml` registers the project MCP server; README's "Code navigation with Graft" documents setup. Keep Graft in `tools/graft`: filtered pnpm installs also include root dev dependencies, so putting its native parsers at the root breaks app Docker builds. All Dockerfiles copy the tooling manifest only.
 <!-- graft:end -->
 
 Graft 0.21.1's automatic refresh can replace the hand-maintained block above and create `opencode.json`. Check `git diff` after queries and restore those generated wiring changes before committing unrelated work; keep the workspace CLI paths and Docker boundary notes intact.
