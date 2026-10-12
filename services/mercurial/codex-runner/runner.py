@@ -156,7 +156,9 @@ class Runner:
             # envelope, never a successful email body, can suspend the source.
             if (operation['kind'] == 'attachment' and item.get('status') == 'failed'
                     and error == 'GmailApiError: Failed to read attachment'
-                    and data == {'error_code': 'FORBIDDEN', 'error_data': {
+                    and item.get('error') in (None, 'GmailApiError: Failed to read attachment')
+                    and data == {**({'error': error} if item.get('error') is None else {}),
+                                 'error_code': 'FORBIDDEN', 'error_data': {
                         'type': 'google_api_error', 'code': 'RATE_LIMIT_EXCEEDED',
                         'message': 'Failed to read attachment', 'status': 'PERMISSION_DENIED',
                         'reason': 'RATE_LIMIT_EXCEEDED'}}):
