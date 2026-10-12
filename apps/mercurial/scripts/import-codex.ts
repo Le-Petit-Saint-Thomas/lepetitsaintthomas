@@ -6,6 +6,8 @@ Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <coll
   --document <id>               Guarded owner re-extraction of one nonusable document
   retry-source                  Profile-verified attachment metadata retry; previous failures and attempts retained
   --downloads <0..50> --attempts <0..6> --seconds <1..7200>
+  --until <UTC ISO timestamp>    Past whole-second cutoff for collect/daily; default latest 03:00 UTC
+                                First pass covers all mailbox years; subsequent passes continue the completed boundary
   --help                        No credentials or service connection needed
 Source failures and suspensions remain visible. No accounts, memberships or paid API fallbacks are created.`;
 export async function runCodexImportCli(args: string[]): Promise<number> {
@@ -16,12 +18,14 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
   const signal=(ms:number)=>AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]);
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' } } });
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: 'boolean' }, user: { type: 'string' }, establishment: { type: 'string' }, bindings: { type: 'string' }, document: { type: 'string' }, downloads: { type: 'string' }, attempts: { type: 'string' }, seconds: { type: 'string' }, until: { type: 'string' } } });
     if (values.help) { console.log(help); return 0; }
     const command = positionals[0];
     const limit = (raw: string | undefined, fallback: number, max: number) => { const n = raw === undefined ? fallback : Number(raw); if (!Number.isSafeInteger(n) || n < 0 || n > max) throw new Error('limits'); return n; };
     const downloads = limit(values.downloads,50,50), attempts = limit(values.attempts,6,6), seconds = limit(values.seconds,7200,7200);
     if (!seconds || positionals.length !== 1 || !values.user || !values.establishment || !['collect','drain','daily','register','resume','retry-source','reextract'].includes(command!)) throw new Error('arguments');
+    const collectionUntil=values.until ? new Date(values.until) : undefined;
+    if (values.until && (!['collect','daily'].includes(command!) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.000)?Z$/.test(values.until) || !Number.isFinite(collectionUntil!.getTime()) || collectionUntil!.getTime()<0 || collectionUntil!.getTime()>Date.now() || collectionUntil!.toISOString()!==values.until.replace(/Z$/,values.until.includes('.')?'Z':'.000Z'))) throw new Error('cutoff');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();
     const socketPath=process.env.MERCURIAL_CODEX_SOCKET,spoolPath=process.env.MERCURIAL_CODEX_SPOOL;
     if (!socketPath?.startsWith('/') || !spoolPath?.startsWith('/')) throw new Error('bridge');
@@ -80,7 +84,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
       console.log(JSON.stringify({processed:result.processed,pending:result.pending,suspended:result.suspended}));return result.suspended?3:0;
     }
     if (values.bindings || values.document) throw new Error('arguments');
-    const result=await runCodexDaily(context,{signal:controller.signal,gmail,infer,deadline:Date.now()+seconds*1000,maxDownloads:downloads,maxAttempts:attempts,mode:command as 'collect'|'drain'|'daily'});
+    const result=await runCodexDaily(context,{signal:controller.signal,gmail,infer,collectionUntil,deadline:Date.now()+seconds*1000,maxDownloads:downloads,maxAttempts:attempts,mode:command as 'collect'|'drain'|'daily'});
     console.log(JSON.stringify(result));return controller.signal.aborted?143:result.suspended?3:result.failures?2:0;
   } catch { console.error('Import quotidien interrompu. Vérifiez les connexions, la configuration et les erreurs dans Mercurial.');return controller.signal.aborted?143:1; }
   finally { if(deadlineTimer)clearTimeout(deadlineTimer);process.removeListener('SIGTERM',stop);process.removeListener('SIGINT',stop);await database?.$disconnect(); }

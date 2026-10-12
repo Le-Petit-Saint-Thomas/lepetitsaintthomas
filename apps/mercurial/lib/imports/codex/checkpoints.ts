@@ -34,9 +34,11 @@ const lost = () => new ExtractionError('suspended', 'Mailbox authorization or le
 const validId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200 && !/[\x00-\x1f]/.test(id);
 const safeErrors = new Set(['pdf_too_large','invalid_pdf','download_failed','storage_unavailable','invalid_response','source_failed','origin_conflict']);
 const validAck = (a: CodexAttachmentAcknowledgment) => a && isCodexAttachmentId(a.attachmentId) && validId(a.externalId) && (a.status === 'failed' ? a.documentId === null && !!a.errorCode && safeErrors.has(a.errorCode) : ['queued','duplicate'].includes(a.status) && validId(a.documentId) && !a.errorCode);
-export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId: string, work: (lease: CodexMailboxLease) => Promise<T>, options: { db?: PrismaClient; now?: Date; leaseMs?: number } = {}): Promise<T> {
+export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId: string, work: (lease: CodexMailboxLease) => Promise<T>, options: { db?: PrismaClient; now?: Date; leaseMs?: number; collectionUntil?: Date } = {}): Promise<T> {
   const db = await codexDatabase(options.db), token = randomUUID();
   const now = options.now ?? new Date();
+  const until = options.collectionUntil ?? now;
+  if (!Number.isFinite(until.getTime()) || until.getTime() < 0 || until > now || options.collectionUntil && until.getTime()%1000!==0) throw new ExtractionError('invalid_response','Invalid mailbox cutoff');
   const leaseMs = Math.min(7_260_000, options.leaseMs ?? 7_260_000);
   if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw lost();
   const state = await withMercurialTransaction(context, async tx => {
@@ -44,15 +46,13 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
     const row = rows[0];
     if (!row || row.status !== 'connected' || row.ownerUserId !== context.userId || row.nextAttemptAt > now || row.leaseUntil && row.leaseUntil > now) throw lost();
     await requireCodexOwner(tx, context, row.ownerUserId);
-    const establishment = await tx.$queryRaw<Array<{ historyMonths: number }>>`SELECT "historyMonths" FROM establishment WHERE id=${context.establishmentId}`;
-    const months = establishment[0]?.historyMonths;
-    if (!Number.isSafeInteger(months) || months < 1 || months > 120) throw lost();
     if (!row.windowStart || !row.windowEnd) {
-      const earliest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1));
-      const month = now.toISOString().slice(0, 7);
-      row.windowStart = !row.completedUntil || row.rescanMonth !== month ? earliest : new Date(Math.max(earliest.getTime(), row.completedUntil.getTime() - 7 * 86_400_000));
-      row.windowEnd = now; row.pageToken = null; row.enumerationDone = false;
+      // The first source pass covers the entire mailbox. Later passes continue
+      // from the durable boundary, independently of inventory display settings.
+      row.windowStart = row.completedUntil ?? new Date(0);
+      row.windowEnd = until; row.pageToken = null; row.enumerationDone = false;
     }
+    if (row.windowEnd > until || row.windowStart > row.windowEnd) throw lost();
     const count = await tx.$executeRaw`UPDATE codex_mailbox SET "leaseToken"=${token},"leaseUntil"=${new Date(now.getTime()+leaseMs)},revision=revision+1,attempts=attempts+1,"syncState"='running',"lastAttemptedSyncAt"=${now},"windowStart"=${row.windowStart},"windowEnd"=${row.windowEnd},"pageToken"=${row.pageToken},"enumerationDone"=${row.enumerationDone},"updatedAt"=NOW() WHERE id=${mailboxId} AND "establishmentId"=${context.establishmentId} AND revision=${row.revision}`;
     if (count !== 1) throw lost();
     return { ...row, revision: row.revision + 1 };

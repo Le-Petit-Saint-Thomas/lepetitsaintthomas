@@ -196,6 +196,18 @@ After those gates, the reviewed saved refreshed scheduler-only plan applied one 
 
 Production has not been erased. The enabled daily importer continues the preserved backlog. Any future reset requires a fresh stopped-writer recovery of the then-current state.
 
+## Full mailbox rebuild
+
+Codex collection covers every mailbox year on its first pass and resumes durable pagination within its frozen window. Inventory `historyMonths` does not bound that source search. The default daily upper boundary is the latest **03:00 UTC**, including delayed or manual dispatches. Subsequent windows continue from the completed cutoff. Gmail searches include all folders and use epoch seconds; their one-second lower overlap cannot reimport an acknowledged message/part. Explicit operator cutoffs must be past whole-second UTC timestamps.
+
+An authorized complete application reset includes all twenty-two application tables, accounts, sessions, establishment settings, source checkpoints and private invoice originals. Retain the schema and every genuine applied migration. First suspend the managed calendar, drain workers, obtain a stopped-writer snapshot, verify all originals (including unindexed storage objects), restore all twenty-three table fingerprints in isolation with the exact compatible image, and verify the encrypted recovery archive. Scope original deletion to Mercurial's `invoice-docs/` keys, retaining other storage and service infrastructure. Record zero rows and zero old objects before reconstruction.
+
+Fresh Google sign-in must establish the new authenticated owner and workspace through the ordinary application flow. Reconcile the protected Codex bindings to that verified owner through Pulumi, then use `register` to check both selected Google profiles. Do not fabricate an authenticated user or restore old sessions to start the rebuild.
+
+Run repeated bounded `collect` batches with the same explicit cutoff, for example `--until 2026-10-12T03:00:00.000Z`. Require **both** selected mailbox checkpoints to have `completedUntil` at that boundary, no frozen window, and no queued or suspended source messages. The CLI's `pending` counts extraction tasks, so zero pending does not establish source completion. Continue bounded `drain` batches for the durable originals; preserve held observations, exhausted failures and all pricing evidence rules. Collection time limits defer unstarted work without spending retries or rewinding cursors. Genuine provider failures and authorization suspensions retain their existing handling.
+
+Re-enable the calendar through its reviewed saved refreshed Pulumi plan after source collection and installed-runtime checks pass. Record the actual next **03:00 UTC** firing. A remaining historical extraction queue is still unfinished rebuild work; never describe it as fully extracted.
+
 ## Selected owner re-extraction
 
 Ordinary retry resumes eligible failed/suspended work; reassessment applies the current validator to saved indeterminate observations without a provider call. A completed held document needs the explicit operator `reextract` operation to obtain a fresh observation from its unchanged private original. Run it from the frozen qualified checkout with Node 22, root-pinned pnpm and the matching private runtime configuration. The standalone image does not include the development CLI. Resolve the actual document, owner user and establishment IDs privately; `--user` must have a current owner membership in that establishment. Keep receipt files private:

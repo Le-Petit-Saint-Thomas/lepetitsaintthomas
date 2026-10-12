@@ -133,19 +133,40 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
       expect((await lease.pendingMessages()).map(m => m.gmailMessageId)).toEqual(['one']);
     }, { db });
   });
-  it('late mail monthly rescan and seven day overlap use frozen ranges', async () => {
+  it('starts at the first mailbox message and continues exactly from the completed cutoff across months', async () => {
     const first = new Date('2027-01-10T03:00:00Z');
     await withCodexMailboxLease(context, binding.mailboxId, async lease => {
-      expect(lease.window.start.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+      expect(lease.window.start.toISOString()).toBe('1970-01-01T00:00:00.000Z');
       await lease.persistSearchPage([], null); await lease.completeWindow();
     }, { db, now: first });
     await withCodexMailboxLease(context, binding.mailboxId, async lease => {
-      expect(lease.window.start.toISOString()).toBe('2027-01-03T03:00:00.000Z');
+      expect(lease.window.start.toISOString()).toBe('2027-01-10T03:00:00.000Z');
       await lease.persistSearchPage([], null); await lease.completeWindow();
     }, { db, now: new Date('2027-01-11T03:00:00Z') });
     await withCodexMailboxLease(context, binding.mailboxId, async lease => {
-      expect(lease.window.start.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+      expect(lease.window.start.toISOString()).toBe('2027-01-11T03:00:00.000Z');
     }, { db, now: new Date('2027-02-01T03:00:00Z') });
+  });
+  it('freezes the requested historical cutoff independently of the current lease clock', async () => {
+    const cutoff = new Date('2027-01-10T03:00:00Z');
+    await withCodexMailboxLease(context,binding.mailboxId,async lease=>{
+      expect(lease.window).toEqual({start:new Date(0),end:cutoff});
+      await lease.persistSearchPage(['unfinished'],null);
+    },{db,now:new Date('2027-01-10T09:00:00Z'),...{collectionUntil:cutoff}});
+    await withCodexMailboxLease(context,binding.mailboxId,async lease=>{
+      expect(lease.window).toEqual({start:new Date(0),end:cutoff});
+    },{db,now:new Date('2027-01-11T03:00:00Z')});
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({completedUntil:null,leaseToken:null,windowEnd:cutoff});
+  });
+  it('rejects a fractional-second cutoff before acquiring or changing a mailbox lease',async()=>{
+    const before=await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}});
+    await expect(withCodexMailboxLease(context,binding.mailboxId,async()=>undefined,{db,now:new Date('2027-01-10T09:00:00Z'),...{collectionUntil:new Date('2027-01-10T03:00:00.123Z')}})).rejects.toThrow();
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toEqual(before);
+  });
+  it('preserves a frozen window when an explicit cutoff would shorten it',async()=>{
+    const before=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{windowStart:new Date(0),windowEnd:new Date('2027-01-10T09:00:00Z'),pageToken:'retained-page'}});
+    await expect(withCodexMailboxLease(context,binding.mailboxId,async()=>undefined,{db,now:new Date('2027-01-11T03:00:00Z'),collectionUntil:new Date('2027-01-10T03:00:00Z')})).rejects.toThrow();
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toEqual(before);
   });
   it('acknowledgment requires the committed tenant source, and another lease cannot run', async () => {
     await withCodexMailboxLease(context, binding.mailboxId, async lease => {
