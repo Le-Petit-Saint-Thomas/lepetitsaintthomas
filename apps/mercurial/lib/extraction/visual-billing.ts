@@ -1016,11 +1016,14 @@ function nativeRecipientsAgree(invoice: ExtractedInvoice, record: BuyerPostalIde
 export function nativeBuyerLegalCorroboration(invoice: ExtractedInvoice, identity?: AssessmentIdentity): boolean {
   const matches = identity?.buyerPostalIdentities?.filter(record => matchesBuyerName(invoice.buyer.name?.value, record.buyerNames)) ?? [];
   const exact = matches.filter(record => record.buyerNames.some(name => exactName(name) === exactName(invoice.buyer.name?.value ?? "")));
-  const records = exact.length ? exact : matches;
-  if (!records.some(record => record.legalIds?.length)) return true;
-  if (records.length !== 1 || !invoice.number?.value || !invoice.sourceContext || !invoice.pages.length
+  const candidates = matches.length > 1 && sameBuyerLegalIdentity(matches) ? matches : exact.length ? exact : matches;
+  if (!candidates.some(record => record.legalIds?.length)) return true;
+  if (!invoice.number?.value || !invoice.sourceContext || !invoice.pages.length
     || !invoice.pages.every(page => invoice.sourceContext!.exclusivePages.includes(page)
       && invoice.sourceContext!.nativePages.some(native => native.page === page && native.text.trim()))) return false;
+  const records = candidates.length > 1 && sameBuyerLegalIdentity(candidates)
+    ? candidates.filter(record => nativeRecipientsAgree(invoice, record, [], [], [], true)) : candidates;
+  if (records.length !== 1) return false;
   return nativeRecipientsAgree(invoice, records[0]!, [], [], [], true);
 }
 
@@ -1049,7 +1052,7 @@ export function visualBillingCorroboration(invoice: ExtractedInvoice, identity: 
   const billing = review.panels.filter(panel => review.selectedBillingPanelIds.includes(panel.id));
   const matches = configured.data.buyerPostalIdentities?.filter(record => matchesBuyerName(buyerName, record.buyerNames)) ?? [];
   const exact = matches.filter(record => record.buyerNames.some(name => exactName(name) === buyerName));
-  const candidates = exact.length ? exact : matches;
+  const candidates = matches.length > 1 && sameBuyerLegalIdentity(matches) ? matches : exact.length ? exact : matches;
   // Overlapping configured aliases do not make two confirmed spellings the
   // same address. The complete printed recipient must select exactly one.
   const records = candidates.length > 1 && sameBuyerLegalIdentity(candidates)

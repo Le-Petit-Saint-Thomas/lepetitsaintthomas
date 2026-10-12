@@ -352,7 +352,7 @@ export function nativeCustomerBoxBilling(invoice: ExtractedInvoice, identity?: A
   const box = invoiceCustomerBox(page.text, invoice.number.value, invoice.date.value);
   const matches = identity.buyerPostalIdentities?.filter(record => matchesBuyerName(invoice.buyer.name!.value, record.buyerNames)) ?? [];
   const exact = matches.filter(record => record.buyerNames.some(name => canonical(name) === canonical(invoice.buyer.name!.value)));
-  const candidates = exact.length ? exact : matches;
+  const candidates = matches.length > 1 && sameBuyerLegalIdentity(matches) ? matches : exact.length ? exact : matches;
   const records = candidates.length > 1 && sameBuyerLegalIdentity(candidates) ? candidates.filter(record => box && record.addressLines.length === 2
     && record.addressLines.every((address, index) => canonical(address) === canonical(box.recipient[index + 1]!))) : candidates;
   if (!box || records.length > 1 || matches.length > 0 && records.length !== 1

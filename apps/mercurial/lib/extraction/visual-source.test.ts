@@ -50,6 +50,41 @@ describe("complete ancillary fields grouped in one visual frame", () => {
         panels: [], selectedIssuerPanelIds: [], selectedBillingPanelIds: [], issues: [] } };
   }
 
+  it.each(["du01/09/2026", "du 01/09/2026"])("binds the whole detached date %s to its adjacent native reference", quote => {
+    const current = structuredClone(invoice);
+    current.sourceContext!.nativePages = [{ page: 1, text: "Facture SYN-2026-001 | Livraison du : 01/09/26\ndu 01/09/2026\nProduit synthétique" }];
+    const visual = observation(quote), before = JSON.stringify(visual);
+    expect(hasVisualSourceOwnership(current, visual)).toBe(true);
+    expect(JSON.stringify(visual)).toBe(before);
+    expect(hasVisualSourceOwnership(current, observation(quote, false))).toBe(false);
+  });
+
+  it.each([true, false])("never lets a du-date anchor a date-shaped invoice number (native header: %s)", header => {
+    const current = structuredClone(invoice); current.number = printed("01/09/2026");
+    current.sourceContext!.nativePages = [{ page: 1, text: `${header ? "Facture N° 01/09/2026\n" : ""}du 01/09/2026` }];
+    const visual = observation("du 01/09/2026", false); visual.review.invoiceNumber = current.number.value;
+    expect(hasVisualSourceOwnership(current, visual)).toBe(false);
+    visual.review.frameEvidence.unshift({ page: 1, rectangle, quote: "Facture N° 01/09/2026" });
+    expect(hasVisualSourceOwnership(current, visual)).toBe(header);
+    visual.review.frameEvidence[1]!.quote = "du 01/09/2026 Client Autre";
+    expect(hasVisualSourceOwnership(current, visual)).toBe(false);
+  });
+
+  it.each([
+    ["du 02/09/2026", "Facture SYN-2026-001\ndu 01/09/2026"],
+    ["du 01/09/2026 Client Autre", "Facture SYN-2026-001\ndu 01/09/2026 Client Autre"],
+    ["du 01/09/2026", "Facture OTHER-2026-002\ndu 01/09/2026"],
+    ["du 01/09/2026", "Facture SYN-2026-001\nClient Autre\ndu 01/09/2026"],
+    ["du 01/09/2026", "Facture SYN-2026-001 | Client Autre\ndu 01/09/2026"],
+    ["du 01/09/2026", "Facture SYN-2026-001 | Livraison du : 02/09/26\ndu 01/09/2026"],
+    ["du 01/09/2026", "Facture SYN-2026-001\ndu 01/09/2026\nFacture SYN-2026-001\ndu 01/09/2026"],
+    ["du 01/09/2026", "du 01/09/2026"],
+    ["du 01/09/2026", ""],
+  ])("keeps an unbound or incomplete detached date %s rejected", (quote, text) => {
+    const current = structuredClone(invoice); current.sourceContext!.nativePages = [{ page: 1, text }];
+    expect(hasVisualSourceOwnership(current, observation(quote))).toBe(false);
+  });
+
   it("binds a complete reference and date frame without a weaker separate anchor", () => {
     expect(hasVisualSourceOwnership(invoice, observation("FACTURE N° SYN-2026-001 - DATE : 01/09/2026", false))).toBe(true);
     expect(hasVisualSourceOwnership(invoice, observation("FACTURE N° SYN-2026-001 - DATE : 02/09/2026", false))).toBe(false);

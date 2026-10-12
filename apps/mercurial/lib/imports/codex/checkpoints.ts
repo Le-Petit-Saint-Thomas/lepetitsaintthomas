@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CodexMailbox, PrismaClient } from '@lpst/mercurial-database';
 import type { AccessContext } from '../../contracts';
 import type { CodexMailboxBinding } from '../../codex/contracts';
-import { isCodexAttachmentId } from '../../codex/contracts';
+import { CODEX_MAX_RAW_MESSAGE_BYTES, isCodexAttachmentId } from '../../codex/contracts';
 import { codexDatabase, mailboxBinding, requireCodexOwner } from '../../codex/bindings';
 import { withMercurialTransaction, type MercurialTransaction } from '../../mercurial/data';
 import { ExtractionError } from '../../extraction/errors';
@@ -20,7 +20,7 @@ export interface CodexMailboxLease {
   window: { start: Date; end: Date }; readonly pageToken: string | null; readonly enumerationDone: boolean;
   assertActive(tx?: MercurialTransaction): Promise<void>;
   persistSearchPage(messageIds: readonly string[], nextPageToken: string | null): Promise<void>;
-  beginMessage(messageId: string, attachmentIds: readonly string[]): Promise<void>;
+  beginMessage(messageId: string, attachmentIds: readonly string[], rawOriginal?: { attachmentId: string; previousMetadataId: string; hash: string; byteSize: number; pages: number }): Promise<void>;
   messageAcknowledgments(messageId: string): Promise<CodexAttachmentAcknowledgment[]>;
   recoveredOriginal(messageId: string): Promise<Array<{ attachmentId: string; hash: string; byteSize: number }> | null>;
   recordAttachment(messageId: string, attachment: CodexAttachmentAcknowledgment): Promise<void>;
@@ -90,7 +90,7 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
     async pendingMessages() {
       return withMercurialTransaction(context, async tx => { await assertActive(tx); return tx.codexMessage.findMany({ where: { establishmentId: context.establishmentId, mailboxId, status: 'queued', nextAttemptAt: { lte: new Date() } }, select: { gmailMessageId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 100 }); }, db);
     },
-    async beginMessage(messageId, attachmentIds) {
+    async beginMessage(messageId, attachmentIds, rawOriginal) {
       if (!validId(messageId) || attachmentIds.length > 200 || !attachmentIds.every(isCodexAttachmentId) || new Set(attachmentIds).size !== attachmentIds.length) throw new Error('Invalid attachment manifest');
       await mutate(async tx => {
         const row = await tx.codexMessage.findUniqueOrThrow({ where: { establishmentId_mailboxId_gmailMessageId: { establishmentId: context.establishmentId, mailboxId, gmailMessageId: messageId } } });
@@ -100,12 +100,25 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
           // There is no safe mapping from an accepted legacy locator to a MIME part.
           // Upgrade only an entirely unacknowledged, complete legacy manifest once.
           const previous = row.expectedAttachments;
-          if (!Array.isArray(previous) || !previous.length || previous.length !== attachmentIds.length
+          const rawUpgrade = rawOriginal && Array.isArray(previous) && previous.length === 1 && attachmentIds.length === 1
+            && previous[0] === rawOriginal.previousMetadataId && /^unsupported-[a-f0-9]{64}$/.test(rawOriginal.previousMetadataId)
+            && attachmentIds[0] === rawOriginal.attachmentId && isCodexMimePartIdentity(rawOriginal.attachmentId)
+            && /^[a-f0-9]{64}$/.test(rawOriginal.hash) && Number.isSafeInteger(rawOriginal.byteSize) && rawOriginal.byteSize >= 5 && rawOriginal.byteSize <= CODEX_MAX_RAW_MESSAGE_BYTES
+            && Number.isSafeInteger(rawOriginal.pages) && rawOriginal.pages > 0 && Array.isArray(row.acknowledgments) && row.acknowledgments.length === 0
+            && row.attempts < 3 && Array.isArray(history) && history.length < 3
+            && history.every(entry => isRecord(entry) && entry.version === 1 && ['attachment_metadata_retry','attachment_identity_upgrade','original_pdf_retry'].includes(String(entry.reason)));
+          if (rawUpgrade && Array.isArray(history)) {
+            history = [...history, { version: 1, reason: 'original_pdf_retry', actorUserId: context.userId, at: new Date().toISOString(), bindingRevision: state.bindingRevision, binding: mailboxBinding(state),
+              originals: [{ attachmentId: rawOriginal.attachmentId, hash: rawOriginal.hash, byteSize: rawOriginal.byteSize, pages: rawOriginal.pages }],
+              previous: { status: row.status, attempts: row.attempts, revision: row.revision, expectedAttachments: previous, acknowledgments: row.acknowledgments, lastErrorCode: row.lastErrorCode, nextAttemptAt: row.nextAttemptAt.toISOString(), updatedAt: row.updatedAt.toISOString() } }];
+          } else {
+            if (!Array.isArray(previous) || !previous.length || previous.length !== attachmentIds.length
             || !previous.every(id => isCodexAttachmentId(id) && isLegacyCodexLocator(id)) || new Set(previous).size !== previous.length
             || !attachmentIds.every(isCodexMimePartIdentity) || !Array.isArray(row.acknowledgments) || row.acknowledgments.length !== 0 || row.attempts >= 3
             || !Array.isArray(history) || history.length >= 3 || !history.every(entry => isRecord(entry) && entry.version === 1 && entry.reason === 'attachment_metadata_retry')) throw lost();
-          history = [...history, { version: 1, reason: 'attachment_identity_upgrade', actorUserId: context.userId, at: new Date().toISOString(), bindingRevision: state.bindingRevision, binding: mailboxBinding(state),
-            previous: { status: row.status, attempts: row.attempts, revision: row.revision, expectedAttachments: previous, acknowledgments: row.acknowledgments, lastErrorCode: row.lastErrorCode, nextAttemptAt: row.nextAttemptAt.toISOString(), updatedAt: row.updatedAt.toISOString() } }];
+            history = [...history, { version: 1, reason: 'attachment_identity_upgrade', actorUserId: context.userId, at: new Date().toISOString(), bindingRevision: state.bindingRevision, binding: mailboxBinding(state),
+              previous: { status: row.status, attempts: row.attempts, revision: row.revision, expectedAttachments: previous, acknowledgments: row.acknowledgments, lastErrorCode: row.lastErrorCode, nextAttemptAt: row.nextAttemptAt.toISOString(), updatedAt: row.updatedAt.toISOString() } }];
+          }
         }
         const changed = await tx.$executeRaw`UPDATE codex_message SET "expectedAttachments"=${JSON.stringify(attachmentIds)}::jsonb,"recoveryHistory"=${JSON.stringify(history)}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${row.id} AND "establishmentId"=${context.establishmentId} AND "mailboxId"=${mailboxId} AND revision=${row.revision}`;
         if (changed !== 1) throw lost();

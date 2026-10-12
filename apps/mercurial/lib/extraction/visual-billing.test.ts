@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssessmentIdentity, ExtractedInvoice, VisualPartyReview } from "../contracts";
 import { printed, syntheticInvoice, syntheticLine } from "../test-fixtures/mercurial";
-import { issuerName, label, neutralInvoiceMetadata, neutralPayment, visualBillingCorroboration } from "./visual-billing";
+import { issuerName, label, nativeBuyerLegalCorroboration, neutralInvoiceMetadata, neutralPayment, visualBillingCorroboration } from "./visual-billing";
 import { hasSupportedInvoiceBilling } from "./billing-support";
 import { hasVisualSourceOwnership } from "./visual-source";
 
@@ -464,6 +464,38 @@ it("matches an approved name even when it is the second alias in the same postal
   expect(visualBillingCorroboration(fixture(), configured).supported).toBe(true);
 });
 describe("source-selected configured postal spellings", () => {
+  it.each(["visual", "native"] as const)("lets a unique complete postal record precede exact alias preference in %s billing", mode => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerNames = ["Restaurant St Thomas", "Saint Thomas"];
+    const first = configured.buyerPostalIdentities![0]!;
+    first.buyerNames = ["Restaurant St Thomas"]; first.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    configured.buyerPostalIdentities!.push({ ...structuredClone(first), version: "synthetic-family-spelling", buyerNames: ["Saint Thomas"], addressLines: ["12 rue des Test", "75001 Ville Exemple"] });
+    invoice.buyer.name = printed("Restaurant St Thomas");
+    buyer(invoice).lines[1]!.text = "Restaurant St Thomas"; buyer(invoice).lines[3]!.text = "12 rue des Test";
+    native(invoice).text = native(invoice).text.replace("Restaurant synthétique", "Restaurant St Thomas").replace("12 rue des Tests", "12 rue des Test").replace("\nRestaurant St Thomas", "\nFacturé à :\nRestaurant St Thomas");
+    const before = JSON.stringify(invoice);
+    if (mode === "visual") expect(visualBillingCorroboration(invoice, configured)).toEqual({ supported: true, identityVersion: "synthetic-family-spelling", reasons: [] });
+    else { delete invoice.visualPartyObservation; invoice.evidence.push(...invoice.sourceContext!.nativePages); expect(nativeBuyerLegalCorroboration(invoice, configured)).toBe(true); }
+    if (mode === "visual") expect(JSON.stringify(invoice)).toBe(before);
+  });
+  it.each(["different legal identity", "different country", "two matching records", "no matching address", "extra recipient", "unapproved family", "uncertain inspection"])("does not resolve exact/family postal candidates with %s", mode => {
+    const configured = structuredClone(identity), invoice = fixture();
+    configured.buyerNames = ["Restaurant St Thomas", "Saint Thomas", "Restaurant voisin"];
+    const first = configured.buyerPostalIdentities![0]!;
+    first.buyerNames = ["Restaurant St Thomas"]; first.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];
+    const second = { ...structuredClone(first), version: "synthetic-family-spelling", buyerNames: ["Saint Thomas"], addressLines: ["12 rue des Test", "75001 Ville Exemple"] };
+    configured.buyerPostalIdentities!.push(second);
+    invoice.buyer.name = printed("Restaurant St Thomas"); buyer(invoice).lines[1]!.text = "Restaurant St Thomas"; buyer(invoice).lines[3]!.text = "12 rue des Test";
+    native(invoice).text = native(invoice).text.replace("Restaurant synthétique", "Restaurant St Thomas").replace("12 rue des Tests", "12 rue des Test");
+    if (mode === "different legal identity") second.legalIds = [{ kind: "fr_vat", value: "FR00987654321" }];
+    if (mode === "different country") second.countryNames = ["Belgique"];
+    if (mode === "two matching records") first.addressLines = [...second.addressLines];
+    if (mode === "no matching address") second.addressLines[0] = "13 rue des Test";
+    if (mode === "extra recipient") buyer(invoice).lines.push({ text: "Camille Autre", tag: "other" });
+    if (mode === "unapproved family") second.buyerNames = ["Restaurant voisin"];
+    if (mode === "uncertain inspection") review(invoice).issues.push("Unresolved source identity");
+    expect(visualBillingCorroboration(invoice, configured).supported).toBe(false);
+  });
   it.each(["12 rue des Tests", "12 rue des Test"])("selects the unique complete configured address %s for an overlapping name", address => {
     const configured = structuredClone(identity), invoice = fixture();
     configured.buyerPostalIdentities![0]!.legalIds = [{ kind: "fr_vat", value: "FR00123456789" }];

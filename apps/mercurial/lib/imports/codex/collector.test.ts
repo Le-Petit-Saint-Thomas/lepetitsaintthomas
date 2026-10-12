@@ -10,6 +10,8 @@ import { enqueuePdf, processNextImport } from '../index';
 import { syntheticInvoice } from '../../test-fixtures/mercurial';
 import type { AccessContext } from '../../contracts';
 import type { CodexGmailClient, CodexGmailOperation, CodexMailboxBinding, CodexToolEvent } from '../../codex/contracts';
+import { syntheticInvoice as syntheticSourcePdf } from '../../testing/synthetic-pdf';
+import { codexPdfAttachments } from './attachment-metadata';
 vi.mock('../../auth-api', () => ({ requireApiSession: vi.fn() }));
 const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.MERCURIAL_TEST_DATABASE_URL) : undefined;
 (db ? describe : describe.skip)('subscription collector and worker (real PostgreSQL)', () => {
@@ -54,6 +56,65 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({where:{establishmentId:context.establishmentId}})).toMatchObject({externalId:codexExternalId(binding,'message-0','gmail-part:pdf-0')});
     expect(objects.size).toBe(1);
   });
+  it.each(['new','old-queued-unsupported'] as const)('collects one refused raw PDF with preserved durable progress (%s)', async scenario => {
+    const original = syntheticSourcePdf(), headerId = '<raw-collector@example.invalid>', calls: CodexGmailOperation[] = [];
+    const payload = { part_id: '', mime_type: 'multipart/mixed', headers: [{ name: 'Message-ID', value: headerId }], parts: [{ part_id: '0', mime_type: 'text/plain', filename: '', body: { size: 4 } }, { part_id: '1', filename: 'one.pdf', mime_type: 'file', read_attachment_supported: false, body: { size: original.length, attachment_id: 'refused-locator' } }] };
+    const previous = scenario === 'old-queued-unsupported' ? await db!.codexMessage.create({ data: { id: randomUUID(), establishmentId: context.establishmentId, mailboxId: binding.mailboxId, gmailMessageId: 'message-0', attempts: 1, expectedAttachments: [codexPdfAttachments(payload)[0]!.id] } }) : null;
+    const raw = Buffer.from(`Message-ID: ${headerId}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="raw"\r\n\r\n--raw\r\nContent-Type: text/plain\r\n\r\nBody\r\n--raw\r\nContent-Type: text/plain; name="one.pdf"\r\nContent-Disposition: attachment; filename="one.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n${original.toString('base64')}\r\n--raw--\r\n`).toString('base64url');
+    const client: CodexGmailClient = async (selected, op, consume) => {
+      calls.push(op);
+      if (op.kind !== 'message') return gmail()(selected, op, consume);
+      const data = op.format === 'raw' ? { id: op.messageId, raw } : { id: op.messageId, payload };
+      await consume({ tool: 'gmail.read_email', arguments: { link_id: selected.linkId, message_id: op.messageId, format: op.format ?? 'full' }, result: { structured_content: data } });
+    };
+    expect(await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: client, deadline: Date.now()+100000, maxDownloads: 50 })).toEqual({ downloaded: 1, failures: 0, suspended: false });
+    const hash = createHash('sha256').update(original).digest('hex');
+    expect(objects.get(hash)).toEqual(original);
+    expect(calls).toContainEqual({ kind: 'message', messageId: 'message-0', format: 'raw' });
+    expect(calls.some(c => c.kind === 'attachment')).toBe(false);
+    const after = await db!.codexMessage.findFirstOrThrow({ where: { mailboxId: binding.mailboxId } });
+    expect(after).toMatchObject({ status: 'completed', attempts: previous?.attempts ?? 0, expectedAttachments: ['gmail-part:1'], acknowledgments: [{ attachmentId: 'gmail-part:1', status: 'queued' }] });
+    if (previous) expect(after.recoveryHistory).toMatchObject([{ reason: 'original_pdf_retry', previous: { status: 'queued', attempts: previous.attempts, revision: previous.revision, expectedAttachments: previous.expectedAttachments, acknowledgments: [] }, originals: [{ attachmentId: 'gmail-part:1', hash, byteSize: original.length, pages: 1 }] }]);
+    expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } })).toMatchObject({ status: 'connected' });
+    expect(await db!.mercurialDocumentOrigin.findFirstOrThrow({ where: { establishmentId: context.establishmentId } })).toMatchObject({ externalId: codexExternalId(binding, 'message-0', 'gmail-part:1') });
+  });
+  it.each(['accepted','failed'] as const)('finishes an existing raw source %s receipt without fetching its original again', async scenario => {
+    const original = syntheticSourcePdf(), calls: CodexGmailOperation[] = [];
+    const payload = { part_id: '', mime_type: 'multipart/mixed', headers: [{ name: 'Message-ID', value: '<durable@example.invalid>' }], parts: [{ part_id: '0', mime_type: 'text/plain', filename: '', body: { size: 4 } }, { part_id: '1', filename: 'one.pdf', mime_type: 'file', read_attachment_supported: false, body: { size: original.length, attachment_id: 'refused-locator' } }] };
+    const attachmentId = scenario === 'accepted' ? 'gmail-part:1' : codexPdfAttachments(payload)[0]!.id;
+    const externalId = codexExternalId(binding, 'message-0', attachmentId);
+    const receipt = scenario === 'accepted' ? await enqueuePdf({ context, bytes: original, filename: 'one.pdf', origin: { kind: 'gmail', externalId, connectionId: null } }, deps()) : null;
+    const acknowledgment = receipt ? { attachmentId, externalId, documentId: receipt.documentId, status: 'queued' } : { attachmentId, externalId, documentId: null, status: 'failed', errorCode: 'invalid_response' };
+    const before = await db!.codexMessage.create({ data: { id: randomUUID(), establishmentId: context.establishmentId, mailboxId: binding.mailboxId, gmailMessageId: 'message-0', attempts: 1, expectedAttachments: [attachmentId], acknowledgments: [acknowledgment] } });
+    const origins = await db!.mercurialDocumentOrigin.findMany({ where: { establishmentId: context.establishmentId } });
+    const tasks = await db!.mercurialImportTask.findMany({ where: { establishmentId: context.establishmentId } });
+    const client: CodexGmailClient = async (selected, op, consume) => {
+      calls.push(op);
+      if (op.kind !== 'message') return gmail()(selected, op, consume);
+      if (op.format === 'raw') throw new ExtractionError('suspended', 'Quota while fetching a durable original');
+      await consume({ tool: 'gmail.read_email', arguments: { link_id: selected.linkId, message_id: op.messageId, format: 'full' }, result: { structured_content: { id: op.messageId, payload } } });
+    };
+    expect(await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: client, deadline: Date.now()+100000, maxDownloads: 50 })).toEqual({ downloaded: 0, failures: scenario === 'failed' ? 1 : 0, suspended: false });
+    expect(calls.some(op => op.kind === 'attachment' || op.kind === 'message' && op.format === 'raw')).toBe(false);
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: before.id } })).toMatchObject({ status: scenario === 'accepted' ? 'completed' : 'failed', attempts: before.attempts, expectedAttachments: before.expectedAttachments, acknowledgments: before.acknowledgments, recoveryHistory: before.recoveryHistory });
+    expect(await db!.mercurialDocumentOrigin.findMany({ where: { establishmentId: context.establishmentId } })).toEqual(origins);
+    expect(await db!.mercurialImportTask.findMany({ where: { establishmentId: context.establishmentId } })).toEqual(tasks);
+    expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } })).toMatchObject({ status: 'connected' });
+  });
+  it('raw source budget expiry preserves its queued receipt and retry count', async () => {
+    const original = syntheticSourcePdf(), payload = { part_id: '', mime_type: 'file', filename: 'one.pdf', read_attachment_supported: false, headers: [{ name: 'Message-ID', value: '<budget@example.invalid>' }], body: { attachment_id: 'refused-locator', size: original.length } };
+    const client: CodexGmailClient = async (selected, op, consume, signal) => {
+      if (op.kind !== 'message') return gmail()(selected, op, consume, signal);
+      if (op.format === 'raw') await new Promise<void>((_, reject) => {
+        const stopped = () => reject(new ExtractionError('timeout', 'Raw source budget expired'));
+        signal!.addEventListener('abort', stopped, { once: true }); if (signal!.aborted) stopped();
+      });
+      await consume({ tool: 'gmail.read_email', arguments: { link_id: selected.linkId, message_id: op.messageId, format: 'full' }, result: { structured_content: { id: op.messageId, payload } } });
+    };
+    expect(await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: client, deadline: Date.now()+5000, maxDownloads: 50 })).toEqual({ downloaded: 0, failures: 0, suspended: false });
+    expect(await db!.codexMessage.findFirstOrThrow({ where: { mailboxId: binding.mailboxId } })).toMatchObject({ status: 'queued', attempts: 0, acknowledgments: [], expectedAttachments: null, recoveryHistory: [] });
+    expect(objects.size).toBe(0);
+  }, 15000);
   it('keeps a recovered source held when its freshly downloaded original differs from the audited hash', async () => {
     const history = [{ version: 1, reason: 'original_pdf_retry', binding, originals: [{ attachmentId: 'gmail-part:pdf-0', hash: createHash('sha256').update(bytes).digest('hex'), byteSize: bytes.length, pages: 1 }] }];
     await db!.codexMessage.create({ data: { id: randomUUID(), establishmentId: context.establishmentId, mailboxId: binding.mailboxId, gmailMessageId: 'message-0', expectedAttachments: ['gmail-part:pdf-0'], recoveryHistory: history } });

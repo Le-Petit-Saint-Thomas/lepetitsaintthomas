@@ -126,6 +126,31 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result,dict(done=True))
         self.assertEqual(observed,[('tool',event)])
 
+    def test_raw_message_binds_representation_and_bounded_complete_bytes(self):
+        import base64
+        operation=dict(kind='message',messageId='synthetic-message',format='raw')
+        args=dict(link_id='link_test',message_id=operation['messageId'],format='raw')
+        self.assertEqual(expected_args(self.binding,operation),args)
+        raw=base64.urlsafe_b64encode(b'Message-ID: <synthetic@example.invalid>\r\n\r\ncomplete source').decode().rstrip('=')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.read_email',arguments=args,result=dict(structured_content=dict(id=operation['messageId'],raw=raw))))
+        self.assertTrue(self.runner().tool_event(event,manifest))
+        for size in [1,2,3]:
+            padded=base64.urlsafe_b64encode(b'A'*size).decode()
+            for value in [padded,padded.rstrip('=')]:
+                event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=value)
+                self.assertTrue(self.runner().tool_event(event,manifest))
+        for value in ['AB==','AA=','AAA==','AAAA=','AA===']:
+            event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=value)
+            with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+        for data in [dict(id='foreign',raw=raw),dict(id=operation['messageId'],raw=None),dict(id=operation['messageId'],raw='!invalid!'),dict(id=operation['messageId'],raw='A'),dict(id=operation['messageId'],raw=base64.urlsafe_b64encode(b'x'*750001).decode().rstrip('='))]:
+            with self.subTest(data_size=len(str(data.get('raw')))):
+                event['item']['result']['structured_content']=data
+                with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+        event['item']['result']['structured_content']=dict(id=operation['messageId'],raw=raw)
+        event['item']['arguments']=dict(args,format='full')
+        with self.assertRaises(RequestFailure):self.runner().tool_event(event,manifest)
+
     async def test_bound_attachment_service_failures_are_retryable_without_changing_auth_classification(self):
         operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
         manifest=dict(kind='gmail',binding=self.binding,operation=operation)
@@ -174,6 +199,89 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(kind=kind,failure=failure):
                     with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,dict(kind='gmail',binding=self.binding,operation=dict(kind=kind,messageId='synthetic-message')))
                     self.assertEqual(error.exception.code,'invalid_response')
+
+    async def test_bound_google_attachment_rate_limit_suspends_only_for_complete_envelope(self):
+        operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        data=dict(type='google_api_error',code='RATE_LIMIT_EXCEEDED',message='Failed to read attachment',
+                  status='PERMISSION_DENIED',reason='RATE_LIMIT_EXCEEDED')
+        envelope=dict(error_code='FORBIDDEN',error_data=data)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',
+            tool='gmail.read_attachment',arguments=expected_args(self.binding,operation),
+            error='GmailApiError: Failed to read attachment',result=dict(structured_content=envelope)))
+
+        self.child('print('+repr(json.dumps(event))+',flush=True)')
+        emitted=[]
+        async def emit(kind,value):emitted.append((kind,value))
+        with self.assertRaises(RequestFailure) as failure:
+            await self.runner().run_job(*self.job(kind='gmail',operation=operation),emit,asyncio.Event())
+        self.assertEqual(failure.exception.code,'suspended')
+        self.assertEqual(emitted,[])
+
+        for change in [dict(error_code='UNKNOWN'),dict(error_data=dict(data,code='UNKNOWN')),
+                       dict(error_data=dict(data,reason='UNKNOWN')),
+                       dict(error_data=dict(data,type='unknown')),
+                       dict(error_data=dict(data,status='UNKNOWN')),
+                       dict(error_data=dict(data,message='unsupported_attachment_type')),
+                       dict(error_data=None),dict(error_code='FORBIDDEN',error_data={})]:
+            with self.subTest(change=change):
+                event['item']['result']['structured_content']=dict(envelope,**change)
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+        event['item']['result']['structured_content']=envelope
+        event['item']['tool']='gmail.read_email'
+        with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+        self.assertEqual(failure.exception.code,'invalid_response')
+        event['item']['tool']='gmail.read_attachment'
+        for arguments in [dict(event['item']['arguments'],link_id='foreign'),
+                          dict(event['item']['arguments'],message_id='foreign'),
+                          dict(event['item']['arguments'],attachment_id='foreign')]:
+            with self.subTest(arguments=arguments):
+                event['item']['arguments']=arguments
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+
+    async def test_bound_google_attachment_rate_limit_inside_structured_content_suspends(self):
+        operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        error='GmailApiError: Failed to read attachment'
+        data=dict(type='google_api_error',code='RATE_LIMIT_EXCEEDED',message='Failed to read attachment',
+                  status='PERMISSION_DENIED',reason='RATE_LIMIT_EXCEEDED')
+        envelope=dict(error=error,error_code='FORBIDDEN',error_data=data)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',
+            tool='gmail.read_attachment',arguments=expected_args(self.binding,operation),
+            result=dict(structured_content=envelope)))
+
+        self.child('print('+repr(json.dumps(event))+',flush=True)')
+        emitted=[]
+        async def emit(kind,value):emitted.append((kind,value))
+        job_id,digest=self.job(kind='gmail',operation=operation)
+        with self.assertRaises(RequestFailure) as failure:
+            await self.runner().run_job(job_id,digest,emit,asyncio.Event())
+        self.assertEqual(failure.exception.code,'suspended')
+        self.assertEqual(emitted,[])
+        self.assertEqual(json.loads((self.receipts/job_id/'receipt.json').read_text())['outcome'],'suspended')
+
+        for change in [dict(error='Other failure'),dict(extra='unexpected'),
+                       dict(error_data=dict(data,reason='UNKNOWN'))]:
+            with self.subTest(change=change):
+                event['item']['result']['structured_content']=dict(envelope,**change)
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+        event['item']['result']['structured_content']=envelope
+        event['item']['error']='Other failure'
+        with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+        self.assertEqual(failure.exception.code,'invalid_response')
+        del event['item']['error']
+        for field in ['tool','link_id','message_id','attachment_id']:
+            original=event['item']['tool'] if field == 'tool' else event['item']['arguments'][field]
+            if field == 'tool':event['item']['tool']='gmail.read_email'
+            else:event['item']['arguments'][field]='foreign'
+            with self.subTest(field=field):
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+            if field == 'tool':event['item']['tool']=original
+            else:event['item']['arguments'][field]=original
 
     async def test_successful_email_text_cannot_be_classified_as_a_service_failure(self):
         operation=dict(kind='message',messageId='synthetic-message')
