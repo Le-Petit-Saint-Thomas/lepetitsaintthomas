@@ -79,7 +79,8 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
                 const data = event.result.structured_content;
                 if (!isRecord(data) || data.size_bytes !== pdf.size) throw invalid();
                 const source = await downloadCodexOriginal(event, lease.binding, signal(Math.min(25000, options.deadline-Date.now())));
-                if (recovered && (recovered.attachmentId !== pdf.id || recovered.hash !== source.hash || recovered.byteSize !== source.bytes.byteLength)) throw new ExtractionError('corrupt_pdf', 'Recovered original changed before collection');
+                const verified = recovered?.find(original => original.attachmentId === pdf.id);
+                if (recovered && (!verified || verified.hash !== source.hash || verified.byteSize !== source.bytes.byteLength)) throw new ExtractionError('corrupt_pdf', 'Recovered original changed before collection');
                 await lease.assertActive();
                 receipt = await enqueuePdf({ context, bytes: source.bytes, filename: source.filename, origin: { kind: 'gmail', externalId, connectionId: null } }, { ...options, beforeEnqueueCommit: async tx => { await lease.assertActive(tx); await options.beforeEnqueueCommit?.(tx); } });
                 downloaded++;

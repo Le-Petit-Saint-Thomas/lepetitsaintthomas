@@ -22,7 +22,7 @@ export interface CodexMailboxLease {
   persistSearchPage(messageIds: readonly string[], nextPageToken: string | null): Promise<void>;
   beginMessage(messageId: string, attachmentIds: readonly string[]): Promise<void>;
   messageAcknowledgments(messageId: string): Promise<CodexAttachmentAcknowledgment[]>;
-  recoveredOriginal(messageId: string): Promise<{ attachmentId: string; hash: string; byteSize: number } | null>;
+  recoveredOriginal(messageId: string): Promise<Array<{ attachmentId: string; hash: string; byteSize: number }> | null>;
   recordAttachment(messageId: string, attachment: CodexAttachmentAcknowledgment): Promise<void>;
   pendingMessages(): Promise<Array<{ gmailMessageId: string }>>;
   acknowledgeMessage(messageId: string, attachments: readonly CodexAttachmentAcknowledgment[]): Promise<void>;
@@ -129,11 +129,11 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
         if (!audit) return null;
         if (!isRecord(audit) || audit.version !== 1 || !isRecord(audit.binding)
           || audit.binding.googleAccountId !== state.googleAccountId || audit.binding.ownerUserId !== context.userId || audit.binding.establishmentId !== context.establishmentId
-          || !Array.isArray(audit.originals) || audit.originals.length !== 1 || !isRecord(audit.originals[0])) throw new Error('Invalid recovered original binding');
-        const original = audit.originals[0];
-        if (typeof original.attachmentId !== 'string' || typeof original.hash !== 'string' || !/^[a-f0-9]{64}$/.test(original.hash)
-          || typeof original.byteSize !== 'number' || !Number.isSafeInteger(original.byteSize) || original.byteSize < 5) throw new Error('Invalid recovered original binding');
-        return { attachmentId: original.attachmentId, hash: original.hash, byteSize: original.byteSize };
+          || !Array.isArray(audit.originals) || audit.originals.length < 1 || audit.originals.length > 50
+          || !audit.originals.every(original => isRecord(original) && typeof original.attachmentId === 'string' && typeof original.hash === 'string' && /^[a-f0-9]{64}$/.test(original.hash)
+            && typeof original.byteSize === 'number' && Number.isSafeInteger(original.byteSize) && original.byteSize >= 5)
+          || new Set(audit.originals.map(original => original.attachmentId)).size !== audit.originals.length) throw new Error('Invalid recovered original binding');
+        return audit.originals as Array<{ attachmentId: string; hash: string; byteSize: number }>;
       }, db);
     },
     async recordAttachment(messageId, attachment) {
