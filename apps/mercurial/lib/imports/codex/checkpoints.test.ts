@@ -24,6 +24,15 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     await registerCodexMailbox(context, binding, db);
   });
   afterAll(async () => db!.$disconnect());
+  it('hands off every audited pending original above the download batch size', async () => {
+    const cutoff = new Date('2026-10-12T03:00:00Z');
+    const originals = Array.from({ length: 51 }, (_, index) => ({ attachmentId: `gmail-part:${index}`, hash: 'a'.repeat(64), byteSize: 100 }));
+    await db!.codexMessage.create({ data: { id: randomUUID(), establishmentId: context.establishmentId, mailboxId: binding.mailboxId, gmailMessageId: 'many-originals', status: 'queued', attempts: 1, expectedAttachments: originals.map(original => original.attachmentId), recoveryHistory: [{ version: 1, reason: 'original_pdf_retry', binding, originals }] } });
+    await db!.codexMailbox.update({ where: { id: binding.mailboxId }, data: { completedUntil: cutoff } });
+    await withCodexMailboxLease(context, binding.mailboxId, async lease => {
+      expect(await lease.recoveredOriginal('many-originals')).toEqual(originals);
+    }, { db, collectionUntil: cutoff });
+  });
   it('retries one freshly verified readable original with an append-only audit and unchanged attempts and cursor', async () => {
     const bytes = Buffer.concat([Buffer.from('<br />Synthetic producer notice<br />\n'), originalPdf()]);
     const hash = createHash('sha256').update(bytes).digest('hex');

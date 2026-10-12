@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { isCodexMimePartIdentity } from '../lib/imports/codex/attachment-identity';
 const help = `Mercurial scheduled imports (Node 22)
 Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <collect|drain|daily|register|resume|retry-source|reextract> --user <existing-owner> --establishment <existing-establishment>
   --bindings <protected-file>    Register independently verified selected Gmail accounts
@@ -12,6 +13,26 @@ Usage: node --conditions=react-server --import tsx scripts/import-codex.ts <coll
                                 First pass covers all mailbox years; subsequent passes continue the completed boundary
   --help                        No credentials or service connection needed
 Source failures and suspensions remain visible. No accounts, memberships or paid API fallbacks are created.`;
+export async function readOriginalManifest(path: string): Promise<{ attachmentId: string; hash: string }[]> {
+  const { open } = await import('node:fs/promises'), { constants } = await import('node:fs');
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  let parsed: unknown;
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.mode & 0o077 || stat.size > 300_000) throw new Error('manifest');
+    parsed = JSON.parse(await file.readFile('utf8'));
+  } finally { await file.close(); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.keys(parsed).sort().join(',') !== 'originals,version'
+    || (parsed as { version?: unknown }).version !== 1 || !Array.isArray((parsed as { originals?: unknown }).originals)) throw new Error('manifest');
+  const entries = (parsed as { originals: unknown[] }).originals;
+  if (entries.length < 1 || entries.length > 200 || !entries.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)
+    && Object.keys(entry).sort().join(',') === 'attachmentId,hash'
+    && isCodexMimePartIdentity((entry as { attachmentId?: unknown }).attachmentId)
+    && typeof (entry as { hash?: unknown }).hash === 'string' && /^[a-f0-9]{64}$/.test((entry as { hash: string }).hash))) throw new Error('manifest');
+  const originals = entries as { attachmentId: string; hash: string }[];
+  if (new Set(originals.map(entry => entry.attachmentId)).size !== originals.length) throw new Error('manifest');
+  return originals;
+}
 export async function runCodexImportCli(args: string[]): Promise<number> {
   let database: typeof import('@lpst/mercurial-database').database | undefined;
   const controller=new AbortController();
@@ -30,21 +51,7 @@ export async function runCodexImportCli(args: string[]): Promise<number> {
     if (originalRetry && (command !== 'retry-source' || !values.mailbox || values.mailbox.length > 200 || !values.message || values.message.length > 200
       || (values.hash === undefined) === (values.manifest === undefined) || values.hash !== undefined && !/^[a-f0-9]{64}$/.test(values.hash))) throw new Error('arguments');
     let originalHashes: { attachmentId: string; hash: string }[] | undefined;
-    if (values.manifest !== undefined) {
-      const { open } = await import('node:fs/promises'), { constants } = await import('node:fs');
-      const file = await open(values.manifest, constants.O_RDONLY | constants.O_NOFOLLOW);
-      let parsed: unknown;
-      try { const stat = await file.stat(); if (!stat.isFile() || stat.mode & 0o077 || stat.size > 65536) throw new Error('manifest'); parsed = JSON.parse(await file.readFile('utf8')); } finally { await file.close(); }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.keys(parsed).sort().join(',') !== 'originals,version'
-        || (parsed as {version?: unknown}).version !== 1 || !Array.isArray((parsed as {originals?: unknown}).originals)) throw new Error('manifest');
-      const entries = (parsed as {originals: unknown[]}).originals;
-      if (entries.length < 1 || entries.length > 200 || !entries.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)
-        && Object.keys(entry).sort().join(',') === 'attachmentId,hash'
-        && typeof (entry as {attachmentId?: unknown}).attachmentId === 'string' && /^gmail-part:.{1,200}$/.test((entry as {attachmentId: string}).attachmentId)
-        && typeof (entry as {hash?: unknown}).hash === 'string' && /^[a-f0-9]{64}$/.test((entry as {hash: string}).hash))) throw new Error('manifest');
-      originalHashes = entries as { attachmentId: string; hash: string }[];
-      if (new Set(originalHashes.map(entry => entry.attachmentId)).size !== originalHashes.length) throw new Error('manifest');
-    }
+    if (values.manifest !== undefined) originalHashes = await readOriginalManifest(values.manifest);
     const collectionUntil=values.until ? new Date(values.until) : undefined;
     if (values.until && (!['collect','daily'].includes(command!) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.000)?Z$/.test(values.until) || !Number.isFinite(collectionUntil!.getTime()) || collectionUntil!.getTime()<0 || collectionUntil!.getTime()>Date.now() || collectionUntil!.toISOString()!==values.until.replace(/Z$/,values.until.includes('.')?'Z':'.000Z'))) throw new Error('cutoff');
     deadlineTimer=setTimeout(stop,seconds*1000);deadlineTimer.unref();

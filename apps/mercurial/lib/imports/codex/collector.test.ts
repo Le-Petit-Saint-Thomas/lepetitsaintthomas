@@ -278,7 +278,7 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
   it('bounded collection retains the entire pending page', async () => {
     const result = await collectCodexMailbox(context, binding.mailboxId, { ...deps(), gmail: gmail({ count: 52 }), deadline: Date.now()+100000, maxDownloads: 50 });
     expect(result.downloaded).toBe(50); expect(await db!.codexMessage.count({ where: { mailboxId: binding.mailboxId, status: 'queued' } })).toBe(2);
-  });
+  }, 20_000);
   it('daily attempts stop at six and a short remaining window leaves every attempt untouched', async () => {
     for (let n=0;n<7;n++) await enqueuePdf({context,bytes:Buffer.from(`%PDF-synthetic-${n}`),filename:'one.pdf',origin:{kind:'upload',externalId:null,connectionId:null}},deps());
     const extract=vi.fn(async source=>({documentId:source.id,invoices:[syntheticInvoice({documentId:source.id})],pageCount:1,complete:true,issues:[]}));

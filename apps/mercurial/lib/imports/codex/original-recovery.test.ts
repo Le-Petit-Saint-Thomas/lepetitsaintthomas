@@ -40,6 +40,12 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
       options.alter?.(operation, data); await options.before?.(operation); await consume(event); await options.after?.(operation);
     };
   }
+  function twoPartGmail(options: { after?: (operation: CodexGmailOperation) => Promise<void> } = {}): CodexGmailClient {
+    return gmail({ alter: (operation, data) => {
+      if (operation.kind === 'message') data.payload = { part_id: 'root', mime_type: 'multipart/mixed', parts: [0, 1].map(i => ({ part_id: String(i), mime_type: 'application/pdf', filename: `${i}.pdf`, read_attachment_supported: true, body: { attachment_id: `locator-${i}`, size: bytes.length } })) };
+      if (operation.kind === 'attachment') data.file_uri = { download_url: `https://files.oaiusercontent.com/files/synthetic/${operation.attachmentId}/raw` };
+    }, after: options.after });
+  }
   it('retries and collects a historical original at an already completed cutoff without reopening the search', async () => {
     const cutoff = new Date('2026-10-12T03:00:00Z');
     const previous = [{ version: 1, reason: 'attachment_metadata_retry' }, { version: 1, reason: 'attachment_identity_upgrade' }];
@@ -57,6 +63,59 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: expected.id } })).toMatchObject({ completedUntil: cutoff, windowStart: null, windowEnd: null, pageToken: null, bindingRevision: expected.bindingRevision, leaseToken: null });
     expect(await db!.mercurialDocument.findFirstOrThrow({ where: { establishmentId: context.establishmentId } })).toMatchObject({ contentHash: hash, byteSize: bytes.length });
     expect(await db!.mercurialInvoiceLine.count({ where: { establishmentId: context.establishmentId, status: 'ready' } })).toBe(0);
+  });
+  it.each(['hash', 'manifest'] as const)('recovers an empty root MIME part with %s selection', async mode => {
+    const first = await source({ expectedAttachments: ['gmail-part:'] });
+    const expected = await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } });
+    const client = gmail({ alter: (operation, data) => {
+      if (operation.kind === 'message') (data.payload as Record<string, unknown>).part_id = '';
+    } });
+    const selection = mode === 'hash' ? { originalHash: hash } : { originalHashes: [{ attachmentId: 'gmail-part:', hash }] };
+    expect(await retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, ...selection })).toBe(1);
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'queued', attempts: 1, recoveryHistory: [{ originals: [{ attachmentId: 'gmail-part:', hash }] }] });
+  });
+  it('rejects publication when a retained accepted origin disappears during download', async () => {
+    const accepted = await enqueuePdf({ context, bytes, filename: 'accepted.pdf', origin: { kind: 'gmail', externalId: codexExternalId(binding, 'rejected-original', 'gmail-part:0'), connectionId: null } }, { db, store: async (_value, valueHash) => `r2:${valueHash}` });
+    const acknowledgment = { attachmentId: 'gmail-part:0', externalId: codexExternalId(binding, 'rejected-original', 'gmail-part:0'), documentId: accepted.documentId, status: 'queued' };
+    const first = await source({ expectedAttachments: ['gmail-part:0', 'gmail-part:1'], acknowledgments: [acknowledgment] });
+    const expected = await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } });
+    const client = gmail({ alter: (operation, data) => {
+      if (operation.kind === 'message') data.payload = { part_id: 'root', mime_type: 'multipart/mixed', parts: [0, 1].map(i => ({ part_id: String(i), mime_type: 'application/pdf', filename: `${i}.pdf`, read_attachment_supported: true, body: { attachment_id: i ? 'fresh-locator' : 'accepted-locator', size: bytes.length } })) };
+    }, after: async operation => {
+      if (operation.kind === 'attachment') await db!.mercurialDocumentOrigin.deleteMany({ where: { establishmentId: context.establishmentId, externalId: acknowledgment.externalId } });
+    } });
+    await expect(retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHashes: [{ attachmentId: 'gmail-part:1', hash }] })).rejects.toThrow();
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toEqual(first);
+    expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: expected.id } })).toEqual(expected);
+  });
+  it.each(['later-download', 'corrupt-later', 'source-race', 'owner-race'] as const)('keeps a two-part failed source unchanged after %s', async scenario => {
+    const first = await source({ expectedAttachments: ['gmail-part:0', 'gmail-part:1'] });
+    const expected = await db!.codexMailbox.findUniqueOrThrow({ where: { id: binding.mailboxId } });
+    if (scenario === 'corrupt-later') vi.stubGlobal('fetch', vi.fn<typeof fetch>(async url => new Response(String(url).includes('locator-1') ? Buffer.from('not a PDF') : bytes)));
+    const client = twoPartGmail({ after: async operation => {
+      if (operation.kind !== 'attachment' || operation.attachmentId !== 'locator-1') return;
+      if (scenario === 'later-download') throw new Error('second attachment failed');
+      if (scenario === 'source-race') await db!.codexMessage.update({ where: { id: first.id }, data: { revision: { increment: 1 } } });
+      if (scenario === 'owner-race') await db!.establishmentMember.update({ where: { id: context.userId }, data: { role: 'member' } });
+    } });
+    await expect(retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHashes: [0, 1].map(i => ({ attachmentId: `gmail-part:${i}`, hash })) })).rejects.toThrow();
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'failed', attempts: 1, recoveryHistory: [], acknowledgments: [] });
+    expect(await db!.codexMailbox.findUniqueOrThrow({ where: { id: expected.id } })).toEqual(expected);
+  });
+  it('continues a partially collected recovery from its full hash audit', async () => {
+    const cutoff = new Date('2026-10-12T03:00:00Z');
+    const first = await source({ expectedAttachments: ['gmail-part:0', 'gmail-part:1'] });
+    const expected = await db!.codexMailbox.update({ where: { id: binding.mailboxId }, data: { completedUntil: cutoff } });
+    const client = twoPartGmail();
+    expect(await retryCodexSourceMetadata(context, binding.mailboxId, expected, db, { gmail: client, messageId: first.gmailMessageId, originalHashes: [0, 1].map(i => ({ attachmentId: `gmail-part:${i}`, hash })) })).toBe(1);
+    const audited = await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } });
+    const options = { db, mode: 'collect' as const, collectionUntil: cutoff, gmail: client, infer: async () => { throw new Error('No inference'); }, maxDownloads: 1, maxAttempts: 0, deadline: Date.now() + 100000, store: async (_value: Uint8Array, valueHash: string) => `r2:${valueHash}` };
+    expect((await runCodexDaily(context, options)).downloaded).toBe(1);
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'queued', attempts: 1, recoveryHistory: audited.recoveryHistory, acknowledgments: [{ attachmentId: 'gmail-part:0' }] });
+    expect((await runCodexDaily(context, options)).downloaded).toBe(1);
+    expect(await db!.codexMessage.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'completed', attempts: 1, recoveryHistory: audited.recoveryHistory, acknowledgments: [{ attachmentId: 'gmail-part:0' }, { attachmentId: 'gmail-part:1' }] });
+    expect(await db!.mercurialDocument.count({ where: { establishmentId: context.establishmentId } })).toBe(1);
+    expect(await db!.mercurialDocumentOrigin.count({ where: { establishmentId: context.establishmentId } })).toBe(2);
   });
   it.each([
     { name: 'six pending parts', count: 7, repeated: false },

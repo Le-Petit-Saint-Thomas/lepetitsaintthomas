@@ -129,8 +129,8 @@ export async function withCodexMailboxLease<T>(context: AccessContext, mailboxId
         if (!audit) return null;
         if (!isRecord(audit) || audit.version !== 1 || !isRecord(audit.binding)
           || audit.binding.googleAccountId !== state.googleAccountId || audit.binding.ownerUserId !== context.userId || audit.binding.establishmentId !== context.establishmentId
-          || !Array.isArray(audit.originals) || audit.originals.length < 1 || audit.originals.length > 50
-          || !audit.originals.every(original => isRecord(original) && typeof original.attachmentId === 'string' && typeof original.hash === 'string' && /^[a-f0-9]{64}$/.test(original.hash)
+          || !Array.isArray(audit.originals) || audit.originals.length < 1 || audit.originals.length > 200
+          || !audit.originals.every(original => isRecord(original) && isCodexMimePartIdentity(original.attachmentId) && typeof original.hash === 'string' && /^[a-f0-9]{64}$/.test(original.hash)
             && typeof original.byteSize === 'number' && Number.isSafeInteger(original.byteSize) && original.byteSize >= 5)
           || new Set(audit.originals.map(original => original.attachmentId)).size !== audit.originals.length) throw new Error('Invalid recovered original binding');
         return audit.originals as Array<{ attachmentId: string; hash: string; byteSize: number }>;

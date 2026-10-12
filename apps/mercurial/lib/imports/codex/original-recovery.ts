@@ -9,6 +9,7 @@ import { ExtractionError } from '../../extraction/errors';
 import { readPdf } from '../../extraction/pdf';
 import { MercurialAccessError, MercurialConflictError, withMercurialTransaction } from '../../mercurial/data';
 import { codexPdfAttachments } from './attachment-metadata';
+import { isCodexMimePartIdentity } from './attachment-identity';
 import { codexExternalId } from './source-authorization';
 import { MAX_PDF_BYTES } from '../index';
 
@@ -22,7 +23,7 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
   if (!options.messageId || options.messageId.length > 200 || (options.originalHash === undefined) === (selected === undefined)
     || options.originalHash !== undefined && !/^[a-f0-9]{64}$/.test(options.originalHash)
     || selected !== undefined && (!Array.isArray(selected) || selected.length < 1 || selected.length > 200
-      || !selected.every(item => isRecord(item) && typeof item.attachmentId === 'string' && /^gmail-part:.{1,200}$/.test(item.attachmentId) && typeof item.hash === 'string' && /^[a-f0-9]{64}$/.test(item.hash))
+      || !selected.every(item => isRecord(item) && isCodexMimePartIdentity(item.attachmentId) && typeof item.hash === 'string' && /^[a-f0-9]{64}$/.test(item.hash))
       || new Set(selected.map(item => item.attachmentId)).size !== selected.length)) throw invalid();
   const binding = mailboxBinding(expected);
   async function snapshot(): Promise<CodexMessage | null> {
@@ -38,7 +39,7 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
   const first = await snapshot();
   if (!first || first.status !== 'failed' || first.lastErrorCode !== 'source_failed' || first.attempts >= 3
     || !Array.isArray(first.expectedAttachments) || first.expectedAttachments.length < 1 || first.expectedAttachments.length > 200
-    || !first.expectedAttachments.every(id => typeof id === 'string' && /^gmail-part:.{1,200}$/.test(id))
+    || !first.expectedAttachments.every(isCodexMimePartIdentity)
     || new Set(first.expectedAttachments).size !== first.expectedAttachments.length
     || !Array.isArray(first.acknowledgments) || !first.acknowledgments.every(ack => isRecord(ack) && typeof ack.attachmentId === 'string'
       && first.expectedAttachments!.includes(ack.attachmentId) && ['queued', 'duplicate'].includes(String(ack.status))
@@ -94,6 +95,11 @@ export async function retryCodexSourceOriginal(context: AccessContext, expected:
       || mailbox.revision !== expected.revision || mailbox.bindingRevision !== expected.bindingRevision || !isDeepStrictEqual(mailboxBinding(mailbox), binding)) throw new MercurialConflictError();
     const rows = await tx.$queryRaw<CodexMessage[]>`SELECT * FROM codex_message WHERE id=${first.id} AND "establishmentId"=${context.establishmentId} AND "mailboxId"=${expected.id} FOR UPDATE`;
     if (rows.length !== 1 || !isDeepStrictEqual(rows[0], first)) throw new MercurialConflictError();
+    for (const ack of first.acknowledgments) {
+      if (!isRecord(ack)) throw invalid();
+      const retained = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM document_origin WHERE "establishmentId"=${context.establishmentId} AND kind='gmail' AND "externalId"=${ack.externalId as string} AND "documentId"=${ack.documentId as string} AND "connectionId" IS NULL FOR UPDATE`;
+      if (retained.length !== 1) throw invalid();
+    }
     const audit = { version: 1, reason: 'original_pdf_retry', actorUserId: context.userId, at: new Date().toISOString(), bindingRevision: mailbox.bindingRevision, binding, originals, previous: { status: first.status, attempts: first.attempts, revision: first.revision, expectedAttachments: first.expectedAttachments, acknowledgments: first.acknowledgments, lastErrorCode: first.lastErrorCode, nextAttemptAt: first.nextAttemptAt.toISOString(), updatedAt: first.updatedAt.toISOString() } };
     const changed = await tx.$executeRaw`UPDATE codex_message SET status='queued',"lastErrorCode"=NULL,"nextAttemptAt"=NOW(),"recoveryHistory"=${JSON.stringify([...history, audit])}::jsonb,revision=revision+1,"updatedAt"=NOW() WHERE id=${first.id} AND "establishmentId"=${context.establishmentId} AND "mailboxId"=${expected.id} AND revision=${first.revision} AND status='failed'`;
     if (changed !== 1) throw new MercurialConflictError();
