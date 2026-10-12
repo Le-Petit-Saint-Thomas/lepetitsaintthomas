@@ -154,6 +154,13 @@ class Runner:
         if item.get('status') == 'failed' or error is not None or isinstance(result, dict) and result.get('isError'):
             # Account/tool arguments are already bound above. Only an error
             # envelope, never a successful email body, can suspend the source.
+            if (operation['kind'] == 'attachment' and item.get('status') == 'failed'
+                    and error == 'GmailApiError: Failed to read attachment'
+                    and data == {'error_code': 'FORBIDDEN', 'error_data': {
+                        'type': 'google_api_error', 'code': 'RATE_LIMIT_EXCEEDED',
+                        'message': 'Failed to read attachment', 'status': 'PERMISSION_DENIED',
+                        'reason': 'RATE_LIMIT_EXCEEDED'}}):
+                raise RequestFailure('suspended')
             encoded = json.dumps(error if error is not None else result).lower()
             if len(encoded) > MAX_FRAME: raise RequestFailure('limit')
             if re.search(r'\b(?:401|403|429|unauthenticated|unauthorized|permission_denied|resource_exhausted)\b', encoded) or any(word in encoded for word in ['authorization expired', 'authorization denied', 'quota exhausted', 'usage limit', 'limit reached']):

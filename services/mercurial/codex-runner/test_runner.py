@@ -200,6 +200,47 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(RequestFailure) as error:self.runner().tool_event(event,dict(kind='gmail',binding=self.binding,operation=dict(kind=kind,messageId='synthetic-message')))
                     self.assertEqual(error.exception.code,'invalid_response')
 
+    async def test_bound_google_attachment_rate_limit_suspends_only_for_complete_envelope(self):
+        operation=dict(kind='attachment',messageId='synthetic-message',attachmentId='synthetic-locator')
+        manifest=dict(kind='gmail',binding=self.binding,operation=operation)
+        data=dict(type='google_api_error',code='RATE_LIMIT_EXCEEDED',message='Failed to read attachment',
+                  status='PERMISSION_DENIED',reason='RATE_LIMIT_EXCEEDED')
+        envelope=dict(error_code='FORBIDDEN',error_data=data)
+        event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='failed',
+            tool='gmail.read_attachment',arguments=expected_args(self.binding,operation),
+            error='GmailApiError: Failed to read attachment',result=dict(structured_content=envelope)))
+
+        self.child('print('+repr(json.dumps(event))+',flush=True)')
+        emitted=[]
+        async def emit(kind,value):emitted.append((kind,value))
+        with self.assertRaises(RequestFailure) as failure:
+            await self.runner().run_job(*self.job(kind='gmail',operation=operation),emit,asyncio.Event())
+        self.assertEqual(failure.exception.code,'suspended')
+        self.assertEqual(emitted,[])
+
+        for change in [dict(error_code='UNKNOWN'),dict(error_data=dict(data,code='UNKNOWN')),
+                       dict(error_data=dict(data,reason='UNKNOWN')),
+                       dict(error_data=dict(data,type='unknown')),
+                       dict(error_data=dict(data,status='UNKNOWN')),
+                       dict(error_data=dict(data,message='unsupported_attachment_type')),
+                       dict(error_data=None),dict(error_code='FORBIDDEN',error_data={})]:
+            with self.subTest(change=change):
+                event['item']['result']['structured_content']=dict(envelope,**change)
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+        event['item']['result']['structured_content']=envelope
+        event['item']['tool']='gmail.read_email'
+        with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+        self.assertEqual(failure.exception.code,'invalid_response')
+        event['item']['tool']='gmail.read_attachment'
+        for arguments in [dict(event['item']['arguments'],link_id='foreign'),
+                          dict(event['item']['arguments'],message_id='foreign'),
+                          dict(event['item']['arguments'],attachment_id='foreign')]:
+            with self.subTest(arguments=arguments):
+                event['item']['arguments']=arguments
+                with self.assertRaises(RequestFailure) as failure:self.runner().tool_event(event,manifest)
+                self.assertEqual(failure.exception.code,'invalid_response')
+
     async def test_successful_email_text_cannot_be_classified_as_a_service_failure(self):
         operation=dict(kind='message',messageId='synthetic-message')
         event=dict(type='item.completed',item=dict(type='mcp_tool_call',status='completed',tool='gmail.read_email',arguments=dict(link_id='link_test',message_id=operation['messageId'],format='full'),result=dict(structured_content=dict(id=operation['messageId'],body='HttpResponseError: ErrorCode:ServerBusy Mcp error: -32603: Internal error 401'))))
