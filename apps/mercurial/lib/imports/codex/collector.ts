@@ -48,8 +48,9 @@ export async function collectCodexMailbox(context: AccessContext, mailboxId: str
           try { page = await request({ kind: 'search', query, ...(lease.pageToken ? { pageToken: lease.pageToken } : {}) }); }
           catch (error) {
             if (error instanceof CollectionBudgetExpired || options.signal?.aborted) throw error;
-            // A stale cursor is restarted once with the same frozen range. Durable message IDs survive.
-            if (!lease.pageToken || tokenRestarted || error instanceof ExtractionError && error.retry === 'suspended') throw error;
+            // Transient failures retain the cursor and use the ordinary mailbox backoff.
+            // The existing nonretryable cursor fallback stays bounded to one restart.
+            if (!lease.pageToken || tokenRestarted || error instanceof ExtractionError && error.retry !== 'never') throw error;
             await lease.restartSearch(); tokenRestarted = true; continue;
           }
           if (!Array.isArray(page.emails) || page.emails.length > 100 || !page.emails.every(e => isRecord(e) && typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 200)

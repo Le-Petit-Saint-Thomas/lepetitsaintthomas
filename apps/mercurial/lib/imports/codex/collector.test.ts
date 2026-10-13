@@ -160,6 +160,44 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
     expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+5000,maxDownloads:50})).toEqual({downloaded:0,failures:0,suspended:false});
     expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({pageToken:before.pageToken,enumerationDone:false,windowStart:before.windowStart,windowEnd:before.windowEnd,completedUntil:null,leaseToken:null});
   },15000);
+  it.each(['network','timeout'] as const)('a transient search %s preserves the cursor and prior source receipts for the ordinary later retry',async code=>{
+    const receipt=await enqueuePdf({context,bytes,filename:'one.pdf',origin:{kind:'gmail',externalId:codexExternalId(binding,'prior-message','gmail-part:pdf-0'),connectionId:null}},deps());
+    const history=[{version:1,reason:'original_pdf_retry',actorUserId:context.userId,bindingRevision:1,binding,originals:[{attachmentId:'gmail-part:pdf-0',hash:createHash('sha256').update(bytes).digest('hex'),byteSize:bytes.length,pages:1}],previous:{status:'failed',attempts:1}}];
+    const prior=await db!.codexMessage.create({data:{id:randomUUID(),establishmentId:context.establishmentId,mailboxId:binding.mailboxId,gmailMessageId:'prior-message',attempts:1,revision:3,expectedAttachments:['gmail-part:pdf-0','gmail-part:pdf-1'],acknowledgments:[{attachmentId:'gmail-part:pdf-0',externalId:codexExternalId(binding,'prior-message','gmail-part:pdf-0'),documentId:receipt.documentId,status:'queued'}],recoveryHistory:history,lastErrorCode:'source_failed',nextAttemptAt:new Date(Date.now()+3600000)}});
+    const before=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{windowStart:new Date(0),windowEnd:new Date('2026-10-01T03:00:00Z'),pageToken:'next-history-page',enumerationDone:false}});
+    const origins=await db!.mercurialDocumentOrigin.findMany({where:{establishmentId:context.establishmentId}});
+    const tasks=await db!.mercurialImportTask.findMany({where:{establishmentId:context.establishmentId}});
+    const documents=await db!.mercurialDocument.findMany({where:{establishmentId:context.establishmentId}});
+    const ordinary=gmail(), searches:CodexGmailOperation[]=[];
+    const client:CodexGmailClient=async(...args)=>{
+      if(args[1].kind==='search'){searches.push(args[1]);throw new ExtractionError(code,'Temporary search failure before the Gmail response');}
+      await ordinary(...args);
+    };
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50})).toEqual({downloaded:0,failures:1,suspended:false});
+    expect(searches).toEqual([{kind:'search',query:'in:anywhere has:attachment filename:pdf before:1790823600',pageToken:before.pageToken}]);
+    const after=await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}});
+    expect(after).toMatchObject({status:'connected',syncState:'error',lastErrorCode:'source_failed',pageToken:before.pageToken,enumerationDone:false,windowStart:before.windowStart,windowEnd:before.windowEnd,completedUntil:before.completedUntil,leaseToken:null,leaseUntil:null,attempts:before.attempts+1});
+    expect(after.nextAttemptAt.getTime()).toBeGreaterThan(Date.now()+3000000);
+    expect(await db!.codexMessage.findMany({where:{mailboxId:binding.mailboxId}})).toEqual([prior]);
+    expect(await db!.mercurialDocumentOrigin.findMany({where:{establishmentId:context.establishmentId}})).toEqual(origins);
+    expect(await db!.mercurialImportTask.findMany({where:{establishmentId:context.establishmentId}})).toEqual(tasks);
+    expect(await db!.mercurialDocument.findMany({where:{establishmentId:context.establishmentId}})).toEqual(documents);
+  });
+  it.each([false,true])('a nonretryable search error retains the single cursor restart (second search fails: %s)',async secondFails=>{
+    const before=await db!.codexMailbox.update({where:{id:binding.mailboxId},data:{windowStart:new Date(0),windowEnd:new Date('2026-10-01T03:00:00Z'),pageToken:'stale-history-page',enumerationDone:false}});
+    const ordinary=gmail({count:0}), searches:CodexGmailOperation[]=[];
+    const client:CodexGmailClient=async(...args)=>{
+      if(args[1].kind==='search'){
+        searches.push(args[1]);
+        if(searches.length===1||secondFails)throw new ExtractionError('invalid_response','Rejected search cursor');
+      }
+      await ordinary(...args);
+    };
+    expect(await collectCodexMailbox(context,binding.mailboxId,{...deps(),gmail:client,deadline:Date.now()+100000,maxDownloads:50})).toEqual({downloaded:0,failures:secondFails?1:0,suspended:false});
+    expect(searches).toEqual([{kind:'search',query:'in:anywhere has:attachment filename:pdf before:1790823600',pageToken:before.pageToken},{kind:'search',query:'in:anywhere has:attachment filename:pdf before:1790823600'}]);
+    expect(await db!.codexMailbox.findUniqueOrThrow({where:{id:binding.mailboxId}})).toMatchObject({pageToken:null,enumerationDone:false,windowStart:secondFails?before.windowStart:null,windowEnd:secondFails?before.windowEnd:null,completedUntil:secondFails?null:before.windowEnd,leaseToken:null});
+    expect(await db!.codexMessage.count({where:{mailboxId:binding.mailboxId}})).toBe(0);
+  });
   it('collection budget expiry during original download defers without spending a retry',async()=>{
     vi.stubGlobal('fetch',vi.fn<typeof fetch>(async(_url,options)=>new Promise<Response>((_,reject)=>{
       const signal=options!.signal!;
