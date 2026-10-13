@@ -209,6 +209,8 @@ try {
     standardFontDataUrl: fileURLToPath(new URL("../../standard_fonts/", pathToFileURL(pdfjsPath))),
     cMapUrl: fileURLToPath(new URL("../../cmaps/", pathToFileURL(pdfjsPath))),
     cMapPacked: true,
+    // PDF.js also loads its CCITT/JBIG2 scan decoder from the bundled wasm directory.
+    wasmUrl: fileURLToPath(new URL("../../wasm/", pathToFileURL(pdfjsPath))),
   });
   try {
     if (pdf.numPages < 1 || pdf.numPages > MAX_PAGES) throw { code: "limit", message: "PDF exceeds page limit" };

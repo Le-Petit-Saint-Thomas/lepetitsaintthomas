@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readPdf, renderPdfPage, renderPdfPageJpeg } from '../lib/extraction/pdf';
-import { syntheticInvoice, syntheticPdf } from '../lib/testing/synthetic-pdf';
+import { syntheticFaxPdf, syntheticInvoice, syntheticPdf } from '../lib/testing/synthetic-pdf';
 import { hasVisibleInk } from '../lib/testing/rendered-text';
 
 async function main() {
@@ -34,8 +34,12 @@ async function main() {
   assert.equal(imports.stderr, '');
   const native=await readPdf(syntheticInvoice());assert.equal(native.length,1);assert.match(native[0]!.text,/Farine/);
   const scanned=await readPdf(syntheticPdf([],true));assert.match(scanned[0]!.image!,/^data:image\/png;base64,/);
+  const fax=syntheticFaxPdf();const faxPages=await readPdf(fax);assert.equal(faxPages.length,1);
+  assert.ok(faxPages[0]!.image && await hasVisibleInk(faxPages[0]!.image));
+  assert.ok(await hasVisibleInk(await renderPdfPage(fax,1)));
+  assert.ok(await hasVisibleInk(await renderPdfPageJpeg(fax,1)));
   assert.ok(await hasVisibleInk(await renderPdfPage(syntheticInvoice(),1)));
   assert.ok(await hasVisibleInk(await renderPdfPageJpeg(syntheticInvoice(),1)));
-  console.log('Worker packaging verified: credential-free CLI, full pipeline imports, full PDF text and native PNG/JPEG rendering.');
+  console.log('Worker packaging verified: credential-free CLI, full pipeline imports, full PDF text and native PNG/JPEG/CCITT rendering.');
 }
 void main().catch(()=>{console.error('Worker packaging qualification failed');process.exitCode=1;});

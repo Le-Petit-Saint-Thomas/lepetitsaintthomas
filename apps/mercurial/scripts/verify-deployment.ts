@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { syntheticInvoice, syntheticPdf } from "../lib/testing/synthetic-pdf";
+import { syntheticFaxPdf, syntheticInvoice, syntheticPdf } from "../lib/testing/synthetic-pdf";
 import { hasVisibleInk } from "../lib/testing/rendered-text";
 import { PDF_WORKER_SOURCE } from "../lib/extraction/worker-source";
 import { verifyRuntimeLogging } from "./verify-runtime-logging";
@@ -46,7 +46,7 @@ async function main() {
       }
     }
     for (const file of required) if (!included.has(`unpdf/${file}`)) throw new Error(`${route}: missing traced unpdf/${file}`);
-    for (const file of ["package.json", "legacy/build/pdf.mjs", "standard_fonts/LiberationSans-Regular.ttf"])
+    for (const file of ["package.json", "legacy/build/pdf.mjs", "standard_fonts/LiberationSans-Regular.ttf", "wasm/jbig2.wasm"])
       if (!included.has(`pdfjs-dist/${file}`)) throw new Error(`${route}: missing traced pdfjs-dist/${file}`);
     for (const file of ["package.json", "index.js"])
       if (!included.has(`@napi-rs/canvas/${file}`)) throw new Error(`${route}: missing traced @napi-rs/canvas/${file}`);
@@ -109,6 +109,11 @@ process.stdout.write("ok");`;
     if (!jpeg.image?.startsWith("data:image/jpeg;base64,") || Buffer.from(jpeg.image.split(",")[1]!, "base64").subarray(0, 3).toString("hex") !== "ffd8ff")
       throw new Error("Packaged JPEG renderer failed");
     if (!await hasVisibleInk(jpeg.image)) throw new Error("Packaged PDF JPEG rendered blank");
+    for (const mode of ["read", "render", "render-jpeg"] as const) {
+      const fax = await runWorker(syntheticFaxPdf(), mode);
+      const faxImage = mode === "read" ? fax.pages?.[0]?.image : fax.image;
+      if (!faxImage || !await hasVisibleInk(faxImage)) throw new Error(`Packaged CCITT fax ${mode} rendered blank`);
+    }
     // Run the same isolated standalone server that the Docker image contains.
     const standaloneApp = await copyStandaloneRuntime(process.cwd(), runtime);
     await verifyRuntimeLogging(standaloneApp);

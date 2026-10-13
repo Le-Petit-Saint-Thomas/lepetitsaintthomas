@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
+import { syntheticFaxPdf, syntheticInvoice, syntheticPdf } from "../testing/synthetic-pdf";
 import { hasVisibleInk } from "../testing/rendered-text";
-import { loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDF_LIMITS, layoutText, readPdf, renderPdfPage, renderPdfPageJpeg } from "./pdf";
 
 function hybridPdf(): Buffer {
@@ -320,6 +320,33 @@ describe("Mercurial PDF reader", () => {
   });
   it("renders visible glyphs from a PDF using an unembedded standard font", async () => {
     expect(await hasVisibleInk(await renderPdfPage(syntheticInvoice(), 1))).toBe(true);
+  });
+
+  it.each(["read", "PNG", "JPEG"] as const)("retains the actual CCITT fax pixels in the %s view", async (mode) => {
+    const bytes = syntheticFaxPdf();
+    const pages = await readPdf(bytes);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toBe("");
+    const uri = mode === "read" ? pages[0]!.image
+      : mode === "PNG" ? await renderPdfPage(bytes, 1) : await renderPdfPageJpeg(bytes, 1);
+    expect(uri).toBeTruthy();
+    if (!uri) throw new Error("A readable fax scan must retain its page image");
+    expect(await hasVisibleInk(uri)).toBe(true);
+    const image = await loadImage(Buffer.from(uri.split(",")[1]!, "base64"));
+    const canvas = createCanvas(image.width, image.height), context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    // The PDF paints a 300x300 raster at (60,400) on its 600x800 page.
+    // Sample each quadrant away from edges, retaining polarity and placement.
+    const sample = (x: number, y: number) => context.getImageData(
+      Math.round(x * image.width / 600), Math.round(y * image.height / 800), 1, 1,
+    ).data;
+    for (const [x, y, black] of [[135, 175, true], [285, 175, false], [135, 325, false], [285, 325, true]] as const) {
+      const pixel = sample(x, y);
+      expect(pixel[3]).toBeGreaterThan(240);
+      expect(pixel[0]! < 40).toBe(black);
+      expect(pixel[1]! < 40).toBe(black);
+      expect(pixel[2]! < 40).toBe(black);
+    }
   });
   it("gives small legal text more PNG detail while retaining the bounded screening JPEG", async () => {
     const bytes = positionedPdf([{ str: "SIRET 11111111100000 TVA FR00111111111", x: 40, y: 30, width: 150, height: 6 }], 600, 800);
