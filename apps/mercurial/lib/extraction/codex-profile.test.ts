@@ -11,7 +11,7 @@ it("defaults to the fixed subscription profile regardless of retired API setting
   const profile = resolveModelProfile();
   expect(profile).toEqual({ provider: "codex-subscription", model: "gpt-6.1-sol", wireModel: "gpt-6.1-sol", protocol: "codex-cli", effort: "max" });
   expect(Object.isFrozen(profile)).toBe(true);
-  expect(extractionTimeoutMs()).toBe(900_000); expect(inferenceTimeoutMs()).toBe(480_000);
+  expect(extractionTimeoutMs()).toBe(1_980_000); expect(inferenceTimeoutMs()).toBe(480_000);
   for (const model of ["gpt-6-luna", "deepseek-v4.1-flash", "", null]) expect(() => resolveModelProfile(model as never)).toThrow();
   for (const provider of ["opencode-go", "deepseek", "openai", "", null]) expect(() => resolveModelProfile(undefined, provider as never)).toThrow();
   for (const effort of ["low", "high", "", null]) expect(() => resolveModelProfile(undefined, undefined, effort as never)).toThrow();

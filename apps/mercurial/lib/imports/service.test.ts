@@ -817,7 +817,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const clock = elapsedAfterClaim(0);
     const work = processNextImport(context, {
       ...deps,
-      timeLimitMs: 925_000,
+      timeLimitMs: 2_005_000,
       extract: async (source, options) => {
         extractionSignal = options?.signal;
         extractionBudget = options?.timeBudgetMs;
@@ -833,12 +833,12 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       await Promise.resolve();
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       // Restore Prisma's real timers before expiry invokes the failure transaction.
-      vi.advanceTimersByTime(925_000);
+      vi.advanceTimersByTime(2_005_000);
       vi.useRealTimers();
       const result = await work;
       expect(result?.status).toBe("queued");
       expect(extractionSignal?.aborted).toBe(true);
-      expect(extractionBudget).toBe(900_000);
+      expect(extractionBudget).toBe(1_980_000);
       finish();
       await new Promise((r) => setTimeout(r, 10));
       expect(
@@ -851,7 +851,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       );
     } finally { finish(); vi.useRealTimers(); clock.restore(); }
   });
-  it.each([904_000, undefined, 1_000_000])("keeps a full extraction window after bounded claim/setup with budget %s", async timeLimitMs => {
+  it.each([1_984_000, undefined, 2_100_000])("keeps a full extraction window after bounded claim/setup with budget %s", async timeLimitMs => {
     const receipt = await enqueuePdf(input("claim-budget"), deps);
     const clock = elapsedAfterClaim(1_500);
     const identity = vi.spyOn(buyerIdentity, "configuredAssessmentIdentity").mockImplementationOnce(() => {
@@ -869,7 +869,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       expect(result?.status).toBe("completed");
       expect(extractor).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: receipt.documentId }),
-        expect.objectContaining({ timeBudgetMs: 900_000 }),
+        expect.objectContaining({ timeBudgetMs: 1_980_000 }),
       );
       expect(extractorReads).toBe(1);
       expect((await listDocumentPage(context, {}, deps)).documents[0]?.task).toMatchObject({ status: "completed", attempts: 1 });
@@ -894,8 +894,8 @@ suite("durable PDF imports (real PostgreSQL)", () => {
   });
 
   it.each([
-    { elapsed: 925_000, priorAttempts: 0 },
-    { elapsed: 926_000, priorAttempts: 2 },
+    { elapsed: 2_005_000, priorAttempts: 0 },
+    { elapsed: 2_006_000, priorAttempts: 2 },
   ])("returns an unstarted claim to the queue after a $elapsed ms commit", async ({ elapsed, priorAttempts }) => {
     const receipt = await enqueuePdf(input("expired-claim"), deps);
     if (priorAttempts) await db!.mercurialImportTask.update({
@@ -905,7 +905,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
     const clock = elapsedAfterClaim(elapsed);
     const extractor = vi.fn(extract);
     try {
-      const result = await processNextImport(context, { ...deps, timeLimitMs: 925_000, extract: extractor });
+      const result = await processNextImport(context, { ...deps, timeLimitMs: 2_005_000, extract: extractor });
       expect(result).toBeNull();
       expect(extractor).not.toHaveBeenCalled();
       const task = await db!.mercurialImportTask.findUniqueOrThrow({
@@ -951,7 +951,7 @@ suite("durable PDF imports (real PostgreSQL)", () => {
       let clock: ReturnType<typeof vi.spyOn> | undefined;
       const wrapped = { ...tx, mercurialDocument: { ...tx.mercurialDocument, update: async (args: Parameters<typeof tx.mercurialDocument.update>[0]) => {
         const result = await tx.mercurialDocument.update(args);
-        clock = vi.spyOn(Date, "now").mockReturnValue(initialNow + 925_000);
+        clock = vi.spyOn(Date, "now").mockReturnValue(initialNow + 2_005_000);
         return result;
       } } };
       try { return await operation(wrapped as never); }

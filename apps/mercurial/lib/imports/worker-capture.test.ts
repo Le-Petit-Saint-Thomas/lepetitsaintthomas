@@ -147,9 +147,9 @@ it("permanently discards a deadline-failed ordinary attempt when its transport l
   let release!: (response: unknown) => void;
   let dispatched!: () => void;
   const started = new Promise<void>(resolve => { dispatched = resolve; });
-  const pending = run({ bytes, deps: { timeLimitMs: 925_000, codexInfer: () => new Promise<unknown>(resolve => { release = resolve; dispatched(); }) } });
+  const pending = run({ bytes, deps: { timeLimitMs: 2_005_000, codexInfer: () => new Promise<unknown>(resolve => { release = resolve; dispatched(); }) } });
   await started;
-  await vi.advanceTimersByTimeAsync(925_000);
+  await vi.advanceTimersByTimeAsync(2_005_000);
   const output = await pending;
   expect(output.receipt?.status).toBe("queued");
   expect(release).toBeTypeOf("function");
@@ -250,10 +250,10 @@ it.each(["failed-sibling", "timeout-sibling"] as const)("withholds closure with 
   vi.spyOn(pdf, "readPdf").mockResolvedValue(pages);
   vi.spyOn(pdf, "renderPdfPage").mockResolvedValue(image);
   vi.useFakeTimers();
-  const pending = run({ ...fixture, deps: { ...fixture.deps, timeLimitMs: 925_000 } });
+  const pending = run({ ...fixture, deps: { ...fixture.deps, timeLimitMs: 2_005_000 } });
   await Promise.race([fixture.partyStarted, pending.then(() => { throw new Error("Ordinary extraction ended before the party stage started"); })]);
   expect(fixture.partyAfterFinancial()).toBe(true);
-  if (mode === "timeout-sibling") await vi.advanceTimersByTimeAsync(925_000);
+  if (mode === "timeout-sibling") await vi.advanceTimersByTimeAsync(2_005_000);
   const output = await pending;
   expect(output.receipt?.status).toBe("queued");
   const events = output.records.filter(row => row.event === "ai.provider.capture.event").map(row => row.providerCaptureEvent);

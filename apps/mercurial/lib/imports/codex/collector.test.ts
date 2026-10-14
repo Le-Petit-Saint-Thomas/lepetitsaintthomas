@@ -396,12 +396,12 @@ const db = process.env.MERCURIAL_TEST_DATABASE_URL ? createDatabase(process.env.
       expect(result.attempted).toBe(1);expect(extract).toHaveBeenCalledTimes(1);
     } finally {clock.mockRestore();}
   });
-  it('codex_claim_needs_901_seconds_and_960_second_lease and stale binding cannot publish', async () => {
+  it('a full extraction lease does not let a stale Codex binding publish', async () => {
     const receipt = await enqueuePdf({ context, bytes, filename: 'one.pdf', origin: { kind: 'gmail', connectionId: null, externalId: codexExternalId(binding, 'message', 'pdf') } }, deps());
     const extract = vi.fn(async (source, options) => {
-      expect(options.timeBudgetMs).toBe(900000);
+      expect(options.timeBudgetMs).toBe(1_980_000);
       const task = await db!.mercurialImportTask.findUniqueOrThrow({ where: { id: receipt.taskId } });
-      expect(task.leaseUntil!.getTime() - task.updatedAt.getTime()).toBeGreaterThan(959000);
+      expect(task.leaseUntil!.getTime() - task.updatedAt.getTime()).toBeGreaterThan(2_039_000);
       await disconnectCodexMailbox(context, binding.mailboxId, db);
       return { documentId: source.id, invoices: [syntheticInvoice({ documentId: source.id })], pageCount: 1, complete: true, issues: [] };
     });

@@ -213,7 +213,7 @@ describe("bounded visual party stage in canonical extraction", () => {
   it.each([
     { label: "90-second visual completion", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 90_000, completes: true },
     { label: "480-second visual cap", timeBudgetMs: undefined, financialMs: 100_000, visualMs: 480_000, completes: false },
-    { label: "470 seconds remaining of the global budget", timeBudgetMs: undefined, financialMs: 430_000, visualMs: 470_000, completes: false },
+    { label: "470 seconds remaining of a shorter caller budget", timeBudgetMs: 900_000, financialMs: 430_000, visualMs: 470_000, completes: false },
     { label: "40 seconds remaining of a shorter caller budget", timeBudgetMs: 150_000, financialMs: 110_000, visualMs: 40_000, completes: false },
   ])("uses the canonical Codex adapters for $label", async ({ timeBudgetMs, financialMs, visualMs, completes }) => {
     vi.useFakeTimers();

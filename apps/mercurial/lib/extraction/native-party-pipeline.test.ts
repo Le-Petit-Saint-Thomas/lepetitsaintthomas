@@ -228,6 +228,101 @@ describe("explicit server party review mode", () => {
 });
 
 describe("native party extraction and price admission", () => {
+  it("reserves a source-bound visual reinspection after slow financial recovery", async () => {
+    const document = partySource;
+    const pages = await readPdf(partyBytes);
+    const original = visualFinancial();
+    const first = structuredClone(original);
+    first.lines[0]!.quantityUnit = null;
+    let financialCalls = 0, panelCalls = 0;
+    const observation = visualObservation();
+    vi.useFakeTimers();
+    try {
+      const outcome = extractInvoices(document, {
+        trustedIdentity: identity, partyReviewMode: "visual",
+        readPdf: async () => pages, renderPage: async () => image,
+        infer: async () => {
+          const initial = financialCalls++ === 0;
+          await new Promise(resolve => setTimeout(resolve, 470_000));
+          return { complete: true, processedPages: [1], invoices: [initial ? first : original] };
+        },
+        inferPartyPanels: async () => {
+          const firstInspection = panelCalls++ === 0;
+          await new Promise(resolve => setTimeout(resolve, 470_000));
+          const result = structuredClone(observation);
+          if (firstInspection) result.review.frameEvidence[0]!.quote = "Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement";
+          return [result];
+        },
+      }).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+      await vi.advanceTimersByTimeAsync(1_880_000);
+      const result = await outcome;
+      expect(result.error).toBeUndefined();
+      expect([financialCalls, panelCalls]).toEqual([2, 2]);
+      const invoice = extractionResultSchema.parse(JSON.parse(JSON.stringify(result.value))).invoices[0]!;
+      expect(invoice.visualPartyObservation?.review.frameEvidence).toEqual(observation.review.frameEvidence);
+      expect(invoice.priorVisualPartyObservations?.[0]?.review.frameEvidence[0]?.quote)
+        .toBe("Page 1 Client 42 FACTURE N° SYN-2026-001 REGLEMENT Virement");
+      expect(assessInvoice(invoice, identity).status).toBe("accepted");
+      expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("24.42000000");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([
+    { callerBudget: undefined, completes: true },
+    { callerBudget: 900_000, completes: false },
+  ])("reserves the required serial buyer check after financial recovery with caller budget $callerBudget", async ({ callerBudget, completes }) => {
+    // Three individually bounded calls must fit one admitted attempt. Keep
+    // the real PDF, source bindings and price assessment; only inference waits
+    // are synthetic. Parallelizing them would violate the runner's busy guard.
+    const pages = await readPdf(bytes);
+    const original = financial();
+    const first = structuredClone(original);
+    first.lines[0]!.quantityUnit = null;
+    let financialCalls = 0, running = false;
+    const wait = async (duration: number, signal?: AbortSignal) => {
+      if (running) throw new Error("Synthetic single-request runner is busy");
+      running = true;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const abort = () => { clearTimeout(timer); reject(new ExtractionError("timeout", "Synthetic cancelled inference")); };
+          const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, duration);
+          signal?.addEventListener("abort", abort, { once: true });
+        });
+      } finally { running = false; }
+    };
+    vi.useFakeTimers();
+    try {
+      const outcome = extractInvoices(source, {
+        trustedIdentity: identity, timeBudgetMs: callerBudget,
+        readPdf: async () => pages, renderPage: async () => image,
+        infer: async (_pages, _hash, _reason, signal) => {
+          const initial = financialCalls++ === 0;
+          await wait(initial ? 350_000 : 330_000, signal);
+          return { complete: true, processedPages: [1], invoices: [initial ? first : original] };
+        },
+        inferNativeParties: async (_page, catalog, _locator, signal) => {
+          await wait(310_000, signal);
+          return { version: 1, provenance: "native-anchored-model-role", sourceHash: source.hash, catalogHash: catalog.catalogHash,
+            imageHash: digest(Buffer.from(image.split(",")[1]!, "base64")), requestHash: "b".repeat(64), responseHash: "c".repeat(64),
+            model: "gpt-6.1-sol", observedAt: "2026-09-30T00:00:00.000Z", documentId: source.id,
+            invoiceId: original.id, page: 1, complete: true, selection: selection(catalog) } satisfies NativePartyObservation;
+        },
+      }).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+      await vi.advanceTimersByTimeAsync(990_000);
+      const result = await outcome;
+      if (completes) {
+        expect(result.error).toBeUndefined();
+        const invoice = extractionResultSchema.parse(JSON.parse(JSON.stringify(result.value))).invoices[0]!;
+        expect(assessInvoice(invoice, identity).status).toBe("accepted");
+        expect(assessInvoice(invoice, identity).lines[0]!.unitPrice).toBe("24.42000000");
+        expect(invoice.lines).toEqual(original.lines);
+      } else expect(result.error).toMatchObject({ code: "timeout" });
+      expect(running).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it.each(["billing", "legal_issuer"] as const)("rejects an unselected separate person assigned %s", async role => {
     const lines = [...fixtureLines, "", "", "Mme Durand"];
     const { invoice, nativeCalls } = await runFixture(lines, (choice, catalog) => {
