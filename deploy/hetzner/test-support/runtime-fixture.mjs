@@ -56,8 +56,63 @@ const valueAfter = flag => args[args.indexOf(flag) + 1];
 const readRefs = filename => Object.fromEntries(readFileSync(filename, 'utf8').trim().split('\\n').filter(line => line && !line.startsWith('#')).map(line => line.split('=')));
 const pause = async value => { if (value) await new Promise(resolve => setTimeout(resolve, Number(value))); };
 if (COMMAND === 'docker') {
+  if (args[0] === 'image') {
+    appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+    const filename = path.join(root, 'docker-images.json');
+    const images = JSON.parse(readFileSync(filename, 'utf8'));
+    const save = () => writeFileSync(filename, JSON.stringify(images));
+    if (args[1] === 'inspect') {
+      const ref = args.at(-1);
+      if (!images[ref] || process.env.FAKE_IMAGE_INSPECT_FAILURE === ref) process.exit(1);
+      process.stdout.write(images[ref] + '\\n');
+    } else if (args[1] === 'tag') {
+      if (process.env.FAKE_IMAGE_TAG_FAILURE || !images[args.at(-2)]) process.exit(1);
+      images[args.at(-1)] = images[args.at(-2)]; save();
+    } else if (args[1] === 'ls') {
+      if (process.env.FAKE_IMAGE_LIST_FAILURE) process.exit(1);
+      const repository = args.at(-1);
+      for (const [ref, id] of Object.entries(images)) {
+        const repo = ref.split('@')[0].split(':')[0];
+        if (repo !== repository) continue;
+        const digest = ref.includes('@') ? ref.split('@')[1] : '<none>';
+        const tag = ref.includes('@') ? '<none>' : ref.split(':')[1];
+        process.stdout.write([repo, tag, digest, id].join(' ') + '\\n');
+      }
+    } else if (args[1] === 'rm') {
+      if (args.includes('--force') || args.includes('-f')) process.exit(98);
+      if (process.env.FAKE_IMAGE_RM_FAILURE === args.at(-1)) process.exit(1);
+      if (!images[args.at(-1)]) process.exit(1);
+      delete images[args.at(-1)]; save();
+    } else process.exit(99);
+    process.exit(0);
+  }
   if (args[0] === 'container') {
     appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
+    if (args[1] === 'ls' && args.includes('--quiet')) {
+      if (process.env.FAKE_CONTAINER_LIST_FAILURE) process.exit(1);
+      for (const service of ['backend', 'restaurant', 'admin', 'housing', 'mercurial']) {
+        if (service !== 'mercurial' || existsSync(path.join(root, 'state', 'active-mercurial'))) process.stdout.write('current-' + service + '\\n');
+      }
+      const extra = JSON.parse(process.env.FAKE_EXTRA_CONTAINER_IMAGES || '[]');
+      extra.forEach((_, i) => process.stdout.write('stopped-' + i + '\\n'));
+      process.exit(0);
+    }
+    if (args[1] === 'inspect') {
+      if (process.env.FAKE_CONTAINER_INSPECT_FAILURE) process.exit(1);
+      const images = JSON.parse(readFileSync(path.join(root, 'docker-images.json'), 'utf8'));
+      const refs = readRefs(path.join(root, 'image-refs.env'));
+      const extra = JSON.parse(process.env.FAKE_EXTRA_CONTAINER_IMAGES || '[]');
+      for (const id of args.slice(args.indexOf('--format') + 2)) {
+        if (id.startsWith('stopped-')) process.stdout.write(extra[Number(id.split('-')[1])] + '\\n');
+        else {
+          const service = id.slice('current-'.length);
+          const active = path.join(root, 'state', 'active-' + service);
+          const ref = existsSync(active) ? readFileSync(active, 'utf8') : refs[service.toUpperCase() + '_IMAGE'];
+          process.stdout.write(images[ref] + '\\n');
+        }
+      }
+      process.exit(0);
+    }
     if (process.env.FAKE_CODEX_STATE === 'unknown') process.exit(1);
     if (process.env.FAKE_CODEX_STATE) process.stdout.write('lpst-mercurial-codex-daily ' + process.env.FAKE_CODEX_STATE + '\\n');
     process.exit(0);
@@ -106,6 +161,13 @@ if (COMMAND === 'docker') {
   } else if (args.includes('pull')) {
     await pause(process.env.FAKE_PULL_DELAY);
     if (record.image === process.env.FAKE_PULL_FAILURE) process.exit(1);
+    const filename = path.join(root, 'docker-images.json');
+    const images = JSON.parse(readFileSync(filename, 'utf8'));
+    for (const ref of Object.values(readRefs(path.join(root, 'image-refs.env')))) {
+      images[ref] ??= ref.split('@')[1];
+    }
+    images[record.image] = record.image.split('@')[1];
+    writeFileSync(filename, JSON.stringify(images));
   } else if (args.includes('up')) {
     writeFileSync(path.join(root, 'state', 'active-' + service), record.image);
     await pause(process.env.FAKE_UP_DELAY);
@@ -209,6 +271,14 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     'database must survive'
   );
   await writeFile(path.join(root, 'image-refs.env'), refsText(previous));
+  await writeFile(
+    path.join(root, 'docker-images.json'),
+    JSON.stringify(
+      Object.fromEntries(
+        Object.values(previous).map((ref) => [ref, ref.split('@')[1]])
+      )
+    )
+  );
   await writeFile(path.join(root, 'meminfo'), 'MemAvailable: 4194304 kB\n');
   await writeFile(path.join(root, 'compose.yaml'), 'old compose\n');
   await writeFile(path.join(root, 'Caddyfile'), 'old Caddy\n');

@@ -174,6 +174,31 @@ test('first Mercurial rollout adds only its immutable digest and verifies authen
   );
 });
 
+test('first Mercurial rollout records no rollback and removes only unused Mercurial images', async (t) => {
+  const f = await fixture(t);
+  await prepare(f);
+  const candidate = image('mercurial', 'a');
+  const obsolete = image('mercurial', '5');
+  const filename = `${f.root}/docker-images.json`;
+  const images = JSON.parse(await readFile(filename, 'utf-8'));
+  const [, obsoleteId] = obsolete.split('@');
+  images[obsolete] = obsoleteId;
+  await writeFile(filename, JSON.stringify(images));
+  const result = await f.run('deploy-service.sh', ['mercurial', candidate]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(
+    await readFile(`${f.root}/state/image-retention-mercurial.env`, 'utf-8'),
+    `CURRENT_IMAGE=${candidate}\nROLLBACK_IMAGE=\n`
+  );
+  const after = JSON.parse(await readFile(filename, 'utf-8'));
+  assert.ok(after[candidate]);
+  assert.equal(after[obsolete], undefined);
+  assert.equal(after['lepetitsaintthomas/mercurial:lpst-rollback'], undefined);
+  for (const ref of Object.values(previous)) {
+    assert.ok(after[ref]);
+  }
+});
+
 test('failed first Mercurial startup restores four refs and removes only the failed container', async (t) => {
   for (const failure of ['FAKE_UP_FAILURE', 'FAKE_UNHEALTHY_IMAGE']) {
     const f = await fixture(t);
