@@ -1,5 +1,0 @@
-[
-  {"id":"synthetic-wine","sha256":"synthetic-wine","invoices":[{"number":"W-1","classification":"purchase","lines":[{"id":"w-1","label":"Wine bottle 0.75 L","printed":{"quantity":"18","unitPrice":"11.70","lineTotal":"210.60"},"baseQuantity":"18","baseUnit":"L","normalizedPrice":"11.70"}]}]},
-  {"id":"synthetic-goods","sha256":"synthetic-goods","invoices":[{"number":"G-1","classification":"purchase","lines":[{"id":"g-1","label":"Coffee 1 kg","printed":{"quantity":"8","unitPrice":"30.52","lineTotal":"195.36"},"baseQuantity":"8","baseUnit":"kg","normalizedPrice":"30.52"},{"id":"g-2","label":"Bin liners C/5X20 130 L capacity","printed":{"quantity":"1","unitPrice":"35.60","lineTotal":"35.60"},"baseQuantity":null,"baseUnit":null,"normalizedPrice":null}]}]},
-  {"id":"synthetic-delivery","sha256":"synthetic-delivery","invoices":[{"number":"BL-1","classification":"purchase","lines":[]}]}
-]

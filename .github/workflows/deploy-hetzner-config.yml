@@ -11,7 +11,6 @@ on:
       - 'deploy/hetzner/scripts/deploy-service.sh'
       - 'deploy/hetzner/scripts/apply-config.sh'
       - 'deploy/hetzner/scripts/check-service.sh'
-      - 'deploy/hetzner/scripts/check-mercurial-env.py'
       - 'deploy/hetzner/scripts/backup-db.sh'
       - 'deploy/hetzner/scripts/restore-db.sh'
       - '.github/scripts/hetzner-ssh.sh'
@@ -83,7 +82,7 @@ jobs:
           trap cleanup EXIT
           tar -C deploy/hetzner -cf - compose.yaml Caddyfile \
             scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh \
-            scripts/backup-db.sh scripts/restore-db.sh scripts/check-mercurial-env.py \
+            scripts/backup-db.sh scripts/restore-db.sh \
             | ssh -F "$LPST_SSH_CONFIG" lpst "tar -xf - -C '$stage'"
           ssh -F "$LPST_SSH_CONFIG" lpst sudo /usr/local/sbin/lpst-apply-config "$stage"
       - name: Remove Hetzner SSH credentials

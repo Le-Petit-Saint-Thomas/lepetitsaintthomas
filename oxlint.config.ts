@@ -15,14 +15,6 @@ export default defineConfig({
     '.graft/**',
     'graft/**',
     'apps/backend/data/**',
-    // Mercurial's imported snapshot is validated by its Node 22 CI suite.
-    // Keep a separate style migration out of the production cutover.
-    'apps/mercurial/**',
-    'libs/mercurial/**',
-    'docs/mercurial/**',
-    'scripts/mercurial/**',
-    'tools/mercurial/**',
-    'services/mercurial/**',
   ],
   overrides: [
     {

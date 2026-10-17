@@ -29,39 +29,3 @@ config:
   #   sshPublicKey: ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 monitoring
   #   runtimeEnabled: false
   #   published: false
-
-  # Optional Mercurial runtime on the existing imported application host.
-  # The trusted root config helper must be upgraded separately before enabling.
-  # lepetitsaintthomas:mercurialRuntime:
-  #   enabled: true
-  #   sshHostKey: ssh-ed25519 REPLACE_CONSOLE_VERIFIED_HOST_KEY
-  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
-  # Supply mercurialRuntimeSshPrivateKey and mercurialRuntimeEnv through
-  # `pulumi config set --secret` using private stdin/files, never shell literals.
-
-  # Optional daily mailbox timer, managed by a separate protected root command.
-  # Requires the enabled Mercurial runtime above and qualified production app.
-  # Keep GitHub mailbox scheduling disabled while this timer is enabled.
-  # Retain this object with enabled:false to suspend it; do not remove its state.
-  # lepetitsaintthomas:mercurialMailboxSchedule:
-  #   runner: codex # the subscription runtime is required
-  #   enabled: true
-  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
-
-  # Optional subscription runner. Keep the schedule enabled:false until the
-  # installed-service/source/price/authorized-UI gates pass. Supply the COMPLETE
-  # mercurialCodex object as encrypted JSON through private stdin:
-  # {"reconcileGeneration":"REVIEWED_GENERATION","bindings":[...two bindings...]}
-  # Each binding has mailboxId, establishmentId, ownerUserId, googleAccountId,
-  # emailAddress and linkId. Exactly david.bourmaud@gmail.com and
-  # admin@lepetitsaintthomas.com must share one existing owner/establishment.
-
-  # Gmail API activation in existing mercurial-510806, checked against its
-  # project number and lepetitsaintthomas.com organization. No project creation.
-  # lepetitsaintthomas:mercurialGoogle:
-  #   enabled: true
-  #   reconcileGeneration: REPLACE_REVIEWED_GENERATION
-  # Supply the one-time Google Web OAuth client JSON as the separately encrypted
-  # mercurialGoogleOAuthClient. Both canonical callbacks are validated.
-  # When present it configures the runtime from one secret, without calling Neon Auth;
-  # keep corporate Google ADC available for the existing project's Gmail API.
