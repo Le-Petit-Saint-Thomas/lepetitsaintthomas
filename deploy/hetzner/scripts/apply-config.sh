@@ -19,7 +19,7 @@ caddy_config=${LPST_CADDY_CONFIG:-/etc/caddy/Caddyfile}
 history=${LPST_CONFIG_HISTORY:-/var/lib/lpst/config-history}
 [[ $caddy_config == /* && $history == /* && ! -L $caddy_config && ! -L $history ]] || fail 'Unsafe configuration destinations'
 [[ $(realpath -e -- "$(dirname -- "$caddy_config")") == "$(dirname -- "$caddy_config")" ]] || fail 'Caddy directory must be canonical'
-unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE MERCURIAL_IMAGE
+unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 if (( lock_held )); then
@@ -35,7 +35,7 @@ install -d -m 0700 -o root -g root -- "$history"
 transaction=$(mktemp -d "$history/config.XXXXXXXX")
 mkdir "$transaction/candidate" "$transaction/previous"
 mutating=0; keep_history=0; caddy_changed=0; validation_directory=
-files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh scripts/backup-db.sh scripts/restore-db.sh scripts/check-mercurial-env.py)
+files=(compose.yaml Caddyfile scripts/deploy-service.sh scripts/apply-config.sh scripts/check-service.sh scripts/backup-db.sh scripts/restore-db.sh)
 
 atomic_copy() {
   local source=$1 destination=$2 mode=${3:-preserve} temporary
@@ -84,7 +84,7 @@ while IFS= read -r -d '' entry; do
   if [[ -d $entry && ! -L $entry && $relative == scripts ]]; then continue; fi
   [[ -f $entry && ! -L $entry && $(stat -c %s -- "$entry") -le 1048576 ]] || fail 'Staging contains a link, special file or oversized file'
   case "$relative" in
-    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh|scripts/backup-db.sh|scripts/restore-db.sh|scripts/check-mercurial-env.py) ;;
+    compose.yaml|Caddyfile|image-refs.env|scripts/deploy-service.sh|scripts/apply-config.sh|scripts/check-service.sh|scripts/backup-db.sh|scripts/restore-db.sh) ;;
     *) fail 'Unexpected staging content' ;;
   esac
 done < <(find "$transaction/candidate" -mindepth 1 -print0)
@@ -109,26 +109,16 @@ while IFS= read -r line || [[ -n $line ]]; do
     RESTAURANT_IMAGE) expected=lepetitsaintthomas/web-restaurant ;;
     ADMIN_IMAGE) expected=lepetitsaintthomas/web-admin ;;
     HOUSING_IMAGE) expected=lepetitsaintthomas/web-housing ;;
-    MERCURIAL_IMAGE) expected=lepetitsaintthomas/mercurial ;;
     *) fail 'Unknown image state key' ;;
   esac
   [[ ! -v refs[$key] && $value == "$expected"@sha256:* && ${value#*@sha256:} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid or duplicate image state'
   refs[$key]=$value
 done < "$refs_file"
 for key in BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE; do
-  [[ -v refs[$key] ]] || fail 'All four original image references are required'
+  [[ -v refs[$key] ]] || fail 'All four image references are required'
 done
-[[ ${#refs[@]} == 4 || ${#refs[@]} == 5 ]] || fail 'Expected four original references and optional Mercurial reference'
+[[ ${#refs[@]} == 4 ]] || fail 'Expected four image references'
 for name in deploy-service.sh apply-config.sh check-service.sh backup-db.sh restore-db.sh; do bash -n "$transaction/candidate/scripts/$name"; done
-if ! python3 - "$transaction/candidate/scripts/check-mercurial-env.py" <<'LPST_VALIDATOR_SYNTAX'
-import ast,sys
-from pathlib import Path
-try:
-    ast.parse(Path(sys.argv[1]).read_text(encoding='utf-8'))
-except (OSError, UnicodeError, SyntaxError):
-    sys.exit(1)
-LPST_VALIDATOR_SYNTAX
-then fail 'Mercurial environment validator syntax is invalid'; fi
 docker compose -p lpst -f "$transaction/candidate/compose.yaml" --project-directory "$root" --env-file "$refs_file" config --quiet
 
 # Caddy validation provisions modules (including log writers). Adapt as the

@@ -72,32 +72,6 @@ jobs:
         run: pnpm --filter @lpst/infra test:workflows
 
       - name: Build, test, lint affected projects
-        run: pnpm nx affected -t build,test,lint --exclude="mercurial*" --base="$NX_BASE" --head="$NX_HEAD"
+        run: pnpm nx affected -t build,test,lint --base="$NX_BASE" --head="$NX_HEAD"
         env:
           CI: true
-
-  # Mercurial keeps its qualified Node 22 runtime and needs synthetic build env.
-  # The database suite owns disposable PostgreSQL; no production credentials enter CI.
-  mercurial:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: pnpm
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - run: pnpm install --frozen-lockfile --filter @lpst/mercurial...
-      - name: Verify canonical fresh migrations, guarded upgrades and all app tests
-        run: pnpm mercurial:verify:database
-      - run: pnpm --filter @lpst/mercurial typecheck
-      - name: Test Codex runner and historical evaluation tools with synthetic fixtures
-        run: |
-          python -B -m unittest discover -s services/mercurial/codex-runner -p 'test_*.py'
-          python -B -m unittest discover -s tools/mercurial/invoice-evaluation -v
-      - name: Build and verify the production Docker artifact with synthetic environment
-        run: docker build --file apps/mercurial/Dockerfile --tag lpst-mercurial-ci .

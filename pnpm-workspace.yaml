@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - libs/*
-  - libs/mercurial/*
   - infra
   - tools/*
 overrides:
@@ -71,18 +70,14 @@ overrides:
   'hono@4': 4.13.13
   # GHSA-frvp-7c67-39w9 — static route traversal in the CLI's MCP adapter.
   '@modelcontextprotocol/sdk@1>@hono/node-server': 1.19.17
-  # Security fixes in the imported Prisma 7 tooling/optional adapter closure.
+  # Security fix for transitive utility consumers.
   'lodash@4': 4.18.1
-  '@prisma/config@7>deepmerge-ts': 8.0.0
-  'prisma@7>mysql2': 3.23.1
 allowBuilds:
   '@parcel/watcher': true
   '@prisma/client': true
   '@prisma/engines': true
   '@swc/core': true
   canvas: false
-  # Neon Auth's UI dependency carries core-js's informational postinstall.
-  core-js: false
   esbuild: true
   nx: true
   prisma: true

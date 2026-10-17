@@ -39,13 +39,6 @@ interface CommandInputs {
   update: string;
 }
 interface ResourceInputs {
-  'pulumi:providers:gcp': { project: string };
-  'gcp:projects/service:Service': {
-    project: string;
-    service: string;
-    disableOnDestroy: boolean;
-    disableDependentServices: boolean;
-  };
   'hcloud:index/server:Server': {
     backups: boolean;
     deleteProtection: boolean;
@@ -80,26 +73,9 @@ interface ResourceInputs {
   };
   'cloudflare:index/r2CustomDomain:R2CustomDomain': object;
   'cloudflare:index/r2BucketCors:R2BucketCors': object;
-  'cloudflare:index/workersScript:WorkersScript': {
-    accountId: string;
-    scriptName: string;
-    content: string;
-    contentSha256: string;
-    mainModule: string;
-    bindings: SecretValue<{ name: string; type: string; text?: string | SecretValue<string> }[]>;
-    logpush: boolean;
-    observability: object;
-  };
-  'cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain': {
-    accountId: string;
-    scriptName: string;
-    enabled: boolean;
-    previewsEnabled: boolean;
-  };
   'cloudflare:index/zone:Zone': object;
   'cloudflare:index/dnsRecord:DnsRecord': object;
   'command:remote:Command': CommandInputs;
-  'command:local:Command': Omit<CommandInputs, 'connection'>;
 }
 export type ResourceType = keyof ResourceInputs;
 export type RegisteredResource = {
@@ -116,14 +92,6 @@ interface StackOutputs {
   menusBucketName: string;
   menusPublicBaseUrl: string;
   monitoring?: { publicIpv4: string; serverId: string; url: string };
-  mercurialGoogle?: {
-    audience: string;
-    clientConfigured: boolean;
-    organizationId: string;
-    projectId: string;
-    projectNumber: string;
-    requiredRedirectUris: string[];
-  };
   publicIpv4: string;
   r2Endpoint: string;
   serverId: string;
@@ -147,7 +115,6 @@ export interface StackResult {
   resources: RegisteredResource[];
 }
 export interface ProviderFixture {
-  googleProject?: { projectId: string; number: string; orgId: string };
   existingDns?: string[];
   existingSshKeys?: Record<string, string>;
   previous?: StackResult;

@@ -88,4 +88,4 @@
 
 ## Dependency boundary
 
-The legacy test runners, their configuration and direct dependencies are removed. Nx 23 still requires `@jest/diff-sequences` for its internal line-diff utility; removing that unrelated utility would require replacing or patching Nx. Every executable JavaScript/TypeScript suite uses Vitest. The later Mercurial import retains its existing colocated Vitest suite and dedicated Node 22 CI job; its Python worker tests keep their native runner.
+The legacy test runners, their configuration and direct dependencies are removed. Nx 23 still requires `@jest/diff-sequences` for its internal line-diff utility; removing that unrelated utility would require replacing or patching Nx. Every executable JavaScript/TypeScript suite uses Vitest.

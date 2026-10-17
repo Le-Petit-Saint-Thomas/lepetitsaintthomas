@@ -20,14 +20,12 @@ coverage/
 /graft/
 /.graft/
 
-# Mercurial private inputs and regenerated outputs.
+# Local private inputs and generated outputs.
 .local/
 .vercel/
 .superpowers/
 *.tsbuildinfo
 **/next-env.d.ts
-libs/mercurial/database/generated/
-apps/mercurial/data/
 __pycache__/
 *.pyc
 .venv/
