@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @import './openpro.css';
 
+/* Tailwind scans the app only: the shared components are named here. */
+@source "../../../lpst-ui/src";
+
 @custom-variant dark (&:is(.dark *));
 
 /* Self-hosted Inter (Latin subset) — matches Framer's hosted Inter binary

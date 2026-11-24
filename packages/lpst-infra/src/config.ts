@@ -22,7 +22,26 @@ export const isConfigurationObject = <Value extends ConfigurationValue | undefin
 ): value is Value & ConfigurationObject =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** A record the zones keep beside the sites': mail and verifications. */
+export interface EdgeRecord {
+  zone: 'restaurant' | 'housing' | 'legacy';
+  name: string;
+  type: 'MX' | 'TXT' | 'CNAME' | 'A' | 'AAAA' | 'CAA' | 'SRV';
+  content: string;
+  priority?: number;
+}
+
+/** The Cloudflare edge (src/edge.ts), present once the stack enables it. */
+export interface EdgeConfig {
+  /** Cloudflare Access in front of the backoffice. */
+  access: boolean;
+  /** Drop the server's public web ports: set after the tunnel serves the sites. */
+  closePublicWeb: boolean;
+  records: EdgeRecord[];
+}
+
 export interface InfrastructureConfig {
+  edge?: EdgeConfig;
   serverType: 'cpx22';
   location: 'nbg1';
   image: 'ubuntu-24.04';
@@ -148,6 +167,85 @@ export const validateSshPublicKeys = (value: string[]): string[] => {
   return [...value];
 };
 
+const RECORD_TYPES = new Set(['MX', 'TXT', 'CNAME', 'A', 'AAAA', 'CAA', 'SRV']);
+const RECORD_ZONES = new Set(['restaurant', 'housing', 'legacy']);
+
+const readEdgeRecord = (value: ConfigurationValue | undefined, index: number): EdgeRecord => {
+  const field = `edge.records[${index}]`;
+
+  if (!isConfigurationObject(value)) {
+    return invalid(field);
+  }
+
+  const record: ConfigurationObject = value;
+  const { zone, name, type, content, priority, ...unknown } = record;
+
+  if (
+    Object.keys(unknown).length > 0 ||
+    !isString(zone) ||
+    !RECORD_ZONES.has(zone) ||
+    !isString(type) ||
+    !RECORD_TYPES.has(type) ||
+    !isString(name) ||
+    !hostname(name.replace(/^(?:\*\.|_)/u, '').replaceAll('._', '.')) ||
+    !isString(content) ||
+    content.length === 0 ||
+    content.length > 2048 ||
+    /[\r\n]/u.test(content) ||
+    (priority !== undefined &&
+      (typeof priority !== 'number' ||
+        !Number.isInteger(priority) ||
+        priority < 0 ||
+        priority > 65_535)) ||
+    (type === 'MX' && priority === undefined)
+  ) {
+    return invalid(field);
+  }
+
+  return {
+    content,
+    name,
+    ...(typeof priority === 'number' ? { priority } : {}),
+    // SAFETY: both were just checked against the allowed sets above.
+    type: type as EdgeRecord['type'],
+    zone: zone as EdgeRecord['zone'],
+  };
+};
+
+const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (!isConfigurationObject(value)) {
+    return invalid('edge');
+  }
+
+  const settings: ConfigurationObject = value;
+  const { enabled, access = true, closePublicWeb = false, records = [], ...unknown } = settings;
+
+  if (
+    Object.keys(unknown).length > 0 ||
+    !isBoolean(enabled) ||
+    !isBoolean(access) ||
+    !isBoolean(closePublicWeb) ||
+    !Array.isArray(records)
+  ) {
+    return invalid('edge');
+  }
+
+  if (!enabled) {
+    // The public ports can only close behind a tunnel that exists.
+    return closePublicWeb ? invalid('edge.closePublicWeb: requires edge.enabled') : undefined;
+  }
+
+  return {
+    access,
+    closePublicWeb,
+    records: records.map((record, index) => readEdgeRecord(record, index)),
+  };
+};
+
 export const readInfrastructureConfig = (): InfrastructureConfig => {
   const config = new pulumi.Config();
 
@@ -214,6 +312,8 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
     importedKeys.add(id);
   }
 
+  const edge = readEdgeConfig(config.getObject<ConfigurationValue>('edge'));
+
   const serverImportId = config.get('serverImportId');
   const primaryIpImportId = config.get('primaryIpImportId');
 
@@ -229,6 +329,7 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
 
   return {
     cloudflareAccountId,
+    ...(edge ? { edge } : {}),
     image: fixed('image', 'ubuntu-24.04'),
     location: fixed('location', 'nbg1'),
     primaryIpImportId,

@@ -3,9 +3,9 @@
 import { useBookings, exportBookingEmailsCsv } from 'lpst-api-hooks/booking';
 import type { Booking } from 'lpst-api-hooks/types';
 import { CATEGORY_LABELS } from 'lpst-api-hooks/types';
-import { Button } from 'lpst-ui/button';
-import { DateField } from 'lpst-ui/date-field';
-import { Spinner } from 'lpst-ui/spinner';
+import { Button } from 'lpst-ui/components/button';
+import { DateField } from 'lpst-ui/components/date-field';
+import { Spinner } from 'lpst-ui/components/spinner';
 import { Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';

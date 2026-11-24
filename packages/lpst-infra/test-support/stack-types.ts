@@ -78,8 +78,40 @@ interface ResourceInputs {
   };
   'cloudflare:index/r2CustomDomain:R2CustomDomain': object;
   'cloudflare:index/r2BucketCors:R2BucketCors': object;
-  'cloudflare:index/zone:Zone': object;
-  'cloudflare:index/dnsRecord:DnsRecord': object;
+  'cloudflare:index/zone:Zone': { account: { id: string }; name: string; type: string };
+  'cloudflare:index/dnsRecord:DnsRecord': {
+    content: string;
+    name: string;
+    priority?: number;
+    proxied: boolean;
+    type: string;
+    zoneId: string;
+  };
+  'cloudflare:index/zeroTrustTunnelCloudflared:ZeroTrustTunnelCloudflared': { name: string };
+  'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig': {
+    config: {
+      ingresses: {
+        hostname?: string;
+        originRequest?: { originServerName: string };
+        path?: string;
+        service: string;
+      }[];
+    };
+  };
+  'cloudflare:index/zoneSetting:ZoneSetting': { settingId: string; value: unknown; zoneId: string };
+  'cloudflare:index/zoneDnssec:ZoneDnssec': { status: string };
+  'cloudflare:index/ruleset:Ruleset': {
+    phase: string;
+    rules: { action: string; expression: string; ratelimit?: { requestsPerPeriod: number } }[];
+  };
+  'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication': {
+    domain: string;
+    type: string;
+  };
+  'cloudflare:index/zeroTrustAccessPolicy:ZeroTrustAccessPolicy': {
+    decision: string;
+    includes: { emailDomain?: { domain: string } }[];
+  };
   'command:remote:Command': CommandInputs;
 }
 

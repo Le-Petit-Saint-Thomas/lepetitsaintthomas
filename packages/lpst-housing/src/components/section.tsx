@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn } from 'lpst-ui/lib/utils';
 
 type SectionProps = React.HTMLAttributes<HTMLElement> & {
   as?: 'section' | 'div';

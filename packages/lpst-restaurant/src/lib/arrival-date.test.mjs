@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Booking slots are Europe/Paris wall-clock times and the backend validates them
 // in that zone, so the ISO instant the form submits must not depend on the
 // visitor's device timezone. Vitest starts each worker with the deliberately
-// non-Paris TZ=America/New_York; run this suite with pnpm test:arrival-date.
+// non-Paris TZ=America/New_York; run this suite with bun run test:arrival-date.
 import { afterEach, test } from 'vitest';
 
 import { toParisIso } from './arrival-date.ts';

@@ -1,4 +1,4 @@
-import { cn } from 'lpst-ui/utils';
+import { cn } from 'lpst-ui/lib/utils';
 
 interface VideoTeaserProps {
   /** WebM source (served to browsers that support VP9). */

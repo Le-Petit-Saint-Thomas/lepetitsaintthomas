@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict';
+
+import { describe, test } from 'vitest';
+
+import { baseConfig, run, runStack } from '../test-support/stack.js';
+import type {
+  FixtureConfiguration,
+  ResourceOfType,
+  ResourceType,
+  StackResult,
+} from '../test-support/stack.js';
+
+const ofType = <Type extends ResourceType>(result: StackResult, type: Type) =>
+  result.resources.filter((resource): resource is ResourceOfType<Type> => resource.type === type);
+
+const HOSTS = [
+  'admin.lepetitsaintthomas.com',
+  'api.lepetitsaintthomas.com',
+  'assets.lepetitsaintthomas.com',
+  'leclosdupetitsaintthomas.com',
+  'lepetitsaintthomas.com',
+  'restaurant-petit-st-thomas.com',
+  'www.leclosdupetitsaintthomas.com',
+  'www.lepetitsaintthomas.com',
+  'www.restaurant-petit-st-thomas.com',
+];
+
+const edge = (settings: FixtureConfiguration = {}) =>
+  runStack({ ...baseConfig, edge: { enabled: true, ...settings } });
+
+test('without the edge, the stack registers nothing at Cloudflare but storage', () => {
+  for (const config of [baseConfig, { ...baseConfig, edge: { enabled: false } }]) {
+    const result = runStack(config);
+
+    assert.deepEqual(
+      [...new Set(result.resources.map((resource) => resource.type))]
+        .filter((type) => type.startsWith('cloudflare:'))
+        .toSorted(),
+      [
+        'cloudflare:index/r2Bucket:R2Bucket',
+        'cloudflare:index/r2BucketLifecycle:R2BucketLifecycle',
+        'cloudflare:index/r2ManagedDomain:R2ManagedDomain',
+      ]
+    );
+  }
+});
+
+test('the three zones are created protected, in this account', () => {
+  const result = edge();
+  const zones = ofType(result, 'cloudflare:index/zone:Zone');
+
+  assert.deepEqual(zones.map((zone) => zone.inputs.name).toSorted(), [
+    'leclosdupetitsaintthomas.com',
+    'lepetitsaintthomas.com',
+    'restaurant-petit-st-thomas.com',
+  ]);
+
+  for (const zone of zones) {
+    assert.equal(zone.inputs.account.id, 'a'.repeat(32));
+    assert.equal(zone.inputs.type, 'full');
+    assert.equal(result.options[zone.name].protect, true);
+  }
+});
+
+test('every host Caddy answers has a proxied record and a tunnel route to the loopback', () => {
+  const result = edge();
+
+  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
+
+  assert.deepEqual(records.map((record) => record.inputs.name).toSorted(), HOSTS);
+
+  for (const record of records) {
+    assert.equal(record.inputs.type, 'CNAME');
+    assert.equal(record.inputs.proxied, true);
+    assert.match(record.inputs.content, /\.cfargotunnel\.com$/u);
+  }
+
+  const [routes] = ofType(
+    result,
+    'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig'
+  );
+
+  assert.ok(routes);
+
+  const { ingresses } = routes.inputs.config;
+
+  // The last rule refuses any host the list does not name.
+  assert.deepEqual(ingresses.at(-1), { service: 'http_status:404' });
+
+  for (const host of HOSTS) {
+    const [challenge, site] = ingresses.filter((rule) => rule.hostname === host);
+
+    // Certificate challenges reach Caddy's plain port; the rest goes to its
+    // TLS port under the public name, so its certificate verifies.
+    assert.equal(challenge?.service, 'http://localhost:80');
+    assert.equal(challenge?.path, String.raw`^/\.well-known/acme-challenge/`);
+    assert.equal(site?.service, 'https://localhost:443');
+    assert.equal(site?.originRequest?.originServerName, host);
+    assert.equal(site?.path, undefined);
+  }
+
+  assert.equal(ingresses.length, HOSTS.length * 2 + 1);
+});
+
+test("the stack hands over the token the server's tunnel runs with", () => {
+  // The token is wrapped with pulumi.secret in src/edge.ts; this harness
+  // unwraps outputs, so only its presence is checked here.
+  assert.match(
+    JSON.stringify(edge().outputs),
+    /"edge":\{[^}]*\}[^}]*"tunnelToken":"mock-tunnel-token"/u
+  );
+});
+
+test('each zone is strict about TLS and signed', () => {
+  const result = edge();
+  const settings = ofType(result, 'cloudflare:index/zoneSetting:ZoneSetting');
+  const byId = (id: string) => settings.filter((setting) => setting.inputs.settingId === id);
+
+  for (const [id, value] of [
+    ['ssl', 'strict'],
+    ['always_use_https', 'on'],
+    ['min_tls_version', '1.2'],
+    ['tls_1_3', 'on'],
+  ] as const) {
+    assert.equal(byId(id).length, 3, `${id} is set on the three zones`);
+
+    for (const setting of byId(id)) {
+      assert.equal(setting.inputs.value, value);
+    }
+  }
+
+  assert.equal(byId('security_header').length, 3);
+
+  const dnssec = ofType(result, 'cloudflare:index/zoneDnssec:ZoneDnssec');
+
+  assert.deepEqual(
+    dnssec.map((zone) => zone.inputs.status),
+    ['active', 'active', 'active']
+  );
+});
+
+test('the public forms are rate-limited at the edge', () => {
+  const result = edge();
+  const rulesets = ofType(result, 'cloudflare:index/ruleset:Ruleset');
+  const limit = rulesets.find((ruleset) => ruleset.inputs.phase === 'http_ratelimit');
+
+  assert.equal(limit?.inputs.rules[0]?.action, 'block');
+  assert.equal(limit?.inputs.rules[0]?.ratelimit?.requestsPerPeriod, 10);
+
+  for (const path of ['/booking', '/contact', '/newsletterSubscription']) {
+    assert.ok(limit?.inputs.rules[0]?.expression.includes(`"${path}"`));
+  }
+
+  assert.ok(limit?.inputs.rules[0]?.expression.includes('api.lepetitsaintthomas.com'));
+});
+
+test('Access guards the backoffice only, for the staff domain, unless turned off', () => {
+  const result = edge();
+
+  const [application] = ofType(
+    result,
+    'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication'
+  );
+
+  const [policy] = ofType(result, 'cloudflare:index/zeroTrustAccessPolicy:ZeroTrustAccessPolicy');
+
+  assert.equal(application?.inputs.domain, 'admin.lepetitsaintthomas.com');
+  assert.equal(application?.inputs.type, 'self_hosted');
+  assert.equal(policy?.inputs.decision, 'allow');
+  assert.deepEqual(policy?.inputs.includes, [
+    { emailDomain: { domain: 'lepetitsaintthomas.com' } },
+  ]);
+
+  const open = edge({ access: false });
+
+  assert.equal(
+    ofType(open, 'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication').length,
+    0
+  );
+});
+
+test('mail and verification records are carried over, never proxied', () => {
+  const result = edge({
+    records: [
+      {
+        content: 'aspmx.l.google.com',
+        name: 'lepetitsaintthomas.com',
+        priority: 1,
+        type: 'MX',
+        zone: 'restaurant',
+      },
+      {
+        content: 'v=spf1 include:_spf.google.com ~all',
+        name: 'lepetitsaintthomas.com',
+        type: 'TXT',
+        zone: 'restaurant',
+      },
+      {
+        content: 'v=DMARC1; p=none',
+        name: '_dmarc.leclosdupetitsaintthomas.com',
+        type: 'TXT',
+        zone: 'housing',
+      },
+    ],
+  });
+
+  const carried = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord').filter(
+    (record) => record.inputs.type !== 'CNAME'
+  );
+
+  assert.equal(carried.length, 3);
+
+  for (const record of carried) {
+    assert.equal(record.inputs.proxied, false);
+  }
+
+  assert.equal(carried.find((record) => record.inputs.type === 'MX')?.inputs.priority, 1);
+});
+
+test('the web ports stay open until the stack says the tunnel serves the sites', () => {
+  const ports = (result: StackResult) =>
+    ofType(result, 'hcloud:index/firewall:Firewall')[0]
+      ?.inputs.rules.map((rule) => rule.port)
+      .toSorted();
+
+  assert.deepEqual(ports(edge()), ['22', '443', '80']);
+  assert.deepEqual(ports(edge({ closePublicWeb: true })), ['22']);
+});
+
+describe('refuses edge settings it does not understand', () => {
+  for (const [name, settings] of [
+    ['a missing switch', {}],
+    ['an unknown key', { enabled: true, tunnel: true }],
+    ['closing the ports without the edge', { closePublicWeb: true, enabled: false }],
+    [
+      'an MX record without a priority',
+      {
+        enabled: true,
+        records: [
+          {
+            content: 'mx.example.com',
+            name: 'lepetitsaintthomas.com',
+            type: 'MX',
+            zone: 'restaurant',
+          },
+        ],
+      },
+    ],
+    [
+      'a record in an unknown zone',
+      {
+        enabled: true,
+        records: [{ content: 'x', name: 'example.com', type: 'TXT', zone: 'other' }],
+      },
+    ],
+    [
+      'a record with a line break',
+      {
+        enabled: true,
+        records: [
+          { content: 'a\nb', name: 'lepetitsaintthomas.com', type: 'TXT', zone: 'restaurant' },
+        ],
+      },
+    ],
+  ] as const) {
+    test(name, () => {
+      const result = run({ ...baseConfig, edge: settings });
+
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /Invalid infrastructure configuration: edge/u);
+      assert.doesNotMatch(result.stdout, /LPST_MOCK_RESULT=/u);
+    });
+  }
+});

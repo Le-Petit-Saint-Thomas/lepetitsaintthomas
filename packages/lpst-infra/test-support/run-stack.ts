@@ -24,6 +24,14 @@ const options: Record<string, pulumi.CustomResourceOptions> = {};
 await pulumi.runtime.setMocks(
   {
     call(args) {
+      // The one read the stack makes: the token the server's tunnel runs with.
+      if (
+        args.token ===
+        'cloudflare:index/getZeroTrustTunnelCloudflaredToken:getZeroTrustTunnelCloudflaredToken'
+      ) {
+        return { token: 'mock-tunnel-token' };
+      }
+
       throw new Error(`Unexpected provider invocation: ${args.token}`);
     },
     newResource(args) {

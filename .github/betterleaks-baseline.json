@@ -1,0 +1,271 @@
+[
+  {
+    "RuleID": "generic-password",
+    "Description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+    "StartLine": 69,
+    "EndLine": 69,
+    "StartColumn": 9,
+    "EndColumn": 54,
+    "Match": "password: 'REDACTED',",
+    "Secret": "REDACTED",
+    "Attributes": {
+      "confidence": "medium",
+      "git.author_email": "maxime.brmd@gmail.com",
+      "git.author_name": "Maxime Bourmaud",
+      "git.date": "2026-10-04T14:05:07Z",
+      "git.message": "feat(monitoring): reconcile Kuma checks and Telegram integration",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "ca52b8e06d0c13cf07bff55bc45259669c31bb2d",
+      "path": "deploy/monitoring/tests/configuration.integration.test.mjs",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/ca52b8e06d0c13cf07bff55bc45259669c31bb2d/deploy/monitoring/tests/configuration.integration.test.mjs#L69"
+    },
+    "Tags": [],
+    "ComponentSets": [
+      {
+        "components": [
+          {
+            "RuleID": "generic-username",
+            "Optional": true,
+            "StartLine": 68,
+            "EndLine": 68,
+            "StartColumn": 8,
+            "EndColumn": 27,
+            "Match": " username: 'REDACTED',",
+            "Secret": "REDACTED"
+          }
+        ]
+      }
+    ],
+    "Fingerprint": "ca52b8e06d0c13cf07bff55bc45259669c31bb2d:deploy/monitoring/tests/configuration.integration.test.mjs:generic-password:69",
+    "File": "deploy/monitoring/tests/configuration.integration.test.mjs",
+    "SymlinkFile": "",
+    "Commit": "ca52b8e06d0c13cf07bff55bc45259669c31bb2d",
+    "Entropy": 4.294246,
+    "Author": "Maxime Bourmaud",
+    "Email": "maxime.brmd@gmail.com",
+    "Date": "2026-10-04T14:05:07Z",
+    "Message": "feat(monitoring): reconcile Kuma checks and Telegram integration"
+  },
+  {
+    "RuleID": "generic-password",
+    "Description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+    "StartLine": 4,
+    "EndLine": 4,
+    "StartColumn": 10,
+    "EndColumn": 35,
+    "Match": "PASSWORD=REDACTED",
+    "Secret": "REDACTED",
+    "Attributes": {
+      "confidence": "medium",
+      "git.author_email": "maxime.brmd@gmail.com",
+      "git.author_name": "Maxime Bourmaud",
+      "git.date": "2026-10-02T11:36:21Z",
+      "git.message": "feat(deploy): add shared Hetzner runtime and atomic service rollout",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "aa7d5fdaf639f5f1aedea00635e70d0ac1178205",
+      "path": "deploy/hetzner/env/postgres.env.example",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/aa7d5fdaf639f5f1aedea00635e70d0ac1178205/deploy/hetzner/env/postgres.env.example#L4"
+    },
+    "Tags": [],
+    "ComponentSets": [
+      {
+        "components": [
+          {
+            "RuleID": "generic-username",
+            "Optional": true,
+            "StartLine": 2,
+            "EndLine": 2,
+            "StartColumn": 9,
+            "EndColumn": 18,
+            "Match": "_USER=REDACTED",
+            "Secret": "REDACTED"
+          }
+        ]
+      }
+    ],
+    "Fingerprint": "aa7d5fdaf639f5f1aedea00635e70d0ac1178205:deploy/hetzner/env/postgres.env.example:generic-password:4",
+    "File": "deploy/hetzner/env/postgres.env.example",
+    "SymlinkFile": "",
+    "Commit": "aa7d5fdaf639f5f1aedea00635e70d0ac1178205",
+    "Entropy": 3.1692486,
+    "Author": "Maxime Bourmaud",
+    "Email": "maxime.brmd@gmail.com",
+    "Date": "2026-10-02T11:36:21Z",
+    "Message": "feat(deploy): add shared Hetzner runtime and atomic service rollout"
+  },
+  {
+    "RuleID": "generic-credential-uri",
+    "Description": "Detected a password embedded in a service connection URI, which may expose direct access to the referenced service.",
+    "StartLine": 23,
+    "EndLine": 23,
+    "StartColumn": 14,
+    "EndColumn": 92,
+    "Match": "postgresql://local:REDACTED@postgres:5432/lepetitsaintthomas?schema=public",
+    "Secret": "REDACTED",
+    "CaptureGroups": {
+      "host": "postgres",
+      "password": "REDACTED",
+      "scheme": "postgresql",
+      "uri": "postgresql://local:REDACTED@postgres:5432/lepetitsaintthomas?schema=public",
+      "username": "local"
+    },
+    "Attributes": {
+      "confidence": "medium",
+      "git.author_email": "maxime.brmd@gmail.com",
+      "git.author_name": "Maxime Bourmaud",
+      "git.date": "2025-12-11T12:51:24Z",
+      "git.message": "feat(giftCard): new giftCard repository. Be able to create a gift-card after PayPal payment",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0",
+      "path": ".env.localhost",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0/.env.localhost#L23"
+    },
+    "Tags": [],
+    "Fingerprint": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0:.env.localhost:generic-credential-uri:23",
+    "File": ".env.localhost",
+    "SymlinkFile": "",
+    "Commit": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0",
+    "Entropy": 3.085055,
+    "Author": "Maxime Bourmaud",
+    "Email": "maxime.brmd@gmail.com",
+    "Date": "2025-12-11T12:51:24Z",
+    "Message": "feat(giftCard): new giftCard repository. Be able to create a gift-card after PayPal payment"
+  },
+  {
+    "RuleID": "generic-password",
+    "Description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+    "StartLine": 27,
+    "EndLine": 27,
+    "StartColumn": 10,
+    "EndColumn": 31,
+    "Match": "PASSWORD=REDACTED",
+    "Secret": "REDACTED",
+    "Attributes": {
+      "confidence": "medium",
+      "git.author_email": "maxime.brmd@gmail.com",
+      "git.author_name": "Maxime Bourmaud",
+      "git.date": "2025-12-11T12:51:24Z",
+      "git.message": "feat(giftCard): new giftCard repository. Be able to create a gift-card after PayPal payment",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0",
+      "path": ".env.localhost",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0/.env.localhost#L27"
+    },
+    "Tags": [],
+    "ComponentSets": [
+      {
+        "components": [
+          {
+            "RuleID": "generic-username",
+            "Optional": true,
+            "StartLine": 26,
+            "EndLine": 26,
+            "StartColumn": 9,
+            "EndColumn": 19,
+            "Match": "_USER=REDACTED",
+            "Secret": "REDACTED"
+          }
+        ]
+      }
+    ],
+    "Fingerprint": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0:.env.localhost:generic-password:27",
+    "File": ".env.localhost",
+    "SymlinkFile": "",
+    "Commit": "abf5bc87dc8b7e99e34d8077b4b146ea56e9f9b0",
+    "Entropy": 3.085055,
+    "Author": "Maxime Bourmaud",
+    "Email": "maxime.brmd@gmail.com",
+    "Date": "2025-12-11T12:51:24Z",
+    "Message": "feat(giftCard): new giftCard repository. Be able to create a gift-card after PayPal payment"
+  },
+  {
+    "RuleID": "generic-password",
+    "Description": "Detected a potential hardcoded password literal, which may expose account credentials.",
+    "StartLine": 20,
+    "EndLine": 20,
+    "StartColumn": 18,
+    "EndColumn": 31,
+    "Match": "PASSWORD=REDACTED",
+    "Secret": "REDACTED",
+    "Attributes": {
+      "confidence": "medium",
+      "git.author_email": "maxime.brmd@gmail.com",
+      "git.author_name": "Maxime Bourmaud",
+      "git.date": "2023-05-28T14:10:09Z",
+      "git.message": "feat(booking): enable SMTP & send mail on booking and improve logs",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "569287c3b32b06d2b46ed98a9b69a3a5ea717a7c",
+      "path": "docker-compose.yml",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/569287c3b32b06d2b46ed98a9b69a3a5ea717a7c/docker-compose.yml#L20"
+    },
+    "Tags": [],
+    "ComponentSets": [
+      {
+        "components": [
+          {
+            "RuleID": "generic-username",
+            "Optional": true,
+            "StartLine": 19,
+            "EndLine": 19,
+            "StartColumn": 17,
+            "EndColumn": 27,
+            "Match": "_USER=REDACTED",
+            "Secret": "REDACTED"
+          }
+        ]
+      }
+    ],
+    "Fingerprint": "569287c3b32b06d2b46ed98a9b69a3a5ea717a7c:docker-compose.yml:generic-password:20",
+    "File": "docker-compose.yml",
+    "SymlinkFile": "",
+    "Commit": "569287c3b32b06d2b46ed98a9b69a3a5ea717a7c",
+    "Entropy": 1.921928,
+    "Author": "Maxime Bourmaud",
+    "Email": "maxime.brmd@gmail.com",
+    "Date": "2023-05-28T14:10:09Z",
+    "Message": "feat(booking): enable SMTP & send mail on booking and improve logs"
+  },
+  {
+    "RuleID": "gcp-api-key",
+    "Description": "Uncovered a GCP API key, which could lead to unauthorized access to Google Cloud services and data breaches.",
+    "StartLine": 32,
+    "EndLine": 32,
+    "StartColumn": 22,
+    "EndColumn": 61,
+    "Match": "REDACTED'",
+    "Secret": "REDACTED",
+    "Attributes": {
+      "confidence": "high",
+      "git.author_email": "maxime.bourmaud@teester.com",
+      "git.author_name": "Maxime BOURMAUD",
+      "git.date": "2022-11-27T17:55:04Z",
+      "git.message": "wip(footer): add footer component & example index",
+      "git.platform": "github",
+      "git.remote_url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas",
+      "git.sha": "be92ef7c8fc2cf31617eb744ae251efa9e960c91",
+      "path": "pages/index.tsx",
+      "resource": "git.patch_content",
+      "url": "https://github.com/Le-Petit-Saint-Thomas/lepetitsaintthomas/blob/be92ef7c8fc2cf31617eb744ae251efa9e960c91/pages/index.tsx#L32"
+    },
+    "Tags": [],
+    "Fingerprint": "be92ef7c8fc2cf31617eb744ae251efa9e960c91:pages/index.tsx:gcp-api-key:32",
+    "File": "pages/index.tsx",
+    "SymlinkFile": "",
+    "Commit": "be92ef7c8fc2cf31617eb744ae251efa9e960c91",
+    "Entropy": 4.6506615,
+    "Author": "Maxime BOURMAUD",
+    "Email": "maxime.bourmaud@teester.com",
+    "Date": "2022-11-27T17:55:04Z",
+    "Message": "wip(footer): add footer component & example index"
+  }
+]

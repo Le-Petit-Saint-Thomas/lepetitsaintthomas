@@ -2,7 +2,7 @@
 
 import { useGoogleAuth } from 'lpst-api-hooks/auth';
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 
 const GoogleMark = () => (
   <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
@@ -26,9 +26,28 @@ const GoogleMark = () => (
 );
 
 const AdminHome = () => {
-  const { user, isAuthenticated, isLoading, login } = useGoogleAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    login,
+    loginWithPasskey,
+    registerPasskey,
+  } = useGoogleAuth();
+
   const params = useSearchParams();
   const authFailed = params?.get('error') === 'auth_failed';
+
+  // What the last passkey attempt did, said under its button.
+  const [passkey, setPasskey] = useState<'idle' | 'added' | 'failed'>('idle');
+
+  const signInWithPasskey = async () => {
+    setPasskey((await loginWithPasskey()) ? 'idle' : 'failed');
+  };
+
+  const addPasskey = async () => {
+    setPasskey((await registerPasskey()) ? 'added' : 'failed');
+  };
 
   if (isLoading) {
     return (
@@ -58,6 +77,35 @@ const AdminHome = () => {
           Utilisez le menu de navigation pour gérer les menus, la popup, les
           réservations et les disponibilités.
         </p>
+        <div className="border-border mt-10 max-w-xl border bg-white p-6">
+          <h2 className="font-barlow text-foreground text-xs font-semibold tracking-[0.14em] uppercase">
+            Clé d&apos;accès
+          </h2>
+          <p className="font-barlow text-foreground/60 mt-2 text-sm leading-relaxed font-light">
+            Enregistrez une clé d&apos;accès sur cet appareil pour vous
+            connecter avec votre empreinte, votre visage ou votre code, sans
+            repasser par Google.
+          </p>
+          <button
+            type="button"
+            onClick={addPasskey}
+            className="border-border font-barlow text-foreground/70 hover:border-primary hover:text-primary mt-4 border px-4 py-2 text-xs font-semibold tracking-[0.14em] uppercase transition-colors"
+          >
+            Ajouter une clé d&apos;accès
+          </button>
+          <p aria-live="polite" className="font-barlow mt-3 text-sm">
+            {passkey === 'added' && (
+              <span className="text-foreground/70">
+                Clé d&apos;accès enregistrée sur cet appareil.
+              </span>
+            )}
+            {passkey === 'failed' && (
+              <span className="text-destructive">
+                La clé d&apos;accès n&apos;a pas pu être enregistrée.
+              </span>
+            )}
+          </p>
+        </div>
       </div>
     );
   }
@@ -86,6 +134,20 @@ const AdminHome = () => {
           <GoogleMark />
           Se connecter avec Google
         </button>
+        <button
+          type="button"
+          onClick={signInWithPasskey}
+          className="border-border font-barlow text-foreground/70 hover:border-primary hover:text-primary mt-3 inline-flex w-full items-center justify-center border px-6 py-3 text-xs font-semibold tracking-[0.16em] uppercase transition-colors"
+        >
+          Utiliser une clé d&apos;accès
+        </button>
+        <p
+          aria-live="polite"
+          className="font-barlow text-destructive mt-3 text-sm"
+        >
+          {passkey === 'failed' &&
+            "La connexion par clé d'accès a échoué. Connectez-vous avec Google, puis enregistrez une clé sur cet appareil."}
+        </p>
       </div>
     </div>
   );

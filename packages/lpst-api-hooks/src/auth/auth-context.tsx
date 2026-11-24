@@ -10,6 +10,8 @@ interface AuthContextType {
   isLoading: boolean;
   isError: boolean;
   login: () => void;
+  loginWithPasskey: () => Promise<boolean>;
+  registerPasskey: (name?: string) => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -20,8 +22,16 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const { user, isAuthenticated, isLoading, isError, login, logout } =
-    useGoogleAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    isError,
+    login,
+    loginWithPasskey,
+    logout,
+    registerPasskey,
+  } = useGoogleAuth();
 
   const value = useMemo(
     () => ({
@@ -29,10 +39,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       isError: Boolean(isError),
       isLoading,
       login,
+      loginWithPasskey,
       logout,
+      registerPasskey,
       user,
     }),
-    [isAuthenticated, isError, isLoading, login, logout, user]
+    [
+      isAuthenticated,
+      isError,
+      isLoading,
+      login,
+      loginWithPasskey,
+      logout,
+      registerPasskey,
+      user,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

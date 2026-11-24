@@ -1,5 +1,5 @@
+import { Link, Section, Text } from '@react-email/components';
 import type { ReactNode } from 'react';
-import { Link, Section, Text } from 'react-email';
 
 import {
   housing,

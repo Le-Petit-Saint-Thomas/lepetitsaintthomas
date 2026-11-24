@@ -46,7 +46,9 @@ export const createHetzner = (config: InfrastructureConfig) => {
     {
       labels,
       name: 'lpst-prod',
-      rules: ['22', '80', '443'].map((port) => ({
+      // Behind the tunnel, the web ports close: Cloudflare reaches the server
+      // from the inside, and only SSH stays open.
+      rules: ['22', ...(config.edge?.closePublicWeb ? [] : ['80', '443'])].map((port) => ({
         direction: 'in',
         port,
         protocol: 'tcp',

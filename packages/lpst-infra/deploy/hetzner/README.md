@@ -102,7 +102,7 @@ The command takes the shared lock, reads the configured live database from the P
 ## Offline checks
 
 ```bash
-pnpm nx run lpst-infra:test:deploy
+bun nx run lpst-infra:test:deploy
 ```
 
 This runs real Bash/flock transactions with Docker/curl/systemctl fakes in temporary directories. Caddy ordinary failures use fakes; validation security regressions use the real Caddy binary and service UID. The runner builds a tool-only fixture image from Node `24.14.1-bookworm-slim` and Caddy `2.11.4`, adding PostgreSQL 15, age and systemd verification tools, with a read-only workspace mount and no container networking during tests. A root Linux runner with `/usr/bin/caddy` and the `caddy` service user, age, PostgreSQL 15 (`initdb` on `PATH`, `postgres` user) and `systemd-analyze` can use the native runner. It verifies units against a disposable filesystem and runs both `*.test.mjs` suites. The recovery fixture starts a private PostgreSQL server on a Unix socket, generates a temporary age identity, checks real schema/table/session/migration/sequence recovery, and rejects a corrupt archive. Only Docker transport and off-server upload are faked; fixture data and identities are deleted afterward. Fixtures never touch live host configuration. The same tests are included in `infra:test`; Nx inputs include `packages/lpst-infra/deploy/hetzner/**`.
@@ -115,4 +115,4 @@ The [operator runbook](../../../../docs/operations/hetzner-migration.md) and [sa
 
 ## Tests
 
-Run `pnpm nx run lpst-infra:test:deploy` for the Vitest suites beside the shell scripts and Caddy configuration, including real PostgreSQL migration checks and systemd validation. The runner in `test-support/test-deploy.sh` uses an isolated Linux container when privileged tools are unavailable locally. It mounts source read-only and seeds an anonymous dependency volume from the shared fixture image; host-native dependencies are never used. Workflow contracts live beside their YAML in `.github/workflows/deployment.test.mjs` and run separately with `pnpm --filter lpst-infra test:workflows`.
+Run `bun nx run lpst-infra:test:deploy` for the Vitest suites beside the shell scripts and Caddy configuration, including real PostgreSQL migration checks and systemd validation. The runner in `test-support/test-deploy.sh` uses an isolated Linux container when privileged tools are unavailable locally. It mounts source read-only and seeds an anonymous dependency volume from the shared fixture image; host-native dependencies are never used. Workflow contracts live beside their YAML in `.github/workflows/deployment.test.mjs` and run separately with `pnpm --filter lpst-infra test:workflows`.

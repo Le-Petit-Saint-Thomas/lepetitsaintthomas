@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from 'lpst-api-hooks/auth';
-import { Spinner } from 'lpst-ui/spinner';
+import { Spinner } from 'lpst-ui/components/spinner';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import {
   Body,
   Column,
@@ -10,7 +9,8 @@ import {
   Preview,
   Row,
   Section,
-} from 'react-email';
+} from '@react-email/components';
+import type { ReactNode } from 'react';
 
 // The restaurant's letterhead and social icons, served from the mail
 // editor's CDN the previous templates were exported from.

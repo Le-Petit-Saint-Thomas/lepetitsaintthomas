@@ -35,26 +35,28 @@ jobs:
       - name: Poll the CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           # Up to 30 minutes: 90 polls, 20s apart.
           for _ in $(seq 1 90); do
-            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+            state=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push" \
               --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
               || echo "pending api-error")
             status=${state% *}
             conclusion=${state#* }
             if [ "$status" = "completed" ]; then
               if [ "$conclusion" = "success" ]; then
-                echo "CI succeeded for ${{ github.sha }}."
+                echo "CI succeeded for $SHA."
                 exit 0
               fi
-              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              echo "CI concluded '$conclusion' for $SHA — refusing to deploy."
               exit 1
             fi
             echo "CI not finished (status: $status); retrying in 20s..."
             sleep 20
           done
-          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          echo "Timed out waiting for CI on $SHA — refusing to deploy."
           exit 1
 
   deploy:
@@ -66,7 +68,9 @@ jobs:
     timeout-minutes: 15
     environment: infrastructure
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Prepare verified Hetzner SSH
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}

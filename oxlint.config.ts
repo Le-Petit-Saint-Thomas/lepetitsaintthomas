@@ -67,9 +67,27 @@ export default defineConfig({
       },
     },
     {
+      // Stack configuration is untyped YAML, narrowed field by field where
+      // it is read; optional keys are left out rather than set undefined.
+      files: [
+        'packages/lpst-infra/src/config.ts',
+        'packages/lpst-infra/src/edge.ts',
+      ],
+      rules: {
+        'anti-slop/no-conditional-empty-object-spread': 'off',
+        'anti-slop/no-known-value-widening': 'off',
+        'anti-slop/no-runtime-typeof': 'off',
+        'anti-slop/no-unsafe-dictionary-type': 'off',
+        'anti-slop/require-safety-comment-for-type-assertion': 'off',
+        complexity: 'off',
+        'unicorn/consistent-function-scoping': 'off',
+      },
+    },
+    {
       // Pulumi resource constructors register resources through side effects.
       files: [
         'packages/lpst-infra/src/cloudflare.ts',
+        'packages/lpst-infra/src/edge.ts',
         'packages/lpst-infra/src/monitoring-runtime.ts',
       ],
       rules: { 'no-new': 'off' },
@@ -83,6 +101,11 @@ export default defineConfig({
         'packages/lpst-infra/deploy/monitoring/scripts/configure.mjs',
       ],
       rules: { 'no-await-in-loop': 'off' },
+    },
+    {
+      // A helper beside the one test that uses it reads better than above it.
+      files: ['packages/lpst-infra/src/edge.test.ts'],
+      rules: { 'unicorn/consistent-function-scoping': 'off' },
     },
     {
       // Shell interpolation is literal fixture input.

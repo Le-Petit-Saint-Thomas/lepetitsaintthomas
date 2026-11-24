@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect } from 'react';
 
-import { cn } from './utils';
+import { cn } from '../lib/utils';
 
 /** Controlled confirmation dialog — replaces Ant's imperative Modal.confirm. */
 export const ConfirmDialog = ({

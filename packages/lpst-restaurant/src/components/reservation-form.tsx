@@ -5,11 +5,11 @@ import {
   fromIsoDay,
 } from 'lpst-api-hooks/blocked-dates';
 import { useCreateBooking } from 'lpst-api-hooks/booking';
-import { DateField } from 'lpst-ui/date-field';
-import { Input } from 'lpst-ui/input';
-import { Label } from 'lpst-ui/label';
-import { Textarea } from 'lpst-ui/textarea';
-import { cn } from 'lpst-ui/utils';
+import { DateField } from 'lpst-ui/components/date-field';
+import { Input } from 'lpst-ui/components/input';
+import { Label } from 'lpst-ui/components/label';
+import { Textarea } from 'lpst-ui/components/textarea';
+import { cn } from 'lpst-ui/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';

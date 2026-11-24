@@ -35,6 +35,23 @@ services:
       retries: 10
     # No published database port.
 
+  # Cloudflare's tunnel to this server's Caddy (lpst-infra, src/edge.ts): the
+  # sites are reached through it once DNS is at Cloudflare, and the public web
+  # ports can then close. It runs only when asked for by name
+  # (docker compose --profile tunnel up --detach tunnel), with the token
+  # `pulumi stack output edge` shows, in env/tunnel.env as TUNNEL_TOKEN.
+  tunnel:
+    <<: *service-defaults
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    command: ['tunnel', '--no-autoupdate', 'run']
+    mem_limit: 128m
+    # The routes point at Caddy on this host's loopback.
+    network_mode: host
+    env_file:
+      - path: ${LPST_ROOT:-/opt/lpst}/env/tunnel.env
+        required: false
+
   backend:
     <<: *service-defaults
     image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the backend repository digest}
@@ -44,14 +61,6 @@ services:
       NODE_ENV: production
       PORT: '4000'
     ports: ['127.0.0.1:4000:4000']
-    volumes:
-      # start:migrate:prod uses dotenv-cli against this exact file.
-      - type: bind
-        source: ${LPST_ROOT:-/opt/lpst}/env/backend.env
-        target: /repo/apps/backend/.env.production
-        read_only: true
-        bind:
-          create_host_path: false
     depends_on:
       postgres:
         condition: service_healthy

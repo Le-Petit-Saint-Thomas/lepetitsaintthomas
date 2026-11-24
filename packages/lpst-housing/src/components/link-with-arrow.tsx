@@ -1,5 +1,6 @@
+import { cn } from 'lpst-ui/lib/utils';
+
 import { Link } from '@/i18n/navigation';
-import { cn } from '@/lib/utils';
 
 /**
  * Standard inline link styling used across the site.

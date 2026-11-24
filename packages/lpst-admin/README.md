@@ -15,11 +15,11 @@ Both are raw-TypeScript workspace packages pulled in via `transpilePackages` (ne
 
 ## Develop
 
-Requires **Node ≥ 22.13** for the workspace's pnpm and Vitest tooling. Volta pins **Node 24.14.1** to match CI and backend workspace checks.
+Requires Node 26 and the Bun version in the root `.bun-version`; dependencies install from the repository root with `bun install`.
 
 ```sh
-pnpm install                      # repo root
-pnpm nx run lpst-admin:dev     # http://localhost:3001 (restaurant dev owns 3000)
+bun install                      # repo root
+bun nx run lpst-admin:dev     # http://localhost:3001 (restaurant dev owns 3000)
 ```
 
 `.env.development` points `NEXT_PUBLIC_API_URL` at a local backend (`http://localhost:4000`). The backend's CORS allow-list includes `http://localhost:3001`; set `ADMIN_CLIENT_URL=http://localhost:3001` in the backend env for the OAuth flow to land back on the local admin app.
@@ -27,20 +27,16 @@ pnpm nx run lpst-admin:dev     # http://localhost:3001 (restaurant dev owns 3000
 ## Build / run
 
 ```sh
-pnpm nx run lpst-admin:build   # next build (NEXT_PUBLIC_API_URL is baked in)
-pnpm nx run lpst-admin:start
+bun nx run lpst-admin:build   # next build (NEXT_PUBLIC_API_URL is baked in)
+bun nx run lpst-admin:start
 ```
 
 `NEXT_PUBLIC_API_URL` is inlined at **build** time and the build fails if it is unset (see `packages/lpst-api-hooks/src/config/api.ts`); production uses the committed `.env.production`.
 
 ## Tests
 
-`pnpm nx run lpst-admin:test` runs Vitest in the Node environment; `pnpm nx run lpst-admin:test:watch` watches the suites. Tests live beside their implementations: `src/lib/async-action.test.mjs` covers pending-state cleanup and final refreshes, and `src/components/tiptapEditor/tiptap-editor.test.mjs` exercises the installed editor schema's bullet and ordered list commands. Keep the editor suite green when updating Tiptap or ProseMirror dependencies.
+`bun nx run lpst-admin:test` runs Vitest in the Node environment; `bun nx run lpst-admin:test:watch` watches the suites. Tests live beside their implementations: `src/lib/async-action.test.mjs` covers pending-state cleanup and final refreshes, and `src/components/tiptapEditor/tiptap-editor.test.mjs` exercises the installed editor schema's bullet and ordered list commands. Keep the editor suite green when updating Tiptap or ProseMirror dependencies.
 
 ## Deploy
 
-`.github/workflows/deploy-website-admin.yml` — same CI-gated pipeline as the other apps: on pushes to main touching this app, `libs/**` or shared workspace files, wait for a green `ci.yml` run for the commit, build the workspace-aware image (`packages/lpst-admin/Dockerfile`, repo-root context, linux/amd64), push `lepetitsaintthomas/web-admin` to Docker Hub, then scp `Caddyfile` + `docker-compose.yml` + `.env.production` to the app's own EC2 box and pull/up + validated Caddy reload over SSH.
-
-Secrets: `EC2_HOST` / `EC2_USERNAME` / `EC2_PRIVATE_KEY` live in the `website-admin` GitHub environment (this app's own instance — it must NOT share a box with the restaurant/housing sites: same `/home/ubuntu/app`, `container_name: app`, port 3000 and `/etc/caddy/Caddyfile` conventions). `DOCKER_USERNAME` / `DOCKER_PASSWORD` resolve from repo-level secrets.
-
-Required infra (not provisioned by the workflow): the EC2 instance (docker, docker-compose, caddy installed — mirror the restaurant box), a DNS record pointing `admin.lepetitsaintthomas.com` at it (Caddy then obtains TLS automatically), and the backend env var `ADMIN_CLIENT_URL=https://admin.lepetitsaintthomas.com` (optional — without it the OAuth flow bounces through the restaurant site's permanent `/admin` redirect).
+Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this site builds its image (`packages/lpst-infra/docker/web.Dockerfile`), deploys it and checks its public address. See the root README.

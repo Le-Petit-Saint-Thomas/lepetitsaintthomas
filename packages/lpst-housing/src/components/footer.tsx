@@ -1,13 +1,13 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { cn } from 'lpst-ui/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
 import Image from 'next/image';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
 import { getContent } from '@/content';
 import { Link } from '@/i18n/navigation';
-import { cn } from '@/lib/utils';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 

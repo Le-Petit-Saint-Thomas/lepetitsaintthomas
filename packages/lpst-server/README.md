@@ -1,47 +1,49 @@
-# Le Petit Saint Thomas - API
+# lpst-server
 
-Express + Prisma (PostgreSQL) REST API, TypeScript clean architecture (domain / application / infrastructure / presentation). Lives in the monorepo's pnpm workspace — install from the repo root with `pnpm install`; common commands are in the root `README.md`.
+The API behind the two sites and the backoffice: Effect on Bun, PostgreSQL through Drizzle, Better Auth for the backoffice's sign-in, emails from [`lpst-email`](../lpst-email).
 
-## Router
+## Routes
 
-- Auth: login with Google OAuth2 (passport-google-oauth20), restricted to `@lepetitsaintthomas.com` accounts — see `docs/GOOGLE_OAUTH_SETUP.md`.
+| Route | Who | What |
+| --- | --- | --- |
+| `POST /booking`, `/contact`, `/newsletterSubscription` | Visitors | The public forms. Each sends its emails; bookings and subscriptions are recorded. Rate-limited together |
+| `GET /booking`, `GET /booking/export/emails` | Backoffice | A page of bookings; the guests' addresses as CSV |
+| `GET /menu/public`, `/menu/public/:type` | Visitors | The published menus |
+| `GET /menu`, `PUT /menu/:type`, `PATCH /menu/:type/toggle`, `DELETE /menu/:type` | Backoffice | Upload a menu's PDF, publish it, remove it |
+| `GET /menu/files/menus/…pdf` | Visitors | A menu's PDF, from the private bucket, with ranges and caching |
+| `GET /announcement/public` · `GET`/`PUT /announcement`, `PATCH /announcement/toggle` | Visitors · Backoffice | The site's announcement |
+| `GET /blocked-dates` · `POST /blocked-dates`, `DELETE /blocked-dates/:date` | Visitors · Backoffice | The days no booking is taken |
+| `POST /gift-card`, `POST /make/decode-name` | The Make scenario | Issue a gift card after a PayPal payment (dedicated key) |
+| `/auth/*` | Backoffice | Better Auth: Google sign-in, passkeys, session, sign-out |
+| `GET /health` | Monitoring, rollouts | `OK` |
 
-- Booking: store and retrieve booking data and sending an email to the customer when they perform a booking at the restaurant or wine bar. A `RESTAURANT` booking is rejected with a 400 unless its `arrivalDate` falls inside a service window (evaluated in `Europe/Paris`); `CATERING` is unrestricted — see `AGENTS.md`.
+## Layout
 
-- Blocked dates: admin-managed calendar availability, consumed by the booking frontend (see `AGENTS.md`).
-
-- Menu / Announcement: admin-managed content served to the restaurant site.
-
-- Gift card: gift-card orders.
-
-- Contact: contact-form submissions (email).
-
-- Newsletter subscription.
-
-- Make: helper endpoints for the Make.com automation (PayPal gift-card flow).
-
-## Public submission limits
-
-One in-process limiter per API app protects only `POST /contact`, `POST /booking` and `POST /newsletterSubscription`, before any command mail or repository work. All three share rolling quotas: 10 admissions per IP per 15 minutes, 100 per IP per 24 hours, 3 per normalized visitor email per hour, 10 per email per 24 hours, and 200 admissions globally per hour. Email keys use trimmed, lowercase values; this quota targets visitor addresses, not the shared owner notification inbox.
-
-Identical submissions to the same route are suppressed for 15 minutes, including retries from another IP. Fingerprints use the route's consumed flat command fields in fixed order and normalized email; ignored JSON extras and property order cannot bypass suppression. Only fixed-size hashes and bounded timestamps are retained. IP, recipient and fingerprint entries together are capped at 10,000 active keys; expired keys are reclaimed, and an admission requiring more capacity fails closed atomically.
-
-Rejections return `429` with a `Retry-After` in seconds until every violated quota and required capacity can release. They consume no quota and trigger no command effects. Quotas are reserved synchronously on admission and remain charged if later validation or delivery fails, since effects may already have occurred. The command validators, including Paris restaurant service hours, still run normally. Admin reads, health and preflight requests do not consume this budget.
-
-Client identity comes exclusively from Express `req.ip`. Production trusts one proxy hop, relying on the existing Caddy and loopback-only backend exposure; forwarding headers from direct clients are ignored outside production. Keep that network boundary intact. Counters are local to one process and reset on restart; multiple API processes would each have independent budgets and require a shared atomic store to enforce these thresholds across instances.
-
-## Tests
-
-`pnpm nx run lpst-server:test` typechecks the tests, then runs Vitest with V8 coverage (`vitest.config.mts`). Each `.test.ts` lives beside the handler, adapter, route or middleware it exercises; shared HTTP, SMTP and dependency fixtures live in `src/test-support/`. The booking, contact and newsletter mail flows deliver actual messages to an in-process SMTP server, and the mail adapter suite verifies Nodemailer 10's delivery and TLS settings. Watch mode: `pnpm --filter ./packages/lpst-server test:watch`.
-
-Run developer tests on Node 24, as CI does. The workspace TypeScript compiler checks `tsconfig.test.json` independently through `test:typecheck`; production builds retain the backend's TypeScript 4.9 compiler. Tests and support fixtures are excluded from both compilation and asset copying into `dist/`.
-
-## Deployment
-
-CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-backend.yml`, path-filtered to this app and gated on a green `ci.yml` run for the same commit (manual `workflow_dispatch` bypasses the gate) — see the root README "CI / deploy". Production runs the Docker Hub image (`lepetitsaintthomas/backend`) alongside Postgres via `docker-compose.yml`, copied to `~/backend` on the EC2 host by the deploy. `.env.production` is not copied — it was never committed; the box's `/home/ubuntu/backend/.env.production` is the source of truth.
-
-The image builds from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml` (`docker-compose.localhost.yml` already points its build context there):
-
-```bash
-docker build -f packages/lpst-server/Dockerfile .   # from the repo root
 ```
+src/
+  main.ts, migrate.ts      entry points: the server; the migrations alone
+  app/                     the routes, their shared answers, CORS and security headers, the layers' composition
+  auth/                    Better Auth's options, generated tables and the admin check
+  booking/, contact/, menu/, announcement/, blocked-dates/, gift-card/
+                           one folder per subject: a service (Context.Service) and its Layer
+  submissions/             the public forms' shared rate limit
+  mail/, storage/          SMTP and the menus' bucket
+  shared/                  database, migrations, tables, settings, field checks
+drizzle/                   the migrations the server applies when it starts
+test/                      integration tests: real Postgres and SMTP, the routes called as a browser would
+```
+
+## Running it
+
+```sh
+docker compose -f ../lpst-infra/docker/compose.dev.yaml up --detach --wait
+cp .env.example .env.localhost     # then fill it in
+bun run dev                        # http://localhost:4000, restarts on change
+bun run test
+```
+
+## Changing the database
+
+Edit `src/shared/schema.ts`, then `bun run db:generate` writes the migration into `drizzle/`. After changing Better Auth's options or upgrading it, `bun run auth:schema` regenerates its tables first (CI fails when they are out of date).
+
+The first migration is special: it adopts the tables the previous server (Prisma) created, so its statements only create what is missing. Later migrations are Drizzle's output, unedited.

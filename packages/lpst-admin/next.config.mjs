@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The production image runs the traced standalone server.
+  output: 'standalone',
   // Allow dev resources (HMR, etc.) to be requested from any host on the
   // local 192.168.1.0/24 subnet (e.g. phones/other devices on the LAN).
   allowedDevOrigins: ['192.168.1.*'],

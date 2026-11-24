@@ -3,9 +3,9 @@ import { Link } from '@tiptap/extension-link';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
-import { Button } from 'lpst-ui/button';
-import { Input } from 'lpst-ui/input';
-import { Label } from 'lpst-ui/label';
+import { Button } from 'lpst-ui/components/button';
+import { Input } from 'lpst-ui/components/input';
+import { Label } from 'lpst-ui/components/label';
 import {
   Bold,
   Italic,

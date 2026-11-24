@@ -8,10 +8,10 @@ import {
 } from 'lpst-api-hooks/menu';
 import type { Menu, MenuType } from 'lpst-api-hooks/types';
 import { MENU_TYPE_LABELS } from 'lpst-api-hooks/types';
-import { Button } from 'lpst-ui/button';
-import { ConfirmDialog } from 'lpst-ui/confirm-dialog';
-import { Spinner } from 'lpst-ui/spinner';
-import { Switch } from 'lpst-ui/switch';
+import { Button } from 'lpst-ui/components/button';
+import { ConfirmDialog } from 'lpst-ui/components/confirm-dialog';
+import { Spinner } from 'lpst-ui/components/spinner';
+import { Switch } from 'lpst-ui/components/switch';
 import { Upload, FileText, Trash2, Eye } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';

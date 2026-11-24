@@ -1,78 +1,69 @@
 # Le Petit Saint Thomas
 
-Websites, administration interface, and API for Le Petit Saint Thomas restaurant and Le Clos du Petit Saint Thomas holiday accommodation.
+The websites, the backoffice and the API of Le Petit Saint Thomas (restaurant) and Le Clos du Petit Saint Thomas (holiday accommodation).
 
-## Projects
+## Packages
 
-| Path | Purpose |
+Everything lives in `packages/`, one folder per package:
+
+| Package | What it is |
 | --- | --- |
-| `packages/lpst-server` | API for reservations, content, and administration |
-| `packages/lpst-restaurant` | Le Petit Saint Thomas restaurant website |
-| `packages/lpst-admin` | Administration interface |
-| `packages/lpst-housing` | Le Clos du Petit Saint Thomas accommodation website |
-| `packages/lpst-api-hooks` | Shared API hooks and types |
-| `packages/lpst-ui` | Shared interface components |
-| `infra` | Infrastructure configuration |
+| [`lpst-server`](packages/lpst-server) | The API: reservations, menus, announcements, gift cards, backoffice sign-in. Effect on Bun, Drizzle, Better Auth |
+| [`lpst-restaurant`](packages/lpst-restaurant) | lepetitsaintthomas.com (Next.js) |
+| [`lpst-housing`](packages/lpst-housing) | leclosdupetitsaintthomas.com (Next.js) |
+| [`lpst-admin`](packages/lpst-admin) | admin.lepetitsaintthomas.com, the backoffice (Next.js) |
+| [`lpst-ui`](packages/lpst-ui) | The components the three sites share (shadcn/ui on Base UI, Tailwind CSS) |
+| [`lpst-email`](packages/lpst-email) | Every email the server sends, as React Email templates |
+| [`lpst-api-hooks`](packages/lpst-api-hooks) | The sites' client for the API: SWR hooks, types, the sign-in client |
+| [`lpst-infra`](packages/lpst-infra) | Everything that runs it: Pulumi (Hetzner, Cloudflare), the images, the server's runtime, monitoring |
+
+[`packages/lpst-infra/README.md`](packages/lpst-infra/README.md) says what runs where.
 
 ## Development
 
-Use Node.js 24+ with the pnpm version pinned in [package.json](package.json). Run commands from the repository root.
+Bun (the version in [`.bun-version`](.bun-version)) installs and runs the workspace; Node 26 runs Next.js and the tests. From the repository root:
 
 ```sh
-pnpm install --frozen-lockfile
+bun install
+docker compose -f packages/lpst-infra/docker/compose.dev.yaml up --detach --wait   # Postgres and a mail catcher
+cp packages/lpst-server/.env.example packages/lpst-server/.env.localhost           # then fill it in
+
+bun nx run lpst-server:dev        # http://localhost:4000
+bun nx run lpst-restaurant:dev    # http://localhost:3000
+bun nx run lpst-admin:dev         # http://localhost:3001
+bun nx run lpst-housing:dev       # http://localhost:3000
+bun nx run lpst-email:dev         # previews the emails, http://localhost:3002
 ```
 
-The backend needs PostgreSQL and `packages/lpst-server/.env.localhost`; see [its environment example](packages/lpst-server/.env.example). Restaurant and admin include development environment files. Housing variables are listed in [its environment example](packages/lpst-housing/.env.example). Override website settings in `.env.development.local`.
-
-```sh
-pnpm nx run lpst-server:start:dev
-pnpm nx run lpst-restaurant:dev
-pnpm nx run lpst-admin:dev
-pnpm nx run lpst-housing:dev
-```
-
-The API uses port 4000 and admin uses 3001. Restaurant and housing both default to 3000.
+Mail sent in development is read at <http://localhost:28025>.
 
 ## Checks
 
 ```sh
-pnpm build        # Build all projects
-pnpm test         # Run all tests
-pnpm lint         # Package lint and typechecks
-pnpm check        # Workspace lint and formatting
-pnpm fix          # Apply safe fixes and formatting
-pnpm audit:prod   # Check production dependencies
+bun run check        # lint and format (Ultracite: oxlint, oxfmt)
+bun run fix          # apply the safe fixes
+bun run typecheck    # every package
+bun run build        # the three sites
+bun run test         # every package; the server's need the development services, the infrastructure's need Docker
 ```
 
-Run a single target with `pnpm nx run lpst-server:build`. Infrastructure runtime tests require Docker on macOS.
+One project: `bun nx run lpst-server:test`. Tests are Vitest, beside what they exercise (`*.test.ts`), or in `test/` for the server's integration tests.
 
-Every JavaScript/TypeScript test suite uses Vitest. Put test files beside the implementation, such as `src/lib/arrival-date.test.mjs` beside `arrival-date.ts`; keep reusable fixtures in `test-support/`. Run a project's suite with `pnpm nx run lpst-server:test`, or watch it with `pnpm --filter ./packages/lpst-server test:watch`. Backend tests retain coverage and a separate TypeScript check. `pnpm test:tooling` checks Git hooks and shared configuration; CI also runs the colocated deployment workflow contracts. Deployment and monitoring runners preserve their isolated Linux/Docker fixtures.
+## CI and releases
 
-Compatibility and security overrides are documented in [pnpm-workspace.yaml](pnpm-workspace.yaml). Review them when updating dependencies. `pnpm audit:prod` verifies the local [braces patch](patches/braces@3.0.3.patch) before auditing; remove the patch and its advisory exception when an upstream fix is available. Dependency update rules live in [renovate.json](renovate.json).
+One workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-## CI / deploy
+- **Every pull request** runs lint, typecheck, build, the tests (the server's against a real Postgres and mail catcher, the infrastructure's in Linux fixtures), a build of the four production images, a dependency audit, a secret scan and a lint of the workflows themselves.
+- **Every merge to `main`** runs them again on the merged commit, then releases what the commit affects ([`scripts/release-plan.ts`](scripts/release-plan.ts)): each application's image is built and pushed, the server swaps to that exact digest (and rolls back by itself if the new container is not healthy), its public address is checked, and a GitHub Release records what was deployed. The API is released before the sites.
 
-GitHub Actions checks pull requests and `main`. App or shared workspace changes on `main` deploy the existing website/API apps to the shared Hetzner host after CI passes for the same commit. Preview deployments are disabled. Manual app deployments bypass that gate.
+Nothing is released from a commit whose checks did not all pass. Dependabot proposes dependency updates weekly ([`.github/dependabot.yml`](.github/dependabot.yml)); they merge like any other pull request.
 
-Set repository variable `DEPLOY_TARGET=hetzner`. Leave `PULUMI_STACK` unset: Pulumi runs locally with the existing encrypted state.
-
-GitHub secrets:
-
-- Repository: `DOCKER_USERNAME`, `DOCKER_PASSWORD`.
-- Each app environment and `infrastructure`: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_PRIVATE_KEY`, `HETZNER_KNOWN_HOSTS`. Verify SSH host keys before setting known hosts.
-
-## Infrastructure commands
-
-Pulumi manages Hetzner, monitoring and private EU R2 buckets; DNS stays at OVH. Use the CLI version required by [packages/lpst-infra/Pulumi.yaml](packages/lpst-infra/Pulumi.yaml) and the existing stack. Configuration is described in the [stack example](packages/lpst-infra/Pulumi.prod.yaml.example) and [operator runbook](docs/operations/hetzner-migration.md).
-
-```sh
-pnpm nx run lpst-infra:preview
-pnpm nx run lpst-infra:apply
-```
+Two more workflows act on the server itself: `deploy-hetzner-config.yml` installs the runtime's configuration (compose file, Caddy, scripts) when it changes, and `production-health.yml` checks production every six hours. `infra.yml` previews and applies Pulumi when a stack is configured for it.
 
 ## Runbooks
 
-- [Deployment, backups, and recovery](packages/lpst-infra/deploy/hetzner/README.md)
-- [Uptime Kuma monitoring](docs/operations/kuma-monitoring.md)
-- [Gift-card Make integration](docs/operations/gift-card-make.md)
-- [Migration execution log](docs/operations/hetzner-migration-execution.md)
+- [Moving DNS and the edge to Cloudflare](docs/operations/cloudflare-cutover.md)
+- [Releasing the rebuilt server](docs/operations/server-cutover.md)
+- [Monitoring](docs/operations/kuma-monitoring.md)
+- [Gift cards and Make](docs/operations/gift-card-make.md)
+- [The 2026 move to Hetzner](docs/operations/hetzner-migration.md), for reference

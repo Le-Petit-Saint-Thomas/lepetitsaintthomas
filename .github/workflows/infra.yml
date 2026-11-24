@@ -7,16 +7,14 @@ on:
     branches: [main]
     paths:
       - 'packages/lpst-infra/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
+      - 'bun.lock'
       - 'package.json'
       - '.github/workflows/infra.yml'
   pull_request:
     branches: [main]
     paths:
       - 'packages/lpst-infra/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
+      - 'bun.lock'
       - 'package.json'
       - '.github/workflows/infra.yml'
   workflow_dispatch:
@@ -45,26 +43,28 @@ jobs:
       - name: Poll the CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           # Up to 30 minutes: 90 polls, 20s apart.
           for _ in $(seq 1 90); do
-            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push" \
+            state=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push" \
               --jq 'if (.workflow_runs | length) == 0 then "pending none" else "\(.workflow_runs[0].status) \(.workflow_runs[0].conclusion)" end' \
               || echo "pending api-error")
             status=${state% *}
             conclusion=${state#* }
             if [ "$status" = "completed" ]; then
               if [ "$conclusion" = "success" ]; then
-                echo "CI succeeded for ${{ github.sha }}."
+                echo "CI succeeded for $SHA."
                 exit 0
               fi
-              echo "CI concluded '$conclusion' for ${{ github.sha }} — refusing to deploy."
+              echo "CI concluded '$conclusion' for $SHA — refusing to deploy."
               exit 1
             fi
             echo "CI not finished (status: $status); retrying in 20s..."
             sleep 20
           done
-          echo "Timed out waiting for CI on ${{ github.sha }} — refusing to deploy."
+          echo "Timed out waiting for CI on $SHA — refusing to deploy."
           exit 1
 
   preview:
@@ -81,19 +81,16 @@ jobs:
     env:
       PULUMI_STACK: ${{ vars.PULUMI_STACK }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '24'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - name: Install pinned Pulumi CLI
-        uses: pulumi/actions@v7
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
         with:
-          pulumi-version: '3.267.0'
+          pulumi-version: '3.277.0'
       - name: Load deployed stack configuration
-        working-directory: infra
+        working-directory: packages/lpst-infra
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
         run: |
@@ -102,12 +99,12 @@ jobs:
           pulumi stack select "$PULUMI_STACK" --non-interactive
           pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
       - name: preview infrastructure
-        uses: pulumi/actions@v7
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
         with:
           command: preview
           stack-name: ${{ vars.PULUMI_STACK }}
-          work-dir: infra
-          pulumi-version: '3.267.0'
+          work-dir: packages/lpst-infra
+          pulumi-version: '3.277.0'
           comment-on-pr: false
           comment-on-summary: true
           upsert: false
@@ -127,19 +124,16 @@ jobs:
     env:
       PULUMI_STACK: ${{ vars.PULUMI_STACK }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '24'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - name: Install pinned Pulumi CLI
-        uses: pulumi/actions@v7
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
         with:
-          pulumi-version: '3.267.0'
+          pulumi-version: '3.277.0'
       - name: Load deployed stack configuration
-        working-directory: infra
+        working-directory: packages/lpst-infra
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
         run: |
@@ -148,12 +142,12 @@ jobs:
           pulumi stack select "$PULUMI_STACK" --non-interactive
           pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
       - name: up infrastructure
-        uses: pulumi/actions@v7
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
         with:
           command: up
           stack-name: ${{ vars.PULUMI_STACK }}
-          work-dir: infra
-          pulumi-version: '3.267.0'
+          work-dir: packages/lpst-infra
+          pulumi-version: '3.277.0'
           comment-on-pr: false
           comment-on-summary: true
           upsert: false

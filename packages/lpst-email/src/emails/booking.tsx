@@ -1,4 +1,4 @@
-import { Link, Text } from 'react-email';
+import { Link, Text } from '@react-email/components';
 
 import {
   restaurant,

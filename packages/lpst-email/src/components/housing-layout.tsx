@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import {
   Body,
   Column,
@@ -12,7 +11,8 @@ import {
   Row,
   Section,
   Text,
-} from 'react-email';
+} from '@react-email/components';
+import type { ReactNode } from 'react';
 
 const SITE = 'https://leclosdupetitsaintthomas.com';
 

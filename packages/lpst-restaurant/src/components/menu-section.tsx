@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from 'lpst-ui/utils';
+import { cn } from 'lpst-ui/lib/utils';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 

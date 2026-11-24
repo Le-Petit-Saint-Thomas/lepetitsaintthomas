@@ -7,7 +7,6 @@ export default defineConfig({
     ...ultracite.ignorePatterns,
     '**/next-env.d.ts',
     '**/*.hbs',
-    'pnpm-lock.yaml',
     '.superpowers/**',
     '.graft/**',
     'graft/**',

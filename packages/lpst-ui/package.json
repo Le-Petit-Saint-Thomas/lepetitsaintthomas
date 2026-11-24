@@ -1,18 +1,10 @@
 {
   "name": "lpst-ui",
-  "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    "./button": "./src/button.tsx",
-    "./confirm-dialog": "./src/confirm-dialog.tsx",
-    "./date-field": "./src/date-field.tsx",
-    "./input": "./src/input.tsx",
-    "./label": "./src/label.tsx",
-    "./spinner": "./src/spinner.tsx",
-    "./switch": "./src/switch.tsx",
-    "./textarea": "./src/textarea.tsx",
-    "./utils": "./src/utils.ts"
+    "./components/*": "./src/components/*.tsx",
+    "./lib/*": "./src/lib/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -32,6 +24,8 @@
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "shadcn": "4.23.0",
+    "tailwindcss": "4.3.5",
     "typescript": "7.0.2"
   },
   "peerDependencies": {

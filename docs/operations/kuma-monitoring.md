@@ -37,7 +37,7 @@ Pinned upgrades require a fresh encrypted snapshot and a reviewed new digest. A 
 
 ## Verification and live evidence
 
-`pnpm nx run lpst-infra:test:monitoring --skipNxCache` runs pinned Kuma protocol, encrypted recovery, real DOWN/recovery/lost-pulse and Linux/Caddy/systemd tests. Docker is required. Fixture-only receivers cannot reach Telegram or production. `pnpm --filter lpst-infra test:transport` additionally requires Pulumi 3.267.0 and tests the real Command 1.2.1 provider against a disposable SSH recorder and isolated local backend: a wrong host key causes zero remote mutations.
+`bun nx run lpst-infra:test:monitoring --skipNxCache` runs pinned Kuma protocol, encrypted recovery, real DOWN/recovery/lost-pulse and Linux/Caddy/systemd tests. Docker is required. Fixture-only receivers cannot reach Telegram or production. `pnpm --filter lpst-infra test:transport` additionally requires Pulumi 3.267.0 and tests the real Command 1.2.1 provider against a disposable SSH recorder and isolated local backend: a wrong host key causes zero remote mutations.
 
 Live deployment on 2026-10-04 uses server `168645401` (`lpst-kuma`), CX23/nbg1, IPv4 `2.31.13.10`, retained Primary IP `153360252` and firewall `11731933`. The authenticated API verified delete/rebuild protection, retained IPv4 assignment, no IPv6, only inbound TCP 22/80/443 and enabled daily provider backups. Current account pricing was EUR 8.51 gross/month including IPv4 and backups, within the approved amount. Existing production server `168428319` / `188.245.18.89` stayed unchanged. The first Ubuntu socket-activated SSH/bootstrap attempt failed; the reviewed Linux regression fix was installed byte-for-byte and rerun successfully before any runtime credential was sent.
 

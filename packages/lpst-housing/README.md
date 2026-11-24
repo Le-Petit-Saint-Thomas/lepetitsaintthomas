@@ -33,11 +33,11 @@ Localized — French at the root, English under `/en` (e.g. `/en/services`).
 
 - **UI strings:** `messages/{fr,en}/*.json`, split per namespace (one file per page/section).
 - **Page content data** (accommodations, services, copy): per-locale TypeScript modules in `src/content/{fr,en}.ts`, accessed via `getContent(locale)`.
-- `pnpm test:i18n` (`src/i18n/messages-parity.test.ts`) checks FR/EN message-key parity.
+- `bun run test:i18n` (`src/i18n/messages-parity.test.ts`) checks FR/EN message-key parity.
 
 ## Tests
 
-`pnpm test` runs all colocated Vitest suites in the Node environment; `pnpm test:watch` watches them. Translation parity lives beside the i18n configuration. JSON-LD serialization and gallery layout tests live in `src/lib/`; OpenPro polling, effect replay and cleanup tests live beside the booking components in `src/components/booking/`. `pnpm test:runtime` runs those runtime checks without the translation suite.
+`bun run test` runs all colocated Vitest suites in the Node environment; `bun run test:watch` watches them. Translation parity lives beside the i18n configuration. JSON-LD serialization and gallery layout tests live in `src/lib/`; OpenPro polling, effect replay and cleanup tests live beside the booking components in `src/components/booking/`. `bun run test:runtime` runs those runtime checks without the translation suite.
 
 ## SEO
 
@@ -45,37 +45,25 @@ JSON-LD structured data, per-page `hreflang`/canonical tags, `src/app/sitemap.ts
 
 ## Development
 
-Requires **Node ≥ 24**. This app lives in the monorepo's pnpm workspace: dependencies install from the repo root with `pnpm install` (never `npm install` in this directory — it bypasses the workspace's load-bearing version overrides and leaves a stray lockfile/node_modules behind).
+Requires Node 26 and the Bun version in the root `.bun-version`; dependencies install from the repository root with `bun install`.
 
 ```bash
-pnpm install       # from the repo root
-pnpm dev           # from this directory — http://localhost:3000
-pnpm lint          # Ultracite (Oxlint + Oxfmt)
-pnpm typecheck     # tsc --noEmit
-pnpm test          # all colocated Vitest suites
-pnpm test:watch    # watch the suites
-pnpm test:i18n     # FR/EN message-key parity
-pnpm build         # Production build
-pnpm check         # lint + typecheck + tests + build
+bun install       # from the repo root
+bun run dev           # from this directory — http://localhost:3000
+bun run typecheck     # tsc --noEmit
+bun run test          # all colocated Vitest suites
+bun run test:watch    # watch the suites
+bun run test:i18n     # FR/EN message-key parity
+bun run build         # Production build
 ```
 
 The contact form posts to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000` in dev; see `.env.example`). This is a `NEXT_PUBLIC_*` value inlined at build time.
 
 ## Deployment
 
-CI and deploys run from the root `.github/workflows/`: `ci.yml` (Nx affected) plus `deploy-website-housing.yml`, path-filtered to this app and gated on a green `ci.yml` run for the same commit (manual `workflow_dispatch` bypasses the gate) — see the root README "CI / deploy". Production runs the Docker Hub image (`lepetitsaintthomas/web-housing`), pulled onto the EC2 host via `docker-compose.prod.yml` behind the Caddy reverse proxy (`Caddyfile`, installed on the box by the deploy).
+Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this site builds its image (`packages/lpst-infra/docker/web.Dockerfile`), deploys it and checks its public address. See the root README.
 
 `NEXT_PUBLIC_API_URL` is baked into the production image at build time (default `https://api.lepetitsaintthomas.com`).
-
-Compose files:
-
-- **`docker-compose.yml`** — local dev/build (`app` builds the standalone image locally; `dev` runs hot-reload via `Dockerfile.dev`). Images build from the monorepo root context so dependencies resolve through the workspace's `pnpm-lock.yaml`.
-- **`docker-compose.prod.yml`** — production: pulls the Docker Hub image and serves it on the host's port 3000.
-
-```bash
-docker compose up app --build   # local production-like container
-docker compose up dev           # hot-reload dev container
-```
 
 ## Project structure
 

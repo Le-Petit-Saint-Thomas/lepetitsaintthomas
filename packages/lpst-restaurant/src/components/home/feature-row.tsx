@@ -1,4 +1,4 @@
-import { cn } from 'lpst-ui/utils';
+import { cn } from 'lpst-ui/lib/utils';
 
 import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';
 import { MotionH2 } from '@/components/motion/motion-h-2';

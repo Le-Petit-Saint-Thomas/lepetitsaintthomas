@@ -8,7 +8,7 @@ import 'react-day-picker/style.css';
 import './date-field.css';
 import type { Matcher } from 'react-day-picker';
 
-import { cn } from './utils';
+import { cn } from '../lib/utils';
 
 // Built-in strings, keyed by language. `locale` is a BCP-47 tag; the admin tree
 // renders outside next-intl's provider so it relies on the "fr-FR" default,

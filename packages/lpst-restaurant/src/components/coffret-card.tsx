@@ -1,4 +1,4 @@
-import { cn } from 'lpst-ui/utils';
+import { cn } from 'lpst-ui/lib/utils';
 import Image from 'next/image';
 
 import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';

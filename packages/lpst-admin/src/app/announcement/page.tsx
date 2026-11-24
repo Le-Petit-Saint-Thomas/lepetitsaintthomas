@@ -9,11 +9,11 @@ import type { Announcement } from 'lpst-api-hooks/types';
 
 // Editor + preview styling (toolbar, .announcement-content) — self-contained CSS.
 import '@/styles/components/_announcement.scss';
-import { Button } from 'lpst-ui/button';
-import { Input } from 'lpst-ui/input';
-import { Label } from 'lpst-ui/label';
-import { Spinner } from 'lpst-ui/spinner';
-import { Switch } from 'lpst-ui/switch';
+import { Button } from 'lpst-ui/components/button';
+import { Input } from 'lpst-ui/components/input';
+import { Label } from 'lpst-ui/components/label';
+import { Spinner } from 'lpst-ui/components/spinner';
+import { Switch } from 'lpst-ui/components/switch';
 import { Save } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';

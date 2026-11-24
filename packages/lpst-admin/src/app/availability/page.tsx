@@ -8,12 +8,12 @@ import {
   fromIsoDay,
 } from 'lpst-api-hooks/blocked-dates';
 import type { BlockedDate } from 'lpst-api-hooks/types';
-import { Button } from 'lpst-ui/button';
-import { ConfirmDialog } from 'lpst-ui/confirm-dialog';
-import { DateField } from 'lpst-ui/date-field';
-import { Input } from 'lpst-ui/input';
-import { Label } from 'lpst-ui/label';
-import { Spinner } from 'lpst-ui/spinner';
+import { Button } from 'lpst-ui/components/button';
+import { ConfirmDialog } from 'lpst-ui/components/confirm-dialog';
+import { DateField } from 'lpst-ui/components/date-field';
+import { Input } from 'lpst-ui/components/input';
+import { Label } from 'lpst-ui/components/label';
+import { Spinner } from 'lpst-ui/components/spinner';
 import { CalendarOff, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
