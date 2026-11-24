@@ -110,3 +110,25 @@ test('the newsletter notice names the subscriber', async () => {
     'Nouvelle inscription à la newsletter - camille@example.com'
   );
 });
+
+test('emails only reference images this project serves', async () => {
+  const emails = await Promise.all([
+    bookingReceivedEmail('reservation', { ...guest, date: 'demain', seats: 2 }),
+    contactReceivedEmail({ firstName: 'Camille', message: 'Bonjour' }),
+  ]);
+
+  const sources = emails.flatMap((email) =>
+    [...email.html.matchAll(/<img[^>]+src="(?<src>[^"]+)"/gu)].map(
+      (match) => match.groups?.['src'] ?? ''
+    )
+  );
+
+  expect(sources.length).toBeGreaterThan(0);
+
+  for (const source of sources) {
+    // The sites' own public folders, never a third party's CDN.
+    expect(source).toMatch(
+      /^https:\/\/(?:lepetitsaintthomas|leclosdupetitsaintthomas)\.com\//u
+    );
+  }
+});
