@@ -6,7 +6,7 @@
 // Nothing here exists until the stack sets `edge.enabled`. The zones are
 // created at Cloudflare without changing who answers DNS: that happens when
 // the registrar's name servers are changed by hand
-// (packages/lpst-infra/docs/cloudflare-cutover.md).
+// (this package's README, "Moving DNS and the edge to Cloudflare").
 import * as cloudflare from '@pulumi/cloudflare';
 import * as pulumi from '@pulumi/pulumi';
 

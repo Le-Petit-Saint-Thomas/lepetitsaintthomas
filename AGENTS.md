@@ -17,9 +17,9 @@ What almost every session in this repository needs and the code does not say by 
 - **The server's runtime is a contract** (`packages/lpst-infra/deploy/hetzner/README.md`): rollouts go through `/opt/lpst/scripts/deploy-service.sh <service> <image@digest>`, which takes the shared lock, backs the database up before an API rollout, and restores the previous image when the new one is not healthy. Never use `docker compose down` for a rollout; keep `/opt/lpst/image-refs.env` owned by `deploy`, mode 0600.
 - **The images must fit that contract**: every image has `node` on its path (the compose file probes each service with `node`), the API listens on 4000, the restaurant and the backoffice on 80, the housing site on 3000, all as a user without privileges.
 - **Production settings live on the server** (`/opt/lpst/env/*.env`; examples in `packages/lpst-infra/deploy/hetzner/env`). The restaurant's and the backoffice's `NEXT_PUBLIC_*` values are committed in their `.env.production` and inlined at build time; the housing site's are build arguments of `web.Dockerfile`.
-- **Cloudflare's edge is opt-in** (`edge` in the Pulumi stack, `packages/lpst-infra/src/edge.ts`). Until an operator enables it and moves the name servers (`packages/lpst-infra/docs/cloudflare-cutover.md`), DNS is at OVH and Caddy answers on the server's public ports. A host added to the Caddyfile is added to `HOSTS` in `edge.ts`.
+- **Cloudflare's edge is opt-in** (`edge` in the Pulumi stack, `packages/lpst-infra/src/edge.ts`). Until an operator enables it and moves the name servers (`packages/lpst-infra/README.md`), DNS is at OVH and Caddy answers on the server's public ports. A host added to the Caddyfile is added to `HOSTS` in `edge.ts`.
 - **Pulumi's protected resources and pinned providers** are described in `packages/lpst-infra/README.md`. Read it before changing `src/hetzner.ts` or upgrading `@pulumi/hcloud` or `@pulumi/command`.
-- **Gift cards need Make's key**: `GIFT_CARD_API_KEY` on the server and in the Make scenario must match (`packages/lpst-infra/docs/gift-card-make.md`).
+- **Gift cards need Make's key**: `GIFT_CARD_API_KEY` on the server and in the Make scenario must match (`packages/lpst-infra/README.md`).
 
 ## Testing
 

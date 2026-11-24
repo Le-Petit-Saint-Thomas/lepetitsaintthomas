@@ -20,7 +20,7 @@ config:
 
   # The Cloudflare edge (src/edge.ts): zones, tunnel, TLS settings, rate limit,
   # Access. Absent or disabled, DNS stays where it is and nothing is created.
-  # packages/lpst-infra/docs/cloudflare-cutover.md is the procedure; `records` lists
+  # packages/lpst-infra/README.md has the procedure; `records` lists
   # every existing record that is not one of the sites' (mail, verifications).
   # lepetitsaintthomas:edge:
   #   enabled: true
