@@ -79,7 +79,11 @@ export interface EdgeOutputs {
   readonly tunnelToken: pulumi.Output<string>;
 }
 
-export const createEdge = (config: InfrastructureConfig, edge: EdgeConfig): EdgeOutputs => {
+export const createEdge = (
+  config: InfrastructureConfig,
+  edge: EdgeConfig,
+  serverIpv4: pulumi.Input<string>
+): EdgeOutputs => {
   const accountId = config.cloudflareAccountId;
 
   // Zone keys in a fixed order, so resources are registered the same way
@@ -135,15 +139,34 @@ export const createEdge = (config: InfrastructureConfig, edge: EdgeConfig): Edge
   });
 
   for (const { name, zone } of HOSTS) {
-    new cloudflare.DnsRecord(`lpst-host-${name.replaceAll('.', '-')}`, {
-      comment: 'Managed by Pulumi (lpst-infra): the tunnel to the server',
-      content: pulumi.interpolate`${tunnel.id}.cfargotunnel.com`,
-      name,
-      proxied: true,
-      ttl: 1,
-      type: 'CNAME',
-      zoneId: zones[zone].id,
-    });
+    // A direct zone answers with the server itself, unproxied, exactly as
+    // before Cloudflare; the others go through the tunnel.
+    const direct = edge.directZones.includes(zone);
+
+    new cloudflare.DnsRecord(
+      `lpst-host-${name.replaceAll('.', '-')}`,
+      direct
+        ? {
+            comment: 'Managed by Pulumi (lpst-infra): the server, directly',
+            content: serverIpv4,
+            name,
+            proxied: false,
+            ttl: 300,
+            type: 'A',
+            zoneId: zones[zone].id,
+          }
+        : {
+            comment: 'Managed by Pulumi (lpst-infra): the tunnel to the server',
+            content: pulumi.interpolate`${tunnel.id}.cfargotunnel.com`,
+            name,
+            proxied: true,
+            ttl: 1,
+            type: 'CNAME',
+            zoneId: zones[zone].id,
+          },
+      // One record replaces the other at the same name: the old one goes first.
+      { deleteBeforeReplace: true }
+    );
   }
 
   // The records the zones already had at the previous DNS host and that are

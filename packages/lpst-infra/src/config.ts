@@ -35,6 +35,13 @@ export interface EdgeRecord {
 export interface EdgeConfig {
   /** Cloudflare Access in front of the backoffice. */
   access: boolean;
+  /**
+   * Zones whose sites still answer from the server's address, unproxied, as
+   * they did before Cloudflare: how a zone is while its name servers move and
+   * until Cloudflare has issued its certificate. Then it leaves this list and
+   * its sites go through the tunnel.
+   */
+  directZones: EdgeRecord['zone'][];
   /** Drop the server's public web ports: set after the tunnel serves the sites. */
   closePublicWeb: boolean;
   records: EdgeRecord[];
@@ -222,14 +229,26 @@ const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | und
   }
 
   const settings: ConfigurationObject = value;
-  const { enabled, access = true, closePublicWeb = false, records = [], ...unknown } = settings;
+
+  const {
+    enabled,
+    access = true,
+    closePublicWeb = false,
+    directZones = [],
+    records = [],
+    ...unknown
+  } = settings;
 
   if (
     Object.keys(unknown).length > 0 ||
     !isBoolean(enabled) ||
     !isBoolean(access) ||
     !isBoolean(closePublicWeb) ||
-    !Array.isArray(records)
+    !Array.isArray(records) ||
+    !Array.isArray(directZones) ||
+    !directZones.every((zone) => isString(zone) && RECORD_ZONES.has(zone)) ||
+    // The web ports cannot close while a site is still served from them.
+    (closePublicWeb === true && directZones.length > 0)
   ) {
     return invalid('edge');
   }
@@ -242,6 +261,7 @@ const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | und
   return {
     access,
     closePublicWeb,
+    directZones: directZones as EdgeRecord['zone'][],
     records: records.map((record, index) => readEdgeRecord(record, index)),
   };
 };
