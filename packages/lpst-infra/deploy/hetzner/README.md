@@ -1,6 +1,6 @@
 # Shared Hetzner runtime
 
-These files prepare the target; production activation is Task 10. The migration [design](../../../../docs/superpowers/specs/2026-10-02-aws-to-hetzner-r2-migration-design.md) and [plan](../../../../docs/superpowers/plans/2026-10-02-aws-to-hetzner-r2-migration.md) define provisioning/rehearsal and the later backup/cutover gates.
+These files are what is installed on the server under `/opt/lpst`: the compose file, Caddy, and the rollout, backup and restore scripts.
 
 ## Host files and routing
 
@@ -111,7 +111,7 @@ Also run `bash -n` for each script, Compose `config` with populated disposable e
 
 ## Migration and single-writer recovery
 
-The [operator runbook](../../../../docs/operations/hetzner-migration.md) and [sanitized execution log](../../../../docs/operations/hetzner-migration-execution.md) define prepare/rehearsal, stopped-target restore, writer freeze, DNS activation and rollback after new writes. `scripts/verify-database.sql` emits read-only actual counts and coverage; `scripts/rewrite-menu-urls.sql` accepts quoted psql `old_base` and `new_base` values and changes only their literal matching prefix in one transaction. Transfer SQL separately and run it via `compose exec -T postgres psql -X -v ... -f -`; the config installer's allowed payload does not include it. The Linux runner automatically includes `scripts/rewrite-menu-urls.test.mjs`, using real PostgreSQL 15 to check exact/idempotent rewriting, private aggregate reports and reverse restore with retained post-switch bookings/sessions. Repository checks authorize no operational phase. `restore-db.sh` remains isolated-only; live stopped-target restoration uses the runbook's distinct operator procedure.
+`scripts/verify-database.sql` emits read-only actual counts and coverage; `scripts/rewrite-menu-urls.sql` accepts quoted psql `old_base` and `new_base` values and changes only their literal matching prefix in one transaction. Transfer SQL separately and run it via `compose exec -T postgres psql -X -v ... -f -`; the config installer's allowed payload does not include it. The Linux runner automatically includes `scripts/rewrite-menu-urls.test.mjs`, using real PostgreSQL 15 to check exact/idempotent rewriting, private aggregate reports and reverse restore with retained post-switch bookings/sessions. Repository checks authorize no operational phase. `restore-db.sh` remains isolated-only; live stopped-target restoration uses the runbook's distinct operator procedure.
 
 ## Tests
 

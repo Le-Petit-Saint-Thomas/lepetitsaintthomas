@@ -1,12 +1,12 @@
 # Moving DNS and the edge to Cloudflare
 
-Today the three domains' DNS is at OVH and the server answers the web directly on ports 80 and 443. This procedure puts Cloudflare in front: DNS, TLS at the edge, a tunnel to the server (so its web ports can close), rate limiting on the public forms, and Cloudflare Access in front of the backoffice. Pulumi creates everything ([`packages/lpst-infra/src/edge.ts`](../../packages/lpst-infra/src/edge.ts)); the name-server change at the registrar is done by hand, and is the moment of cutover.
+Today the three domains' DNS is at OVH and the server answers the web directly on ports 80 and 443. This procedure puts Cloudflare in front: DNS, TLS at the edge, a tunnel to the server (so its web ports can close), rate limiting on the public forms, and Cloudflare Access in front of the backoffice. Pulumi creates everything ([`packages/lpst-infra/src/edge.ts`](../src/edge.ts)); the name-server change at the registrar is done by hand, and is the moment of cutover.
 
 Each step can be stopped at, and every step before the name-server change has no effect on visitors.
 
 ## 0. What to have
 
-- The Cloudflare account that already holds the R2 buckets, and an API token with the scopes listed in [`packages/lpst-infra/README.md`](../../packages/lpst-infra/README.md).
+- The Cloudflare account that already holds the R2 buckets, and an API token with the scopes listed in [`packages/lpst-infra/README.md`](../README.md).
 - An export of each zone from OVH (`lepetitsaintthomas.com`, `leclosdupetitsaintthomas.com`, `restaurant-petit-st-thomas.com`): every record, not only the web ones. **Mail depends on it**: MX, SPF, DKIM and DMARC records, and any verification TXT record.
 - Access to the registrar (to change name servers and DNSSEC).
 

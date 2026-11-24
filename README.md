@@ -62,8 +62,7 @@ Two more workflows act on the server itself: `deploy-hetzner-config.yml` install
 
 ## Runbooks
 
-- [Moving DNS and the edge to Cloudflare](docs/operations/cloudflare-cutover.md)
-- [Releasing the rebuilt server](docs/operations/server-cutover.md)
-- [Monitoring](docs/operations/kuma-monitoring.md)
-- [Gift cards and Make](docs/operations/gift-card-make.md)
-- [The 2026 move to Hetzner](docs/operations/hetzner-migration.md), for reference
+- [Moving DNS and the edge to Cloudflare](packages/lpst-infra/docs/cloudflare-cutover.md)
+- [Releasing the rebuilt server](packages/lpst-infra/docs/server-cutover.md)
+- [Monitoring](packages/lpst-infra/docs/kuma-monitoring.md)
+- [Gift cards and Make](packages/lpst-infra/docs/gift-card-make.md)

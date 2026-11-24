@@ -137,7 +137,6 @@ export default defineConfig({
         'packages/lpst-infra/deploy/hetzner/test-support/runtime-fixture.mjs',
         'packages/lpst-infra/deploy/hetzner/caddyfile.test.mjs',
         'packages/lpst-infra/deploy/hetzner/scripts/rewrite-menu-urls.test.mjs',
-        'packages/lpst-infra/deploy/hetzner/caddyfile.rehearsal.test.mjs',
       ],
       rules: {
         'promise/avoid-new': 'off',
@@ -149,7 +148,6 @@ export default defineConfig({
       files: [
         'packages/lpst-infra/deploy/monitoring/scripts/configure.mjs',
         'packages/lpst-infra/deploy/hetzner/caddyfile.test.mjs',
-        'packages/lpst-infra/deploy/hetzner/caddyfile.rehearsal.test.mjs',
       ],
       rules: { 'anti-slop/no-runtime-typeof': 'off' },
     },
