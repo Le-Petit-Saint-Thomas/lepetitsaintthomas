@@ -1,77 +1,425 @@
-# Unified CI for the Nx monorepo — successor of the per-app unit.yml
-# workflows from the original repos (removed in bec900f; recover with
-# `git show bec900f^:apps/<app>/.github/workflows/unit.yml`).
-#
-# Nx affected-detection scopes the run: only projects whose files changed
-# between base and head are built/tested/linted. Shared workspace files
-# (pnpm-lock.yaml, pnpm-workspace.yaml, nx.json, root package.json) affect
-# every project; a root docs-only change runs nothing. backend's
-# build/test/lint depend on prisma:generate (declared under its package.json
-# `nx` key), so Nx runs it automatically first.
-#
-# The deploy-*.yml workflows gate on this workflow: their wait-for-ci job
-# polls `actions/workflows/ci.yml/runs?head_sha=<sha>&event=push` and deploys
-# only on success. That gate relies on this file keeping its name (ci.yml)
-# and its unfiltered push-to-main trigger (a run exists for every push), and
-# on cancel-in-progress below: a run superseded by a follow-up push concludes
-# `cancelled`, which fails the gate loudly instead of deploying untested code.
 name: CI
 
+# One pipeline. A pull request runs every check. A push to main runs them
+# again on the merged commit and then releases: the applications the commit
+# affects are built, deployed to the server one after another, checked over
+# public HTTPS, and recorded as a GitHub Release. Nothing is released from a
+# commit whose checks did not all pass.
 on:
-  push:
-    branches:
-      - main
   pull_request:
-    branches:
-      - main
+  push:
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new commit on a pull request cancels the run of the one before it. A run
+# on main always finishes: cancelling it could stop a release halfway.
 concurrency:
-  group: '${{ github.workflow }}-${{ github.head_ref || github.ref }}'
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DO_NOT_TRACK: '1'
+  NX_NO_CLOUD: 'true'
+  # Nx's cache, in the checkout where actions/cache saves and restores it.
+  NX_CACHE_DIRECTORY: .nx/cache
+  NX_MAX_CACHE_SIZE: 1GB
 
 jobs:
-  ci:
+  # Lint and format: oxlint and oxfmt, through Ultracite.
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history so Nx can diff NX_BASE..NX_HEAD for affected detection.
-          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun run check
 
-      # Installs the pnpm version pinned by `packageManager` in package.json.
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v6
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Highest app baseline (website-housing's .nvmrc / Dockerfile run on
-          # node 24); backend and website-restaurant build on node >=22.
-          node-version: '24'
-          cache: pnpm
-
-      # Sets NX_BASE / NX_HEAD: the PR base commit on pull_request events, the
-      # last successful CI run on main for push events. fallback-sha anchors
-      # the very first main run (no prior successful CI run to diff against).
-      - uses: nrwl/nx-set-shas@v4
+          persist-credentials: false
+      - uses: ./.github/actions/setup
         with:
-          main-branch-name: main
-          fallback-sha: 889c3fd9a11c193f447a29edd7c98f7f97797369
+          nx-cache: typecheck
+      - run: bun run typecheck
+      # Only main saves Nx's cache, which every branch restores.
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: nx-${{ runner.os }}-typecheck-${{ github.sha }}
 
-      - run: pnpm install --frozen-lockfile
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          nx-cache: build
+      - run: bun run build
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: nx-${{ runner.os }}-build-${{ github.sha }}
 
-      - name: Validate lint tooling and Git hooks
-        run: pnpm test:tooling
+  # Every project's tests but the server's and the infrastructure's, which
+  # have jobs of their own, and the release plan's.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun nx run-many --target=test --exclude=lpst-server,lpst-infra
+      - run: bun test ./scripts/release-plan.test.ts
 
-      # Include scripts, deployment tooling and root files outside Nx projects.
-      - name: Check workspace lint and formatting
-        run: pnpm check
-
-      # Workflow-only edits can be outside Nx project roots. Always validate
-      # their deployment/security contracts without production credentials.
-      - name: Validate deployment workflow contracts
-        run: pnpm --filter @lpst/infra test:workflows
-
-      - name: Build, test, lint affected projects
-        run: pnpm nx affected -t build,test,lint --base="$NX_BASE" --head="$NX_HEAD"
+  # The server's tests, against a real, throwaway database, reading the
+  # emails they send from Mailpit.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-alpine
         env:
-          CI: true
+          POSTGRES_DB: lpst
+          POSTGRES_PASSWORD: lpst
+          POSTGRES_USER: lpst
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username lpst --dbname lpst" --health-interval 2s --health-timeout 5s --health-retries 15
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        env:
+          MP_SMTP_DISABLE_RDNS: 'true'
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz" --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The generated Better Auth tables match the options the server runs.
+      - run: bun run auth:schema --check
+        working-directory: packages/lpst-server
+      - run: bun nx run lpst-server:test
+        env:
+          DATABASE_URL: postgres://lpst:lpst@localhost:5432/lpst
+          MAILPIT_URL: http://localhost:8025
+          MAIL_HOST: localhost
+          MAIL_PORT: '1025'
+
+  # The Pulumi program on offline mocks, the deployment scripts and the
+  # monitoring stack in their Linux fixtures, and the workflows' contracts.
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun run test:workflows
+        working-directory: packages/lpst-infra
+      - run: bun nx run lpst-infra:test
+
+  # The four production images build from this commit. Nothing is pushed:
+  # the release job builds again, from the same cache, and pushes.
+  images:
+    name: image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: lpst-server, dockerfile: server.Dockerfile, app: '' }
+          - {
+              name: lpst-restaurant,
+              dockerfile: web.Dockerfile,
+              app: lpst-restaurant,
+            }
+          - { name: lpst-admin, dockerfile: web.Dockerfile, app: lpst-admin }
+          - {
+              name: lpst-housing,
+              dockerfile: web.Dockerfile,
+              app: lpst-housing,
+            }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packages/lpst-infra/docker/${{ matrix.dockerfile }}
+          build-args: APP=${{ matrix.app }}
+          # The server is amd64: no emulated build.
+          platforms: linux/amd64
+          push: false
+          # Only main writes the cache; a pull request reads it.
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.name) || '' }}
+
+  # Known vulnerabilities in what ships: high and critical fail the run.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun audit --prod --audit-level=high
+
+  # Every commit of the repository scanned for secrets with Betterleaks. A
+  # secret committed once stays readable after a later commit removes it:
+  # rotate it at once. The baseline lists what the history already held
+  # when the scan was introduced (values redacted): only new findings fail.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BETTERLEAKS_VERSION: 1.10.0
+      BETTERLEAKS_SHA256: 9d9ad503cd5d80d18a939352266c3fcca52f10da9b83cd5cfe646989b13940fe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Betterleaks
+        run: |
+          archive="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$archive"
+          echo "$BETTERLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" betterleaks
+      # Only what this change adds is scanned on a pull request; main scans
+      # everything. --redact keeps a finding's value out of the log.
+      - run: >-
+          "$RUNNER_TEMP/betterleaks" git . --config .betterleaks.toml --baseline-path .github/betterleaks-baseline.json --confidence medium --redact --no-banner ${LOG_OPTS:+--log-opts="$LOG_OPTS"}
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
+
+  # The workflows themselves: actionlint for their syntax, expressions and
+  # shell, zizmor for their security, each pinned with its checksum.
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      ZIZMOR_VERSION: 1.32.0
+      ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint and zizmor
+        run: |
+          actionlint="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$actionlint" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$actionlint"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$actionlint" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$actionlint" --directory "$RUNNER_TEMP" actionlint
+          zizmor="zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$zizmor" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/$zizmor"
+          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/$zizmor" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$zizmor" --directory "$RUNNER_TEMP" zizmor
+      - run: '"$RUNNER_TEMP/actionlint" -color'
+      - run: '"$RUNNER_TEMP/zizmor" --format github .github'
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The one check a pull request needs: it passes when every job above did.
+  ci:
+    if: ${{ always() }}
+    needs:
+      [
+        lint,
+        typecheck,
+        build,
+        test,
+        server,
+        infra,
+        images,
+        audit,
+        secrets,
+        workflows,
+      ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          jq --exit-status --raw-output '
+            [to_entries[] | select(.value.result != "success")]
+            | if length == 0 then "Every job passed."
+              else (map("\(.key): \(.value.result)") | join("\n") | halt_error(1)) end
+          ' <<< "$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+
+  # What this run releases (scripts/release-plan.ts): the applications
+  # affected since the last release.
+  plan:
+    needs: ci
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      any: ${{ steps.plan.outputs.any }}
+      names: ${{ steps.plan.outputs.names }}
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      # Every commit, for the comparison, but no file's contents until Git
+      # needs it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Compared with the last commit that was released, not the last one
+      # pushed: a commit whose run was superseded or whose release failed is
+      # still released by the next run. Before the first release, everything is.
+      - id: plan
+        run: |
+          last=$(git tag --list 'release-*' --sort=-creatordate | head -n 1)
+          # Without a release yet, everything is released: an empty base.
+          if [[ -n $last ]]; then base=$(git rev-list -n 1 "$last"); else base=; fi
+          # A re-run of an older run must not put old code over newer.
+          if [[ $(git rev-parse origin/main) != "$HEAD" ]]; then
+            echo "main has moved on: the newer run releases." >&2
+            printf 'any=false\nnames=\nreleases=[]\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bun scripts/release-plan.ts "$base" "$HEAD"
+        env:
+          HEAD: ${{ github.sha }}
+
+  # One application at a time, the server first: its image is built and
+  # pushed, the host swaps to that exact digest (and rolls back by itself
+  # when the new container is not healthy), then the public address is
+  # checked from here. A failure stops the applications after it.
+  release:
+    name: release (${{ matrix.release.project }})
+    needs: plan
+    if: ${{ needs.plan.outputs.any == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: ${{ matrix.release.environment }}
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        release: ${{ fromJSON(needs.plan.outputs.releases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.release.dockerfile }}
+          build-args: APP=${{ matrix.release.app }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ matrix.release.image }}:latest
+            ${{ matrix.release.image }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.release.project }}
+      - name: Prepare verified SSH
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+      # The host is given the digest that was just pushed, never a tag.
+      - name: Deploy the digest
+        env:
+          IMAGE_REPOSITORY: ${{ matrix.release.image }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          SERVICE: ${{ matrix.release.service }}
+        run: |
+          [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Not an image digest' >&2; exit 2; }
+          [[ $SERVICE =~ ^(backend|restaurant|admin|housing)$ ]] || { echo 'Not a known service' >&2; exit 2; }
+          ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh "$SERVICE" "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
+      # The host checked the container on its loopback. This checks what a
+      # visitor reaches, so a routing failure fails the release too.
+      - name: Check the public address
+        env:
+          URL: ${{ matrix.release.url }}
+        run: |
+          for _ in $(seq 1 24); do
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 "$URL" || echo 000)
+            case "$code" in
+              2??|3??)
+                echo "Healthy: $URL answered $code."
+                exit 0
+                ;;
+            esac
+            echo "Not healthy yet ($code); retrying in 5s."
+            sleep 5
+          done
+          echo "$URL never answered 2xx or 3xx." >&2
+          exit 1
+      - name: Remove the SSH credentials
+        if: ${{ always() }}
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi
+
+  # The release, written down: a tag on the commit and GitHub's notes of
+  # what merged since the last one, naming the applications deployed.
+  notes:
+    needs: [plan, release]
+    if: ${{ needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ needs.plan.outputs.names }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="release-$(date --utc +%Y.%m.%d)-${SHA::7}"
+          gh release create "$tag" \
+            --repo "$REPOSITORY" \
+            --target "$SHA" \
+            --title "$(date --utc +%Y-%m-%d) · $NAMES" \
+            --notes "Deployed to production: $NAMES." \
+            --generate-notes

@@ -1,0 +1,33 @@
+# What the server needs on a developer's machine and in its tests: a
+# Postgres and a mail catcher, on ports no other project uses.
+#
+#   docker compose -f packages/lpst-infra/docker/compose.dev.yaml up --detach --wait
+#
+# The ports are the ones packages/lpst-server/.env.example and
+# vitest.config.ts name. Mail is read at http://localhost:28025.
+name: lpst-dev
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: lpst
+      POSTGRES_PASSWORD: lpst
+      POSTGRES_USER: lpst
+    ports: ['127.0.0.1:54329:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --username lpst --dbname lpst']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_SMTP_DISABLE_RDNS: 'true'
+    ports: ['127.0.0.1:21025:1025', '127.0.0.1:28025:8025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 5s
+      retries: 15

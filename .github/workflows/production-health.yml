@@ -24,7 +24,9 @@ jobs:
       - name: Start check timer
         id: timing
         run: printf 'started=%s\n' "$(date -u +%s)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Prepare verified Hetzner SSH
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
@@ -50,7 +52,7 @@ jobs:
       - name: Check host and target services
         if: '!cancelled()'
         run: |
-          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < deploy/hetzner/scripts/check-host.sh
+          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < packages/lpst-infra/deploy/hetzner/scripts/check-host.sh
       - name: Report check latency and Actions usage
         if: always()
         env:

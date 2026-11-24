@@ -1,0 +1,7 @@
+# The fixture image needs dependency manifests only.
+**
+!package.json
+!bun.lock
+!packages/
+!packages/lpst-infra/
+!packages/lpst-infra/package.json

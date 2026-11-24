@@ -105,8 +105,8 @@ Choose four tested amd64 Docker Hub digest refs in `image-refs.env`; record them
 **Workstation:** send the reviewed installer and timer units through the operator root channel, separately from user staging:
 
 ```bash
-scp -F "$SSH_CONFIG" deploy/hetzner/scripts/apply-config.sh \
-  deploy/hetzner/systemd/lpst-db-backup.service deploy/hetzner/systemd/lpst-db-backup.timer \
+scp -F "$SSH_CONFIG" packages/lpst-infra/deploy/hetzner/scripts/apply-config.sh \
+  packages/lpst-infra/deploy/hetzner/systemd/lpst-db-backup.service packages/lpst-infra/deploy/hetzner/systemd/lpst-db-backup.timer \
   "$TARGET_ROOT_SSH:/root/"
 ```
 
@@ -135,9 +135,9 @@ Compare the installed helper's SHA-256 with the reviewed repository file. Check 
 ```bash
 CONFIG_STAGE=$(ssh -F "$SSH_CONFIG" "$TARGET_SSH" 'mktemp -d /opt/lpst/staging/config.XXXXXXXX')
 ssh -F "$SSH_CONFIG" "$TARGET_SSH" "mkdir '$CONFIG_STAGE/scripts'"
-scp -F "$SSH_CONFIG" deploy/hetzner/compose.yaml deploy/hetzner/Caddyfile \
+scp -F "$SSH_CONFIG" packages/lpst-infra/deploy/hetzner/compose.yaml packages/lpst-infra/deploy/hetzner/Caddyfile \
   "$OPERATOR_DIR/image-refs.env" "$TARGET_SSH:$CONFIG_STAGE/"
-scp -F "$SSH_CONFIG" deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh \
+scp -F "$SSH_CONFIG" packages/lpst-infra/deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh \
   "$TARGET_SSH:$CONFIG_STAGE/scripts/"
 ssh -F "$SSH_CONFIG" "$TARGET_SSH" "sudo -n /usr/local/sbin/lpst-apply-config '$CONFIG_STAGE'"
 ```
@@ -327,7 +327,7 @@ ssh -F "$SSH_CONFIG" "$SOURCE_SSH" 'docker exec postgres sh -c '\''
   | age --recipient "$AGE_RECIPIENT" > "$SNAPSHOT"
 test -s "$SNAPSHOT"
 TARGET_STAGE=$(ssh -F "$SSH_CONFIG" "$TARGET_SSH" 'mktemp -d /opt/lpst/staging/migration.XXXXXXXX')
-scp -F "$SSH_CONFIG" "$SNAPSHOT" deploy/hetzner/scripts/{verify-database,rewrite-menu-urls}.sql \
+scp -F "$SSH_CONFIG" "$SNAPSHOT" packages/lpst-infra/deploy/hetzner/scripts/{verify-database,rewrite-menu-urls}.sql \
   "$TARGET_SSH:$TARGET_STAGE/"
 # Transfer the separate private recovery identity through the secure channel
 # to TARGET_STAGE/identity (0600, deploy-owned); never include it in Git/staging config.
@@ -409,10 +409,10 @@ Create the allowed payload with a temporary API maintenance route. It serves HTT
 ```bash
 REHEARSAL_PAYLOAD="$OPERATOR_DIR/rehearsal-config"
 mkdir -m 700 -p "$REHEARSAL_PAYLOAD/scripts"
-cp deploy/hetzner/compose.yaml "$REHEARSAL_PAYLOAD/"
-cp deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh \
+cp packages/lpst-infra/deploy/hetzner/compose.yaml "$REHEARSAL_PAYLOAD/"
+cp packages/lpst-infra/deploy/hetzner/scripts/{deploy-service,apply-config,check-service,backup-db,restore-db}.sh \
   "$REHEARSAL_PAYLOAD/scripts/"
-node --input-type=module - deploy/hetzner/Caddyfile "$REHEARSAL_PAYLOAD/Caddyfile" <<'JS_REHEARSAL'
+node --input-type=module - packages/lpst-infra/deploy/hetzner/Caddyfile "$REHEARSAL_PAYLOAD/Caddyfile" <<'JS_REHEARSAL'
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 const source = readFileSync(process.argv[2], 'utf8');
@@ -510,7 +510,7 @@ systemctl list-timers lpst-db-backup.timer --no-pager
 Observe an actual subsequent hourly run and marker advance. **Workstation:**
 
 ```bash
-ssh -F "$SSH_CONFIG" "$TARGET_SSH" bash -s < deploy/hetzner/scripts/check-host.sh
+ssh -F "$SSH_CONFIG" "$TARGET_SSH" bash -s < packages/lpst-infra/deploy/hetzner/scripts/check-host.sh
 gh workflow run production-health.yml --ref main
 ```
 
@@ -541,7 +541,7 @@ gh run list --status queued
 
 Wait for/cancel any older deployment run and reconcile it; disabling a workflow does not stop an already running job. Drain timer/service on target, freeze both backends/logins/connections per section 5, take the final full source snapshot, restore/rewrite/verify target per section 6, and copy/check the final object delta. Keep old API maintenance and target API maintenance through these checks. Ensure candidate schema is compatible with retained EC2 code for reverse recovery.
 
-Record `writer_opened_at` before enabling the target role/backend: startup migrations and session creation are writes too. Until then rollback may use the frozen source; afterward use section 10 even if no booking is known to exist. Under the drained target lock, enable only the target app role. Release fd 9, run the reviewed backend digest through `deploy-service.sh` (fresh backup gate), check a database-backed read, and start/recheck the three website services. When ready to accept traffic, use the section 7 allowed-payload installation with the original reviewed `deploy/hetzner/Caddyfile` in place of its temporary file. Keep the config workflow disabled/drained until activation checks pass. This restores the API reverse proxy and automatic HTTPS; source remains frozen and serves maintenance throughout propagation.
+Record `writer_opened_at` before enabling the target role/backend: startup migrations and session creation are writes too. Until then rollback may use the frozen source; afterward use section 10 even if no booking is known to exist. Under the drained target lock, enable only the target app role. Release fd 9, run the reviewed backend digest through `deploy-service.sh` (fresh backup gate), check a database-backed read, and start/recheck the three website services. When ready to accept traffic, use the section 7 allowed-payload installation with the original reviewed `packages/lpst-infra/deploy/hetzner/Caddyfile` in place of its temporary file. Keep the config workflow disabled/drained until activation checks pass. This restores the API reverse proxy and automatic HTTPS; source remains frozen and serves maintenance throughout propagation.
 
 Review a concrete OVH web-record change list against the exported source zones **while app workflows are still disabled**. Apply only the web records in the table below at OVH and the retired domain's current provider. Change canonical A targets to the verified IPv4, preserve valid aliases or update their targets, and remove every stale application AAAA. Keep mail/verification records and NS/DS intact. Verify authoritative answers against that list before switching automatic deployment. **Workstation:**
 

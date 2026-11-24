@@ -1,0 +1,10 @@
+# zizmor's settings, which CI's `workflows` job reads.
+rules:
+  # A release waits three days before Dependabot proposes it.
+  dependabot-cooldown:
+    config:
+      days: 3
+  # The `$/` form of a local action is too new for actionlint: local actions
+  # keep `./`.
+  self-repository:
+    disable: true

@@ -1,40 +1,28 @@
-# Applies to all app images — they build from this repo-root context so the
-# pnpm workspace manifests are available (see apps/*/Dockerfile*).
+# Every image builds from the repository root (packages/lpst-infra/docker).
+# Each Dockerfile copies only the manifests and sources it needs; this keeps
+# the rest, and anything private, out of the build context.
 .git
+.github
+.nx
+.codex
+.graft
+.trail
+graft
+docs
+tools
 **/node_modules
 **/.next
 **/dist
 **/out
+**/coverage
 **/*.tsbuildinfo
 **/.local
 **/.env
 **/.env.local
+**/.env.localhost
 **/.env.*.local
-.vercel
-.nx
-.superpowers
-.codex
-.graft
-graft
-apps/backend/data
+**/docs
 
-# Shared host runtime, private env files and local image state aren't app inputs.
-deploy/
-
-# App images need only the infra workspace manifest for frozen installs.
-# Keep infrastructure code, stack config, state and credentials out of context.
-infra/**
-!infra/package.json
-
-# App frozen installs need the tooling manifest, never its source or graph.
-tools/**
-!tools/graft/
-!tools/graft/package.json
-
-# website-housing environment files (pass via docker-compose env_file or
-# runtime env vars) and content not needed in its image
-apps/website-housing/.env
-apps/website-housing/.env.local
-apps/website-housing/.env.*.local
-apps/website-housing/docs
-apps/website-housing/scripts
+# Infrastructure code, stack configuration, state and host files are never
+# an image's input.
+packages/lpst-infra

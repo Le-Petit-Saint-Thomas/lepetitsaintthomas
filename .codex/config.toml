@@ -1,8 +1,7 @@
-# Use this checkout's pinned CLI from the workspace root, including when a
-# chat starts in an app directory. Project configuration loads in trusted repos.
+# Use this checkout's pinned CLI from the workspace root.
 [mcp_servers.graft]
-command = "pnpm"
-args = ["--workspace-root", "--silent", "graft", "mcp"]
+command = "bun"
+args = ["run", "--silent", "graft", "mcp"]
 startup_timeout_sec = 30
 
 [mcp_servers.graft.env]

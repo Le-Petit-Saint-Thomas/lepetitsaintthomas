@@ -1,0 +1,124 @@
+# Dependabot keeps every dependency on its exact latest release: once a week,
+# one pull request per group, a few open at a time. CI runs on each; nothing
+# merges by itself. A security update always gets a pull request of its own.
+#
+# Left to hand updates:
+# - Drizzle, whose 1.0 is a prerelease published under tags Dependabot does
+#   not read;
+# - the Pulumi providers that manage adopted, protected resources: an
+#   upgrade changes how imports and triggers behave on the live server
+#   (packages/lpst-infra/README.md);
+# - majors of Postgres and Node: a Postgres major needs its data upgraded,
+#   and Node moves with the images and CI together.
+version: 2
+
+updates:
+  # The Bun workspace: the root package.json and every package, with bun.lock.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: drizzle-orm
+      - dependency-name: drizzle-kit
+      - dependency-name: '@pulumi/hcloud'
+      - dependency-name: '@pulumi/command'
+      # better-auth pins better-call to a minor: it moves with better-auth.
+      - dependency-name: better-call
+        update-types:
+          - version-update:semver-major
+    groups:
+      effect:
+        patterns:
+          - effect
+          - '@effect/*'
+      better-auth:
+        patterns:
+          - better-auth
+          - '@better-auth/*'
+          - better-call
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+      next:
+        patterns:
+          - next
+          - '@next/*'
+          - next-intl
+      react-email:
+        patterns:
+          - react-email
+          - '@react-email/*'
+      tiptap:
+        patterns:
+          - '@tiptap/*'
+      tailwind:
+        patterns:
+          - tailwindcss
+          - '@tailwindcss/*'
+      aws-sdk:
+        patterns:
+          - '@aws-sdk/*'
+      pulumi:
+        patterns:
+          - '@pulumi/*'
+      lint-tooling:
+        patterns:
+          - ultracite
+          - oxlint
+          - oxfmt
+      dev-tooling:
+        patterns:
+          - nx
+          - vitest
+          - '@vitest/*'
+          - typescript
+          - '@types/*'
+
+  # The workflows' actions, pinned by commit with the release in a comment;
+  # Dependabot moves both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  # The images the Dockerfiles build on, pinned by tag and digest.
+  - package-ecosystem: docker
+    directory: /packages/lpst-infra/docker
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+    groups:
+      base-images:
+        patterns:
+          - '*'
+        update-types: [minor, patch]
