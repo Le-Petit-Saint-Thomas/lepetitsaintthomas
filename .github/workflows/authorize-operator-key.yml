@@ -1,0 +1,67 @@
+# A one-off, manually run operation: authorises an operator's SSH public key
+# for the deployment user on the production server, with the deployment
+# credentials this repository already holds. Removed once it has run.
+name: Authorize operator key
+
+on:
+  workflow_dispatch:
+    inputs:
+      public_key:
+        description: The operator's OpenSSH public key (one line, ssh-ed25519)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lpst-authorize-operator-key
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check the key
+        env:
+          PUBLIC_KEY: ${{ inputs.public_key }}
+        run: |
+          [[ $PUBLIC_KEY =~ ^ssh-ed25519\ [A-Za-z0-9+/]{68}(\ [A-Za-z0-9@._-]+)?$ ]] || { echo 'Not a single-line ssh-ed25519 public key' >&2; exit 2; }
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/operator.pub"
+          ssh-keygen -lf "$RUNNER_TEMP/operator.pub"
+      - name: Prepare verified Hetzner SSH
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+      # The key travels on stdin and is appended once; the file keeps its
+      # mode, and the host's own key fingerprints are printed for the
+      # operator's known_hosts.
+      - name: Authorize the key
+        run: |
+          ssh -F "$LPST_SSH_CONFIG" lpst '
+            set -eu
+            umask 077
+            key=$(cat)
+            mkdir -p ~/.ssh
+            touch ~/.ssh/authorized_keys
+            if grep -qxF "$key" ~/.ssh/authorized_keys; then
+              echo "already authorized for $(id -un)"
+            else
+              printf "%s\n" "$key" >> ~/.ssh/authorized_keys
+              echo "authorized for $(id -un)"
+            fi
+            for file in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$file"; done
+          ' < "$RUNNER_TEMP/operator.pub"
+      - name: Remove Hetzner SSH credentials
+        if: always()
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi
