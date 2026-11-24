@@ -40,7 +40,7 @@ overrides:
   # GHSA-w5vr-8v7q-w6rv — Next pins the unsafe mapping release exactly.
   'next@16.3.8>baseline-browser-mapping': 2.11.27
   # GHSA-v422-hmwv-36x6 — keep Express 4's parser on the patched 1.x line.
-  'express@4>body-parser': 1.20.8
+  'express@4>body-parser': 1.20.9
   # GHSA-x5fp-wj9c-mxmx / GHSA-4mjr-xmp4-gh2g — query parsing limits.
   'qs@6': 6.16.0
   # GHSA-4p3w-j4w9-5jqw — retain the timezone data and fix its Moment child.
