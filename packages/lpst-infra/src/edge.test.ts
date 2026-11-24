@@ -262,7 +262,7 @@ describe('refuses edge settings it does not understand', () => {
         ],
       },
     ],
-  ] as const) {
+  ] satisfies [string, FixtureConfiguration][]) {
     test(name, () => {
       const result = run({ ...baseConfig, edge: settings });
 
