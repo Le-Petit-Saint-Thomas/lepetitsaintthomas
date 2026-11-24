@@ -1,7 +1,7 @@
 name: lpst-monitoring
 services:
   kuma:
-    image: louislam/uptime-kuma@sha256:22f93b4ee7d963be1222cbe198e024cf3eb8898b397bd0339e2ff4988797329e
+    image: louislam/uptime-kuma@sha256:88f41c2fcf67b4801aa80cd05c27c02c771e0cc8c667c7be5e4fc2251bf44728
     platform: linux/amd64
     restart: unless-stopped
     ports:
