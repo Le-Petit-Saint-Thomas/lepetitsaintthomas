@@ -47,7 +47,7 @@ overrides:
   'moment-timezone@0.5>moment': 2.31.0
   # GHSA-fxqj-rqcc-2cmp and earlier source-map reads/XSS. Tailwind pins an
   # older child exactly; match Next's supported PostCSS release in all builds.
-  'postcss@8': 8.5.23
+  'postcss@8': 8.5.33
   # GHSA-68fv-2mgg-jv7q — bound indexed source-map offsets across PostCSS.
   'source-map-js@1': 1.2.2
   # GHSA-jqcg-44mw-7w3h — correct Express's mapped IPv6 trust handling.
