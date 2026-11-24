@@ -1,8 +1,0 @@
-# Use this checkout's pinned CLI from the workspace root.
-[mcp_servers.graft]
-command = "bun"
-args = ["run", "--silent", "graft", "mcp"]
-startup_timeout_sec = 30
-
-[mcp_servers.graft.env]
-DO_NOT_TRACK = "1"

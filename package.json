@@ -2,8 +2,7 @@
   "name": "lepetitsaintthomas",
   "private": true,
   "workspaces": [
-    "packages/*",
-    "tools/*"
+    "packages/*"
   ],
   "type": "module",
   "scripts": {
@@ -12,7 +11,6 @@
     "typecheck": "nx run-many -t typecheck",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
-    "graft": "DO_NOT_TRACK=1 tools/graft/node_modules/.bin/graft",
     "nx": "nx"
   },
   "devDependencies": {
@@ -36,16 +34,6 @@
     "@swc/core",
     "esbuild",
     "nx",
-    "sharp",
-    "tree-sitter",
-    "tree-sitter-go",
-    "tree-sitter-java",
-    "tree-sitter-javascript",
-    "tree-sitter-kotlin",
-    "tree-sitter-php",
-    "tree-sitter-python",
-    "tree-sitter-swift",
-    "tree-sitter-typescript",
-    "@davisvaughan/tree-sitter-r"
+    "sharp"
   ]
 }

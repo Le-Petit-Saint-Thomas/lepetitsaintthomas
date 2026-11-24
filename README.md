@@ -60,10 +60,6 @@ Nothing is released from a commit whose checks did not all pass. Dependabot prop
 
 Two more workflows act on the server itself: `deploy-hetzner-config.yml` installs the runtime's configuration (compose file, Caddy, scripts) when it changes, and `production-health.yml` checks production every six hours. `infra.yml` previews and applies Pulumi when a stack is configured for it.
 
-## Runbooks
+## Operations
 
-- [Moving DNS and the edge to Cloudflare](docs/operations/cloudflare-cutover.md)
-- [Releasing the rebuilt server](docs/operations/server-cutover.md)
-- [Monitoring](docs/operations/kuma-monitoring.md)
-- [Gift cards and Make](docs/operations/gift-card-make.md)
-- [The 2026 move to Hetzner](docs/operations/hetzner-migration.md), for reference
+Getting onto the server, rolling back, backups and restore, gift cards and Make, monitoring, and moving DNS to Cloudflare are in [`packages/lpst-infra/README.md`](packages/lpst-infra/README.md#operations).

@@ -10,4 +10,4 @@ Use `bun nx run lpst-infra:test:monitoring --skipNxCache` for real pinned-image,
 
 Vitest suites live beside the scripts and configuration they exercise; shared fixtures and the Linux runner live in `test-support/`. The runner mounts the checkout read-only and seeds an anonymous `node_modules` volume from the shared Linux fixture image, so container tests use Linux dependencies. Vitest caches stay under the temporary directory. The separate `infra:test:transport` target checks the pinned Pulumi CLI, builds the shared tools image, and exercises the real Command provider against an isolated SSH fixture. Set `LPST_MONITORING_TEST_IMAGE` to select an existing fixture image instead of building it.
 
-The operator lifecycle is documented in `docs/operations/kuma-monitoring.md`.
+The package README's Operations section says how monitoring fits in.
