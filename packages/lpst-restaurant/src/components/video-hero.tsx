@@ -32,6 +32,7 @@ export const VideoHero = ({
   linkLabel?: string;
 }) => {
   const reduce = useReducedMotion();
+
   const rise = (delay: number) =>
     reduce
       ? {}

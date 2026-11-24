@@ -18,6 +18,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'activitiesPage' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -69,6 +70,7 @@ const PairCard = ({
     [645, 'md:flex-[645]'],
     [774, 'md:flex-[774]'],
   ]);
+
   // Tablet aspect ratios = CLIP aspect (clipW/clipH), live-measured from the bundle
   // at 1000px. NOTE: measure the CLIP, not the <img> — the parallax img layer is 105%
   // taller than the clip, so img-derived aspects make the clip 5% too tall and shift
@@ -83,6 +85,7 @@ const PairCard = ({
     ['774x739', 'md:aspect-[1.193]'],
     ['774x758', 'md:aspect-[1.150]'],
   ]);
+
   const desktopHeightClass = new Map<number, string>([
     [489, 'lg:h-[489px]'],
     [493, 'lg:h-[493px]'],
@@ -93,14 +96,17 @@ const PairCard = ({
     [832, 'lg:h-[832px]'],
     [852, 'lg:h-[852px]'],
   ]);
+
   const desktopWidthClass = new Map<number, string>([
     [516, 'lg:w-[516px]'],
     [645, 'lg:w-[645px]'],
     [774, 'lg:w-[774px]'],
   ]);
+
   const imageStyle: React.CSSProperties & { '--mh': string } = {
     '--mh': `${mobileH}px`,
   };
+
   return (
     <article
       className={`flex w-full flex-col gap-[14px] md:basis-0 md:gap-[30px] lg:flex-none lg:gap-[30px] ${flexBasisClass.get(dim.w) ?? 'md:flex-[645]'} ${desktopWidthClass.get(dim.w) ?? 'lg:w-[645px]'}`}
@@ -144,21 +150,26 @@ const SoloCard = ({
     [1072, 'md:w-[80%]'],
     [938, 'md:w-[70%]'],
   ]);
+
   const aspectClass = new Map<string, string>([
     ['1072x732', 'md:aspect-[1.68]'],
     ['938x625', 'md:aspect-[1.765]'],
   ]);
+
   const desktopWidthClass = new Map<number, string>([
     [1072, 'lg:w-[1072px]'],
     [938, 'lg:w-[938px]'],
   ]);
+
   const desktopHeightClass = new Map<number, string>([
     [625, 'lg:h-[625px]'],
     [732, 'lg:h-[732px]'],
   ]);
+
   const imageStyle: React.CSSProperties & { '--mh': string } = {
     '--mh': `${mobileH}px`,
   };
+
   return (
     <article
       className={`flex w-full flex-col gap-[14px] md:gap-[30px] lg:gap-[30px] ${tabletWidthClass.get(w) ?? 'md:w-[80%]'} ${desktopWidthClass.get(w) ?? 'lg:w-[1072px]'} ${justify}`}
@@ -190,6 +201,7 @@ const ActivitiesPage = async ({
   setRequestLocale(locale);
   const content = getContent(locale);
   const t = await getTranslations('activitiesPage');
+
   return (
     <>
       <Nav />
@@ -309,16 +321,19 @@ const ActivitiesPage = async ({
                 ];
 
                 let i = 0;
+
                 return layouts.map((layout, ri) => {
                   if (layout.kind === 'pair') {
                     const a1 = content.allActivityDetails[i];
                     const a2 = content.allActivityDetails[i + 1];
                     i += 2;
+
                     // a1 missing -> nothing left to render. a2 missing (odd trailing
                     // item) -> render a1 alone rather than dropping it.
                     if (!a1) {
                       return null;
                     }
+
                     return (
                       <AnimatedFadeUp
                         key={`row-${ri}`}
@@ -348,18 +363,23 @@ const ActivitiesPage = async ({
                       </AnimatedFadeUp>
                     );
                   }
+
                   const a = content.allActivityDetails[i];
                   i += 1;
+
                   if (!a) {
                     return null;
                   }
+
                   // align: left -> margin-right auto; right -> margin-left auto; center-shift -> centered at tablet, offset at desktop
                   const alignment = {
                     'center-shift': 'md:mx-auto lg:ml-[201px]',
                     left: 'md:mr-auto',
                     right: 'md:ml-auto',
                   };
+
                   const justify = alignment[layout.align];
+
                   return (
                     <AnimatedFadeUp
                       key={`row-${ri}`}
@@ -388,4 +408,5 @@ const ActivitiesPage = async ({
     </>
   );
 };
+
 export default ActivitiesPage;

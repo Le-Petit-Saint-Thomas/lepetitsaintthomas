@@ -20,6 +20,7 @@ export const HomeHero = () => {
   const t = useTranslations('home');
   const tc = useTranslations('common');
   const reduce = useReducedMotion();
+
   const rise = (delay: number) =>
     reduce
       ? {}

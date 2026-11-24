@@ -26,6 +26,7 @@ export const ReserveSection = () => {
   const t = useTranslations('reserveSection');
   const tc = useTranslations('common');
   const ref = useRef<HTMLElement>(null);
+
   const { scrollYProgress } = useScroll({
     offset: ['start end', 'end start'],
     target: ref,

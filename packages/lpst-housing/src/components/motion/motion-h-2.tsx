@@ -36,6 +36,7 @@ const wordVariants = {
 };
 
 const isText = (value: ReactNode): value is string => typeof value === 'string';
+
 const isNumber = (value: ReactNode): value is number =>
   typeof value === 'number';
 
@@ -43,16 +44,21 @@ const childrenToText = (node: ReactNode): string | null => {
   if (isText(node)) {
     return node;
   }
+
   if (isNumber(node)) {
     return String(node);
   }
+
   if (Array.isArray(node)) {
     const parts = node.map(childrenToText);
+
     if (parts.some((p) => p === null)) {
       return null;
     }
+
     return parts.join(' ');
   }
+
   // ReactElement, fragment, etc — bail out to keep nested JSX intact.
   return null;
 };
@@ -68,17 +74,21 @@ export const MotionH2 = ({
 }: Props) => {
   const reduce = useReducedMotion();
   const phoneCenter = phoneAlign === 'center';
+
   const alignment = {
     center: 'text-center',
     left: 'text-left',
     right: 'text-right',
   };
+
   const phoneAlignment = {
     center: 'text-center',
     left: 'text-center md:text-left',
     right: 'text-center md:text-right',
   };
+
   const alignClass = phoneCenter ? phoneAlignment[align] : alignment[align];
+
   const headingClass = `block w-full font-serif text-[40px] font-normal leading-[36px] text-ink md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px] ${
     italic ? 'italic' : ''
   } ${alignClass} ${className ?? ''}`;
@@ -101,6 +111,7 @@ export const MotionH2 = ({
 
   // Per-word blur reveal — each word fades + de-blurs, staggered 80ms.
   const words = text.split(/\s+/u).filter(Boolean);
+
   return (
     <motion.h2
       className={headingClass}

@@ -41,6 +41,7 @@ interface InnerPageHeroProps {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+
 // Bundle inner-hero image wrapper mask: fades the image to 20% alpha at the very
 // bottom (revealing the dark #170f0b header bg) up to full opacity by 73% height —
 // a bottom vignette for eyebrow/tagline legibility. CSS 0deg = `to top`.
@@ -65,12 +66,14 @@ export const BlurWordReveal = ({
 }) => {
   const reduce = useReducedMotion();
   const words = text.split(/(?<whitespace>\s+)/u);
+
   const trigger = whileInView
     ? {
         viewport: { amount: 0.4, once: true },
         whileInView: reduce ? undefined : 'visible',
       }
     : { animate: reduce ? undefined : 'visible' };
+
   return (
     <motion.span
       className="inline-block"
@@ -82,6 +85,7 @@ export const BlurWordReveal = ({
         if (/^\s+$/u.test(w)) {
           return <Fragment key={`s-${i}`}>{w}</Fragment>;
         }
+
         return (
           <motion.span
             key={`w-${i}`}
@@ -119,12 +123,15 @@ const getImageStyle = (
     WebkitMaskImage: HERO_MASK,
     maskImage: HERO_MASK,
   };
+
   if (brightness !== 1) {
     style.filter = `brightness(${brightness})`;
   }
+
   if (!reduce) {
     style.opacity = opacity;
   }
+
   return style;
 };
 
@@ -134,6 +141,7 @@ const getFadeAnimation = (
   if (reduce) {
     return { initial: false };
   }
+
   return { animate: { opacity: 1 }, initial: { opacity: 0.001 } };
 };
 
@@ -143,6 +151,7 @@ const getKenBurnsAnimation = (
   if (reduce) {
     return { initial: false };
   }
+
   return { animate: { scale: 1 }, initial: { scale: 1.2 } };
 };
 
@@ -163,6 +172,7 @@ export const InnerPageHero = ({
   imageObjectPosition,
 }: InnerPageHeroProps) => {
   const tagTablet = taglineWidthTablet ?? taglineWidth;
+
   const taglineStyle: CSSProperties & {
     '--tag-w': string;
     '--tag-w-md': string;
@@ -172,13 +182,16 @@ export const InnerPageHero = ({
     '--tag-w-md': `${tagTablet}px`,
     '--tag-w-phone': `${taglineWidthPhone}px`,
   };
+
   const stacked = titleVariant === 'stacked-center';
   const reduce = useReducedMotion();
   const headerRef = useRef<HTMLElement>(null);
+
   const { scrollYProgress } = useScroll({
     offset: ['start start', 'end start'],
     target: headerRef,
   });
+
   // Bundle inner-hero content barely moves with scroll (measured: title drifts up only
   // ~25px over 250px = 0.1×). A relative header scrolls away at -1×; to net -0.1× the
   // parallax must COUNTERACT most of the scroll → translate DOWN +0.9·scrollY (≈ +810 over
@@ -191,6 +204,7 @@ export const InnerPageHero = ({
   const imgOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0]);
 
   const isLarge = size === 'large';
+
   // Mobile size clamps so long French titles fit narrow/zoomed phones; the
   // default heading caps at 64px and retains the desktop bundle sizes.
   const titleClass = isLarge

@@ -65,6 +65,7 @@ export const FAQSection = () => {
         <div className="mt-10 flex w-full max-w-[1340px] flex-col gap-6 md:mt-[60px] lg:mt-[100px]">
           {content.faqs.map((item, i) => {
             const open = openIdx === i;
+
             return (
               <AnimatedFadeUp
                 key={item.q}

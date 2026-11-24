@@ -13,6 +13,7 @@ export interface StorageOutputs {
 export const createCloudflare = (config: InfrastructureConfig): StorageOutputs => {
   const accountId = config.cloudflareAccountId;
   const jurisdiction = 'eu';
+
   const menus = new cloudflare.R2Bucket(
     'lpst-menus',
     {
@@ -23,6 +24,7 @@ export const createCloudflare = (config: InfrastructureConfig): StorageOutputs =
     },
     { protect: true }
   );
+
   const backups = new cloudflare.R2Bucket(
     'lpst-db-backups',
     {
@@ -33,6 +35,7 @@ export const createCloudflare = (config: InfrastructureConfig): StorageOutputs =
     },
     { protect: true }
   );
+
   new cloudflare.R2ManagedDomain('lpst-menus-r2-dev', {
     accountId,
     bucketName: menus.name,

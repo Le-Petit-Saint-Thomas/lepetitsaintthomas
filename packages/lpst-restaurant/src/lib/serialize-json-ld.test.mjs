@@ -9,6 +9,7 @@ test('JSON-LD text cannot close its script element', () => {
     description: '<b>Welcome</b>',
     name: '</script><script>alert(1)</script>',
   };
+
   const serialized = serializeJsonLd(data);
   assert.equal(serialized.includes('<'), false);
   assert.deepEqual(JSON.parse(serialized), data);

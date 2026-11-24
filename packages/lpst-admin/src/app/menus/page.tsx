@@ -37,17 +37,23 @@ const MenuCard = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+
     if (file) {
       if (file.type !== 'application/pdf') {
         toast.error('Seuls les fichiers PDF sont acceptés');
+
         return;
       }
+
       if (file.size > 10 * 1024 * 1024) {
         toast.error('Le fichier ne doit pas dépasser 10 Mo');
+
         return;
       }
+
       onUpload(file);
     }
+
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -210,6 +216,7 @@ const MenusContent = () => {
     if (!confirmType) {
       return;
     }
+
     const type = confirmType;
     setLoadingType(type);
     await runSettledAction(
@@ -296,4 +303,5 @@ const MenusPage = () => (
     <MenusContent />
   </AdminGuard>
 );
+
 export default MenusPage;

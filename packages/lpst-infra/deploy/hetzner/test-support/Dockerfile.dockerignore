@@ -1,17 +1,7 @@
-# The fixture image needs dependency manifests and the reviewed patch only.
+# The fixture image needs dependency manifests only.
 **
 !package.json
-!pnpm-lock.yaml
-!pnpm-workspace.yaml
-!patches/
-!patches/**
-!scripts/
-!scripts/prepare-husky.mjs
+!bun.lock
 !packages/
-!packages/*/
-!packages/*/package.json
 !packages/lpst-infra/
 !packages/lpst-infra/package.json
-!tools/
-!tools/graft/
-!tools/graft/package.json

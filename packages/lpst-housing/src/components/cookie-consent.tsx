@@ -24,6 +24,7 @@ import './cookie-consent.css';
  */
 export const CookieConsentBanner = () => {
   const locale = useLocale();
+
   // SAFETY: i18n/request.ts loads our committed fr/en catalogs; both cookieConsent namespaces have the Translation consentModal/preferencesModal structure.
   const messages = useMessages() as {
     cookieConsent: CookieConsent.Translation;

@@ -35,29 +35,35 @@ export const BookingWidget = () => {
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const last = TABS.length - 1;
     let next = active;
+
     switch (e.key) {
       case 'ArrowRight':
       case 'ArrowDown': {
         next = active === last ? 0 : active + 1;
         break;
       }
+
       case 'ArrowLeft':
       case 'ArrowUp': {
         next = active === 0 ? last : active - 1;
         break;
       }
+
       case 'Home': {
         next = 0;
         break;
       }
+
       case 'End': {
         next = last;
         break;
       }
+
       default: {
         return;
       }
     }
+
     e.preventDefault();
     setActive(next);
     tabRefs.current[next]?.focus();
@@ -80,6 +86,7 @@ export const BookingWidget = () => {
       >
         {TABS.map((tab, i) => {
           const selected = active === i;
+
           return (
             <button
               key={tab.key}

@@ -33,6 +33,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
   const linkInputId = useId();
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
+
   const editor = useEditor({
     content: value,
     extensions: [
@@ -185,6 +186,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
                 className="mt-5 flex flex-col gap-3"
                 onSubmit={(event) => {
                   event.preventDefault();
+
                   if (linkUrl === '') {
                     editor
                       .chain()
@@ -200,6 +202,7 @@ export const LPSTTiptapEditor: FC<LPSTTiptapEditorProps> = ({
                       .setLink({ href: linkUrl })
                       .run();
                   }
+
                   setIsLinkDialogOpen(false);
                 }}
               >

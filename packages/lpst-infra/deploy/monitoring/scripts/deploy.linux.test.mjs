@@ -21,10 +21,12 @@ const { join } = nodePath;
 
 const src = new URL('../', import.meta.url).pathname;
 const hash = (b) => createHash('sha256').update(b).digest('hex');
+
 const walk = (p, rel = '') =>
   readdirSync(p, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(p, e.name), `${rel + e.name}/`) : [rel + e.name]
   );
+
 const digest = (path) =>
   hash(
     walk(path)
@@ -32,15 +34,18 @@ const digest = (path) =>
       .map((name) => `${name}\0${hash(readFileSync(join(path, name)))}\n`)
       .join('')
   );
+
 test('payload rejection and failed updates preserve persistent data and current routing', async () => {
   mkdirSync('/etc/caddy', { recursive: true });
   const dir = mkdtempSync(join(tmpdir(), 'kuma-deploy-'));
   const root = join(dir, 'root');
   const payload = join(dir, 'payload');
   const bin = join(dir, 'bin');
+
   for (const p of [root, payload, bin]) {
     mkdirSync(p);
   }
+
   for (const file of [
     'compose.yaml',
     'release-lock.json',
@@ -49,6 +54,7 @@ test('payload rejection and failed updates preserve persistent data and current 
   ]) {
     cpSync(join(src, file), join(payload, file), { recursive: true });
   }
+
   const record = join(dir, 'calls');
   writeFileSync(
     join(bin, 'docker'),
@@ -64,6 +70,7 @@ test('payload rejection and failed updates preserve persistent data and current 
     '#!/bin/bash\nif [[ $1 == validate ]]; then exec /usr/bin/caddy "$@"; fi\nexit 0\n',
     { mode: 0o755 }
   );
+
   const env = {
     ...process.env,
     FAIL_OP: '',
@@ -71,12 +78,14 @@ test('payload rejection and failed updates preserve persistent data and current 
     PATH: `${bin}:${process.env.PATH}`,
     RECORD: record,
   };
+
   const run = (sha, mode = 'private', extra = {}) =>
     spawnSync('bash', [join(src, 'scripts/deploy.sh'), payload, sha, mode], {
       encoding: 'utf-8',
       env: { ...env, ...extra },
       timeout: 40_000,
     });
+
   try {
     assert.notEqual(run('0'.repeat(64)).status, 0);
     assert.throws(() => readFileSync(record));
@@ -101,9 +110,11 @@ test('payload rejection and failed updates preserve persistent data and current 
     const key = spawnSync('age-keygen', [], { encoding: 'utf-8' });
     const identity = join(dir, 'identity');
     writeFileSync(identity, key.stdout);
+
     const recipient = spawnSync('age-keygen', ['-y', identity], {
       encoding: 'utf-8',
     }).stdout.trim();
+
     writeFileSync(join(root, 'state/age-recipient'), recipient);
     const before = readFileSync(db);
     const release = readFileSync(join(root, 'runtime/release-lock.json'));
@@ -123,12 +134,14 @@ test('payload rejection and failed updates preserve persistent data and current 
     assert.deepEqual(readFileSync(db), before);
     assert.equal(readFileSync('/etc/caddy/Caddyfile', 'utf-8'), route);
     const calls = readFileSync(record, 'utf-8');
+
     const held = spawn('flock', [
       join(root, 'monitoring.lock'),
       'bash',
       '-c',
       'echo held; /usr/bin/sleep 35',
     ]);
+
     await once(held.stdout, 'data');
     const blocked = run(sha);
     assert.notEqual(blocked.status, 0);

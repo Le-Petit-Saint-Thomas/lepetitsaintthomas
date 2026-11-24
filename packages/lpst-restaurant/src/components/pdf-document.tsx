@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 const LPSTPDFViewer = dynamic(
   async () => {
     const viewerModule = await import('@/components/pdf-viewer/pdf-viewer');
+
     return viewerModule.LPSTPDFViewer;
   },
   {

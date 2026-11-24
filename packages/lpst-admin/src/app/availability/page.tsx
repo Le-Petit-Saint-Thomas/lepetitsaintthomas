@@ -26,6 +26,7 @@ import { runSettledAction } from '@/lib/async-action';
 const startOfToday = () => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
+
   return d;
 };
 
@@ -49,6 +50,7 @@ interface BlockedPeriod {
 const isNextDay = (prevIso: string, nextIso: string) => {
   const d = fromIsoDay(prevIso);
   d.setDate(d.getDate() + 1);
+
   return toIsoDay(d) === nextIso;
 };
 
@@ -59,8 +61,10 @@ const isNextDay = (prevIso: string, nextIso: string) => {
  */
 const groupIntoPeriods = (sorted: BlockedDate[]): BlockedPeriod[] => {
   const periods: BlockedPeriod[] = [];
+
   for (const b of sorted) {
     const last = periods.at(-1);
+
     if (last && last.reason === b.reason && isNextDay(last.to, b.date)) {
       last.to = b.date;
       last.dates.push(b.date);
@@ -73,6 +77,7 @@ const groupIntoPeriods = (sorted: BlockedDate[]): BlockedPeriod[] => {
       });
     }
   }
+
   return periods;
 };
 
@@ -80,9 +85,11 @@ const unblockDescription = (period: BlockedPeriod | null) => {
   if (!period) {
     return;
   }
+
   if (period.dates.length > 1) {
     return `La période du ${fmtLong(period.from)} au ${fmtLong(period.to)} (${period.dates.length} jours) redeviendra réservable sur le site.`;
   }
+
   return `Le ${fmtLong(period.from)} redeviendra réservable sur le site.`;
 };
 
@@ -111,6 +118,7 @@ const BlockedPeriodsList = ({
       </div>
     );
   }
+
   if (isLoading) {
     return (
       <div className="flex justify-center py-16">
@@ -118,6 +126,7 @@ const BlockedPeriodsList = ({
       </div>
     );
   }
+
   if (periods.length === 0) {
     return (
       <p className="font-barlow text-foreground/50 py-10 text-center text-sm">
@@ -125,10 +134,12 @@ const BlockedPeriodsList = ({
       </p>
     );
   }
+
   return (
     <ul className="border-border border bg-white">
       {periods.map((p) => {
         const isPeriod = p.dates.length > 1;
+
         return (
           <li
             key={p.from}
@@ -169,6 +180,7 @@ const AvailabilityContent = () => {
   // List is filtered to an upcoming range; defaults to "from today onwards".
   const [filterFrom, setFilterFrom] = useState<Date | undefined>(today);
   const [filterTo, setFilterTo] = useState<Date | undefined>();
+
   const { blockedDates, isLoading, isError, mutate } = useBlockedDates(
     filterFrom ? toIsoDay(filterFrom) : undefined,
     filterTo ? toIsoDay(filterTo) : undefined
@@ -199,8 +211,10 @@ const AvailabilityContent = () => {
   const handleBlockSingle = async () => {
     if (!singleDate) {
       toast.error('Veuillez choisir une date');
+
       return;
     }
+
     setBlockingSingle(true);
     await runSettledAction(
       async () => {
@@ -228,12 +242,16 @@ const AvailabilityContent = () => {
   const handleBlockRange = async () => {
     if (!rangeFrom || !rangeTo) {
       toast.error('Veuillez choisir une date de début et de fin');
+
       return;
     }
+
     if (rangeFrom > rangeTo) {
       toast.error('La date de début doit précéder la date de fin');
+
       return;
     }
+
     setBlockingRange(true);
     await runSettledAction(
       async () => {
@@ -243,6 +261,7 @@ const AvailabilityContent = () => {
             reason: rangeReason.trim() || undefined,
             to: toIsoDay(rangeTo),
           });
+
           await mutate();
           const count = result?.dates?.length ?? 0;
           toast.success(
@@ -269,6 +288,7 @@ const AvailabilityContent = () => {
     if (!toUnblock) {
       return;
     }
+
     const isPeriod = toUnblock.dates.length > 1;
     setUnblocking(true);
     await runSettledAction(
@@ -459,4 +479,5 @@ const AvailabilityPage = () => (
     <AvailabilityContent />
   </AdminGuard>
 );
+
 export default AvailabilityPage;

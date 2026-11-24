@@ -37,6 +37,7 @@ const Body = ({ block }: { block: LegalBlock }) => {
       </ul>
     );
   }
+
   if (block.kind === 'link') {
     return (
       <p className={bodyType}>
@@ -50,6 +51,7 @@ const Body = ({ block }: { block: LegalBlock }) => {
       </p>
     );
   }
+
   return <p className={bodyType}>{block.text}</p>;
 };
 
@@ -65,6 +67,7 @@ export const LegalPage = ({
   sections: LegalSection[];
 }) => {
   const t = useTranslations('legal');
+
   const introParagraphs = (intro ?? '')
     .split('\n\n')
     .map((s) => s.trim())

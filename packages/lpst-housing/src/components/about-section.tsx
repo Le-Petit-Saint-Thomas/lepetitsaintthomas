@@ -28,6 +28,7 @@ const AboutImage = ({ alt }: { alt: string }) => (
 export const AboutSection = () => {
   const t = useTranslations('aboutSection');
   const tc = useTranslations('common');
+
   return (
     <section
       data-framer-name="Section - About"

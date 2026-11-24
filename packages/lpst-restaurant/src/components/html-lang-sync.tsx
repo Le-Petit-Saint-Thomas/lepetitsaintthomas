@@ -13,5 +13,6 @@ export const HtmlLangSync = () => {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
   return null;
 };

@@ -58,11 +58,13 @@ const CardInner = ({ card, title }: { card: Card; title: string }) => (
 
 export const FeatureCards = async () => {
   const t = await getTranslations('home');
+
   return (
     <section className="mx-auto w-full max-w-screen-2xl px-5 py-16 md:px-10 md:py-24">
       <div className="grid gap-4 md:grid-cols-3 md:gap-6">
         {CARDS.map((card, i) => {
           const title = t(`cards.${card.key}`);
+
           return (
             <AnimatedFadeUp key={card.key} delay={i * 0.1}>
               {card.external ? (

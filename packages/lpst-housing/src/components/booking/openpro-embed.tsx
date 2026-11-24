@@ -12,6 +12,7 @@ interface OpenProWidget {
   PreApp: (key: string, value: string) => void;
   Initialise: () => void;
 }
+
 interface AllianceReseauxApi {
   Widget: {
     Instance: (
@@ -41,7 +42,9 @@ const isReadyApi = (api: unknown): api is AllianceReseauxApi => {
   if (!api || typeof api !== 'object' || !('Widget' in api)) {
     return false;
   }
+
   const widget = api.Widget;
+
   return (
     !!widget &&
     typeof widget === 'object' &&
@@ -52,6 +55,7 @@ const isReadyApi = (api: unknown): api is AllianceReseauxApi => {
 
 const getReadyApi = (): AllianceReseauxApi | undefined => {
   const api = window.AllianceReseaux;
+
   return isReadyApi(api) ? api : undefined;
 };
 
@@ -59,6 +63,7 @@ type Status = 'loading' | 'ready' | 'error';
 
 const LoadingNote = () => {
   const t = useTranslations('bookPage');
+
   return (
     <p className="text-ink/50 py-[40px] text-center font-sans text-[13px] tracking-[-0.02em]">
       {t('booking.loading')}
@@ -69,6 +74,7 @@ const LoadingNote = () => {
 /** Shown when the vendor booking module can't load — keep the user able to book. */
 const BookingFallback = () => {
   const t = useTranslations('bookPage');
+
   return (
     <div className="border-ink/15 flex flex-col gap-[12px] border px-[24px] py-[28px]">
       <p className="text-ink font-serif text-[20px] leading-[1.1] md:text-[24px]">
@@ -131,6 +137,7 @@ export const OpenProEmbed = ({
       }
 
       const el = document.querySelector<HTMLElement>(`#widget-produit-${ui}`);
+
       if (!el) {
         return false;
         // mount div not in the DOM yet
@@ -139,18 +146,23 @@ export const OpenProEmbed = ({
       if (el.childNodes.length > 0) {
         // the vendor has rendered its content
         setStatus('ready');
+
         return true;
       }
 
       if (el.dataset.initialized !== 'true') {
         const api = getReadyApi();
+
         if (!api) {
           const nextAttempt = advancePollAttempt(attempts);
           ({ attempts } = nextAttempt);
+
           if (nextAttempt.reachedLimit) {
             setStatus('error');
+
             return true;
           }
+
           return false;
         }
 
@@ -159,9 +171,11 @@ export const OpenProEmbed = ({
           langue,
           ui,
         });
+
         widget.PreApp('panier.target', '_blank');
         widget.Initialise();
         el.dataset.initialized = 'true';
+
         // wait for the widget to render its children
         return false;
       }
@@ -169,10 +183,13 @@ export const OpenProEmbed = ({
       // Initialised — waiting for the vendor to inject its DOM.
       const nextAttempt = advancePollAttempt(attempts);
       ({ attempts } = nextAttempt);
+
       if (nextAttempt.reachedLimit) {
         setStatus('error');
+
         return true;
       }
+
       return false;
     };
 
@@ -182,7 +199,9 @@ export const OpenProEmbed = ({
       if (cancelled) {
         return;
       }
+
       setStatus('loading');
+
       if (!tick()) {
         intervalId = setInterval(() => {
           if (tick() && intervalId !== undefined) {
@@ -194,6 +213,7 @@ export const OpenProEmbed = ({
 
     return () => {
       cancelled = true;
+
       if (intervalId !== undefined) {
         clearInterval(intervalId);
       }
@@ -216,6 +236,7 @@ export const OpenProEmbed = ({
   );
 
   const displayStatus = scriptFailed ? 'error' : status;
+
   return (
     <div className="lcst-booking-panel">
       <div id={`widget-produit-${ui}`} hidden={displayStatus === 'error'} />

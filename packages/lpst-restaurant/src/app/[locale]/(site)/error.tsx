@@ -69,4 +69,5 @@ const SiteError = ({
     </section>
   );
 };
+
 export default SiteError;

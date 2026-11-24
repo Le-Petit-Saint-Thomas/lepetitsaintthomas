@@ -16,9 +16,11 @@ const PARIS_PARTS = new Intl.DateTimeFormat('en-US', {
 // CEST are both handled without hardcoding either.
 const parisOffset = (instant: number): number => {
   const p: Record<string, string> = {};
+
   for (const { type, value } of PARIS_PARTS.formatToParts(instant)) {
     p[type] = value;
   }
+
   return (
     Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) -
     instant
@@ -32,6 +34,7 @@ const parisOffset = (instant: number): number => {
  */
 export const toParisIso = (date: Date, slot: string): string => {
   const [h, m] = slot.split(':').map(Number);
+
   const wall = Date.UTC(
     date.getFullYear(),
     date.getMonth(),
@@ -39,6 +42,7 @@ export const toParisIso = (date: Date, slot: string): string => {
     h,
     m
   );
+
   // Two passes: on a DST-transition day the first offset is read at the wrong
   // instant, and the second lands on the correct side of the change.
   return new Date(wall - parisOffset(wall - parisOffset(wall))).toISOString();

@@ -43,12 +43,15 @@ export const AnimatedFadeUp = (props: AnimatedFadeUpProps) => {
     duration = 0.9,
     margin,
   } = props;
+
   const reduce = useReducedMotion();
   const Comp = motion[as];
   const viewport: NonNullable<MotionProps['viewport']> = { amount, once: true };
+
   if (margin) {
     viewport.margin = margin;
   }
+
   return (
     <Comp
       className={className}

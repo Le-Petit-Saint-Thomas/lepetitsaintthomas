@@ -21,22 +21,29 @@ const pg = (command, args) => {
       encoding: 'utf-8',
     }
   );
+
   assert.equal(result.status, 0, result.stderr);
+
   return result.stdout;
 };
+
 const database = async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'lpst-migration-'));
+
   const uid = Number(
     spawnSync('id', ['-u', 'postgres'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   const gid = Number(
     spawnSync('id', ['-g', 'postgres'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   assert.ok(
     Number.isInteger(uid) && uid > 0,
     'run in the PostgreSQL 15 Linux fixture'
   );
   await chown(root, uid, gid);
+
   for (const name of ['data', 'socket']) {
     await mkdir(`${root}/${name}`, { mode: 0o700 });
     await chown(`${root}/${name}`, uid, gid);
@@ -47,6 +54,7 @@ const database = async (t) => {
     if (started) {
       pg('pg_ctl', ['-D', `${root}/data`, '-m', 'immediate', '-w', 'stop']);
     }
+
     await rm(root, { force: true, recursive: true });
   });
   pg('initdb', [
@@ -67,6 +75,7 @@ const database = async (t) => {
     'start',
   ]);
   started = true;
+
   const args = (db, user = 'postgres') => [
     '-h',
     `${root}/socket`,
@@ -75,6 +84,7 @@ const database = async (t) => {
     '-d',
     db,
   ];
+
   const queryResult = (db, sql, user) =>
     spawnSync(
       'psql',
@@ -83,6 +93,7 @@ const database = async (t) => {
         encoding: 'utf-8',
       }
     );
+
   // Child-process completion is a callback API; keep error and close events on this Promise bridge.
   const startWriter = (db, user) => {
     const child = spawn(
@@ -97,16 +108,21 @@ const database = async (t) => {
       ],
       { stdio: 'ignore' }
     );
+
     t.onTestFinished(() => child.kill());
+
     return new Promise((resolve) => {
       child.on('close', resolve);
     });
   };
+
   const sql = (db, query, user) => {
     const result = queryResult(db, query, user);
     assert.equal(result.status, 0, result.stderr);
+
     return result.stdout.trim();
   };
+
   const runFile = (db, name, variables = {}) =>
     spawnSync(
       'psql',
@@ -125,29 +141,38 @@ const database = async (t) => {
       ],
       { encoding: 'utf-8' }
     );
+
   const rewrite = (db, old = oldBase, next = newBase) => {
     const result = runFile(db, 'rewrite-menu-urls.sql', {
       new_base: next,
       old_base: old,
     });
+
     assert.equal(result.status, 0, result.stderr);
+
     return JSON.parse(result.stdout.trim());
   };
+
   const verify = (db) => {
     const result = runFile(db, 'verify-database.sql', { old_base: oldBase });
     assert.equal(result.status, 0, result.stderr);
+
     return result.stdout
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
   };
+
   const dump = (db) => {
     const result = spawnSync('pg_dump', [...args(db), '--format=custom'], {
       maxBuffer: 10 * 1024 * 1024,
     });
+
     assert.equal(result.status, 0, result.stderr.toString());
+
     return result.stdout;
   };
+
   const restoreExisting = (db, archive, role) => {
     const result = spawnSync(
       'pg_restore',
@@ -161,12 +186,15 @@ const database = async (t) => {
       ],
       { input: archive }
     );
+
     assert.equal(result.status, 0, result.stderr.toString());
   };
+
   const restore = (db, archive) => {
     sql('postgres', `CREATE DATABASE ${db} TEMPLATE template0`);
     restoreExisting(db, archive);
   };
+
   const seed = (db) => {
     sql('postgres', `CREATE DATABASE ${db} TEMPLATE template0`);
     sql(
@@ -194,7 +222,9 @@ const database = async (t) => {
     `
     );
   };
+
   assert.match(sql('postgres', 'SHOW server_version'), /^15\./u);
+
   return {
     dump,
     queryResult,
@@ -214,9 +244,11 @@ test('menu rewrite is scoped and idempotent', async (t) => {
   const f = await database(t);
   f.seed('source');
   assert.deepEqual(f.rewrite('source'), { changed_rows: 2 });
+
   const urls = JSON.parse(
     f.sql('source', 'SELECT json_object_agg(id, "pdfUrl") FROM "Menu"')
   );
+
   assert.equal(
     urls.legacy,
     'https://assets.lepetitsaintthomas.com/menus/test.pdf'
@@ -272,10 +304,12 @@ test('missing or unsafe prefix inputs fail before changing any menu', async (t) 
     f.rewrite('source', 'https://absent.example/', newBase).changed_rows,
     0
   );
+
   const before = f.sql(
     'source',
     'SELECT json_object_agg(id, "pdfUrl" ORDER BY id) FROM "Menu"'
   );
+
   for (const variables of [
     {},
     { old_base: oldBase },
@@ -322,10 +356,12 @@ test('a failing menu update rolls back the complete rewrite', async (t) => {
     BEGIN IF NEW.id = 'encoded' THEN RAISE EXCEPTION 'synthetic failure'; END IF; RETURN NEW; END $$;
     CREATE TRIGGER reject_encoded BEFORE UPDATE ON "Menu" FOR EACH ROW EXECUTE FUNCTION reject_encoded();`
   );
+
   const before = f.sql(
     'source',
     'SELECT json_object_agg(id, "pdfUrl" ORDER BY id) FROM "Menu"'
   );
+
   assert.notEqual(
     f.runFile('source', 'rewrite-menu-urls.sql', {
       new_base: newBase,
@@ -351,11 +387,13 @@ test('verification reports actual counts and schema coverage without printing pr
     'ANALYZE "Booking"; INSERT INTO "Booking" (note) VALUES (\'synthetic second booking\')'
   );
   const rows = f.verify('source');
+
   const counts = Object.fromEntries(
     rows
       .filter((row) => row.kind === 'table')
       .map((row) => [`${row.schema}.${row.table}`, row.rows])
   );
+
   assert.deepEqual(counts, {
     'public.Booking': 2,
     'public.Menu': 6,
@@ -476,12 +514,14 @@ test('freezing old and new writers preserves pre-freeze and post-switch rows thr
     'postgres',
     'CREATE ROLE old_writer LOGIN; CREATE ROLE new_writer NOLOGIN'
   );
+
   const grant = (db, user) =>
     f.sql(
       db,
       `GRANT USAGE ON SCHEMA public TO ${user};
     GRANT SELECT, INSERT ON "Booking", session TO ${user}; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${user}`
     );
+
   grant('source', 'old_writer');
   f.sql(
     'source',
@@ -490,17 +530,21 @@ test('freezing old and new writers preserves pre-freeze and post-switch rows thr
   );
   const connectedWriter = f.startWriter('source', 'old_writer');
   let connected = false;
+
   for (let attempt = 0; attempt < 100; attempt += 1) {
     connected =
       f.sql(
         'postgres',
         `SELECT count(*) FROM pg_stat_activity WHERE usename='old_writer'`
       ) === '1';
+
     if (connected) {
       break;
     }
+
     await delay(10);
   }
+
   assert.ok(connected, 'exercise a connection established before the freeze');
   f.sql('postgres', 'ALTER ROLE old_writer NOLOGIN');
   assert.equal(

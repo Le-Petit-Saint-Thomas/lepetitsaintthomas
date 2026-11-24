@@ -13,6 +13,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'legalPagePrivacy' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -45,4 +46,5 @@ const MentionsLegalesPage = async ({
     </>
   );
 };
+
 export default MentionsLegalesPage;

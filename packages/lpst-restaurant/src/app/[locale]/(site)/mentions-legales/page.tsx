@@ -11,6 +11,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'legalNotice' });
+
   return {
     alternates: buildAlternates(locale, '/mentions-legales'),
     description: t('metaDescription'),
@@ -135,4 +136,5 @@ const MentionsLegalesPage = async ({
     </LegalLayout>
   );
 };
+
 export default MentionsLegalesPage;

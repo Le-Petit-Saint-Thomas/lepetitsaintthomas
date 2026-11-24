@@ -5,9 +5,11 @@ import type { BlockedDatesResponse } from '../types/blocked-date';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url, { credentials: 'include' });
+
   if (!res.ok) {
     throw new Error('Failed to fetch');
   }
+
   return res.json();
 };
 
@@ -16,24 +18,30 @@ export const toIsoDay = (d: Date): string => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
+
   return `${y}-${m}-${day}`;
 };
 
 /** Parse a `YYYY-MM-DD` string into a local Date at midnight (for calendar matching). */
 export const fromIsoDay = (s: string): Date => {
   const [y, m, d] = s.split('-').map(Number);
+
   return new Date(y, m - 1, d);
 };
 
 const buildUrl = (from?: string, to?: string) => {
   const params = new URLSearchParams();
+
   if (from) {
     params.set('from', from);
   }
+
   if (to) {
     params.set('to', to);
   }
+
   const qs = params.toString();
+
   return `${API_URL}/blocked-dates${qs ? `?${qs}` : ''}`;
 };
 

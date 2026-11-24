@@ -19,6 +19,7 @@ interface BootstrapUser {
   sudo: string | null;
   groups: string[];
 }
+
 interface BootstrapFile {
   content: string;
   owner: string;
@@ -28,9 +29,11 @@ interface BootstrapFile {
 
 const ofType = <Type extends ResourceType>(result: StackResult, type: Type) =>
   result.resources.filter((resource): resource is ResourceOfType<Type> => resource.type === type);
+
 const one = <Type extends ResourceType>(result: StackResult, type: Type) => {
   const resources = ofType(result, type);
   assert.equal(resources.length, 1, `must register exactly one ${type}`);
+
   return resources[0];
 };
 
@@ -69,9 +72,11 @@ test('provisions the agreed server and retained IPv4', () => {
       ['in', 'tcp', '80'],
     ]
   );
+
   for (const rule of firewall.inputs.rules) {
     assert.deepEqual(rule.sourceIps, ['0.0.0.0/0', '::/0']);
   }
+
   assert.equal(result.outputs.publicIpv4, '203.0.113.10');
   assert.equal(result.outputs.serverId, '201');
   assert.equal(result.outputs.sshUsername, 'deploy');
@@ -84,18 +89,22 @@ test('protects both private EU Standard buckets without public domains or browse
     'lpst-db-backups',
     'lpst-menus',
   ]);
+
   for (const bucket of buckets) {
     assert.equal(bucket.inputs.accountId, 'a'.repeat(32));
     assert.equal(bucket.inputs.jurisdiction, 'eu');
     assert.equal(bucket.inputs.storageClass, 'Standard');
     assert.equal(result.options[bucket.name].protect, true);
   }
+
   const managed = ofType(result, 'cloudflare:index/r2ManagedDomain:R2ManagedDomain');
   assert.equal(managed.length, 2);
+
   for (const domain of managed) {
     assert.equal(domain.inputs.enabled, false);
     assert.equal(domain.inputs.jurisdiction, 'eu');
   }
+
   assert.equal(ofType(result, 'cloudflare:index/r2CustomDomain:R2CustomDomain').length, 0);
   assert.equal(ofType(result, 'cloudflare:index/r2BucketCors:R2BucketCors').length, 0);
   const lifecycle = one(result, 'cloudflare:index/r2BucketLifecycle:R2BucketLifecycle');
@@ -130,6 +139,7 @@ test('adopts registered SSH fingerprints when importing a purchased server', () 
       existingSshKeys: { [publicKey()]: '901' },
     }
   );
+
   const key = one(result, 'hcloud:index/sshKey:SshKey');
   assert.equal(result.options[key.name].import, '901');
   assert.deepEqual(result.options[key.name].ignoreChanges?.toSorted(), ['labels', 'name']);
@@ -139,6 +149,7 @@ test('adopts registered SSH fingerprints when importing a purchased server', () 
 test('adopts a registered public-key file with its terminal newline without changing key text', () => {
   for (const ending of ['\n', '\r\n']) {
     const registered = publicKey() + ending;
+
     const result = stack(
       {
         ...baseConfig,
@@ -149,6 +160,7 @@ test('adopts a registered public-key file with its terminal newline without chan
       },
       { existingSshKeys: { [registered]: '901' } }
     );
+
     const key = one(result, 'hcloud:index/sshKey:SshKey');
     assert.equal(key.inputs.publicKey, registered);
     assert.equal(result.options[key.name].import, '901');
@@ -189,21 +201,27 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   assert.equal(deploy.sudo, null);
   assert.ok(deploy.groups.includes('docker'));
   assert.equal(config.swap.size, 2_147_483_648);
+
   const docker = config.write_files.find(
     (file: BootstrapFile) => file.path === '/etc/docker/daemon.json'
   );
+
   assert.deepEqual(JSON.parse(docker.content), {
     'log-driver': 'json-file',
     'log-opts': { 'max-file': '3', 'max-size': '10m' },
   });
+
   const ssh = config.write_files.find(
     (file: BootstrapFile) => file.path === '/etc/ssh/sshd_config.d/00-lpst.conf'
   );
+
   assert.match(ssh.content, /PasswordAuthentication no/u);
   assert.match(ssh.content, /KbdInteractiveAuthentication no/u);
+
   const script = config.write_files.find(
     (file: BootstrapFile) => file.path === '/usr/local/sbin/lpst-bootstrap'
   );
+
   assert.equal(script.owner, 'root:root');
   assert.equal(script.permissions, '0755');
   assert.equal(spawnSync('bash', ['-n'], { encoding: 'utf-8', input: script.content }).status, 0);
@@ -211,6 +229,7 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   assert.match(script.content, /caddy/u);
   assert.ok(config.packages.includes('age'));
   assert.match(script.content, /awscli\.amazonaws\.com\/awscli-exe-linux-x86_64\.zip/u);
+
   for (const path of [
     '/opt/lpst/env',
     '/opt/lpst/data/postgres',
@@ -219,6 +238,7 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   ]) {
     assert.ok(script.content.includes(path), `missing persistent path ${path}`);
   }
+
   assert.doesNotMatch(script.content, /docker compose (?:up|down)|sudoers|PRIVATE KEY/u);
 });
 
@@ -271,6 +291,7 @@ describe('rejects incomplete, malformed and unsafe stack input before registerin
       /32 KiB/u,
     ],
   ];
+
   for (const [name, config, expected] of cases) {
     test(`${name}`, () => {
       const result = run(config);

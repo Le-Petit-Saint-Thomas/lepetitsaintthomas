@@ -7,6 +7,7 @@ export const createHetzner = (config: InfrastructureConfig) => {
   // Validate/size-check before registering any provider resource.
   const userData = renderBootstrap(config.sshPublicKeys);
   const labels = { environment: 'prod', project: 'lepetitsaintthomas' };
+
   const keys = config.sshPublicKeys.map(
     (publicKey, index) =>
       new hcloud.SshKey(
@@ -25,6 +26,7 @@ export const createHetzner = (config: InfrastructureConfig) => {
         }
       )
   );
+
   const ip = new hcloud.PrimaryIp(
     'lpst-ipv4',
     {
@@ -38,6 +40,7 @@ export const createHetzner = (config: InfrastructureConfig) => {
     },
     { import: config.primaryIpImportId, protect: true }
   );
+
   const firewall = new hcloud.Firewall(
     'lpst-firewall',
     {
@@ -52,6 +55,7 @@ export const createHetzner = (config: InfrastructureConfig) => {
     },
     { protect: true }
   );
+
   const server = new hcloud.Server(
     'lpst-server',
     {
@@ -79,5 +83,6 @@ export const createHetzner = (config: InfrastructureConfig) => {
       protect: true,
     }
   );
+
   return { publicIpv4: ip.ipAddress, serverId: server.id };
 };

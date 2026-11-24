@@ -23,9 +23,12 @@ export const AnnouncementModal = () => {
     if (!open) {
       return;
     }
+
     const onKey = (e: KeyboardEvent) =>
       e.key === 'Escape' && setDismissed(true);
+
     window.addEventListener('keydown', onKey);
+
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 

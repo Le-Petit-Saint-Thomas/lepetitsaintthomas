@@ -22,6 +22,7 @@ export const AnimatedImageReveal = ({
   delay = 0,
 }: AnimatedImageRevealProps) => {
   const reduce = useReducedMotion();
+
   return (
     <motion.div
       className={className}

@@ -15,19 +15,25 @@ const EMAIL_RE = /^\w+(?:[.-]?\w+)*@\w+(?:[.-]?\w+)*(?:\.\w{2,3})+$/u;
  */
 export const NewsletterSignup = () => {
   const t = useTranslations('newsletter');
+
   const { createNewsletterSubscription, isMutating } =
     useCreateNewsletterSubscription();
+
   const [email, setEmail] = useState('');
+
   const [status, setStatus] = useState<'idle' | 'ok' | 'error' | 'invalid'>(
     'idle'
   );
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
     if (!EMAIL_RE.test(email)) {
       setStatus('invalid');
+
       return;
     }
+
     try {
       await createNewsletterSubscription({ email });
       setStatus('ok');
@@ -53,6 +59,7 @@ export const NewsletterSignup = () => {
         value={email}
         onChange={(e) => {
           setEmail(e.target.value);
+
           if (status !== 'idle') {
             setStatus('idle');
           }

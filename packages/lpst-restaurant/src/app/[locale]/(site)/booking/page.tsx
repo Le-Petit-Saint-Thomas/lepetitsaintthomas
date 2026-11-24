@@ -13,6 +13,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'booking' });
+
   return {
     alternates: buildAlternates(locale, '/booking'),
     description: t('meta.description'),
@@ -28,6 +29,7 @@ const BookingPage = async ({
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('booking');
+
   return (
     <>
       <Breadcrumbs
@@ -40,4 +42,5 @@ const BookingPage = async ({
     </>
   );
 };
+
 export default BookingPage;

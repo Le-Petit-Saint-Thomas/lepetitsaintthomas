@@ -17,9 +17,11 @@ declare global {
 
 const send = (metric: Metric, target: string | undefined) => {
   const { gtag } = window;
+
   if (!gtag) {
     return;
   }
+
   gtag('event', metric.name, {
     // The element responsible for the metric (CSS selector). To read this back
     // in GA4 reports/Data API, register an event-scoped custom dimension on the
@@ -35,6 +37,7 @@ const send = (metric: Metric, target: string | undefined) => {
     non_interaction: true,
   });
 };
+
 const loadMetrics = async () => {
   try {
     const { onCLS, onLCP, onINP } = await import('web-vitals/attribution');

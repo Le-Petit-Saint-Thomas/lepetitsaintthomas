@@ -6,7 +6,7 @@ import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
 import { pdfjs, Document, Page } from 'react-pdf';
-import useResizeObserver from 'use-resize-observer';
+import { useResizeObserver } from 'use-resize-observer';
 
 // Lightweight Ant-free loading spinner (rust on cream).
 const Spinner = () => (

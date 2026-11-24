@@ -28,6 +28,7 @@ const NAMESPACES = [
 
 export default getRequestConfig(async ({ requestLocale }) => {
   const requested = await requestLocale;
+
   const locale = hasLocale(routing.locales, requested)
     ? requested
     : routing.defaultLocale;
@@ -41,6 +42,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
         const namespaceModule = await import(
           `../../messages/${locale}/${ns}.json`
         );
+
         return [ns, namespaceModule.default] as const;
       } catch {
         return [ns, {}] as const;

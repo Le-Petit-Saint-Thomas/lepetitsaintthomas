@@ -15,4 +15,5 @@ const SiteLayout = ({ children }: { children: React.ReactNode }) => (
     <AnnouncementModal />
   </SmoothScrollProvider>
 );
+
 export default SiteLayout;

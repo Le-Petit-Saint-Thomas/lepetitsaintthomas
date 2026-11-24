@@ -1,0 +1,236 @@
+import { count, desc } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-email';
+import validator from 'validator';
+
+import { invalid } from '#app/http.ts';
+import type { ValidationFailed } from '#app/http.ts';
+import { formatArrival, isWithinServiceHours } from '#booking/service-hours.ts';
+import { Mailer, reservationInbox } from '#mail/mailer.ts';
+import { Drizzle } from '#shared/database.ts';
+import { Fields, isEmail, isInstant } from '#shared/fields.ts';
+import { booking } from '#shared/schema.ts';
+
+const capitalized = (name: string): string =>
+  name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+
+interface Request {
+  readonly arrivalDate: Date | undefined;
+  readonly category: 'RESTAURANT' | 'CATERING';
+  readonly comment: string | undefined;
+  readonly email: string;
+  readonly eventLocation: string | undefined;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly phone: string;
+  readonly seats: number | undefined;
+}
+
+// A table needs a party and an arrival within a service; a catering quote
+// needs neither, the event being elsewhere and its details still open.
+const read = (body: Record<string, unknown>): Effect.Effect<Request, ValidationFailed> =>
+  Effect.gen(function* read() {
+    const { category } = body;
+
+    if (category !== 'RESTAURANT' && category !== 'CATERING') {
+      return yield* invalid('Expected RESTAURANT or CATERING', ['category']);
+    }
+
+    const table = category === 'RESTAURANT';
+    const fields = new Fields(body);
+    const firstName = fields.text('firstName');
+    const lastName = fields.text('lastName');
+    const email = fields.matching('email', isEmail, 'Invalid email');
+
+    const phone = fields.matching(
+      'phone',
+      (value) => validator.isMobilePhone(value),
+      'Invalid mobile phone number'
+    );
+
+    const seats = fields.positiveInteger('seats', { optional: !table });
+    const comment = fields.text('comment', { optional: true });
+
+    const eventLocation = table ? undefined : fields.text('eventLocation', { optional: true });
+
+    const arrival = fields.matching(
+      'arrivalDate',
+      isInstant,
+      'Expected an ISO 8601 UTC date and time',
+      { optional: !table }
+    );
+
+    const arrivalDate = arrival === undefined ? undefined : new Date(arrival);
+
+    if (table && arrivalDate !== undefined && !isWithinServiceHours(arrivalDate)) {
+      fields.issue('arrivalDate', 'arrivalDate is outside the restaurant service hours');
+    }
+
+    yield* fields.checked;
+
+    return {
+      arrivalDate,
+      category,
+      comment,
+      email: email ?? '',
+      eventLocation,
+      firstName: firstName ?? '',
+      lastName: lastName ?? '',
+      phone: phone ?? '',
+      seats,
+    };
+  });
+
+const toCsvCell = (value: string): string => {
+  // A leading formula trigger, even after whitespace or controls and in its
+  // full-width form, is neutralized: spreadsheets would run it.
+  // oxlint-disable-next-line no-control-regex
+  const unsafeStart = /^[\s\u0000-\u001F\u007F-\u009F]*[=+\-@＝＋－＠\t\r\n]/u;
+  const text = unsafeStart.test(value) ? `'${value}` : value;
+
+  return `"${text.replaceAll('"', '""')}"`;
+};
+
+export interface BookingsService {
+  /** The distinct guests' addresses as CSV, for the newsletter tool. */
+  readonly exportEmails: Effect.Effect<string>;
+  /** A page of requests, newest first. */
+  readonly list: (page: {
+    readonly pageNumber: number;
+    readonly pageSize: number;
+  }) => Effect.Effect<Record<string, unknown>, ValidationFailed>;
+  /** Records a request and emails the guest and the restaurant. */
+  readonly request: (
+    body: Record<string, unknown>
+  ) => Effect.Effect<{ readonly id: string }, ValidationFailed>;
+}
+
+export class Bookings extends Context.Service<Bookings, BookingsService>()(
+  'lpst-server/booking/Bookings'
+) {}
+
+export const BookingsLive = Layer.effect(
+  Bookings,
+  Effect.gen(function* BookingsLive() {
+    const db = yield* Drizzle;
+    const mailer = yield* Mailer;
+    const inbox = yield* reservationInbox;
+
+    return {
+      exportEmails: db
+        .selectDistinctOn([booking.email], {
+          email: booking.email,
+          firstName: booking.firstName,
+          lastName: booking.lastName,
+        })
+        .from(booking)
+        .orderBy(booking.email, desc(booking.createdAt))
+        .pipe(
+          Effect.orDie,
+          Effect.map((guests) =>
+            [
+              'email,firstName,lastName',
+              ...guests.map(({ email, firstName, lastName }) =>
+                [email, firstName, lastName].map(toCsvCell).join(',')
+              ),
+            ].join('\n')
+          )
+        ),
+
+      list: ({ pageNumber, pageSize }) =>
+        Effect.gen(function* list() {
+          if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+            return yield* invalid('Expected a page from 1', ['pageNumber']);
+          }
+
+          if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) {
+            return yield* invalid('Expected between 1 and 50', ['pageSize']);
+          }
+
+          const [total] = yield* db.select({ value: count() }).from(booking).pipe(Effect.orDie);
+
+          const rows = yield* db
+            .select()
+            .from(booking)
+            .orderBy(desc(booking.createdAt))
+            .limit(pageSize)
+            .offset((pageNumber - 1) * pageSize)
+            .pipe(Effect.orDie);
+
+          const all = total?.value ?? 0;
+          const totalPages = Math.ceil(all / pageSize);
+
+          return {
+            bookings: rows.map(({ eventLocation: _, ...row }) => ({
+              ...row,
+              arrivalDate: row.arrivalDate ?? undefined,
+              comment: row.comment ?? undefined,
+              seats: row.seats ?? undefined,
+            })),
+            count: all,
+            hasNextPage: pageNumber < totalPages,
+            hasPreviousPage: pageNumber > 1,
+            pageNumber,
+            pageSize,
+            totalPages,
+          };
+        }),
+
+      request: (body) =>
+        Effect.gen(function* request() {
+          const asked = yield* read(body);
+          const kind = asked.category === 'RESTAURANT' ? 'reservation' : 'quote';
+
+          const guest = {
+            date: asked.arrivalDate === undefined ? undefined : formatArrival(asked.arrivalDate),
+            firstName: capitalized(asked.firstName),
+            lastName: capitalized(asked.lastName),
+            seats: asked.seats,
+          };
+
+          // Both emails leave before the request is recorded, as before: a
+          // request nobody was told about is not kept.
+          const [toGuest, toRestaurant] = yield* Effect.all(
+            [
+              Effect.promise(() => bookingReceivedEmail(kind, guest)).pipe(
+                Effect.flatMap((email) => mailer.send({ email, to: asked.email }))
+              ),
+              Effect.promise(() =>
+                bookingNoticeEmail(kind, {
+                  ...guest,
+                  comment: asked.comment,
+                  email: asked.email,
+                  eventLocation: asked.eventLocation,
+                  phone: asked.phone,
+                })
+              ).pipe(Effect.flatMap((email) => mailer.send({ email, to: inbox }))),
+            ],
+            { concurrency: 2 }
+          ).pipe(Effect.orDie);
+
+          yield* Effect.logInfo('Booking emails sent', {
+            guest: toGuest,
+            restaurant: toRestaurant,
+          });
+
+          const [created] = yield* db
+            .insert(booking)
+            .values({
+              arrivalDate: asked.arrivalDate ?? null,
+              category: asked.category,
+              comment: asked.comment ?? null,
+              email: asked.email,
+              eventLocation: asked.eventLocation ?? null,
+              firstName: asked.firstName,
+              lastName: asked.lastName,
+              phone: asked.phone,
+              seats: asked.seats ?? null,
+            })
+            .returning({ id: booking.id })
+            .pipe(Effect.orDie);
+
+          return { id: created?.id ?? '' };
+        }),
+    };
+  })
+);

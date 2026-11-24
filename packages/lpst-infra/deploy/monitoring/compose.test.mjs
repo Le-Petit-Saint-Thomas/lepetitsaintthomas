@@ -8,6 +8,7 @@ import { test } from 'vitest';
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { parse } = require('yaml');
 const root = new URL('./', import.meta.url);
+
 test('private persistent runtime confines Kuma to its own data and loopback', () => {
   const config = parse(readFileSync(new URL('compose.yaml', root), 'utf-8'));
   assert.deepEqual(Object.keys(config.services), ['kuma']);
@@ -23,6 +24,7 @@ test('private persistent runtime confines Kuma to its own data and loopback', ()
     'max-size': '10m',
   });
   assert.doesNotMatch(JSON.stringify(config), /docker.sock/u);
+
   const r = spawnSync(
     'docker',
     [
@@ -35,6 +37,7 @@ test('private persistent runtime confines Kuma to its own data and loopback', ()
     ],
     { encoding: 'utf-8' }
   );
+
   assert.equal(r.status, 0, r.stderr);
   assert.equal(
     JSON.parse(r.stdout).services.kuma.ports[0].host_ip,

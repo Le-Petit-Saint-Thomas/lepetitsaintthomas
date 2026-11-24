@@ -37,16 +37,19 @@ const PCT_CLASS = new Map<number, string>([
   [50, 'md:w-1/2'],
   [80, 'md:w-[80%]'],
 ]);
+
 const ALIGN_CLASS = new Map<string, string>([
   ['center', 'md:mx-auto'],
   ['left', ''],
   ['right', 'md:ml-auto'],
 ]);
+
 const FLEX_CLASS = new Map<number, string>([
   [40, 'md:flex-[40]'],
   [50, 'md:flex-[50]'],
   [60, 'md:flex-[60]'],
 ]);
+
 // Portrait photos in a solo (1-up) slot would otherwise become full-bleed-tall; cap
 // their width so the full image still reads at a comfortable height.
 const PORTRAIT_SOLO = 'md:w-[46%] md:mx-auto';
@@ -55,6 +58,7 @@ const PORTRAIT_SOLO = 'md:w-[46%] md:mx-auto';
 export const GalleryGrid = ({ anchor, label, images }: GalleryGridProps) => {
   const reduce = useReducedMotion();
   const rows = buildGalleryRows(images.length);
+
   return (
     <section
       id={anchor}
@@ -65,6 +69,7 @@ export const GalleryGrid = ({ anchor, label, images }: GalleryGridProps) => {
 
       {rows.map((row, ri) => {
         const solo = row.cells.length === 1;
+
         return (
           <div
             key={`${anchor}-row-${ri}`}
@@ -72,18 +77,22 @@ export const GalleryGrid = ({ anchor, label, images }: GalleryGridProps) => {
           >
             {row.cells.map((cell, ci) => {
               const img = images[row.startIndex + ci];
+
               if (!img) {
                 return null;
               }
+
               const ratio = img.aspect ?? cell.aspect;
               const portrait = ratio < 1;
               // 1-up rows: designed width% + alignment, but cap portraits. 2-up: designed flex split.
               let sizeClass = FLEX_CLASS.get(cell.flex ?? 50);
+
               if (solo) {
                 sizeClass = portrait
                   ? PORTRAIT_SOLO
                   : `${PCT_CLASS.get(row.pct ?? 100)} ${ALIGN_CLASS.get(row.align ?? 'left')}`;
               }
+
               return (
                 <div
                   key={`${anchor}-${ri}-${ci}`}

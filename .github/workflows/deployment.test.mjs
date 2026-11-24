@@ -17,20 +17,25 @@ import { test } from 'vitest';
 const { resolve, join } = nodePath;
 
 const root = resolve(import.meta.dirname, '../..');
+
 const { parse } = createRequire(join(root, 'packages/lpst-infra/package.json'))(
   'yaml'
 );
+
 const workflow = (name) => {
   const file = join(root, '.github/workflows', `${name}.yml`);
   assert.ok(existsSync(file), `${name} workflow is required`);
+
   return parse(readFileSync(file, 'utf-8'));
 };
+
 const packageDirectory = {
   backend: 'lpst-server',
   'website-admin': 'lpst-admin',
   'website-housing': 'lpst-housing',
   'website-restaurant': 'lpst-restaurant',
 };
+
 const apps = [
   [
     'backend',
@@ -57,20 +62,25 @@ const apps = [
     'https://leclosdupetitsaintthomas.com/',
   ],
 ];
+
 const fixture = (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'lpst-workflows-'));
   t.onTestFinished(() => rmSync(directory, { force: true, recursive: true }));
+
   return directory;
 };
+
 const runStep = (step, env, directory) => {
   const output = join(directory, 'output');
   writeFileSync(output, '');
+
   const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
     cwd: root,
     encoding: 'utf-8',
     env: { ...process.env, GITHUB_OUTPUT: output, ...env },
     timeout: 5000,
   });
+
   return {
     ...result,
     outputs: Object.fromEntries(
@@ -108,6 +118,7 @@ for (const [app, service, repository, url] of apps) {
     const step = w.jobs.deploy.steps.find((s) => s.id === 'target');
     assert.ok(step, 'deployment must resolve and validate its target');
     const directory = fixture(t);
+
     for (const [automatic, requested, target, publicCheck] of [
       ['', '', 'hetzner', 'true'],
       ['hetzner', 'current', 'hetzner', 'true'],
@@ -118,9 +129,11 @@ for (const [app, service, repository, url] of apps) {
         { DEPLOY_TARGET: automatic, REQUESTED_TARGET: requested },
         directory
       );
+
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(result.outputs, { target, verify_public: publicCheck });
     }
+
     for (const [automatic, requested] of [
       ['ec2', 'current'],
       ['ec2', 'hetzner'],
@@ -141,6 +154,7 @@ for (const [app, service, repository, url] of apps) {
 
   test(`${app}: filters still deploy app and workspace changes only`, () => {
     const w = workflow(`deploy-${app}`);
+
     const expected = [
       `packages/${packageDirectory[app]}/**`,
       'pnpm-lock.yaml',
@@ -151,15 +165,18 @@ for (const [app, service, repository, url] of apps) {
       `.github/workflows/deploy-${app}.yml`,
       '.github/scripts/hetzner-ssh.sh',
     ];
+
     if (['website-restaurant', 'website-admin'].includes(app)) {
       expected.push('packages/lpst-api-hooks/**', 'packages/lpst-ui/**');
     }
+
     if (app === 'website-housing') {
       expected.push(
         '!packages/lpst-housing/**.md',
         '!packages/lpst-housing/docs/**'
       );
     }
+
     assert.deepEqual([...w.on.push.paths].toSorted(), expected.toSorted());
     assert.equal(w.on.workflow_run, undefined);
   });
@@ -185,11 +202,13 @@ for (const [app, service, repository, url] of apps) {
     writeFileSync(join(directory, 'sleep'), '#!/bin/sh\nexit 0\n');
     chmodSync(gh, 0o755);
     chmodSync(join(directory, 'sleep'), 0o755);
+
     const step = {
       run: poll.run
         .replaceAll('${{ github.repository }}', 'owner/repo')
         .replaceAll('${{ github.sha }}', 'a'.repeat(40)),
     };
+
     for (const [state, code] of [
       ['completed success', 0],
       ['completed failure', 1],
@@ -210,9 +229,11 @@ for (const [app, service, repository, url] of apps) {
   test(`${app}: publishes immutable amd64 releases only to Hetzner`, () => {
     const w = workflow(`deploy-${app}`);
     const { steps } = w.jobs.deploy;
+
     const image = steps.find((s) =>
       s.uses?.startsWith('docker/build-push-action@')
     );
+
     assert.equal(image.id, 'image');
     assert.equal(image.with.platforms, 'linux/amd64');
     assert.equal(
@@ -246,6 +267,7 @@ for (const [app, service, repository, url] of apps) {
     assert.ok(health.run.includes(url));
     const ssh = steps.find((s) => s.name === 'Prepare verified Hetzner SSH');
     assert.equal(ssh.if, "steps.target.outputs.target == 'hetzner'");
+
     for (const secret of [
       'HETZNER_HOST',
       'HETZNER_USERNAME',
@@ -270,20 +292,24 @@ test('privileged infra preview excludes forks and manual operations require main
   assert.match(w.jobs.apply.if, /needs\.wait-for-ci\.result == 'success'/u);
   assert.equal(w.jobs.apply.needs, 'wait-for-ci');
   assert.equal(w.on.workflow_dispatch.inputs.operation.default, 'preview');
+
   for (const job of [w.jobs.preview, w.jobs.apply]) {
     assert.equal(job.environment, 'infrastructure');
     assert.ok(
       job.steps.some((s) => s.run === 'pnpm install --frozen-lockfile')
     );
+
     const action = job.steps.find(
       (s) => s.uses?.startsWith('pulumi/actions@') && s.with.command
     );
+
     assert.equal(action.with['pulumi-version'], '3.267.0');
     assert.equal(action.with['work-dir'], 'infra');
     assert.equal(action.with['stack-name'], '${{ vars.PULUMI_STACK }}');
     assert.equal(action.with['comment-on-pr'], false);
     assert.ok(job.steps.some((s) => s.run?.includes('pulumi config refresh')));
   }
+
   assert.equal(w.concurrency['cancel-in-progress'], false);
 });
 
@@ -296,9 +322,11 @@ test('configuration deployment is gated, serialized, and uses only the installed
   assert.match(w.jobs.deploy.if, /vars\.DEPLOY_TARGET == 'hetzner'/u);
   assert.equal(w.jobs.deploy.needs, 'wait-for-ci');
   assert.match(w.jobs.deploy.if, /needs\.wait-for-ci\.result == 'success'/u);
+
   const step = w.jobs.deploy.steps.find(
     (s) => s.name === 'Install shared configuration'
   );
+
   assert.match(step.run, /mktemp -d \/opt\/lpst\/staging\/config\./u);
   assert.match(step.run, /sudo \/usr\/local\/sbin\/lpst-apply-config/u);
   assert.doesNotMatch(
@@ -313,18 +341,24 @@ test('production health checks public HTTPS for scheduled and manual runs', () =
   assert.ok(Object.hasOwn(w.on, 'workflow_dispatch'));
   assert.match(w.jobs.health.if, /vars\.DEPLOY_TARGET == 'hetzner'/u);
   assert.match(w.jobs.health.if, /github\.event_name == 'workflow_dispatch'/u);
+
   const host = w.jobs.health.steps.find(
     (s) => s.name === 'Check host and target services'
   );
+
   assert.equal(host.if, '!cancelled()');
   assert.match(host.run, /check-host\.sh/u);
+
   const publicCheck = w.jobs.health.steps.find(
     (s) => s.name === 'Check public HTTPS'
   );
+
   assert.equal(publicCheck.if, '!cancelled()');
+
   for (const { 3: url } of apps) {
     assert.ok(publicCheck.run.includes(url));
   }
+
   assert.ok(
     w.jobs.health.steps.some((s) => s.run?.includes('GITHUB_STEP_SUMMARY'))
   );
@@ -340,11 +374,13 @@ test('verified SSH rejects missing or malformed credentials and enables strict h
       .status,
     0
   );
+
   const hostKey = readFileSync(`${key}.pub`, 'utf-8')
     .trim()
     .split(' ')
     .slice(0, 2)
     .join(' ');
+
   const environment = {
     ...process.env,
     GITHUB_ENV: join(directory, 'env'),
@@ -354,6 +390,7 @@ test('verified SSH rejects missing or malformed credentials and enables strict h
     HETZNER_USERNAME: 'deploy',
     RUNNER_TEMP: directory,
   };
+
   for (const overrides of [
     { HETZNER_KNOWN_HOSTS: '' },
     { HETZNER_HOST: 'host\nProxyCommand malicious' },
@@ -369,23 +406,29 @@ test('verified SSH rejects missing or malformed credentials and enables strict h
       0
     );
   }
+
   writeFileSync(environment.GITHUB_ENV, '');
+
   const result = spawnSync('bash', [script], {
     encoding: 'utf-8',
     env: environment,
   });
+
   assert.equal(result.status, 0, result.stderr);
+
   const values = Object.fromEntries(
     readFileSync(environment.GITHUB_ENV, 'utf-8')
       .trim()
       .split('\n')
       .map((line) => line.split('='))
   );
+
   const config = spawnSync(
     'ssh',
     ['-G', '-F', values.LPST_SSH_CONFIG, 'lpst'],
     { encoding: 'utf-8' }
   );
+
   assert.equal(config.status, 0, config.stderr);
   assert.match(config.stdout, /stricthostkeychecking true/u);
   assert.match(config.stdout, /batchmode yes/u);

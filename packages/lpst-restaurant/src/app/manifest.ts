@@ -28,4 +28,5 @@ const manifest = (): MetadataRoute.Manifest => ({
   start_url: '/',
   theme_color: '#c25e1c',
 });
+
 export default manifest;

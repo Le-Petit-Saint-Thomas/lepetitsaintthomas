@@ -2,6 +2,7 @@ interface GCell {
   aspect: number;
   flex?: number;
 }
+
 interface GRow {
   cells: GCell[];
   pct?: 100 | 80 | 50;
@@ -40,9 +41,11 @@ export const buildGalleryRows = (
   const rows: (GRow & { startIndex: number })[] = [];
   let placed = 0;
   let p = 0;
+
   while (placed < count) {
     const tmpl = PATTERN[p % PATTERN.length];
     const remaining = count - placed;
+
     if (tmpl.cells.length <= remaining) {
       rows.push({ ...tmpl, startIndex: placed });
       placed += tmpl.cells.length;
@@ -56,7 +59,9 @@ export const buildGalleryRows = (
       });
       placed += 1;
     }
+
     p += 1;
   }
+
   return rows;
 };

@@ -22,6 +22,7 @@ const ServicesVerticalStack = ({
   headingLine2,
 }: Props) => {
   const t = useTranslations('common');
+
   return (
     <section
       data-framer-name="Services row"
@@ -83,6 +84,7 @@ const ServicesHorizontalScrollerDesktop = ({
 }: Props) => {
   const t = useTranslations('common');
   const ref = useRef<HTMLDivElement>(null);
+
   const { scrollYProgress } = useScroll({
     offset: ['start start', 'end end'],
     target: ref,
@@ -196,10 +198,12 @@ export const ServicesHorizontalScroller = ({
     if (typeof window === 'undefined') {
       return;
     }
+
     const mq = window.matchMedia('(min-width: 1200px)');
     const update = () => setIsDesktop(mq.matches);
     update();
     mq.addEventListener('change', update);
+
     return () => mq.removeEventListener('change', update);
   }, []);
 
@@ -212,6 +216,7 @@ export const ServicesHorizontalScroller = ({
       />
     );
   }
+
   return (
     <ServicesHorizontalScrollerDesktop
       services={services}

@@ -18,6 +18,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta' });
+
   return {
     description: t('description'),
     metadataBase: new URL(SITE_URL),
@@ -51,10 +52,13 @@ const LocaleLayout = async ({
   params: Promise<{ locale: string }>;
 }) => {
   const { locale } = await params;
+
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
+
   setRequestLocale(locale);
+
   return (
     <NextIntlClientProvider>
       <HtmlLangSync />
@@ -62,4 +66,5 @@ const LocaleLayout = async ({
     </NextIntlClientProvider>
   );
 };
+
 export default LocaleLayout;

@@ -17,18 +17,22 @@ const { join } = nodePath;
 const require = createRequire(
   new URL('../../../package.json', import.meta.url)
 );
+
 const { io } = require('socket.io-client');
 const definitionsUrl = new URL('../monitors.json', import.meta.url);
+
 const login = async (f, password = 'Fixture-long-unique-Password-384!') => {
   const s = io(f.url, {
     autoConnect: false,
     reconnection: false,
     transports: ['websocket'],
   });
+
   const event = (name) =>
     new Promise((resolve) => {
       s.once(name, resolve);
     });
+
   const monitors = event('monitorList');
   const notifications = event('notificationList');
   const connected = event('connect');
@@ -36,12 +40,16 @@ const login = async (f, password = 'Fixture-long-unique-Password-384!') => {
   s.connect();
   await connected;
   await ready;
+
   const result = await new Promise((resolve) => {
     s.emit('login', { password, username: 'maxime' }, resolve);
   });
+
   assert.equal(result.ok, true);
+
   return { monitors: await monitors, notifications: await notifications, s };
 };
+
 // The protocol and process APIs expose callbacks; Promise bridges preserve their completion and error events.
 const ack = (s, name, ...args) =>
   new Promise((resolve) => {
@@ -49,9 +57,11 @@ const ack = (s, name, ...args) =>
       if (error) {
         throw error;
       }
+
       resolve(result);
     });
   });
+
 test('stable managed identities preserve owner and unrelated monitors across reconciliation', async () => {
   const { reconcileKuma } = await import('./configure.mjs');
   const definitions = JSON.parse(readFileSync(definitionsUrl, 'utf-8'));
@@ -70,6 +80,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     ]
   );
   const f = await startKumaFixture();
+
   try {
     const options = {
       credentials: {
@@ -81,9 +92,11 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       manifestFile: join(f.root, 'managed.json'),
       url: f.url,
     };
+
     const first = await reconcileKuma(options);
     assert.equal(first.ownerReady, true);
     assert.equal(Object.keys(first.monitorIds).length, 7);
+
     const sql = (query) =>
       docker(
         'run',
@@ -97,6 +110,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
         '/data/kuma.db',
         query
       );
+
     const ownerHash = sql('select password from user where username="maxime";');
     assert.ok(ownerHash);
     assert.equal(
@@ -110,12 +124,14 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       ''
     );
     let session = await login(f);
+
     for (const d of definitions) {
       const m = session.monitors[first.monitorIds[d.key]];
       assert.equal(m.interval, d.key === 'host-health' ? 180 : 60);
       assert.equal(m.maxretries, d.key === 'host-health' ? 0 : 2);
       assert.equal(m.saveResponse, false);
       assert.equal(m.saveErrorResponse, false);
+
       if (d.type === 'http') {
         assert.equal(m.timeout, 10);
         assert.deepEqual(
@@ -126,6 +142,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
         );
       }
     }
+
     const unmanaged = await ack(session.s, 'add', {
       accepted_statuscodes: ['200-299'],
       conditions: [],
@@ -140,11 +157,14 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       type: 'http',
       url: 'http://offline-fixture/',
     });
+
     assert.equal(unmanaged.ok, true);
+
     const rename = await ack(session.s, 'editMonitor', {
       ...session.monitors[first.monitorIds.restaurant],
       name: 'Renamed by owner',
     });
+
     assert.equal(rename.ok, true);
     session.s.disconnect();
     const second = await reconcileKuma(options);
@@ -178,14 +198,17 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     session = await login(f);
     assert.equal(Object.keys(session.monitors).length, 8);
     session.s.disconnect();
+
     const telegram = {
       botToken: '123456:FIXTURE_BOT_TOKEN_SENTINEL',
       chatId: '999999',
     };
+
     const configured = await reconcileKuma({
       ...options,
       credentials: { ...options.credentials, telegram },
     });
+
     const updated = await reconcileKuma({
       ...options,
       credentials: {
@@ -193,6 +216,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
         telegram: { ...telegram, botToken: '123456:ROTATED_FIXTURE_TOKEN' },
       },
     });
+
     assert.equal(updated.notificationId, configured.notificationId);
     const omitted = await reconcileKuma(options);
     assert.equal(omitted.notificationId, configured.notificationId);
@@ -201,19 +225,23 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       session.notifications.filter((n) => n.name === '[LPST] Telegram').length,
       1
     );
+
     for (const id of Object.values(first.monitorIds)) {
       assert.equal(
         session.monitors[id].notificationIDList[configured.notificationId],
         true
       );
     }
+
     // Two indistinguishable reserved names must not be adopted after an interrupted add.
     const acknowledgment1 = await ack(
       session.s,
       'getMonitor',
       first.monitorIds.restaurant
     );
+
     const existing = acknowledgment1.monitor;
+
     const duplicate = {
       accepted_statuscodes: ['200-299'],
       conditions: [],
@@ -228,6 +256,7 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       type: 'http',
       url: 'http://offline-fixture/',
     };
+
     const dupe = await ack(session.s, 'add', duplicate);
     assert.equal(dupe.ok, true);
     session.s.disconnect();
@@ -238,21 +267,26 @@ test('stable managed identities preserve owner and unrelated monitors across rec
     );
     session = await login(f);
     await ack(session.s, 'deleteMonitor', dupe.monitorID);
+
     const prepare = await ack(
       session.s,
       'prepare2FA',
       options.credentials.password
     );
+
     assert.equal(prepare.ok, true);
     const encoded = new URL(prepare.uri).searchParams.get('secret');
+
     const acknowledgment2 = await ack(
       session.s,
       'save2FA',
       options.credentials.password
     );
+
     assert.equal(acknowledgment2.ok, true);
     session.s.disconnect();
     await assert.rejects(reconcileKuma(options), /requires current MFA/u);
+
     const totp = docker(
       'exec',
       f.containerId,
@@ -260,10 +294,12 @@ test('stable managed identities preserve owner and unrelated monitors across rec
       '-e',
       `process.stdout.write(require('notp').totp.gen(require('thirty-two').decode(${JSON.stringify(encoded)})))`
     );
+
     const withMfa = await reconcileKuma({
       ...options,
       credentials: { ...options.credentials, totp },
     });
+
     assert.deepEqual(withMfa.monitorIds, first.monitorIds);
     assert.equal(
       sql('select password from user where username="maxime";'),

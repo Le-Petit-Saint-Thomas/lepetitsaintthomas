@@ -56,6 +56,7 @@ const Field = ({
   children: React.ReactNode;
 }) => {
   const Group = htmlFor ? 'div' : 'fieldset';
+
   return (
     // With an `htmlFor` this is a single labelled field. Without one the caption
     // describes a fieldset of controls (e.g. the time-slot buttons). Its plain
@@ -93,6 +94,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   // Admin-blocked days (holidays / exceptional closures) are hidden on top of the
   // default weekly closures below. The API's `date` strings are `YYYY-MM-DD`.
   const { blockedDates } = usePublicBlockedDates();
+
   const blockedDays = useMemo(
     () => blockedDates.map((b) => fromIsoDay(b.date)),
     [blockedDates]
@@ -109,10 +111,12 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   useEffect(() => {
     const midnight = new Date(today);
     midnight.setHours(24, 0, 0, 0);
+
     const timeout = setTimeout(
       () => setToday(new Date()),
       midnight.getTime() - Date.now()
     );
+
     return () => clearTimeout(timeout);
   }, [today]);
   const [slot, setSlot] = useState<string>('');
@@ -127,6 +131,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   // no longer offered, so the stale selection is dropped with the date.
   const onDateChange = (d?: Date) => {
     setDate(d);
+
     if (d && d.getDay() === SUNDAY && DINNER.includes(slot)) {
       setSlot('');
     }
@@ -134,31 +139,39 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
 
   const validate = (): Errors => {
     const e: Errors = {};
+
     if (!firstName.trim()) {
       e.firstName = t('validation.firstName');
     }
+
     if (!lastName.trim()) {
       e.lastName = t('validation.lastName');
     }
+
     if (!email.trim()) {
       e.email = t('validation.email');
     } else if (!EMAIL_RE.test(email)) {
       e.email = t('validation.emailInvalid');
     }
+
     if (!phone.trim()) {
       e.phone = t('validation.phone');
     }
+
     // Seats and a date are required for both variants — the API rejects a
     // booking that's missing either (400). The time slot is restaurant-only.
     if (!seats.trim()) {
       e.seats = t(isResto ? 'validation.seats' : 'validation.guests');
     }
+
     if (!date) {
       e.date = t(isResto ? 'validation.date' : 'validation.dateCatering');
     }
+
     if (isResto && !slot) {
       e.slot = t('validation.slot');
     }
+
     return e;
   };
 
@@ -167,6 +180,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
     setStatus('idle');
     const e = validate();
     setErrors(e);
+
     if (Object.keys(e).length > 0) {
       return;
     }
@@ -176,6 +190,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
     // not against the device's timezone (a London or New York visitor picking
     // 12:15 must still book the 12:15 Paris service).
     let arrivalDate: string | undefined;
+
     if (date) {
       arrivalDate =
         isResto && slot ? toParisIso(date, slot) : new Date(date).toISOString();
@@ -196,9 +211,11 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
       phone: normalizedPhone,
       seats: seats ? Number(seats) : undefined,
     };
+
     if (!isResto) {
       request.eventLocation = eventLocation || undefined;
     }
+
     try {
       await createBooking(request);
       setStatus('ok');

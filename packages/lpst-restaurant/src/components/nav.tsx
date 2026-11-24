@@ -13,6 +13,7 @@ const HAMBURGER_TRANSITION = {
   duration: 0.6,
   ease: [0.65, 0, 0.35, 1] as const,
 };
+
 const BAR_TRANSITION = { duration: 0.45, ease: [0.65, 0, 0.35, 1] as const };
 
 interface NavLink {
@@ -37,6 +38,7 @@ const getBottomLineAnimation = (open: boolean, hover: boolean) => {
   if (open) {
     return { rotate: -45, scaleX: 1, x: 0, y: 0 };
   }
+
   return {
     rotate: 0,
     scaleX: hover ? 15 / 22 : 30 / 22,
@@ -55,13 +57,17 @@ export const Nav = () => {
   useMotionValueEvent(scrollY, 'change', (latest) => {
     if (open) {
       setHidden(false);
+
       return;
     }
+
     const previous = scrollY.getPrevious() ?? 0;
     const delta = latest - previous;
+
     if (Math.abs(delta) < 6) {
       return;
     }
+
     if (delta > 0 && latest > 140) {
       setHidden(true);
     } else if (delta < 0) {
@@ -73,13 +79,16 @@ export const Nav = () => {
     if (!open) {
       return;
     }
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
       }
     };
+
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
@@ -97,6 +106,7 @@ export const Nav = () => {
   // Slide-out panel menu link — Barlow light with an editorial slide-underline.
   const panelLink =
     'relative inline-block w-fit font-barlow text-3xl font-light leading-tight transition-colors duration-300 hover:text-primary after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-primary after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100';
+
   // Small sentence-case category label, muted (matches the Clos slide-out).
   const panelLabel =
     'font-barlow text-[13px] font-normal tracking-[-0.01em] text-foreground/45';

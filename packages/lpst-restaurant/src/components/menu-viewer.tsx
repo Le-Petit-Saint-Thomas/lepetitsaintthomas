@@ -27,16 +27,16 @@ export const MenuViewer = () => {
   if (isLoading) {
     return <StatusBand>{t('viewer.loading')}</StatusBand>;
   }
+
   if (isError) {
     return <StatusBand>{t('viewer.error')}</StatusBand>;
   }
 
-  const sortedMenus = MENU_DISPLAY_ORDER.map((type) =>
-    menus.find((m) => m.type === type)
-  ).filter(
-    (menu): menu is NonNullable<typeof menu> & { pdfUrl: string } =>
-      !!menu?.pdfUrl
-  );
+  const sortedMenus = MENU_DISPLAY_ORDER.flatMap((type) => {
+    const menu = menus.find((m) => m.type === type);
+
+    return menu?.pdfUrl ? [{ ...menu, pdfUrl: menu.pdfUrl }] : [];
+  });
 
   if (sortedMenus.length === 0) {
     return <StatusBand>{t('viewer.empty')}</StatusBand>;

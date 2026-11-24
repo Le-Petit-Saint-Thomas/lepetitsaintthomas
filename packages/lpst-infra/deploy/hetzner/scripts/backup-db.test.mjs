@@ -20,6 +20,7 @@ import { fixture, image, stage } from '../test-support/runtime-fixture.mjs';
 
 const marker = (f) => `${f.root}/state/last-backup-success`;
 const seedMarker = (f) => writeFile(marker(f), '1700000000\n', { mode: 0o600 });
+
 const pgCalls = (calls) =>
   calls.filter((call) => call.command === 'docker' && call.operation);
 
@@ -28,17 +29,21 @@ const waitFor = async (f, predicate) => {
     if (predicate(await f.calls())) {
       return;
     }
+
     await delay(10);
   }
+
   assert.fail('fixture operation did not start');
 };
 
 test('scheduled backups work without home-directory Docker credentials under ProtectHome', async (t) => {
   const f = await fixture(t);
+
   const result = await f.run('backup-db.sh', [], {
     DOCKER_CONFIG: '/home/deploy/.docker',
     FAKE_REQUIRE_PRIVATE_DOCKER_CONFIG: '1',
   });
+
   assert.equal(result.code, 0, result.stderr);
   assert.equal(pgCalls(await f.calls())[0].privateDockerConfig, true);
   assert.deepEqual(await readdir(`${f.root}/state`), ['last-backup-success']);
@@ -62,6 +67,7 @@ for (const [name, override] of [
       result.stdout + result.stderr,
       /fixture-customer-details|backup-fixture-secret/u
     );
+
     if (name !== 'upload') {
       const recordedCalls1 = await f.calls();
       assert.ok(
@@ -74,13 +80,16 @@ for (const [name, override] of [
 
 test('successful backups upload only ciphertext with unique UTC keys, explicit EU credentials and an atomic private marker', async (t) => {
   const f = await fixture(t);
+
   for (let i = 0; i < 2; i += 1) {
     const started = Math.floor(Date.now() / 1000);
+
     const result = await f.run('backup-db.sh', [], {
       AWS_ACCESS_KEY_ID: 'unrelated-id',
       AWS_PROFILE: 'unrelated-menu-profile',
       AWS_SESSION_TOKEN: 'unrelated-token',
     });
+
     assert.equal(result.code, 0, result.stderr);
     assert.match(
       await readFile(`${f.root}/uploaded.age`, 'utf-8'),
@@ -96,13 +105,17 @@ test('successful backups upload only ciphertext with unique UTC keys, explicit E
     assert.equal(fileStats1.mode & 0o777, 0o600);
     assert.deepEqual(await readdir(`${f.root}/state`), ['last-backup-success']);
   }
+
   const calls = await f.calls();
   const uploads = calls.filter((call) => call.command === 'aws');
   assert.equal(uploads.length, 2);
+
   const destinations = uploads.map(
     (call) => call.args[call.args.indexOf('cp') + 2]
   );
+
   assert.notEqual(destinations[0], destinations[1]);
+
   for (const call of uploads) {
     assert.match(
       call.args[call.args.indexOf('cp') + 2],
@@ -116,6 +129,7 @@ test('successful backups upload only ciphertext with unique UTC keys, explicit E
     assert.equal(call.backupCredentials, true);
     assert.equal(call.inheritedProfile, '');
   }
+
   for (const call of pgCalls(calls)) {
     assert.match(call.args.join(' '), /pg_dump.*--format=custom/u);
     assert.doesNotMatch(
@@ -129,6 +143,7 @@ test('missing, public, non-EU, incomplete or executable backup configuration is 
   const f = await fixture(t);
   const filename = `${f.root}/env/backup.env`;
   const original = await readFile(filename, 'utf-8');
+
   for (const content of [
     original.replace('.eu.r2.', '.r2.'),
     original.replace('lpst-db-backups', 'lpst-menus'),
@@ -141,6 +156,7 @@ test('missing, public, non-EU, incomplete or executable backup configuration is 
     const runResult1 = await f.run('backup-db.sh');
     assert.notEqual(runResult1.code, 0);
   }
+
   await writeFile(filename, original);
   await chmod(filename, 0o644);
   const runResult2 = await f.run('backup-db.sh');
@@ -185,19 +201,23 @@ test('backups serialize with deployments and configuration through the shared lo
   );
   const deploy = f.start('deploy-service.sh', ['admin', image('admin', 'a')]);
   const config = f.start('apply-config.sh', [await stage(f)]);
+
   const results = await Promise.all([
     backup.result,
     deploy.result,
     config.result,
   ]);
+
   assert.ok(
     results.every((result) => result.code === 0),
     JSON.stringify(results)
   );
   const calls = await f.calls();
+
   const completed = calls.findIndex(
     (call) => call.command === 'upload-complete'
   );
+
   assert.ok(completed !== -1);
   assert.ok(calls.findIndex((call) => call.command === 'caddy') > completed);
   assert.ok(
@@ -235,6 +255,7 @@ test('an unsafe marker destination is rejected before publishing a backup', asyn
 test('restore refuses live, maintenance and unsafe database names before creating or restoring anything', async (t) => {
   const f = await fixture(t);
   await writeFile(`${f.root}/archive.age`, 'fixture archive');
+
   for (const target of [
     'live_fixture',
     'postgres',
@@ -252,8 +273,10 @@ test('restore refuses live, maintenance and unsafe database names before creatin
         AGE_BACKUP_IDENTITY_FILE: `${f.root}/identity`,
       }
     );
+
     assert.notEqual(result.code, 0, target);
   }
+
   assert.ok(
     pgCalls(await f.calls()).every((call) => call.operation === 'live-db')
   );
@@ -264,12 +287,15 @@ test('restore refuses live, maintenance and unsafe database names before creatin
 test('restore requires a separate private identity and never overwrites an existing database', async (t) => {
   const f = await fixture(t);
   await writeFile(`${f.root}/archive.age`, 'fixture archive');
+
   const runResult6 = await f.run('restore-db.sh', [
     `${f.root}/archive.age`,
     'isolated_fixture',
   ]);
+
   assert.notEqual(runResult6.code, 0);
   await chmod(`${f.root}/identity`, 0o644);
+
   const runResult7 = await f.run(
     'restore-db.sh',
     [`${f.root}/archive.age`, 'isolated_fixture'],
@@ -277,8 +303,10 @@ test('restore requires a separate private identity and never overwrites an exist
       AGE_BACKUP_IDENTITY_FILE: `${f.root}/identity`,
     }
   );
+
   assert.notEqual(runResult7.code, 0);
   await chmod(`${f.root}/identity`, 0o600);
+
   const result = await f.run(
     'restore-db.sh',
     [`${f.root}/archive.age`, 'isolated_fixture'],
@@ -287,6 +315,7 @@ test('restore requires a separate private identity and never overwrites an exist
       FAKE_CREATE_FAILURE: '1',
     }
   );
+
   assert.notEqual(result.code, 0);
   assert.ok(
     pgCalls(await f.calls()).every(
@@ -302,6 +331,7 @@ for (const [name, override] of [
   test(`${name} failure reports failure, removes only the new isolated database and hides row contents`, async (t) => {
     const f = await fixture(t);
     await writeFile(`${f.root}/archive.age`, 'fixture archive');
+
     const result = await f.run(
       'restore-db.sh',
       [`${f.root}/archive.age`, 'isolated_fixture'],
@@ -310,6 +340,7 @@ for (const [name, override] of [
         [override]: '1',
       }
     );
+
     assert.notEqual(result.code, 0);
     assert.doesNotMatch(
       result.stdout + result.stderr,
@@ -345,21 +376,28 @@ const pg = (command, args) => {
       encoding: 'utf-8',
     }
   );
+
   assert.equal(result.status, 0, result.stderr);
+
   return result.stdout;
 };
+
 test('encrypted whole-database recovery preserves real schemas, rows, sessions and migration history', async (t) => {
   const f = await fixture(t);
+
   const postgresUid = Number(
     spawnSync('id', ['-u', 'postgres'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   const postgresGid = Number(
     spawnSync('id', ['-g', 'postgres'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   assert.ok(
     Number.isInteger(postgresUid) && postgresUid > 0,
     'fixture image requires PostgreSQL 15'
   );
+
   for (const folder of ['pg-data', 'pg-socket']) {
     await mkdir(`${f.root}/${folder}`, { mode: 0o700 });
     await chown(`${f.root}/${folder}`, postgresUid, postgresGid);
@@ -396,6 +434,7 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
       'stop',
     ])
   );
+
   const sql = (db, query) => {
     const result = spawnSync(
       'psql',
@@ -415,15 +454,19 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
       ],
       { encoding: 'utf-8' }
     );
+
     assert.equal(result.status, 0, result.stderr);
+
     return result.stdout.trim();
   };
+
   sql('postgres', 'CREATE DATABASE live_fixture');
   sql(
     'live_fixture',
     `CREATE TABLE "Booking" (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, note text NOT NULL); INSERT INTO "Booking" (note) VALUES ('fixture booking'); CREATE TABLE session (sid text PRIMARY KEY, sess json NOT NULL, expire timestamp NOT NULL); INSERT INTO session VALUES ('fixture-session', '{"fixture":true}', '2030-01-01'); CREATE TABLE _prisma_migrations (id text PRIMARY KEY, migration_name text NOT NULL); INSERT INTO _prisma_migrations VALUES ('fixture-migration', 'fixture_schema'); CREATE SCHEMA reporting; CREATE TABLE reporting.checks (id integer PRIMARY KEY); INSERT INTO reporting.checks VALUES (7); CREATE VIEW reporting.booking_ids AS SELECT id FROM public."Booking";`
   );
   assert.match(sql('live_fixture', 'SHOW server_version'), /^15\./u);
+
   const generated = spawnSync(
     '/usr/bin/age-keygen',
     ['-o', `${f.root}/real-identity`],
@@ -431,7 +474,9 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
       encoding: 'utf-8',
     }
   );
+
   assert.equal(generated.status, 0, generated.stderr);
+
   const recipient = spawnSync(
     '/usr/bin/age-keygen',
     ['-y', `${f.root}/real-identity`],
@@ -439,6 +484,7 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
       encoding: 'utf-8',
     }
   ).stdout.trim();
+
   await chmod(`${f.root}/real-identity`, 0o600);
   const fileContents1 = await readFile(`${f.root}/env/backup.env`, 'utf-8');
   await writeFile(
@@ -450,10 +496,12 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
     '#!/bin/bash\nexec /usr/bin/age "$@"\n',
     { mode: 0o755 }
   );
+
   const env = {
     AGE_BACKUP_IDENTITY_FILE: `${f.root}/real-identity`,
     FAKE_PG_SOCKET: `${f.root}/pg-socket`,
   };
+
   const before = performance.now();
   const runResult8 = await f.run('backup-db.sh', [], env);
   assert.equal(runResult8.code, 0);
@@ -463,11 +511,13 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
     'age-encryption.org/v1\n'
   );
   assert.equal(ciphertext.indexOf(Buffer.from('fixture booking')), -1);
+
   const result = await f.run(
     'restore-db.sh',
     [`${f.root}/uploaded.age`, 'recovered_fixture'],
     env
   );
+
   assert.equal(result.code, 0, result.stderr);
   await t.annotate(
     `PostgreSQL 15 encrypted backup and isolated recovery: ${Math.round(performance.now() - before)} ms`
@@ -476,6 +526,7 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
   assert.equal(sql('recovered_fixture', objects), sql('live_fixture', objects));
   const columns = `SELECT table_schema || '.' || table_name || '.' || column_name || ':' || data_type || ':' || is_nullable FROM information_schema.columns WHERE table_schema IN ('public','reporting') ORDER BY 1`;
   assert.equal(sql('recovered_fixture', columns), sql('live_fixture', columns));
+
   for (const table of [
     'public."Booking"',
     'public.session',
@@ -489,6 +540,7 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
     );
     assert.equal(sql('live_fixture', `SELECT count(*) FROM ${table}`), '1');
   }
+
   assert.equal(
     sql('recovered_fixture', 'SELECT note FROM "Booking"'),
     'fixture booking'
@@ -504,26 +556,32 @@ test('encrypted whole-database recovery preserves real schemas, rows, sessions a
     ),
     '2\nINSERT 0 1'
   );
+
   const runResult9 = await f.run(
     'restore-db.sh',
     [`${f.root}/uploaded.age`, 'live_fixture'],
     env
   );
+
   assert.notEqual(runResult9.code, 0);
+
   const runResult10 = await f.run(
     'restore-db.sh',
     [`${f.root}/uploaded.age`, 'recovered_fixture'],
     env
   );
+
   assert.notEqual(runResult10.code, 0);
   const corrupted = Buffer.from(ciphertext);
   corrupted[corrupted.length - 1] ^= 1;
   await writeFile(`${f.root}/corrupt.age`, corrupted);
+
   const runResult11 = await f.run(
     'restore-db.sh',
     [`${f.root}/corrupt.age`, 'corrupt_fixture'],
     env
   );
+
   assert.notEqual(runResult11.code, 0);
   assert.equal(
     sql(

@@ -76,18 +76,23 @@ export const ParallaxImage = ({
 
   useEffect(() => {
     const el = ref.current;
+
     if (!el) {
       return;
     }
+
     const ro = new ResizeObserver(() => setClipH(el.clientHeight));
     ro.observe(el);
     setClipH(el.clientHeight);
+
     const onResize = () => {
       setVpH(window.innerHeight);
       setVpW(window.innerWidth);
     };
+
     onResize();
     window.addEventListener('resize', onResize);
+
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
@@ -98,6 +103,7 @@ export const ParallaxImage = ({
     offset: ['start end', 'end start'],
     target: ref,
   });
+
   const overflow = overflowProp ?? Math.round(0.05 * clipH);
   // Bundle parallax offset = -S·clipTopVp, run at EVERY breakpoint and UNCLAMPED
   // (large excursions sit off-screen; tiny edge gaps are tolerated as in the export).
@@ -107,11 +113,13 @@ export const ParallaxImage = ({
   // photo-resampling floor (~0.4%). (Earlier "static is better" was a frame-
   // misalignment artifact of stale-scroll capture, not a real parallax mismatch.)
   let bpFactor = mobileFactor;
+
   if (vpW >= 1200) {
     bpFactor = 1;
   } else if (vpW >= 810) {
     bpFactor = tabletFactor;
   }
+
   const eff = slope * bpFactor;
   const fromY = fromYProp ?? -(eff * vpH);
   const toY = toYProp ?? eff * clipH;

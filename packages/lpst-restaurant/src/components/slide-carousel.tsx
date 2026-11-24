@@ -46,10 +46,12 @@ export const Carousel = ({
     if (paused || reduce || items.length < 2) {
       return;
     }
+
     const id = setTimeout(
       () => setActive((active + 1) % items.length),
       AUTOPLAY_MS
     );
+
     return () => clearTimeout(id);
   }, [active, paused, reduce, items.length]);
 
@@ -58,12 +60,15 @@ export const Carousel = ({
   const onPointerDown = (e: React.PointerEvent) => {
     startX.current = e.clientX;
   };
+
   const onPointerUp = (e: React.PointerEvent) => {
     if (startX.current === null) {
       return;
     }
+
     const dx = e.clientX - startX.current;
     startX.current = null;
+
     if (dx < -50) {
       go(active + 1);
     } else if (dx > 50) {

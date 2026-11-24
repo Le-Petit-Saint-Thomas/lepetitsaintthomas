@@ -17,12 +17,15 @@ export const { menusBucketName } = storage;
 export const { backupsBucketName } = storage;
 export const { r2Endpoint } = storage;
 export const { menusPublicBaseUrl } = storage;
+
 const monitoringHost = monitoringConfig
   ? createMonitoringInfrastructure(monitoringConfig)
   : undefined;
+
 export const monitoring = monitoringHost
   ? { ...monitoringHost, url: 'https://monitoring.lepetitsaintthomas.com' }
   : undefined;
+
 if (monitoringConfig && monitoringHost) {
   createMonitoringRuntime(monitoringConfig, monitoringHost, host);
 }

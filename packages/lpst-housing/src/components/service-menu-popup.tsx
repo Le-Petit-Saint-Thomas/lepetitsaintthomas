@@ -38,14 +38,18 @@ const ServiceMenuPopup = ({
   // on framer's onAnimationComplete (which didn't fire reliably here).
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const beginClose = useCallback(() => {
     if (reduce) {
       onCloseRef.current();
+
       return;
     }
+
     if (closeTimer.current) {
       clearTimeout(closeTimer.current);
     }
+
     setClosing(true);
     closeTimer.current = setTimeout(() => {
       setClosing(false);
@@ -57,18 +61,24 @@ const ServiceMenuPopup = ({
     if (!open) {
       return;
     }
+
     lock();
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         beginClose();
       }
     };
+
     window.addEventListener('keydown', onKey);
+
     return () => {
       window.removeEventListener('keydown', onKey);
+
       if (closeTimer.current) {
         clearTimeout(closeTimer.current);
       }
+
       unlock();
     };
   }, [open, lock, unlock, beginClose]);
@@ -189,6 +199,7 @@ export const ServiceMenuTrigger = ({
   className?: string;
 }) => {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <button

@@ -22,6 +22,7 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
     () => groups.flatMap((g) => g.rooms.map((r) => r.anchor)),
     [groups]
   );
+
   const [active, setActive] = useState<string>(anchors[0] ?? '');
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -32,12 +33,15 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
   // plus the 70px header) when hidden.
   useEffect(() => {
     const el = barRef.current;
+
     if (!el) {
       return;
     }
+
     const ro = new ResizeObserver(() => setBarH(el.offsetHeight));
     ro.observe(el);
     setBarH(el.offsetHeight);
+
     return () => ro.disconnect();
   }, []);
 
@@ -48,6 +52,7 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
         el: document.querySelector<HTMLElement>(`#${a}`),
       }))
       .filter((s): s is { anchor: string; el: HTMLElement } => s.el !== null);
+
     if (!sections.length) {
       return;
     }
@@ -58,6 +63,7 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
     const compute = () => {
       const line = window.innerHeight * 0.3;
       let current = sections[0].anchor;
+
       for (const { anchor, el } of sections) {
         if (el.getBoundingClientRect().top <= line) {
           current = anchor;
@@ -65,30 +71,36 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
           break;
         }
       }
+
       setActive(current);
     };
 
     // Auto-hide the mobile bar on scroll-down / reveal on scroll-up, mirroring the
     // main navbar (same 6px jitter threshold and 120px top guard).
     let prevY = window.scrollY;
+
     const onScroll = () => {
       compute();
       const y = window.scrollY;
       const delta = y - prevY;
       prevY = y;
       setOpen(false);
+
       if (Math.abs(delta) < 6) {
         return;
       }
+
       if (delta > 0 && y > 120) {
         setHidden(true);
       } else if (delta < 0) {
         setHidden(false);
       }
     };
+
     compute();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', compute);
+
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', compute);

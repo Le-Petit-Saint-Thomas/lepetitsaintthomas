@@ -19,6 +19,7 @@ export const Marquee = ({
   itemClassName?: string;
 }) => {
   const loop = [...items, ...items];
+
   return (
     <div className="group relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
       <div className="animate-marquee flex w-max items-center gap-12 group-hover:[animation-play-state:paused] motion-reduce:animate-none">

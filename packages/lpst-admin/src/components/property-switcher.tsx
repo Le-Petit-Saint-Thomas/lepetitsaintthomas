@@ -40,6 +40,7 @@ export const PropertySwitcher = () => {
           <Menu.Popup className="border-border w-max max-w-[calc(100vw-1.5rem)] min-w-[var(--anchor-width)] border bg-white py-1 shadow-lg outline-none">
             {PROPERTIES.map((p) => {
               const selected = p.id === property.id;
+
               return (
                 <Menu.Item
                   key={p.id}

@@ -13,10 +13,12 @@ interface FirewallRule {
   protocol: string;
   sourceIps: string[];
 }
+
 interface RetentionCondition {
   maxAge: number;
   type: string;
 }
+
 interface RetentionRule {
   abortMultipartUploadsTransition: { condition: RetentionCondition };
   conditions: { prefix: string };
@@ -24,10 +26,12 @@ interface RetentionRule {
   enabled: boolean;
   id: string;
 }
+
 interface SecretValue<Value> {
   [specialSigKey]: string;
   value: Value;
 }
+
 interface CommandInputs {
   addPreviousOutputInEnv: boolean;
   connection: SecretValue<{ host: string; hostKey: string; privateKey: string; user: string }>;
@@ -38,6 +42,7 @@ interface CommandInputs {
   triggers: (string | boolean)[];
   update: string;
 }
+
 interface ResourceInputs {
   'hcloud:index/server:Server': {
     backups: boolean;
@@ -77,7 +82,9 @@ interface ResourceInputs {
   'cloudflare:index/dnsRecord:DnsRecord': object;
   'command:remote:Command': CommandInputs;
 }
+
 export type ResourceType = keyof ResourceInputs;
+
 export type RegisteredResource = {
   [Type in ResourceType]: {
     id?: string;
@@ -86,7 +93,9 @@ export type RegisteredResource = {
     type: Type;
   };
 }[ResourceType];
+
 export type ResourceOfType<Type extends ResourceType> = Extract<RegisteredResource, { type: Type }>;
+
 interface StackOutputs {
   backupsBucketName: string;
   menusBucketName: string;
@@ -97,6 +106,7 @@ interface StackOutputs {
   serverId: string;
   sshUsername: string;
 }
+
 export interface StackResult {
   options: Record<
     string,
@@ -114,6 +124,7 @@ export interface StackResult {
   providerIds: Record<string, string>;
   resources: RegisteredResource[];
 }
+
 export interface ProviderFixture {
   existingDns?: string[];
   existingSshKeys?: Record<string, string>;

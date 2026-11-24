@@ -53,10 +53,12 @@ const ServiceImage = ({
 const ServiceRow = ({ service }: { service: Service }) => {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+
   const { scrollYProgress } = useScroll({
     offset: ['start end', 'end start'],
     target: ref,
   });
+
   const y = useTransform(scrollYProgress, [0, 0.31], [-95, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.31], [1.08, 1]);
 
@@ -100,6 +102,7 @@ export const ServicesSection = () => {
   const data = content.services;
   const t = useTranslations('servicesSection');
   const tc = useTranslations('common');
+
   return (
     <section
       data-framer-name="Section - Services"

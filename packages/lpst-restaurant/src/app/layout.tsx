@@ -59,6 +59,7 @@ export const viewport: Viewport = {
 // packages/lpst-admin (admin.lepetitsaintthomas.com).
 const RootLayout = async ({ children }: { children: React.ReactNode }) => {
   const locale = await getLocale();
+
   return (
     <html lang={locale} className={`${goudy.variable} ${barlow.variable}`}>
       {/* Kill the translucent blue tap-highlight mobile browsers paint on tap.
@@ -73,4 +74,5 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
     </html>
   );
 };
+
 export default RootLayout;

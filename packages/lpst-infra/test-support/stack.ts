@@ -13,6 +13,7 @@ export type {
 } from './stack-types.js';
 
 const infrastructureRoot = fileURLToPath(new URL('../', import.meta.url));
+
 export const publicKey = (index = 0): string => {
   const type = Buffer.from('ssh-ed25519');
   const key = Buffer.alloc(32, 1);
@@ -22,6 +23,7 @@ export const publicKey = (index = 0): string => {
   type.copy(wire, 4);
   wire.writeUInt32BE(key.length, 4 + type.length);
   key.copy(wire, 8 + type.length);
+
   return `ssh-ed25519 ${wire.toString('base64')} fixture-${index}`;
 };
 
@@ -29,12 +31,14 @@ export const baseConfig = {
   cloudflareAccountId: 'a'.repeat(32),
   sshPublicKeys: [publicKey()],
 };
+
 export const run = (config: FixtureConfiguration = baseConfig, fixture: ProviderFixture = {}) => {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !/^(?:PULUMI_|HCLOUD_|CLOUDFLARE_|AWS_)/u.test(key)
     )
   );
+
   Object.assign(env, {
     LPST_PROVIDER_FIXTURE: JSON.stringify(fixture),
     LPST_TEST_CONFIG: JSON.stringify(config),
@@ -44,6 +48,7 @@ export const run = (config: FixtureConfiguration = baseConfig, fixture: Provider
     CLOUDFLARE_API_TOKEN: 'test-cloudflare-secret',
     HCLOUD_TOKEN: 'test-hcloud-secret',
   });
+
   return spawnSync(process.execPath, ['--import', 'tsx', 'test-support/run-stack.ts'], {
     cwd: infrastructureRoot,
     encoding: 'utf-8',
@@ -52,15 +57,19 @@ export const run = (config: FixtureConfiguration = baseConfig, fixture: Provider
     timeout: 30_000,
   });
 };
+
 export const runStack = (
   config: FixtureConfiguration = baseConfig,
   fixture: ProviderFixture = {}
 ): StackResult => {
   const result = run(config, fixture);
   assert.equal(result.status, 0, result.stderr || String(result.error));
+
   const line = result.stdout
     .split('\n')
     .find((candidate) => candidate.startsWith('LPST_MOCK_RESULT='));
+
   assert.ok(line, 'mocked entrypoint must return its registered resources and outputs');
+
   return JSON.parse(line.slice('LPST_MOCK_RESULT='.length));
 };

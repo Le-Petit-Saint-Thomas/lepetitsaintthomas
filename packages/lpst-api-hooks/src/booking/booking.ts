@@ -9,6 +9,7 @@ import type {
 
 const fetcher = async (url: string, { arg }: { arg: CreateBookingRequest }) => {
   const response = await axios.post<CreateBookingResponse>(url, arg);
+
   return response.data;
 };
 

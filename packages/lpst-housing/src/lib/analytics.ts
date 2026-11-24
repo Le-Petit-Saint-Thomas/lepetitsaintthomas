@@ -32,6 +32,7 @@ const loadGtag = () => {
   if (!GA_ID || window.__gaLoaded) {
     return;
   }
+
   window.__gaLoaded = true;
   window.dataLayer ||= [];
   const script = document.createElement('script');
@@ -49,6 +50,7 @@ export const enableAnalytics = () => {
   if (!GA_ID) {
     return;
   }
+
   updateConsent('granted');
   loadGtag();
   // Report Core Web Vitals (with attribution) to GA4 — the only field-CWV
@@ -60,6 +62,7 @@ const clearGaCookies = () => {
   const host = window.location.hostname;
   const baseDomain = host.replace(/^www\./u, '');
   const cookies = /^(?:_ga|_gid$|_gat)/u;
+
   // Match each original host/domain scope, using the consent library's cookie API.
   for (const domain of ['', host, `.${baseDomain}`]) {
     eraseCookies(cookies, '/', domain);
@@ -71,6 +74,7 @@ export const disableAnalytics = () => {
   if (!GA_ID) {
     return;
   }
+
   updateConsent('denied');
   clearGaCookies();
 };

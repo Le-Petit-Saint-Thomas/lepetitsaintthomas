@@ -49,4 +49,5 @@ const NotFound = async () => {
     </main>
   );
 };
+
 export default NotFound;

@@ -45,11 +45,13 @@ const AnnouncementContent = () => {
   const [isActive, setIsActive] = useState(initialDraft.isActive);
   const [isSaving, setIsSaving] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
+
   const [previousAnnouncement, setPreviousAnnouncement] =
     useState(announcement);
 
   if (announcement !== previousAnnouncement) {
     setPreviousAnnouncement(announcement);
+
     if (announcement) {
       setTitle(initialDraft.title);
       setContent(initialDraft.content);
@@ -60,12 +62,16 @@ const AnnouncementContent = () => {
   const handleSave = async () => {
     if (!title.trim()) {
       toast.error('Le titre est requis');
+
       return;
     }
+
     if (!content.trim() || content === '<p></p>') {
       toast.error('Le contenu est requis');
+
       return;
     }
+
     setIsSaving(true);
     await runSettledAction(
       async () => {
@@ -90,8 +96,10 @@ const AnnouncementContent = () => {
   const handleToggle = async () => {
     if (!announcement?.id) {
       toast.error("Veuillez d'abord créer une annonce");
+
       return;
     }
+
     setIsToggling(true);
     await runSettledAction(
       async () => {
@@ -166,7 +174,9 @@ const AnnouncementContent = () => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>Contenu</Label>
+            <p className="font-barlow text-foreground/70 text-xs font-semibold tracking-[0.12em] uppercase">
+              Contenu
+            </p>
             <TiptapEditor
               value={content}
               onChange={setContent}
@@ -175,7 +185,9 @@ const AnnouncementContent = () => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>Aperçu</Label>
+            <p className="font-barlow text-foreground/70 text-xs font-semibold tracking-[0.12em] uppercase">
+              Aperçu
+            </p>
             <div className="border-border bg-cream/40 border p-4">
               <p className="text-primary mb-3 font-serif text-lg italic">
                 {title || "Titre de l'annonce"}
@@ -221,4 +233,5 @@ const AnnouncementPage = () => (
     <AnnouncementContent />
   </AdminGuard>
 );
+
 export default AnnouncementPage;

@@ -21,6 +21,7 @@ import { test } from 'vitest';
 const { join } = nodePath;
 
 const source = new URL('./', import.meta.url).pathname;
+
 test(
   'scoped root installation preserves existing helpers, obeys lock and verifies units',
   { timeout: 50_000 },
@@ -32,6 +33,7 @@ test(
     mkdirSync(bin);
     const checkout = join(dir, 'checkout');
     mkdirSync(checkout, { mode: 0o700 });
+
     const files = [
       ['push-host-health.sh', `${source}push-host-health.sh`],
       [
@@ -44,6 +46,7 @@ test(
         new URL('../../hetzner/scripts/check-host.sh', import.meta.url),
       ],
     ];
+
     for (const [name, original] of files) {
       const from = join(checkout, name);
       const to = join(stage, name);
@@ -58,6 +61,7 @@ test(
       chownSync(to, 0, 0);
       chmodSync(to, 0o644);
     }
+
     const input = join(dir, 'push.json');
     writeFileSync(
       input,
@@ -69,31 +73,37 @@ test(
     );
     mkdirSync('/opt/lpst/scripts', { recursive: true });
     mkdirSync('/etc/systemd/system', { recursive: true });
+
     const existing = [
       '/opt/lpst/scripts/deploy-service.sh',
       '/opt/lpst/scripts/install-config.sh',
       '/etc/systemd/system/lpst-backup.timer',
     ];
+
     for (const path of existing) {
       writeFileSync(path, 'existing privileged content\n');
     }
+
     const original = existing.map((path) => readFileSync(path, 'utf-8'));
     writeFileSync(
       join(bin, 'systemctl'),
       '#!/bin/bash\necho "$*" >> "$RECORD"\nif [[ "$*" == "start lpst-monitoring-health.service" && ${PULSE_FAIL:-0} == 1 ]]; then exit 1; fi\n',
       { mode: 0o755 }
     );
+
     const env = {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
       RECORD: join(dir, 'systemctl'),
     };
+
     const run = (path = stage, mode = 'inactive', extra = {}) =>
       spawnSync('bash', [`${source}install.sh`, path, input, mode], {
         encoding: 'utf-8',
         env: { ...env, ...extra },
         timeout: 40_000,
       });
+
     try {
       symlinkSync(stage, join(dir, 'unsafe'));
       assert.notEqual(run(join(dir, 'unsafe')).status, 0);
@@ -133,6 +143,7 @@ test(
         '#!/bin/bash\nif [[ "$*" == *"--config -"* ]]; then cat > "$PULSE_RECORD"; echo \'{"ok":true}\'; else printf 200; fi\n',
         { mode: 0o755 }
       );
+
       const pulse = spawnSync(
         'bash',
         ['/usr/local/lib/lpst-monitoring/push-host-health.sh'],
@@ -146,6 +157,7 @@ test(
           },
         }
       );
+
       assert.equal(pulse.status, 0, pulse.stderr);
       assert.match(readFileSync(join(dir, 'pulse'), 'utf-8'), /status=up/u);
       assert.deepEqual(
@@ -160,6 +172,7 @@ test(
         first.stdout + first.stderr + readFileSync(env.RECORD, 'utf-8'),
         /PUSH_TOKEN_SENTINEL|compose/u
       );
+
       const units = spawnSync(
         'systemd-analyze',
         [
@@ -169,16 +182,19 @@ test(
         ],
         { encoding: 'utf-8' }
       );
+
       assert.equal(units.status, 0, units.stderr);
       writeFileSync(env.RECORD, '');
       assert.notEqual(run(stage, 'active', { PULSE_FAIL: '1' }).status, 0);
       assert.doesNotMatch(readFileSync(env.RECORD, 'utf-8'), /enable/u);
+
       const held = spawn('flock', [
         '/opt/lpst/deploy.lock',
         'bash',
         '-c',
         'echo locked; sleep 35',
       ]);
+
       await once(held.stdout, 'data');
       const blocked = run();
       assert.notEqual(blocked.status, 0);

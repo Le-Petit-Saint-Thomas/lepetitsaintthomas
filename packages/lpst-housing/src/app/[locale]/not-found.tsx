@@ -9,6 +9,7 @@ import { Link } from '@/i18n/navigation';
 // already set; getTranslations() reads it from the request config.
 const NotFound = async () => {
   const t = await getTranslations('notFound');
+
   return (
     <>
       <Nav />
@@ -33,4 +34,5 @@ const NotFound = async () => {
     </>
   );
 };
+
 export default NotFound;

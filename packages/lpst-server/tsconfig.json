@@ -1,31 +1,19 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@application/*": ["src/application/*"],
-      "@domain/*": ["src/domain/*"],
-      "@infrastructure/*": ["src/infrastructure/*"],
-      "@presentation/*": ["src/presentation/*"]
-    },
-    "target": "esnext",
     "lib": ["esnext"],
-    "module": "Node16",
-    "outDir": "./dist",
-    "typeRoots": ["node_modules/@types"],
-    "strict": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "sourceMap": true,
-    "moduleResolution": "node16",
-    "resolveJsonModule": true,
-    "isolatedModules": false,
-    "removeComments": true
+    "types": ["bun"],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true
   },
-  "ts-node": {
-    "files": true,
-    "logError": true
-  },
-  "include": ["src"],
-  "exclude": ["node_modules", "dist", "public", "**/*.test.ts", "**/test-support/**"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "drizzle.config.ts",
+    "vitest.config.ts"
+  ]
 }

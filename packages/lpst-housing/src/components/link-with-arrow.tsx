@@ -21,6 +21,7 @@ export const LinkWithArrow = ({
     'inline-block font-sans text-[16px] font-semibold tracking-[-0.01em] uppercase underline decoration-1 underline-offset-[3px] transition-opacity duration-300 hover:opacity-70',
     className
   );
+
   if (external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
@@ -28,6 +29,7 @@ export const LinkWithArrow = ({
       </a>
     );
   }
+
   return (
     <Link href={href} className={cls}>
       {children}

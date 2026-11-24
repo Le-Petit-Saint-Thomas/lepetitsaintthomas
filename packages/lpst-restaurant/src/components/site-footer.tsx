@@ -15,10 +15,12 @@ import { NewsletterSignup } from '@/components/newsletter-signup';
 import { Link } from '@/i18n/navigation';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+
 const container = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.08 } },
 };
+
 const item = {
   hidden: { opacity: 0, y: 16 },
   visible: { opacity: 1, transition: { duration: 0.8, ease: EASE }, y: 0 },
@@ -70,6 +72,7 @@ const Column = ({
 export const SiteFooter = () => {
   const t = useTranslations('footer');
   const tn = useTranslations('newsletter');
+
   return (
     <footer className="bg-sage font-barlow text-cream flex min-h-dvh min-h-svh flex-col md:block md:min-h-0">
       <div className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-5 md:block md:px-10">

@@ -49,6 +49,7 @@ const FooterColumn = ({
 export const Footer = () => {
   const content = getContent(useLocale());
   const t = useTranslations('footer');
+
   return (
     <footer className="text-ink relative z-[2] flex w-full flex-col gap-[40px] bg-[#a8c5d6] px-[14px] pt-[60px] pb-[30px] md:gap-[60px] md:px-[50px] lg:gap-[100px] lg:pt-[100px]">
       <motion.div

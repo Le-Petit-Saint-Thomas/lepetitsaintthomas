@@ -13,7 +13,7 @@ export const VideoEmbed = ({ url, title }: { url: string; title?: string }) => (
   >
     <ReactPlayer
       className="absolute top-0 left-0"
-      url={url}
+      src={url}
       width="100%"
       height="100%"
       controls

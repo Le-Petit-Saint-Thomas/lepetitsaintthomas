@@ -24,10 +24,12 @@ for (const listType of ['bulletList', 'orderedList']) {
       ],
       type: 'doc',
     });
+
     let state = EditorState.create({
       doc,
       selection: TextSelection.create(doc, 1, doc.content.size - 1),
     });
+
     const dispatch = (transaction) => {
       state = state.apply(transaction);
     };

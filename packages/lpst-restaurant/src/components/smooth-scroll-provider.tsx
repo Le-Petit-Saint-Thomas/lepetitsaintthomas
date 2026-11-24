@@ -38,13 +38,16 @@ export const SmoothScrollProvider = ({
       touchMultiplier: 1.4,
       wheelMultiplier: 1,
     });
+
     lenisRef.current = lenis;
 
     let rafId = 0;
+
     const raf = (time: number) => {
       lenis.raf(time);
       rafId = requestAnimationFrame(raf);
     };
+
     rafId = requestAnimationFrame(raf);
 
     return () => {
@@ -65,13 +68,16 @@ export const SmoothScrollProvider = ({
     if (previousPathname.current === pathname) {
       return;
     }
+
     previousPathname.current = pathname;
+
     // Let in-page #anchor links scroll to their target instead of the top.
     if (typeof window !== 'undefined' && window.location.hash) {
       return;
     }
 
     const lenis = lenisRef.current;
+
     if (lenis) {
       lenis.scrollTo(0, { force: true, immediate: true });
     } else {

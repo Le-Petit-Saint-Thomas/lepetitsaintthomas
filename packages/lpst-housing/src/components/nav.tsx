@@ -24,6 +24,7 @@ const getBottomLineAnimation = (open: boolean, hover: boolean) => {
   if (open) {
     return { rotate: -45, scaleX: 1, x: 0, y: 0 };
   }
+
   return {
     rotate: 0,
     scaleX: hover ? 15 / 22 : 30 / 22,
@@ -46,15 +47,19 @@ export const Nav = () => {
   useMotionValueEvent(scrollY, 'change', (latest) => {
     if (open) {
       setHidden(false);
+
       return;
     }
+
     const previous = scrollY.getPrevious() ?? 0;
     const delta = latest - previous;
+
     // Ignore micro-jitter from trackpads / momentum so a single stray upward
     // pixel doesn't reveal the bar mid-down-scroll (and vice versa).
     if (Math.abs(delta) < 6) {
       return;
     }
+
     if (delta > 0 && latest > 120) {
       setHidden(true);
     } else if (delta < 0) {
@@ -66,13 +71,16 @@ export const Nav = () => {
     if (!open) {
       return;
     }
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
       }
     };
+
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';

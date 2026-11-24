@@ -61,6 +61,7 @@ export const CookieConsent: FC = () => {
     // exists, which is what left the banner stuck in the first locale (FR on EN).
     if (document.querySelector('#cc-main')) {
       CookieConsentLib.setLanguage(lang, true);
+
       return;
     }
 

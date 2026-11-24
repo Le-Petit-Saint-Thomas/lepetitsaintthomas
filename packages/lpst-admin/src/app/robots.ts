@@ -8,4 +8,5 @@ const robots = (): MetadataRoute.Robots => ({
     userAgent: '*',
   },
 });
+
 export default robots;

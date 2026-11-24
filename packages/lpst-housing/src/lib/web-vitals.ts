@@ -7,9 +7,11 @@ import type { Metric } from 'web-vitals';
 
 const send = (metric: Metric, target: string | undefined) => {
   const { gtag } = window;
+
   if (!gtag) {
     return;
   }
+
   gtag('event', metric.name, {
     // Element responsible for the metric (CSS selector). Register an
     // event-scoped GA4 custom dimension on 'debug_target' to read it in reports.
@@ -24,6 +26,7 @@ const send = (metric: Metric, target: string | undefined) => {
     non_interaction: true,
   });
 };
+
 const loadMetrics = async () => {
   try {
     const { onCLS, onLCP, onINP } = await import('web-vitals/attribution');

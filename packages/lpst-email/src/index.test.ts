@@ -1,0 +1,112 @@
+import { expect, test } from 'vitest';
+
+import {
+  bookingNoticeEmail,
+  bookingReceivedEmail,
+  contactNoticeEmail,
+  contactReceivedEmail,
+  newsletterNoticeEmail,
+} from './index.ts';
+
+const guest = { firstName: 'Camille', lastName: 'Martin' };
+
+test('a reservation acknowledgement states the party, the date and that it is unconfirmed', async () => {
+  const email = await bookingReceivedEmail('reservation', {
+    ...guest,
+    date: 'samedi 6 décembre 2026 à 12:15',
+    seats: 4,
+  });
+
+  expect(email.subject).toBe(
+    'Le Petit Saint Thomas - Votre demande de réservation a bien été prise en compte'
+  );
+  expect(email.text).toContain('Bonjour Camille Martin,');
+  expect(email.text).toContain(
+    'pour 4 personnes, samedi 6 décembre 2026 à 12:15.'
+  );
+  expect(email.text).toContain("Votre réservation n'est pas encore confirmée.");
+  expect(email.html).toContain('<!DOCTYPE html');
+});
+
+test('a quote acknowledgement leaves out the party and the date when they are unknown', async () => {
+  const bare = await bookingReceivedEmail('quote', guest);
+
+  const full = await bookingReceivedEmail('quote', {
+    ...guest,
+    date: 'lundi 1 juin 2027',
+    seats: 80,
+  });
+
+  expect(bare.subject).toContain('devis traiteur');
+  expect(bare.text).toContain('votre demande de devis.');
+  expect(full.text).toContain('devis pour 80 personnes, lundi 1 juin 2027.');
+});
+
+test('the restaurant notice lists every field and dashes the missing ones', async () => {
+  const email = await bookingNoticeEmail('quote', {
+    ...guest,
+    email: 'camille@example.com',
+    eventLocation: 'Challans',
+    phone: '+33600000000',
+  });
+
+  expect(email.subject).toBe(
+    'Le Petit Saint Thomas - Demande de devis traiteur'
+  );
+
+  for (const line of [
+    'Prénom: Camille',
+    'Nom: Martin',
+    'Email: camille@example.com',
+    'Téléphone: +33600000000',
+    "Lieu de l'évènement: Challans",
+    'Nombre de couverts: -',
+    'Date: -',
+    'Commentaire: -',
+  ]) {
+    expect(email.text).toContain(line);
+  }
+});
+
+test('visitor text is escaped in HTML and kept verbatim in plain text', async () => {
+  const message = 'Bonjour <script>alert(1)</script>\nDeuxième ligne & fin';
+
+  const email = await contactNoticeEmail({
+    ...guest,
+    email: 'camille@example.com',
+    message,
+    phone: '',
+  });
+
+  expect(email.subject).toBe(
+    'Le Clos du Petit Saint Thomas - Nouveau message de Camille Martin'
+  );
+  expect(email.html).not.toContain('<script>');
+  expect(email.html).toContain('&lt;script&gt;');
+  expect(email.text).toContain('alert(1)');
+  expect(email.text).not.toContain('Téléphone');
+});
+
+test('the visitor acknowledgement quotes their message back', async () => {
+  const email = await contactReceivedEmail({
+    firstName: 'Camille',
+    message: 'Avez-vous une disponibilité en août ?',
+  });
+
+  expect(email.subject).toBe(
+    'Le Clos du Petit Saint Thomas - Nous avons bien reçu votre message'
+  );
+  expect(email.text).toContain('Bonjour Camille,');
+  expect(email.text).toContain('Avez-vous une disponibilité en août ?');
+});
+
+test('the newsletter notice names the subscriber', async () => {
+  const email = await newsletterNoticeEmail({ email: 'camille@example.com' });
+
+  expect(email.subject).toBe(
+    'Le Petit Saint Thomas - Nouvelle inscription à notre newsletter !'
+  );
+  expect(email.text).toContain(
+    'Nouvelle inscription à la newsletter - camille@example.com'
+  );
+});

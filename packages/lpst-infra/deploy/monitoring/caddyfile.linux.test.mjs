@@ -33,6 +33,7 @@ test('real Caddy access and upstream failures never expose a secret push path', 
     reserve.close(resolve);
   });
   const access = join(dir, 'access.log');
+
   const text = readFileSync(
     new URL('Caddyfile.template', import.meta.url),
     'utf-8'
@@ -43,9 +44,11 @@ test('real Caddy access and upstream failures never expose a secret push path', 
     )
     .replace('@@ROUTE@@', `reverse_proxy 127.0.0.1:${upstreamPort}`)
     .replace('{\n', '{\n  admin off\n');
+
   const file = join(dir, 'Caddyfile');
   writeFileSync(file, text);
   let diagnostics = '';
+
   const caddy = spawn(
     'caddy',
     ['run', '--config', file, '--adapter', 'caddyfile'],
@@ -53,13 +56,17 @@ test('real Caddy access and upstream failures never expose a secret push path', 
       env: { ...process.env, XDG_CONFIG_HOME: dir, XDG_DATA_HOME: dir },
     }
   );
+
   caddy.stdout.on('data', (b) => (diagnostics += b));
   caddy.stderr.on('data', (b) => (diagnostics += b));
+
   try {
     let ready = false;
+
     for (let n = 0; n < 50; n += 1) {
       try {
         const response1 = await fetch(`http://127.0.0.1:${port}/`);
+
         if (response1.ok) {
           ready = true;
           break;
@@ -67,8 +74,10 @@ test('real Caddy access and upstream failures never expose a secret push path', 
       } catch {
         // The fixture can be unavailable during startup; retry until the bounded deadline.
       }
+
       await delay(100);
     }
+
     assert.equal(ready, true, diagnostics);
     const url = `http://127.0.0.1:${port}/api/push/PUSH_TOKEN_SENTINEL01?status=up&msg=SECRET_QUERY_SENTINEL`;
     const response2 = await fetch(url);

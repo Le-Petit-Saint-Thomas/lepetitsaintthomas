@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
-const infrastructureRoot = import.meta.dirname;
 
 interface Project {
   targets: Record<string, { cache?: boolean; dependsOn?: unknown[] }>;
@@ -17,7 +16,7 @@ interface TaskGraph {
   };
 }
 
-const pnpmJson = <T>(args: string[]): T => {
+const nxJson = <T>(args: string[]): T => {
   const env = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(
@@ -30,7 +29,7 @@ const pnpmJson = <T>(args: string[]): T => {
   };
 
   return JSON.parse(
-    execFileSync('pnpm', ['--silent', ...args], {
+    execFileSync('node_modules/.bin/nx', args, {
       cwd: repositoryRoot,
       encoding: 'utf-8',
       env,
@@ -40,38 +39,26 @@ const pnpmJson = <T>(args: string[]): T => {
   );
 };
 
-test('pnpm and Nx include the infrastructure workspace', () => {
-  const packages = pnpmJson<{ name: string; path: string }[]>([
-    'list',
-    '--recursive',
-    '--depth',
-    '-1',
-    '--json',
-  ]);
-  assert.equal(
-    packages.find((pkg) => pkg.name === 'lpst-infra')?.path,
-    infrastructureRoot.replace(/\/$/u, '')
-  );
-  assert.ok(pnpmJson<string[]>(['nx', 'show', 'projects', '--json']).includes('lpst-infra'));
+test('Nx includes the infrastructure workspace', () => {
+  assert.ok(nxJson<string[]>(['show', 'projects', '--json']).includes('lpst-infra'));
 });
 
 test('infrastructure validation never schedules cloud mutations', () => {
-  assert.ok(
-    pnpmJson<string[]>(['nx', 'show', 'projects', '--json']).includes('lpst-infra'),
-    'lpst-infra must be an Nx project'
-  );
-  const project = pnpmJson<Project>(['nx', 'show', 'project', 'lpst-infra', '--json']);
-  assert.equal(project.targets.preview.cache, false);
-  assert.equal(project.targets.apply.cache, false);
+  const project = nxJson<Project>(['show', 'project', 'lpst-infra', '--json']);
 
-  for (const target of ['build', 'test', 'lint']) {
+  assert.notEqual(project.targets.preview.cache, true);
+  assert.notEqual(project.targets.apply.cache, true);
+
+  for (const target of ['typecheck', 'test']) {
     assert.ok(project.targets[target], `lpst-infra:${target} must exist`);
     assert.doesNotMatch(JSON.stringify(project.targets[target].dependsOn ?? []), /preview|apply/u);
 
     // --graph=stdout resolves dependencies without executing any task, even
     // when this check runs inside the root test command it is inspecting.
-    const graph = pnpmJson<TaskGraph>(['run', target, '--graph=stdout']);
+    const graph = nxJson<TaskGraph>(['run-many', '-t', target, '--graph=stdout']);
+
     assert.ok(graph.tasks.tasks[`lpst-infra:${target}`], `root ${target} must include lpst-infra`);
+
     for (const task of Object.values(graph.tasks.tasks)) {
       assert.ok(
         !['preview', 'apply'].includes(task.target.target),

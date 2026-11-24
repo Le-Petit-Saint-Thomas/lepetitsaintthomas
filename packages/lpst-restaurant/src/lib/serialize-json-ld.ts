@@ -6,9 +6,11 @@ export type JsonLdValue =
   | undefined
   | JsonLdNode
   | JsonLdValue[];
+
 export interface JsonLdNode {
   [key: string]: JsonLdValue;
 }
+
 export type JsonLdData = JsonLdNode | JsonLdNode[];
 
 /** Escape script-closing markup while retaining valid JSON-LD text. */

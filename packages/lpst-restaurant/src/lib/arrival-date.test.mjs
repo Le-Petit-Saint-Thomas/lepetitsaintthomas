@@ -9,6 +9,7 @@ import { afterEach, test } from 'vitest';
 import { toParisIso } from './arrival-date.ts';
 
 const initialTimezone = process.env.TZ;
+
 afterEach(() => {
   if (initialTimezone === undefined) {
     delete process.env.TZ;
@@ -43,6 +44,7 @@ const CASES = [
 // day the user clicked, which is what the helper receives.
 const localMidnight = (isoDay) => {
   const [y, m, d] = isoDay.split('-').map(Number);
+
   return new Date(y, m - 1, d);
 };
 
@@ -53,6 +55,7 @@ test('the process timezone is not Europe/Paris', () => {
 for (const zone of DEVICE_ZONES) {
   test(`slots resolve to Paris wall-clock time on a ${zone} device`, () => {
     process.env.TZ = zone;
+
     for (const [isoDay, slot, expected] of CASES) {
       assert.equal(
         toParisIso(localMidnight(isoDay), slot),

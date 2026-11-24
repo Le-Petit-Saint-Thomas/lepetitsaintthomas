@@ -15,6 +15,7 @@ export const Breadcrumbs = ({
   items: { name: string; path: string }[];
 }) => {
   const trail = [{ name: SITE_NAME, path: '/' }, ...items];
+
   return (
     <JsonLd
       data={breadcrumbSchema(

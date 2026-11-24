@@ -16,6 +16,7 @@ export const GallerySection = () => {
   const t = useTranslations('gallerySection');
   const tc = useTranslations('common');
   const content = getContent(useLocale());
+
   // Duplicate for a seamless marquee loop (CSS translates the track -50%).
   const looped = [
     ...content.galleryImages,
@@ -23,6 +24,7 @@ export const GallerySection = () => {
     ...content.galleryImages,
     ...content.galleryImages,
   ];
+
   const reduce = useReducedMotion();
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -34,11 +36,14 @@ export const GallerySection = () => {
     if (reduce) {
       return;
     }
+
     const center = window.innerWidth / 2;
+
     for (const el of itemRefs.current) {
       if (!el) {
         continue;
       }
+
       const r = el.getBoundingClientRect();
       const dist = Math.abs(r.left + r.width / 2 - center);
       const pitch = el.offsetWidth + 10;

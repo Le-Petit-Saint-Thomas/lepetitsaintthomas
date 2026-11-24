@@ -17,6 +17,7 @@ import { test } from 'vitest';
 const { join } = nodePath;
 
 const pulse = new URL('push-host-health.sh', import.meta.url).pathname;
+
 test(
   'real production health thresholds yield private DOWN pulses',
   { timeout: 90_000 },
@@ -53,6 +54,7 @@ test(
       '#!/bin/bash\nif [[ "$*" == *"--config -"* ]]; then cat > "$RECORD"; echo \'{"ok":true}\'; elif [[ "$*" == *"blocked-dates"* ]]; then printf "%s" "${DATABASE_STATUS:-200}"; elif [[ "$*" == *"/health"* ]]; then printf "%s" "${APP_STATUS:-200}"; else printf "200"; fi\n',
       { mode: 0o755 }
     );
+
     const env = {
       ...process.env,
       LPST_MONITORING_CHECKER: wrapper,
@@ -62,13 +64,16 @@ test(
       PATH: `${bin}:${process.env.PATH}`,
       RECORD: join(root, 'request'),
     };
+
     const marker = join(root, 'state/last-backup-success');
+
     const run = (extra = {}) =>
       spawnSync('runuser', ['-u', 'nobody', '--', 'bash', pulse], {
         encoding: 'utf-8',
         env: { ...env, ...extra },
         timeout: 75_000,
       });
+
     try {
       for (const [age, extra, status] of [
         [10, {}, 'up'],

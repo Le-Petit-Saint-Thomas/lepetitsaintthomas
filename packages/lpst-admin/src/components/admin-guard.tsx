@@ -23,8 +23,10 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
+
   if (!isAuthenticated) {
     return null;
   }
+
   return children;
 };

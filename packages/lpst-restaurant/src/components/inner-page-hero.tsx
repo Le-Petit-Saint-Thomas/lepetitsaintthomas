@@ -23,6 +23,7 @@ export const InnerPageHero = ({
   alt: string;
 }) => {
   const reduce = useReducedMotion();
+
   const rise = (delay: number) =>
     reduce
       ? {}

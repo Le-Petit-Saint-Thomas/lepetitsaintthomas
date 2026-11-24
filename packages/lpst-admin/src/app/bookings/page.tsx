@@ -15,10 +15,12 @@ import { AdminPage } from '@/components/admin-page';
 import { runSettledAction } from '@/lib/async-action';
 
 const PAGE_SIZE = 50;
+
 type Category = Booking['category'];
 
 const isSameDay = (iso: string, d: Date) => {
   const a = new Date(iso);
+
   return (
     a.getFullYear() === d.getFullYear() &&
     a.getMonth() === d.getMonth() &&
@@ -31,11 +33,13 @@ const dateOptions: Intl.DateTimeFormatOptions = {
   month: 'long',
   year: 'numeric',
 };
+
 const dateTimeOptions: Intl.DateTimeFormatOptions = {
   ...dateOptions,
   hour: '2-digit',
   minute: '2-digit',
 };
+
 const dt = (date?: string, withTime = true) =>
   date
     ? new Date(date).toLocaleDateString(
@@ -55,6 +59,7 @@ const Cell = ({
   <td
     onClick={(e) => {
       const text = e.currentTarget.textContent?.trim();
+
       if (text && text !== '—') {
         navigator.clipboard.writeText(text);
         toast.success('Copié');
@@ -71,26 +76,32 @@ const BookingsContent = () => {
   const [exporting, setExporting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<Category | ''>('');
   const [dateFilter, setDateFilter] = useState<Date | undefined>();
+
   const [createdDateFilter, setCreatedDateFilter] = useState<
     Date | undefined
   >();
+
   const { data, isLoading, isError, mutate } = useBookings(page, PAGE_SIZE);
 
   const filtered = useMemo(() => {
     let rows = data?.bookings || [];
+
     if (categoryFilter) {
       rows = rows.filter((b) => b.category === categoryFilter);
     }
+
     if (dateFilter) {
       rows = rows.filter(
         (b) => b.arrivalDate && isSameDay(b.arrivalDate, dateFilter)
       );
     }
+
     if (createdDateFilter) {
       rows = rows.filter(
         (b) => b.createdAt && isSameDay(b.createdAt, createdDateFilter)
       );
     }
+
     return rows;
   }, [data?.bookings, categoryFilter, dateFilter, createdDateFilter]);
 
@@ -149,6 +160,7 @@ const BookingsContent = () => {
           value={categoryFilter}
           onChange={(e) => {
             const { value } = e.target;
+
             if (
               value === '' ||
               value === 'RESTAURANT' ||
@@ -290,4 +302,5 @@ const BookingsPage = () => (
     <BookingsContent />
   </AdminGuard>
 );
+
 export default BookingsPage;

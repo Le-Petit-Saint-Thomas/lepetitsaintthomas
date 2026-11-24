@@ -7,7 +7,7 @@ cd "$repository"
 if [[ $(uname -s) == Linux && $(uname -m) == x86_64 && $(id -u) == 0 ]] && [[ -x /usr/bin/caddy && -x /usr/bin/age ]] \
     && command -v initdb >/dev/null && command -v systemd-analyze >/dev/null && id caddy >/dev/null 2>&1 && id postgres >/dev/null 2>&1; then
   bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh
-  exec pnpm exec vitest run --config packages/lpst-infra/deploy/hetzner/vitest.config.mts
+  exec ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/hetzner/vitest.config.mts
 fi
 test_image="lpst-deployment-tests:$(printf '%s' "$repository" | cksum | cut -d ' ' -f1)"
 builder_options=()

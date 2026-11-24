@@ -18,6 +18,7 @@ export const KenBurnsImage = ({
   ...imgProps
 }: Omit<ImageProps, 'ref'> & { maskImage?: string; initialScale?: number }) => {
   const reduce = useReducedMotion();
+
   return (
     <motion.div
       className="absolute inset-0"

@@ -20,6 +20,7 @@ const STATIC_PATHS = [
 
 const href = (locale: string, path: string) => {
   const prefix = locale === routing.defaultLocale ? '' : `/${locale}`;
+
   return `${BASE}${prefix}${path}`;
 };
 
@@ -27,6 +28,7 @@ const sitemap = (): MetadataRoute.Sitemap => {
   const housingPaths = Object.keys(
     getContent(routing.defaultLocale).housingDetails
   ).map((slug) => `/hebergements/${slug}`);
+
   const paths = [...STATIC_PATHS, ...housingPaths];
 
   return paths.map((path) => ({
@@ -41,4 +43,5 @@ const sitemap = (): MetadataRoute.Sitemap => {
     url: href(routing.defaultLocale, path),
   }));
 };
+
 export default sitemap;

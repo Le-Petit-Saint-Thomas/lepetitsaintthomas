@@ -27,16 +27,20 @@ export const ActivitiesSection = () => {
     const onScroll = () => {
       const line = window.innerHeight * TRIGGER_RATIO;
       let idx = -1;
+
       for (const [i, el] of itemRefs.current.entries()) {
         if (el && el.getBoundingClientRect().top < line) {
           idx = i;
         }
       }
+
       setRevealed(idx);
     };
+
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);

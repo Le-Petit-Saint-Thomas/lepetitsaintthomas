@@ -17,6 +17,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'galleryPage' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -41,12 +42,15 @@ const GalleryPage = async ({
     axis: string;
     rooms: { label: string; anchor: string }[];
   }[] = [];
+
   for (const room of content.galleryByHousing) {
     let group = navGroups.find((g) => g.axis === room.axis);
+
     if (!group) {
       group = { axis: room.axis, rooms: [] };
       navGroups.push(group);
     }
+
     group.rooms.push({ anchor: room.anchor, label: room.label });
   }
 
@@ -95,4 +99,5 @@ const GalleryPage = async ({
     </>
   );
 };
+
 export default GalleryPage;

@@ -45,18 +45,23 @@ export const ParallaxImage = ({
 
   useEffect(() => {
     const el = ref.current;
+
     if (!el) {
       return;
     }
+
     const ro = new ResizeObserver(() => setClipH(el.clientHeight));
     ro.observe(el);
     setClipH(el.clientHeight);
+
     const onResize = () => {
       setVpH(window.innerHeight);
       setVpW(window.innerWidth);
     };
+
     onResize();
     window.addEventListener('resize', onResize);
+
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
@@ -67,13 +72,16 @@ export const ParallaxImage = ({
     offset: ['start end', 'end start'],
     target: ref,
   });
+
   const overflow = Math.round(0.05 * clipH);
   let bpFactor = mobileFactor;
+
   if (vpW >= 1200) {
     bpFactor = 1;
   } else if (vpW >= 810) {
     bpFactor = tabletFactor;
   }
+
   const eff = slope * bpFactor;
   const y = useTransform(scrollYProgress, [0, 1], [-(eff * vpH), eff * clipH]);
 

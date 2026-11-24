@@ -45,6 +45,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta' });
+
   return {
     description: t('description'),
     metadataBase: new URL('https://leclosdupetitsaintthomas.com'),
@@ -84,9 +85,11 @@ const LocaleLayout = async ({
   params: Promise<{ locale: string }>;
 }) => {
   const { locale } = await params;
+
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
+
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'meta' });
 
@@ -157,4 +160,5 @@ const LocaleLayout = async ({
     </html>
   );
 };
+
 export default LocaleLayout;

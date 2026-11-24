@@ -13,6 +13,7 @@ export const HotelsSection = () => {
   const content = getContent(useLocale());
   const t = useTranslations('hotelsSection');
   const tc = useTranslations('common');
+
   return (
     <section
       data-framer-name="Section - Hotels"

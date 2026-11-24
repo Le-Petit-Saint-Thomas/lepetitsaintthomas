@@ -13,6 +13,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'takeaway' });
+
   return {
     alternates: buildAlternates(locale, '/takeaway'),
     description: t('meta.description'),
@@ -40,4 +41,5 @@ const TakeawayPage = async ({
     </>
   );
 };
+
 export default TakeawayPage;

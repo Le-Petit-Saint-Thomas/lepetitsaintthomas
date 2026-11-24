@@ -11,6 +11,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'cgv' });
+
   return {
     alternates: buildAlternates(locale, '/cgv'),
     description: t('metaDescription'),
@@ -57,4 +58,5 @@ const CgvPage = async ({ params }: { params: Promise<{ locale: string }> }) => {
     </LegalLayout>
   );
 };
+
 export default CgvPage;

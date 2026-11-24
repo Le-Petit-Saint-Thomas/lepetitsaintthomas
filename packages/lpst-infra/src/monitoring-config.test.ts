@@ -10,6 +10,7 @@ const enabled = {
   primaryIpImportId: '601',
   serverImportId: '501',
 };
+
 const base = { ...enabled, monitoring: undefined };
 
 describe('invalid monitoring input fails before resource registration', () => {
@@ -25,6 +26,7 @@ describe('invalid monitoring input fails before resource registration', () => {
       sshPublicKey: publicKey(2),
     },
   ];
+
   for (const monitoring of cases) {
     test(`${JSON.stringify(Object.keys(monitoring))}`, () => {
       const r = run({ ...base, monitoring });
@@ -43,22 +45,26 @@ describe('runtime configuration requires verified keys, complete secrets and pai
     runtimeEnabled: true,
     sshHostKey: publicKey(4),
   };
+
   const secrets = {
     monitoringAdminPassword: 'PASSWORD_SENTINEL',
     monitoringSshPrivateKey: 'PRIVATE_KEY_SENTINEL',
     productionMonitoringSshPrivateKey: 'PRODUCTION_KEY_SENTINEL',
   };
+
   for (const name of Object.keys(secrets)) {
     test(`missing ${name}`, () => {
       const remainingSecrets = Object.fromEntries(
         Object.entries(secrets).filter(([key]) => key !== name)
       );
+
       const config = { ...base, ...remainingSecrets, monitoring };
       const result = run(config);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, /Invalid monitoring/u);
     });
   }
+
   test('rejects an incomplete Telegram pair', () => {
     const result = run({
       ...base,
@@ -66,6 +72,7 @@ describe('runtime configuration requires verified keys, complete secrets and pai
       monitoring,
       monitoringTelegramBotToken: 'BOT_TOKEN_SENTINEL',
     });
+
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /telegram pair/u);
   });

@@ -104,13 +104,16 @@ export const generateMetadata = async ({
   const { locale, slug } = await params;
   const content = getContent(locale);
   const hotel = content.housingDetails[slug];
+
   if (!hotel) {
     return { title: 'Hébergement introuvable — Le Clos du Petit Saint Thomas' };
   }
+
   // The whole-property housing shares the site name — don't double the brand.
   const title = hotel.name.includes('Le Clos du Petit Saint Thomas')
     ? hotel.name
     : `${hotel.name} — Le Clos du Petit Saint Thomas`;
+
   return pageMetadata({
     description: hotel.description,
     image: heroImageOverrides.get(slug) ?? hotel.mainImage,
@@ -122,12 +125,15 @@ export const generateMetadata = async ({
 
 const getHotelImages = (slug: string, hotel: HousingDetail) => {
   const heroImage = heroImageOverrides.get(slug) ?? hotel.mainImage;
+
   const staggeredGallery =
     staggeredGalleryOverrides.get(slug) ?? hotel.galleryImages.slice(0, 3);
+
   const roomsImage =
     roomsImageOverrides.get(slug) ??
     hotel.galleryImages[0]?.src ??
     hotel.mainImage;
+
   const designToneImage = designToneOverrides.get(slug);
   const heroInitialScale = heroZoomOverrides.get(slug) ?? 1.2;
 
@@ -145,6 +151,7 @@ const HotelDetailPage = async ({ params }: { params: Promise<Params> }) => {
   setRequestLocale(locale);
   const content = getContent(locale);
   const hotel = content.housingDetails[slug];
+
   if (!hotel) {
     notFound();
   }
@@ -464,4 +471,5 @@ const HotelDetailPage = async ({ params }: { params: Promise<Params> }) => {
     </>
   );
 };
+
 export default HotelDetailPage;

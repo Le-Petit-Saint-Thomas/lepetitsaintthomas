@@ -32,6 +32,7 @@ const FormField = ({
 }: FieldProps) => {
   const sharedClassName =
     'border-b border-ink/30 bg-transparent px-0 py-4 font-sans text-[16px] font-normal leading-[19.2px] text-ink outline-none transition-colors placeholder:text-ink/40 focus:border-ink';
+
   return (
     <label className="flex flex-col">
       <FieldLabel label={label} required={required} />

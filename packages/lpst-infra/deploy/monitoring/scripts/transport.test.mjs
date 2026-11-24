@@ -26,6 +26,7 @@ test(
   () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuma-transport-'));
     const name = `lpst-ssh-test-${randomUUID()}`;
+
     const env = {
       ...Object.fromEntries(
         Object.entries(process.env).filter(
@@ -37,6 +38,7 @@ test(
       PULUMI_CONFIG_PASSPHRASE: 'isolated-fixture-only',
       PULUMI_HOME: join(dir, 'home'),
     };
+
     const run = (command, args) =>
       spawnSync(command, args, {
         cwd: dir,
@@ -45,11 +47,14 @@ test(
         maxBuffer: 4 * 1024 * 1024,
         timeout: 180_000,
       });
+
     const cli = (args) =>
       run('pulumi', ['--non-interactive', '--color', 'never', ...args]);
+
     try {
       mkdirSync(env.PULUMI_HOME, { mode: 0o700 });
       mkdirSync(join(dir, 'backend'), { mode: 0o700 });
+
       for (const file of ['client', 'wrong']) {
         assert.equal(
           run('ssh-keygen', [
@@ -64,6 +69,7 @@ test(
           0
         );
       }
+
       docker(
         'run',
         '-d',
@@ -78,9 +84,11 @@ test(
         '-ec',
         'mkdir -p /run/sshd /root/.ssh; chmod 700 /root/.ssh; cp /client.pub /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; ssh-keygen -A >/dev/null; exec /usr/sbin/sshd -D -e -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password'
       );
+
       const port = JSON.parse(docker('inspect', name))[0].NetworkSettings.Ports[
         '22/tcp'
       ][0].HostPort;
+
       const key = docker(
         'exec',
         name,
@@ -90,6 +98,7 @@ test(
         .split(' ')
         .slice(0, 2)
         .join(' ');
+
       writeFileSync(join(dir, 'trusted-key'), key);
       writeFileSync(
         join(dir, 'Pulumi.yaml'),
@@ -103,6 +112,7 @@ test(
         new URL('../../../node_modules', import.meta.url).pathname,
         join(dir, 'node_modules')
       );
+
       const optionsResult = spawnSync(
         process.execPath,
         [
@@ -123,6 +133,7 @@ test(
           timeout: 30_000,
         }
       );
+
       assert.equal(optionsResult.status, 0, 'Actual runtime options must load');
       writeFileSync(
         join(dir, 'runtime-options.json'),

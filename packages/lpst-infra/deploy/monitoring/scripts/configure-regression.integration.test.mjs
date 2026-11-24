@@ -22,6 +22,7 @@ const { join } = nodePath;
 
 const definitionsPath = new URL('../monitors.json', import.meta.url).pathname;
 const definitions = JSON.parse(readFileSync(definitionsPath, 'utf-8'));
+
 const options = (f) => ({
   credentials: {
     password: fixturePassword,
@@ -36,6 +37,7 @@ const options = (f) => ({
   manifestFile: join(f.root, 'managed.json'),
   url: f.url,
 });
+
 const ownerHash = (f) =>
   docker(
     'run',
@@ -49,12 +51,15 @@ const ownerHash = (f) =>
     '/data/kuma.db',
     'select password from user where username="maxime";'
   );
+
 const gatewayConnections = (f) =>
   docker('logs', f.gatewayId)
     .split('\n')
     .filter((line) => line === 'client-connected').length;
+
 const waitForWorkerConnection = async (worker, f, previousConnections) => {
   const deadline = Date.now() + 10_000;
+
   while (Date.now() < deadline) {
     assert.equal(
       worker.exitCode,
@@ -66,17 +71,22 @@ const waitForWorkerConnection = async (worker, f, previousConnections) => {
       null,
       'Configuration client was killed before connecting'
     );
+
     if (gatewayConnections(f) > previousConnections) {
       return;
     }
+
     await delay(20);
   }
+
   assert.fail('Configuration client did not reach the fixture gateway');
 };
+
 test('a killed configuration client releases its lock without changing managed identities', async () => {
   const f = await startKumaFixture();
   let paused = false;
   let worker;
+
   try {
     const o = options(f);
     const initial = await reconcileKuma(o);
@@ -84,10 +94,12 @@ test('a killed configuration client releases its lock without changing managed i
     docker('pause', f.containerId);
     paused = true;
     const connectionsBefore = gatewayConnections(f);
+
     // Make slow client startup reproducible instead of relying on CI scheduling.
     const delayedStartup = `data:text/javascript,${encodeURIComponent(
       'await new Promise(resolve => setTimeout(resolve, 500));'
     )}`;
+
     worker = spawn(
       process.execPath,
       [
@@ -122,23 +134,30 @@ test('a killed configuration client releases its lock without changing managed i
     if (worker?.exitCode === null && worker.signalCode === null) {
       worker.kill('SIGKILL');
     }
+
     if (paused) {
       docker('unpause', f.containerId);
     }
+
     await stopKumaFixture(f);
   }
 });
+
 test('same-ID managed changes invalidate the effective configuration fingerprint', async () => {
   const f = await startKumaFixture();
+
   try {
     const o = options(f);
     const initial = await reconcileKuma(o);
+
     const fingerprint = () =>
       JSON.parse(readFileSync(o.manifestFile, 'utf-8')).configurationSha256;
+
     const first = fingerprint();
     assert.match(first, /^[a-f0-9]{64}$/u);
     await reconcileKuma(o);
     assert.equal(fingerprint(), first);
+
     const changed = await reconcileKuma({
       ...o,
       credentials: { ...o.credentials, productionIpv4: '203.0.113.20' },
@@ -152,9 +171,11 @@ test('same-ID managed changes invalidate the effective configuration fingerprint
           : d
       ),
     });
+
     assert.deepEqual(changed.monitorIds, initial.monitorIds);
     const second = fingerprint();
     assert.notEqual(second, first);
+
     const rotated = await reconcileKuma({
       ...o,
       credentials: {
@@ -165,12 +186,15 @@ test('same-ID managed changes invalidate the effective configuration fingerprint
         },
       },
     });
+
     assert.equal(rotated.notificationId, initial.notificationId);
     const third = fingerprint();
     assert.notEqual(third, first);
+
     const withoutTelegram = Object.fromEntries(
       Object.entries(o.credentials).filter(([name]) => name !== 'telegram')
     );
+
     await reconcileKuma({ ...o, credentials: withoutTelegram });
     assert.equal(fingerprint(), third);
     assert.doesNotMatch(

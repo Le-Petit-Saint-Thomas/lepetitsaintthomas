@@ -20,11 +20,13 @@ interface BannerProps {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+
 // Bundle banner image wrapper mask: fades the image to 50% alpha at the BOTTOM,
 // revealing the dark section background (#170f0b) — a bottom vignette behind the
 // subtitle. CSS `0deg` points up, so `to top` here: 0.5 alpha at bottom -> 1 at top.
 const BANNER_MASK =
   'linear-gradient(to top, rgba(0,0,0,0.5) 0%, rgba(0,0,0,1) 100%)';
+
 // Bundle banner big words: opacity 0->1 + filter blur(10px)->blur(0px), 1.2s,
 // ease-out, NO translate. Stacked/column words stagger 200ms (each is a line).
 const blurWord = {
@@ -36,9 +38,11 @@ const wordAlignment = (index: number, count: number): string => {
   if (index === 0) {
     return 'text-left';
   }
+
   if (index === count - 1) {
     return 'text-right';
   }
+
   return 'text-center';
 };
 
@@ -97,6 +101,7 @@ export const BannerSection = ({
     '--sub-w-md': `${subMd}px`,
     '--sub-w-phone': `${subPhone}px`,
   };
+
   return (
     <section
       data-framer-name="Section - Banner"
@@ -142,6 +147,7 @@ export const BannerSection = ({
           ) : (
             bigWords.map((w, i) => {
               const align = wordAlignment(i, bigWords.length);
+
               return (
                 <div key={i} className={`w-full md:flex-1 ${align}`}>
                   {word(w, i * 0.2, i >= italicWord)}

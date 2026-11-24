@@ -19,6 +19,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'contactPage' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -46,6 +47,7 @@ const ContactItem = ({
       </div>
     );
   }
+
   return (
     <div className="flex flex-row items-baseline gap-3">
       <p className="text-cream-4 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
@@ -65,6 +67,7 @@ const ContactPage = async ({
   setRequestLocale(locale);
   const content = getContent(locale);
   const t = await getTranslations('contactPage');
+
   return (
     <>
       <Nav />
@@ -174,4 +177,5 @@ const ContactPage = async ({
     </>
   );
 };
+
 export default ContactPage;

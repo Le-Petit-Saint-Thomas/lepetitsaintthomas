@@ -17,17 +17,21 @@ import { test } from 'vitest';
 const { join, resolve } = nodePath;
 
 const script = resolve(import.meta.dirname, './check-host.sh');
+
 const executable = (name, source) => {
   writeFileSync(name, `#!/bin/bash\n${source}\n`);
   chmodSync(name, 0o755);
 };
+
 const fixture = (t, marker = '1999994600\n') => {
   assert.ok(existsSync(script), 'host monitoring command is required');
   const root = mkdtempSync(join(tmpdir(), 'lpst-host-health-'));
   t.onTestFinished(() => rmSync(root, { force: true, recursive: true }));
+
   for (const name of ['state', 'scripts', 'bin']) {
     mkdirSync(join(root, name));
   }
+
   if (marker !== null) {
     writeFileSync(join(root, 'state/last-backup-success'), marker);
   }
@@ -49,6 +53,7 @@ const fixture = (t, marker = '1999994600\n') => {
     join(root, 'scripts/check-service.sh'),
     'echo "$1" >> "$LPST_ROOT/checks"; [[ $1 != "${FAILED_SERVICE:-none}" ]]'
   );
+
   return {
     root,
     run: (overrides) =>

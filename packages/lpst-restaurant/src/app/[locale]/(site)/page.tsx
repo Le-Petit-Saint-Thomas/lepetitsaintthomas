@@ -17,6 +17,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta' });
+
   // `meta.title` already carries the brand ("… — Restaurant gastronomique …"),
   // so emit it as `absolute` to bypass the `%s — SITE_NAME` template the root
   // layout would otherwise append, which doubled the brand in the home <title>.
@@ -98,4 +99,5 @@ const HomePage = async ({
     </>
   );
 };
+
 export default HomePage;

@@ -24,17 +24,20 @@ export const HREFLANG = {
  */
 export const localizedPath = (locale: string, path: string): string => {
   const clean = path === '/' ? '' : path;
+
   // Default locale lives at the bare path; "" for home resolves to the slash-free
   // root so the canonical and the sitemap <loc> agree exactly.
   if (locale === routing.defaultLocale) {
     return clean === '' ? '/' : clean;
   }
+
   return `/${locale}${clean}`;
 };
 
 /** Like localizedPath but with no trailing slash on the root (for absolute URLs). */
 const localizedPathForUrl = (locale: string, path: string): string => {
   const p = localizedPath(locale, path);
+
   return p === '/' ? '' : p;
 };
 
@@ -48,10 +51,13 @@ export const localizedUrl = (locale: string, path: string): string =>
  */
 export const hreflangUrls = (path: string): HreflangUrls => {
   const languages: HreflangUrls = {};
+
   for (const loc of routing.locales) {
     languages[HREFLANG[loc] ?? loc] = localizedUrl(loc, path);
   }
+
   languages['x-default'] = localizedUrl(routing.defaultLocale, path);
+
   return languages;
 };
 
@@ -66,10 +72,13 @@ export const buildAlternates = (
   path: string
 ): Metadata['alternates'] => {
   const languages: HreflangUrls = {};
+
   for (const loc of routing.locales) {
     languages[HREFLANG[loc] ?? loc] = localizedPath(loc, path);
   }
+
   languages['x-default'] = localizedPath(routing.defaultLocale, path);
+
   return {
     canonical: localizedPath(locale, path),
     languages,

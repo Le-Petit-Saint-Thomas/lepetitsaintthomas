@@ -11,6 +11,7 @@ export const localeAlternates = (locale: string, path: string) => {
   const clean = path === '/' ? '' : path;
   const fr = `${BASE}${clean}`;
   const en = `${BASE}/en${clean}`;
+
   return {
     canonical: locale === 'fr' ? fr : en,
     languages: { en, fr, 'x-default': fr },
@@ -38,6 +39,7 @@ export const pageMetadata = ({
   image?: string;
 }): Metadata => {
   const alternates = localeAlternates(locale, path);
+
   return {
     alternates,
     description,

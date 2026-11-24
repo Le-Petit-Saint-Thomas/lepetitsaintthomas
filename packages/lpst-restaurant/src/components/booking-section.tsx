@@ -24,8 +24,10 @@ const toggle = (active: boolean) =>
 export const BookingSection = () => {
   const t = useTranslations('booking');
   const params = useSearchParams();
+
   const initial =
     params?.get('type') === 'catering' ? 'catering' : 'restaurant';
+
   const [formType, setFormType] = useState<FormType>(initial);
 
   return (

@@ -19,6 +19,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'offer' });
+
   return {
     alternates: buildAlternates(locale, '/offer'),
     description: t('meta.description'),
@@ -131,10 +132,12 @@ const OfferPage = async ({
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {COFFRETS.map((c, i) => {
             const isSurMesure = c.key === 'surMesure';
+
             // SAFETY: the three fixed coffret catalogs have item arrays with title/optional detail fields; surMesure has no item array.
             const items = isSurMesure
               ? undefined
               : (t.raw(`coffrets.${c.key}.items`) as CoffretItem[]);
+
             return (
               <CoffretCard
                 key={c.key}
@@ -166,4 +169,5 @@ const OfferPage = async ({
     </>
   );
 };
+
 export default OfferPage;

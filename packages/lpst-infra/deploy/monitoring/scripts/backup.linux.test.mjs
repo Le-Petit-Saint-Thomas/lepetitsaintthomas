@@ -19,14 +19,18 @@ import { test } from 'vitest';
 const { join } = nodePath;
 
 const scripts = new URL('./', import.meta.url).pathname;
+
 const run = (cmd, args = [], options = {}) =>
   spawnSync(cmd, args, { encoding: 'utf-8', ...options });
+
 test('WAL snapshot decrypts with committed records and plaintext is cleaned', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kuma-wal-'));
+
   try {
     for (const name of ['data', 'runtime', 'state', 'backups']) {
       mkdirSync(join(root, name));
     }
+
     writeFileSync(join(root, 'runtime', 'release-lock.json'), '{}');
     writeFileSync(join(root, 'compose.yaml'), 'services: {}');
     const key = run('age-keygen', [], { input: '' });
@@ -34,12 +38,15 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
     const identity = join(root, 'identity');
     writeFileSync(identity, key.stdout, { mode: 0o600 });
     const recipient = run('age-keygen', ['-y', identity]).stdout.trim();
+
     const py =
       "import sqlite3,sys,time;db=sqlite3.connect(sys.argv[1]);db.execute('pragma journal_mode=wal');db.execute('create table sample(value text)');db.execute(\"insert into sample values ('committed-in-wal')\");db.commit();print('ready',flush=True);time.sleep(30)";
+
     // Keep WAL writer open while the real backup CLI snapshots it.
     const writer = spawn('python3', ['-c', py, join(root, 'data/kuma.db')]);
     await once(writer.stdout, 'data');
     assert.ok(lstatSync(join(root, 'data/kuma.db-wal')).size > 0);
+
     const result = run(
       'bash',
       [`${scripts}backup.sh`, join(root, 'backups'), recipient],
@@ -47,13 +54,16 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
         env: { ...process.env, LPST_MONITORING_ROOT: root },
       }
     );
+
     assert.equal(result.status, 0, result.stderr);
     const archive = result.stdout.trim();
     assert.ok(lstatSync(archive).size > 0);
     writer.kill();
+
     const decrypted = run('age', ['-d', '-i', identity, archive], {
       encoding: null,
     });
+
     assert.equal(decrypted.status, 0);
     const restore = join(root, 'restore');
     mkdirSync(restore);
@@ -64,10 +74,12 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
       }).status,
       0
     );
+
     const sql = run('sqlite3', [
       join(restore, 'data/kuma.db'),
       'pragma integrity_check; select value from sample;',
     ]);
+
     assert.equal(sql.stdout.trim(), 'ok\ncommitted-in-wal');
     assert.equal(
       readdirSync(join(root, 'state')).some((name) =>
@@ -94,6 +106,7 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
       '#!/bin/bash\ncat >/dev/null\nprintf partial\ntouch "$READY"\nsleep 60\n',
       { mode: 0o755 }
     );
+
     const interrupted = spawn(
       'bash',
       [`${scripts}backup.sh`, join(root, 'backups'), recipient],
@@ -108,6 +121,7 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
         stdio: 'ignore',
       }
     );
+
     for (let n = 0; n < 100; n += 1) {
       try {
         lstatSync(signal);
@@ -115,8 +129,10 @@ test('WAL snapshot decrypts with committed records and plaintext is cleaned', as
       } catch {
         // The fixture can be unavailable during startup; retry until the bounded deadline.
       }
+
       await delay(50);
     }
+
     assert.ok(lstatSync(signal));
     const exited = once(interrupted, 'exit');
     process.kill(-interrupted.pid, 'SIGTERM');

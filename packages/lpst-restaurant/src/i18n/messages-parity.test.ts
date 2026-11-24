@@ -16,9 +16,11 @@ const isMessageValue = (value: unknown): value is MessageValue => {
   ) {
     return true;
   }
+
   if (Array.isArray(value)) {
     return value.every(isMessageValue);
   }
+
   return (
     typeof value === 'object' && Object.values(value).every(isMessageValue)
   );
@@ -29,9 +31,11 @@ const isMessageObject = (value: MessageValue): value is MessageObject =>
 
 const read = (p: string): MessageObject => {
   const value: unknown = JSON.parse(fs.readFileSync(p, 'utf-8'));
+
   if (!isMessageValue(value) || !isMessageObject(value)) {
     throw new Error(`Expected a message object in ${p}`);
   }
+
   return value;
 };
 
@@ -42,20 +46,24 @@ type MessageValue =
   | null
   | MessageObject
   | MessageValue[];
+
 interface MessageObject {
   [key: string]: MessageValue;
 }
 
 const keysOf = (obj: MessageObject, prefix = ''): string[] => {
   const out: string[] = [];
+
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
+
     if (isMessageObject(v)) {
       out.push(...keysOf(v, key));
     } else {
       out.push(key);
     }
   }
+
   return out.toSorted();
 };
 

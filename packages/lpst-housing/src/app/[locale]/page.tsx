@@ -22,6 +22,7 @@ export const generateMetadata = async ({
 }): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'homePage' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -72,4 +73,5 @@ const Home = async ({ params }: { params: Promise<{ locale: string }> }) => {
     </>
   );
 };
+
 export default Home;

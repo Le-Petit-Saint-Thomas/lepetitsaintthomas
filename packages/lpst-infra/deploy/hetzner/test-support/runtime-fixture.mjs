@@ -16,24 +16,29 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const runtime = fileURLToPath(new URL('../', import.meta.url));
+
 const repositories = {
   admin: 'lepetitsaintthomas/web-admin',
   backend: 'lepetitsaintthomas/backend',
   housing: 'lepetitsaintthomas/web-housing',
   restaurant: 'lepetitsaintthomas/web-restaurant',
 };
+
 const image = (service, digit) =>
   `${repositories[service]}@sha256:${digit.repeat(64)}`;
+
 const previous = {
   ADMIN_IMAGE: image('admin', '3'),
   BACKEND_IMAGE: image('backend', '1'),
   HOUSING_IMAGE: image('housing', '4'),
   RESTAURANT_IMAGE: image('restaurant', '2'),
 };
+
 const refsText = (refs) =>
   Object.entries(refs)
     .map(([key, value]) => `${key}=${value}\n`)
     .join('');
+
 const parseRefs = (text) =>
   Object.fromEntries(
     text
@@ -229,11 +234,13 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     for (const cleanUpFixture of cleanup.toReversed()) {
       await cleanUpFixture();
     }
+
     await rm(root, { force: true, recursive: true });
   });
   await chmod(root, 0o755);
   await writeFile(`${root}/calls.jsonl`, '', { mode: 0o666 });
   await chmod(`${root}/calls.jsonl`, 0o666);
+
   for (const name of [
     'env',
     'scripts',
@@ -244,6 +251,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
   ]) {
     await mkdir(path.join(root, name), { recursive: true });
   }
+
   for (const service of [
     'backend',
     'postgres',
@@ -256,6 +264,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
       'FIXTURE_ONLY=not-a-secret\n'
     );
   }
+
   await writeFile(
     path.join(root, 'data/postgres', 'sentinel'),
     'database must survive'
@@ -272,6 +281,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
   await writeFile(path.join(root, 'compose.yaml'), 'old compose\n');
   await writeFile(path.join(root, 'Caddyfile'), 'old Caddy\n');
   await writeFile(path.join(root, 'host-Caddyfile'), 'old Caddy\n');
+
   for (const name of [
     'deploy-service.sh',
     'apply-config.sh',
@@ -290,6 +300,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     // root installer only on these disposable copies, never on the source tree.
     await chown(destination, 0, 0);
   }
+
   for (const command of [
     'docker',
     'curl',
@@ -305,12 +316,14 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
       { mode: 0o755 }
     );
   }
+
   await writeFile(
     `${root}/env/backup.env`,
     'BACKUP_ENDPOINT=https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com\nBACKUP_REGION=auto\nBACKUP_BUCKET=lpst-db-backups\nBACKUP_ACCESS_KEY_ID=backup-fixture-id\nBACKUP_SECRET_ACCESS_KEY=backup-fixture-secret\nAGE_BACKUP_RECIPIENT=age1fixture-only\n',
     { mode: 0o600 }
   );
   await writeFile(`${root}/identity`, 'fixture identity', { mode: 0o600 });
+
   const env = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(
@@ -326,6 +339,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     LPST_ROOT: root,
     PATH: `${root}/bin:${process.env.PATH}`,
   };
+
   // Child-process completion is a callback API; keep error and close events on this Promise bridge.
   const start = (name, args = [], overrides = {}) => {
     const child = spawn('bash', [path.join(root, 'scripts', name), ...args], {
@@ -333,29 +347,36 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
       env: { ...env, ...overrides },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+
     let stderr = '';
     let stdout = '';
     child.stdout.on('data', (data) => (stdout += data));
     child.stderr.on('data', (data) => (stderr += data));
+
     const result = new Promise((resolve, reject) => {
       child.on('error', reject);
       child.on('close', (code, signal) =>
         resolve({ code, signal, stderr, stdout })
       );
     });
+
     return { child, result };
   };
+
   const calls = async () => {
     if (!existsSync(env.FAKE_CALLS)) {
       return [];
     }
+
     const recorded = await readFile(env.FAKE_CALLS, 'utf-8');
+
     return recorded
       .trim()
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   };
+
   return {
     beforeCleanup: (callback) => cleanup.push(callback),
     calls,
@@ -376,6 +397,7 @@ const stage = async (
   await mkdir(`${directory}/scripts`);
   await writeFile(`${directory}/compose.yaml`, compose);
   await writeFile(`${directory}/Caddyfile`, caddy);
+
   for (const name of [
     'deploy-service.sh',
     'apply-config.sh',
@@ -385,9 +407,11 @@ const stage = async (
   ]) {
     await copyFile(`${f.root}/scripts/${name}`, `${directory}/scripts/${name}`);
   }
+
   if (refs) {
     await writeFile(`${directory}/image-refs.env`, refsText(previous));
   }
+
   return directory;
 };
 

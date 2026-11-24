@@ -29,9 +29,12 @@ const Chrome = ({ children }: { children: React.ReactNode }) => {
     if (!drawerOpen) {
       return;
     }
+
     const onKey = (e: KeyboardEvent) =>
       e.key === 'Escape' && setDrawerOpen(false);
+
     window.addEventListener('keydown', onKey);
+
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
 

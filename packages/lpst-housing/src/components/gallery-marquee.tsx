@@ -30,11 +30,14 @@ export const GalleryMarquee = ({
     if (reduce) {
       return;
     }
+
     const center = window.innerWidth / 2;
+
     for (const el of itemRefs.current) {
       if (!el) {
         continue;
       }
+
       const r = el.getBoundingClientRect();
       const dist = Math.abs(r.left + r.width / 2 - center);
       const pitch = el.offsetWidth + 10;

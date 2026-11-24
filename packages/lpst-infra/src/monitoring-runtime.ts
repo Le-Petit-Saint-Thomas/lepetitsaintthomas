@@ -25,20 +25,25 @@ const entrypoint = (
   execute: string
 ): string => {
   const names = Object.keys(files).toSorted();
+
   return `set -eu\numask 077\nwork=$(mktemp -d ${base}/state/pulumi.XXXXXX)\ntrap 'rm -rf "$work"' EXIT\ncat > "$work/bundle.json"\npython3 - "$work/bundle.json" "$work" <<'LPST_STAGE'\nimport json,sys,hashlib,os\nfrom pathlib import Path\nbundle=json.loads(Path(sys.argv[1]).read_text()); files=bundle['files']; root=Path(sys.argv[2])/'payload'\nif sorted(files)!=${JSON.stringify(names)}: raise RuntimeError('unexpected artifact names')\nrows=''.join(name+'\\0'+hashlib.sha256(files[name].encode()).hexdigest()+'\\n' for name in sorted(files))\nif hashlib.sha256(rows.encode()).hexdigest()!='${sha}': raise RuntimeError('artifact digest mismatch')\nfor name,value in files.items():\n p=root/name; p.parent.mkdir(parents=True,exist_ok=True,mode=0o700);p.write_text(value);os.chmod(p,0o600)\nLPST_STAGE\n${execute}\n`;
 };
+
 export const createMonitoringRuntime = (
   config: MonitoringConfig,
   host: MonitoringHost,
   productionHost: MonitoringHost
 ): void => {
   const { runtime } = config;
+
   if (!runtime) {
     return;
   }
+
   const artifacts = readMonitoringArtifacts();
   const mode = runtime.published ? 'published' : 'private';
   const generation = `# LPST reconciliation generation ${runtime.reconcileGeneration}\n`;
+
   const operation =
     generation +
     entrypoint(
@@ -47,6 +52,7 @@ export const createMonitoringRuntime = (
       artifacts.payloadSha256,
       `timeout --signal=TERM --kill-after=10 600 bash "$work/payload/scripts/reconcile.sh" ${artifacts.payloadSha256} ${mode} < "$work/bundle.json"`
     );
+
   const stdin = pulumi.secret(
     pulumi
       .all([
@@ -70,6 +76,7 @@ export const createMonitoringRuntime = (
         })
       )
   );
+
   const opts: pulumi.CustomResourceOptions = {
     additionalSecretOutputs: ['stdout', 'stderr'],
     customTimeouts: { create: '12m', update: '12m' },
@@ -79,6 +86,7 @@ export const createMonitoringRuntime = (
     protect: true,
     retainOnDelete: true,
   };
+
   const result = new command.remote.Command(
     'lpst-kuma-runtime',
     {
@@ -99,13 +107,16 @@ export const createMonitoringRuntime = (
     },
     opts
   );
+
   const files = Object.fromEntries(
     Object.entries(artifacts.files)
       .filter(([name]) => name.startsWith('production/'))
       .map(([name, value]) => [name.slice('production/'.length), value])
   );
+
   // The heartbeat payload has its own canonical digest, independent of secrets.
   const productionSha = canonicalSha(files);
+
   const pulseOperation =
     generation +
     entrypoint(
@@ -114,6 +125,7 @@ export const createMonitoringRuntime = (
       productionSha,
       `python3 - "$work/bundle.json" "$work/push.json" <<'LPST_PUSH'\nimport json,sys,os\nfrom pathlib import Path\nbundle=json.loads(Path(sys.argv[1]).read_text());Path(sys.argv[2]).write_text(json.dumps({'pushUrl':bundle['pushUrl']}));os.chmod(sys.argv[2],0o600)\nLPST_PUSH\ntimeout --signal=TERM --kill-after=10 120 bash "$work/payload/install.sh" "$work/payload" "$work/push.json" ${runtime.published ? 'active' : 'inactive'} </dev/null`
     );
+
   new command.remote.Command(
     'lpst-kuma-production-pulse',
     {

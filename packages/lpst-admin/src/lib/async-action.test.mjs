@@ -10,6 +10,7 @@ test('an admin action clears its pending state after success', async () => {
   await runSettledAction(
     () => {
       events.push('request');
+
       return Promise.resolve();
     },
     () => events.push('settled')

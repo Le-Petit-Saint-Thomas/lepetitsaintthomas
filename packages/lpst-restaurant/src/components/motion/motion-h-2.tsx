@@ -26,6 +26,7 @@ const wordVariants = {
 };
 
 const isText = (value: ReactNode): value is string => typeof value === 'string';
+
 const isNumber = (value: ReactNode): value is number =>
   typeof value === 'number';
 
@@ -33,16 +34,21 @@ const childrenToText = (node: ReactNode): string | null => {
   if (isText(node)) {
     return node;
   }
+
   if (isNumber(node)) {
     return String(node);
   }
+
   if (Array.isArray(node)) {
     const parts = node.map(childrenToText);
+
     if (parts.some((p) => p === null)) {
       return null;
     }
+
     return parts.join(' ');
   }
+
   return null;
 };
 
@@ -54,11 +60,13 @@ export const MotionH2 = ({
   staggerWords = true,
 }: Props) => {
   const reduce = useReducedMotion();
+
   const alignment = {
     center: 'text-center',
     left: 'text-left',
     right: 'text-right',
   };
+
   const alignClass = alignment[align];
   // Goudy display serif (italic-only) — the restaurant's editorial heading style.
   const headingClass = `block w-full font-serif italic font-normal text-foreground text-[34px] leading-[1.05] md:text-[52px] lg:text-[64px] ${alignClass} ${className ?? ''}`;
@@ -80,6 +88,7 @@ export const MotionH2 = ({
   }
 
   const words = text.split(/\s+/u).filter(Boolean);
+
   return (
     <motion.h2
       className={headingClass}

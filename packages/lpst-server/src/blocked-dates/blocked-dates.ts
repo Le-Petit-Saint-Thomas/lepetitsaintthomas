@@ -1,0 +1,242 @@
+// The days the restaurant takes no booking (holidays): one row per day,
+// written and read as `YYYY-MM-DD`. The weekly closures are not rows here
+// but the service table in src/booking/service-hours.ts.
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+
+import { invalid, ValidationFailed } from '#app/http.ts';
+import type { Issue } from '#app/http.ts';
+import { Drizzle } from '#shared/database.ts';
+import { isCalendarDate } from '#shared/fields.ts';
+import { blockedDate } from '#shared/schema.ts';
+
+/** A range may not expand past a year: a typo must not write decades. */
+export const MAX_RANGE_DAYS = 366;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const expandRange = (from: string, to: string): string[] => {
+  const end = Date.parse(`${to}T00:00:00.000Z`);
+  const days: string[] = [];
+
+  for (let day = Date.parse(`${from}T00:00:00.000Z`); day <= end; day += MS_PER_DAY) {
+    days.push(new Date(day).toISOString().slice(0, 10));
+  }
+
+  return days;
+};
+
+const dateOf = (
+  body: Record<string, unknown>,
+  name: string,
+  issues: Issue[]
+): string | undefined => {
+  const value = body[name];
+
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) {
+    issues.push({ message: 'Date must be in YYYY-MM-DD format', path: [name] });
+
+    return undefined;
+  }
+
+  if (!isCalendarDate(value)) {
+    issues.push({ message: 'Invalid calendar date', path: [name] });
+
+    return undefined;
+  }
+
+  return value;
+};
+
+const checked = (issues: readonly Issue[]) =>
+  issues.length === 0 ? Effect.void : Effect.fail(new ValidationFailed({ issues }));
+
+export interface BlockedDatesService {
+  /** Blocks one day, a list of days or a range; days already blocked stay. */
+  readonly block: (body: Record<string, unknown>) => Effect.Effect<
+    {
+      readonly blocked: number;
+      readonly dates: readonly string[];
+      readonly requested: number;
+    },
+    ValidationFailed
+  >;
+  readonly list: (range: Record<string, unknown>) => Effect.Effect<
+    {
+      readonly blockedDates: readonly {
+        readonly date: string;
+        readonly reason: string | null;
+      }[];
+    },
+    ValidationFailed
+  >;
+  readonly unblock: (
+    date: string
+  ) => Effect.Effect<{ readonly date: string; readonly removed: boolean }, ValidationFailed>;
+}
+
+export class BlockedDates extends Context.Service<BlockedDates, BlockedDatesService>()(
+  'lpst-server/blocked-dates/BlockedDates'
+) {}
+
+export const BlockedDatesLive = Layer.effect(
+  BlockedDates,
+  Effect.gen(function* BlockedDatesLive() {
+    const db = yield* Drizzle;
+
+    return {
+      block: (body) =>
+        Effect.gen(function* block() {
+          const issues: Issue[] = [];
+          const date = dateOf(body, 'date', issues);
+          const from = dateOf(body, 'from', issues);
+          const to = dateOf(body, 'to', issues);
+          const listed = body['dates'];
+          const dates: string[] = [];
+
+          if (listed !== undefined) {
+            if (!Array.isArray(listed) || listed.length === 0) {
+              issues.push({
+                message: 'Expected at least one date',
+                path: ['dates'],
+              });
+            } else {
+              for (const [position, value] of listed.entries()) {
+                if (typeof value === 'string' && isCalendarDate(value)) {
+                  dates.push(value);
+                } else {
+                  issues.push({
+                    message: 'Invalid calendar date',
+                    path: ['dates', position],
+                  });
+                }
+              }
+            }
+          }
+
+          const { reason } = body;
+
+          if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 255)) {
+            issues.push({
+              message: 'Expected at most 255 characters',
+              path: ['reason'],
+            });
+          }
+
+          yield* checked(issues);
+
+          const hasRange = body['from'] !== undefined || body['to'] !== undefined;
+
+          if (date === undefined && listed === undefined && !hasRange) {
+            return yield* invalid('Provide one of: date, dates[], or a from/to range');
+          }
+
+          if (hasRange && (from === undefined || to === undefined)) {
+            return yield* invalid('A range requires both from and to', [
+              from === undefined ? 'from' : 'to',
+            ]);
+          }
+
+          const requested = new Set<string>(dates);
+
+          if (date !== undefined) {
+            requested.add(date);
+          }
+
+          if (from !== undefined && to !== undefined) {
+            if (from > to) {
+              return yield* invalid('from must be on or before to', ['from']);
+            }
+
+            const range = expandRange(from, to);
+
+            if (range.length > MAX_RANGE_DAYS) {
+              return yield* invalid(`Range is too large (max ${MAX_RANGE_DAYS} days)`, ['to']);
+            }
+
+            for (const day of range) {
+              requested.add(day);
+            }
+          }
+
+          const days = [...requested].toSorted();
+          const trimmed = typeof reason === 'string' ? reason.trim() : '';
+
+          const created = yield* db
+            .insert(blockedDate)
+            .values(
+              days.map((day) => ({
+                date: day,
+                reason: trimmed === '' ? null : trimmed,
+              }))
+            )
+            .onConflictDoNothing()
+            .returning({ id: blockedDate.id })
+            .pipe(Effect.orDie);
+
+          yield* Effect.logInfo('Blocked dates', {
+            created: created.length,
+            requested: days.length,
+          });
+
+          return {
+            blocked: created.length,
+            dates: days,
+            requested: days.length,
+          };
+        }),
+
+      list: (range) =>
+        Effect.gen(function* list() {
+          const issues: Issue[] = [];
+          const from = dateOf(range, 'from', issues);
+          const to = dateOf(range, 'to', issues);
+
+          yield* checked(issues);
+
+          if (from !== undefined && to !== undefined && from > to) {
+            return yield* invalid('from must be on or before to', ['from']);
+          }
+
+          const rows = yield* db
+            .select({ date: blockedDate.date, reason: blockedDate.reason })
+            .from(blockedDate)
+            .where(
+              and(
+                from === undefined ? undefined : gte(blockedDate.date, from),
+                to === undefined ? undefined : lte(blockedDate.date, to)
+              )
+            )
+            .orderBy(asc(blockedDate.date))
+            .pipe(Effect.orDie);
+
+          return { blockedDates: rows };
+        }),
+
+      unblock: (date) =>
+        Effect.gen(function* unblock() {
+          const issues: Issue[] = [];
+          const day = dateOf({ date }, 'date', issues);
+
+          yield* checked(issues);
+
+          const removed = yield* db
+            .delete(blockedDate)
+            .where(eq(blockedDate.date, day ?? ''))
+            .returning({ id: blockedDate.id })
+            .pipe(Effect.orDie);
+
+          yield* Effect.logInfo('Unblocked date', {
+            date,
+            removed: removed.length > 0,
+          });
+
+          return { date, removed: removed.length > 0 };
+        }),
+    };
+  })
+);

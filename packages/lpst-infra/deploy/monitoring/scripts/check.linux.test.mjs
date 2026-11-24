@@ -18,12 +18,14 @@ import { test } from 'vitest';
 const { join } = nodePath;
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
+
 const walk = (path, relative = '') =>
   readdirSync(path, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? walk(join(path, e.name), `${relative + e.name}/`)
       : [relative + e.name]
   );
+
 const payloadHash = (root) =>
   hash(
     walk(root)
@@ -31,15 +33,18 @@ const payloadHash = (root) =>
       .map((name) => `${name}\0${hash(readFileSync(join(root, name)))}\n`)
       .join('')
   );
+
 test('publication requires recovery of current artifact bytes as well as managed settings', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kuma-readiness-'));
   const root = join(dir, 'root');
   const runtime = join(root, 'runtime');
   const state = join(root, 'state');
   const bin = join(dir, 'bin');
+
   for (const p of [runtime, state, bin]) {
     mkdirSync(p, { recursive: true });
   }
+
   cpSync(new URL('.', import.meta.url), join(runtime, 'scripts'), {
     recursive: true,
   });
@@ -57,6 +62,7 @@ test('publication requires recovery of current artifact bytes as well as managed
     })
   );
   writeFileSync(join(bin, 'curl'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+
   const proof = {
     installationId: 'installation',
     integrity: 'ok',
@@ -66,12 +72,14 @@ test('publication requires recovery of current artifact bytes as well as managed
     releaseSha256: hash(readFileSync(join(runtime, 'release-lock.json'))),
     snapshotSha256: hash('snapshot'),
   };
+
   const saveProof = () =>
     writeFileSync(
       join(state, 'recovery-verified.json'),
       JSON.stringify(proof),
       { mode: 0o600 }
     );
+
   const run = () =>
     spawnSync('bash', [join(runtime, 'scripts/check.sh'), '--ready'], {
       encoding: 'utf-8',
@@ -81,6 +89,7 @@ test('publication requires recovery of current artifact bytes as well as managed
         PATH: `${bin}:${process.env.PATH}`,
       },
     });
+
   try {
     saveProof();
     assert.equal(run().status, 0);

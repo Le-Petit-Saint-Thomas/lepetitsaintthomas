@@ -8,6 +8,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 export const HeroSection = () => {
   const t = useTranslations('heroSection');
+
   // h-[100svh] not h-screen(100vh): a full-vh box sits behind the mobile browser toolbar,
   // hiding the bottom-anchored (items-end pb-[70px]) wordmark + tagline. svh = the
   // toolbar-visible height, so the bottom content always clears the toolbar.

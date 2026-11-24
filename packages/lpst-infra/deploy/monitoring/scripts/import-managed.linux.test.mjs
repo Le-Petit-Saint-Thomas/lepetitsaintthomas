@@ -20,6 +20,7 @@ const { join } = nodePath;
 
 const scripts = new URL('./', import.meta.url).pathname;
 const manifest = `{"monitorIds":{"restaurant":1,"host":2},"notificationId":3,"configurationSha256":"${'a'.repeat(64)}"}`;
+
 // Removing the host validation/atomic import would publish a hostile archive or
 // overwrite/chmod the symlink target. Gate doubles only isolate local import:
 // real reconcile.sh, docker-copy archive handling, filesystem and validator run.
@@ -28,6 +29,7 @@ const fixture = () => {
   const root = join(dir, 'root');
   const payload = join(dir, 'payload');
   const bin = join(dir, 'bin');
+
   for (const path of [
     root,
     payload,
@@ -37,6 +39,7 @@ const fixture = () => {
   ]) {
     mkdirSync(path, { recursive: true });
   }
+
   cpSync(scripts, join(payload, 'scripts'), { recursive: true });
   writeFileSync(join(payload, 'scripts/deploy.sh'), '#!/bin/bash\nexit 0\n');
   writeFileSync(
@@ -74,6 +77,7 @@ if args[0]=='cp' and args[1].startswith('fixture-container:'):
     { mode: 0o755 }
   );
   const destination = join(root, 'state/managed.json');
+
   return {
     cleanup() {
       rmSync(dir, { force: true, recursive: true });
@@ -113,6 +117,7 @@ if args[0]=='cp' and args[1].startswith('fixture-container:'):
     source,
   };
 };
+
 const rejected = (f) => {
   const result = f.run();
   assert.equal(
@@ -130,6 +135,7 @@ const rejected = (f) => {
 
 test('ordinary container manifest imports as a private regular host file', () => {
   const f = fixture();
+
   try {
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
@@ -144,6 +150,7 @@ test('ordinary container manifest imports as a private regular host file', () =>
 
 test('container source symlink cannot publish or chmod its host target', () => {
   const f = fixture();
+
   try {
     const sentinel = join(f.dir, 'sentinel');
     writeFileSync(sentinel, manifest, { mode: 0o644 });
@@ -160,6 +167,7 @@ test('container source symlink cannot publish or chmod its host target', () => {
 
 test('atomic replacement never opens an existing destination symlink', () => {
   const f = fixture();
+
   try {
     const sentinel = join(f.dir, 'sentinel');
     writeFileSync(sentinel, 'KEEP', { mode: 0o644 });
@@ -177,6 +185,7 @@ test('atomic replacement never opens an existing destination symlink', () => {
 
 test('special container file cannot become the host manifest', () => {
   const f = fixture();
+
   try {
     rmSync(f.source);
     assert.equal(spawnSync('mkfifo', [f.source]).status, 0);
@@ -206,6 +215,7 @@ for (const [name, content] of [
 ]) {
   test(`${name} preserves the prior host manifest`, () => {
     const f = fixture();
+
     try {
       writeFileSync(f.destination, 'PRIOR', { mode: 0o600 });
       writeFileSync(f.source, content);
@@ -220,6 +230,7 @@ for (const [name, content] of [
 
 test('oversized archive metadata cannot bypass the bounded container input', () => {
   const f = fixture();
+
   try {
     const archive = spawnSync(
       'python3',
@@ -235,6 +246,7 @@ with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.PAX_FORMAT)
       ],
       { input: manifest, maxBuffer: 1_048_576 }
     );
+
     assert.equal(archive.status, 0, archive.stderr?.toString());
     writeFileSync(f.destination, 'PRIOR', { mode: 0o600 });
     const archivePath = join(f.dir, 'large-archive.tar');

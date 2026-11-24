@@ -5,10 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
-import ts from 'typescript';
+import { transformSync } from 'esbuild';
 import { test } from 'vitest';
 
 const require = createRequire(import.meta.url);
+
 const componentPath = fileURLToPath(
   new URL('openpro-embed.tsx', import.meta.url)
 );
@@ -21,23 +22,25 @@ const loadPollingEffect = (element, vendorApi) => {
   const intervals = new Map();
   const moduleCache = new Map();
   let intervalId = 0;
+
   const loadModule = (modulePath) => {
     if (moduleCache.has(modulePath)) {
       return moduleCache.get(modulePath);
     }
-    const compiled = ts.transpileModule(readFileSync(modulePath, 'utf-8'), {
-      compilerOptions: {
-        jsx: ts.JsxEmit.ReactJSX,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }).outputText;
-    const exports = {};
-    moduleCache.set(modulePath, exports);
+
+    const compiled = transformSync(readFileSync(modulePath, 'utf-8'), {
+      format: 'cjs',
+      jsx: 'automatic',
+      loader: modulePath.endsWith('.tsx') ? 'tsx' : 'ts',
+      target: 'es2022',
+    }).code;
+
+    const loaded = { exports: {} };
     runInNewContext(compiled, {
       clearInterval: (id) => intervals.delete(id),
       document: { querySelector: () => element },
-      exports,
+      exports: loaded.exports,
+      module: loaded,
       queueMicrotask,
       require: (name) => {
         if (name === 'react') {
@@ -46,26 +49,35 @@ const loadPollingEffect = (element, vendorApi) => {
             useState: () => ['loading', (status) => states.push(status)],
           };
         }
+
         if (name === 'next-intl') {
           return { useTranslations: () => () => '' };
         }
+
         if (name.startsWith('./')) {
           return loadModule(
             path.resolve(path.dirname(modulePath), `${name}.ts`)
           );
         }
+
         return require(name);
       },
       setInterval: (pollTick) => {
         intervalId += 1;
         intervals.set(intervalId, pollTick);
+
         return intervalId;
       },
       window: { AllianceReseaux: vendorApi },
     });
-    return exports;
+
+    moduleCache.set(modulePath, loaded.exports);
+
+    return loaded.exports;
   };
+
   loadModule(componentPath).OpenProEmbed({ ui: 'OSMB-131925-1' });
+
   return { effects, intervals, states };
 };
 
@@ -73,6 +85,7 @@ test('an already populated OpenPro widget stays ready after initialization micro
   const { effects, intervals, states } = loadPollingEffect({
     childNodes: [{}],
   });
+
   const cleanup = effects[0]();
   await Promise.resolve();
   assert.equal(states.at(-1), 'ready');
@@ -83,6 +96,7 @@ test('an already populated OpenPro widget stays ready after initialization micro
 test('OpenPro effect replay preserves synchronous vendor content without restarting it', async () => {
   const element = { childNodes: [], dataset: {} };
   let initializations = 0;
+
   const vendorApi = {
     Widget: {
       Instance: () => ({
@@ -96,6 +110,7 @@ test('OpenPro effect replay preserves synchronous vendor content without restart
       }),
     },
   };
+
   const { effects, intervals, states } = loadPollingEffect(element, vendorApi);
   const firstCleanup = effects[0]();
   await Promise.resolve();
@@ -113,6 +128,7 @@ test('cleanup before OpenPro initialization cancels queued state changes and pol
     childNodes: [],
     dataset: {},
   });
+
   const cleanup = effects[0]();
   cleanup();
   await Promise.resolve();

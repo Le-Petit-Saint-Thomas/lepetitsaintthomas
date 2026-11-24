@@ -5,10 +5,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 
 const repo = new URL('../../../../../', import.meta.url).pathname;
+
 const { image } = JSON.parse(
   readFileSync(new URL('../release-lock.json', import.meta.url))
 );
+
 const manifest = `{"monitorIds":{"restaurant":1,"host":2},"notificationId":3,"configurationSha256":"${'a'.repeat(64)}"}`;
+
 const docker = (args) =>
   spawnSync('docker', args, {
     encoding: 'utf-8',
@@ -43,11 +46,14 @@ for (const [name, setup, pattern] of [
       'fixture',
       manifest,
     ]);
+
     assert.equal(created.status, 0, created.stderr);
     const container = created.stdout.trim();
+
     try {
       const started = docker(['start', '--attach', container]);
       assert.equal(started.status, 0, started.stderr);
+
       const copied = spawnSync(
         'docker',
         ['cp', `${container}:/tmp/managed.json`, '-'],
@@ -56,7 +62,9 @@ for (const [name, setup, pattern] of [
           timeout: 30_000,
         }
       );
+
       assert.equal(copied.status, 0, copied.stderr?.toString());
+
       const imported = docker([
         'run',
         '--rm',
@@ -83,6 +91,7 @@ for (const [name, setup, pattern] of [
         pattern,
         'packages/lpst-infra/deploy/monitoring/scripts/import-managed.linux.test.mjs',
       ]);
+
       assert.equal(imported.status, 0, imported.stdout + imported.stderr);
     } finally {
       const removed = docker(['rm', '-f', container]);

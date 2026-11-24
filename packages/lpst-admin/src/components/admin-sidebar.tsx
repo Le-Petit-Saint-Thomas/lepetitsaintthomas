@@ -42,6 +42,7 @@ const NavItem = ({
   onNavigate?: () => void;
 }) => {
   const Icon = entry.icon;
+
   const base =
     'flex items-center gap-3 border-l-2 px-4 py-2.5 font-barlow text-sm transition-colors';
 

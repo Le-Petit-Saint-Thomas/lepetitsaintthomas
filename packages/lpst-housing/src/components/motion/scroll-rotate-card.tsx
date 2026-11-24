@@ -32,10 +32,12 @@ export const ScrollRotateCard = ({
   yFrom = 300,
 }: Props) => {
   const ref = useRef<HTMLDivElement>(null);
+
   const { scrollYProgress } = useScroll({
     offset: ['start end', 'end start'],
     target: ref,
   });
+
   const rotate = useTransform(scrollYProgress, [0.2, 0.6], [rotateFrom, 0]);
   const y = useTransform(scrollYProgress, [0.2, 0.6], [yFrom, 0]);
 

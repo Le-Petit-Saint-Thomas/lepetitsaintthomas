@@ -28,6 +28,7 @@ import {
 
 const upCalls = (calls) =>
   calls.filter((call) => call.command === 'docker' && call.args.includes('up'));
+
 const imageCommands = (calls, operation) =>
   calls.filter(
     (call) =>
@@ -35,17 +36,22 @@ const imageCommands = (calls, operation) =>
       call.args[0] === 'image' &&
       call.args[1] === operation
   );
+
 const seedImages = async (f, refs) => {
   const filename = `${f.root}/docker-images.json`;
   const images = JSON.parse(await readFile(filename, 'utf-8'));
+
   for (const ref of refs) {
     const [, id] = ref.split('@');
     images[ref] = id;
   }
+
   await writeFile(filename, JSON.stringify(images));
 };
+
 const readImages = async (f) =>
   JSON.parse(await readFile(`${f.root}/docker-images.json`, 'utf-8'));
+
 const assertTargeted = (calls, service) => {
   assert.ok(
     calls
@@ -66,9 +72,11 @@ const assertTargeted = (calls, service) => {
 test('an admin rollout changes exactly its image and never recreates PostgreSQL', async (t) => {
   const f = await fixture(t);
   const candidate = image('admin', 'a');
+
   const result = await f.run('deploy-service.sh', ['admin', candidate], {
     ADMIN_IMAGE: image('admin', 'f'),
   });
+
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(await f.refs(), { ...previous, ADMIN_IMAGE: candidate });
   const calls = await f.calls();
@@ -92,18 +100,22 @@ test('successful rollout prunes older images only from its app after health chec
   const obsolete = image('admin', '6');
   const unrelated = image('housing', '7');
   await seedImages(f, [stopped, obsolete, unrelated]);
+
   const result = await f.run('deploy-service.sh', ['admin', candidate], {
     FAKE_EXTRA_CONTAINER_IMAGES: JSON.stringify([stopped.split('@')[1]]),
   });
+
   assert.equal(result.code, 0, result.stderr);
   const images = await readImages(f);
   assert.equal(
     images['lepetitsaintthomas/web-admin:lpst-rollback'],
     previous.ADMIN_IMAGE.split('@')[1]
   );
+
   for (const ref of [candidate, previous.ADMIN_IMAGE, stopped, unrelated]) {
     assert.ok(images[ref], ref);
   }
+
   assert.equal(images[obsolete], undefined);
   const calls = await f.calls();
   assert.deepEqual(
@@ -111,9 +123,11 @@ test('successful rollout prunes older images only from its app after health chec
     [obsolete]
   );
   const healthIndex = calls.findIndex((call) => call.command === 'curl');
+
   const cleanupIndex = calls.findIndex(
     (call) => call.command === 'docker' && call.args[0] === 'image'
   );
+
   assert.ok(healthIndex < cleanupIndex);
   assert.ok(
     calls.every(
@@ -126,10 +140,12 @@ test('next rollout rotates the rollback image and same-digest redeployment prese
   const f = await fixture(t);
   const first = image('admin', 'a');
   const second = image('admin', 'b');
+
   for (const candidate of [first, second]) {
     const result = await f.run('deploy-service.sh', ['admin', candidate]);
     assert.equal(result.code, 0, result.stderr);
   }
+
   const stale = image('admin', 'c');
   await seedImages(f, [stale]);
   const result = await f.run('deploy-service.sh', ['admin', second]);
@@ -150,9 +166,11 @@ test('failed candidate leaves rollback tags and older images intact', async (t) 
   const older = image('admin', '5');
   await seedImages(f, [older]);
   const candidate = image('admin', 'a');
+
   const result = await f.run('deploy-service.sh', ['admin', candidate], {
     FAKE_UNHEALTHY_IMAGE: candidate,
   });
+
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);
   const images = await readImages(f);
@@ -166,9 +184,11 @@ test('cleanup failure reports an error without rolling back the healthy candidat
   const candidate = image('admin', 'a');
   const older = image('admin', '5');
   await seedImages(f, [older]);
+
   const result = await f.run('deploy-service.sh', ['admin', candidate], {
     FAKE_IMAGE_RM_FAILURE: older,
   });
+
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), { ...previous, ADMIN_IMAGE: candidate });
   assert.equal(upCalls(await f.calls()).length, 1);
@@ -181,9 +201,11 @@ test('retry after rollback tag failure retains the actual previous successful de
   const second = image('admin', 'b');
   const initial = await f.run('deploy-service.sh', ['admin', first]);
   assert.equal(initial.code, 0, initial.stderr);
+
   const failed = await f.run('deploy-service.sh', ['admin', second], {
     FAKE_IMAGE_TAG_FAILURE: '1',
   });
+
   assert.notEqual(failed.code, 0);
   assert.deepEqual(await f.refs(), { ...previous, ADMIN_IMAGE: second });
   const retried = await f.run('deploy-service.sh', ['admin', second]);
@@ -231,6 +253,7 @@ test('retention records reject foreign digests, duplicate keys and shell content
   assert.equal(initial.code, 0, initial.stderr);
   const record = `${f.root}/state/image-retention-admin.env`;
   const sentinel = `${f.root}/retention-executed`;
+
   for (const content of [
     `CURRENT_IMAGE=${candidate}\nROLLBACK_IMAGE=${image('housing', '5')}\n`,
     `CURRENT_IMAGE=${candidate}\nCURRENT_IMAGE=${candidate}\nROLLBACK_IMAGE=${previous.ADMIN_IMAGE}\n`,
@@ -244,6 +267,7 @@ test('retention records reject foreign digests, duplicate keys and shell content
     assert.deepEqual(imageCommands(after.slice(before.length), 'rm'), []);
     assert.deepEqual(imageCommands(after.slice(before.length), 'tag'), []);
   }
+
   assert.equal(existsSync(sentinel), false);
 });
 
@@ -286,9 +310,11 @@ test('unsafe Docker inventory failures prevent image deletion after a healthy ro
     const f = await fixture(t);
     await seedImages(f, [image('admin', '5')]);
     const candidate = image('admin', 'a');
+
     const result = await f.run('deploy-service.sh', ['admin', candidate], {
       [failure]: '1',
     });
+
     assert.notEqual(result.code, 0, failure);
     assert.deepEqual(await f.refs(), { ...previous, ADMIN_IMAGE: candidate });
     assert.equal(upCalls(await f.calls()).length, 1);
@@ -300,10 +326,12 @@ test('a same-digest deployment without a recorded rollback preserves legacy imag
   const f = await fixture(t);
   const older = image('admin', '5');
   await seedImages(f, [older]);
+
   const result = await f.run('deploy-service.sh', [
     'admin',
     previous.ADMIN_IMAGE,
   ]);
+
   assert.equal(result.code, 0, result.stderr);
   const images = await readImages(f);
   assert.ok(images[older]);
@@ -318,11 +346,13 @@ test('root-run rollouts preserve the runtime owner and private image-ref permiss
     await chown(`${f.root}/image-refs.env`, 1001, 1001);
     await chmod(`${f.root}/image-refs.env`, 0o600);
     const candidate = image('admin', 'a');
+
     const result = await f.run(
       'deploy-service.sh',
       ['admin', candidate],
       overrides
     );
+
     if (overrides.FAKE_UNHEALTHY_IMAGE) {
       assert.notEqual(result.code, 0);
       assert.deepEqual(await f.refs(), previous);
@@ -332,6 +362,7 @@ test('root-run rollouts preserve the runtime owner and private image-ref permiss
       assert.deepEqual(await f.refs(), { ...previous, ADMIN_IMAGE: candidate });
       assert.equal(upCalls(await f.calls()).length, 1);
     }
+
     const metadata = await stat(`${f.root}/image-refs.env`);
     assert.equal(metadata.uid, 1001);
     assert.equal(metadata.gid, 1001);
@@ -341,6 +372,7 @@ test('root-run rollouts preserve the runtime owner and private image-ref permiss
 
 test('rejects unsupported services, foreign repositories, tags and malformed digests before touching Docker or refs', async (t) => {
   const f = await fixture(t);
+
   for (const args of [
     ['postgres', image('backend', 'a')],
     ['admin', image('housing', 'a')],
@@ -353,6 +385,7 @@ test('rejects unsupported services, foreign repositories, tags and malformed dig
     const runResult1 = await f.run('deploy-service.sh', args);
     assert.notEqual(runResult1.code, 0, args.join(' '));
   }
+
   assert.deepEqual(await f.refs(), previous);
   assert.deepEqual(await f.calls(), []);
 });
@@ -360,28 +393,33 @@ test('rejects unsupported services, foreign repositories, tags and malformed dig
 test('image state is validated as data and never sourced as shell code', async (t) => {
   const f = await fixture(t);
   const sentinel = `${f.root}/executed`;
+
   for (const malformed of [
     `${refsText(previous)}EXTRA=$(touch ${sentinel})\n`,
     `${refsText(previous)}ADMIN_IMAGE=${image('admin', 'a')}\n`,
     refsText({ ...previous, BACKEND_IMAGE: image('admin', 'a') }),
   ]) {
     await writeFile(`${f.root}/image-refs.env`, malformed);
+
     const runResult2 = await f.run('deploy-service.sh', [
       'admin',
       image('admin', 'a'),
     ]);
+
     assert.notEqual(runResult2.code, 0);
     assert.equal(
       await readFile(`${f.root}/image-refs.env`, 'utf-8'),
       malformed
     );
   }
+
   assert.equal(existsSync(sentinel), false);
   assert.deepEqual(await f.calls(), []);
 });
 
 test('two concurrent service deployments preserve both references and serialize the whole rollout', async (t) => {
   const f = await fixture(t);
+
   const results = await Promise.all([
     f.run('deploy-service.sh', ['admin', image('admin', 'a')], {
       FAKE_PULL_DELAY: '250',
@@ -390,6 +428,7 @@ test('two concurrent service deployments preserve both references and serialize 
       FAKE_PULL_DELAY: '250',
     }),
   ]);
+
   assert.ok(
     results.every((result) => result.code === 0),
     JSON.stringify(results)
@@ -400,11 +439,13 @@ test('two concurrent service deployments preserve both references and serialize 
     HOUSING_IMAGE: image('housing', 'b'),
   });
   const recordedCalls1 = await f.calls();
+
   const operations = recordedCalls1.filter(
     (call) =>
       call.command === 'docker' &&
       (call.args.includes('pull') || call.args.includes('up'))
   );
+
   assert.equal(operations.length, 4);
   assert.equal(operations[0].args.at(-1), operations[1].args.at(-1));
   assert.equal(operations[2].args.at(-1), operations[3].args.at(-1));
@@ -414,9 +455,11 @@ test('two concurrent service deployments preserve both references and serialize 
 test('failed housing rollout restores its previous image and preserves other refs while reporting failure', async (t) => {
   const f = await fixture(t);
   const candidate = image('housing', 'b');
+
   const result = await f.run('deploy-service.sh', ['housing', candidate], {
     FAKE_UNHEALTHY_IMAGE: candidate,
   });
+
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);
   const calls = await f.calls();
@@ -434,6 +477,7 @@ test('failed housing rollout restores its previous image and preserves other ref
 test('Compose startup failure also restores the old image; pull failure changes no running service', async (t) => {
   const f = await fixture(t);
   const candidate = image('restaurant', 'a');
+
   const runResult3 = await f.run(
     'deploy-service.sh',
     ['restaurant', candidate],
@@ -441,9 +485,11 @@ test('Compose startup failure also restores the old image; pull failure changes 
       FAKE_PULL_FAILURE: candidate,
     }
   );
+
   assert.notEqual(runResult3.code, 0);
   assert.deepEqual(await f.refs(), previous);
   assert.equal(upCalls(await f.calls()).length, 0);
+
   const runResult4 = await f.run(
     'deploy-service.sh',
     ['restaurant', candidate],
@@ -451,6 +497,7 @@ test('Compose startup failure also restores the old image; pull failure changes 
       FAKE_UP_FAILURE: candidate,
     }
   );
+
   assert.notEqual(runResult4.code, 0);
   assert.deepEqual(await f.refs(), previous);
   assert.deepEqual(
@@ -461,6 +508,7 @@ test('Compose startup failure also restores the old image; pull failure changes 
 
 test('rollback health failure preserves old refs and reports that recovery needs attention', async (t) => {
   const f = await fixture(t);
+
   const result = await f.run(
     'deploy-service.sh',
     ['backend', image('backend', 'a')],
@@ -468,6 +516,7 @@ test('rollback health failure preserves old refs and reports that recovery needs
       FAKE_ALL_UNHEALTHY: '1',
     }
   );
+
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);
   assert.match(result.stderr, /rollback.*(?:failed|unhealthy|attention)/iu);
@@ -476,6 +525,7 @@ test('rollback health failure preserves old refs and reports that recovery needs
 test('backend rollout aborts before any image mutation when its fresh backup fails', async (t) => {
   const f = await fixture(t);
   await writeFile(`${f.root}/state/last-backup-success`, '1700000000\n');
+
   const result = await f.run(
     'deploy-service.sh',
     ['backend', image('backend', 'a')],
@@ -483,6 +533,7 @@ test('backend rollout aborts before any image mutation when its fresh backup fai
       FAKE_UPLOAD_FAILURE: '1',
     }
   );
+
   assert.notEqual(result.code, 0);
   assert.deepEqual(await f.refs(), previous);
   assert.equal(upCalls(await f.calls()).length, 0);
@@ -497,10 +548,12 @@ test(
   { timeout: 10_000 },
   async (t) => {
     const f = await fixture(t);
+
     const result = await f.run('deploy-service.sh', [
       'backend',
       image('backend', 'a'),
     ]);
+
     assert.equal(result.code, 0, result.stderr);
     const calls = await f.calls();
     assert.equal(
@@ -524,13 +577,16 @@ test(
 test('all website deployments work without backup credentials and never dump PostgreSQL', async (t) => {
   const f = await fixture(t);
   await rm(`${f.root}/env/backup.env`);
+
   for (const service of ['admin', 'restaurant', 'housing']) {
     const result = await f.run('deploy-service.sh', [
       service,
       image(service, 'a'),
     ]);
+
     assert.equal(result.code, 0, result.stderr);
   }
+
   const recordedCalls2 = await f.calls();
   assert.ok(
     recordedCalls2.every(
@@ -541,12 +597,15 @@ test('all website deployments work without backup credentials and never dump Pos
 
 test('loopback health checks use the four correct URLs and accept redirects without following them', async (t) => {
   const f = await fixture(t);
+
   for (const service of ['backend', 'restaurant', 'admin', 'housing']) {
     const runResult5 = await f.run('check-service.sh', [service], {
       FAKE_HTTP_STATUS: '307',
     });
+
     assert.equal(runResult5.code, 0);
   }
+
   const calls = await f.calls();
   assert.deepEqual(
     calls.map((call) => call.args.at(-1)),
@@ -563,23 +622,28 @@ test('loopback health checks use the four correct URLs and accept redirects with
     )
   );
   const before = performance.now();
+
   const runResult6 = await f.run('check-service.sh', ['admin'], {
     FAKE_ALL_UNHEALTHY: '1',
     LPST_HEALTH_TIMEOUT_SECONDS: '1',
   });
+
   assert.notEqual(runResult6.code, 0);
   assert.ok(
     performance.now() - before < 3000,
     'one-second timeout must bound an unhealthy check'
   );
+
   const runResult7 = await f.run('check-service.sh', ['admin'], {
     LPST_HEALTH_TIMEOUT_SECONDS: '121',
   });
+
   assert.notEqual(runResult7.code, 0);
 });
 
 test('Caddy or Compose validation failure preserves all installed config and database files', async (t) => {
   const f = await fixture(t);
+
   for (const options of [
     { caddy: 'INVALID_CADDY\n' },
     { compose: 'INVALID_COMPOSE\n' },
@@ -587,6 +651,7 @@ test('Caddy or Compose validation failure preserves all installed config and dat
     const runResult8 = await f.run('apply-config.sh', [
       await stage(f, options),
     ]);
+
     assert.notEqual(runResult8.code, 0);
     assert.equal(
       await readFile(`${f.root}/compose.yaml`, 'utf-8'),
@@ -603,6 +668,7 @@ test('Caddy or Compose validation failure preserves all installed config and dat
       'database must survive'
     );
   }
+
   assert.equal(upCalls(await f.calls()).length, 0);
   const recordedCalls3 = await f.calls();
   assert.ok(recordedCalls3.every((call) => call.command !== 'systemctl'));
@@ -640,9 +706,11 @@ test('config installation preserves live image refs, reloads Caddy and never sta
 
 test('Caddy reload failure restores previous files and reloads the previous Caddy config', async (t) => {
   const f = await fixture(t);
+
   const result = await f.run('apply-config.sh', [await stage(f)], {
     FAKE_RELOAD_FAILURE: '1',
   });
+
   assert.notEqual(result.code, 0);
   assert.equal(
     await readFile(`${f.root}/compose.yaml`, 'utf-8'),
@@ -662,10 +730,12 @@ test('Caddy reload failure restores previous files and reloads the previous Cadd
 
 test('failed rollback copying cannot replace a complete config with a partial file', async (t) => {
   const f = await fixture(t);
+
   const result = await f.run('apply-config.sh', [await stage(f)], {
     FAKE_RELOAD_FAILURE: '1',
     FAKE_ROLLBACK_COPY_FAILURE: '1',
   });
+
   assert.notEqual(result.code, 0);
   assert.equal(
     await readFile(`${f.root}/compose.yaml`, 'utf-8'),
@@ -720,9 +790,11 @@ test('configuration validation rejects external Caddy imports', async (t) => {
   );
   await writeFile(`${f.root}/external-snippet`, 'respond "external"\n');
   const caddy = `http://localhost {\n import ${f.root}/external-snippet\n}\n`;
+
   const runResult10 = await f.run('apply-config.sh', [
     await stage(f, { caddy }),
   ]);
+
   assert.notEqual(runResult10.code, 0);
   assert.equal(
     await readFile(`${f.root}/host-Caddyfile`, 'utf-8'),
@@ -741,12 +813,15 @@ test('real shared Caddy configuration validates and installs with restricted pri
     '#!/bin/bash\nid -u >> "$FAKE_CADDY_UIDS"\nexec /usr/bin/caddy "$@"\n',
     { mode: 0o755 }
   );
+
   const directory = await stage(f, {
     caddy: await readFile(`${runtime}/Caddyfile`, 'utf-8'),
   });
+
   const result = await f.run('apply-config.sh', [directory], {
     FAKE_CADDY_UIDS: uids,
   });
+
   assert.equal(result.code, 0, result.stderr);
   assert.equal(
     await readFile(`${f.root}/host-Caddyfile`, 'utf-8'),
@@ -762,12 +837,15 @@ test('real shared Caddy configuration validates and installs with restricted pri
 
 test('first installation accepts bootstrap refs and leaves PostgreSQL-only startup to the operator', async (t) => {
   const f = await fixture(t);
+
   for (const filename of ['compose.yaml', 'Caddyfile', 'image-refs.env']) {
     await rm(`${f.root}/${filename}`);
   }
+
   const result = await f.run('apply-config.sh', [
     await stage(f, { refs: true }),
   ]);
+
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(await f.refs(), previous);
   assert.equal(
@@ -799,9 +877,11 @@ test('rejects unsafe staging paths, symlinked content, unknown files and bootstr
   );
   const runResult14 = await f.run('apply-config.sh', [unexpected]);
   assert.notEqual(runResult14.code, 0);
+
   const runResult15 = await f.run('apply-config.sh', [
     await stage(f, { refs: true }),
   ]);
+
   assert.notEqual(runResult15.code, 0);
   assert.deepEqual(await f.calls(), []);
   assert.deepEqual(await f.refs(), previous);
@@ -810,17 +890,22 @@ test('rejects unsafe staging paths, symlinked content, unknown files and bootstr
 test('configuration installation and service deployment share one lock', async (t) => {
   const f = await fixture(t);
   const directory = await stage(f);
+
   const apply = f.start('apply-config.sh', [directory], {
     FAKE_CADDY_DELAY: '300',
   });
+
   // Begin the rollout while configuration validation holds the lock.
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const calls = await f.calls();
+
     if (calls.some((call) => call.command === 'caddy')) {
       break;
     }
+
     await delay(10);
   }
+
   const deploy = f.start('deploy-service.sh', ['admin', image('admin', 'a')]);
   const results = await Promise.all([apply.result, deploy.result]);
   assert.ok(

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 const runtime = import.meta.dirname;
+
 const runbook = fileURLToPath(
   new URL('../../../../docs/operations/hetzner-migration.md', import.meta.url)
 );
@@ -30,6 +31,7 @@ const publicRequest = (port, method, pathname) =>
         res.on('end', () => resolve(res.statusCode));
       }
     );
+
     req.on('error', reject);
     req.setTimeout(1000, () =>
       req.destroy(new Error('Caddy request timed out'))
@@ -46,25 +48,32 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
       cleanupProcesses.caddy.kill();
       await closed;
     }
+
     if (cleanupProcesses.backend) {
       await new Promise((resolve) => {
         cleanupProcesses.backend.close(resolve);
       });
     }
+
     await rm(root, { force: true, recursive: true });
   });
+
   const uid = Number(
     spawnSync('id', ['-u', 'caddy'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   const gid = Number(
     spawnSync('id', ['-g', 'caddy'], { encoding: 'utf-8' }).stdout.trim()
   );
+
   assert.ok(Number.isInteger(uid) && uid > 0, 'run in the Linux Caddy fixture');
   await chown(root, uid, gid);
   const source = await readFile(runbook, 'utf-8');
+
   const guard = source.match(
     /<<'JS_REHEARSAL'\n(?<script>[\s\S]*?)\nJS_REHEARSAL/u
   );
+
   if (guard?.groups) {
     // Execute the operator command, then exercise its real Caddy routing.
     const generated = spawnSync(
@@ -72,6 +81,7 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
       ['--input-type=module', '-', `${runtime}/Caddyfile`, `${root}/Caddyfile`],
       { encoding: 'utf-8', input: guard.groups.script }
     );
+
     assert.equal(generated.status, 0, generated.stderr);
   } else {
     // The unguarded config workflow installs this file unchanged. This makes
@@ -81,13 +91,16 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
       await readFile(`${runtime}/Caddyfile`)
     );
   }
+
   const adapted = spawnSync(
     'caddy',
     ['adapt', '--config', `${root}/Caddyfile`, '--adapter', 'caddyfile'],
     { encoding: 'utf-8' }
   );
+
   assert.equal(adapted.status, 0, adapted.stderr);
   const { servers } = JSON.parse(adapted.stdout).apps.http;
+
   const route = Object.values(servers)
     .flatMap((server) => server.routes)
     .find((candidate) =>
@@ -95,33 +108,42 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
         match.host?.includes('api.lepetitsaintthomas.com')
       )
     );
+
   assert.ok(route, 'API hostname route is required');
   let writes = 0;
+
   const backend = createServer((req, res) => {
     if (req.method === 'POST') {
       writes += 1;
     }
+
     res.writeHead(200);
     res.end('synthetic database read');
   });
+
   cleanupProcesses.backend = backend;
   await new Promise((resolve) => {
     backend.listen(0, '127.0.0.1', resolve);
   });
   const backendAddress = `127.0.0.1:${backend.address().port}`;
+
   // Caddy adapt returns raw JSON; descend only into objects before replacing backend dial addresses.
   const replaceBackend = (node) => {
     if (!node || typeof node !== 'object') {
       return;
     }
+
     if (node.handler === 'reverse_proxy') {
       node.upstreams = [{ dial: backendAddress }];
     }
+
     for (const value of Object.values(node)) {
       replaceBackend(value);
     }
   };
+
   replaceBackend(route);
+
   // Isolate the actual API route on a private ephemeral listener. No external
   // TLS, production ports, customer data or mocked Caddy are involved.
   const config = {
@@ -138,6 +160,7 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
       },
     },
   };
+
   // Choose a free port so Node can address Caddy's otherwise anonymous listener.
   const reserve = createServer();
   await new Promise((resolve) => {
@@ -151,6 +174,7 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
   await writeFile(`${root}/caddy.json`, JSON.stringify(config), {
     mode: 0o644,
   });
+
   const caddy = spawn('caddy', ['run', '--config', `${root}/caddy.json`], {
     env: {
       ...process.env,
@@ -162,10 +186,12 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
     stdio: ['ignore', 'ignore', 'pipe'],
     uid,
   });
+
   cleanupProcesses.caddy = caddy;
   let diagnostics = '';
   caddy.stderr.on('data', (data) => (diagnostics += data));
   let ready = false;
+
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
       await publicRequest(port, 'GET', '/health');
@@ -176,6 +202,7 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
       await delay(20);
     }
   }
+
   assert.ok(ready, diagnostics);
   const publicStatus = await publicRequest(port, 'POST', '/booking');
   assert.equal(
@@ -184,9 +211,11 @@ test('rehearsal Caddy blocks public writes while loopback backend reads remain a
     `public rehearsal writes must stay in maintenance (backend writes: ${writes})`
   );
   assert.equal(writes, 0, 'public request must never reach the backend');
+
   const localRead = await fetch(`http://${backendAddress}/health`, {
     signal: AbortSignal.timeout(1000),
   });
+
   assert.equal(localRead.status, 200);
   assert.equal(await localRead.text(), 'synthetic database read');
 });

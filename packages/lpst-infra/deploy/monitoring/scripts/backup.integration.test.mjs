@@ -30,6 +30,7 @@ test('encrypted configured snapshot restores the owner and managed identities in
   const f = await startKumaFixture();
   let restored;
   let volume;
+
   // Root tools create private archives on Linux. Return only the scratch bind
   // mount to the runner's UID/GID; the live data volume is never mounted here.
   const reclaimScratchOwnership = () =>
@@ -46,12 +47,15 @@ test('encrypted configured snapshot restores the owner and managed identities in
       `${process.getuid()}:${process.getgid()}`,
       '/fixture'
     );
+
   try {
     mkdirSync(join(f.root, 'state'));
     mkdirSync(join(f.root, 'runtime'));
+
     const definitions = JSON.parse(
       readFileSync(new URL('../monitors.json', import.meta.url), 'utf-8')
     );
+
     const original = await reconcileKuma({
       credentials: {
         password: fixturePassword,
@@ -63,11 +67,15 @@ test('encrypted configured snapshot restores the owner and managed identities in
       manifestFile: join(f.root, 'state/managed.json'),
       url: f.url,
     });
+
     let session = await login(f);
+
     for (const id of Object.values(original.monitorIds)) {
       await ack(session.s, 'pauseMonitor', id);
     }
+
     session.s.disconnect();
+
     for (const name of ['scripts', 'release-lock.json', 'monitors.json']) {
       cpSync(
         new URL(`../${name}`, import.meta.url),
@@ -77,6 +85,7 @@ test('encrypted configured snapshot restores the owner and managed identities in
         }
       );
     }
+
     cpSync(
       new URL('../compose.yaml', import.meta.url),
       join(f.root, 'compose.yaml')
@@ -87,6 +96,7 @@ test('encrypted configured snapshot restores the owner and managed identities in
       '{"ownerReady":true}\n',
       { mode: 0o600 }
     );
+
     const identity = docker(
       'run',
       '--rm',
@@ -95,7 +105,9 @@ test('encrypted configured snapshot restores the owner and managed identities in
       toolsImage,
       'age-keygen'
     );
+
     writeFileSync(join(f.root, 'identity'), identity, { mode: 0o600 });
+
     const base = [
       'run',
       '--rm',
@@ -107,12 +119,14 @@ test('encrypted configured snapshot restores the owner and managed identities in
       `${f.dataVolume}:/opt/lpst-monitoring/data:ro`,
       toolsImage,
     ];
+
     const recipient = docker(
       ...base,
       'age-keygen',
       '-y',
       '/opt/lpst-monitoring/identity'
     );
+
     const snapshot = docker(
       ...base,
       'bash',
@@ -120,6 +134,7 @@ test('encrypted configured snapshot restores the owner and managed identities in
       '/opt/lpst-monitoring/backups',
       recipient
     );
+
     reclaimScratchOwnership();
     const archive = join(f.root, 'backups', snapshot.split('/').pop());
     assert.equal(statSync(archive).mode & 0o777, 0o600);
@@ -183,30 +198,37 @@ test('encrypted configured snapshot restores the owner and managed identities in
       Object.values(original.monitorIds).toSorted((a, b) => a - b)
     );
     assert.equal(session.notifications[0].id, original.notificationId);
+
     for (const d of definitions) {
       const acknowledgment1 = await ack(
         session.s,
         'getMonitor',
         original.monitorIds[d.key]
       );
+
       const m = acknowledgment1.monitor;
       assert.equal(m.name, d.name);
       assert.equal(m.type, d.type);
       assert.equal(m.interval, d.type === 'push' ? 180 : 60);
       assert.equal(m.notificationIDList[original.notificationId], true);
+
       if (d.type === 'http') {
         assert.equal(m.url, d.url);
       }
+
       if (d.type === 'push') {
         assert.equal(original.pushUrl.endsWith(`/${m.pushToken}`), true);
       }
     }
+
     assert.equal(await ack(session.s, 'needSetup'), false);
     session.s.disconnect();
+
     const liveHash = () =>
       docker(...base, 'sha256sum', '/opt/lpst-monitoring/data/kuma.db').split(
         ' '
       )[0];
+
     const before = liveHash();
     writeFileSync(
       join(f.root, 'broken.age'),
@@ -231,9 +253,11 @@ test('encrypted configured snapshot restores the owner and managed identities in
     if (restored) {
       await stopKumaFixture(restored);
     }
+
     if (volume) {
       docker('volume', 'rm', volume);
     }
+
     reclaimScratchOwnership();
     await stopKumaFixture(f);
   }

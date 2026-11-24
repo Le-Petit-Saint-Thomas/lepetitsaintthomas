@@ -13,6 +13,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'legalPageTerms' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -41,4 +42,5 @@ const CGVPage = async ({ params }: { params: Promise<{ locale: string }> }) => {
     </>
   );
 };
+
 export default CGVPage;

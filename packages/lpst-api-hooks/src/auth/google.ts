@@ -6,6 +6,7 @@ import { API_URL } from '../config/api';
 
 const fetcher = async (url: string) => {
   const response = await axios.get<AuthStatus>(url, { withCredentials: true });
+
   return response.data;
 };
 

@@ -57,12 +57,14 @@ export const ContactForm = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     if (status === 'submitting') {
       return;
     }
 
     const form = event.currentTarget;
     const data = new FormData(form);
+
     const payload = {
       email: String(data.get('email') ?? '').trim(),
       firstName: String(data.get('firstName') ?? '').trim(),
@@ -79,6 +81,7 @@ export const ContactForm = () => {
     ) {
       setStatus('error');
       setErrorMessage(tf('requiredError'));
+
       return;
     }
 
@@ -95,6 +98,7 @@ export const ContactForm = () => {
       if (!response.ok) {
         setStatus('error');
         setErrorMessage(tf('errorBody'));
+
         return;
       }
 

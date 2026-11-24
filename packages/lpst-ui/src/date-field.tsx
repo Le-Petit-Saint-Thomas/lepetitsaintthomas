@@ -67,6 +67,7 @@ export const DateField = ({
     if (!open) {
       return;
     }
+
     const onDown = (e: MouseEvent) => {
       if (
         ref.current &&
@@ -76,9 +77,11 @@ export const DateField = ({
         setOpen(false);
       }
     };
+
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);

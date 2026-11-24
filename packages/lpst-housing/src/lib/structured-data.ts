@@ -28,6 +28,7 @@ const AMENITIES = [
 
 const localeUrl = (locale: string, path = '') => {
   const prefix = locale === 'fr' ? '' : `/${locale}`;
+
   return `${BASE}${prefix}${path}`;
 };
 
@@ -47,6 +48,7 @@ const HOUSING_FACTS = new Map<
 /** Site-wide LodgingBusiness (rendered on every page via the locale layout). */
 export const siteLodgingJsonLd = (locale: string, description: string) => {
   const c = getContent(locale);
+
   return {
     '@context': 'https://schema.org',
     '@id': `${BASE}/#lodging`,
@@ -78,10 +80,13 @@ export const siteLodgingJsonLd = (locale: string, description: string) => {
 export const housingJsonLd = (locale: string, slug: string) => {
   const c = getContent(locale);
   const h = c.housingDetails[slug];
+
   if (!h) {
     return null;
   }
+
   const facts = HOUSING_FACTS.get(slug);
+
   const base = {
     '@context': 'https://schema.org',
     '@id': `${BASE}/hebergements/${slug}#lodging`,
@@ -100,9 +105,11 @@ export const housingJsonLd = (locale: string, slug: string) => {
     telephone: c.contact.phoneHref.replace('tel:', ''),
     url: localeUrl(locale, `/hebergements/${slug}`),
   };
+
   if (!facts) {
     return base;
   }
+
   return {
     ...base,
     containsPlace: {
@@ -134,6 +141,7 @@ export const websiteJsonLd = (locale: string) => ({
 /** FAQPage markup from the localized FAQ list. */
 export const faqJsonLd = (locale: string) => {
   const c = getContent(locale);
+
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

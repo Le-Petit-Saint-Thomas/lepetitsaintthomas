@@ -44,6 +44,7 @@ const AdminHome = () => {
   if (isAuthenticated && user) {
     const firstName =
       user.firstName || user.displayName?.split(' ')[0] || user.displayName;
+
     return (
       <div className="mx-auto w-full max-w-3xl px-5 py-16 md:px-8 md:py-24">
         <p className="font-barlow text-primary text-xs font-semibold tracking-[0.18em] uppercase">
@@ -95,4 +96,5 @@ const AdminPage = () => (
     <AdminHome />
   </Suspense>
 );
+
 export default AdminPage;

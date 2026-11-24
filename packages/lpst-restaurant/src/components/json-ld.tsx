@@ -5,6 +5,7 @@ import { serializeJsonLd } from '@/lib/serialize-json-ld';
 // Server component — the JSON is serialized at render time, no client cost.
 export const JsonLd = ({ data }: { data: JsonLdData }) => {
   const nodes = Array.isArray(data) ? data : [data];
+
   return (
     <>
       {nodes.map((node, i) => (

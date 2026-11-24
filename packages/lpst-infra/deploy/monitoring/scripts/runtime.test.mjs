@@ -14,6 +14,7 @@ test('runtime scripts reject unknown invocation before mutation', () => {
         encoding: 'utf-8',
       }
     );
+
     assert.notEqual(r.status, 0);
     assert.doesNotMatch(r.stderr, /PRIVATE KEY|PASSWORD_SENTINEL/u);
     assert.equal(

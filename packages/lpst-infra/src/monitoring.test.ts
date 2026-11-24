@@ -11,12 +11,15 @@ const enabled = {
   primaryIpImportId: '601',
   serverImportId: '501',
 };
+
 const base = { ...enabled, monitoring: undefined };
+
 test('disabled monitoring preserves graph and outputs', () => {
   const a = runStack(base);
   const b = runStack({ ...base, monitoring: { enabled: false } });
   assert.deepEqual(b, a);
 });
+
 test('protected CX23 preserves every adopted production input', () => {
   const a = runStack(base);
   const b = runStack(enabled);
@@ -26,9 +29,11 @@ test('protected CX23 preserves every adopted production input', () => {
   );
   const resources = b.resources.filter((r) => r.name.startsWith('lpst-kuma'));
   assert.equal(resources.length, 4);
+
   for (const r of resources) {
     assert.equal(b.options[r.name].protect, true);
   }
+
   const server = resources.find((r) => r.type === 'hcloud:index/server:Server');
   assert.ok(server, 'monitoring server must exist');
   assert.equal(server.inputs.serverType, 'cx23');

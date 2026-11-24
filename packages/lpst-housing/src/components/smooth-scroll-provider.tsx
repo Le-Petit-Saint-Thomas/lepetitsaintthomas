@@ -25,9 +25,11 @@ const ScrollLockContext = createContext<ScrollLockApi | null>(null);
 /** Hook for any modal/overlay to lock the page while it's open. */
 export const useScrollLock = (): ScrollLockApi => {
   const ctx = useContext(ScrollLockContext);
+
   if (!ctx) {
     throw new Error('useScrollLock must be used inside <SmoothScrollProvider>');
   }
+
   return ctx;
 };
 
@@ -60,6 +62,7 @@ const preventLenis = (node: HTMLElement): boolean => {
   const scroller = node.closest<HTMLElement>(
     '.BlocSupplement, .OverlayDescription, .service-menu-scroll'
   );
+
   return !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
 };
 
@@ -126,6 +129,7 @@ const OpenProOverlayLock = () => {
 
     return () => {
       observer.disconnect();
+
       // Balance our own lock on unmount / route change so the page never stays
       // frozen if we tear down while an overlay is still on screen.
       if (locked) {
@@ -166,7 +170,9 @@ export const SmoothScrollProvider = ({
       touchMultiplier: 1.4,
       wheelMultiplier: 1,
     });
+
     lenisRef.current = lenis;
+
     // The bridge component (<OpenProOverlayLock/>) is a child, so its effect —
     // and any lock() it fires — runs BEFORE this one creates Lenis. Apply a
     // pending lock now so an overlay open before Lenis existed still freezes.
@@ -175,10 +181,12 @@ export const SmoothScrollProvider = ({
     }
 
     let rafId = 0;
+
     const raf = (time: number) => {
       lenis.raf(time);
       rafId = requestAnimationFrame(raf);
     };
+
     rafId = requestAnimationFrame(raf);
 
     return () => {
@@ -191,6 +199,7 @@ export const SmoothScrollProvider = ({
 
   const lock = useCallback(() => {
     lockCountRef.current += 1;
+
     // First holder locks the page: lenis.stop() preventDefaults wheel/touch
     // that the `prevent` predicate doesn't bail for. (No overflow:clip on
     // <html> — that froze every popup's inner touch-scroll on iOS WebKit.)
@@ -203,7 +212,9 @@ export const SmoothScrollProvider = ({
     if (lockCountRef.current === 0) {
       return;
     }
+
     lockCountRef.current -= 1;
+
     // Resume smooth scrolling only once the LAST overlay has closed.
     // lenis.start() restores from the same scroll position (no jump): with
     // autoToggle off, stop() only sets a flag + the lenis-stopped class, it

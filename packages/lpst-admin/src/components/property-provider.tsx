@@ -42,6 +42,7 @@ export const PropertyProvider = ({
     // setState-in-effect is intentional (not the cascading-render smell the
     // rule targets).
     const stored = window.localStorage.getItem(STORAGE_KEY);
+
     if (stored && PROPERTIES.some((p) => p.id === stored)) {
       // oxlint-disable-next-line react/set-state-in-effect
       setPropertyId(stored);
@@ -54,6 +55,7 @@ export const PropertyProvider = ({
   }, []);
 
   const property = PROPERTIES.find((p) => p.id === propertyId) ?? PROPERTIES[0];
+
   const context = useMemo(
     () => ({ property, setProperty }),
     [property, setProperty]
@@ -68,10 +70,12 @@ export const PropertyProvider = ({
 
 export const usePropertyContext = (): PropertyContextValue => {
   const ctx = useContext(PropertyContext);
+
   if (!ctx) {
     throw new Error(
       'usePropertyContext must be used within a PropertyProvider'
     );
   }
+
   return ctx;
 };

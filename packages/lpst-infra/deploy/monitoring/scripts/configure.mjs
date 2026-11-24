@@ -18,15 +18,19 @@ import nodePath from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const workspacePackage = new URL('../../../package.json', import.meta.url);
+
 const require = createRequire(
   existsSync(workspacePackage) ? workspacePackage : '/app/package.json'
 );
+
 const { io } = require('socket.io-client');
 const failure = (message = 'Kuma configuration failed') => new Error(message);
+
 const atomic = (file, value) => {
   if (existsSync(file) && lstatSync(file).isSymbolicLink()) {
     throw failure('Unsafe manifest');
   }
+
   const temp = `${file}.${randomBytes(8).toString('hex')}`;
   writeFileSync(temp, `${JSON.stringify(value)}\n`, {
     flag: 'wx',
@@ -34,10 +38,12 @@ const atomic = (file, value) => {
   });
   renameSync(temp, file);
 };
+
 const canonical = (value) => {
   if (Array.isArray(value)) {
     return value.map(canonical);
   }
+
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.keys(value)
@@ -45,8 +51,10 @@ const canonical = (value) => {
         .map((k) => [k, canonical(value[k])])
     );
   }
+
   return value;
 };
+
 const acquireLock = async (file) => {
   // The helper owns a kernel lock while this process keeps its stdin open.
   // Process/container death closes that pipe and releases the lock; no stale marker is reclaimed.
@@ -55,12 +63,16 @@ const acquireLock = async (file) => {
     constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW,
     0o600
   );
+
   let child;
+
   try {
     if (!fstatSync(fd).isFile()) {
       throw failure('Unsafe configuration lock');
     }
+
     const options = { stdio: ['pipe', 'pipe', 'ignore', fd] };
+
     if (process.platform === 'linux') {
       child = spawn(
         'sh',
@@ -82,12 +94,15 @@ const acquireLock = async (file) => {
   } finally {
     closeSync(fd);
   }
+
   child.stdin.on('error', () => {
     // Closing the lock owner's pipe during cleanup can emit an expected EPIPE.
   });
+
   const closed = new Promise((resolve) => {
     child.once('close', resolve);
   });
+
   try {
     await new Promise((resolve, reject) => {
       child.stdout.once('data', (b) =>
@@ -108,25 +123,30 @@ const acquireLock = async (file) => {
     await closed;
     throw error;
   }
+
   return async () => {
     child.stdin.end();
     await closed;
   };
 };
+
 // Socket.IO events and acknowledgements expose callbacks; these bridges retain their timeouts.
 const once = (socket, name) =>
   new Promise((resolve, reject) => {
     let timer = null;
+
     const handler = (v) => {
       clearTimeout(timer);
       resolve(v);
     };
+
     timer = setTimeout(() => {
       socket.off(name, handler);
       reject(failure('Kuma protocol timeout'));
     }, 15_000);
     socket.once(name, handler);
   });
+
 const ack = (socket, name, ...args) =>
   new Promise((resolve, reject) => {
     socket.timeout(15_000).emit(name, ...args, (error, value) => {
@@ -137,15 +157,20 @@ const ack = (socket, name, ...args) =>
       }
     });
   });
+
 const checked = async (socket, name, ...args) => {
   const result = await ack(socket, name, ...args);
+
   if (result?.ok !== true) {
     throw failure(`Kuma ${name} rejected`);
   }
+
   return result;
 };
+
 const validateReconciliationInput = (url, definitions, credentials) => {
   const endpoint = new URL(url);
+
   if (
     endpoint.protocol !== 'http:' ||
     !['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname) ||
@@ -154,6 +179,7 @@ const validateReconciliationInput = (url, definitions, credentials) => {
   ) {
     throw failure('Use a private loopback connection');
   }
+
   if (
     credentials.username !== 'maxime' ||
     typeof credentials.password !== 'string' ||
@@ -162,13 +188,16 @@ const validateReconciliationInput = (url, definitions, credentials) => {
   ) {
     throw failure('Invalid private credentials');
   }
+
   if (
     Boolean(credentials.telegram?.botToken) !==
     Boolean(credentials.telegram?.chatId)
   ) {
     throw failure('Incomplete Telegram credentials');
   }
+
   const seen = new Set();
+
   for (const d of definitions) {
     if (
       !d.key ||
@@ -178,9 +207,11 @@ const validateReconciliationInput = (url, definitions, credentials) => {
     ) {
       throw failure('Invalid managed definitions');
     }
+
     seen.add(d.key);
   }
 };
+
 const authenticateKuma = async (socket, credentials) => {
   const connected = once(socket, 'connect');
   const protocolReady = once(socket, 'loginRequired');
@@ -188,11 +219,13 @@ const authenticateKuma = async (socket, credentials) => {
   await connected;
   await protocolReady;
   const needSetup = await ack(socket, 'needSetup');
+
   if (needSetup === true) {
     await checked(socket, 'setup', credentials.username, credentials.password);
   } else if (needSetup !== false) {
     throw failure('Unknown ownership state');
   }
+
   const list = once(socket, 'monitorList');
   const notificationsEvent = once(socket, 'notificationList');
   // Handle rejected login without leaving event promises/timers pending.
@@ -202,21 +235,27 @@ const authenticateKuma = async (socket, credentials) => {
   notificationsEvent.catch(() => {
     // The authentication error below owns reporting; observe this pending event rejection.
   });
+
   const loggedIn = await ack(socket, 'login', {
     password: credentials.password,
     token: credentials.totp,
     username: credentials.username,
   });
+
   if (loggedIn?.tokenRequired) {
     throw failure('Kuma authentication requires current MFA');
   }
+
   if (loggedIn?.ok !== true) {
     throw failure('Kuma authentication failed');
   }
+
   const monitors = await list;
   const notifications = await notificationsEvent;
+
   return { monitors, notifications };
 };
+
 const reconcileNotifications = async (
   socket,
   credentials,
@@ -227,20 +266,25 @@ const reconcileNotifications = async (
   let notifications = initialNotifications;
   const reserved = notifications.filter((n) => n.name === '[LPST] Telegram');
   let { notificationId } = manifest;
+
   if (notificationId && !notifications.some((n) => n.id === notificationId)) {
     throw failure('Managed notification is missing');
   }
+
   if (!notificationId) {
     if (reserved.length > 1) {
       throw failure('Ambiguous managed notification');
     }
+
     notificationId = reserved[0]?.id;
   }
+
   if (credentials.telegram) {
     const updatedNotifications = once(socket, 'notificationList');
     updatedNotifications.catch(() => {
       // A failed acknowledgement owns reporting before the event promise is awaited.
     });
+
     const result = await checked(
       socket,
       'addNotification',
@@ -257,13 +301,16 @@ const reconcileNotifications = async (
       },
       notificationId ?? null
     );
+
     notificationId = result.id;
     notifications = await updatedNotifications;
     manifest.notificationId = notificationId;
     atomic(manifestFile, manifest);
   }
+
   return { notificationId, notifications };
 };
+
 const reconcileMonitors = async (
   socket,
   definitions,
@@ -275,25 +322,33 @@ const reconcileMonitors = async (
 ) => {
   let monitors = initialMonitors;
   let pushToken;
+
   for (const definition of definitions) {
     let id = manifest.monitorIds[definition.key];
+
     if (id && !monitors[id]) {
       id = undefined;
     }
+
     if (!id) {
       const matches = Object.values(monitors).filter(
         (m) => m.name === definition.name
       );
+
       if (matches.length > 1) {
         throw failure('Ambiguous managed monitor');
       }
+
       id = matches[0]?.id;
     }
+
     let previous = {};
+
     if (id) {
       const result = await checked(socket, 'getMonitor', id);
       previous = result.monitor;
     }
+
     const payload = {
       ...previous,
       accepted_statuscodes: ['200-299'],
@@ -319,23 +374,28 @@ const reconcileMonitors = async (
       weight: 2000,
       ...definition,
     };
+
     delete payload.key;
     delete payload.path;
     delete payload.pathName;
     delete payload.childrenIDs;
     delete payload.forceInactive;
+
     if (definition.type === 'port') {
       payload.hostname = credentials.productionIpv4;
     }
+
     if (definition.type === 'push') {
       payload.interval = 180;
       payload.maxretries = 0;
       payload.pushToken = previous.pushToken || randomBytes(20).toString('hex');
       ({ pushToken } = payload);
     }
+
     if (notificationId) {
       payload.notificationIDList[notificationId] = true;
     }
+
     if (id) {
       payload.id = id;
       await checked(socket, 'editMonitor', payload);
@@ -344,6 +404,7 @@ const reconcileMonitors = async (
       const added = await checked(socket, 'add', payload);
       ({ monitorID: id } = added);
     }
+
     manifest.monitorIds[definition.key] = id;
     atomic(manifestFile, manifest);
     // Refresh server state for interrupted-add/name recovery. IDs are already durable.
@@ -351,11 +412,14 @@ const reconcileMonitors = async (
     await checked(socket, 'getMonitorList');
     monitors = await refreshed;
   }
+
   if (!pushToken) {
     throw failure('Host push definition missing');
   }
+
   return pushToken;
 };
+
 export const reconcileKuma = async ({
   url,
   definitions,
@@ -364,18 +428,23 @@ export const reconcileKuma = async ({
 }) => {
   validateReconciliationInput(url, definitions, credentials);
   mkdirSync(nodePath.dirname(manifestFile), { mode: 0o700, recursive: true });
+
   if (existsSync(manifestFile) && !lstatSync(manifestFile).isFile()) {
     throw failure('Unsafe manifest');
   }
+
   const releaseLock = await acquireLock(`${manifestFile}.lock`);
   let socket;
+
   try {
     const manifest = existsSync(manifestFile)
       ? JSON.parse(readFileSync(manifestFile, 'utf-8'))
       : { monitorIds: {} };
+
     if (!manifest.monitorIds || typeof manifest.monitorIds !== 'object') {
       throw failure('Invalid manifest');
     }
+
     socket = io(url, {
       autoConnect: false,
       reconnection: false,
@@ -383,6 +452,7 @@ export const reconcileKuma = async ({
       transports: ['websocket'],
     });
     const session = await authenticateKuma(socket, credentials);
+
     const { notificationId, notifications } = await reconcileNotifications(
       socket,
       credentials,
@@ -390,6 +460,7 @@ export const reconcileKuma = async ({
       manifestFile,
       session.notifications
     );
+
     const pushToken = await reconcileMonitors(
       socket,
       definitions,
@@ -399,17 +470,22 @@ export const reconcileKuma = async ({
       session.monitors,
       notificationId
     );
+
     const effectiveMonitors = [];
+
     for (const definition of definitions) {
       const result = await checked(
         socket,
         'getMonitor',
         manifest.monitorIds[definition.key]
       );
+
       effectiveMonitors.push(result.monitor);
     }
+
     const notification =
       notifications.find((n) => n.id === notificationId) ?? null;
+
     manifest.configurationSha256 = createHash('sha256')
       .update(
         JSON.stringify(
@@ -421,6 +497,7 @@ export const reconcileKuma = async ({
       )
       .digest('hex');
     atomic(manifestFile, manifest);
+
     return {
       monitorIds: manifest.monitorIds,
       notificationId,
@@ -432,32 +509,41 @@ export const reconcileKuma = async ({
     await releaseLock();
   }
 };
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(nodePath.resolve(process.argv[1])).href
 ) {
   try {
     const args = process.argv.slice(2);
+
     const get = (name) => {
       const n = args.indexOf(name);
+
       if (n === -1 || !args[n + 1]) {
         throw failure('Invalid configure invocation');
       }
+
       return args[n + 1];
     };
+
     let input = '';
+
     for await (const chunk of process.stdin) {
       input += chunk;
+
       if (input.length > 32_768) {
         throw failure('Private input is too large');
       }
     }
+
     const result = await reconcileKuma({
       credentials: JSON.parse(input),
       definitions: JSON.parse(readFileSync(get('--definitions'), 'utf-8')),
       manifestFile: get('--manifest'),
       url: get('--url'),
     });
+
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch {
     process.stderr.write(

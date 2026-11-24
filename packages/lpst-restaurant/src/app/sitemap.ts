@@ -32,6 +32,7 @@ const sitemap = (): MetadataRoute.Sitemap => {
   // changeFrequency are largely ignored. The build is the freshest signal we
   // have for these static marketing routes.
   const lastModified = new Date();
+
   return ROUTES.map(({ path, changeFrequency, priority }) => ({
     alternates: { languages: hreflangUrls(path) },
     changeFrequency,
@@ -40,4 +41,5 @@ const sitemap = (): MetadataRoute.Sitemap => {
     url: localizedUrl(routing.defaultLocale, path),
   }));
 };
+
 export default sitemap;

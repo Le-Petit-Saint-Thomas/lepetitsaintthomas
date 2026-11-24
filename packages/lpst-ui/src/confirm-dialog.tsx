@@ -31,8 +31,10 @@ export const ConfirmDialog = ({
     if (!open) {
       return;
     }
+
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
     window.addEventListener('keydown', onKey);
+
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onCancel]);
 

@@ -33,6 +33,7 @@ export const generateMetadata = async ({
 }) => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'aboutPage' });
+
   return pageMetadata({
     description: t('metaDescription'),
     locale,
@@ -50,6 +51,7 @@ const AboutPage = async ({
   setRequestLocale(locale);
   const t = await getTranslations('aboutPage');
   const tc = await getTranslations('common');
+
   return (
     <>
       <Nav />
@@ -262,4 +264,5 @@ const AboutPage = async ({
     </>
   );
 };
+
 export default AboutPage;
