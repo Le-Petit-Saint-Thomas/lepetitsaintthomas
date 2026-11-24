@@ -69,7 +69,7 @@ jobs:
       # Workflow-only edits can be outside Nx project roots. Always validate
       # their deployment/security contracts without production credentials.
       - name: Validate deployment workflow contracts
-        run: pnpm --filter @lpst/infra test:workflows
+        run: pnpm --filter lpst-infra test:workflows
 
       - name: Build, test, lint affected projects
         run: pnpm nx affected -t build,test,lint --base="$NX_BASE" --head="$NX_HEAD"

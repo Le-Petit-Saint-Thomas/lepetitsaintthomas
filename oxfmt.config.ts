@@ -11,10 +11,18 @@ export default defineConfig({
     '.superpowers/**',
     '.graft/**',
     'graft/**',
-    'apps/backend/data/**',
+    'packages/lpst-server/data/**',
   ],
   overrides: [
-    { files: ['apps/backend/**', 'infra/**'], options: { printWidth: 100 } },
+    {
+      files: [
+        'packages/lpst-server/**',
+        'packages/lpst-infra/*',
+        'packages/lpst-infra/src/**',
+        'packages/lpst-infra/test-support/**',
+      ],
+      options: { printWidth: 100 },
+    },
   ],
   singleQuote: true,
 });

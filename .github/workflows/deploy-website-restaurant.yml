@@ -7,8 +7,9 @@ on:
     branches:
       - main
     paths:
-      - 'apps/website-restaurant/**'
-      - 'libs/**'
+      - 'packages/lpst-restaurant/**'
+      - 'packages/lpst-api-hooks/**'
+      - 'packages/lpst-ui/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -118,7 +119,7 @@ jobs:
         with:
           context: .
           push: true
-          file: apps/website-restaurant/Dockerfile
+          file: packages/lpst-restaurant/Dockerfile
           # The production Hetzner CPX22 uses amd64.
           platforms: linux/amd64
           tags: |

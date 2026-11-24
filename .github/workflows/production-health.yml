@@ -50,7 +50,7 @@ jobs:
       - name: Check host and target services
         if: '!cancelled()'
         run: |
-          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < deploy/hetzner/scripts/check-host.sh
+          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < packages/lpst-infra/deploy/hetzner/scripts/check-host.sh
       - name: Report check latency and Actions usage
         if: always()
         env:

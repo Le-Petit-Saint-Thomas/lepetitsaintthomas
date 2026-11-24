@@ -1,0 +1,60 @@
+services:
+  app:
+    build:
+      # Monorepo root: the image installs through the workspace's pnpm-lock.yaml
+      context: ../..
+      dockerfile: packages/lpst-housing/Dockerfile
+      target: runner
+      args:
+        # Baked into the client bundle at build time. Override via the
+        # NEXT_PUBLIC_API_URL env var when building for another environment.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.lepetitsaintthomas.com}
+        # GA4 measurement id, baked at build time. GA loads only after analytics consent.
+        NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-G-34LL2DT8L9}
+    image: website-housing:latest
+    container_name: website-housing
+    restart: unless-stopped
+    ports:
+      - '${PORT:-3000}:3000'
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+    env_file:
+      - path: .env.local
+        required: false
+      - path: .env
+        required: false
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/ || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  dev:
+    build:
+      context: ../..
+      dockerfile: packages/lpst-housing/Dockerfile.dev
+    image: website-housing:dev
+    container_name: website-housing-dev
+    restart: unless-stopped
+    ports:
+      - '${DEV_PORT:-3001}:3000'
+    environment:
+      - NODE_ENV=development
+      - NEXT_TELEMETRY_DISABLED=1
+    env_file:
+      - path: .env.local
+        required: false
+      - path: .env
+        required: false
+    volumes:
+      - .:/repo/packages/lpst-housing
+      - /repo/packages/lpst-housing/node_modules
+      - /repo/packages/lpst-housing/.next
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/ || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

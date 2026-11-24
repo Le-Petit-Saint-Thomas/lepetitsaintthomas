@@ -1,5 +1,5 @@
 # Applies to all app images — they build from this repo-root context so the
-# pnpm workspace manifests are available (see apps/*/Dockerfile*).
+# pnpm workspace manifests are available (see packages/*/Dockerfile*).
 .git
 **/node_modules
 **/.next
@@ -16,15 +16,15 @@
 .codex
 .graft
 graft
-apps/backend/data
+packages/lpst-server/data
 
 # Shared host runtime, private env files and local image state aren't app inputs.
-deploy/
+packages/lpst-infra/deploy/
 
 # App images need only the infra workspace manifest for frozen installs.
 # Keep infrastructure code, stack config, state and credentials out of context.
-infra/**
-!infra/package.json
+packages/lpst-infra/**
+!packages/lpst-infra/package.json
 
 # App frozen installs need the tooling manifest, never its source or graph.
 tools/**
@@ -33,8 +33,8 @@ tools/**
 
 # website-housing environment files (pass via docker-compose env_file or
 # runtime env vars) and content not needed in its image
-apps/website-housing/.env
-apps/website-housing/.env.local
-apps/website-housing/.env.*.local
-apps/website-housing/docs
-apps/website-housing/scripts
+packages/lpst-housing/.env
+packages/lpst-housing/.env.local
+packages/lpst-housing/.env.*.local
+packages/lpst-housing/docs
+packages/lpst-housing/scripts

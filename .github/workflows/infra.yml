@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'infra/**'
+      - 'packages/lpst-infra/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -14,7 +14,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'infra/**'
+      - 'packages/lpst-infra/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'

@@ -10,11 +10,11 @@ coverage/
 .DS_Store
 
 # Hetzner runtime secrets/state are transferred privately, never committed.
-/deploy/hetzner/env/*.env
-/deploy/hetzner/image-refs.env
+/packages/lpst-infra/deploy/hetzner/env/*.env
+/packages/lpst-infra/deploy/hetzner/image-refs.env
 
 # CI refreshes encrypted stack configuration from the last operator deployment.
-/infra/Pulumi.*.yaml
+/packages/lpst-infra/Pulumi.*.yaml
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

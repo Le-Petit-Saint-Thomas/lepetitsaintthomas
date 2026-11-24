@@ -7,13 +7,12 @@
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/apps/*/package.json",
-      "{workspaceRoot}/libs/*/package.json",
+      "{workspaceRoot}/packages/*/package.json",
       "{workspaceRoot}/tools/graft/package.json",
       "{workspaceRoot}/patches/**/*",
       "{workspaceRoot}/scripts/prepare-husky.mjs",
-      "{workspaceRoot}/deploy/hetzner/test-support/Dockerfile",
-      "{workspaceRoot}/deploy/hetzner/test-support/Dockerfile.dockerignore"
+      "{workspaceRoot}/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile",
+      "{workspaceRoot}/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile.dockerignore"
     ],
     "sharedGlobals": [
       "{workspaceRoot}/oxlint.config.ts",

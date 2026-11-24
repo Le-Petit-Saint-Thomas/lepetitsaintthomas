@@ -39,7 +39,7 @@ jobs:
           node-version: '24'
 
       - name: Install backend closure for brace mitigation verification
-        run: pnpm install --frozen-lockfile --filter ./apps/backend
+        run: pnpm install --frozen-lockfile --filter ./packages/lpst-server
 
       - name: Verify brace mitigation and audit production dependencies (high+)
         run: pnpm audit:prod

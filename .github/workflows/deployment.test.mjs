@@ -17,11 +17,19 @@ import { test } from 'vitest';
 const { resolve, join } = nodePath;
 
 const root = resolve(import.meta.dirname, '../..');
-const { parse } = createRequire(join(root, 'infra/package.json'))('yaml');
+const { parse } = createRequire(join(root, 'packages/lpst-infra/package.json'))(
+  'yaml'
+);
 const workflow = (name) => {
   const file = join(root, '.github/workflows', `${name}.yml`);
   assert.ok(existsSync(file), `${name} workflow is required`);
   return parse(readFileSync(file, 'utf-8'));
+};
+const packageDirectory = {
+  backend: 'lpst-server',
+  'website-admin': 'lpst-admin',
+  'website-housing': 'lpst-housing',
+  'website-restaurant': 'lpst-restaurant',
 };
 const apps = [
   [
@@ -134,7 +142,7 @@ for (const [app, service, repository, url] of apps) {
   test(`${app}: filters still deploy app and workspace changes only`, () => {
     const w = workflow(`deploy-${app}`);
     const expected = [
-      `apps/${app}/**`,
+      `packages/${packageDirectory[app]}/**`,
       'pnpm-lock.yaml',
       'pnpm-workspace.yaml',
       'package.json',
@@ -144,12 +152,12 @@ for (const [app, service, repository, url] of apps) {
       '.github/scripts/hetzner-ssh.sh',
     ];
     if (['website-restaurant', 'website-admin'].includes(app)) {
-      expected.push('libs/**');
+      expected.push('packages/lpst-api-hooks/**', 'packages/lpst-ui/**');
     }
     if (app === 'website-housing') {
       expected.push(
-        '!apps/website-housing/**.md',
-        '!apps/website-housing/docs/**'
+        '!packages/lpst-housing/**.md',
+        '!packages/lpst-housing/docs/**'
       );
     }
     assert.deepEqual([...w.on.push.paths].toSorted(), expected.toSorted());
@@ -207,7 +215,10 @@ for (const [app, service, repository, url] of apps) {
     );
     assert.equal(image.id, 'image');
     assert.equal(image.with.platforms, 'linux/amd64');
-    assert.equal(image.with.file, `apps/${app}/Dockerfile`);
+    assert.equal(
+      image.with.file,
+      `packages/${packageDirectory[app]}/Dockerfile`
+    );
     assert.equal(image.with.push, true);
     assert.deepEqual(image.with.tags.trim().split('\n'), [
       `lepetitsaintthomas/${repository}:latest`,

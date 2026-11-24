@@ -7,11 +7,11 @@ on:
     branches:
       - main
     paths:
-      - 'apps/website-housing/**'
+      - 'packages/lpst-housing/**'
       # Doc-only changes don't affect the built image — skip the deploy
       # (carried over from the original workflow's paths-ignore).
-      - '!apps/website-housing/**.md'
-      - '!apps/website-housing/docs/**'
+      - '!packages/lpst-housing/**.md'
+      - '!packages/lpst-housing/docs/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -124,7 +124,7 @@ jobs:
         with:
           context: .
           push: true
-          file: apps/website-housing/Dockerfile
+          file: packages/lpst-housing/Dockerfile
           # The EC2 host is x86_64, so only amd64 is needed. Building arm64
           # too ran under slow QEMU emulation for no benefit.
           platforms: linux/amd64
