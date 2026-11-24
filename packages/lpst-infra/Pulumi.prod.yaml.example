@@ -25,6 +25,7 @@ config:
   # lepetitsaintthomas:edge:
   #   enabled: true
   #   access: false           # Cloudflare Access on the backoffice: true once the zones are active
+  #   directZones: [restaurant, housing, legacy]   # served from the server directly; emptied zone by zone
   #   closePublicWeb: false   # true once the tunnel serves every site
   #   records:
   #     - { zone: restaurant, name: lepetitsaintthomas.com, type: MX, content: REPLACE, priority: 1 }

@@ -21,7 +21,7 @@ export const { menusPublicBaseUrl } = storage;
 
 // The Cloudflare edge, once the stack enables it: the registrar's name
 // servers per zone, and the secret token the server's cloudflared runs with.
-export const edge = config.edge ? createEdge(config, config.edge) : undefined;
+export const edge = config.edge ? createEdge(config, config.edge, host.publicIpv4) : undefined;
 
 const monitoringHost = monitoringConfig
   ? createMonitoringInfrastructure(monitoringConfig)

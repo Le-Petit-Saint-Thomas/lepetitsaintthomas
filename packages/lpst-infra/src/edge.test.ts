@@ -217,6 +217,36 @@ test('mail and verification records are carried over, never proxied', () => {
   assert.equal(carried.find((record) => record.inputs.type === 'MX')?.inputs.priority, 1);
 });
 
+test('a direct zone answers with the server itself, unproxied, the others through the tunnel', () => {
+  const result = edge({ directZones: ['housing'] });
+  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
+
+  const housing = records.filter((record) =>
+    record.inputs.name.endsWith('leclosdupetitsaintthomas.com')
+  );
+
+  const restaurant = records.find((record) => record.inputs.name === 'api.lepetitsaintthomas.com');
+
+  assert.equal(housing.length, 2);
+
+  for (const record of housing) {
+    assert.equal(record.inputs.type, 'A');
+    assert.equal(record.inputs.content, '203.0.113.10');
+    assert.equal(record.inputs.proxied, false);
+  }
+
+  assert.equal(restaurant?.inputs.type, 'CNAME');
+  assert.equal(restaurant?.inputs.proxied, true);
+
+  // The ports cannot close while a zone is still served from them.
+  const refused = run({
+    ...baseConfig,
+    edge: { closePublicWeb: true, directZones: ['housing'], enabled: true },
+  });
+
+  assert.notEqual(refused.status, 0);
+});
+
 test('the web ports stay open until the stack says the tunnel serves the sites', () => {
   const ports = (result: StackResult) =>
     ofType(result, 'hcloud:index/firewall:Firewall')[0]
