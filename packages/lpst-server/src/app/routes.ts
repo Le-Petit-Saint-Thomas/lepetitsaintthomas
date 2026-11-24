@@ -26,14 +26,28 @@ type Request = HttpServerRequest.HttpServerRequest;
 const queryOf = (request: Request): URLSearchParams =>
   new URL(request.url, 'http://localhost').searchParams;
 
+const LOOPBACK = new Set(['127.0.0.1', '::1']);
+
 /**
- * The visitor's address: Cloudflare's header at the edge, the nearest
- * proxy's otherwise, then the socket's.
+ * The visitor's address. Caddy writes the peer it saw as the last
+ * `x-forwarded-for` entry, whatever the visitor sent. When that peer is the
+ * server itself, the request came through Cloudflare's tunnel, and only then
+ * is Cloudflare's own header believed: a visitor reaching Caddy directly
+ * cannot make the peer a loopback address.
  */
-export const addressOf = (request: Request): string =>
-  request.headers['cf-connecting-ip'] ??
-  request.headers['x-forwarded-for']?.split(',').at(-1)?.trim() ??
-  Option.getOrElse(request.remoteAddress, () => 'unknown');
+export const addressOf = (request: Request): string => {
+  const peer = request.headers['x-forwarded-for']?.split(',').at(-1)?.trim();
+  const viaTunnel = peer !== undefined && LOOPBACK.has(peer);
+
+  return (
+    (viaTunnel ? request.headers['cf-connecting-ip']?.trim() : undefined) ??
+    peer ??
+    Option.getOrElse(request.remoteAddress, () => 'unknown')
+  );
+};
+
+/** The header Better Auth reads the visitor's address from: set here, never by the visitor. */
+export const VISITOR_HEADER = 'x-lpst-visitor';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
@@ -201,11 +215,13 @@ export const RoutesLive = HttpRouter.use(
           url.pathname = googleCallbackPath;
         }
 
-        const answer = yield* Effect.promise(() =>
-          auth.handle(
-            url.href === web.url ? web : new globalThis.Request(url.href, web as RequestInit)
-          )
-        );
+        // Better Auth limits attempts per visitor: it is told the address
+        // this server trusts, in a header no visitor can set.
+        const forwarded = new globalThis.Request(url.href, web as RequestInit);
+
+        forwarded.headers.set(VISITOR_HEADER, addressOf(request));
+
+        const answer = yield* Effect.promise(() => auth.handle(forwarded));
 
         return HttpServerResponse.fromWeb(answer);
       })

@@ -283,8 +283,8 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
 
-  # What this commit releases (scripts/release-plan.ts): the applications
-  # it affects, compared with the commit main was at before the push.
+  # What this run releases (scripts/release-plan.ts): the applications
+  # affected since the last release.
   plan:
     needs: ci
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.result == 'success' }}
@@ -303,10 +303,22 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # Compared with the last commit that was released, not the last one
+      # pushed: a commit whose run was superseded or whose release failed is
+      # still released by the next run. Before the first release, everything is.
       - id: plan
-        run: bun scripts/release-plan.ts "$BASE" "$HEAD"
+        run: |
+          last=$(git tag --list 'release-*' --sort=-creatordate | head -n 1)
+          # Without a release yet, everything is released: an empty base.
+          if [[ -n $last ]]; then base=$(git rev-list -n 1 "$last"); else base=; fi
+          # A re-run of an older run must not put old code over newer.
+          if [[ $(git rev-parse origin/main) != "$HEAD" ]]; then
+            echo "main has moved on: the newer run releases." >&2
+            printf 'any=false\nnames=\nreleases=[]\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bun scripts/release-plan.ts "$base" "$HEAD"
         env:
-          BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
 
   # One application at a time, the server first: its image is built and

@@ -62,8 +62,9 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
       disableOriginCheck: false,
       database: { generateId: () => crypto.randomUUID() },
       ipAddress: {
-        // Cloudflare's header first; the proxy's in development and tests.
-        ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for'],
+        // Written by the router from the address it trusts (addressOf in
+        // src/app/routes.ts), replacing anything the visitor sent.
+        ipAddressHeaders: ['x-lpst-visitor'],
       },
       useSecureCookies: settings.production,
     },
@@ -108,6 +109,9 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
     session: {
       // A week, renewed daily while the backoffice is in use.
       expiresIn: 60 * 60 * 24 * 7,
+      // Registering a passkey asks for a fresh session: as long as the
+      // session itself, so the button works whenever someone is signed in.
+      freshAge: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
     },
     socialProviders: {

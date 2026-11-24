@@ -173,6 +173,7 @@ export const MenusLive = Layer.effect(
           }
 
           const saved = yield* update(stored.id, {
+            updatedAt: new Date(),
             ...(pdfUrl === undefined ? {} : { pdfUrl }),
             ...(isActive === undefined ? {} : { isActive }),
           });

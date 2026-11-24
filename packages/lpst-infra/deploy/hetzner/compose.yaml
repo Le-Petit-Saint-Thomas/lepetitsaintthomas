@@ -61,6 +61,15 @@ services:
       NODE_ENV: production
       PORT: '4000'
     ports: ['127.0.0.1:4000:4000']
+    volumes:
+      # Read only by the previous (Express) server image, kept so that image
+      # stays a rollback target. Remove with it.
+      - type: bind
+        source: ${LPST_ROOT:-/opt/lpst}/env/backend.env
+        target: /repo/apps/backend/.env.production
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       postgres:
         condition: service_healthy

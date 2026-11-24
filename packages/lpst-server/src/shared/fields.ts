@@ -5,7 +5,8 @@ import { Effect } from 'effect';
 import { ValidationFailed } from '#app/http.ts';
 import type { Issue } from '#app/http.ts';
 
-const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u;
+// A bare address: no display name, brackets, quotes or separators.
+const EMAIL = /^[^\s@<>()[\],;:"\\]+@[^\s@.<>()[\],;:"\\]+(?:\.[^\s@.<>()[\],;:"\\]+)+$/u;
 
 export const isEmail = (value: string): boolean => value.length <= 320 && EMAIL.test(value);
 

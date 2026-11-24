@@ -1,8 +1,8 @@
 // What every route shares: the errors a use case may fail with, the JSON
 // answers they become, and reading a bounded JSON body.
-import { Data, Effect } from 'effect';
+import { ByteSize, Data, Effect } from 'effect';
 import type { HttpServerRequest } from 'effect/http';
-import { HttpServerResponse } from 'effect/http';
+import { HttpIncomingMessage, HttpServerResponse } from 'effect/http';
 
 export interface Issue {
   readonly message: string;
@@ -93,8 +93,11 @@ export const readJson = (
       return yield* refuse(413, { status: 413, title: 'Request body too large' });
     }
 
+    // The limit also holds while the body is read, so one sent in chunks,
+    // without a declared length, is cut off rather than buffered.
     const text = yield* request.text.pipe(
-      Effect.mapError(() => refuse(400, { status: 400, title: 'Unreadable request body' }))
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limit)),
+      Effect.mapError(() => refuse(413, { status: 413, title: 'Request body too large' }))
     );
 
     if (new TextEncoder().encode(text).byteLength > limit) {

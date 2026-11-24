@@ -227,3 +227,75 @@ test('a malformed or oversized body is refused before any work', async () => {
 
   expect(huge.status).toBe(413);
 });
+
+test('a visitor cannot dodge the per-address budget with a header of their own', async () => {
+  const send = (index: number) =>
+    app.request(
+      '/newsletterSubscription',
+      post(
+        { email: `visitor-${index}@example.com` },
+        {
+          // Believed only when the request came through the tunnel.
+          'cf-connecting-ip': `198.51.100.${index}`,
+          'x-forwarded-for': '203.0.113.7',
+        }
+      )
+    );
+
+  for (let index = 0; index < 10; index += 1) {
+    const admitted = await send(index);
+
+    expect([index, admitted.status]).toEqual([index, 201]);
+  }
+
+  const refused = await send(10);
+
+  expect(refused.status).toBe(429);
+});
+
+test('behind the tunnel, each visitor has their own budget', async () => {
+  const send = (index: number) =>
+    app.request(
+      '/newsletterSubscription',
+      post(
+        { email: `tunnel-${index}@example.com` },
+        {
+          'cf-connecting-ip': `198.51.100.${index}`,
+          // The peer Caddy saw: cloudflared, on the server itself.
+          'x-forwarded-for': '127.0.0.1',
+        }
+      )
+    );
+
+  for (let index = 0; index < 12; index += 1) {
+    const admitted = await send(index);
+
+    expect([index, admitted.status]).toEqual([index, 201]);
+  }
+});
+
+test('a body sent in chunks is cut off at the limit too', async () => {
+  const chunk = new TextEncoder().encode('x'.repeat(64 * 1024));
+
+  const answer = await app.request('/contact', {
+    body: new ReadableStream({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+    }),
+    duplex: 'half',
+    headers: { 'content-type': 'application/json' },
+    method: 'POST',
+  });
+
+  expect(answer.status).toBe(413);
+});
+
+test('an address with a display name is not an address', async () => {
+  const answer = await app.request(
+    '/newsletterSubscription',
+    post({ email: 'Someone<victim@example.com>' })
+  );
+
+  expect(answer.status).toBe(400);
+});

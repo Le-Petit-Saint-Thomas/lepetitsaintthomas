@@ -192,9 +192,10 @@ export const createEdge = (config: InfrastructureConfig, edge: EdgeConfig): Edge
         expression: formExpression,
         ratelimit: {
           characteristics: ['ip.src', 'cf.colo.id'],
-          mitigationTimeout: 60,
-          period: 60,
-          requestsPerPeriod: 10,
+          // The values every Cloudflare plan allows (ten seconds).
+          mitigationTimeout: 10,
+          period: 10,
+          requestsPerPeriod: 5,
         },
       },
     ],

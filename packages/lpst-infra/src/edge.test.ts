@@ -145,7 +145,7 @@ test('the public forms are rate-limited at the edge', () => {
   const limit = rulesets.find((ruleset) => ruleset.inputs.phase === 'http_ratelimit');
 
   assert.equal(limit?.inputs.rules[0]?.action, 'block');
-  assert.equal(limit?.inputs.rules[0]?.ratelimit?.requestsPerPeriod, 10);
+  assert.equal(limit?.inputs.rules[0]?.ratelimit?.requestsPerPeriod, 5);
 
   for (const path of ['/booking', '/contact', '/newsletterSubscription']) {
     assert.ok(limit?.inputs.rules[0]?.expression.includes(`"${path}"`));
