@@ -1,5 +1,5 @@
 # Fixture tools and Linux test dependencies; source stays on a read-only mount.
-FROM caddy:2.11.4 AS caddy
+FROM caddy:2.11.9 AS caddy
 FROM docker:29.8.2-cli AS dockercli
 FROM node:24.14.1-bookworm-slim
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
