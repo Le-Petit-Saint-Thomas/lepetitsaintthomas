@@ -24,7 +24,7 @@ config:
   # every existing record that is not one of the sites' (mail, verifications).
   # lepetitsaintthomas:edge:
   #   enabled: true
-  #   access: true            # Cloudflare Access in front of the backoffice
+  #   access: false           # Cloudflare Access on the backoffice: true once the zones are active
   #   closePublicWeb: false   # true once the tunnel serves every site
   #   records:
   #     - { zone: restaurant, name: lepetitsaintthomas.com, type: MX, content: REPLACE, priority: 1 }

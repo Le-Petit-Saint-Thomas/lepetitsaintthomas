@@ -4,4 +4,8 @@ runtime:
   name: nodejs
   options:
     packagemanager: bun
+    # TypeScript 7 has no JavaScript API for Pulumi's built-in ts-node:
+    # the program is loaded through tsx instead, as its tests are.
+    typescript: false
+    nodeargs: --import tsx
 requiredPulumiVersion: 3.277.0
