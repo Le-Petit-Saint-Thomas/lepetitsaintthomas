@@ -34,7 +34,6 @@ const guest = { firstName: 'Camille', lastName: 'Martin' };
 const gift = {
   boxName: 'Coffret Découverte',
   firstName: 'Camille',
-  fullName: 'Camille Martin',
   giftId: 'D25112026-1',
   validUntil: '25 novembre 2027',
 };

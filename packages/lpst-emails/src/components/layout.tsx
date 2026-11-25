@@ -65,13 +65,14 @@ export interface Brand {
   }[];
 }
 
+/** One entry of a details card. */
+export interface DetailItem {
+  readonly label: string;
+  readonly value: ReactNode;
+}
+
 const AUTOMATIC =
   'Ce message est une confirmation automatique, merci de ne pas y répondre.';
-
-/** A details table: rows of `Detail`, ruled between. The same for every brand. */
-const Details = ({ children }: { children: ReactNode }) => (
-  <Section style={{ margin: '0 0 8px' }}>{children}</Section>
-);
 
 /** The page and its parts, for one brand. */
 export const createLayout = (brand: Brand) => {
@@ -130,78 +131,160 @@ export const createLayout = (brand: Brand) => {
     </Heading>
   );
 
-  /** The box with a coloured edge, for what the message is about. */
+  /**
+   * What the message is about, set apart: a soft rounded card, centred, a
+   * short accent line above an italic title, the text below.
+   */
   const Callout = ({
+    align = 'center',
     children,
     title,
   }: {
+    /** Left for quoted text, a visitor's message kept as typed. */
+    align?: 'center' | 'left';
     children: ReactNode;
     title?: string | undefined;
   }) => (
     <Section
       style={{
         backgroundColor: brand.box,
-        borderLeft: `4px solid ${brand.edge}`,
-        margin: '8px 0 24px',
-        padding: '20px 22px 6px',
+        borderRadius: 8,
+        margin: '8px 0 28px',
+        padding: '28px 32px 16px',
+        textAlign: 'center',
       }}
     >
+      <Section style={{ margin: '0 auto 16px', width: 36 }}>
+        <Hr
+          style={{
+            borderColor: brand.edge,
+            borderStyle: 'solid',
+            borderWidth: '2px 0 0',
+            margin: 0,
+            width: 36,
+          }}
+        />
+      </Section>
       {title ? (
         <Text
           style={{
             ...paragraph,
-            color: brand.accent,
+            color: brand.titleColor,
             fontFamily: brand.serif,
-            fontSize: 19,
+            fontSize: 20,
+            fontStyle: brand.titleItalic ? 'italic' : 'normal',
+            lineHeight: '28px',
             margin: '0 0 10px',
+            textAlign: 'center',
           }}
         >
           {title}
         </Text>
       ) : null}
-      {children}
+      <Section style={{ textAlign: align }}>{children}</Section>
     </Section>
   );
 
-  /** One line of a details table: a small-caps label, the value on the right. */
-  const Detail = ({ label, value }: { label: string; value: ReactNode }) => (
-    <Row style={{ borderBottom: `1px solid ${brand.rule}` }}>
-      <Column style={{ padding: '14px 0', verticalAlign: 'top', width: '45%' }}>
-        <Text
-          style={{
-            color: brand.ink,
-            fontFamily: brand.font,
-            fontSize: 11,
-            fontWeight: 'bold',
-            letterSpacing: '1.2px',
-            lineHeight: '18px',
-            margin: 0,
-            textTransform: 'uppercase',
-          }}
-        >
-          {label}
-        </Text>
-      </Column>
-      <Column
-        align="right"
-        style={{ padding: '14px 0', textAlign: 'right', verticalAlign: 'top' }}
+  /** One detail: a small label above its value, like a field on a voucher. */
+  const Cell = ({ label, value }: DetailItem) => (
+    <>
+      <Text
+        style={{
+          color: brand.muted,
+          fontFamily: brand.font,
+          fontSize: 10,
+          fontWeight: 'bold',
+          letterSpacing: '1.6px',
+          lineHeight: '16px',
+          margin: '0 0 6px',
+          textTransform: 'uppercase',
+        }}
       >
-        <Text
-          style={{
-            color: brand.accent,
-            fontFamily: brand.serif,
-            fontSize: 16,
-            fontStyle: brand.valuesItalic ? 'italic' : 'normal',
-            lineHeight: '22px',
-            margin: 0,
-            whiteSpace: 'pre-wrap',
-          }}
-        >
-          {value}
-        </Text>
-      </Column>
-    </Row>
+        {label}
+      </Text>
+      <Text
+        style={{
+          color: brand.accent,
+          fontFamily: brand.serif,
+          fontSize: 17,
+          fontStyle: brand.valuesItalic ? 'italic' : 'normal',
+          lineHeight: '24px',
+          margin: 0,
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+        }}
+      >
+        {value}
+      </Text>
+    </>
   );
+
+  /**
+   * The details, as a framed card two columns wide: each item a cell, a
+   * hairline between the rows and between the columns. Items left out
+   * (`undefined`, `false`) are skipped.
+   */
+  const Details = ({
+    items,
+  }: {
+    items: readonly (DetailItem | false | null | undefined)[];
+  }) => {
+    const cells = items.filter((item): item is DetailItem => Boolean(item));
+
+    // An odd count: the first item, the one that matters most, spans the
+    // card's width, and the rest go two by two below it.
+    const rows: DetailItem[][] =
+      cells.length % 2 === 1 ? [cells.slice(0, 1)] : [];
+
+    for (let index = cells.length % 2; index < cells.length; index += 2) {
+      rows.push(cells.slice(index, index + 2));
+    }
+
+    const cell = (last: boolean, right: boolean) =>
+      ({
+        borderBottom: last ? 'none' : `1px solid ${brand.rule}`,
+        borderLeft: right ? `1px solid ${brand.rule}` : 'none',
+        padding: '18px 22px',
+        verticalAlign: 'top',
+        width: '50%',
+      }) as const;
+
+    return (
+      <Section
+        style={{
+          border: `1px solid ${brand.rule}`,
+          borderRadius: 8,
+          margin: '0 0 12px',
+        }}
+      >
+        {rows.map(([left, right], index) => {
+          const last = index === rows.length - 1;
+
+          return (
+            <Row key={left?.label ?? index}>
+              {right ? (
+                <>
+                  <Column style={cell(last, false)}>
+                    {left ? <Cell {...left} /> : null}
+                  </Column>
+                  <Column style={cell(last, true)}>
+                    <Cell {...right} />
+                  </Column>
+                </>
+              ) : (
+                <Column
+                  colSpan={2}
+                  style={{ ...cell(last, false), width: '100%' }}
+                >
+                  {left ? <Cell {...left} /> : null}
+                </Column>
+              )}
+            </Row>
+          );
+        })}
+      </Section>
+    );
+  };
 
   /** A button, filled with the accent colour like the newsletters'. */
   const Action = ({
@@ -364,7 +447,6 @@ export const createLayout = (brand: Brand) => {
   return {
     Action,
     Callout,
-    Detail,
     Details,
     Layout,
     link,

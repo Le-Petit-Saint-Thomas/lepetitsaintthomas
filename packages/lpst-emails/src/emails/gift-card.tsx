@@ -2,7 +2,6 @@ import { Link, Text } from '@react-email/components';
 
 import {
   Callout,
-  Detail,
   Details,
   link,
   paragraph,
@@ -22,8 +21,6 @@ export interface GiftCardEmailProps {
   readonly boxName: string;
   /** The buyer's first name. */
   readonly firstName: string;
-  /** The buyer's full name, as written on the card. */
-  readonly fullName: string;
   /** The card's number, as the API issued it. */
   readonly giftId: string;
   /** The last day the card can be used, written out in French. */
@@ -34,7 +31,6 @@ export interface GiftCardEmailProps {
 export const GiftCard = ({
   boxName,
   firstName,
-  fullName,
   giftId,
   validUntil,
 }: GiftCardEmailProps) => (
@@ -55,12 +51,13 @@ export const GiftCard = ({
         imprimer et à remettre à son destinataire par vos soins.
       </Text>
     </Callout>
-    <Details>
-      <Detail label="Numéro du bon cadeau" value={giftId} />
-      <Detail label="Acheteur" value={fullName} />
-      <Detail label="Type de coffret" value={boxName} />
-      <Detail label="Valable jusqu’au" value={validUntil} />
-    </Details>
+    <Details
+      items={[
+        { label: 'Numéro du bon cadeau', value: giftId },
+        { label: 'Type de coffret', value: boxName },
+        { label: 'Valable jusqu’au', value: validUntil },
+      ]}
+    />
     <Subtitle>Comment l’utiliser ?</Subtitle>
     <Text style={{ ...paragraph, margin: '0 0 8px' }}>
       1. Contactez-nous pour réserver votre table, au{' '}
@@ -89,7 +86,6 @@ export const GiftCard = ({
 GiftCard.PreviewProps = {
   boxName: 'Coffret Découverte',
   firstName: 'Jeanne',
-  fullName: 'Jeanne Dupont',
   giftId: 'D25112026-1',
   validUntil: '25 novembre 2027',
 } satisfies GiftCardEmailProps;

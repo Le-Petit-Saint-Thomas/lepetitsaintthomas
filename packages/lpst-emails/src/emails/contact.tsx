@@ -2,7 +2,6 @@ import { Link, Text } from '@react-email/components';
 
 import {
   Callout,
-  Detail,
   Details,
   HousingLayout,
   link,
@@ -39,7 +38,7 @@ export const ContactReceived = ({
       l&apos;intérêt que vous portez au Clos du Petit Saint Thomas. Nous
       reviendrons vers vous dans les meilleurs délais.
     </Text>
-    <Callout title="Votre message">
+    <Callout align="left" title="Votre message">
       <Text style={quoted}>{message}</Text>
     </Callout>
   </HousingLayout>
@@ -71,28 +70,30 @@ export const ContactNotice = ({
     <Text style={paragraph}>
       Vous avez reçu un nouveau message depuis le formulaire de contact du site.
     </Text>
-    <Details>
-      <Detail label="Nom" value={`${firstName} ${lastName}`} />
-      <Detail
-        label="E-mail"
-        value={
-          <Link href={`mailto:${email}`} style={link}>
-            {email}
-          </Link>
-        }
-      />
-      {phone ? (
-        <Detail
-          label="Téléphone"
-          value={
-            <Link href={`tel:${phone}`} style={link}>
-              {phone}
+    <Details
+      items={[
+        { label: 'Nom', value: `${firstName} ${lastName}` },
+        {
+          label: 'E-mail',
+          value: (
+            <Link href={`mailto:${email}`} style={link}>
+              {email}
             </Link>
-          }
-        />
-      ) : null}
-    </Details>
-    <Callout title="Message">
+          ),
+        },
+        phone
+          ? {
+              label: 'Téléphone',
+              value: (
+                <Link href={`tel:${phone}`} style={link}>
+                  {phone}
+                </Link>
+              ),
+            }
+          : undefined,
+      ]}
+    />
+    <Callout align="left" title="Message">
       <Text style={quoted}>{message}</Text>
     </Callout>
   </HousingLayout>

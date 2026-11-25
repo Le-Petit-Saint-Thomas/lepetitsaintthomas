@@ -2,7 +2,6 @@ import { Link, Text } from '@react-email/components';
 
 import {
   Callout,
-  Detail,
   Details,
   link,
   paragraph,
@@ -53,13 +52,15 @@ export const ReservationReceived = ({
       Nous avons bien reçu votre demande de réservation au restaurant Le Petit
       Saint Thomas.
     </Text>
-    <Details>
-      <Detail label="Date" value={date ?? '-'} />
-      <Detail
-        label="Nombre de personnes"
-        value={seats === undefined ? '-' : String(seats)}
-      />
-    </Details>
+    <Details
+      items={[
+        { label: 'Date', value: date ?? '-' },
+        {
+          label: 'Nombre de personnes',
+          value: seats === undefined ? '-' : String(seats),
+        },
+      ]}
+    />
     <Callout title="Votre réservation n’est pas encore confirmée">
       <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
         Vous recevrez prochainement une confirmation de notre part. Ne soyez pas
@@ -89,12 +90,14 @@ export const QuoteReceived = ({
       Nous avons bien reçu votre demande de devis traiteur.
     </Text>
     {date === undefined && seats === undefined ? null : (
-      <Details>
-        {date === undefined ? null : <Detail label="Date" value={date} />}
-        {seats === undefined ? null : (
-          <Detail label="Nombre de personnes" value={String(seats)} />
-        )}
-      </Details>
+      <Details
+        items={[
+          date === undefined ? undefined : { label: 'Date', value: date },
+          seats === undefined
+            ? undefined
+            : { label: 'Nombre de personnes', value: String(seats) },
+        ]}
+      />
     )}
     <Callout title="Nous revenons vers vous très vite">
       <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
@@ -122,33 +125,35 @@ export const BookingNotice = ({
         ? 'Nouvelle demande de devis'
         : 'Nouvelle demande de réservation'}
     </Title>
-    <Details>
-      <Detail label="Nom" value={`${firstName} ${lastName}`} />
-      <Detail
-        label="Email"
-        value={
-          <Link href={`mailto:${email}`} style={link}>
-            {email}
-          </Link>
-        }
-      />
-      <Detail
-        label="Téléphone"
-        value={
-          <Link href={`tel:${phone.replaceAll(' ', '')}`} style={link}>
-            {phone}
-          </Link>
-        }
-      />
-      {eventLocation ? (
-        <Detail label="Lieu de l’évènement" value={eventLocation} />
-      ) : null}
-      <Detail
-        label="Nombre de couverts"
-        value={seats === undefined ? '-' : String(seats)}
-      />
-      <Detail label="Date" value={date ?? '-'} />
-    </Details>
+    <Details
+      items={[
+        { label: 'Nom', value: `${firstName} ${lastName}` },
+        {
+          label: 'Email',
+          value: (
+            <Link href={`mailto:${email}`} style={link}>
+              {email}
+            </Link>
+          ),
+        },
+        {
+          label: 'Téléphone',
+          value: (
+            <Link href={`tel:${phone.replaceAll(' ', '')}`} style={link}>
+              {phone}
+            </Link>
+          ),
+        },
+        eventLocation
+          ? { label: 'Lieu de l’évènement', value: eventLocation }
+          : undefined,
+        {
+          label: 'Nombre de couverts',
+          value: seats === undefined ? '-' : String(seats),
+        },
+        { label: 'Date', value: date ?? '-' },
+      ]}
+    />
     <Subtitle>Commentaire</Subtitle>
     <Text style={{ ...paragraph, margin: 0, whiteSpace: 'pre-wrap' }}>
       {comment || '-'}

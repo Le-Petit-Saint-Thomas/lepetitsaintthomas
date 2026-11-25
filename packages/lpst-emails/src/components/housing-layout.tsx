@@ -19,67 +19,57 @@ export const housing = {
   serif: "Georgia, 'Times New Roman', serif",
 } as const;
 
-const {
-  Action,
-  Callout,
-  Detail,
-  Details,
-  Layout,
-  link,
-  paragraph,
-  Subtitle,
-  Title,
-} = createLayout({
-  // Sky blue is too light for text on white: links and values stay ink.
-  accent: housing.ink,
-  address: '16 Grand Rue · 85710 La Garnache',
-  box: housing.linen,
-  button: housing.ink,
-  edge: housing.accent,
-  email: 'contact@leclosdupetitsaintthomas.com',
-  font: housing.sans,
-  // The images, served by Le Clos's own site from
-  // packages/lpst-housing/public/email: an email client fetches them when
-  // the message is opened, so they must stay at these addresses. PNGs drawn
-  // at twice the size shown. LPST_EMAIL_IMAGES_HOUSING points previews at
-  // images not released yet (a local server of public/email); unset, the
-  // emails use the site's own.
-  images: process.env['LPST_EMAIL_IMAGES_HOUSING'] ?? `${SITE}/email`,
-  ink: housing.ink,
-  logo: {
-    alt: 'Le Clos du Petit Saint Thomas',
-    file: 'logo-ink.png',
-    height: 57,
-    width: 170,
-  },
-  muted: housing.muted,
-  // Le Clos's sky blue around the card, as its emails' footer had it.
-  page: housing.accent,
-  phone: { label: '02 51 49 05 99', tel: '+33251490599' },
-  rule: housing.rule,
-  serif: housing.serif,
-  site: SITE,
-  socials: [
-    {
-      file: 'instagram.png',
-      href: 'https://www.instagram.com/leclosdupetitsaintthomas/',
-      name: 'Instagram',
+const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
+  createLayout({
+    // Sky blue is too light for text on white: links and values stay ink.
+    accent: housing.ink,
+    address: '16 Grand Rue · 85710 La Garnache',
+    box: housing.linen,
+    button: housing.ink,
+    edge: housing.accent,
+    email: 'contact@leclosdupetitsaintthomas.com',
+    font: housing.sans,
+    // The images, served by Le Clos's own site from
+    // packages/lpst-housing/public/email: an email client fetches them when
+    // the message is opened, so they must stay at these addresses. PNGs drawn
+    // at twice the size shown. LPST_EMAIL_IMAGES_HOUSING points previews at
+    // images not released yet (a local server of public/email); unset, the
+    // emails use the site's own.
+    images: process.env['LPST_EMAIL_IMAGES_HOUSING'] ?? `${SITE}/email`,
+    ink: housing.ink,
+    logo: {
+      alt: 'Le Clos du Petit Saint Thomas',
+      file: 'logo-ink.png',
+      height: 57,
+      width: 170,
     },
-    {
-      file: 'facebook.png',
-      href: 'https://www.facebook.com/leclosdupetitsaintthomas',
-      name: 'Facebook',
-    },
-  ],
-  titleColor: housing.ink,
-  titleItalic: true,
-  valuesItalic: false,
-});
+    muted: housing.muted,
+    // Le Clos's sky blue around the card, as its emails' footer had it.
+    page: housing.accent,
+    phone: { label: '02 51 49 05 99', tel: '+33251490599' },
+    rule: housing.rule,
+    serif: housing.serif,
+    site: SITE,
+    socials: [
+      {
+        file: 'instagram.png',
+        href: 'https://www.instagram.com/leclosdupetitsaintthomas/',
+        name: 'Instagram',
+      },
+      {
+        file: 'facebook.png',
+        href: 'https://www.facebook.com/leclosdupetitsaintthomas',
+        name: 'Facebook',
+      },
+    ],
+    titleColor: housing.ink,
+    titleItalic: true,
+    valuesItalic: false,
+  });
 
 export {
   Action,
   Callout,
-  Detail,
   Details,
   Layout as HousingLayout,
   link,

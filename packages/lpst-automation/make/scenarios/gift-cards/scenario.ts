@@ -69,7 +69,6 @@ const SENDER = '"Le Petit St Thomas" <contact@lepetitsaintthomas.com>';
 const toBuyer = await giftCardEmail({
   boxName: '{{9.item_name1}}',
   firstName: '{{12.data.firstName}}',
-  fullName: '{{12.data.fullName}}',
   giftId: '{{16.data.giftId}}',
   validUntil: '{{11.dateValiditeFR}}',
 });

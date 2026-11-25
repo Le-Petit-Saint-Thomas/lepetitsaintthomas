@@ -3,7 +3,6 @@ import { Link, Text } from '@react-email/components';
 import {
   Action,
   Callout,
-  Detail,
   Details,
   link,
   paragraph,
@@ -51,23 +50,25 @@ export const GiftCardNotice = ({
         Il a été envoyé à l’acheteur ; le voici en pièce jointe pour l’équipe.
       </Text>
     </Callout>
-    <Details>
-      <Detail label="Numéro du bon cadeau" value={giftId} />
-      <Detail label="Type de coffret" value={boxName} />
-      <Detail label="Montant" value={`${amount} €`} />
-      <Detail label="Acheteur" value={payerName} />
-      <Detail
-        label="Email de l’acheteur"
-        value={
-          <Link href={`mailto:${payerEmail}`} style={link}>
-            {payerEmail}
-          </Link>
-        }
-      />
-      <Detail label="Date du paiement" value={paymentDate} />
-      <Detail label="Valable jusqu’au" value={validUntil} />
-      <Detail label="Transaction PayPal" value={transactionId} />
-    </Details>
+    <Details
+      items={[
+        { label: 'Numéro du bon cadeau', value: giftId },
+        { label: 'Type de coffret', value: boxName },
+        { label: 'Montant', value: `${amount} €` },
+        { label: 'Acheteur', value: payerName },
+        {
+          label: 'Email de l’acheteur',
+          value: (
+            <Link href={`mailto:${payerEmail}`} style={link}>
+              {payerEmail}
+            </Link>
+          ),
+        },
+        { label: 'Date du paiement', value: paymentDate },
+        { label: 'Valable jusqu’au', value: validUntil },
+        { label: 'Transaction PayPal', value: transactionId },
+      ]}
+    />
     <Action href={ordersUrl}>Ouvrir le tableau des commandes</Action>
   </RestaurantLayout>
 );
