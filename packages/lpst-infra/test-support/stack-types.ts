@@ -92,7 +92,7 @@ interface ResourceInputs {
     config: {
       ingresses: {
         hostname?: string;
-        originRequest?: { originServerName: string };
+        originRequest?: { noTlsVerify?: boolean; originServerName: string };
         path?: string;
         service: string;
       }[];

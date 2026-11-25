@@ -96,6 +96,8 @@ test('every host Caddy answers has a proxied record and a tunnel route to the lo
     assert.equal(challenge?.path, String.raw`^/\.well-known/acme-challenge/`);
     assert.equal(site?.service, 'https://localhost:443');
     assert.equal(site?.originRequest?.originServerName, host);
+    // An expired certificate on the loopback must not take a site down.
+    assert.equal(site?.originRequest?.noTlsVerify, true);
     assert.equal(site?.path, undefined);
   }
 
