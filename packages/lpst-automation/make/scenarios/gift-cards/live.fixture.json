@@ -1739,7 +1739,7 @@
             "{{6.payer.email}}"
           ],
           "from": "\"Le Petit St Thomas\" <contact@lepetitsaintthomas.com>",
-          "content": "file:gift-card.html sha256:1d33733b6509b07fa35e5d2221b73ae7868bbe1ffc7b2ff0e99829f9857ab9b3",
+          "content": "file:gift-card.html sha256:63b1bb0748cc088665f4c3755e21d19400685f6436ef261d18a96eee9f7a6270",
           "subject": "Bon cadeau - Le Petit Saint Thomas",
           "bodyType": "rawHtml",
           "attachments": [
@@ -2043,7 +2043,7 @@
             "admin@lepetitsaintthomas.com"
           ],
           "from": "\"Le Petit St Thomas\" <contact@lepetitsaintthomas.com>",
-          "content": "file:gift-card-notice.html sha256:e507e93c4363eba807d22827c5f3b2142809e37fd7dcb6174b85b88fb1cad7a5",
+          "content": "file:gift-card-notice.html sha256:b0c9ad55ef94e047cce43bc00420badad3a8d7a9030792e4ebe76293f1b80096",
           "subject": "Nouveau bon cadeau {{16.data.giftId}} — {{9.item_name1}}",
           "bodyType": "rawHtml",
           "attachments": [
@@ -2255,5 +2255,5 @@
     "type": "immediately",
     "maximum_runs_per_minute": 10
   },
-  "version": 33
+  "version": 34
 }
