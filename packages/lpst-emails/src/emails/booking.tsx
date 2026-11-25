@@ -29,9 +29,21 @@ const text = {
 
 const link = { color: restaurant.accent } as const;
 
+// The light box the guest's emails ended on before React Email.
 const Questions = () => (
-  <Text style={{ ...text, margin: 0 }}>
-    Vous avez une question ? Envoyez nous un mail à{' '}
+  <Text
+    style={{
+      ...text,
+      backgroundColor: restaurant.cream,
+      margin: '24px 0 0',
+      padding: 10,
+      textAlign: 'center',
+    }}
+  >
+    Vous avez une question ?
+    <br />
+    <br />
+    Envoyez nous un mail à{' '}
     <Link href="mailto:contact@lepetitsaintthomas.com" style={link}>
       contact@lepetitsaintthomas.com
     </Link>{' '}

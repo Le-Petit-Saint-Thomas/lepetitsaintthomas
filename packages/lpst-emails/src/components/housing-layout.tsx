@@ -4,6 +4,7 @@ import {
   Container,
   Head,
   Heading,
+  Hr,
   Html,
   Img,
   Link,
@@ -14,7 +15,11 @@ import {
 } from '@react-email/components';
 import type { ReactNode } from 'react';
 
-const SITE = 'https://leclosdupetitsaintthomas.com';
+// The images, served by Le Clos's own site from
+// packages/lpst-housing/public/email: an email client fetches them when the
+// message is opened, so they must stay at these addresses. PNGs drawn at
+// twice the size shown.
+const IMAGES = 'https://leclosdupetitsaintthomas.com/email';
 
 export const housing = {
   accent: '#a8c5d6',
@@ -43,7 +48,26 @@ export const housingLabel = {
   textTransform: 'uppercase',
 } as const;
 
-/** Le Clos du Petit Saint Thomas: a white card on linen, with the badge. */
+const plainLink = { color: housing.ink, textDecoration: 'none' } as const;
+
+const SOCIALS = [
+  {
+    href: 'https://www.instagram.com/leclosdupetitsaintthomas/',
+    icon: 'instagram.png',
+    name: 'Instagram',
+  },
+  {
+    href: 'https://www.facebook.com/leclosdupetitsaintthomas',
+    icon: 'facebook.png',
+    name: 'Facebook',
+  },
+] as const;
+
+/**
+ * Le Clos du Petit Saint Thomas: a white card on linen, the badge above the
+ * title, and the sky-blue footer with the logo, the social icons and the
+ * address, centred.
+ */
 export const HousingLayout = ({
   children,
   footnote,
@@ -75,7 +99,7 @@ export const HousingLayout = ({
           <Img
             alt="Le Clos du Petit Saint Thomas"
             height={60}
-            src={`${SITE}/icons/badge.png`}
+            src={`${IMAGES}/badge.png`}
             style={{ display: 'block', margin: '0 0 24px' }}
             width={60}
           />
@@ -96,63 +120,91 @@ export const HousingLayout = ({
         {children}
         <Section
           style={{
-            backgroundColor: housing.page,
-            borderTop: `3px solid ${housing.accent}`,
-            padding: '30px 48px',
+            backgroundColor: housing.accent,
+            padding: '44px 48px 38px',
+            textAlign: 'center',
           }}
         >
           <Img
             alt="Le Clos du Petit Saint Thomas"
-            src={`${SITE}/logos/logo-ink.png`}
-            style={{ display: 'block', margin: '0 0 18px' }}
-            width={150}
+            height={57}
+            src={`${IMAGES}/logo-ink.png`}
+            style={{ display: 'block', margin: '0 auto 32px', maxWidth: '55%' }}
+            width={170}
           />
-          <Text style={{ ...housingLabel, margin: '0 0 8px' }}>
+          <Hr
+            style={{
+              borderColor: 'rgba(23, 15, 11, 0.15)',
+              borderStyle: 'solid',
+              borderWidth: '1px 0 0',
+              margin: 0,
+            }}
+          />
+          <Text
+            style={{
+              ...housingText,
+              color: 'rgba(23, 15, 11, 0.7)',
+              fontSize: 11,
+              letterSpacing: 2,
+              lineHeight: '16px',
+              margin: '30px 0 12px',
+              textTransform: 'uppercase',
+            }}
+          >
             Suivez-nous
           </Text>
-          <Row style={{ margin: '0 0 18px', width: 72 }}>
-            <Column style={{ width: 36 }}>
-              <Link href="https://www.instagram.com/leclosdupetitsaintthomas/">
-                <Img
-                  alt="Instagram"
-                  height={24}
-                  src={`${SITE}/icons/instagram.png`}
-                  width={24}
-                />
-              </Link>
-            </Column>
-            <Column style={{ width: 36 }}>
-              <Link href="https://www.facebook.com/leclosdupetitsaintthomas">
-                <Img
-                  alt="Facebook"
-                  height={24}
-                  src={`${SITE}/icons/facebook.png`}
-                  width={24}
-                />
-              </Link>
-            </Column>
+          <Row style={{ margin: '0 auto', width: 92 }}>
+            {SOCIALS.map(({ href, icon, name }) => (
+              <Column key={name} style={{ padding: '0 11px', width: 24 }}>
+                <Link href={href} style={{ textDecoration: 'none' }}>
+                  <Img
+                    alt={name}
+                    height={24}
+                    src={`${IMAGES}/${icon}`}
+                    style={{ display: 'block' }}
+                    width={24}
+                  />
+                </Link>
+              </Column>
+            ))}
           </Row>
-          <Text style={{ ...housingText, fontSize: 13, lineHeight: '20px' }}>
+          <Text
+            style={{
+              ...housingText,
+              fontFamily: housing.serif,
+              fontSize: 17,
+              lineHeight: '22px',
+              margin: '28px 0 12px',
+            }}
+          >
             16 Grand Rue, 85710 La Garnache
-            <br />
+          </Text>
+          <Text
+            style={{
+              ...housingText,
+              fontSize: 12,
+              letterSpacing: 0.5,
+              lineHeight: '20px',
+            }}
+          >
             <Link
               href="mailto:contact@leclosdupetitsaintthomas.com"
-              style={{ color: housing.ink }}
+              style={plainLink}
             >
               contact@leclosdupetitsaintthomas.com
             </Link>
             <br />
-            <Link href="tel:+33251490599" style={{ color: housing.ink }}>
+            <Link href="tel:+33251490599" style={plainLink}>
               02 51 49 05 99
             </Link>
           </Text>
           <Text
             style={{
               ...housingText,
-              color: housing.muted,
-              fontSize: 12,
-              lineHeight: '18px',
-              margin: '18px 0 0',
+              color: 'rgba(23, 15, 11, 0.55)',
+              fontSize: 11,
+              lineHeight: '16px',
+              margin: '30px 0 0',
             }}
           >
             {footnote}
