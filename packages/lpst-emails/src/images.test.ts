@@ -130,7 +130,6 @@ describe.each([
     'Le Clos’s',
     housingEmails,
     [
-      'https://leclosdupetitsaintthomas.com/email/badge.png',
       'https://leclosdupetitsaintthomas.com/email/logo-ink.png',
       'https://leclosdupetitsaintthomas.com/email/instagram.png',
       'https://leclosdupetitsaintthomas.com/email/facebook.png',

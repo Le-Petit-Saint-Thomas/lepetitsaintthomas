@@ -1,11 +1,13 @@
-import { Link, Section, Text } from '@react-email/components';
-import type { ReactNode } from 'react';
+import { Link, Text } from '@react-email/components';
 
 import {
-  housing,
-  housingLabel,
+  Callout,
+  Detail,
+  Details,
   HousingLayout,
-  housingText,
+  link,
+  paragraph,
+  Title,
 } from '../components/housing-layout.tsx';
 
 export interface ContactEmailProps {
@@ -16,14 +18,8 @@ export interface ContactEmailProps {
   readonly phone?: string | undefined;
 }
 
-const quoted = {
-  ...housingText,
-  backgroundColor: housing.page,
-  padding: '20px 22px',
-  whiteSpace: 'pre-wrap',
-} as const;
-
-const link = { color: housing.ink } as const;
+// The visitor's own words, kept as typed: line breaks and all.
+const quoted = { ...paragraph, fontSize: 15, whiteSpace: 'pre-wrap' } as const;
 
 /** To the visitor: their message to Le Clos was received. */
 export const ContactReceived = ({
@@ -31,24 +27,21 @@ export const ContactReceived = ({
   message,
 }: Pick<ContactEmailProps, 'firstName' | 'message'>) => (
   <HousingLayout
-    footnote="Ce message est une confirmation automatique, merci de ne pas y répondre."
+    note="Une question ? Écrivez-nous à contact@leclosdupetitsaintthomas.com."
     preview={`Merci ${firstName}, nous avons bien reçu votre message et reviendrons vers vous rapidement.`}
-    title="Merci pour votre message"
   >
-    <Section style={{ padding: '30px 48px 4px' }}>
-      <Text style={housingText}>
-        Bonjour {firstName},
-        <br />
-        <br />
-        Nous avons bien reçu votre message et nous vous remercions de
-        l&apos;intérêt que vous portez au Clos du Petit Saint Thomas. Nous
-        reviendrons vers vous dans les meilleurs délais.
-      </Text>
-    </Section>
-    <Section style={{ padding: '24px 48px 36px' }}>
-      <Text style={housingLabel}>Votre message</Text>
+    <Title>Merci pour votre message</Title>
+    <Text style={{ ...paragraph, margin: '0 0 6px' }}>
+      Bonjour {firstName},
+    </Text>
+    <Text style={paragraph}>
+      Nous avons bien reçu votre message et nous vous remercions de
+      l&apos;intérêt que vous portez au Clos du Petit Saint Thomas. Nous
+      reviendrons vers vous dans les meilleurs délais.
+    </Text>
+    <Callout title="Votre message">
       <Text style={quoted}>{message}</Text>
-    </Section>
+    </Callout>
   </HousingLayout>
 );
 
@@ -60,19 +53,6 @@ ContactReceived.PreviewProps = {
 // The preview server (`bun run dev`) shows a file's default export.
 export default ContactReceived;
 
-const Detail = ({
-  children,
-  label,
-}: {
-  children: ReactNode;
-  label: string;
-}) => (
-  <>
-    <Text style={{ ...housingLabel, margin: '0 0 4px' }}>{label}</Text>
-    <Text style={{ ...housingText, margin: '0 0 18px' }}>{children}</Text>
-  </>
-);
-
 /** To Le Clos: a message from the site's contact form. */
 export const ContactNotice = ({
   email,
@@ -82,34 +62,38 @@ export const ContactNotice = ({
   phone,
 }: ContactEmailProps) => (
   <HousingLayout
-    footnote={`Répondez directement à cet e-mail pour contacter ${firstName}.`}
+    // Le Clos answers this one: it must not say "ne pas y répondre".
+    automatic={false}
+    note={`Répondez directement à cet e-mail pour contacter ${firstName}.`}
     preview={`Nouveau message depuis le formulaire de contact - ${firstName} ${lastName}`}
-    title="Nouveau message de contact"
   >
-    <Section style={{ padding: '30px 48px 4px' }}>
-      <Text style={{ ...housingText, margin: '0 0 24px' }}>
-        Vous avez reçu un nouveau message depuis le formulaire de contact du
-        site.
-      </Text>
-      <Detail label="Nom">
-        {firstName} {lastName}
-      </Detail>
-      <Detail label="E-mail">
-        <Link href={`mailto:${email}`} style={link}>
-          {email}
-        </Link>
-      </Detail>
-      {phone ? (
-        <Detail label="Téléphone">
-          <Link href={`tel:${phone}`} style={link}>
-            {phone}
+    <Title>Nouveau message de contact</Title>
+    <Text style={paragraph}>
+      Vous avez reçu un nouveau message depuis le formulaire de contact du site.
+    </Text>
+    <Details>
+      <Detail label="Nom" value={`${firstName} ${lastName}`} />
+      <Detail
+        label="E-mail"
+        value={
+          <Link href={`mailto:${email}`} style={link}>
+            {email}
           </Link>
-        </Detail>
+        }
+      />
+      {phone ? (
+        <Detail
+          label="Téléphone"
+          value={
+            <Link href={`tel:${phone}`} style={link}>
+              {phone}
+            </Link>
+          }
+        />
       ) : null}
-    </Section>
-    <Section style={{ padding: '6px 48px 36px' }}>
-      <Text style={housingLabel}>Message</Text>
+    </Details>
+    <Callout title="Message">
       <Text style={quoted}>{message}</Text>
-    </Section>
+    </Callout>
   </HousingLayout>
 );
