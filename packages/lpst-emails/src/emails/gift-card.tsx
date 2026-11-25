@@ -39,14 +39,7 @@ export const GiftCard = ({
   validUntil,
 }: GiftCardEmailProps) => (
   <RestaurantLayout
-    note={
-      <>
-        Si vous avez des questions, n’hésitez pas à nous contacter.
-        <br />
-        Ce bon cadeau a été généré automatiquement suite à votre paiement
-        PayPal.
-      </>
-    }
+    note="Si vous avez des questions, n’hésitez pas à nous contacter."
     preview={`Votre bon cadeau ${giftId} est prêt`}
   >
     <Title>Merci pour votre achat !</Title>

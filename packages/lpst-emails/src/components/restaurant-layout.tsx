@@ -312,6 +312,18 @@ export const RestaurantLayout = ({
               </Column>
             ))}
           </Row>
+          <Text
+            style={{
+              ...footerText,
+              fontSize: 11,
+              fontStyle: 'italic',
+              lineHeight: '17px',
+              margin: '22px 0 0',
+            }}
+          >
+            Ce message est une confirmation automatique, merci de ne pas y
+            répondre.
+          </Text>
         </Section>
       </Container>
     </Body>
