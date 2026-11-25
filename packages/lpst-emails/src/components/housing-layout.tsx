@@ -62,6 +62,15 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
       },
     ],
     titleColor: housing.ink,
+    // Like its site: set left, the courtyard across the card, outlined
+    // buttons, an open details grid.
+    hero: {
+      alt: 'La cour du Clos du Petit Saint Thomas',
+      file: 'courtyard.jpg',
+      height: 260,
+      width: 600,
+    },
+    style: 'editorial',
     titleItalic: true,
     valuesItalic: false,
   });

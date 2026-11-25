@@ -1,7 +1,7 @@
 // An email client fetches each image when the message is opened, long after
-// it was sent: every image must be a PNG (no client draws SVG) the sites
-// serve from their own `public/email/` folder, drawn at twice the size the
-// email shows it, so it stays sharp on a retina screen.
+// it was sent: every image must be a PNG, or a JPEG for a photo (no client
+// draws SVG), the sites serve from their own `public/email/` folder, drawn
+// at twice the size the email shows it, so it stays sharp on a retina screen.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -92,13 +92,35 @@ interface Pixels {
   readonly width: number;
 }
 
-/** A PNG's size in pixels, from its header; nothing for another file. */
-const pngSize = (file: string): Pixels | undefined => {
+/** A JPEG's size in pixels, from its first frame header (SOF0 to SOF3). */
+const jpegSize = (bytes: Buffer): Pixels | undefined => {
+  let offset = 2;
+
+  while (offset + 9 < bytes.length && bytes[offset] === 0xff) {
+    const marker = bytes[offset + 1] ?? 0;
+
+    if (marker >= 0xc0 && marker <= 0xc3) {
+      return {
+        height: bytes.readUInt16BE(offset + 5),
+        width: bytes.readUInt16BE(offset + 7),
+      };
+    }
+
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+
+  return undefined;
+};
+
+/** A PNG's or a JPEG's size in pixels, from its header; nothing otherwise. */
+const imageSize = (file: string): Pixels | undefined => {
   const bytes = readFileSync(file);
 
-  return bytes.subarray(1, 4).toString('latin1') === 'PNG'
-    ? { height: bytes.readUInt32BE(20), width: bytes.readUInt32BE(16) }
-    : undefined;
+  if (bytes.subarray(1, 4).toString('latin1') === 'PNG') {
+    return { height: bytes.readUInt32BE(20), width: bytes.readUInt32BE(16) };
+  }
+
+  return bytes[0] === 0xff && bytes[1] === 0xd8 ? jpegSize(bytes) : undefined;
 };
 
 /** Where the image is in the repository, and what it holds. */
@@ -109,7 +131,8 @@ const served = ({ src }: Image) => {
 
   return {
     file,
-    pixels: file !== undefined && existsSync(file) ? pngSize(file) : undefined,
+    pixels:
+      file !== undefined && existsSync(file) ? imageSize(file) : undefined,
     src,
   };
 };
@@ -130,6 +153,7 @@ describe.each([
     housingEmails,
     [
       'https://leclosdupetitsaintthomas.com/email/logo-ink.png',
+      'https://leclosdupetitsaintthomas.com/email/courtyard.jpg',
       'https://leclosdupetitsaintthomas.com/email/instagram.png',
       'https://leclosdupetitsaintthomas.com/email/facebook.png',
     ],
@@ -141,13 +165,13 @@ describe.each([
     }
   });
 
-  test('only show PNGs their site serves, drawn at twice their size', async () => {
+  test('only show PNGs and JPEGs their site serves, drawn at twice their size', async () => {
     for (const email of await emails()) {
       const images = imagesOf(email);
 
       expect(images.map(served)).toStrictEqual(
         images.map(({ height, src, width }) => ({
-          file: expect.stringMatching(/\/public\/email\/[\w-]+\.png$/u),
+          file: expect.stringMatching(/\/public\/email\/[\w-]+\.(?:png|jpg)$/u),
           pixels: { height: 2 * Number(height), width: 2 * Number(width) },
           src,
         }))
