@@ -1,5 +1,14 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { ConfigProvider, Effect, Exit, Layer, Option, Redacted } from 'effect';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
+import {
+  cloudflareSiteverify,
+  SITEVERIFY_URL,
+  Turnstile,
+  TurnstileLive,
+  TurnstileUnavailable,
+} from '#submissions/turnstile.ts';
+import type { Fetcher, SiteverifyRequest } from '#submissions/turnstile.ts';
 import { ADMIN, caughtMail, clearMail, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
 
@@ -298,4 +307,200 @@ test('an address with a display name is not an address', async () => {
   );
 
   expect(answer.status).toBe(400);
+});
+
+test('without a Turnstile key, a submission needs no token, and a stray one is ignored', async () => {
+  const without = await app.request(
+    '/newsletterSubscription',
+    post({ email: 'no-key@example.com' })
+  );
+
+  expect(without.status).toBe(201);
+
+  const stray = await app.request(
+    '/newsletterSubscription',
+    post({ email: 'stray@example.com', turnstileToken: 'anything' })
+  );
+
+  expect(stray.status).toBe(201);
+});
+
+const checkWith = (env: Record<string, string>, token: unknown) =>
+  Effect.runPromiseExit(
+    Effect.gen(function* checked() {
+      const turnstile = yield* Turnstile;
+
+      yield* turnstile.check(token, '203.0.113.7');
+    }).pipe(
+      Effect.provide(
+        TurnstileLive.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))))
+      )
+    )
+  );
+
+test('TURNSTILE_SECRET_KEY, unset or empty, turns the check off; set, it is on', async () => {
+  expect(Exit.isSuccess(await checkWith({}, undefined))).toBe(true);
+  expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: '' }, undefined))).toBe(true);
+  expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: 'secret' }, undefined))).toBe(
+    false
+  );
+});
+
+describe('with a Turnstile key', () => {
+  let guarded: ReturnType<typeof startApp>;
+  const asked: SiteverifyRequest[] = [];
+
+  beforeAll(() => {
+    guarded = startApp({
+      turnstile: Turnstile.layer(Option.some(Redacted.make('test-turnstile-secret')), (request) => {
+        asked.push(request);
+
+        if (request.response === 'cloudflare-is-down') {
+          return Effect.fail(new TurnstileUnavailable({ cause: 'unreachable' }));
+        }
+
+        return Effect.succeed(request.response === 'good-token');
+      }),
+    });
+  });
+
+  afterAll(async () => {
+    await guarded.dispose();
+  });
+
+  beforeEach(() => {
+    asked.length = 0;
+    guarded.advance(25 * 60 * 60 * 1000);
+  });
+
+  const subscribe = (body: Record<string, unknown>) =>
+    guarded.request(
+      '/newsletterSubscription',
+      post({ email: 'guarded@example.com', ...body }, { 'x-forwarded-for': '203.0.113.9' })
+    );
+
+  test('a submission without a token is refused, without asking Cloudflare', async () => {
+    const answer = await subscribe({});
+
+    expect(answer.status).toBe(403);
+    await expect(answer.json()).resolves.toEqual({ status: 403, title: 'Bot check failed' });
+    expect(asked).toHaveLength(0);
+    await expect(caughtMail()).resolves.toHaveLength(0);
+  });
+
+  test.each(['/booking', '/contact', '/newsletterSubscription'])(
+    '%s refuses a missing token',
+    async (path) => {
+      const answer = await guarded.request(path, post({ ...table }));
+
+      expect(answer.status).toBe(403);
+    }
+  );
+
+  test('a token Cloudflare rejects is refused', async () => {
+    const answer = await subscribe({ turnstileToken: 'bad-token' });
+
+    expect(answer.status).toBe(403);
+    expect(asked).toEqual([
+      { remoteip: '203.0.113.9', response: 'bad-token', secret: 'test-turnstile-secret' },
+    ]);
+  });
+
+  test('a good token is accepted and the submission is handled as before', async () => {
+    const answer = await guarded.request(
+      '/booking',
+      post({ ...table, turnstileToken: 'good-token' })
+    );
+
+    expect(answer.status).toBe(201);
+    expect(asked.map((request) => request.response)).toEqual(['good-token']);
+  });
+
+  test('when Cloudflare cannot answer, the submission goes through', async () => {
+    const answer = await subscribe({ turnstileToken: 'cloudflare-is-down' });
+
+    expect(answer.status).toBe(201);
+  });
+
+  test('a refused bot spends none of the shared budget', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await subscribe({})).status).toBe(403);
+    }
+
+    expect((await subscribe({ turnstileToken: 'good-token' })).status).toBe(201);
+  });
+});
+
+describe("Cloudflare's siteverify", () => {
+  interface Seen {
+    body?: string;
+    url?: string;
+  }
+
+  const answering =
+    (answer: () => Promise<Response>, seen: Seen = {}): Fetcher =>
+    (url, init) => {
+      seen.url = String(url);
+      seen.body = String(init?.body);
+
+      return answer();
+    };
+
+  const ask = (fetcher: Fetcher, timeout?: number) =>
+    Effect.runPromiseExit(
+      cloudflareSiteverify(
+        fetcher,
+        timeout
+      )({ remoteip: '203.0.113.9', response: 'the-token', secret: 'the-secret' })
+    );
+
+  const refusal = (code: string) => () =>
+    Promise.resolve(Response.json({ 'error-codes': [code], success: false }));
+
+  test('posts the secret, the token and the address', async () => {
+    const seen: Seen = {};
+
+    const exit = await ask(
+      answering(() => Promise.resolve(Response.json({ success: true })), seen)
+    );
+
+    expect(exit).toEqual(Exit.succeed(true));
+    expect(seen.url).toBe(SITEVERIFY_URL);
+    expect(Object.fromEntries(new URLSearchParams(seen.body))).toEqual({
+      remoteip: '203.0.113.9',
+      response: 'the-token',
+      secret: 'the-secret',
+    });
+  });
+
+  test('a token Cloudflare refuses is a no', async () => {
+    const exit = await ask(answering(refusal('invalid-input-response')));
+
+    expect(exit).toEqual(Exit.succeed(false));
+  });
+
+  test.each([
+    ['Cloudflare failing', refusal('internal-error')],
+    ['the server key refused', refusal('invalid-input-secret')],
+    ['an error status', () => Promise.resolve(new Response('', { status: 502 }))],
+    ['no network', () => Promise.reject(new TypeError('fetch failed'))],
+  ])('%s is not an answer', async (_why, answer) => {
+    const exit = await ask(answering(answer));
+
+    expect(Exit.isFailure(exit)).toBe(true);
+  });
+
+  test('a slow Cloudflare is given up on', async () => {
+    const exit = await ask(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new Error('aborted'));
+          });
+        }),
+      20
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+  });
 });

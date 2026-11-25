@@ -17,6 +17,7 @@ import { MigrationsLive } from '#shared/migrations.ts';
 import { allowedOrigins } from '#shared/settings.ts';
 import { StorageLive } from '#storage/storage.ts';
 import { SubmissionLimit } from '#submissions/limit.ts';
+import { TurnstileLive } from '#submissions/turnstile.ts';
 
 // What every answer carries. The API serves JSON and PDFs, never a page:
 // nothing may load from it, frame it or sniff its type.
@@ -104,7 +105,8 @@ export const ServicesLive = Layer.mergeAll(
 /** The routes with their services, without an HTTP server: for tests. */
 export const AppLive = Layer.mergeAll(RoutesLive, EdgeLive).pipe(
   Layer.provide(ServicesLive),
-  Layer.provide(SubmissionLimit.layer())
+  Layer.provide(SubmissionLimit.layer()),
+  Layer.provide(TurnstileLive)
 );
 
 const HttpServerLive = Layer.unwrap(

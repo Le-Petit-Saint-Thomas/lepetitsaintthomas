@@ -6,7 +6,7 @@ The API behind the two sites and the backoffice: Effect on Bun, PostgreSQL throu
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /booking`, `/contact`, `/newsletterSubscription` | Visitors | The public forms. Each sends its emails; bookings and subscriptions are recorded. Rate-limited together |
+| `POST /booking`, `/contact`, `/newsletterSubscription` | Visitors | The public forms. Each sends its emails; bookings and subscriptions are recorded. Rate-limited together; with `TURNSTILE_SECRET_KEY` set, each needs a valid Turnstile token (`turnstileToken`, 403 otherwise) |
 | `GET /booking`, `GET /booking/export/emails` | Backoffice | A page of bookings; the guests' addresses as CSV |
 | `GET /menu/public`, `/menu/public/:type` | Visitors | The published menus |
 | `GET /menu`, `PUT /menu/:type`, `PATCH /menu/:type/toggle`, `DELETE /menu/:type` | Backoffice | Upload a menu's PDF, publish it, remove it |
@@ -26,7 +26,7 @@ src/
   auth/                    Better Auth's options, generated tables and the admin check
   booking/, contact/, menu/, announcement/, blocked-dates/, gift-card/
                            one folder per subject: a service (Context.Service) and its Layer
-  submissions/             the public forms' shared rate limit
+  submissions/             the public forms' shared rate limit and Turnstile check
   mail/, storage/          SMTP and the menus' bucket
   shared/                  database, migrations, tables, settings, field checks
 drizzle/                   the migrations the server applies when it starts
