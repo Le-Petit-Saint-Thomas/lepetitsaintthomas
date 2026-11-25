@@ -111,7 +111,7 @@ test("the stack hands over the token the server's tunnel runs with", () => {
   );
 });
 
-test('one managed Turnstile widget covers both sites, and its keys are handed over', () => {
+test('one invisible Turnstile widget covers both sites, and its keys are handed over', () => {
   const result = edge();
   const widgets = ofType(result, 'cloudflare:index/turnstileWidget:TurnstileWidget');
 
@@ -120,7 +120,7 @@ test('one managed Turnstile widget covers both sites, and its keys are handed ov
   const [widget] = widgets;
 
   assert.equal(widget?.inputs.accountId, 'a'.repeat(32));
-  assert.equal(widget?.inputs.mode, 'managed');
+  assert.equal(widget?.inputs.mode, 'invisible');
   assert.deepEqual(widget?.inputs.domains.toSorted(), [
     'leclosdupetitsaintthomas.com',
     'lepetitsaintthomas.com',

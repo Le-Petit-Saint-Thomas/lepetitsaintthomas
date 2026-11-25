@@ -318,13 +318,14 @@ export const createEdge = (
   }
 
   // The bot check on the public forms, on both sites (a widget's domains
-  // cover their subdomains). Managed: Cloudflare decides when a visitor
-  // has to click, and most never see it. The server checks the tokens
+  // cover their subdomains). Invisible: visitors never see it or click
+  // anything; Cloudflare checks the browser in the background. The server
+  // checks the tokens
   // (lpst-server, src/submissions/turnstile.ts).
   const turnstile = new cloudflare.TurnstileWidget('lpst-turnstile', {
     accountId,
     domains: [ZONES.restaurant, ZONES.housing],
-    mode: 'managed',
+    mode: 'invisible',
     name: 'Le Petit Saint Thomas — public forms',
   });
 
