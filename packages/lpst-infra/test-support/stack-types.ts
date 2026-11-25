@@ -102,8 +102,15 @@ interface ResourceInputs {
   'cloudflare:index/zoneDnssec:ZoneDnssec': { status: string };
   'cloudflare:index/ruleset:Ruleset': {
     phase: string;
-    rules: { action: string; expression: string; ratelimit?: { requestsPerPeriod: number } }[];
+    rules: {
+      action: string;
+      actionParameters?: { cache?: boolean; edgeTtl?: { mode: string } };
+      expression: string;
+      ratelimit?: { requestsPerPeriod: number };
+    }[];
   };
+  'cloudflare:index/tieredCache:TieredCache': { value: string; zoneId: string };
+  'cloudflare:index/webAnalyticsSite:WebAnalyticsSite': { autoInstall: boolean; zoneTag: string };
   'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication': {
     domain: string;
     type: string;

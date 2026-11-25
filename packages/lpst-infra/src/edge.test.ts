@@ -139,6 +139,23 @@ test('each zone is strict about TLS and signed', () => {
   );
 });
 
+test('the edge keeps menu files, and neither pages nor optimised images', () => {
+  const result = edge();
+
+  const cache = ofType(result, 'cloudflare:index/ruleset:Ruleset').find(
+    (ruleset) => ruleset.inputs.phase === 'http_request_cache_settings'
+  );
+
+  assert.equal(cache?.inputs.rules.length, 1);
+  assert.equal(cache?.inputs.rules[0]?.actionParameters?.edgeTtl?.mode, 'respect_origin');
+  assert.ok(cache?.inputs.rules[0]?.expression.includes('assets.lepetitsaintthomas.com'));
+  assert.ok(cache?.inputs.rules[0]?.expression.includes('"/menus/"'));
+  assert.ok(!cache?.inputs.rules[0]?.expression.includes('_next'));
+
+  assert.equal(ofType(result, 'cloudflare:index/tieredCache:TieredCache').length, 3);
+  assert.equal(ofType(result, 'cloudflare:index/webAnalyticsSite:WebAnalyticsSite').length, 2);
+});
+
 test('the public forms are rate-limited at the edge', () => {
   const result = edge();
   const rulesets = ofType(result, 'cloudflare:index/ruleset:Ruleset');

@@ -29,6 +29,7 @@ export const ZONES: Readonly<Record<ZoneKey, string>> = {
 
 export const ADMIN_HOST = 'admin.lepetitsaintthomas.com';
 export const API_HOST = 'api.lepetitsaintthomas.com';
+export const ASSETS_HOST = 'assets.lepetitsaintthomas.com';
 
 // Every host the server's Caddy answers (deploy/hetzner/Caddyfile). A host
 // added there is added here, or it has no DNS record and no tunnel route.
@@ -37,7 +38,7 @@ export const HOSTS: readonly Host[] = [
   { name: 'www.lepetitsaintthomas.com', zone: 'restaurant' },
   { name: ADMIN_HOST, zone: 'restaurant' },
   { name: API_HOST, zone: 'restaurant' },
-  { name: 'assets.lepetitsaintthomas.com', zone: 'restaurant' },
+  { name: ASSETS_HOST, zone: 'restaurant' },
   { name: 'leclosdupetitsaintthomas.com', zone: 'housing' },
   { name: 'www.leclosdupetitsaintthomas.com', zone: 'housing' },
   { name: 'restaurant-petit-st-thomas.com', zone: 'legacy' },
@@ -48,9 +49,16 @@ export const HOSTS: readonly Host[] = [
 // origin, HTTPS everywhere, nothing older than TLS 1.2, and HSTS for a year
 // across subdomains (every host of these zones is served over HTTPS).
 const ZONE_SETTINGS: Readonly<Record<string, unknown>> = {
+  // A returning visitor's first request rides the TLS handshake. Cloudflare
+  // only does so for requests that are safe to replay (GET, no body).
+  '0rtt': 'on',
   always_use_https: 'on',
   automatic_https_rewrites: 'on',
   browser_check: 'on',
+  // The browser starts on a page's styles and fonts while the server is
+  // still rendering it.
+  early_hints: 'on',
+  http3: 'on',
   min_tls_version: '1.2',
   security_header: {
     strict_transport_security: {
@@ -200,6 +208,13 @@ export const createEdge = (
       status: 'active',
       zoneId: zones[key].id,
     });
+
+    // A cache miss in one Cloudflare location asks a location that already
+    // holds the file before it asks the server.
+    new cloudflare.TieredCache(`lpst-${key}-tiered-cache`, {
+      value: 'on',
+      zoneId: zones[key].id,
+    });
   }
 
   new cloudflare.Ruleset('lpst-form-rate-limit', {
@@ -240,6 +255,40 @@ export const createEdge = (
     ],
     zoneId: zones.restaurant.id,
   });
+
+  // The menus' files have no extension Cloudflare caches by itself. They are
+  // kept for as long as the server says (a minute), so a busy evening asks
+  // the server once a minute instead of once a visitor.
+  //
+  // Pages and `/_next/image` are left out on purpose: a page cached at the
+  // edge outlives the release that replaces its scripts, and an optimised
+  // image differs by the browser's `Accept` header, which the cache ignores.
+  new cloudflare.Ruleset('lpst-cache', {
+    description: 'What the edge keeps besides static files',
+    kind: 'zone',
+    name: 'lpst-cache',
+    phase: 'http_request_cache_settings',
+    rules: [
+      {
+        action: 'set_cache_settings',
+        actionParameters: { cache: true, edgeTtl: { mode: 'respect_origin' } },
+        description: 'Menu files, for as long as the server allows',
+        enabled: true,
+        expression: `(http.host eq "${ASSETS_HOST}" and starts_with(http.request.uri.path, "/menus/"))`,
+      },
+    ],
+    zoneId: zones.restaurant.id,
+  });
+
+  // Real visitors' page timings, without cookies: Cloudflare adds its
+  // beacon to the public sites' pages.
+  for (const key of ['restaurant', 'housing'] as const) {
+    new cloudflare.WebAnalyticsSite(`lpst-${key}-web-analytics`, {
+      accountId,
+      autoInstall: true,
+      zoneTag: zones[key].id,
+    });
+  }
 
   if (edge.access) {
     // A second lock on the backoffice, before its own sign-in: only the
