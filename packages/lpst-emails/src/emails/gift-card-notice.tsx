@@ -1,8 +1,13 @@
-import { Column, Link, Row, Section, Text } from '@react-email/components';
+import { Link, Text } from '@react-email/components';
 
 import {
-  restaurant,
+  Action,
+  Callout,
+  Details,
+  link,
+  paragraph,
   RestaurantLayout,
+  Title,
 } from '../components/restaurant-layout.tsx';
 
 /**
@@ -26,22 +31,6 @@ export interface GiftCardNoticeProps {
   readonly validUntil: string;
 }
 
-const cell = {
-  borderBottom: '1px solid #eeeeee',
-  color: restaurant.ink,
-  fontSize: 15,
-  lineHeight: '22px',
-  padding: '8px 0',
-  verticalAlign: 'top',
-} as const;
-
-const Line = ({ label, value }: { label: string; value: string }) => (
-  <Row>
-    <Column style={{ ...cell, color: '#777777', width: 190 }}>{label}</Column>
-    <Column style={{ ...cell, fontWeight: 'bold' }}>{value}</Column>
-  </Row>
-);
-
 /** To the restaurant: a gift card was bought, issued and sent. */
 export const GiftCardNotice = ({
   amount,
@@ -55,32 +44,32 @@ export const GiftCardNotice = ({
   validUntil,
 }: GiftCardNoticeProps) => (
   <RestaurantLayout preview={`Nouveau bon cadeau ${giftId} - ${boxName}`}>
-    <Text
-      style={{
-        color: restaurant.ink,
-        fontSize: 16,
-        lineHeight: '24px',
-        margin: '0 0 16px',
-      }}
-    >
-      Un bon cadeau vient d’être acheté sur le site. Il a été envoyé à
-      l’acheteur, en pièce jointe ici aussi.
-    </Text>
-    <Section style={{ margin: '0 0 24px' }}>
-      <Line label="Numéro du bon cadeau" value={giftId} />
-      <Line label="Type de coffret" value={boxName} />
-      <Line label="Montant" value={`${amount} €`} />
-      <Line label="Acheteur" value={payerName} />
-      <Line label="Email de l’acheteur" value={payerEmail} />
-      <Line label="Date du paiement" value={paymentDate} />
-      <Line label="Valable jusqu’au" value={validUntil} />
-      <Line label="Transaction PayPal" value={transactionId} />
-    </Section>
-    <Text style={{ fontSize: 15, lineHeight: '22px', margin: 0 }}>
-      <Link href={ordersUrl} style={{ color: restaurant.accent }}>
-        Ouvrir le tableau des commandes de bons cadeaux
-      </Link>
-    </Text>
+    <Title>Nouveau bon cadeau</Title>
+    <Callout title="Un bon cadeau vient d’être acheté">
+      <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
+        Il a été envoyé à l’acheteur ; le voici en pièce jointe pour l’équipe.
+      </Text>
+    </Callout>
+    <Details
+      items={[
+        { label: 'Numéro du bon cadeau', value: giftId },
+        { label: 'Type de coffret', value: boxName },
+        { label: 'Montant', value: `${amount} €` },
+        { label: 'Acheteur', value: payerName },
+        {
+          label: 'Email de l’acheteur',
+          value: (
+            <Link href={`mailto:${payerEmail}`} style={link}>
+              {payerEmail}
+            </Link>
+          ),
+        },
+        { label: 'Date du paiement', value: paymentDate },
+        { label: 'Valable jusqu’au', value: validUntil },
+        { label: 'Transaction PayPal', value: transactionId },
+      ]}
+    />
+    <Action href={ordersUrl}>Ouvrir le tableau des commandes</Action>
   </RestaurantLayout>
 );
 

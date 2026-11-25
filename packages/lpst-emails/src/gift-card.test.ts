@@ -9,7 +9,6 @@ import { giftCardEmail, giftCardNoticeEmail } from './index.ts';
 const customer = {
   boxName: '{{9.item_name1}}',
   firstName: '{{12.data.firstName}}',
-  fullName: '{{12.data.fullName}}',
   giftId: '{{16.data.giftId}}',
   validUntil: '{{11.dateValiditeFR}}',
 };
