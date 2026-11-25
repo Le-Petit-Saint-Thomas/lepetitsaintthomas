@@ -50,7 +50,15 @@ ARG NEXT_PUBLIC_GA_ID=G-34LL2DT8L9
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 
-RUN cd "packages/${APP}" && ./node_modules/.bin/next build
+# Cloudflare Turnstile's site key (the stack's edge output turnstileSiteKey);
+# empty, the forms show no widget. It is an ARG only, and unset when empty:
+# Next prefers any variable already set, even an empty one, to the value in
+# a site's .env.production.
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+
+RUN cd "packages/${APP}" && \
+    if [ -z "${NEXT_PUBLIC_TURNSTILE_SITE_KEY}" ]; then unset NEXT_PUBLIC_TURNSTILE_SITE_KEY; fi && \
+    ./node_modules/.bin/next build
 
 # One path for the runtime stage, whatever the package.
 RUN mkdir /out && \

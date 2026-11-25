@@ -9,6 +9,7 @@ import { DateField } from 'lpst-ui/components/date-field';
 import { Input } from 'lpst-ui/components/input';
 import { Label } from 'lpst-ui/components/label';
 import { Textarea } from 'lpst-ui/components/textarea';
+import { useTurnstile } from 'lpst-ui/components/turnstile';
 import { cn } from 'lpst-ui/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -90,6 +91,8 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   const dateLocale = useLocale() === 'en' ? 'en-GB' : 'fr-FR';
   const bg = BG[variant];
   const { createBooking, isMutating } = useCreateBooking();
+  // Invisible unless Cloudflare wants the visitor to act; off without a site key.
+  const turnstile = useTurnstile();
 
   // Admin-blocked days (holidays / exceptional closures) are hidden on top of the
   // default weekly closures below. The API's `date` strings are `YYYY-MM-DD`.
@@ -210,18 +213,26 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
       lastName,
       phone: normalizedPhone,
       seats: seats ? Number(seats) : undefined,
+      turnstileToken: turnstile.token,
     };
 
     if (!isResto) {
       request.eventLocation = eventLocation || undefined;
     }
 
+    let sent = false;
+
     try {
       await createBooking(request);
-      setStatus('ok');
+      sent = true;
     } catch {
-      setStatus('error');
+      // A refused bot check (403) lands here too.
+      sent = false;
     }
+
+    // A token is good for one submission.
+    turnstile.reset();
+    setStatus(sent ? 'ok' : 'error');
   };
 
   if (status === 'ok') {
@@ -442,6 +453,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
           </Field>
 
           <div className="flex flex-col items-center gap-3 sm:col-span-2">
+            {turnstile.widget}
             {status === 'error' && (
               <p className="font-barlow text-destructive text-sm" role="alert">
                 {t('error')}
