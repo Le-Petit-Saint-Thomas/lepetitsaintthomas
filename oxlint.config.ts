@@ -67,6 +67,18 @@ export default defineConfig({
       },
     },
     {
+      // Effect services sit beside the tagged errors they fail with, as in
+      // the server.
+      files: ['packages/lpst-automation/make/**/*.ts'],
+      rules: { 'max-classes-per-file': 'off' },
+    },
+    {
+      // Make's blueprints are JSON trees, walked whole (the diff, stripping
+      // samples, the fixture's placeholders): a value's kind is its typeof.
+      files: ['packages/lpst-automation/make/json.ts'],
+      rules: { 'anti-slop/no-runtime-typeof': 'off' },
+    },
+    {
       // Stack configuration is untyped YAML, narrowed field by field where
       // it is read; optional keys are left out rather than set undefined.
       files: [
