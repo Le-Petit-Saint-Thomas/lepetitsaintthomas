@@ -31,6 +31,7 @@ const {
   accent: restaurant.accent,
   address: '25 rue de Lattre de Tassigny · 85710 La Garnache',
   box: restaurant.cream,
+  button: restaurant.accent,
   edge: restaurant.accent,
   email: 'contact@lepetitsaintthomas.com',
   font: restaurant.font,
@@ -50,6 +51,8 @@ const {
     width: 170,
   },
   muted: restaurant.muted,
+  // The peach of the restaurant's newsletters.
+  page: '#fdf0e6',
   phone: { label: '02 51 49 05 99', tel: '+33251490599' },
   rule: restaurant.rule,
   serif: restaurant.font,
@@ -73,6 +76,7 @@ const {
   ],
   titleColor: restaurant.accent,
   titleItalic: true,
+  valuesItalic: true,
 });
 
 export {

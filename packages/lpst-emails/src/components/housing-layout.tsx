@@ -5,8 +5,8 @@ const SITE = 'https://leclosdupetitsaintthomas.com';
 /**
  * Le Clos du Petit Saint Thomas's emails: the restaurant's page in Le Clos's
  * own identity. Ink on white, its sky blue as a band across the top and on
- * the edge of the box, linen behind what matters, upright Georgia for the
- * titles and the values, and a sans-serif body like the site's.
+ * the edge of the box, linen behind what matters, italic Georgia for the
+ * titles, upright for the values, and a sans-serif body like the site's.
  */
 export const housing = {
   /** Le Clos's sky blue. */
@@ -35,6 +35,7 @@ const {
   address: '16 Grand Rue · 85710 La Garnache',
   band: housing.accent,
   box: housing.linen,
+  button: housing.ink,
   edge: housing.accent,
   email: 'contact@leclosdupetitsaintthomas.com',
   font: housing.sans,
@@ -53,6 +54,7 @@ const {
     width: 170,
   },
   muted: housing.muted,
+  page: housing.linen,
   phone: { label: '02 51 49 05 99', tel: '+33251490599' },
   rule: housing.rule,
   serif: housing.serif,
@@ -70,7 +72,8 @@ const {
     },
   ],
   titleColor: housing.ink,
-  titleItalic: false,
+  titleItalic: true,
+  valuesItalic: false,
 });
 
 export {

@@ -26,8 +26,12 @@ export interface Brand {
   readonly edge: string;
   /** Text that matters: titles' colour when `titleColor` is unset, values, links. */
   readonly accent: string;
-  /** A coloured strip across the top of the page, if the brand has one. */
+  /** A coloured strip across the top of the card, if the brand has one. */
   readonly band?: string | undefined;
+  /** The page around the white card (the newsletters' framing). */
+  readonly page: string;
+  /** The filled buttons. */
+  readonly button: string;
   /** The box that holds what the message is about. */
   readonly box: string;
   readonly ink: string;
@@ -37,8 +41,10 @@ export interface Brand {
   readonly font: string;
   /** Titles, values and the footer. */
   readonly serif: string;
-  /** Titles in italics (the restaurant) or upright (Le Clos). */
+  /** Titles in italics. */
   readonly titleItalic: boolean;
+  /** Values in the details table in italics (the restaurant) or upright (Le Clos). */
+  readonly valuesItalic: boolean;
   readonly titleColor: string;
   /** Where the images are served (the site's public/email folder). */
   readonly images: string;
@@ -185,7 +191,7 @@ export const createLayout = (brand: Brand) => {
             color: brand.accent,
             fontFamily: brand.serif,
             fontSize: 16,
-            fontStyle: brand.titleItalic ? 'italic' : 'normal',
+            fontStyle: brand.valuesItalic ? 'italic' : 'normal',
             lineHeight: '22px',
             margin: 0,
             whiteSpace: 'pre-wrap',
@@ -197,7 +203,7 @@ export const createLayout = (brand: Brand) => {
     </Row>
   );
 
-  /** A button-like link, outlined in the accent colour. */
+  /** A button, filled with the accent colour like the newsletters'. */
   const Action = ({
     children,
     href,
@@ -209,13 +215,13 @@ export const createLayout = (brand: Brand) => {
       <Link
         href={href}
         style={{
-          border: `1px solid ${brand.accent}`,
-          color: brand.accent,
+          backgroundColor: brand.button,
+          color: '#ffffff',
           display: 'inline-block',
           fontFamily: brand.font,
           fontSize: 13,
           letterSpacing: '1.5px',
-          padding: '12px 22px',
+          padding: '13px 26px',
           textDecoration: 'none',
           textTransform: 'uppercase',
         }}
@@ -243,98 +249,114 @@ export const createLayout = (brand: Brand) => {
       <Preview>{preview}</Preview>
       <Body
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: brand.page,
           fontFamily: brand.font,
           margin: 0,
-          padding: brand.band ? '0 0 32px' : '32px 0',
+          padding: '32px 12px',
         }}
       >
-        {brand.band ? (
-          <Section
-            style={{
-              backgroundColor: brand.band,
-              height: 6,
-              margin: '0 0 32px',
-            }}
-          >
-            {' '}
-          </Section>
-        ) : null}
-        <Container style={{ maxWidth: 600, padding: '0 24px', width: '100%' }}>
-          <Section style={{ padding: '8px 0 24px', textAlign: 'center' }}>
-            <Link href={brand.site}>
-              <Img
-                alt={brand.logo.alt}
-                height={brand.logo.height}
-                src={`${brand.images}/${brand.logo.file}`}
-                style={{ display: 'block', margin: '0 auto' }}
-                width={brand.logo.width}
-              />
-            </Link>
-          </Section>
-          <Hr style={{ borderColor: brand.rule, margin: '0 0 32px' }} />
-          <Section>{children}</Section>
-          <Hr style={{ borderColor: brand.rule, margin: '40px 0 28px' }} />
-          <Section style={{ padding: '0 0 16px' }}>
-            {note ? (
+        <Container
+          style={{
+            backgroundColor: '#ffffff',
+            borderTop: brand.band ? `6px solid ${brand.band}` : undefined,
+            maxWidth: 600,
+            width: '100%',
+          }}
+        >
+          <Section style={{ padding: '36px 40px 0' }}>
+            <Section style={{ padding: '0 0 24px', textAlign: 'center' }}>
+              <Link href={brand.site}>
+                <Img
+                  alt={brand.logo.alt}
+                  height={brand.logo.height}
+                  src={`${brand.images}/${brand.logo.file}`}
+                  style={{ display: 'block', margin: '0 auto' }}
+                  width={brand.logo.width}
+                />
+              </Link>
+            </Section>
+            <Hr style={{ borderColor: brand.rule, margin: '0 0 32px' }} />
+            <Section>{children}</Section>
+            <Hr style={{ borderColor: brand.rule, margin: '40px 0 28px' }} />
+            <Section style={{ padding: '0 0 36px' }}>
+              {note ? (
+                <Text
+                  style={{
+                    ...footerText,
+                    color: brand.accent,
+                    fontStyle: 'italic',
+                    margin: '0 0 20px',
+                  }}
+                >
+                  {note}
+                </Text>
+              ) : null}
               <Text
                 style={{
                   ...footerText,
-                  color: brand.accent,
-                  fontStyle: 'italic',
-                  margin: '0 0 18px',
-                }}
-              >
-                {note}
-              </Text>
-            ) : null}
-            <Text style={footerText}>{brand.address}</Text>
-            <Text style={{ ...footerText, margin: '0 0 18px' }}>
-              <Link
-                href={`tel:${brand.phone.tel}`}
-                style={{ ...link, color: brand.muted }}
-              >
-                {brand.phone.label}
-              </Link>
-              {' · '}
-              <Link
-                href={`mailto:${brand.email}`}
-                style={{ ...link, color: brand.muted }}
-              >
-                {brand.email}
-              </Link>
-            </Text>
-            <Row style={{ margin: '0 auto', width: brand.socials.length * 40 }}>
-              {brand.socials.map(({ file, href, name }) => (
-                <Column align="center" key={name} style={{ width: 40 }}>
-                  <Link href={href}>
-                    <Img
-                      alt={name}
-                      height={24}
-                      src={`${brand.images}/${file}`}
-                      style={{ display: 'block', margin: '0 auto' }}
-                      title={name}
-                      width={24}
-                    />
-                  </Link>
-                </Column>
-              ))}
-            </Row>
-            {automatic ? (
-              <Text
-                style={{
-                  ...footerText,
+                  color: brand.ink,
+                  fontFamily: brand.font,
                   fontSize: 11,
-                  fontStyle: 'italic',
-                  lineHeight: '17px',
-                  margin: '22px 0 0',
+                  fontWeight: 'bold',
+                  letterSpacing: '1.5px',
+                  margin: '0 0 8px',
+                  textTransform: 'uppercase',
                 }}
               >
-                {AUTOMATIC}
+                Nous contacter
               </Text>
-            ) : null}
+              <Text style={footerText}>{brand.address}</Text>
+              <Text style={{ ...footerText, margin: '0 0 20px' }}>
+                <Link
+                  href={`tel:${brand.phone.tel}`}
+                  style={{ ...link, color: brand.muted }}
+                >
+                  {brand.phone.label}
+                </Link>
+                {' · '}
+                <Link
+                  href={`mailto:${brand.email}`}
+                  style={{ ...link, color: brand.muted }}
+                >
+                  {brand.email}
+                </Link>
+              </Text>
+              <Row
+                style={{ margin: '0 auto', width: brand.socials.length * 40 }}
+              >
+                {brand.socials.map(({ file, href, name }) => (
+                  <Column align="center" key={name} style={{ width: 40 }}>
+                    <Link href={href}>
+                      <Img
+                        alt={name}
+                        height={24}
+                        src={`${brand.images}/${file}`}
+                        style={{ display: 'block', margin: '0 auto' }}
+                        title={name}
+                        width={24}
+                      />
+                    </Link>
+                  </Column>
+                ))}
+              </Row>
+            </Section>
           </Section>
         </Container>
+        {automatic ? (
+          <Text
+            style={{
+              ...footerText,
+              color: brand.accent,
+              fontSize: 11,
+              fontStyle: 'italic',
+              lineHeight: '17px',
+              margin: '18px auto 0',
+              maxWidth: 600,
+            }}
+          >
+            {AUTOMATIC}
+          </Text>
+        ) : null}
       </Body>
     </Html>
   );
