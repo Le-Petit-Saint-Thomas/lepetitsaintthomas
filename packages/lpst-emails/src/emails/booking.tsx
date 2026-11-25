@@ -138,3 +138,13 @@ export const BookingNotice = ({
     </Text>
   </RestaurantLayout>
 );
+
+ReservationReceived.PreviewProps = {
+  date: 'samedi 6 décembre 2026 à 12:15',
+  firstName: 'Jeanne',
+  lastName: 'Dupont',
+  seats: 4,
+} satisfies BookingEmailProps;
+
+// The preview server (`bun run dev`) shows a file's default export.
+export default ReservationReceived;

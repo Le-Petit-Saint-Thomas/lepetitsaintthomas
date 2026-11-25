@@ -24,3 +24,10 @@ export const NewsletterNotice = ({ email }: NewsletterNoticeProps) => (
     </Text>
   </RestaurantLayout>
 );
+
+NewsletterNotice.PreviewProps = {
+  email: 'jeanne@example.com',
+} satisfies NewsletterNoticeProps;
+
+// The preview server (`bun run dev`) shows a file's default export.
+export default NewsletterNotice;

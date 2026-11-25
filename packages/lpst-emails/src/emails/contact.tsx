@@ -52,6 +52,14 @@ export const ContactReceived = ({
   </HousingLayout>
 );
 
+ContactReceived.PreviewProps = {
+  firstName: 'Jeanne',
+  message: 'Bonjour,\nAvez-vous une disponibilité en août ?',
+} satisfies Pick<ContactEmailProps, 'firstName' | 'message'>;
+
+// The preview server (`bun run dev`) shows a file's default export.
+export default ContactReceived;
+
 const Detail = ({
   children,
   label,
