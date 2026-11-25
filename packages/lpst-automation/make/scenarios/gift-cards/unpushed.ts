@@ -5,8 +5,9 @@
 import type { UnpushedChange } from '../../unpushed.ts';
 
 export const unpushed: readonly UnpushedChange[] = [
-  // The buyer's email: lpst-emails' template, in place of the builder's
-  // export Make holds.
+  // The buyer's email: lpst-emails' template (the restaurant's layout, with
+  // its rust header and footer), in place of the builder's export Make
+  // holds.
   {
     kind: 'field',
     live: 'file:email.html sha256:b33d666c052ac1e1ef154a75ec0ccd1eefc3af38e72ee1c97c89a7d2ee85748f',
