@@ -9,9 +9,9 @@ import {
 } from 'react';
 import type { ReactElement, Ref } from 'react';
 
-// Cloudflare Turnstile for the public forms. The widget is in managed mode
-// (set on Cloudflare's side) and only appears when Cloudflare wants the
-// visitor to do something; otherwise it is invisible. Without
+// Cloudflare Turnstile for the public forms. The widget is in invisible
+// mode (set on Cloudflare's side): it never shows anything, and Cloudflare
+// checks the browser in the background. Without
 // NEXT_PUBLIC_TURNSTILE_SITE_KEY there is no widget, no script and no token,
 // and the forms behave as they did before.
 //
