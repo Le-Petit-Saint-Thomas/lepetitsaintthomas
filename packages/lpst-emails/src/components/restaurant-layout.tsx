@@ -18,7 +18,9 @@ const SITE = 'https://lepetitsaintthomas.com';
 // packages/lpst-restaurant/public/email: an email client fetches them when
 // the message is opened, so they must stay at these addresses. PNGs drawn
 // at twice the size shown, because mail clients do not draw SVG.
-const IMAGES = `${SITE}/email`;
+// LPST_EMAIL_IMAGES_RESTAURANT points previews at images not released yet
+// (a local server of public/email); unset, the emails use the site's own.
+const IMAGES = process.env['LPST_EMAIL_IMAGES_RESTAURANT'] ?? `${SITE}/email`;
 
 const SOCIALS = [
   {

@@ -19,7 +19,11 @@ import type { ReactNode } from 'react';
 // packages/lpst-housing/public/email: an email client fetches them when the
 // message is opened, so they must stay at these addresses. PNGs drawn at
 // twice the size shown.
-const IMAGES = 'https://leclosdupetitsaintthomas.com/email';
+// LPST_EMAIL_IMAGES_HOUSING points previews at images not released yet
+// (a local server of public/email); unset, the emails use the site's own.
+const IMAGES =
+  process.env['LPST_EMAIL_IMAGES_HOUSING'] ??
+  'https://leclosdupetitsaintthomas.com/email';
 
 export const housing = {
   accent: '#a8c5d6',
