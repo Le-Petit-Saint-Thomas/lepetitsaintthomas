@@ -65,6 +65,7 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
       },
     ],
     titleColor: restaurant.accent,
+    style: 'classic',
     titleItalic: true,
     valuesItalic: true,
   });

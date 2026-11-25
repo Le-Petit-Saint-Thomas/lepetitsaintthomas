@@ -44,6 +44,21 @@ export interface Brand {
   /** Values in the details table in italics (the restaurant) or upright (Le Clos). */
   readonly valuesItalic: boolean;
   readonly titleColor: string;
+  /**
+   * How the page is set: centred and classic (the restaurant), or
+   * editorial like Le Clos's site: the logo, titles and box set left, a
+   * photo across the card, outlined buttons and an open details grid.
+   */
+  readonly style: 'classic' | 'editorial';
+  /** A photo across the card under the logo, for the editorial style. */
+  readonly hero?:
+    | {
+        readonly alt: string;
+        readonly file: string;
+        readonly height: number;
+        readonly width: number;
+      }
+    | undefined;
   /** Where the images are served (the site's public/email folder). */
   readonly images: string;
   readonly logo: {
@@ -74,6 +89,9 @@ const AUTOMATIC =
 
 /** The page and its parts, for one brand. */
 export const createLayout = (brand: Brand) => {
+  const editorial = brand.style === 'editorial';
+  const align = editorial ? 'left' : 'center';
+
   const paragraph = {
     color: brand.ink,
     fontFamily: brand.font,
@@ -100,12 +118,12 @@ export const createLayout = (brand: Brand) => {
       style={{
         color: brand.titleColor,
         fontFamily: brand.serif,
-        fontSize: 26,
+        fontSize: editorial ? 32 : 26,
         fontStyle: brand.titleItalic ? 'italic' : 'normal',
         fontWeight: 'normal',
-        lineHeight: '34px',
-        margin: '0 0 28px',
-        textAlign: 'center',
+        lineHeight: editorial ? '38px' : '34px',
+        margin: '0 0 24px',
+        textAlign: align,
       }}
     >
       {children}
@@ -134,7 +152,7 @@ export const createLayout = (brand: Brand) => {
    * soft colour, centred, an italic title above the text.
    */
   const Callout = ({
-    align = 'center',
+    align: textAlign = align,
     children,
     title,
   }: {
@@ -147,8 +165,8 @@ export const createLayout = (brand: Brand) => {
       style={{
         backgroundColor: brand.box,
         margin: '8px 0 28px',
-        padding: '26px 32px 14px',
-        textAlign: 'center',
+        padding: editorial ? '24px 28px 12px' : '26px 32px 14px',
+        textAlign,
       }}
     >
       {title ? (
@@ -161,13 +179,13 @@ export const createLayout = (brand: Brand) => {
             fontStyle: brand.titleItalic ? 'italic' : 'normal',
             lineHeight: '28px',
             margin: '0 0 10px',
-            textAlign: 'center',
+            textAlign,
           }}
         >
           {title}
         </Text>
       ) : null}
-      <Section style={{ textAlign: align }}>{children}</Section>
+      <Section style={{ textAlign }}>{children}</Section>
     </Section>
   );
 
@@ -230,17 +248,24 @@ export const createLayout = (brand: Brand) => {
       ({
         borderBottom: last ? 'none' : `1px solid ${brand.rule}`,
         borderLeft: right ? `1px solid ${brand.rule}` : 'none',
-        padding: '18px 22px',
+        padding: editorial ? '16px 18px 16px 0' : '18px 22px',
+        paddingLeft: right && editorial ? 18 : undefined,
         verticalAlign: 'top',
         width: '50%',
       }) as const;
 
     return (
       <Section
-        style={{
-          border: `1px solid ${brand.rule}`,
-          margin: '0 0 12px',
-        }}
+        style={
+          editorial
+            ? {
+                // Open, like the site's lists: an ink rule above and below.
+                borderBottom: `1px solid ${brand.ink}`,
+                borderTop: `1px solid ${brand.ink}`,
+                margin: '4px 0 16px',
+              }
+            : { border: `1px solid ${brand.rule}`, margin: '0 0 12px' }
+        }
       >
         {rows.map(([left, right], index) => {
           const last = index === rows.length - 1;
@@ -279,12 +304,14 @@ export const createLayout = (brand: Brand) => {
     children: ReactNode;
     href: string;
   }) => (
-    <Section style={{ margin: '24px 0 8px', textAlign: 'center' }}>
+    <Section style={{ margin: '24px 0 8px', textAlign: align }}>
       <Link
         href={href}
         style={{
-          backgroundColor: brand.button,
-          color: '#ffffff',
+          // Outlined like the site's "Réserver" in the editorial style.
+          backgroundColor: editorial ? 'transparent' : brand.button,
+          border: `1px solid ${brand.button}`,
+          color: editorial ? brand.button : '#ffffff',
           display: 'inline-block',
           fontFamily: brand.font,
           fontSize: 13,
@@ -331,19 +358,40 @@ export const createLayout = (brand: Brand) => {
             width: '100%',
           }}
         >
-          <Section style={{ padding: '36px 40px 0' }}>
-            <Section style={{ padding: '0 0 24px', textAlign: 'center' }}>
-              <Link href={brand.site}>
-                <Img
-                  alt={brand.logo.alt}
-                  height={brand.logo.height}
-                  src={`${brand.images}/${brand.logo.file}`}
-                  style={{ display: 'block', margin: '0 auto' }}
-                  width={brand.logo.width}
-                />
-              </Link>
-            </Section>
-            <Hr style={{ borderColor: brand.rule, margin: '0 0 32px' }} />
+          <Section
+            style={{
+              padding: editorial ? '28px 40px 24px' : '36px 40px 24px',
+              textAlign: align,
+            }}
+          >
+            <Link href={brand.site}>
+              <Img
+                alt={brand.logo.alt}
+                height={brand.logo.height}
+                src={`${brand.images}/${brand.logo.file}`}
+                style={{
+                  display: 'block',
+                  margin: editorial ? 0 : '0 auto',
+                }}
+                width={brand.logo.width}
+              />
+            </Link>
+          </Section>
+          {brand.hero ? (
+            <Img
+              alt={brand.hero.alt}
+              height={brand.hero.height}
+              src={`${brand.images}/${brand.hero.file}`}
+              style={{ display: 'block', height: 'auto', width: '100%' }}
+              width={brand.hero.width}
+            />
+          ) : null}
+          <Section style={{ padding: '0 40px' }}>
+            {brand.hero ? (
+              <Section style={{ height: 36 }}> </Section>
+            ) : (
+              <Hr style={{ borderColor: brand.rule, margin: '0 0 32px' }} />
+            )}
             <Section>{children}</Section>
             <Hr style={{ borderColor: brand.rule, margin: '40px 0 28px' }} />
             <Section style={{ padding: '0 0 36px' }}>

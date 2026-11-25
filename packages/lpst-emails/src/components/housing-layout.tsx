@@ -62,6 +62,15 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
       },
     ],
     titleColor: housing.ink,
+    // Like its site: set left, La Villa Arty across the card, outlined
+    // buttons, an open details grid.
+    hero: {
+      alt: 'Le salon de La Villa Arty, au Clos du Petit Saint Thomas',
+      file: 'villa-arty.jpg',
+      height: 260,
+      width: 600,
+    },
+    style: 'editorial',
     titleItalic: true,
     valuesItalic: false,
   });
