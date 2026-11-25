@@ -1,6 +1,8 @@
-// Every email the server sends, as a subject with its HTML and plain-text
-// bodies. Templates are React components (React Email); the server only
-// calls these functions and hands the result to its transport.
+// Every email the restaurant sends, as a subject with its HTML and
+// plain-text bodies. Templates are React components (React Email): the
+// server calls these functions and hands the result to its transport; the
+// gift-card scenario (lpst-automation) renders its two with Make
+// expressions for values, and Make fills them in when it sends them.
 import { render } from '@react-email/render';
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
@@ -16,6 +18,10 @@ import type {
 } from './emails/booking.tsx';
 import { ContactNotice, ContactReceived } from './emails/contact.tsx';
 import type { ContactEmailProps } from './emails/contact.tsx';
+import { GiftCardNotice } from './emails/gift-card-notice.tsx';
+import type { GiftCardNoticeProps } from './emails/gift-card-notice.tsx';
+import { GiftCard } from './emails/gift-card.tsx';
+import type { GiftCardEmailProps } from './emails/gift-card.tsx';
 import { NewsletterNotice } from './emails/newsletter.tsx';
 import type { NewsletterNoticeProps } from './emails/newsletter.tsx';
 
@@ -25,6 +31,10 @@ export type {
 } from './emails/booking.tsx';
 
 export type { ContactEmailProps } from './emails/contact.tsx';
+
+export type { GiftCardNoticeProps } from './emails/gift-card-notice.tsx';
+
+export type { GiftCardEmailProps } from './emails/gift-card.tsx';
 
 export type { NewsletterNoticeProps } from './emails/newsletter.tsx';
 
@@ -99,4 +109,22 @@ export const contactNoticeEmail = (
   rendered(
     `Le Clos du Petit Saint Thomas - Nouveau message de ${props.firstName} ${props.lastName}`,
     createElement(ContactNotice, props)
+  );
+
+/** To the buyer of a gift card, the card attached (by Make) as a PDF. */
+export const giftCardEmail = (
+  props: GiftCardEmailProps
+): Promise<RenderedEmail> =>
+  rendered(
+    'Bon cadeau - Le Petit Saint Thomas',
+    createElement(GiftCard, props)
+  );
+
+/** To the restaurant, after a gift card was bought and sent. */
+export const giftCardNoticeEmail = (
+  props: GiftCardNoticeProps
+): Promise<RenderedEmail> =>
+  rendered(
+    `Nouveau bon cadeau ${props.giftId} — ${props.boxName}`,
+    createElement(GiftCardNotice, props)
   );
