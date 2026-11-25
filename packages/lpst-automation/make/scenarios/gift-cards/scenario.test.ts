@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 import { push } from '../../commands.ts';
 import { compile } from '../../compile.ts';
 import type { ScenarioBlueprint } from '../../compile.ts';
-import { formatChanges } from '../../diff.ts';
 import { parseFixture, resolveFixture } from '../../fixture.ts';
 import { fixturesStub, makeStub } from '../../test-support.ts';
 import { applyUnpushed } from '../../unpushed.ts';
@@ -51,42 +50,31 @@ it('lists as unpushed nothing the fixture already holds', () => {
   expect(pushed.problems).toHaveLength(unpushed.length);
 });
 
-it('would make make:push write the unpushed changes and nothing else', async () => {
-  // Make as the fixture has it: the emails it holds left as references.
-  const make = makeStub({
-    // SAFETY: the blueprint Make answered, as the fixture recorded it.
-    blueprint: fixture.blueprint as ScenarioBlueprint,
-    scheduling: fixture.scheduling,
-    version: fixture.version ?? undefined,
-  });
+// With nothing unpushed, Make (the fixture, its emails resolved) and the
+// TypeScript are the same scenario: make:push has nothing to write. While
+// changes are listed in unpushed.ts, the round-trip test above is the one
+// that pins them.
+it.skipIf(unpushed.length > 0)(
+  'would make make:push write nothing once everything is pushed',
+  async () => {
+    const live = await Effect.runPromise(resolveFixture(giftCards, fixture));
 
-  const fixtures = fixturesStub(fixture);
+    const make = makeStub({
+      blueprint: live.blueprint,
+      scheduling: live.scheduling,
+      version: live.version ?? undefined,
+    });
 
-  const result = await Effect.runPromise(
-    push(giftCards, { apply: false, force: false }).pipe(
-      Effect.provide(Layer.mergeAll(make.layer, fixtures.layer))
-    )
-  );
+    const result = await Effect.runPromise(
+      push(giftCards, { apply: false, force: false }).pipe(
+        Effect.provide(Layer.mergeAll(make.layer, fixturesStub(fixture).layer))
+      )
+    );
 
-  expect(result.kind).toBe('dry-run');
-
-  const changes = result.kind === 'dry-run' ? result : undefined;
-
-  expect(changes?.drift).toStrictEqual([]);
-  expect(
-    changes?.changes.map(({ kind, path }) => `${kind} ${path}`)
-  ).toStrictEqual([
-    'changed blueprint.flow[#8 google-email:sendAnEmail].mapper.content',
-    'added blueprint.flow[#17 util:SetVariable2]',
-    'added blueprint.flow[#18 util:SetVariable2]',
-    'added blueprint.flow[#19 google-email:sendAnEmail]',
-    'changed blueprint.flow (order)',
-  ]);
-  expect(formatChanges(changes?.changes ?? [])).toContain(
-    '"6 → 12 → 16 → 11 → 9 → 14 → 7 → 10 → 8" → "6 → 12 → 16 → 11 → 9 → 14 → 7 → 10 → 8 → 17 → 18 → 19"'
-  );
-  expect(make.state.updates).toHaveLength(0);
-});
+    expect(result.kind).toBe('up-to-date');
+    expect(make.state.updates).toHaveLength(0);
+  }
+);
 
 it('keeps the emails as references in the fixture, not copies', () => {
   const text = JSON.stringify(fixture.blueprint);
