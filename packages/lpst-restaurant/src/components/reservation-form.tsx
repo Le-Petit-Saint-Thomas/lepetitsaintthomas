@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { toParisIso } from '@/lib/arrival-date';
+import { isEmail } from '@/lib/email';
 
 type Variant = 'restaurant' | 'catering';
 
@@ -25,8 +26,6 @@ const LUNCH = ['12:15', '12:30', '12:45', '13:00', '13:15', '13:30', '13:45'];
 const DINNER = ['19:30', '19:45', '20:00', '20:15', '20:30', '20:45', '21:00'];
 
 const SUNDAY = 0;
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
 // Background image utility per variant (text lives in the "booking" messages).
 const BG: Record<Variant, string> = {
@@ -153,7 +152,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
 
     if (!email.trim()) {
       e.email = t('validation.email');
-    } else if (!EMAIL_RE.test(email)) {
+    } else if (!isEmail(email)) {
       e.email = t('validation.emailInvalid');
     }
 
