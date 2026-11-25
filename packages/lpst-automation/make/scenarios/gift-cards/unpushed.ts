@@ -5,18 +5,18 @@
 import type { UnpushedChange } from '../../unpushed.ts';
 
 export const unpushed: readonly UnpushedChange[] = [
-  // The buyer's email: lpst-emails' template (the restaurant's layout, with
-  // its rust header and footer), in place of the builder's export Make
-  // holds.
+  // Both emails take the restaurant's restored layout (the rust header and
+  // footer of the emails sent before 24 November 2026).
   {
     kind: 'field',
-    live: 'file:email.html sha256:b33d666c052ac1e1ef154a75ec0ccd1eefc3af38e72ee1c97c89a7d2ee85748f',
+    live: 'file:gift-card.html sha256:1d33733b6509b07fa35e5d2221b73ae7868bbe1ffc7b2ff0e99829f9857ab9b3',
     module: 8,
     path: ['mapper', 'content'],
   },
-  // The restaurant's notice: the amount and the date written out, then the
-  // email, after the buyer's.
-  { kind: 'module', module: 17 },
-  { kind: 'module', module: 18 },
-  { kind: 'module', module: 19 },
+  {
+    kind: 'field',
+    live: 'file:gift-card-notice.html sha256:e507e93c4363eba807d22827c5f3b2142809e37fd7dcb6174b85b88fb1cad7a5',
+    module: 19,
+    path: ['mapper', 'content'],
+  },
 ];
