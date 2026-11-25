@@ -54,7 +54,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
 # empty, the forms show no widget. It is an ARG only, and unset when empty:
 # Next prefers any variable already set, even an empty one, to the value in
 # a site's .env.production.
-ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAAAAGSYW-TKuPBcu1MB
 
 RUN cd "packages/${APP}" && \
     if [ -z "${NEXT_PUBLIC_TURNSTILE_SITE_KEY}" ]; then unset NEXT_PUBLIC_TURNSTILE_SITE_KEY; fi && \
