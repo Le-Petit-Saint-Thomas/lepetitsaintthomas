@@ -90,7 +90,7 @@ test('visitor text is escaped in HTML and kept verbatim in plain text', async ()
   expect(email.text).not.toContain('Téléphone');
 });
 
-test('the visitor acknowledgement quotes their message back', async () => {
+test('the visitor acknowledgement thanks them without quoting their message', async () => {
   const email = await contactReceivedEmail({
     firstName: 'Camille',
     message: 'Avez-vous une disponibilité en août ?',
@@ -100,7 +100,7 @@ test('the visitor acknowledgement quotes their message back', async () => {
     'Le Clos du Petit Saint Thomas - Nous avons bien reçu votre message'
   );
   expect(email.text).toContain('Bonjour Camille,');
-  expect(email.text).toContain('Avez-vous une disponibilité en août ?');
+  expect(email.text).not.toContain('Avez-vous une disponibilité en août ?');
 });
 
 test('the newsletter notice names the subscriber', async () => {

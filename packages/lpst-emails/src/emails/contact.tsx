@@ -23,7 +23,6 @@ const quoted = { ...paragraph, fontSize: 15, whiteSpace: 'pre-wrap' } as const;
 /** To the visitor: their message to Le Clos was received. */
 export const ContactReceived = ({
   firstName,
-  message,
 }: Pick<ContactEmailProps, 'firstName' | 'message'>) => (
   <HousingLayout
     note="Une question ? Écrivez-nous à contact@leclosdupetitsaintthomas.com."
@@ -38,9 +37,6 @@ export const ContactReceived = ({
       l&apos;intérêt que vous portez au Clos du Petit Saint Thomas. Nous
       reviendrons vers vous dans les meilleurs délais.
     </Text>
-    <Callout align="left" title="Votre message">
-      <Text style={quoted}>{message}</Text>
-    </Callout>
   </HousingLayout>
 );
 

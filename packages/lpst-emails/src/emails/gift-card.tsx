@@ -1,7 +1,6 @@
 import { Link, Text } from '@react-email/components';
 
 import {
-  Callout,
   Details,
   link,
   paragraph,
@@ -43,14 +42,10 @@ export const GiftCard = ({
       {`Bonjour ${firstName},`}
     </Text>
     <Text style={paragraph}>
-      Votre commande de bon cadeau a bien été enregistrée.
+      Votre commande de bon cadeau a bien été enregistrée. Vous le trouverez
+      ci-joint au format PDF, à imprimer et à remettre à la personne à qui vous
+      l’offrez.
     </Text>
-    <Callout title="Votre bon cadeau est prêt !">
-      <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
-        Vous trouverez ci-joint votre bon cadeau numérique au format PDF, à
-        imprimer et à remettre à son destinataire par vos soins.
-      </Text>
-    </Callout>
     <Details
       items={[
         { label: 'Numéro du bon cadeau', value: giftId },
