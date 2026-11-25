@@ -3,13 +3,15 @@
 // it; `make:push` compares Make with it before writing, to notice an edit
 // made in Make's editor since.
 //
-// A text the scenario keeps in a file of its own (the email) is not
-// repeated: the fixture holds `file:<name> sha256:<hex>` in its place.
+// A long text the scenario names in `files` (an email, rendered from
+// lpst-emails) is not repeated: the fixture holds `file:<name> sha256:<hex>`
+// in its place.
 // - Comparing with Make needs only the hash: Make's text is put in the same
 //   form when its hash is the one the fixture names.
-// - The round-trip test needs the text: resolving puts the file's content
-//   back, and fails when the file no longer has that hash (the TypeScript
-//   was changed and not pushed yet, which the test is there to say).
+// - The round-trip test needs the text: resolving puts the text back, and
+//   fails when it no longer has that hash (the TypeScript was changed and
+//   not pushed yet, which the test is there to say, unless the scenario
+//   lists the change as unpushed: make/unpushed.ts).
 // A text Make answers that matches no file is written out in full.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';

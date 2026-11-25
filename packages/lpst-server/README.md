@@ -1,6 +1,6 @@
 # lpst-server
 
-The API behind the two sites and the backoffice: Effect on Bun, PostgreSQL through Drizzle, Better Auth for the backoffice's sign-in, emails from [`lpst-email`](../lpst-email).
+The API behind the two sites and the backoffice: Effect on Bun, PostgreSQL through Drizzle, Better Auth for the backoffice's sign-in, emails from [`lpst-emails`](../lpst-emails).
 
 ## Routes
 

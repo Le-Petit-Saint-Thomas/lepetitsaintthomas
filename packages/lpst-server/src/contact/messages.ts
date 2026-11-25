@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from 'effect';
-import { contactNoticeEmail, contactReceivedEmail, newsletterNoticeEmail } from 'lpst-email';
+import { contactNoticeEmail, contactReceivedEmail, newsletterNoticeEmail } from 'lpst-emails';
 
 import type { ValidationFailed } from '#app/http.ts';
 import { housingInbox, Mailer, reservationInbox } from '#mail/mailer.ts';

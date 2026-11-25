@@ -1,6 +1,6 @@
 import { count, desc } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
-import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-email';
+import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-emails';
 import validator from 'validator';
 
 import { invalid } from '#app/http.ts';

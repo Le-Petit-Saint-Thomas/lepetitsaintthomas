@@ -38,8 +38,9 @@ export interface Scenario {
   readonly flow: readonly Module[];
   readonly editor: EditorMetadata;
   /**
-   * Long texts kept in files beside the scenario, by file name. The test
-   * fixture refers to them instead of repeating them (`fixture.ts`).
+   * Long texts the blueprint holds (the emails), each by a file name. The
+   * fixture refers to them by name and hash instead of repeating them
+   * (`fixture.ts`).
    */
   readonly files: Readonly<Record<string, string>>;
   /** The last blueprint read from Make, committed (`make:pull --write-fixture`). */
