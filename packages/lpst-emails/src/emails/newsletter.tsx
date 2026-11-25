@@ -1,9 +1,9 @@
-import { Link } from '@react-email/components';
+import { Link, Text } from '@react-email/components';
 
 import {
-  Detail,
-  Details,
+  Callout,
   link,
+  paragraph,
   RestaurantLayout,
   Title,
 } from '../components/restaurant-layout.tsx';
@@ -16,16 +16,28 @@ export interface NewsletterNoticeProps {
 export const NewsletterNotice = ({ email }: NewsletterNoticeProps) => (
   <RestaurantLayout preview={`Nouvelle inscription à la newsletter - ${email}`}>
     <Title>Nouvelle inscription à la newsletter</Title>
-    <Details>
-      <Detail
-        label="Email"
-        value={
-          <Link href={`mailto:${email}`} style={link}>
-            {email}
-          </Link>
-        }
-      />
-    </Details>
+    <Text style={{ ...paragraph, textAlign: 'center' }}>
+      Une personne vient de s’inscrire à la newsletter depuis le site :
+    </Text>
+    <Callout>
+      <Text
+        style={{
+          ...paragraph,
+          fontSize: 20,
+          fontStyle: 'italic',
+          lineHeight: '28px',
+          margin: '0 0 14px',
+          textAlign: 'center',
+        }}
+      >
+        <Link href={`mailto:${email}`} style={link}>
+          {email}
+        </Link>
+      </Text>
+    </Callout>
+    <Text style={{ ...paragraph, margin: 0, textAlign: 'center' }}>
+      Pensez à l’ajouter à la liste d’envoi de la prochaine newsletter.
+    </Text>
   </RestaurantLayout>
 );
 

@@ -110,7 +110,8 @@ test('the newsletter notice names the subscriber', async () => {
     'Le Petit Saint Thomas - Nouvelle inscription à notre newsletter !'
   );
   expect(email.text).toContain('NOUVELLE INSCRIPTION À LA NEWSLETTER');
-  expect(email.text).toMatch(/Email\s+camille@example\.com/u);
+  expect(email.text).toContain('camille@example.com');
+  expect(email.html).toContain('href="mailto:camille@example.com"');
 });
 
 test('emails only reference images this project serves', async () => {
