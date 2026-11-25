@@ -19,7 +19,7 @@ FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47
 WORKDIR /app
 
 COPY package.json bun.lock ./
-COPY packages/lpst-email/package.json packages/lpst-email/
+COPY packages/lpst-emails/package.json packages/lpst-emails/
 COPY packages/lpst-server/package.json packages/lpst-server/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
@@ -38,11 +38,11 @@ ENV NODE_ENV=production \
     PORT=4000
 
 COPY --from=dependencies /app/node_modules node_modules
-COPY --from=dependencies /app/packages/lpst-email/node_modules packages/lpst-email/node_modules
+COPY --from=dependencies /app/packages/lpst-emails/node_modules packages/lpst-emails/node_modules
 COPY --from=dependencies /app/packages/lpst-server/node_modules packages/lpst-server/node_modules
 COPY package.json ./
-COPY packages/lpst-email/package.json packages/lpst-email/
-COPY packages/lpst-email/src packages/lpst-email/src
+COPY packages/lpst-emails/package.json packages/lpst-emails/
+COPY packages/lpst-emails/src packages/lpst-emails/src
 COPY packages/lpst-server/package.json packages/lpst-server/
 COPY packages/lpst-server/src packages/lpst-server/src
 # The migrations the server applies when it starts.

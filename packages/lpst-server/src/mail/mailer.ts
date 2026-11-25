@@ -1,5 +1,5 @@
 import { Config, Context, Data, Effect, Layer, Redacted } from 'effect';
-import type { RenderedEmail } from 'lpst-email';
+import type { RenderedEmail } from 'lpst-emails';
 import { createTransport } from 'nodemailer';
 
 export class MailFailed extends Data.TaggedError('MailFailed')<{

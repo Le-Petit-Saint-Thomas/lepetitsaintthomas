@@ -9,7 +9,7 @@ const projects = (
 
 test('only the applications a change affects are released', () => {
   expect(projects(['lpst-restaurant', 'lpst-ui'])).toEqual(['lpst-restaurant']);
-  expect(projects(['lpst-email', 'lpst-server'])).toEqual(['lpst-server']);
+  expect(projects(['lpst-emails', 'lpst-server'])).toEqual(['lpst-server']);
   expect(projects(['lpst-infra'])).toEqual([]);
   expect(projects([])).toEqual([]);
 });
