@@ -11,9 +11,9 @@ export default defineConfig({
     '.graft/**',
     'graft/**',
     'packages/lpst-server/data/**',
-    // Make's own JSON and the email exactly as Make holds it: the round-trip
-    // test compares them with Make byte for byte.
-    'packages/lpst-automation/make/scenarios/**/*.{html,json}',
+    // Make's own JSON, exactly as Make holds it: the round-trip test
+    // compares it with Make byte for byte.
+    'packages/lpst-automation/make/scenarios/**/*.json',
   ],
   overrides: [
     {

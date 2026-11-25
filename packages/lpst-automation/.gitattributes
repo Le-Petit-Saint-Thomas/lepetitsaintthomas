@@ -1,5 +1,4 @@
-# The email and Make's JSON are compared with Make byte for byte: no line
-# ending conversion. The fixture is written by make:pull and make:push.
-make/scenarios/**/*.html -text
+# Make's JSON is compared with Make byte for byte: no line ending
+# conversion. The fixture is written by make:pull and make:push.
 make/scenarios/**/*.json -text
 make/scenarios/*/live.fixture.json linguist-generated=true

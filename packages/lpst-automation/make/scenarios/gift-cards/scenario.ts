@@ -1,13 +1,14 @@
 // "Le Petit Saint Thomas - PayPal Gift Card": a gift card bought with PayPal
 // on lepetitsaintthomas.com is issued by the API, recorded in the orders
-// sheet, written from the Docs template and emailed to the buyer as a PDF.
+// sheet, written from the Docs template and emailed as a PDF to the buyer,
+// then to the restaurant with the payment's details.
 //
 // The numbers below are references to things that live in Make or in Google
 // Drive, not secrets: the PayPal webhook, the connections (their tokens stay
 // in Make), the keychain entry holding the API's gift-card key
 // (GIFT_CARD_API_KEY, which stays in Make and on the server), the data
 // structures, and the Drive files.
-import { readFileSync } from 'node:fs';
+import { giftCardEmail, giftCardNoticeEmail } from 'lpst-emails';
 
 import type { Scenario } from '../../compile.ts';
 import {
@@ -54,8 +55,37 @@ const CARDS_FOLDER = '1zjVHLJBJ7mS7Nj6kmqg2mUt_YFWYyeAe';
 
 const API = 'https://api.lepetitsaintthomas.com';
 
-const EMAIL_FILE = 'email.html';
-const email = readFileSync(new URL(EMAIL_FILE, import.meta.url), 'utf-8');
+/** The restaurant's own address, which receives a notice of each card sold. */
+const RESTAURANT = 'admin@lepetitsaintthomas.com';
+
+/** The Gmail account's alias both emails are sent from. */
+const SENDER = '"Le Petit St Thomas" <contact@lepetitsaintthomas.com>';
+
+// The two emails are lpst-emails templates, rendered here with Make
+// expressions for values: Make fills them in when it sends each email. React
+// escapes quotes, `&`, `<` and `>`, so a value is a plain `{{module.field}}`
+// with no function call in it; what needs formatting is done by a variable
+// first (#11, #17, #18).
+const toBuyer = await giftCardEmail({
+  boxName: '{{9.item_name1}}',
+  firstName: '{{12.data.firstName}}',
+  fullName: '{{12.data.fullName}}',
+  giftId: '{{16.data.giftId}}',
+  validUntil: '{{11.dateValiditeFR}}',
+});
+
+const toRestaurant = await giftCardNoticeEmail({
+  amount: '{{17.montantFR}}',
+  boxName: '{{9.item_name1}}',
+  giftId: '{{16.data.giftId}}',
+  ordersUrl: `https://docs.google.com/spreadsheets/d/${ORDERS_SPREADSHEET}/edit`,
+  payerEmail: '{{6.payer.email}}',
+  payerName: '{{12.data.fullName}}',
+  paymentDate: '{{18.datePaiementFR}}',
+  // PayPal's IPN field for the transaction, from its parsed JSON (#9).
+  transactionId: '{{9.txn_id}}',
+  validUntil: '{{11.dateValiditeFR}}',
+});
 
 /** A year after the payment, in French: "25 novembre 2027". */
 const validityInFrench = [
@@ -66,7 +96,11 @@ const validityInFrench = [
 
 export const giftCards: Scenario = {
   editor,
-  files: { [EMAIL_FILE]: email },
+  // The fixture names each email by its hash rather than repeating it.
+  files: {
+    'gift-card.html': toBuyer.html,
+    'gift-card-notice.html': toRestaurant.html,
+  },
   fixture: new URL('live.fixture.json', import.meta.url),
   // The module ids are Make's: later modules read earlier ones' output by id
   // (`{{16.data.giftId}}`), so a module keeps its id once Make has it.
@@ -154,10 +188,35 @@ export const giftCards: Scenario = {
     gmailSend(8, {
       attachments: [{ data: '{{10.data}}', filename: '{{10.name}}' }],
       connection: GMAIL_CONNECTION,
-      from: '"Le Petit St Thomas" <contact@lepetitsaintthomas.com>',
-      html: email,
-      subject: 'Bon cadeau - Le Petit Saint Thomas',
+      from: SENDER,
+      html: toBuyer.html,
+      subject: toBuyer.subject,
       to: ['{{6.payer.email}}'],
+    }),
+
+    // The amount paid and the payment's date, written out for the
+    // restaurant's notice.
+    setVariable(17, {
+      name: 'montantFR',
+      scope: 'roundtrip',
+      value: '{{formatNumber(6.gross; 2; ","; " ")}}',
+    }),
+
+    setVariable(18, {
+      name: 'datePaiementFR',
+      scope: 'roundtrip',
+      value:
+        '{{formatDate(6.paymentDate; "DD/MM/YYYY [à] HH:mm"; "Europe/Paris")}}',
+    }),
+
+    // The same card to the restaurant, with what was paid and by whom.
+    gmailSend(19, {
+      attachments: [{ data: '{{10.data}}', filename: '{{10.name}}' }],
+      connection: GMAIL_CONNECTION,
+      from: SENDER,
+      html: toRestaurant.html,
+      subject: toRestaurant.subject,
+      to: [RESTAURANT],
     }),
   ],
   id: 3_762_815,

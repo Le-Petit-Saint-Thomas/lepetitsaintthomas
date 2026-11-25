@@ -263,7 +263,7 @@ describe('push', () => {
 
     const changed: Scenario = {
       ...giftCards,
-      files: { 'email.html': html },
+      files: { 'gift-card.html': html },
       flow: giftCards.flow.map((module) =>
         module.id === 8
           ? { ...module, mapper: { ...module.mapper, content: html } }
