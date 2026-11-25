@@ -121,10 +121,15 @@ export const createEdge = (
   );
 
   // Cloudflare reaches the server's own Caddy over the loopback, under the
-  // public host name, so Caddy's routes, redirects and certificates stay
-  // exactly as they are. Certificate challenges go to Caddy's plain port.
+  // public host name, so Caddy's routes and redirects stay exactly as they
+  // are. Certificate challenges go to Caddy's plain port, through the
+  // tunnel, so Caddy renews its certificates with the public ports closed.
+  // The tunnel does not check that certificate: visitors see Cloudflare's
+  // own, the hop is the server's loopback, and a renewal that ever failed
+  // must not take the sites down.
   const loopbackTls = (name: string) => ({
     http2Origin: true,
+    noTlsVerify: true,
     originServerName: name,
   });
 
