@@ -4,9 +4,9 @@ const SITE = 'https://leclosdupetitsaintthomas.com';
 
 /**
  * Le Clos du Petit Saint Thomas's emails: the restaurant's page in Le Clos's
- * own identity. A white card in ink on its sky blue, the same blue on the
- * edge of the box, linen behind what matters, italic Georgia for the
- * titles, upright for the values, and a sans-serif body like the site's.
+ * own identity. A white card in ink on its sky blue, linen behind what
+ * matters, italic Georgia for the titles,
+ * upright for the values, and a sans-serif body like the site's.
  */
 export const housing = {
   /** Le Clos's sky blue. */
@@ -26,7 +26,6 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
     address: '16 Grand Rue · 85710 La Garnache',
     box: housing.linen,
     button: housing.ink,
-    edge: housing.accent,
     email: 'contact@leclosdupetitsaintthomas.com',
     font: housing.sans,
     // The images, served by Le Clos's own site from

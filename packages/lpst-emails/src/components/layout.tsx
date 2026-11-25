@@ -22,8 +22,6 @@ import type { ReactNode } from 'react';
  * colours, type and images.
  */
 export interface Brand {
-  /** Colour of the box's edge, and of a band above the logo when `band`. */
-  readonly edge: string;
   /** Text that matters: titles' colour when `titleColor` is unset, values, links. */
   readonly accent: string;
   /** A coloured strip across the top of the card, if the brand has one. */
@@ -132,8 +130,8 @@ export const createLayout = (brand: Brand) => {
   );
 
   /**
-   * What the message is about, set apart: a soft rounded card, centred, a
-   * short accent line above an italic title, the text below.
+   * What the message is about, set apart: a square card in the brand's
+   * soft colour, centred, an italic title above the text.
    */
   const Callout = ({
     align = 'center',
@@ -148,23 +146,11 @@ export const createLayout = (brand: Brand) => {
     <Section
       style={{
         backgroundColor: brand.box,
-        borderRadius: 8,
         margin: '8px 0 28px',
-        padding: '28px 32px 16px',
+        padding: '26px 32px 14px',
         textAlign: 'center',
       }}
     >
-      <Section style={{ margin: '0 auto 16px', width: 36 }}>
-        <Hr
-          style={{
-            borderColor: brand.edge,
-            borderStyle: 'solid',
-            borderWidth: '2px 0 0',
-            margin: 0,
-            width: 36,
-          }}
-        />
-      </Section>
       {title ? (
         <Text
           style={{
@@ -253,7 +239,6 @@ export const createLayout = (brand: Brand) => {
       <Section
         style={{
           border: `1px solid ${brand.rule}`,
-          borderRadius: 8,
           margin: '0 0 12px',
         }}
       >

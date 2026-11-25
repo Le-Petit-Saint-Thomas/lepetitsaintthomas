@@ -23,7 +23,6 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
     address: '25 rue de Lattre de Tassigny · 85710 La Garnache',
     box: restaurant.cream,
     button: restaurant.accent,
-    edge: restaurant.accent,
     email: 'contact@lepetitsaintthomas.com',
     font: restaurant.font,
     // The images, served by the restaurant's own site from
