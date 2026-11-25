@@ -62,11 +62,11 @@ const { Action, Callout, Details, Layout, link, paragraph, Subtitle, Title } =
       },
     ],
     titleColor: housing.ink,
-    // Like its site: set left, the courtyard across the card, outlined
+    // Like its site: set left, La Villa Arty across the card, outlined
     // buttons, an open details grid.
     hero: {
-      alt: 'La cour du Clos du Petit Saint Thomas',
-      file: 'courtyard.jpg',
+      alt: 'Le salon de La Villa Arty, au Clos du Petit Saint Thomas',
+      file: 'villa-arty.jpg',
       height: 260,
       width: 600,
     },

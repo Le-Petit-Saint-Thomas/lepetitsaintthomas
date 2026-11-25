@@ -153,7 +153,7 @@ describe.each([
     housingEmails,
     [
       'https://leclosdupetitsaintthomas.com/email/logo-ink.png',
-      'https://leclosdupetitsaintthomas.com/email/courtyard.jpg',
+      'https://leclosdupetitsaintthomas.com/email/villa-arty.jpg',
       'https://leclosdupetitsaintthomas.com/email/instagram.png',
       'https://leclosdupetitsaintthomas.com/email/facebook.png',
     ],
