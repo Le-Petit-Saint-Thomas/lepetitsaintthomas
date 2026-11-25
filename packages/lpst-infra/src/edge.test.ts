@@ -111,6 +111,29 @@ test("the stack hands over the token the server's tunnel runs with", () => {
   );
 });
 
+test('one managed Turnstile widget covers both sites, and its keys are handed over', () => {
+  const result = edge();
+  const widgets = ofType(result, 'cloudflare:index/turnstileWidget:TurnstileWidget');
+
+  assert.equal(widgets.length, 1);
+
+  const [widget] = widgets;
+
+  assert.equal(widget?.inputs.accountId, 'a'.repeat(32));
+  assert.equal(widget?.inputs.mode, 'managed');
+  assert.deepEqual(widget?.inputs.domains.toSorted(), [
+    'leclosdupetitsaintthomas.com',
+    'lepetitsaintthomas.com',
+  ]);
+
+  // The secret is wrapped with pulumi.secret in src/edge.ts; this harness
+  // unwraps outputs, so only the values handed over are checked here.
+  const outputs = JSON.stringify(edge().outputs);
+
+  assert.match(outputs, /"turnstileSiteKey":"mock-turnstile-sitekey"/u);
+  assert.match(outputs, /"turnstileSecretKey":"mock-turnstile-secret"/u);
+});
+
 test('each zone is strict about TLS and signed', () => {
   const result = edge();
   const settings = ofType(result, 'cloudflare:index/zoneSetting:ZoneSetting');
