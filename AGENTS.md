@@ -19,7 +19,7 @@ What almost every session in this repository needs and the code does not say by 
 - **Production settings live on the server** (`/opt/lpst/env/*.env`; examples in `packages/lpst-infra/deploy/hetzner/env`). The restaurant's and the backoffice's `NEXT_PUBLIC_*` values are committed in their `.env.production` and inlined at build time; the housing site's are build arguments of `web.Dockerfile`.
 - **Cloudflare's edge is opt-in** (`edge` in the Pulumi stack, `packages/lpst-infra/src/edge.ts`). Until an operator enables it and moves the name servers (`packages/lpst-infra/README.md`), DNS is at OVH and Caddy answers on the server's public ports. A host added to the Caddyfile is added to `HOSTS` in `edge.ts`.
 - **Pulumi's protected resources and pinned providers** are described in `packages/lpst-infra/README.md`. Read it before changing `src/hetzner.ts` or upgrading `@pulumi/hcloud` or `@pulumi/command`.
-- **Gift cards need Make's key**: `GIFT_CARD_API_KEY` on the server and in the Make scenario must match (`packages/lpst-infra/README.md`).
+- **Gift cards need Make's key**: `GIFT_CARD_API_KEY` on the server and in the Make scenario's keychain must match (`packages/lpst-infra/README.md`). The scenario itself is TypeScript in `packages/lpst-automation`; nothing but its `make:push --apply`, run by the owner, writes to Make.
 
 ## Testing
 

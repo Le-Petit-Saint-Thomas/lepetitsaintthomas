@@ -15,6 +15,7 @@ Everything lives in `packages/`, one folder per package:
 | [`lpst-ui`](packages/lpst-ui) | The components the three sites share (shadcn/ui on Base UI, Tailwind CSS) |
 | [`lpst-email`](packages/lpst-email) | Every email the server sends, as React Email templates |
 | [`lpst-api-hooks`](packages/lpst-api-hooks) | The sites' client for the API: SWR hooks, types, the sign-in client |
+| [`lpst-automation`](packages/lpst-automation) | The Make (make.com) gift-card scenario as TypeScript, checked against Make and pushed to it with Make's SDK |
 | [`lpst-infra`](packages/lpst-infra) | Everything that runs it: Pulumi (Hetzner, Cloudflare), the images, the server's runtime, monitoring |
 
 [`packages/lpst-infra/README.md`](packages/lpst-infra/README.md) says what runs where.
