@@ -1,8 +1,11 @@
-import { Text } from '@react-email/components';
+import { Link } from '@react-email/components';
 
 import {
-  restaurant,
+  Detail,
+  Details,
+  link,
   RestaurantLayout,
+  Title,
 } from '../components/restaurant-layout.tsx';
 
 export interface NewsletterNoticeProps {
@@ -12,16 +15,17 @@ export interface NewsletterNoticeProps {
 /** To the restaurant: someone subscribed to the newsletter. */
 export const NewsletterNotice = ({ email }: NewsletterNoticeProps) => (
   <RestaurantLayout preview={`Nouvelle inscription à la newsletter - ${email}`}>
-    <Text
-      style={{
-        color: restaurant.ink,
-        fontSize: 16,
-        lineHeight: '24px',
-        margin: 0,
-      }}
-    >
-      Nouvelle inscription à la newsletter - {email}
-    </Text>
+    <Title>Nouvelle inscription à la newsletter</Title>
+    <Details>
+      <Detail
+        label="Email"
+        value={
+          <Link href={`mailto:${email}`} style={link}>
+            {email}
+          </Link>
+        }
+      />
+    </Details>
   </RestaurantLayout>
 );
 

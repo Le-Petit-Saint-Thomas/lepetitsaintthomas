@@ -1,8 +1,15 @@
-import { Heading, Link, Section, Text } from '@react-email/components';
+import { Link, Text } from '@react-email/components';
 
 import {
+  Callout,
+  Detail,
+  Details,
+  link,
+  paragraph,
   restaurant,
   RestaurantLayout,
+  Subtitle,
+  Title,
 } from '../components/restaurant-layout.tsx';
 
 /**
@@ -23,23 +30,6 @@ export interface GiftCardEmailProps {
   readonly validUntil: string;
 }
 
-const text = {
-  color: restaurant.ink,
-  fontSize: 16,
-  lineHeight: '24px',
-  margin: '0 0 16px',
-} as const;
-
-const link = { color: restaurant.accent } as const;
-
-const Detail = ({ label, value }: { label: string; value: string }) => (
-  <Text style={{ ...text, margin: '0 0 8px' }}>
-    <span style={{ color: '#777777' }}>{label}</span>
-    <br />
-    <strong>{value}</strong>
-  </Text>
-);
-
 /** To the buyer: the gift card, attached as a PDF, and how to use it. */
 export const GiftCard = ({
   boxName,
@@ -48,73 +38,57 @@ export const GiftCard = ({
   giftId,
   validUntil,
 }: GiftCardEmailProps) => (
-  <RestaurantLayout preview={`Votre bon cadeau ${giftId} est prêt`}>
-    <Heading
-      as="h1"
-      style={{
-        color: restaurant.accent,
-        fontSize: 24,
-        lineHeight: '32px',
-        margin: '0 0 24px',
-        textAlign: 'center',
-      }}
-    >
-      Merci pour votre achat !
-    </Heading>
-    <Text style={text}>{`Bonjour ${firstName},`}</Text>
-    <Text style={text}>
-      Votre commande de bon cadeau a bien été enregistrée, et votre bon cadeau
-      est prêt : vous le trouverez en pièce jointe, au format PDF, à imprimer et
-      à remettre vous-même à la personne à qui vous l’offrez.
+  <RestaurantLayout
+    note={
+      <>
+        Si vous avez des questions, n’hésitez pas à nous contacter.
+        <br />
+        Ce bon cadeau a été généré automatiquement suite à votre paiement
+        PayPal.
+      </>
+    }
+    preview={`Votre bon cadeau ${giftId} est prêt`}
+  >
+    <Title>Merci pour votre achat !</Title>
+    <Text style={{ ...paragraph, margin: '0 0 6px' }}>
+      {`Bonjour ${firstName},`}
     </Text>
-    <Section
-      style={{
-        backgroundColor: restaurant.page,
-        borderLeft: `4px solid ${restaurant.accent}`,
-        margin: '0 0 24px',
-        padding: '16px 20px 8px',
-      }}
-    >
+    <Text style={paragraph}>
+      Votre commande de bon cadeau a bien été enregistrée.
+    </Text>
+    <Callout title="Votre bon cadeau est prêt !">
+      <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
+        Vous trouverez ci-joint votre bon cadeau numérique au format PDF, à
+        imprimer et à remettre à son destinataire par vos soins.
+      </Text>
+    </Callout>
+    <Details>
       <Detail label="Numéro du bon cadeau" value={giftId} />
       <Detail label="Acheteur" value={fullName} />
       <Detail label="Type de coffret" value={boxName} />
       <Detail label="Valable jusqu’au" value={validUntil} />
-    </Section>
-    <Heading
-      as="h2"
-      style={{
-        color: restaurant.ink,
-        fontSize: 18,
-        lineHeight: '26px',
-        margin: '0 0 12px',
-      }}
-    >
-      Comment l’utiliser ?
-    </Heading>
-    <Text style={{ ...text, margin: '0 0 8px' }}>
-      1. Contactez-nous pour réserver votre table.
-    </Text>
-    <Text style={{ ...text, margin: '0 0 8px' }}>
-      {'2. Mentionnez le numéro du bon cadeau : '}
-      <strong>{giftId}</strong>.
-    </Text>
-    <Text style={text}>
-      3. Présentez le bon cadeau joint à ce message lors de votre venue.
-    </Text>
-    <Text style={text}>
-      Une question ? Écrivez-nous à{' '}
-      <Link href="mailto:contact@lepetitsaintthomas.com" style={link}>
-        contact@lepetitsaintthomas.com
-      </Link>{' '}
-      ou appelez-nous au{' '}
+    </Details>
+    <Subtitle>Comment l’utiliser ?</Subtitle>
+    <Text style={{ ...paragraph, margin: '0 0 8px' }}>
+      1. Contactez-nous pour réserver votre table, au{' '}
       <Link href="tel:+33251490599" style={link}>
         02 51 49 05 99
+      </Link>{' '}
+      ou à{' '}
+      <Link href="mailto:contact@lepetitsaintthomas.com" style={link}>
+        contact@lepetitsaintthomas.com
       </Link>
       .
     </Text>
-    <Text style={{ ...text, color: '#777777', fontSize: 13, margin: 0 }}>
-      Le Petit Saint Thomas, 25 rue de Lattre de Tassigny, 85710 La Garnache. Ce
-      bon cadeau a été établi automatiquement après votre paiement PayPal.
+    <Text style={{ ...paragraph, margin: '0 0 8px' }}>
+      {'2.  Mentionnez le numéro de votre bon cadeau : '}
+      <span style={{ color: restaurant.accent, fontStyle: 'italic' }}>
+        {giftId}
+      </span>
+      .
+    </Text>
+    <Text style={{ ...paragraph, margin: 0 }}>
+      3. Présentez le bon cadeau joint à ce message lors de votre venue.
     </Text>
   </RestaurantLayout>
 );

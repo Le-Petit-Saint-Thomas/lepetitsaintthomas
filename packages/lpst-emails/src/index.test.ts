@@ -21,10 +21,9 @@ test('a reservation acknowledgement states the party, the date and that it is un
     'Le Petit Saint Thomas - Votre demande de réservation a bien été prise en compte'
   );
   expect(email.text).toContain('Bonjour Camille Martin,');
-  expect(email.text).toContain(
-    'pour 4 personnes, samedi 6 décembre 2026 à 12:15.'
-  );
-  expect(email.text).toContain("Votre réservation n'est pas encore confirmée.");
+  expect(email.text).toMatch(/Date\s+samedi 6 décembre 2026 à 12:15/u);
+  expect(email.text).toMatch(/Nombre de personnes\s+4/u);
+  expect(email.text).toContain('Votre réservation n’est pas encore confirmée');
   expect(email.html).toContain('<!DOCTYPE html');
 });
 
@@ -38,8 +37,11 @@ test('a quote acknowledgement leaves out the party and the date when they are un
   });
 
   expect(bare.subject).toContain('devis traiteur');
-  expect(bare.text).toContain('votre demande de devis.');
-  expect(full.text).toContain('devis pour 80 personnes, lundi 1 juin 2027.');
+  expect(bare.text).toContain('votre demande de devis traiteur.');
+  expect(bare.text).not.toContain('Nombre de personnes');
+  expect(bare.text).not.toMatch(/^Date$/mu);
+  expect(full.text).toMatch(/Date\s+lundi 1 juin 2027/u);
+  expect(full.text).toMatch(/Nombre de personnes\s+80/u);
 });
 
 test('the restaurant notice lists every field and dashes the missing ones', async () => {
@@ -54,17 +56,18 @@ test('the restaurant notice lists every field and dashes the missing ones', asyn
     'Le Petit Saint Thomas - Demande de devis traiteur'
   );
 
-  for (const line of [
-    'Prénom: Camille',
-    'Nom: Martin',
-    'Email: camille@example.com',
-    'Téléphone: +33600000000',
-    "Lieu de l'évènement: Challans",
-    'Nombre de couverts: -',
-    'Date: -',
-    'Commentaire: -',
-  ]) {
-    expect(email.text).toContain(line);
+  for (const [label, value] of [
+    ['Nom', 'Camille Martin'],
+    ['Email', 'camille@example.com'],
+    ['Téléphone', '+33600000000'],
+    ['Lieu de l’évènement', 'Challans'],
+    ['Nombre de couverts', '-'],
+    ['Date', '-'],
+    ['COMMENTAIRE', '-'],
+  ] as const) {
+    expect(email.text).toMatch(
+      new RegExp(`${label}\\s+${value.replaceAll(/[+]/gu, '\\+')}`, 'u')
+    );
   }
 });
 
@@ -106,9 +109,8 @@ test('the newsletter notice names the subscriber', async () => {
   expect(email.subject).toBe(
     'Le Petit Saint Thomas - Nouvelle inscription à notre newsletter !'
   );
-  expect(email.text).toContain(
-    'Nouvelle inscription à la newsletter - camille@example.com'
-  );
+  expect(email.text).toContain('NOUVELLE INSCRIPTION À LA NEWSLETTER');
+  expect(email.text).toMatch(/Email\s+camille@example\.com/u);
 });
 
 test('emails only reference images this project serves', async () => {

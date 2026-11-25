@@ -120,10 +120,10 @@ describe.each([
     'the restaurant’s',
     restaurantEmails,
     [
-      'https://lepetitsaintthomas.com/email/header.png',
-      'https://lepetitsaintthomas.com/email/facebook.png',
-      'https://lepetitsaintthomas.com/email/instagram.png',
-      'https://lepetitsaintthomas.com/email/tripadvisor.png',
+      'https://lepetitsaintthomas.com/email/logo-restaurant.png',
+      'https://lepetitsaintthomas.com/email/facebook-rust.png',
+      'https://lepetitsaintthomas.com/email/instagram-rust.png',
+      'https://lepetitsaintthomas.com/email/tripadvisor-rust.png',
     ],
   ],
   [
