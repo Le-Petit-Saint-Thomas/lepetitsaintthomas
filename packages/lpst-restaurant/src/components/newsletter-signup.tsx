@@ -6,8 +6,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { useCreateNewsletterSubscription } from '@/hooks/newsletter-subscription/newsletter-subscription';
-
-const EMAIL_RE = /^\w+(?:[.-]?\w+)*@\w+(?:[.-]?\w+)*(?:\.\w{2,3})+$/u;
+import { isEmail } from '@/lib/email';
 
 /**
  * Modern (non-Ant) newsletter form for the App Router footer. Reuses the same
@@ -32,7 +31,7 @@ export const NewsletterSignup = () => {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (!EMAIL_RE.test(email)) {
+    if (!isEmail(email)) {
       setStatus('invalid');
 
       return;
