@@ -4,8 +4,8 @@ const SITE = 'https://leclosdupetitsaintthomas.com';
 
 /**
  * Le Clos du Petit Saint Thomas's emails: the restaurant's page in Le Clos's
- * own identity. Ink on white, its sky blue as a band across the top and on
- * the edge of the box, linen behind what matters, italic Georgia for the
+ * own identity. A white card in ink on its sky blue, the same blue on the
+ * edge of the box, linen behind what matters, italic Georgia for the
  * titles, upright for the values, and a sans-serif body like the site's.
  */
 export const housing = {
@@ -33,7 +33,6 @@ const {
   // Sky blue is too light for text on white: links and values stay ink.
   accent: housing.ink,
   address: '16 Grand Rue · 85710 La Garnache',
-  band: housing.accent,
   box: housing.linen,
   button: housing.ink,
   edge: housing.accent,
@@ -54,7 +53,8 @@ const {
     width: 170,
   },
   muted: housing.muted,
-  page: housing.linen,
+  // Le Clos's sky blue around the card, as its emails' footer had it.
+  page: housing.accent,
   phone: { label: '02 51 49 05 99', tel: '+33251490599' },
   rule: housing.rule,
   serif: housing.serif,
