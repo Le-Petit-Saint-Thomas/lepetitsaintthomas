@@ -1,5 +1,6 @@
 'use client';
 
+import { useTurnstile } from 'lpst-ui/components/turnstile';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -52,6 +53,8 @@ export const ContactForm = () => {
   const tf = useTranslations('form');
   const tc = useTranslations('common');
 
+  // Invisible unless Cloudflare wants the visitor to act; off without a site key.
+  const turnstile = useTurnstile();
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
 
@@ -71,6 +74,7 @@ export const ContactForm = () => {
       lastName: String(data.get('lastName') ?? '').trim(),
       message: String(data.get('message') ?? '').trim(),
       phone: String(data.get('phone') ?? '').trim(),
+      turnstileToken: turnstile.token,
     };
 
     if (
@@ -88,6 +92,8 @@ export const ContactForm = () => {
     setStatus('submitting');
     setErrorMessage('');
 
+    let sent = false;
+
     try {
       const response = await fetch(`${API_URL}/contact`, {
         body: JSON.stringify(payload),
@@ -95,16 +101,19 @@ export const ContactForm = () => {
         method: 'POST',
       });
 
-      if (!response.ok) {
-        setStatus('error');
-        setErrorMessage(tf('errorBody'));
+      // A refused bot check (403) is an error like any other.
+      sent = response.ok;
+    } catch {
+      sent = false;
+    }
 
-        return;
-      }
+    // A token is good for one submission.
+    turnstile.reset();
 
+    if (sent) {
       setStatus('success');
       form.reset();
-    } catch {
+    } else {
       setStatus('error');
       setErrorMessage(tf('errorBody'));
     }
@@ -158,6 +167,8 @@ export const ContactForm = () => {
         autoComplete="tel"
       />
       <FormField label={tf('message')} name="message" textarea required />
+
+      {turnstile.widget}
 
       {status === 'error' && errorMessage ? (
         <p

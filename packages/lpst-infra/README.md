@@ -80,6 +80,15 @@ The Make scenario "Le Petit Saint Thomas - PayPal Gift Card" calls `POST https:/
 - 401 means the two disagree; 503 means the server's key is missing or malformed; 400 means the body was refused.
 - Issuing is not idempotent: never replay a customer's run to test. An anonymous POST must answer 401, and an authorized `{}` must answer 400: those two checks create nothing.
 
+### Turnstile on the public forms
+
+The edge creates one managed Turnstile widget for `lepetitsaintthomas.com` and `leclosdupetitsaintthomas.com` (`src/edge.ts`). Its two keys are in `pulumi stack output edge --show-secrets`, and nothing is checked until both are installed, the sites first:
+
+1. **`turnstileSiteKey`** (public) goes into the sites' builds: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in `packages/lpst-restaurant/.env.production`, and the default of the `NEXT_PUBLIC_TURNSTILE_SITE_KEY` build argument in `docker/web.Dockerfile` for the housing site. Commit both and let the release ship the sites: their forms then send a token.
+2. **`turnstileSecretKey`** (secret) goes into `/opt/lpst/env/backend.env` as `TURNSTILE_SECRET_KEY`, then the API is restarted on its current image (`/opt/lpst/scripts/deploy-service.sh backend <current image@digest>`). From then on, `POST /booking`, `/contact` and `/newsletterSubscription` answer 403 without a valid token. If Cloudflare's verification cannot be reached, submissions go through and the API logs `Turnstile could not verify a submission`.
+
+Emptying `TURNSTILE_SECRET_KEY` and restarting the API turns the check off again.
+
 ### Monitoring
 
 `production-health.yml` checks the four public addresses and the server's health every six hours. On the server, `lpst-monitoring-health.timer` runs `check-host.sh` every minute and pushes the result to Uptime Kuma at `monitoring.lepetitsaintthomas.com` (`deploy/monitoring`, enabled by `monitoring` in the Pulumi stack; [its README](deploy/monitoring/README.md) covers the stack and its scripts). Kuma's owner signs in with a password and MFA: a runtime update needs a fresh `monitoringAdminTotp`, and its ownership is never reset to get around that.

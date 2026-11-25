@@ -3,6 +3,7 @@
 // bucket and sign-in is a header, so tests need neither R2 nor Google.
 import { sql } from 'drizzle-orm';
 import { Effect, Layer } from 'effect';
+import type { Config } from 'effect';
 import { HttpRouter } from 'effect/http';
 
 import { AnnouncementsLive } from '#announcement/announcements.ts';
@@ -20,6 +21,8 @@ import { DatabaseLive, Drizzle } from '#shared/database.ts';
 import { MigrationsLive } from '#shared/migrations.ts';
 import { Storage, StorageFailed } from '#storage/storage.ts';
 import { SubmissionLimit } from '#submissions/limit.ts';
+import { TurnstileLive } from '#submissions/turnstile.ts';
+import type { Turnstile } from '#submissions/turnstile.ts';
 
 export const ADMIN = { cookie: 'test-admin=1' } as const;
 
@@ -96,8 +99,13 @@ const TABLES = [
   'BlockedDate',
 ];
 
+export interface AppOptions {
+  /** The bot check; by default the real one, off without TURNSTILE_SECRET_KEY. */
+  readonly turnstile?: Layer.Layer<Turnstile, Config.ConfigError>;
+}
+
 /** A fresh app on emptied tables. Dispose it when the file is done. */
-export const startApp = (): TestApp => {
+export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestApp => {
   const bucket = new Map<string, Uint8Array>();
   let clock = Date.parse('2026-11-25T09:00:00.000Z');
 
@@ -126,7 +134,8 @@ export const startApp = (): TestApp => {
   const { dispose, handler } = HttpRouter.toWebHandler(
     Layer.mergeAll(RoutesLive, EdgeLive).pipe(
       Layer.provide(Services),
-      Layer.provide(SubmissionLimit.layer({ now: () => clock }))
+      Layer.provide(SubmissionLimit.layer({ now: () => clock })),
+      Layer.provide(turnstile)
     ),
     { disableLogger: true }
   );

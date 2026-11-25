@@ -1,5 +1,6 @@
 'use client';
 
+import { useTurnstile } from 'lpst-ui/components/turnstile';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -19,6 +20,9 @@ export const NewsletterSignup = () => {
   const { createNewsletterSubscription, isMutating } =
     useCreateNewsletterSubscription();
 
+  // Invisible unless Cloudflare wants the visitor to act; off without a site key.
+  const turnstile = useTurnstile();
+
   const [email, setEmail] = useState('');
 
   const [status, setStatus] = useState<'idle' | 'ok' | 'error' | 'invalid'>(
@@ -34,11 +38,26 @@ export const NewsletterSignup = () => {
       return;
     }
 
+    let sent = false;
+
     try {
-      await createNewsletterSubscription({ email });
+      await createNewsletterSubscription({
+        email,
+        turnstileToken: turnstile.token,
+      });
+      sent = true;
+    } catch {
+      // A refused bot check (403) lands here too.
+      sent = false;
+    }
+
+    // A token is good for one submission.
+    turnstile.reset();
+
+    if (sent) {
       setStatus('ok');
       setEmail('');
-    } catch {
+    } else {
       setStatus('error');
     }
   };
@@ -67,6 +86,7 @@ export const NewsletterSignup = () => {
         placeholder={t('placeholder')}
         className="border-cream/30 font-barlow text-cream placeholder:text-cream/50 focus:border-cream w-full border bg-transparent px-4 py-2.5 text-sm focus:outline-none"
       />
+      {turnstile.widget}
       <button
         type="submit"
         disabled={isMutating}

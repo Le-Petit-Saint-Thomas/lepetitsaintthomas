@@ -1,7 +1,7 @@
 // The Cloudflare edge in front of the sites: the three zones, a tunnel from
 // Cloudflare to the server (so the server needs no public web port), the
-// zones' TLS and security settings, a firewall for the public forms and
-// Cloudflare Access in front of the backoffice.
+// zones' TLS and security settings, a firewall and a Turnstile widget for
+// the public forms and Cloudflare Access in front of the backoffice.
 //
 // Nothing here exists until the stack sets `edge.enabled`. The zones are
 // created at Cloudflare without changing who answers DNS: that happens when
@@ -85,6 +85,10 @@ export interface EdgeOutputs {
   readonly nameServers: Record<ZoneKey, pulumi.Output<string[]>>;
   /** What the server's cloudflared runs with (deploy/hetzner/env/tunnel.env). */
   readonly tunnelToken: pulumi.Output<string>;
+  /** Turnstile's public key, built into the sites (NEXT_PUBLIC_TURNSTILE_SITE_KEY). */
+  readonly turnstileSiteKey: pulumi.Output<string>;
+  /** Turnstile's secret, the server's TURNSTILE_SECRET_KEY (deploy/hetzner/env/backend.env). */
+  readonly turnstileSecretKey: pulumi.Output<string>;
 }
 
 export const createEdge = (
@@ -313,6 +317,17 @@ export const createEdge = (
     });
   }
 
+  // The bot check on the public forms, on both sites (a widget's domains
+  // cover their subdomains). Managed: Cloudflare decides when a visitor
+  // has to click, and most never see it. The server checks the tokens
+  // (lpst-server, src/submissions/turnstile.ts).
+  const turnstile = new cloudflare.TurnstileWidget('lpst-turnstile', {
+    accountId,
+    domains: [ZONES.restaurant, ZONES.housing],
+    mode: 'managed',
+    name: 'Le Petit Saint Thomas — public forms',
+  });
+
   const token = cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
     accountId,
     tunnelId: tunnel.id,
@@ -324,5 +339,7 @@ export const createEdge = (
       pulumi.Output<string[]>
     >,
     tunnelToken: pulumi.secret(token.token),
+    turnstileSecretKey: pulumi.secret(turnstile.secret),
+    turnstileSiteKey: turnstile.sitekey,
   };
 };

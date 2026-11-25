@@ -20,6 +20,7 @@ import { Storage } from '#storage/storage.ts';
 import type { StoredFile } from '#storage/storage.ts';
 import { SubmissionLimit } from '#submissions/limit.ts';
 import type { Form } from '#submissions/limit.ts';
+import { Turnstile } from '#submissions/turnstile.ts';
 
 type Request = HttpServerRequest.HttpServerRequest;
 
@@ -170,6 +171,7 @@ export const RoutesLive = HttpRouter.use(
     const giftCards = yield* GiftCards;
     const storage = yield* Storage;
     const limit = yield* SubmissionLimit;
+    const turnstile = yield* Turnstile;
     const giftCardKey = yield* Config.option(Config.Redacted('GIFT_CARD_API_KEY'));
 
     const route = (
@@ -184,7 +186,11 @@ export const RoutesLive = HttpRouter.use(
       >
     ) => router.add(method, path, (request) => answered(handler(request)));
 
-    /** A public form: admitted by the shared budget, then handled. */
+    /**
+     * A public form: past the bot check, admitted by the shared budget, then
+     * handled. The check comes first, so a bot without a token spends none
+     * of the budget real visitors share.
+     */
     const form = (
       path: `/${string}`,
       name: Form,
@@ -192,9 +198,11 @@ export const RoutesLive = HttpRouter.use(
     ) =>
       route('POST', path, (request) =>
         Effect.gen(function* submitted() {
-          const body = asRecord(yield* readJson(request));
+          const { turnstileToken, ...body } = asRecord(yield* readJson(request));
+          const address = addressOf(request);
 
-          yield* limit.admit(name, body, addressOf(request));
+          yield* turnstile.check(turnstileToken, address);
+          yield* limit.admit(name, body, address);
 
           return json(yield* submit(body), 201);
         })

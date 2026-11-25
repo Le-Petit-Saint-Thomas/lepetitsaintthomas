@@ -110,6 +110,12 @@ interface ResourceInputs {
     }[];
   };
   'cloudflare:index/tieredCache:TieredCache': { value: string; zoneId: string };
+  'cloudflare:index/turnstileWidget:TurnstileWidget': {
+    accountId: string;
+    domains: string[];
+    mode: string;
+    name: string;
+  };
   'cloudflare:index/webAnalyticsSite:WebAnalyticsSite': { autoInstall: boolean; zoneTag: string };
   'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication': {
     domain: string;

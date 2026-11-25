@@ -78,6 +78,9 @@ await pulumi.runtime.setMocks(
           ...args.inputs,
           ipAddress: '203.0.113.10',
           ipv4Address: '203.0.113.10',
+          // What Cloudflare computes for a Turnstile widget.
+          secret: 'mock-turnstile-secret',
+          sitekey: 'mock-turnstile-sitekey',
           stderr: '',
           stdout: JSON.stringify({
             pushUrl:

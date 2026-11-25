@@ -25,18 +25,26 @@ export interface BookingListResponse {
   pageSize: number;
 }
 
-/** Fields consumed by POST /booking, before the server adds its identity. */
-export type CreateBookingRequest = Pick<
-  Booking,
-  | 'arrivalDate'
-  | 'category'
-  | 'comment'
-  | 'email'
-  | 'eventLocation'
-  | 'firstName'
-  | 'lastName'
-  | 'phone'
-  | 'seats'
->;
+/**
+ * Fields consumed by POST /booking, before the server adds its identity, and
+ * the Turnstile token the API asks for once its secret key is set.
+ */
+export type CreateBookingRequest = TurnstileFields &
+  Pick<
+    Booking,
+    | 'arrivalDate'
+    | 'category'
+    | 'comment'
+    | 'email'
+    | 'eventLocation'
+    | 'firstName'
+    | 'lastName'
+    | 'phone'
+    | 'seats'
+  >;
+
+export interface TurnstileFields {
+  turnstileToken?: string | undefined;
+}
 
 export type CreateBookingResponse = Pick<Booking, 'id'>;
