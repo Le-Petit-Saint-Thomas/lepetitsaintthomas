@@ -1,0 +1,1955 @@
+{
+  "blueprint": {
+    "flow": [
+      {
+        "id": 6,
+        "mapper": {},
+        "module": "paypal:HookNewNotification",
+        "version": 1,
+        "metadata": {
+          "restore": {
+            "parameters": {
+              "hook": {
+                "data": {
+                  "editable": "false"
+                },
+                "label": "My paypal webhook"
+              }
+            }
+          },
+          "designer": {
+            "x": -125,
+            "y": 25
+          },
+          "interface": [
+            {
+              "name": "paymentStatus",
+              "type": "text",
+              "label": "Payment status"
+            },
+            {
+              "name": "paymentDate",
+              "type": "text",
+              "label": "Payment date"
+            },
+            {
+              "name": "timeCreated",
+              "type": "text",
+              "label": "Date created"
+            },
+            {
+              "name": "ipnTrackId",
+              "type": "text",
+              "label": "IPN Track ID"
+            },
+            {
+              "name": "payer",
+              "spec": [
+                {
+                  "name": "id",
+                  "type": "text",
+                  "label": "ID"
+                },
+                {
+                  "name": "email",
+                  "type": "email",
+                  "label": "E-mail"
+                },
+                {
+                  "name": "firstName",
+                  "type": "text",
+                  "label": "First name"
+                },
+                {
+                  "name": "lastName",
+                  "type": "text",
+                  "label": "Last name"
+                },
+                {
+                  "name": "address",
+                  "spec": [
+                    {
+                      "name": "name",
+                      "type": "text",
+                      "label": "Name"
+                    },
+                    {
+                      "name": "street",
+                      "type": "text",
+                      "label": "Street"
+                    },
+                    {
+                      "name": "city",
+                      "type": "text",
+                      "label": "City"
+                    },
+                    {
+                      "name": "zip",
+                      "type": "text",
+                      "label": "ZIP"
+                    },
+                    {
+                      "name": "state",
+                      "type": "text",
+                      "label": "State"
+                    },
+                    {
+                      "name": "country",
+                      "type": "text",
+                      "label": "Country"
+                    }
+                  ],
+                  "type": "collection",
+                  "label": "Address"
+                }
+              ],
+              "type": "collection",
+              "label": "Payer"
+            },
+            {
+              "name": "itemName",
+              "type": "text",
+              "label": "Item name"
+            },
+            {
+              "name": "itemNumber",
+              "type": "text",
+              "label": "Item number"
+            },
+            {
+              "name": "quantity",
+              "type": "number",
+              "label": "Quantity"
+            },
+            {
+              "name": "shipping",
+              "type": "number",
+              "label": "Shipping costs"
+            },
+            {
+              "name": "tax",
+              "type": "number",
+              "label": "Tax"
+            },
+            {
+              "name": "currency",
+              "type": "text",
+              "label": "Currency"
+            },
+            {
+              "name": "fee",
+              "type": "number",
+              "label": "Fee"
+            },
+            {
+              "name": "gross",
+              "type": "number",
+              "label": "Gross amount"
+            },
+            {
+              "name": "invoice",
+              "type": "number",
+              "label": "Invoice"
+            },
+            {
+              "name": "txnType",
+              "type": "text",
+              "label": "Transaction type"
+            },
+            {
+              "name": "recurringPaymentId",
+              "type": "text",
+              "label": "Recurring payment ID"
+            },
+            {
+              "name": "txnId",
+              "type": "text",
+              "label": "Transaction ID"
+            },
+            {
+              "name": "custom",
+              "type": "text",
+              "label": "Custom"
+            },
+            {
+              "name": "raw",
+              "type": "text",
+              "label": "Received JSON"
+            }
+          ],
+          "parameters": [
+            {
+              "name": "hook",
+              "type": "hook:paypal",
+              "label": "Webhook",
+              "required": true
+            },
+            {
+              "name": "maxResults",
+              "type": "uinteger",
+              "label": "Maximum number of returned notifications",
+              "required": true
+            }
+          ]
+        },
+        "parameters": {
+          "hook": 2153151,
+          "maxResults": 1
+        }
+      },
+      {
+        "id": 12,
+        "mapper": {
+          "url": "https://api.lepetitsaintthomas.com/make/decode-name",
+          "method": "post",
+          "contentType": "json",
+          "inputMethod": "dataStructure",
+          "shareCookies": false,
+          "parseResponse": true,
+          "allowRedirects": true,
+          "stopOnHttpError": true,
+          "bodyDataStructure": 255291,
+          "dataStructureBodyContent": {
+            "lastName": "{{6.payer.lastName}}",
+            "firstName": "{{6.payer.firstName}}"
+          },
+          "requestCompressedContent": true
+        },
+        "module": "http:MakeRequest",
+        "version": 4,
+        "metadata": {
+          "expect": [
+            {
+              "name": "url",
+              "type": "url",
+              "label": "URL",
+              "required": true
+            },
+            {
+              "name": "method",
+              "type": "select",
+              "label": "Method",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "get",
+                  "head",
+                  "post",
+                  "put",
+                  "patch",
+                  "delete",
+                  "options"
+                ]
+              }
+            },
+            {
+              "name": "headers",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "name",
+                    "type": "text",
+                    "label": "Name",
+                    "required": true,
+                    "validate": {
+                      "pattern": "^[-!#$%&'*+.^_`|~0-9A-Za-z]+$"
+                    }
+                  },
+                  {
+                    "name": "value",
+                    "type": "text",
+                    "label": "Value"
+                  }
+                ],
+                "type": "collection",
+                "label": "Header"
+              },
+              "type": "array",
+              "label": "Headers"
+            },
+            {
+              "name": "queryParameters",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "name",
+                    "type": "text",
+                    "label": "Name",
+                    "required": true
+                  },
+                  {
+                    "name": "value",
+                    "type": "text",
+                    "label": "Value"
+                  }
+                ],
+                "type": "collection",
+                "label": "Parameter"
+              },
+              "type": "array",
+              "label": "Query parameters"
+            },
+            {
+              "name": "contentType",
+              "type": "select",
+              "label": "Body content type",
+              "validate": {
+                "enum": [
+                  "json",
+                  "multipart",
+                  "urlEncoded",
+                  "custom"
+                ]
+              }
+            },
+            {
+              "name": "parseResponse",
+              "type": "boolean",
+              "label": "Parse response",
+              "required": true
+            },
+            {
+              "name": "stopOnHttpError",
+              "type": "boolean",
+              "label": "Return error if HTTP request fails",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "uinteger",
+              "label": "Timeout",
+              "validate": {
+                "max": 300,
+                "min": 1
+              }
+            },
+            {
+              "name": "allowRedirects",
+              "type": "boolean",
+              "label": "Allow redirects",
+              "required": true
+            },
+            {
+              "name": "shareCookies",
+              "type": "boolean",
+              "label": "Share cookies with other HTTP modules",
+              "required": true
+            },
+            {
+              "name": "requestCompressedContent",
+              "type": "boolean",
+              "label": "Request compressed content",
+              "required": true
+            },
+            {
+              "name": "inputMethod",
+              "type": "select",
+              "label": "Body input method",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "dataStructure",
+                  "jsonString"
+                ]
+              }
+            },
+            {
+              "name": "bodyDataStructure",
+              "type": "udt",
+              "label": "Body structure",
+              "required": true
+            },
+            {
+              "name": "dataStructureBodyContent",
+              "spec": [
+                {
+                  "name": "firstName",
+                  "type": "text",
+                  "label": "First name",
+                  "required": true
+                },
+                {
+                  "name": "lastName",
+                  "type": "text",
+                  "label": "Last name",
+                  "required": true
+                }
+              ],
+              "type": "collection",
+              "label": "Body content"
+            },
+            {
+              "name": "paginationType",
+              "type": "select",
+              "label": "Pagination type",
+              "validate": {
+                "enum": [
+                  "offsetBased",
+                  "pageBased",
+                  "urlBased",
+                  "tokenBased"
+                ]
+              }
+            }
+          ],
+          "restore": {
+            "expect": {
+              "method": {
+                "mode": "chose",
+                "label": "POST"
+              },
+              "headers": {
+                "mode": "chose"
+              },
+              "contentType": {
+                "label": "application/jsonEnter data in the JSON format, as a string or using a data structure."
+              },
+              "inputMethod": {
+                "label": "Data structureDefine the JSON body with a data structure to map or enter values for each key. JSON reserved characters are escaped automatically."
+              },
+              "shareCookies": {
+                "mode": "chose"
+              },
+              "parseResponse": {
+                "mode": "chose"
+              },
+              "allowRedirects": {
+                "mode": "chose"
+              },
+              "paginationType": {
+                "label": "Empty"
+              },
+              "queryParameters": {
+                "mode": "chose"
+              },
+              "stopOnHttpError": {
+                "mode": "chose"
+              },
+              "bodyDataStructure": {
+                "label": "Decoding Name DS"
+              },
+              "requestCompressedContent": {
+                "mode": "chose"
+              }
+            },
+            "parameters": {
+              "tlsType": {
+                "label": "Empty"
+              },
+              "proxyKeychain": {
+                "label": "Choose a key"
+              },
+              "authenticationType": {
+                "label": "No authenticationUse when no credentials are required for the request."
+              }
+            }
+          },
+          "designer": {
+            "x": 205,
+            "y": 21
+          },
+          "interface": [
+            {
+              "name": "data",
+              "type": "any",
+              "label": "Data"
+            },
+            {
+              "name": "statusCode",
+              "type": "number",
+              "label": "Status Code"
+            },
+            {
+              "name": "headers",
+              "spec": [
+                {
+                  "name": "content-length",
+                  "type": "text",
+                  "label": "Content-Length"
+                },
+                {
+                  "name": "content-encoding",
+                  "type": "text",
+                  "label": "Content-Encoding"
+                },
+                {
+                  "name": "content-type",
+                  "type": "text",
+                  "label": "Content-Type"
+                },
+                {
+                  "name": "server",
+                  "type": "text",
+                  "label": "Server"
+                },
+                {
+                  "name": "cache-control",
+                  "type": "text",
+                  "label": "Cache-Control"
+                },
+                {
+                  "name": "set-cookie",
+                  "spec": {
+                    "type": "text"
+                  },
+                  "type": "array",
+                  "label": "Set-Cookie"
+                }
+              ],
+              "type": "collection",
+              "label": "Headers"
+            }
+          ],
+          "parameters": [
+            {
+              "name": "authenticationType",
+              "type": "select",
+              "label": "Authentication type",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "noAuth",
+                  "apiKey",
+                  "basicAuth",
+                  "oAuth"
+                ]
+              }
+            },
+            {
+              "name": "tlsType",
+              "type": "select",
+              "label": "Transport layer security (TLS)",
+              "validate": {
+                "enum": [
+                  "mTls",
+                  "tls"
+                ]
+              }
+            },
+            {
+              "name": "proxyKeychain",
+              "type": "keychain:proxy",
+              "label": "Proxy"
+            }
+          ]
+        },
+        "parameters": {
+          "tlsType": "",
+          "proxyKeychain": "",
+          "authenticationType": "noAuth"
+        }
+      },
+      {
+        "id": 16,
+        "mapper": {
+          "url": "https://api.lepetitsaintthomas.com/gift-card",
+          "method": "post",
+          "timeout": "40",
+          "contentType": "json",
+          "inputMethod": "dataStructure",
+          "shareCookies": false,
+          "parseResponse": true,
+          "allowRedirects": false,
+          "stopOnHttpError": true,
+          "bodyDataStructure": 258827,
+          "dataStructureBodyContent": {
+            "lastName": "{{6.payer.lastName}}",
+            "firstName": "{{6.payer.firstName}}",
+            "paymentDate": "{{replace(replace(6.raw; \"~.*payment_date.{4}\"; emptystring); \"~.{3}payment_status.*\"; emptystring)}}"
+          },
+          "requestCompressedContent": true
+        },
+        "module": "http:MakeRequest",
+        "version": 4,
+        "metadata": {
+          "expect": [
+            {
+              "name": "url",
+              "type": "url",
+              "label": "URL",
+              "required": true
+            },
+            {
+              "name": "method",
+              "type": "select",
+              "label": "Method",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "get",
+                  "head",
+                  "post",
+                  "put",
+                  "patch",
+                  "delete",
+                  "options"
+                ]
+              }
+            },
+            {
+              "name": "headers",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "name",
+                    "type": "text",
+                    "label": "Name",
+                    "required": true,
+                    "validate": {
+                      "pattern": "^[-!#$%&'*+.^_`|~0-9A-Za-z]+$"
+                    }
+                  },
+                  {
+                    "name": "value",
+                    "type": "text",
+                    "label": "Value"
+                  }
+                ],
+                "type": "collection",
+                "label": "Header"
+              },
+              "type": "array",
+              "label": "Headers"
+            },
+            {
+              "name": "queryParameters",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "name",
+                    "type": "text",
+                    "label": "Name",
+                    "required": true
+                  },
+                  {
+                    "name": "value",
+                    "type": "text",
+                    "label": "Value"
+                  }
+                ],
+                "type": "collection",
+                "label": "Parameter"
+              },
+              "type": "array",
+              "label": "Query parameters"
+            },
+            {
+              "name": "contentType",
+              "type": "select",
+              "label": "Body content type",
+              "validate": {
+                "enum": [
+                  "json",
+                  "multipart",
+                  "urlEncoded",
+                  "custom"
+                ]
+              }
+            },
+            {
+              "name": "parseResponse",
+              "type": "boolean",
+              "label": "Parse response",
+              "required": true
+            },
+            {
+              "name": "stopOnHttpError",
+              "type": "boolean",
+              "label": "Return error if HTTP request fails",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "uinteger",
+              "label": "Timeout",
+              "validate": {
+                "max": 300,
+                "min": 1
+              }
+            },
+            {
+              "name": "allowRedirects",
+              "type": "boolean",
+              "label": "Allow redirects",
+              "required": true
+            },
+            {
+              "name": "shareCookies",
+              "type": "boolean",
+              "label": "Share cookies with other HTTP modules",
+              "required": true
+            },
+            {
+              "name": "requestCompressedContent",
+              "type": "boolean",
+              "label": "Request compressed content",
+              "required": true
+            },
+            {
+              "name": "inputMethod",
+              "type": "select",
+              "label": "Body input method",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "dataStructure",
+                  "jsonString"
+                ]
+              }
+            },
+            {
+              "name": "bodyDataStructure",
+              "type": "udt",
+              "label": "Body structure",
+              "required": true
+            },
+            {
+              "name": "dataStructureBodyContent",
+              "spec": [
+                {
+                  "name": "firstName",
+                  "type": "text",
+                  "label": "First name",
+                  "required": true
+                },
+                {
+                  "name": "lastName",
+                  "type": "text",
+                  "label": "Last name",
+                  "required": true
+                },
+                {
+                  "name": "paymentDate",
+                  "type": "text",
+                  "label": "Payment date",
+                  "required": true
+                }
+              ],
+              "type": "collection",
+              "label": "Body content"
+            },
+            {
+              "name": "paginationType",
+              "type": "select",
+              "label": "Pagination type",
+              "validate": {
+                "enum": [
+                  "offsetBased",
+                  "pageBased",
+                  "urlBased",
+                  "tokenBased"
+                ]
+              }
+            }
+          ],
+          "restore": {
+            "expect": {
+              "method": {
+                "mode": "chose",
+                "label": "POST"
+              },
+              "headers": {
+                "mode": "chose"
+              },
+              "contentType": {
+                "label": "application/jsonEnter data in the JSON format, as a string or using a data structure."
+              },
+              "inputMethod": {
+                "label": "Data structureDefine the JSON body with a data structure to map or enter values for each key. JSON reserved characters are escaped automatically."
+              },
+              "shareCookies": {
+                "mode": "chose"
+              },
+              "parseResponse": {
+                "mode": "chose"
+              },
+              "allowRedirects": {
+                "mode": "chose"
+              },
+              "paginationType": {
+                "label": "Empty"
+              },
+              "queryParameters": {
+                "mode": "chose"
+              },
+              "stopOnHttpError": {
+                "mode": "chose"
+              },
+              "bodyDataStructure": {
+                "label": "Gift Card DS"
+              },
+              "requestCompressedContent": {
+                "mode": "chose"
+              }
+            },
+            "parameters": {
+              "tlsType": {
+                "label": "Empty"
+              },
+              "apiKeyKeychain": {
+                "label": "LPST gift-card backend"
+              },
+              "authenticationType": {
+                "label": "API keyUse when the service requires an API key in the header or query parameters."
+              }
+            }
+          },
+          "advanced": true,
+          "designer": {
+            "x": 616,
+            "y": 34
+          },
+          "interface": [
+            {
+              "name": "data",
+              "type": "any",
+              "label": "Data"
+            },
+            {
+              "name": "statusCode",
+              "type": "number",
+              "label": "Status Code"
+            },
+            {
+              "name": "headers",
+              "spec": [
+                {
+                  "name": "content-length",
+                  "type": "text",
+                  "label": "Content-Length"
+                },
+                {
+                  "name": "content-encoding",
+                  "type": "text",
+                  "label": "Content-Encoding"
+                },
+                {
+                  "name": "content-type",
+                  "type": "text",
+                  "label": "Content-Type"
+                },
+                {
+                  "name": "server",
+                  "type": "text",
+                  "label": "Server"
+                },
+                {
+                  "name": "cache-control",
+                  "type": "text",
+                  "label": "Cache-Control"
+                },
+                {
+                  "name": "set-cookie",
+                  "spec": {
+                    "type": "text"
+                  },
+                  "type": "array",
+                  "label": "Set-Cookie"
+                }
+              ],
+              "type": "collection",
+              "label": "Headers"
+            }
+          ],
+          "parameters": [
+            {
+              "name": "authenticationType",
+              "type": "select",
+              "label": "Authentication type",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "noAuth",
+                  "apiKey",
+                  "basicAuth",
+                  "oAuth"
+                ]
+              }
+            },
+            {
+              "name": "tlsType",
+              "type": "select",
+              "label": "Transport layer security (TLS)",
+              "validate": {
+                "enum": [
+                  "mTls",
+                  "tls"
+                ]
+              }
+            },
+            {
+              "name": "proxyKeychain",
+              "type": "keychain:proxy",
+              "label": "Proxy"
+            },
+            {
+              "name": "apiKeyKeychain",
+              "type": "keychain:apikeyauth",
+              "label": "Credentials",
+              "required": true
+            }
+          ],
+          "setupValidation": {
+            "result": {
+              "valid": true,
+              "fields": []
+            },
+            "version": 1,
+            "configuration": "30e39b3705bfe622"
+          }
+        },
+        "parameters": {
+          "tlsType": "",
+          "apiKeyKeychain": 258933,
+          "authenticationType": "apiKey"
+        }
+      },
+      {
+        "id": 11,
+        "mapper": {
+          "name": "dateValiditeFR",
+          "scope": "roundtrip",
+          "value": "{{formatDate(addYears(6.paymentDate; 1); \"DD\")}} {{switch(formatDate(addYears(6.paymentDate; 1); \"M\"); 1; \"janvier\"; 2; \"février\"; 3; \"mars\"; 4; \"avril\"; 5; \"mai\"; 6; \"juin\"; 7; \"juillet\"; 8; \"août\"; 9; \"septembre\"; 10; \"octobre\"; 11; \"novembre\"; 12; \"décembre\")}} {{formatDate(addYears(6.paymentDate; 1); \"YYYY\")}}"
+        },
+        "module": "util:SetVariable2",
+        "version": 1,
+        "metadata": {
+          "expect": [
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Variable name",
+              "required": true
+            },
+            {
+              "name": "scope",
+              "type": "select",
+              "label": "Variable lifetime",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "roundtrip",
+                  "execution"
+                ]
+              }
+            },
+            {
+              "name": "value",
+              "type": "any",
+              "label": "Variable value"
+            }
+          ],
+          "restore": {
+            "expect": {
+              "scope": {
+                "label": "One cycle"
+              }
+            }
+          },
+          "designer": {
+            "x": 1057,
+            "y": 18
+          },
+          "interface": [
+            {
+              "name": "dateValiditeFR",
+              "type": "any",
+              "label": "dateValiditeFR"
+            }
+          ]
+        },
+        "parameters": {}
+      },
+      {
+        "id": 9,
+        "mapper": {
+          "json": "{{6.raw}}"
+        },
+        "module": "json:ParseJSON",
+        "version": 1,
+        "metadata": {
+          "expect": [
+            {
+              "name": "json",
+              "type": "text",
+              "label": "JSON string",
+              "required": true
+            }
+          ],
+          "restore": {
+            "parameters": {
+              "type": {
+                "label": "Choose a data structure"
+              }
+            }
+          },
+          "designer": {
+            "x": 1462,
+            "y": 13
+          },
+          "parameters": [
+            {
+              "name": "type",
+              "type": "udt",
+              "label": "Data structure"
+            }
+          ]
+        },
+        "parameters": {
+          "type": ""
+        }
+      },
+      {
+        "id": 14,
+        "mapper": {
+          "from": "drive",
+          "mode": "select",
+          "values": {
+            "0": "{{16.data.giftId}}",
+            "1": "{{12.data.lastName}}",
+            "2": "{{12.data.firstName}}",
+            "3": "{{9.item_name1}}",
+            "4": "{{6.gross}}",
+            "5": "{{formatDate(6.paymentDate; \"DD [/] MM [/] YYYY\")}}",
+            "6": "{{formatDate(addYears(6.paymentDate; 1); \"DD [/] MM [/] YYYY\")}}",
+            "7": "Non",
+            "8": "Non"
+          },
+          "sheetId": "commande",
+          "spreadsheetId": "/1uZRtJqmnCd8G22M651ro-DMmg4OxebwWLXVhVmD1sPU",
+          "includesHeaders": true,
+          "insertDataOption": "INSERT_ROWS",
+          "valueInputOption": "USER_ENTERED",
+          "insertUnformatted": false
+        },
+        "module": "google-sheets:addRow",
+        "version": 2,
+        "metadata": {
+          "expect": [
+            {
+              "name": "mode",
+              "type": "select",
+              "label": "Search Method",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "select",
+                  "fromAll",
+                  "map"
+                ]
+              }
+            },
+            {
+              "name": "insertUnformatted",
+              "type": "boolean",
+              "label": "Unformatted",
+              "required": true
+            },
+            {
+              "name": "valueInputOption",
+              "type": "select",
+              "label": "Value input option",
+              "validate": {
+                "enum": [
+                  "USER_ENTERED",
+                  "RAW"
+                ]
+              }
+            },
+            {
+              "name": "insertDataOption",
+              "type": "select",
+              "label": "Insert data option",
+              "validate": {
+                "enum": [
+                  "INSERT_ROWS",
+                  "OVERWRITE"
+                ]
+              }
+            },
+            {
+              "name": "from",
+              "type": "select",
+              "label": "Drive",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "drive",
+                  "share",
+                  "team"
+                ]
+              }
+            },
+            {
+              "name": "spreadsheetId",
+              "type": "file",
+              "label": "Spreadsheet ID",
+              "required": true
+            },
+            {
+              "name": "sheetId",
+              "type": "select",
+              "label": "Sheet Name",
+              "required": true
+            },
+            {
+              "name": "includesHeaders",
+              "type": "select",
+              "label": "Table contains headers",
+              "required": true,
+              "validate": {
+                "enum": [
+                  true,
+                  false
+                ]
+              }
+            },
+            {
+              "name": "values",
+              "spec": [
+                {
+                  "name": "0",
+                  "type": "text",
+                  "label": "ID (A)"
+                },
+                {
+                  "name": "1",
+                  "type": "text",
+                  "label": "Nom (B)"
+                },
+                {
+                  "name": "2",
+                  "type": "text",
+                  "label": "Prénom (C)"
+                },
+                {
+                  "name": "3",
+                  "type": "text",
+                  "label": "Type de Coffret (D)"
+                },
+                {
+                  "name": "4",
+                  "type": "text",
+                  "label": "Montant (E)"
+                },
+                {
+                  "name": "5",
+                  "type": "text",
+                  "label": "Date de transaction (F)"
+                },
+                {
+                  "name": "6",
+                  "type": "text",
+                  "label": "Date de validité (G)"
+                },
+                {
+                  "name": "7",
+                  "type": "text",
+                  "label": "Utilisé (H)"
+                },
+                {
+                  "name": "8",
+                  "type": "text",
+                  "label": "Carton papier réalisé (I)"
+                },
+                {
+                  "name": "9",
+                  "type": "text",
+                  "label": "(J)"
+                },
+                {
+                  "name": "10",
+                  "type": "text",
+                  "label": "(K)"
+                },
+                {
+                  "name": "11",
+                  "type": "text",
+                  "label": "(L)"
+                },
+                {
+                  "name": "12",
+                  "type": "text",
+                  "label": "(M)"
+                },
+                {
+                  "name": "13",
+                  "type": "text",
+                  "label": "(N)"
+                },
+                {
+                  "name": "14",
+                  "type": "text",
+                  "label": "(O)"
+                },
+                {
+                  "name": "15",
+                  "type": "text",
+                  "label": "(P)"
+                },
+                {
+                  "name": "16",
+                  "type": "text",
+                  "label": "(Q)"
+                },
+                {
+                  "name": "17",
+                  "type": "text",
+                  "label": "(R)"
+                },
+                {
+                  "name": "18",
+                  "type": "text",
+                  "label": "(S)"
+                },
+                {
+                  "name": "19",
+                  "type": "text",
+                  "label": "(T)"
+                },
+                {
+                  "name": "20",
+                  "type": "text",
+                  "label": "(U)"
+                },
+                {
+                  "name": "21",
+                  "type": "text",
+                  "label": "(V)"
+                },
+                {
+                  "name": "22",
+                  "type": "text",
+                  "label": "(W)"
+                },
+                {
+                  "name": "23",
+                  "type": "text",
+                  "label": "(X)"
+                },
+                {
+                  "name": "24",
+                  "type": "text",
+                  "label": "(Y)"
+                },
+                {
+                  "name": "25",
+                  "type": "text",
+                  "label": "(Z)"
+                }
+              ],
+              "type": "collection",
+              "label": "Values"
+            }
+          ],
+          "restore": {
+            "expect": {
+              "from": {
+                "label": "My Drive"
+              },
+              "mode": {
+                "label": "Search by path"
+              },
+              "sheetId": {
+                "label": "commande"
+              },
+              "spreadsheetId": {
+                "path": [
+                  "Inventaire commande bon cadeau"
+                ]
+              },
+              "includesHeaders": {
+                "label": "Yes",
+                "nested": [
+                  {
+                    "name": "values",
+                    "spec": [
+                      {
+                        "name": "0",
+                        "type": "text",
+                        "label": "ID (A)"
+                      },
+                      {
+                        "name": "1",
+                        "type": "text",
+                        "label": "Nom (B)"
+                      },
+                      {
+                        "name": "2",
+                        "type": "text",
+                        "label": "Prénom (C)"
+                      },
+                      {
+                        "name": "3",
+                        "type": "text",
+                        "label": "Type de Coffret (D)"
+                      },
+                      {
+                        "name": "4",
+                        "type": "text",
+                        "label": "Montant (E)"
+                      },
+                      {
+                        "name": "5",
+                        "type": "text",
+                        "label": "Date de transaction (F)"
+                      },
+                      {
+                        "name": "6",
+                        "type": "text",
+                        "label": "Date de validité (G)"
+                      },
+                      {
+                        "name": "7",
+                        "type": "text",
+                        "label": "Utilisé (H)"
+                      },
+                      {
+                        "name": "8",
+                        "type": "text",
+                        "label": "Carton papier réalisé (I)"
+                      },
+                      {
+                        "name": "9",
+                        "type": "text",
+                        "label": "(J)"
+                      },
+                      {
+                        "name": "10",
+                        "type": "text",
+                        "label": "(K)"
+                      },
+                      {
+                        "name": "11",
+                        "type": "text",
+                        "label": "(L)"
+                      },
+                      {
+                        "name": "12",
+                        "type": "text",
+                        "label": "(M)"
+                      },
+                      {
+                        "name": "13",
+                        "type": "text",
+                        "label": "(N)"
+                      },
+                      {
+                        "name": "14",
+                        "type": "text",
+                        "label": "(O)"
+                      },
+                      {
+                        "name": "15",
+                        "type": "text",
+                        "label": "(P)"
+                      },
+                      {
+                        "name": "16",
+                        "type": "text",
+                        "label": "(Q)"
+                      },
+                      {
+                        "name": "17",
+                        "type": "text",
+                        "label": "(R)"
+                      },
+                      {
+                        "name": "18",
+                        "type": "text",
+                        "label": "(S)"
+                      },
+                      {
+                        "name": "19",
+                        "type": "text",
+                        "label": "(T)"
+                      },
+                      {
+                        "name": "20",
+                        "type": "text",
+                        "label": "(U)"
+                      },
+                      {
+                        "name": "21",
+                        "type": "text",
+                        "label": "(V)"
+                      },
+                      {
+                        "name": "22",
+                        "type": "text",
+                        "label": "(W)"
+                      },
+                      {
+                        "name": "23",
+                        "type": "text",
+                        "label": "(X)"
+                      },
+                      {
+                        "name": "24",
+                        "type": "text",
+                        "label": "(Y)"
+                      },
+                      {
+                        "name": "25",
+                        "type": "text",
+                        "label": "(Z)"
+                      }
+                    ],
+                    "type": "collection",
+                    "label": "Values"
+                  }
+                ]
+              },
+              "insertDataOption": {
+                "mode": "chose",
+                "label": "Insert rows"
+              },
+              "valueInputOption": {
+                "mode": "chose",
+                "label": "User entered"
+              },
+              "insertUnformatted": {
+                "mode": "chose"
+              }
+            },
+            "parameters": {
+              "__IMTCONN__": {
+                "data": {
+                  "scoped": "true",
+                  "connection": "google"
+                },
+                "label": "My Google connection (admin@lepetitsaintthomas.com)"
+              }
+            }
+          },
+          "designer": {
+            "x": 1791,
+            "y": 9
+          },
+          "parameters": [
+            {
+              "name": "__IMTCONN__",
+              "type": "account:google",
+              "label": "Connection",
+              "required": true
+            }
+          ]
+        },
+        "parameters": {
+          "__IMTCONN__": 3752659
+        }
+      },
+      {
+        "id": 7,
+        "mapper": {
+          "from": "drive",
+          "name": "{{16.data.giftId}}.{{12.data.fullName}}",
+          "select": "dropdown",
+          "document": "/1LNFGwKROLyr7tO8UwhsYAPZRLiAP8jiHuRNAcQ0sW3I",
+          "folderId": "/1zjVHLJBJ7mS7Nj6kmqg2mUt_YFWYyeAe",
+          "requests": {
+            "nom_client": "{{12.data.fullName}}",
+            "type_coffret": "{{9.item_name1}}",
+            "date_validite": "{{11.dateValiditeFR}}",
+            "numero_bon_cadeau": "{{16.data.giftId}}"
+          },
+          "destination": "drive"
+        },
+        "module": "google-docs:createADocumentFromTemplate",
+        "version": 1,
+        "metadata": {
+          "expect": [
+            {
+              "name": "select",
+              "type": "select",
+              "label": "Create a Document from a Template",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "map",
+                  "dropdown"
+                ]
+              }
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "label": "Title",
+              "required": true
+            },
+            {
+              "name": "destination",
+              "type": "select",
+              "label": "New Drive Location",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "drive",
+                  "share",
+                  "team"
+                ]
+              }
+            },
+            {
+              "name": "from",
+              "type": "select",
+              "label": "Choose a Drive",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "drive",
+                  "share",
+                  "team"
+                ]
+              }
+            },
+            {
+              "name": "document",
+              "type": "file",
+              "label": "Document ID",
+              "required": true
+            },
+            {
+              "name": "requests",
+              "spec": [
+                {
+                  "name": "type_coffret",
+                  "type": "any"
+                },
+                {
+                  "name": "numero_bon_cadeau",
+                  "type": "any"
+                },
+                {
+                  "name": "date_validite",
+                  "type": "any"
+                },
+                {
+                  "name": "nom_client",
+                  "type": "any"
+                }
+              ],
+              "type": "collection",
+              "label": "Values"
+            },
+            {
+              "name": "folderId",
+              "type": "folder",
+              "label": "New Document's Location",
+              "required": true
+            }
+          ],
+          "restore": {
+            "expect": {
+              "from": {
+                "label": "My Drive"
+              },
+              "select": {
+                "label": "By Dropdown"
+              },
+              "document": {
+                "path": [
+                  "bonCadeauTemplate"
+                ]
+              },
+              "folderId": {
+                "mode": "chose",
+                "path": [
+                  "GenerationBonCadeau"
+                ]
+              },
+              "destination": {
+                "label": "My Drive"
+              }
+            },
+            "parameters": {
+              "__IMTCONN__": {
+                "data": {
+                  "scoped": "true",
+                  "connection": "google"
+                },
+                "label": "My Google connection (admin@lepetitsaintthomas.com)"
+              }
+            }
+          },
+          "designer": {
+            "x": 2091,
+            "y": 9
+          },
+          "parameters": [
+            {
+              "name": "__IMTCONN__",
+              "type": "account:google",
+              "label": "Connection",
+              "required": true
+            }
+          ]
+        },
+        "parameters": {
+          "__IMTCONN__": 3752659
+        }
+      },
+      {
+        "id": 10,
+        "mapper": {
+          "file": "/{{7.id}}",
+          "select": "map",
+          "formatDrawings": "image/jpeg",
+          "formatDocuments": "application/pdf",
+          "formatSpreadsheets": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "formatPresentations": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        },
+        "module": "google-drive:getAFile",
+        "version": 4,
+        "metadata": {
+          "expect": [
+            {
+              "type": "hidden"
+            },
+            {
+              "name": "select",
+              "type": "select",
+              "label": "Enter a File ID",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "map",
+                  "value"
+                ]
+              }
+            },
+            {
+              "name": "formatDocuments",
+              "type": "select",
+              "label": "Convert Google Documents Files to Format",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                  "application/pdf",
+                  "application/vnd.oasis.opendocument.text",
+                  "text/html",
+                  "text/plain",
+                  "application/rtf",
+                  "text/markdown"
+                ]
+              }
+            },
+            {
+              "name": "formatSpreadsheets",
+              "type": "select",
+              "label": "Convert Google Spreadsheets Files to Format",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  "application/x-vnd.oasis.opendocument.spreadsheet",
+                  "application/pdf",
+                  "text/csv"
+                ]
+              }
+            },
+            {
+              "name": "formatPresentations",
+              "type": "select",
+              "label": "Convert Google Slides Files to Format",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                  "application/pdf"
+                ]
+              }
+            },
+            {
+              "name": "formatDrawings",
+              "type": "select",
+              "label": "Convert Google Drawings Files to Format",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/svg+xml",
+                  "application/pdf"
+                ]
+              }
+            },
+            {
+              "name": "file",
+              "type": "text",
+              "label": "File ID",
+              "required": true
+            }
+          ],
+          "restore": {
+            "expect": {
+              "select": {
+                "label": "Enter manually"
+              },
+              "formatDrawings": {
+                "label": "JPEG"
+              },
+              "formatDocuments": {
+                "label": "PDF"
+              },
+              "formatSpreadsheets": {
+                "label": "MS Excel"
+              },
+              "formatPresentations": {
+                "label": "MS PowerPoint"
+              }
+            },
+            "parameters": {
+              "__IMTCONN__": {
+                "data": {
+                  "scoped": "true",
+                  "connection": "google-restricted"
+                },
+                "label": "My Google Restricted connection (admin@lepetitsaintthomas.com)"
+              }
+            }
+          },
+          "advanced": true,
+          "designer": {
+            "x": 2391,
+            "y": 9
+          },
+          "parameters": [
+            {
+              "name": "__IMTCONN__",
+              "type": "account:google-restricted",
+              "label": "Connection",
+              "required": true
+            }
+          ]
+        },
+        "parameters": {
+          "__IMTCONN__": 3790177
+        }
+      },
+      {
+        "id": 8,
+        "mapper": {
+          "to": [
+            "{{6.payer.email}}"
+          ],
+          "from": "\"Le Petit St Thomas\" <contact@lepetitsaintthomas.com>",
+          "content": "file:email.html sha256:b33d666c052ac1e1ef154a75ec0ccd1eefc3af38e72ee1c97c89a7d2ee85748f",
+          "subject": "Bon cadeau - Le Petit Saint Thomas",
+          "bodyType": "rawHtml",
+          "attachments": [
+            {
+              "data": "{{10.data}}",
+              "filename": "{{10.name}}"
+            }
+          ]
+        },
+        "module": "google-email:sendAnEmail",
+        "version": 4,
+        "metadata": {
+          "expect": [
+            {
+              "name": "to",
+              "spec": {
+                "name": "value",
+                "type": "email",
+                "label": "Recipient email address",
+                "required": true,
+                "validate": true
+              },
+              "type": "array",
+              "label": "To",
+              "required": true
+            },
+            {
+              "name": "subject",
+              "type": "text",
+              "label": "Subject"
+            },
+            {
+              "name": "bodyType",
+              "type": "select",
+              "label": "Body type",
+              "required": true,
+              "validate": {
+                "enum": [
+                  "rawHtml",
+                  "collection"
+                ]
+              }
+            },
+            {
+              "name": "attachments",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "filename",
+                    "type": "filename",
+                    "label": "File name",
+                    "required": true,
+                    "semantic": "file:name"
+                  },
+                  {
+                    "name": "data",
+                    "type": "buffer",
+                    "label": "Data",
+                    "required": true,
+                    "semantic": "file:data"
+                  }
+                ],
+                "type": "collection",
+                "label": "Attachment"
+              },
+              "type": "array",
+              "label": "Attachments"
+            },
+            {
+              "name": "from",
+              "type": "select",
+              "label": "From"
+            },
+            {
+              "name": "cc",
+              "spec": {
+                "name": "value",
+                "type": "email",
+                "label": "Recipient email address",
+                "required": true
+              },
+              "type": "array",
+              "label": "CC recipients"
+            },
+            {
+              "name": "bcc",
+              "spec": {
+                "name": "value",
+                "type": "email",
+                "label": "Recipient email address",
+                "required": true
+              },
+              "type": "array",
+              "label": "BCC recipients"
+            },
+            {
+              "name": "emailHeaders",
+              "spec": {
+                "name": "value",
+                "spec": [
+                  {
+                    "name": "key",
+                    "type": "text",
+                    "label": "Key",
+                    "required": true
+                  },
+                  {
+                    "name": "value",
+                    "type": "text",
+                    "label": "Value"
+                  }
+                ],
+                "type": "collection",
+                "label": "Email header"
+              },
+              "type": "array",
+              "label": "Additional email headers"
+            },
+            {
+              "name": "content",
+              "type": "text",
+              "label": "Content"
+            }
+          ],
+          "restore": {
+            "expect": {
+              "cc": {
+                "mode": "chose"
+              },
+              "to": {
+                "mode": "chose",
+                "items": [
+                  null
+                ]
+              },
+              "bcc": {
+                "mode": "chose"
+              },
+              "from": {
+                "mode": "chose",
+                "label": "\"Le Petit St Thomas\" <contact@lepetitsaintthomas.com>"
+              },
+              "bodyType": {
+                "label": "Raw HTML"
+              },
+              "attachments": {
+                "mode": "chose",
+                "items": [
+                  null
+                ]
+              },
+              "emailHeaders": {
+                "mode": "chose"
+              }
+            },
+            "parameters": {
+              "__IMTCONN__": {
+                "data": {
+                  "scoped": "true",
+                  "connection": "google-email"
+                },
+                "label": "My Gmail connection (admin@lepetitsaintthomas.com)"
+              }
+            }
+          },
+          "advanced": true,
+          "designer": {
+            "x": 2691,
+            "y": 9
+          },
+          "parameters": [
+            {
+              "name": "__IMTCONN__",
+              "type": "account:google-email",
+              "label": "Connection",
+              "required": true
+            }
+          ]
+        },
+        "parameters": {
+          "__IMTCONN__": 3752565
+        }
+      }
+    ],
+    "name": "Le Petit Saint Thomas - PayPal Gift Card",
+    "metadata": {
+      "instant": true,
+      "version": 1,
+      "designer": {
+        "orphans": []
+      },
+      "scenario": {
+        "dlq": false,
+        "slots": null,
+        "dataloss": false,
+        "maxErrors": 3,
+        "autoCommit": true,
+        "roundtrips": 1,
+        "sequential": false,
+        "confidential": false,
+        "freshVariables": false,
+        "autoCommitTriggerLast": true
+      }
+    }
+  },
+  "scenarioId": 3762815,
+  "scheduling": {
+    "type": "immediately",
+    "maximum_runs_per_minute": 10
+  },
+  "version": 32
+}

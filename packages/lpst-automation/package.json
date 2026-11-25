@@ -1,0 +1,23 @@
+{
+  "name": "lpst-automation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "make:pull": "bun make/pull.ts",
+    "make:check": "bun make/check.ts",
+    "make:push": "bun make/push.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.5",
+    "@makehq/sdk": "1.19.0",
+    "effect": "4.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}
