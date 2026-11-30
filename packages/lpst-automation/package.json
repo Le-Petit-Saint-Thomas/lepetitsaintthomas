@@ -11,9 +11,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.5",
+    "@effect/platform-bun": "4.1.6",
     "@makehq/sdk": "1.19.0",
-    "effect": "4.1.5",
+    "effect": "4.1.6",
     "lpst-emails": "workspace:*"
   },
   "devDependencies": {
