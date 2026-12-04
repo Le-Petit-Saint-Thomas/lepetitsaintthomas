@@ -20,6 +20,10 @@ coverage/
 /graft/
 /.graft/
 
+# Generated from pdfjs-dist during lpst-restaurant build/dev.
+/packages/lpst-restaurant/public/cmaps/
+/packages/lpst-restaurant/public/standard_fonts/
+
 # Local private inputs and generated outputs.
 .local/
 .vercel/
