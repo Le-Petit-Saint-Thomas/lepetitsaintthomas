@@ -84,6 +84,7 @@ test('CI runs on every pull request and every main commit, unfiltered', () => {
   assert.equal(ci.on.push.paths, undefined);
   assert.equal(ci.on.push['paths-ignore'], undefined);
   assert.ok('pull_request' in ci.on);
+  assert.ok('merge_group' in ci.on);
   assert.equal(ci.on.pull_request_target, undefined);
   assert.deepEqual(ci.permissions, { contents: 'read' });
   // A run on main is never cancelled: it may be halfway through a release.
