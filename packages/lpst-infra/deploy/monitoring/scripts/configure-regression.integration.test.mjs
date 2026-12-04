@@ -115,7 +115,9 @@ test('a killed configuration client releases its lock without changing managed i
       ],
       { stdio: ['pipe', 'ignore', 'ignore'] }
     );
-    worker.stdin.on('error', () => {});
+    worker.stdin.on('error', () => {
+      // Ignore EPIPE when the worker exits before stdin closes.
+    });
     worker.stdin.end(JSON.stringify(o.credentials));
     // reconcileKuma acquires the kernel lock before opening this connection.
     await waitForWorkerConnection(worker, f, connectionsBefore);

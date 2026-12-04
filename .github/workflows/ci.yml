@@ -29,7 +29,8 @@ env:
   NX_MAX_CACHE_SIZE: 1GB
 
 jobs:
-  # Lint and format: oxlint and oxfmt, through Ultracite.
+  # Lint and format: Bun native linter (reading .oxlintrc.json with type-aware rules)
+  # and Bun native formatter (reading .oxfmtrc.json).
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -42,7 +43,10 @@ jobs:
         with:
           node: 'false'
           seed-cache: 'true'
-      - run: bun run check
+      - name: Format check
+        run: bun fmt --no-script --check
+      - name: Lint
+        run: bun lint --no-script --type-aware
 
   typecheck:
     runs-on: ubuntu-latest
