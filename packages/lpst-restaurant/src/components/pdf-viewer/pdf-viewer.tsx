@@ -17,11 +17,12 @@ const Spinner = () => (
 );
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
+  'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   import.meta.url
 ).toString();
 
 const options = {
+  cMapPacked: true,
   cMapUrl: '/cmaps/',
   standardFontDataUrl: '/standard_fonts/',
 };
@@ -53,6 +54,7 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
           loading={<Spinner />}
           onLoadSuccess={onDocumentLoadSuccess}
           options={options}
+          suspense={false}
         >
           {Array.from({ length: numPages ?? 0 }, (el, index) => (
             <Page

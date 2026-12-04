@@ -1,5 +1,24 @@
+import { cpSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
 import bundleAnalyzer from '@next/bundle-analyzer';
 import createNextIntlPlugin from 'next-intl/plugin';
+
+// Keep pdfjs-dist's cmaps and standard fonts in public/ so the viewer's
+// /cmaps/ and /standard_fonts/ requests never 404 in dev or Docker builds.
+const require = createRequire(import.meta.url);
+const pdfjsDistDir = path.dirname(require.resolve('pdfjs-dist/package.json'));
+const publicDir = path.join(import.meta.dirname, 'public');
+
+for (const assetDir of ['cmaps', 'standard_fonts']) {
+  const destination = path.join(publicDir, assetDir);
+  mkdirSync(destination, { recursive: true });
+  cpSync(path.join(pdfjsDistDir, assetDir), destination, {
+    force: true,
+    recursive: true,
+  });
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -37,6 +56,26 @@ const nextConfig = {
   },
   // Workspace libs ship raw TypeScript; Next transpiles them into the build.
   transpilePackages: ['lpst-api-hooks', 'lpst-ui'],
+  // Route react-pdf's pdfjs-dist imports through the legacy (polyfilled) build
+  // so browsers without ES2026 Math.sumPrecise / Map.prototype.getOrInsertComputed
+  // (Chrome/Edge < 147, Safari < 26.2, Firefox < 144) render embedded fonts and
+  // load PDFs cleanly.
+  turbopack: {
+    resolveAlias: {
+      'pdfjs-dist': 'pdfjs-dist/legacy/build/pdf.mjs',
+      'pdfjs-dist/web/pdf_viewer.mjs': 'pdfjs-dist/legacy/web/pdf_viewer.mjs',
+    },
+  },
+  webpack(config) {
+    config.resolve ??= {};
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      'pdfjs-dist$': 'pdfjs-dist/legacy/build/pdf.mjs',
+      'pdfjs-dist/web/pdf_viewer.mjs$': 'pdfjs-dist/legacy/web/pdf_viewer.mjs',
+    };
+
+    return config;
+  },
 };
 
 // Wrap with the bundle analyzer (already a devDependency). Run `npm run analyze`
