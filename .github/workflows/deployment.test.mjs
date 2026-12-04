@@ -125,6 +125,16 @@ test('nothing is released unless every check passed on main', () => {
   assert.match(ci.jobs.plan.if, /needs\.ci\.result == 'success'/u);
   assert.equal(ci.jobs.release.needs, 'plan');
   assert.match(ci.jobs.release.if, /needs\.plan\.outputs\.any == 'true'/u);
+
+  // `bun --cwd <dir> run <script>` silently prints `bun run` usage and exits 0;
+  // `--cwd` must follow `bun run` so server integration tests actually execute.
+  const serverRun = ci.jobs.server.steps.find((step) =>
+    step.run?.includes('server tests')
+  );
+
+  assert.ok(serverRun, 'server job must run server tests');
+  assert.match(serverRun.run, /bun run --cwd packages\/lpst-server test/u);
+  assert.doesNotMatch(serverRun.run, /bun --cwd\b/u);
 });
 
 test('the release plan names the services, images and environments the host knows', async () => {
