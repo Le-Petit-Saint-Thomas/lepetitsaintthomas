@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { writeFile, readFile, chmod, chown, stat } from 'node:fs/promises';
 
 import { test } from 'vitest';

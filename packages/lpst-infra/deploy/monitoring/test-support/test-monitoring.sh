@@ -54,6 +54,9 @@ run_linux_suite() {
 }
 
 run_integration_fast() {
+  local kuma_image
+  kuma_image=$(bun -e 'console.log(JSON.parse(await Bun.file("packages/lpst-infra/deploy/monitoring/release-lock.json").text()).image)')
+  docker pull --quiet --platform linux/amd64 "$kuma_image" >/dev/null
   ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/monitoring/vitest.config.mts \
     --fileParallelism --maxWorkers=4 \
     packages/lpst-infra/deploy/monitoring/scripts/configure.integration.test.mjs \
