@@ -49,7 +49,7 @@ export const run = (config: FixtureConfiguration = baseConfig, fixture: Provider
     HCLOUD_TOKEN: 'test-hcloud-secret',
   });
 
-  return spawnSync(process.execPath, ['--import', 'tsx', 'test-support/run-stack.ts'], {
+  return spawnSync('bun', ['test-support/run-stack.ts'], {
     cwd: infrastructureRoot,
     encoding: 'utf-8',
     env,

@@ -9,15 +9,19 @@ if [[ $(uname -s) == Linux && $(uname -m) == x86_64 && $(id -u) == 0 ]] && [[ -x
   bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh
   exec ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/hetzner/vitest.config.mts
 fi
-test_image="lpst-deployment-tests:$(printf '%s' "$repository" | cksum | cut -d ' ' -f1)"
-builder_options=()
-[[ -z ${LPST_TEST_BUILDER:-} ]] || builder_options=(--builder "$LPST_TEST_BUILDER")
-if [[ ${LPST_TEST_NETWORK:-default} == host ]]; then
-  builder_options+=(--allow network.host --network host)
-elif [[ ${LPST_TEST_NETWORK:-default} != default ]]; then
-  echo 'Invalid deployment test build network' >&2
-  exit 2
+if [[ -n ${LPST_INFRA_TEST_IMAGE:-} ]]; then
+  test_image=$LPST_INFRA_TEST_IMAGE
+else
+  test_image="lpst-infra-tests:$(printf '%s' "$repository" | cksum | cut -d ' ' -f1)"
+  builder_options=()
+  [[ -z ${LPST_TEST_BUILDER:-} ]] || builder_options=(--builder "$LPST_TEST_BUILDER")
+  if [[ ${LPST_TEST_NETWORK:-default} == host ]]; then
+    builder_options+=(--allow network.host --network host)
+  elif [[ ${LPST_TEST_NETWORK:-default} != default ]]; then
+    echo 'Invalid deployment test build network' >&2
+    exit 2
+  fi
+  docker build ${builder_options[@]+"${builder_options[@]}"} --load --platform linux/amd64 --quiet -t "$test_image" -f "$repository/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile" "$repository" >/dev/null
 fi
-docker build ${builder_options[@]+"${builder_options[@]}"} --load --platform linux/amd64 --quiet -t "$test_image" -f "$repository/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile" "$repository" >/dev/null
 exec docker run --platform linux/amd64 --rm --network none -v "$repository:/workspace:ro" -v /workspace/node_modules -w /workspace \
   "$test_image" bash -c 'bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh && node /workspace/node_modules/vitest/vitest.mjs run --configLoader runner --config packages/lpst-infra/deploy/hetzner/vitest.config.mts'
