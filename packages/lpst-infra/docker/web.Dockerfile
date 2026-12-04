@@ -38,6 +38,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --filter "${APP}"
 
 COPY tsconfig.base.json ./
+COPY types ./types
 COPY packages/lpst-api-hooks packages/lpst-api-hooks
 COPY packages/lpst-ui packages/lpst-ui
 COPY packages/${APP} packages/${APP}
