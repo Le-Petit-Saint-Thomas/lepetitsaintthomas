@@ -75,8 +75,6 @@ updates:
       lint-tooling:
         patterns:
           - ultracite
-          - oxlint
-          - oxfmt
       dev-tooling:
         patterns:
           - nx

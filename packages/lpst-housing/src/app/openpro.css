@@ -1202,7 +1202,11 @@
 
   & td.Operation {
     flex: 0 0 auto !important;
-    min-width: clamp(200px, 38%, 260px) !important; /* steady price column —
+    min-width: clamp(
+      200px,
+      38%,
+      260px
+    ) !important; /* steady price column —
                                        totals stop jittering as quantities change */
     display: flex !important;
     flex-direction: row-reverse !important;
