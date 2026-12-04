@@ -128,3 +128,5 @@ const outputs = await pulumi.runtime.runInPulumiStack(async () => {
 await pulumi.runtime.disconnect();
 
 console.log(`LPST_MOCK_RESULT=${JSON.stringify({ options, outputs, providerIds, resources })}`);
+
+process.exit(0);

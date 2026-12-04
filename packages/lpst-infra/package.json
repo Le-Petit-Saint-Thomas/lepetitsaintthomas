@@ -4,12 +4,16 @@
   "type": "module",
   "main": "index.ts",
   "scripts": {
-    "test": "vitest run --config vitest.config.mts && bun run test:deploy && bun run test:monitoring",
+    "test": "bun run test:unit && bun run test:deploy && bun run test:monitoring",
+    "test:unit": "vitest run --config vitest.config.mts",
     "test:deploy": "bash deploy/hetzner/test-support/test-deploy.sh",
     "test:workflows": "vitest run --config deploy/hetzner/vitest.config.mts ../../.github/workflows/deployment.test.mjs",
     "preview": "pulumi preview",
     "apply": "pulumi up",
     "test:monitoring": "bash deploy/monitoring/test-support/test-monitoring.sh",
+    "test:monitoring:linux": "bash deploy/monitoring/test-support/test-monitoring.sh linux",
+    "test:monitoring:integration": "bash deploy/monitoring/test-support/test-monitoring.sh integration",
+    "test:monitoring:alerts": "bash deploy/monitoring/test-support/test-monitoring.sh alerts",
     "test:transport": "bash deploy/monitoring/test-support/test-transport.sh",
     "test:watch": "vitest --config vitest.config.mts",
     "typecheck": "tsc --noEmit"

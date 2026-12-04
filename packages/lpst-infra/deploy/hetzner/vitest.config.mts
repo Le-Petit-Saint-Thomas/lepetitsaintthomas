@@ -9,7 +9,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),
   test: {
     environment: 'node',
-    fileParallelism: false,
+    fileParallelism: true,
     hookTimeout: 60_000,
     include: [
       'packages/lpst-infra/deploy/hetzner/**/*.test.mjs',
