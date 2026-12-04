@@ -1,0 +1,83 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+local fmt_step = new Step {
+    glob = List(
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.mjs",
+        "**/*.cjs",
+        "**/*.json",
+        "**/*.css",
+        "**/*.md",
+        "**/*.mdx",
+        "**/*.yml",
+        "**/*.yaml",
+    )
+    exclude = List(
+        "packages/lpst-server/src/auth/schema.generated.ts",
+        "packages/lpst-infra/deploy/monitoring/vendor/**",
+        "**/package.json",
+    )
+    batch = true
+    check = "bun fmt --no-script --config .oxfmtrc.json --check {{ files }}"
+    fix = "bun fmt --no-script --config .oxfmtrc.json {{ files }}"
+}
+
+local lint_step = new Step {
+    glob = List(
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.mjs",
+        "**/*.cjs",
+    )
+    exclude = List(
+        "packages/lpst-server/src/auth/schema.generated.ts",
+        "packages/lpst-infra/deploy/monitoring/vendor/**",
+    )
+    batch = true
+    depends = List("fmt")
+    check = "bun lint --no-script --config .oxlintrc.json --type-aware {{ files }}"
+}
+
+local ci_checks_step = new Step {
+    check = "bun scripts/check-budget.ts --name 'pre-push checks' --max-seconds 9 -- bun scripts/run-checks.ts"
+}
+
+local unit_tests_step = new Step {
+    check = "bun scripts/check-budget.ts --name 'pre-push unit tests' --max-seconds 9 -- bun scripts/run-unit-shards.ts --shards=2"
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stage = true
+        stash = "git"
+        steps {
+            ["fmt"] = fmt_step
+            ["lint"] = lint_step
+        }
+    }
+    ["pre-push"] {
+        steps {
+            ["ci-checks"] = ci_checks_step
+            ["unit-tests"] = unit_tests_step
+        }
+    }
+    ["fix"] {
+        fix = true
+        steps {
+            ["fmt"] = fmt_step
+            ["lint"] = lint_step
+        }
+    }
+    ["check"] {
+        steps {
+            ["fmt"] = fmt_step
+            ["lint"] = lint_step
+        }
+    }
+}
