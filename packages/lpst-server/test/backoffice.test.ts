@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { ADMIN, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
@@ -11,6 +11,10 @@ beforeAll(() => {
 
 afterAll(async () => {
   await app.dispose();
+});
+
+beforeEach(async () => {
+  await app.reset();
 });
 
 const pdf = new TextEncoder().encode('%PDF-1.7 a menu');

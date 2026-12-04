@@ -161,7 +161,9 @@ describe.each([
 ] as const)('%s emails', (_name, emails, letterhead) => {
   test('show the letterhead and the footer’s images, in order', async () => {
     for (const email of await emails()) {
-      expect(imagesOf(email).map(({ src }) => src)).toStrictEqual(letterhead);
+      expect(imagesOf(email).map(({ src }) => src)).toStrictEqual([
+        ...letterhead,
+      ]);
     }
   });
 

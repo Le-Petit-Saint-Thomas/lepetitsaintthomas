@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
@@ -15,6 +15,10 @@ beforeAll(() => {
 afterAll(async () => {
   await app.dispose();
   vi.unstubAllEnvs();
+});
+
+beforeEach(async () => {
+  await app.reset();
 });
 
 afterEach(() => {

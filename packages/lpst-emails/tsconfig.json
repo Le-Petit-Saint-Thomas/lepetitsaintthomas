@@ -7,6 +7,6 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src"],
+  "include": ["src", "../../types/vitest.d.ts"],
   "exclude": ["node_modules"]
 }

@@ -78,8 +78,6 @@ updates:
       dev-tooling:
         patterns:
           - nx
-          - vitest
-          - '@vitest/*'
           - typescript
           - '@types/*'
 

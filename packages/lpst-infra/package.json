@@ -5,9 +5,9 @@
   "main": "index.ts",
   "scripts": {
     "test": "bun run test:unit && bun run test:deploy && bun run test:monitoring",
-    "test:unit": "vitest run --config vitest.config.mts",
+    "test:unit": "bun test --isolate --randomize --parallel --timeout=120000 ./index.test.ts ./index-validation.test.ts ./package.test.ts ./src",
     "test:deploy": "bash deploy/hetzner/test-support/test-deploy.sh",
-    "test:workflows": "vitest run --config deploy/hetzner/vitest.config.mts ../../.github/workflows/deployment.test.mjs",
+    "test:workflows": "bun test --isolate --randomize ../../.github/workflows/deployment.test.mjs",
     "preview": "pulumi preview",
     "apply": "pulumi up",
     "test:monitoring": "bash deploy/monitoring/test-support/test-monitoring.sh",
@@ -15,7 +15,7 @@
     "test:monitoring:integration": "bash deploy/monitoring/test-support/test-monitoring.sh integration",
     "test:monitoring:alerts": "bash deploy/monitoring/test-support/test-monitoring.sh alerts",
     "test:transport": "bash deploy/monitoring/test-support/test-transport.sh",
-    "test:watch": "vitest --config vitest.config.mts",
+    "test:watch": "bun test --watch index.test.ts index-validation.test.ts package.test.ts src",
     "typecheck": "bun check --no-script"
   },
   "dependencies": {
@@ -28,9 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.6",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=26.13.0"

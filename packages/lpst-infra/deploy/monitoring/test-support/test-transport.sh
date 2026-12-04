@@ -10,4 +10,4 @@ if [[ -z ${LPST_MONITORING_TEST_IMAGE:-} ]]; then
   docker build --quiet -f "$repo/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile" -t "$test_image" "$repo" >/dev/null
   export LPST_MONITORING_TEST_IMAGE=$test_image
 fi
-exec ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/monitoring/vitest.config.mts packages/lpst-infra/deploy/monitoring/scripts/transport.test.mjs
+exec bun test --isolate --randomize --timeout=300000 packages/lpst-infra/deploy/monitoring/scripts/transport.test.mjs

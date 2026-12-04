@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project agent memory
 
-- **Tests use root-owned Vitest and live beside source.** Vitest runs on Node 26, as CI does. `bun run test` runs pending-state/final-refresh checks in `src/lib/async-action.test.mjs` and the installed editor's real schema/list commands in `src/components/tiptapEditor/tiptap-editor.test.mjs`. Keep the editor suite green when changing Tiptap or the workspace's ProseMirror pins.
+- **Tests run on `bun test --isolate --randomize` and live beside source (keeping `vitest` imports).** `bun run test` runs pending-state/final-refresh checks in `src/lib/async-action.test.mjs` and the installed editor's real schema/list commands in `src/components/tiptapEditor/tiptap-editor.test.mjs`. Keep the editor suite green when changing Tiptap or the workspace's ProseMirror pins.

@@ -11,8 +11,8 @@
     "start": "bun src/main.ts",
     "migrate": "bun src/migrate.ts",
     "typecheck": "bun check --no-script",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun scripts/test.ts",
+    "test:watch": "bun test --watch test",
     "auth:schema": "bun scripts/auth-schema.ts",
     "db:generate": "drizzle-kit generate"
   },
@@ -31,12 +31,10 @@
     "validator": "13.15.35"
   },
   "devDependencies": {
-    "@effect/vitest": "4.1.5",
     "@types/bun": "1.4.5",
     "@types/pg": "8.23.1",
     "@types/validator": "13.15.10",
     "drizzle-kit": "1.0.0-rc.5",
-    "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "typescript": "7.0.2"
   }
 }

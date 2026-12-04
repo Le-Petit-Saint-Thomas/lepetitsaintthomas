@@ -11,6 +11,12 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["index.ts", "*.test.ts", "src/**/*.ts", "test-support/**/*.ts", "vitest.config.mts"],
+  "include": [
+    "index.ts",
+    "*.test.ts",
+    "src/**/*.ts",
+    "test-support/**/*.ts",
+    "../../types/vitest.d.ts"
+  ],
   "exclude": ["node_modules"]
 }

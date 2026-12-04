@@ -23,6 +23,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await app.reset();
   await clearMail();
   // A day later: every budget window has passed.
   app.advance(25 * 60 * 60 * 1000);

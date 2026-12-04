@@ -18,12 +18,11 @@ fi
 run_linux_container() {
   docker run --platform linux/amd64 --rm --network none -e LPST_MONITORING_LINUX_FIXTURE=1 \
     -v "$repo:/workspace:ro" -v /workspace/node_modules -w /workspace \
-    "$image" node /workspace/node_modules/vitest/vitest.mjs run --configLoader runner \
-    --config packages/lpst-infra/deploy/monitoring/vitest.config.mts "$@"
+    "$image" bun test --isolate --randomize --timeout=300000 "$@"
 }
 
 run_linux_suite() {
-  ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/monitoring/vitest.config.mts \
+  bun test --isolate --randomize --timeout=60000 \
     packages/lpst-infra/deploy/monitoring/compose.test.mjs \
     packages/lpst-infra/deploy/monitoring/scripts/runtime.test.mjs
 
@@ -57,8 +56,7 @@ run_integration_fast() {
   local kuma_image
   kuma_image=$(bun -e 'console.log(JSON.parse(await Bun.file("packages/lpst-infra/deploy/monitoring/release-lock.json").text()).image)')
   docker pull --quiet --platform linux/amd64 "$kuma_image" >/dev/null
-  ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/monitoring/vitest.config.mts \
-    --fileParallelism --maxWorkers=4 \
+  bun test --isolate --randomize --parallel=4 --timeout=300000 \
     packages/lpst-infra/deploy/monitoring/scripts/configure.integration.test.mjs \
     packages/lpst-infra/deploy/monitoring/scripts/backup.integration.test.mjs \
     packages/lpst-infra/deploy/monitoring/scripts/configure-regression.integration.test.mjs \
@@ -66,7 +64,7 @@ run_integration_fast() {
 }
 
 run_integration_alerts() {
-  ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/monitoring/vitest.config.mts \
+  bun test --isolate --randomize --timeout=300000 \
     packages/lpst-infra/deploy/monitoring/scripts/configure-alerts.integration.test.mjs
 }
 

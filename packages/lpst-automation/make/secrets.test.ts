@@ -95,9 +95,11 @@ describe.each(Object.entries(scenarios))(
 
       for (const node of calls) {
         expect(node.mapper?.['headers'] ?? []).toStrictEqual([]);
-        expect(['noAuth', 'apiKey']).toContain(
-          node.parameters?.['authenticationType']
-        );
+        expect(
+          ['noAuth', 'apiKey'].some(
+            (allowed) => allowed === node.parameters?.['authenticationType']
+          )
+        ).toBe(true);
       }
     });
   }
