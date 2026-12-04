@@ -86,7 +86,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Install pinned Pulumi CLI
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           pulumi-version: '3.277.0'
       - name: Load deployed stack configuration
@@ -99,7 +99,7 @@ jobs:
           pulumi stack select "$PULUMI_STACK" --non-interactive
           pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
       - name: preview infrastructure
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: preview
           stack-name: ${{ vars.PULUMI_STACK }}
@@ -129,7 +129,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Install pinned Pulumi CLI
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           pulumi-version: '3.277.0'
       - name: Load deployed stack configuration
@@ -142,7 +142,7 @@ jobs:
           pulumi stack select "$PULUMI_STACK" --non-interactive
           pulumi config refresh --force --stack "$PULUMI_STACK" --non-interactive
       - name: up infrastructure
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: up
           stack-name: ${{ vars.PULUMI_STACK }}
