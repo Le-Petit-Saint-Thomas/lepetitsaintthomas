@@ -12,7 +12,7 @@
     "./blocked-dates": "./src/blockedDates/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.27",
