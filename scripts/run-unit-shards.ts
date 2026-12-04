@@ -65,8 +65,26 @@ const timingsPath =
 const updateTimings = args.includes('--update-timings');
 const changedArg = args.find((arg) => arg.startsWith('--changed'));
 const extraFlags = changedArg === undefined ? [] : [changedArg];
+const rootsArg = args.find((arg) => arg.startsWith('--roots-json='));
 
-const expectedFiles = discoverTestFiles(UNIT_ROOTS);
+// SAFETY: `--roots-json` is emitted by `scripts/ci-select.ts` as a JSON array of repo-relative paths.
+const selectedRoots: readonly string[] =
+  rootsArg === undefined
+    ? UNIT_ROOTS
+    : (JSON.parse(rootsArg.slice('--roots-json='.length)) as string[]);
+
+if (selectedRoots.length === 0) {
+  process.stdout.write('No unit test roots affected by this PR diff.\n');
+  process.exit(0);
+}
+
+const expectedFiles = discoverTestFiles(selectedRoots);
+
+if (expectedFiles.length === 0) {
+  process.stdout.write('No unit test files in selected roots.\n');
+  process.exit(0);
+}
+
 const workdir = mkdtempSync(path.join(tmpdir(), 'lpst-shards-'));
 
 try {
@@ -80,8 +98,8 @@ try {
 
   const fileArgs = expectedFiles.map((file) => `./${file}`);
 
-  if (changedArg !== undefined) {
-    // PR selection mode: run only tests reachable from git diff (may be 0 files).
+  if (changedArg !== undefined || rootsArg !== undefined) {
+    // PR selection mode: run only tests reachable from the diff.
     const proc = Bun.spawnSync(
       [
         process.execPath,

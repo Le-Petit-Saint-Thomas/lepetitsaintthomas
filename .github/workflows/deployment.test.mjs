@@ -99,23 +99,26 @@ test('nothing is released unless every check passed on main', () => {
   const gate = ci.jobs.ci;
 
   for (const job of [
-    'lint',
-    'typecheck',
-    'build',
+    'select',
+    'checks',
+    'secrets',
     'test',
+    'build',
     'server',
     'infra',
     'images',
-    'audit',
-    'secrets',
-    'workflows',
   ]) {
     assert.ok(ci.jobs[job], `${job} must exist`);
     assert.ok(gate.needs.includes(job), `the gate must wait for ${job}`);
   }
 
-  // A skipped check is not a passed one.
+  // Main and merge_group force the full suite and forbid any skipped job.
+  assert.match(ci.jobs.select.steps.at(-1).run, /--full/u);
   assert.match(gate.steps[0].run, /\.value\.result != "success"/u);
+  assert.equal(
+    gate.steps[0].env.REQUIRE_FULL,
+    "${{ github.event_name != 'pull_request' }}"
+  );
   assert.equal(ci.jobs.plan.needs, 'ci');
   assert.match(ci.jobs.plan.if, /github\.event_name == 'push'/u);
   assert.match(ci.jobs.plan.if, /github\.ref == 'refs\/heads\/main'/u);
