@@ -22,7 +22,7 @@
     "@pulumi/cloudflare": "6.24.0",
     "@pulumi/command": "1.2.1",
     "@pulumi/hcloud": "1.42.0",
-    "@pulumi/pulumi": "3.277.0",
+    "@pulumi/pulumi": "3.279.0",
     "socket.io-client": "4.8.4",
     "yaml": "2.9.1"
   },
