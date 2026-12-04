@@ -1,25 +1,87 @@
 name: Set up the workspace
 description: >-
-  Node, the workspace's Bun and the installed dependencies, with Nx's cache from earlier runs when a cache name is given. Runs after actions/checkout.
+  Pinned Bun canary (cached), optional Node 26, and cached workspace node_modules (seeded from main), plus optional Nx cache. Runs after actions/checkout.
 
 inputs:
+  node:
+    description: Install Node 26.13.1 (needed for Next.js builds, Vitest, and Pulumi).
+    default: 'true'
   nx-cache:
     description: >-
       A name for this job's Nx cache, restored from main's last saved one. Empty for none. The job saves it itself, on main only.
     default: ''
+  seed-cache:
+    description: Save Bun and node_modules caches on miss (enabled on main and one job per run).
+    default: 'false'
 
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: 26.13.1
         package-manager-cache: false
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+    - id: bun-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        bun-version-file: .bun-version
-    - run: bun install --frozen-lockfile
+        path: ~/.bun/bin
+        key: bun-${{ runner.os }}-1.4.5-canary.20261203.1
+
+    - name: Install pinned Bun canary
+      if: steps.bun-cache.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        BUN_VERSION: 1.4.5-canary.20261203.1
+        BUN_SHA256: f3b6d67fa8cc100028bf6163a91d56e3c412c4b22c5de23915aadcb30bee8ce8
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.bun/bin"
+        archive="$RUNNER_TEMP/bun-linux-x64-${BUN_VERSION}.tgz"
+        curl --fail --silent --show-error --location --output "$archive" \
+          "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-${BUN_VERSION}.tgz"
+        echo "${BUN_SHA256}  ${archive}" | sha256sum --check --strict
+        tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP" package/bin/bun
+        install -m 0755 "$RUNNER_TEMP/package/bin/bun" "$HOME/.bun/bin/bun"
+        ln -sf "$HOME/.bun/bin/bun" "$HOME/.bun/bin/bunx"
+
+    - name: Expose Bun on PATH
+      shell: bash
+      run: |
+        sudo ln -sf "$HOME/.bun/bin/bun" /usr/local/bin/bun
+        sudo ln -sf "$HOME/.bun/bin/bun" /usr/local/bin/bunx
+
+    - if: steps.bun-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || inputs.seed-cache == 'true')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/bin
+        key: bun-${{ runner.os }}-1.4.5-canary.20261203.1
+
+    - id: deps-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          ~/.bun/install/cache
+        key: deps-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
+        restore-keys: deps-${{ runner.os }}-1.4.5-canary.20261203.1-
+
+    - name: Install workspace dependencies
+      if: steps.deps-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bun install --frozen-lockfile
+
+    - if: steps.deps-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || inputs.seed-cache == 'true')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          ~/.bun/install/cache
+        key: deps-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
+
     # Nx hashes every input of a cached target, so an entry restored from an
     # earlier commit is reused only where nothing it reads has changed.
     - if: inputs.nx-cache != ''
