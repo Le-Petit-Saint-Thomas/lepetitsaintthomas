@@ -7,7 +7,7 @@ cd "$repository"
 if [[ $(uname -s) == Linux && $(uname -m) == x86_64 && $(id -u) == 0 ]] && [[ -x /usr/bin/caddy && -x /usr/bin/age ]] \
     && command -v initdb >/dev/null && command -v systemd-analyze >/dev/null && id caddy >/dev/null 2>&1 && id postgres >/dev/null 2>&1; then
   bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh
-  exec ./node_modules/.bin/vitest run --config packages/lpst-infra/deploy/hetzner/vitest.config.mts
+  exec bun test --isolate --randomize --parallel --timeout=60000 packages/lpst-infra/deploy/hetzner ./.github/workflows/deployment.test.mjs
 fi
 if [[ -n ${LPST_INFRA_TEST_IMAGE:-} ]]; then
   test_image=$LPST_INFRA_TEST_IMAGE
@@ -24,4 +24,4 @@ else
   docker build ${builder_options[@]+"${builder_options[@]}"} --load --platform linux/amd64 --quiet -t "$test_image" -f "$repository/packages/lpst-infra/deploy/hetzner/test-support/Dockerfile" "$repository" >/dev/null
 fi
 exec docker run --platform linux/amd64 --rm --network none -v "$repository:/workspace:ro" -v /workspace/node_modules -w /workspace \
-  "$test_image" bash -c 'bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh && node /workspace/node_modules/vitest/vitest.mjs run --configLoader runner --config packages/lpst-infra/deploy/hetzner/vitest.config.mts'
+  "$test_image" bash -c 'bash packages/lpst-infra/deploy/hetzner/test-support/verify-systemd.sh && bun test --isolate --randomize --parallel --timeout=60000 packages/lpst-infra/deploy/hetzner ./.github/workflows/deployment.test.mjs'

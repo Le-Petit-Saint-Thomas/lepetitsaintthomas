@@ -6,10 +6,10 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "bun check --no-script",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:i18n": "vitest run src/i18n/messages-parity.test.ts",
-    "test:runtime": "vitest run src/lib/serialize-json-ld.test.mjs src/lib/gallery-layout.test.mjs src/components/booking/poll-attempt.test.mjs src/components/booking/openpro-embed.test.mjs"
+    "test": "bun test --isolate --randomize src",
+    "test:watch": "bun test --watch src",
+    "test:i18n": "bun test --isolate --randomize src/i18n/messages-parity.test.ts",
+    "test:runtime": "bun test --isolate --randomize src/lib/serialize-json-ld.test.mjs src/lib/gallery-layout.test.mjs src/components/booking/poll-attempt.test.mjs src/components/booking/openpro-embed.test.mjs"
   },
   "dependencies": {
     "framer-motion": "14.14.0",
@@ -26,13 +26,13 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
+    "@types/bun": "1.4.5",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=26.13.0"

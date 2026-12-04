@@ -81,25 +81,35 @@ jobs:
             .nx/workspace-data
           key: nx-${{ runner.os }}-build-${{ github.sha }}
 
-  # Every project's tests but the server's and the infrastructure's, which
-  # have jobs of their own, and the release plan's.
+  # Every project's unit tests (sharded with timings balancing and full-coverage proof).
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: bun nx run-many --target=test --exclude=lpst-server,lpst-infra
-      - run: bun test ./scripts/release-plan.test.ts
+        with:
+          node: 'false'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bun-test-timings.json
+          key: test-timings-${{ runner.os }}-${{ github.sha }}
+          restore-keys: test-timings-${{ runner.os }}-
+      - run: bun scripts/run-unit-shards.ts --shards=2 --timings=.bun-test-timings.json --update-timings
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bun-test-timings.json
+          key: test-timings-${{ runner.os }}-${{ github.sha }}
 
-  # The server's tests, against a real, throwaway database, reading the
-  # emails they send from Mailpit.
+  # The server's tests, against a real, throwaway database per run/shard,
+  # reading the emails they send from Mailpit.
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:18.7-alpine
@@ -126,10 +136,13 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          node: 'false'
       # The generated Better Auth tables match the options the server runs.
       - run: bun run auth:schema --check
         working-directory: packages/lpst-server
-      - run: bun nx run lpst-server:test
+      - run: bun run test
+        working-directory: packages/lpst-server
         env:
           DATABASE_URL: postgres://lpst:lpst@localhost:5432/lpst
           MAILPIT_URL: http://localhost:8025
@@ -158,6 +171,8 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          node: 'false'
       - if: matrix.needs_fixture
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - if: matrix.needs_fixture

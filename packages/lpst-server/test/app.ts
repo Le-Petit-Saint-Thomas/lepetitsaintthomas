@@ -32,6 +32,8 @@ export interface TestApp {
   readonly advance: (milliseconds: number) => void;
   readonly dispose: () => Promise<void>;
   readonly request: (path: string, init?: RequestInit) => Promise<Response>;
+  /** Truncates every domain table and empties the in-memory bucket between tests. */
+  readonly reset: () => Promise<void>;
 }
 
 const AuthTest = Layer.succeed(Auth, {
@@ -109,13 +111,13 @@ export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestAp
   const bucket = new Map<string, Uint8Array>();
   let clock = Date.parse('2026-11-25T09:00:00.000Z');
 
-  const Emptied = Layer.effectDiscard(
-    Effect.gen(function* emptied() {
-      const db = yield* Drizzle;
+  const truncate = Effect.gen(function* emptied() {
+    const db = yield* Drizzle;
 
-      yield* db.execute(sql.raw(`TRUNCATE ${TABLES.map((name) => `"${name}"`).join(', ')}`));
-    })
-  );
+    yield* db.execute(sql.raw(`TRUNCATE ${TABLES.map((name) => `"${name}"`).join(', ')}`));
+  });
+
+  const Emptied = Layer.effectDiscard(truncate);
 
   const Services = Layer.mergeAll(
     BookingsLive,
@@ -140,6 +142,13 @@ export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestAp
     { disableLogger: true }
   );
 
+  const reset = async (): Promise<void> => {
+    bucket.clear();
+    await Effect.runPromise(
+      truncate.pipe(Effect.provide(MigrationsLive), Effect.provide(DatabaseLive))
+    );
+  };
+
   return {
     advance: (milliseconds) => {
       clock += milliseconds;
@@ -147,6 +156,7 @@ export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestAp
     bucket,
     dispose,
     request: (path, init) => handler(new Request(new URL(path, 'http://api.test').href, init)),
+    reset,
   };
 };
 

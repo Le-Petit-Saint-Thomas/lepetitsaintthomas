@@ -8,6 +8,6 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true
   },
-  "include": ["make/**/*.ts", "vitest.config.ts"],
+  "include": ["make/**/*.ts", "../../types/vitest.d.ts"],
   "exclude": ["node_modules"]
 }
