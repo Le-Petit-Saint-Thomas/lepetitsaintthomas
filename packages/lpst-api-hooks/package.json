@@ -15,9 +15,9 @@
     "typecheck": "bun check --no-script"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.27",
+    "@better-auth/passkey": "1.7.29",
     "axios": "1.21.1",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "swr": "2.5.1"
   },
   "devDependencies": {
