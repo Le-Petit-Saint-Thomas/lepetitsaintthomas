@@ -25,6 +25,8 @@ local fmt_step = new Step {
     fix = "bun fmt --no-script --config .oxfmtrc.json {{ files }}"
 }
 
+local bun_guard = "bun -e 'if (!Bun.semver.satisfies(Bun.version, \">=1.4.6-0\")) { console.error(\"Bun \" + Bun.version + \" lacks built-in bun lint; install the pinned canary in .bun-version.\"); process.exit(1); }'"
+
 local lint_step = new Step {
     glob = List(
         "**/*.ts",
@@ -40,11 +42,11 @@ local lint_step = new Step {
     )
     batch = true
     depends = List("fmt")
-    check = "bun lint --no-script --config .oxlintrc.json --type-aware {{ files }}"
+    check = "\(bun_guard) && bun lint --no-script --config .oxlintrc.json --type-aware {{ files }}"
 }
 
 local ci_checks_step = new Step {
-    check = "bun scripts/check-budget.ts --name 'pre-push checks' --max-seconds 9 -- bun scripts/run-checks.ts"
+    check = "\(bun_guard) && bun scripts/check-budget.ts --name 'pre-push checks' --max-seconds 9 -- bun scripts/run-checks.ts"
 }
 
 local unit_tests_step = new Step {
