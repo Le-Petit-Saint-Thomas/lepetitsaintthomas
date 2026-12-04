@@ -1,10 +1,9 @@
 name: CI
 
-# One pipeline. A pull request runs every check. A push to main runs them
-# again on the merged commit and then releases: the applications the commit
-# affects are built, deployed to the server one after another, checked over
-# public HTTPS, and recorded as a GitHub Release. Nothing is released from a
-# commit whose checks did not all pass.
+# One pipeline. On a pull request, fast checks always run in one folded job
+# while selection narrows heavy builds/tests to what the diff can reach.
+# On merge_group and push to main, the FULL suite always runs (zero skipped
+# jobs allowed) before anything merges or releases to production.
 on:
   pull_request:
   merge_group:
@@ -16,7 +15,7 @@ permissions:
   contents: read
 
 # A new commit on a pull request cancels the run of the one before it. A run
-# on main always finishes: cancelling it could stop a release halfway.
+# on main or merge_group always finishes: cancelling main could stop a release.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,11 +28,57 @@ env:
   NX_MAX_CACHE_SIZE: 1GB
 
 jobs:
-  # Lint and format: Bun native linter (reading .oxlintrc.json with type-aware rules)
-  # and Bun native formatter (reading .oxfmtrc.json).
-  lint:
+  # Determines what this diff can reach. On main, merge_group, workflow_dispatch,
+  # or any global config/workflow/lockfile change, forces the full suite.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.select.outputs.full }}
+      reason: ${{ steps.select.outputs.reason }}
+      has_build: ${{ steps.select.outputs.has_build }}
+      build_apps: ${{ steps.select.outputs.build_apps }}
+      has_images: ${{ steps.select.outputs.has_images }}
+      image_targets: ${{ steps.select.outputs.image_targets }}
+      run_server: ${{ steps.select.outputs.run_server }}
+      run_infra: ${{ steps.select.outputs.run_infra }}
+      has_unit: ${{ steps.select.outputs.has_unit }}
+      unit_roots: ${{ steps.select.outputs.unit_roots }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          node: 'false'
+          install-deps: 'false'
+          budget-seconds: '15'
+      - id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ $EVENT_NAME == pull_request ]]; then
+            bun scripts/ci-select.ts --base "$PR_BASE" --head "$PR_HEAD"
+          else
+            bun scripts/ci-select.ts --full
+          fi
+
+  # Folded fast checks: format, type-aware lint, TS 7 typecheck, prod audit,
+  # Better Auth schema drift, workflow contract tests, actionlint, and zizmor.
+  # Runs every check without stopping early, lists every failure, and enforces
+  # per-check speed budgets.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      ZIZMOR_VERSION: 1.32.0
+      ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,12 +88,56 @@ jobs:
         with:
           node: 'false'
           seed-cache: 'true'
-      - name: Format check
-        run: bun fmt --no-script --check
-      - name: Lint
-        run: bun lint --no-script --type-aware
+          budget-seconds: '15'
+      - name: Install actionlint and zizmor
+        run: |
+          actionlint="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$actionlint" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$actionlint"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$actionlint" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$actionlint" --directory "$RUNNER_TEMP" actionlint
+          zizmor="zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$zizmor" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/$zizmor"
+          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/$zizmor" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$zizmor" --directory "$RUNNER_TEMP" zizmor
+      - name: Run all folded checks with budgets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/check-budget.ts --name "folded checks" --max-seconds 35 -- bun scripts/run-checks.ts
 
-  typecheck:
+  # Every commit scanned for secrets with Betterleaks. A secret committed once
+  # stays readable after a later commit removes it: rotate it at once.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BETTERLEAKS_VERSION: 1.10.0
+      BETTERLEAKS_SHA256: 9d9ad503cd5d80d18a939352266c3fcca52f10da9b83cd5cfe646989b13940fe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Betterleaks
+        run: |
+          archive="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$archive"
+          echo "$BETTERLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" betterleaks
+      # Only what this change adds is scanned on a pull request; main and
+      # merge_group scan everything. --redact keeps findings out of the log.
+      - run: >-
+          "$RUNNER_TEMP/betterleaks" git . --config .betterleaks.toml --baseline-path .github/betterleaks-baseline.json --confidence medium --redact --no-banner ${LOG_OPTS:+--log-opts="$LOG_OPTS"}
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
+
+  # Unit tests: sharded with timings balancing and full-coverage proof on main
+  # and full runs; narrowed to reachable roots on PRs.
+  test:
+    needs: select
+    if: ${{ needs.select.outputs.full == 'true' || needs.select.outputs.has_unit == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,11 +148,40 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node: 'false'
-      - run: bun run typecheck
+          budget-seconds: '15'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bun-test-timings.json
+          key: test-timings-${{ runner.os }}-${{ github.sha }}
+          restore-keys: test-timings-${{ runner.os }}-
+      - env:
+          FULL: ${{ needs.select.outputs.full }}
+          UNIT_ROOTS: ${{ needs.select.outputs.unit_roots }}
+        run: |
+          if [[ $FULL == true ]]; then
+            bun scripts/check-budget.ts --name "unit tests (full shards)" --max-seconds 30 -- \
+              bun scripts/run-unit-shards.ts --shards=2 --timings=.bun-test-timings.json --update-timings
+          else
+            bun scripts/check-budget.ts --name "unit tests (selected)" --max-seconds 30 -- \
+              bun scripts/run-unit-shards.ts --roots-json="$UNIT_ROOTS"
+          fi
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bun-test-timings.json
+          key: test-timings-${{ runner.os }}-${{ github.sha }}
 
+  # Next.js site builds: parallel per affected app on PRs; all three on main/merge_group.
   build:
+    name: build (${{ matrix.app }})
+    needs: select
+    if: ${{ needs.select.outputs.has_build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.select.outputs.build_apps) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,43 +189,23 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          nx-cache: build
-      - run: bun run build
+          nx-cache: build-${{ matrix.app }}
+      - env:
+          APP: ${{ matrix.app }}
+        run: bun nx run "$APP:build"
       - if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .nx/cache
             .nx/workspace-data
-          key: nx-${{ runner.os }}-build-${{ github.sha }}
+          key: nx-${{ runner.os }}-build-${{ matrix.app }}-${{ github.sha }}
 
-  # Every project's unit tests (sharded with timings balancing and full-coverage proof).
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          node: 'false'
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .bun-test-timings.json
-          key: test-timings-${{ runner.os }}-${{ github.sha }}
-          restore-keys: test-timings-${{ runner.os }}-
-      - run: bun scripts/run-unit-shards.ts --shards=2 --timings=.bun-test-timings.json --update-timings
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .bun-test-timings.json
-          key: test-timings-${{ runner.os }}-${{ github.sha }}
-
-  # The server's tests, against a real, throwaway database per run/shard,
-  # reading the emails they send from Mailpit.
+  # The server's integration tests, against a real throwaway database per run/shard
+  # and Mailpit.
   server:
+    needs: select
+    if: ${{ needs.select.outputs.run_server == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -138,11 +236,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node: 'false'
-      # The generated Better Auth tables match the options the server runs.
-      - run: bun run auth:schema --check
-        working-directory: packages/lpst-server
-      - run: bun run test
-        working-directory: packages/lpst-server
+          budget-seconds: '15'
+      - run: bun scripts/check-budget.ts --name "server tests" --max-seconds 30 -- bun --cwd packages/lpst-server run test
         env:
           DATABASE_URL: postgres://lpst:lpst@localhost:5432/lpst
           MAILPIT_URL: http://localhost:8025
@@ -150,10 +245,12 @@ jobs:
           MAIL_PORT: '1025'
 
   # The Pulumi program on offline mocks, the deployment scripts and the
-  # monitoring stack in their Linux fixtures, and the workflows' contracts,
-  # sharded into parallel suites with a cached Linux fixture image.
+  # monitoring stack in their Linux fixtures, sharded into parallel suites
+  # with a cached Linux fixture image.
   infra:
     name: infra (${{ matrix.suite }})
+    needs: select
+    if: ${{ needs.select.outputs.run_infra == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -173,6 +270,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node: 'false'
+          budget-seconds: '15'
       - if: matrix.needs_fixture
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - if: matrix.needs_fixture
@@ -187,10 +285,7 @@ jobs:
           cache-to: ${{ matrix.suite == 'deploy' && github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=lpst-infra-test' || '' }}
       - run: |
           case "$SUITE" in
-            unit)
-              bun run test:workflows
-              bun run test:unit
-              ;;
+            unit) bun run test:unit ;;
             deploy) bun run test:deploy ;;
             monitoring-linux) bun run test:monitoring:linux ;;
             monitoring-integration) bun run test:monitoring:integration ;;
@@ -202,28 +297,18 @@ jobs:
           LPST_INFRA_TEST_IMAGE: ${{ matrix.needs_fixture && 'lpst-infra-test:ci' || '' }}
           SUITE: ${{ matrix.suite }}
 
-  # The four production images build from this commit. Nothing is pushed:
-  # the release job builds again, from the same cache, and pushes.
+  # Production images build from this commit (affected images on PRs; all four
+  # on main and merge_group). Nothing is pushed here: release pushes.
   images:
-    name: image (${{ matrix.name }})
+    name: image (${{ matrix.target.name }})
+    needs: select
+    if: ${{ needs.select.outputs.has_images == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: lpst-server, dockerfile: server.Dockerfile, app: '' }
-          - {
-              name: lpst-restaurant,
-              dockerfile: web.Dockerfile,
-              app: lpst-restaurant,
-            }
-          - { name: lpst-admin, dockerfile: web.Dockerfile, app: lpst-admin }
-          - {
-              name: lpst-housing,
-              dockerfile: web.Dockerfile,
-              app: lpst-housing,
-            }
+        target: ${{ fromJSON(needs.select.outputs.image_targets) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,117 +318,61 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: packages/lpst-infra/docker/${{ matrix.dockerfile }}
-          build-args: APP=${{ matrix.app }}
+          file: packages/lpst-infra/docker/${{ matrix.target.dockerfile }}
+          build-args: APP=${{ matrix.target.app }}
           # The server is amd64: no emulated build.
           platforms: linux/amd64
           push: false
           # Only main writes the cache; a pull request reads it.
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.name) || '' }}
+          cache-from: type=gha,scope=${{ matrix.target.name }}
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.target.name) || '' }}
 
-  # Known vulnerabilities in what ships: high and critical fail the run.
-  audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          node: 'false'
-      - run: bun audit --prod --audit-level=high
-
-  # Every commit of the repository scanned for secrets with Betterleaks. A
-  # secret committed once stays readable after a later commit removes it:
-  # rotate it at once. The baseline lists what the history already held
-  # when the scan was introduced (values redacted): only new findings fail.
-  secrets:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      BETTERLEAKS_VERSION: 1.10.0
-      BETTERLEAKS_SHA256: 9d9ad503cd5d80d18a939352266c3fcca52f10da9b83cd5cfe646989b13940fe
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install Betterleaks
-        run: |
-          archive="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$archive" \
-            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$archive"
-          echo "$BETTERLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
-          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" betterleaks
-      # Only what this change adds is scanned on a pull request; main scans
-      # everything. --redact keeps a finding's value out of the log.
-      - run: >-
-          "$RUNNER_TEMP/betterleaks" git . --config .betterleaks.toml --baseline-path .github/betterleaks-baseline.json --confidence medium --redact --no-banner ${LOG_OPTS:+--log-opts="$LOG_OPTS"}
-        env:
-          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
-
-  # The workflows themselves: actionlint for their syntax, expressions and
-  # shell, zizmor for their security, each pinned with its checksum.
-  workflows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      ACTIONLINT_VERSION: 1.7.12
-      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-      ZIZMOR_VERSION: 1.32.0
-      ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          persist-credentials: false
-      - name: Install actionlint and zizmor
-        run: |
-          actionlint="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$actionlint" \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$actionlint"
-          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$actionlint" | sha256sum --check --strict
-          tar --extract --gzip --file "$RUNNER_TEMP/$actionlint" --directory "$RUNNER_TEMP" actionlint
-          zizmor="zizmor-x86_64-unknown-linux-gnu.tar.gz"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$zizmor" \
-            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/$zizmor"
-          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/$zizmor" | sha256sum --check --strict
-          tar --extract --gzip --file "$RUNNER_TEMP/$zizmor" --directory "$RUNNER_TEMP" zizmor
-      - run: '"$RUNNER_TEMP/actionlint" -color'
-      - run: '"$RUNNER_TEMP/zizmor" --format github .github'
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  # The one check a pull request needs: it passes when every job above did.
+  # The single gate check: on main and merge_group, ZERO skipped jobs are
+  # allowed (every single job must succeed). On PRs, every selected job must
+  # succeed and only jobs explicitly unselected by `select` may be skipped.
   ci:
     if: ${{ always() }}
-    needs:
-      [
-        lint,
-        typecheck,
-        build,
-        test,
-        server,
-        infra,
-        images,
-        audit,
-        secrets,
-        workflows,
-      ]
+    needs: [select, checks, secrets, test, build, server, infra, images]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - run: |
-          jq --exit-status --raw-output '
-            [to_entries[] | select(.value.result != "success")]
-            | if length == 0 then "Every job passed."
+          jq --exit-status --raw-output \
+            --arg require_full "$REQUIRE_FULL" \
+            --arg full "$SELECT_FULL" \
+            --arg has_unit "$HAS_UNIT" \
+            --arg has_build "$HAS_BUILD" \
+            --arg run_server "$RUN_SERVER" \
+            --arg run_infra "$RUN_INFRA" \
+            --arg has_images "$HAS_IMAGES" '
+            def expected($job):
+              if $require_full == "true" or $full == "true" then true
+              elif $job == "select" or $job == "checks" or $job == "secrets" then true
+              elif $job == "test" then ($has_unit == "true")
+              elif $job == "build" then ($has_build == "true")
+              elif $job == "server" then ($run_server == "true")
+              elif $job == "infra" then ($run_infra == "true")
+              elif $job == "images" then ($has_images == "true")
+              else true end;
+            [to_entries[]
+              | select(
+                  if expected(.key) then .value.result != "success"
+                  else (.value.result != "success" and .value.result != "skipped")
+                  end
+                )
+            ]
+            | if length == 0 then "Every required job passed."
               else (map("\(.key): \(.value.result)") | join("\n") | halt_error(1)) end
           ' <<< "$NEEDS"
         env:
+          HAS_BUILD: ${{ needs.select.outputs.has_build }}
+          HAS_IMAGES: ${{ needs.select.outputs.has_images }}
+          HAS_UNIT: ${{ needs.select.outputs.has_unit }}
           NEEDS: ${{ toJSON(needs) }}
+          REQUIRE_FULL: ${{ github.event_name != 'pull_request' }}
+          RUN_INFRA: ${{ needs.select.outputs.run_infra }}
+          RUN_SERVER: ${{ needs.select.outputs.run_server }}
+          SELECT_FULL: ${{ needs.select.outputs.full }}
 
   # What this run releases (scripts/release-plan.ts): the applications
   # affected since the last release.

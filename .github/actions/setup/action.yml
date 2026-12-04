@@ -1,10 +1,10 @@
 name: Set up the workspace
 description: >-
-  Pinned Bun canary (cached), optional Node 26, and cached workspace node_modules (seeded from main), plus optional Nx cache. Runs after actions/checkout.
+  Pinned Bun canary (cached), optional Node 26, and cached workspace node_modules (seeded from main), plus optional Nx cache and warm-setup budget enforcement. Runs after actions/checkout.
 
 inputs:
   node:
-    description: Install Node 26.13.1 (needed for Next.js builds, Vitest, and Pulumi).
+    description: Install Node 26.13.1 (needed for Next.js builds and Pulumi).
     default: 'true'
   nx-cache:
     description: >-
@@ -13,10 +13,20 @@ inputs:
   seed-cache:
     description: Save Bun and node_modules caches on miss (enabled on main and one job per run).
     default: 'false'
+  install-deps:
+    description: Restore/install workspace node_modules (set false for jobs that only need Bun).
+    default: 'true'
+  budget-seconds:
+    description: Fail if warm-cache setup exceeds this many seconds (0 disables).
+    default: '15'
 
 runs:
   using: composite
   steps:
+    - id: start
+      shell: bash
+      run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+
     - if: inputs.node == 'true'
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
@@ -58,29 +68,30 @@ runs:
         path: ~/.bun/bin
         key: bun-${{ runner.os }}-1.4.5-canary.20261203.1
 
-    - id: deps-cache
+    # Cache node_modules directly (without duplicating ~/.bun/install/cache) so
+    # warm restores stay ~140 MB and complete well within the 15s setup budget.
+    - if: inputs.install-deps == 'true'
+      id: deps-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           node_modules
           packages/*/node_modules
-          ~/.bun/install/cache
-        key: deps-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
-        restore-keys: deps-${{ runner.os }}-1.4.5-canary.20261203.1-
+        key: nm-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
+        restore-keys: nm-${{ runner.os }}-1.4.5-canary.20261203.1-
 
     - name: Install workspace dependencies
-      if: steps.deps-cache.outputs.cache-hit != 'true'
+      if: inputs.install-deps == 'true' && steps.deps-cache.outputs.cache-hit != 'true'
       shell: bash
       run: bun install --frozen-lockfile
 
-    - if: steps.deps-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || inputs.seed-cache == 'true')
+    - if: inputs.install-deps == 'true' && steps.deps-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || inputs.seed-cache == 'true')
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           node_modules
           packages/*/node_modules
-          ~/.bun/install/cache
-        key: deps-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
+        key: nm-${{ runner.os }}-1.4.5-canary.20261203.1-${{ hashFiles('bun.lock') }}
 
     # Nx hashes every input of a cached target, so an entry restored from an
     # earlier commit is reused only where nothing it reads has changed.
@@ -92,3 +103,17 @@ runs:
           .nx/workspace-data
         key: nx-${{ runner.os }}-${{ inputs.nx-cache }}-${{ github.sha }}
         restore-keys: nx-${{ runner.os }}-${{ inputs.nx-cache }}-
+
+    - name: Enforce warm setup budget
+      if: inputs.budget-seconds != '0' && inputs.node != 'true' && inputs.nx-cache == '' && steps.bun-cache.outputs.cache-hit == 'true' && (inputs.install-deps != 'true' || steps.deps-cache.outputs.cache-hit == 'true')
+      shell: bash
+      env:
+        BUDGET: ${{ inputs.budget-seconds }}
+        STARTED: ${{ steps.start.outputs.started }}
+      run: |
+        elapsed=$(( $(date +%s) - STARTED ))
+        echo "[budget] setup (warm cache): ${elapsed}s / ${BUDGET}s"
+        if (( elapsed > BUDGET )); then
+          echo "[budget] FAILED: warm setup took ${elapsed}s (budget: ${BUDGET}s)" >&2
+          exit 1
+        fi
