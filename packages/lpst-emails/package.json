@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "email dev --dir src/emails --port 3002",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "vitest run"
   },
   "dependencies": {

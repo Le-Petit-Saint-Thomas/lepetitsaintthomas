@@ -16,7 +16,7 @@
     "test:monitoring:alerts": "bash deploy/monitoring/test-support/test-monitoring.sh alerts",
     "test:transport": "bash deploy/monitoring/test-support/test-transport.sh",
     "test:watch": "vitest --config vitest.config.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script"
   },
   "dependencies": {
     "@pulumi/cloudflare": "6.24.0",

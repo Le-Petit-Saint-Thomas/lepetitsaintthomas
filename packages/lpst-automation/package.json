@@ -6,7 +6,7 @@
     "make:pull": "bun make/pull.ts",
     "make:check": "bun make/check.ts",
     "make:push": "bun make/push.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "vitest run",
     "test:watch": "vitest"
   },

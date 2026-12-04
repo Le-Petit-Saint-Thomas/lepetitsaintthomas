@@ -10,7 +10,7 @@
     "dev": "bun --watch --env-file=.env.localhost src/main.ts",
     "start": "bun src/main.ts",
     "migrate": "bun src/migrate.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "vitest run",
     "test:watch": "vitest",
     "auth:schema": "bun scripts/auth-schema.ts",

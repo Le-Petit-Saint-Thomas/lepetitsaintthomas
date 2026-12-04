@@ -10,7 +10,7 @@
     "fmt": "bun fmt --no-script",
     "check": "bun fmt --no-script --check && bun lint --no-script --type-aware",
     "fix": "bun lint --no-script --type-aware --fix && bun fmt --no-script",
-    "typecheck": "nx run-many -t typecheck",
+    "typecheck": "bun run --workspaces --parallel typecheck",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "nx": "nx"
