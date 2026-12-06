@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "title": "Réserver une table",
+    "description": "Réservez votre table au restaurant gastronomique Le Petit Saint Thomas à La Garnache, en Vendée."
+  },
+  "section": {
+    "title": "Réservations & Devis",
+    "selectForm": "Sélectionnez le formulaire de votre choix :",
+    "tabReserveLine1": "Réserver",
+    "tabReserveLine2": "une table au restaurant",
+    "tabQuoteLine1": "Devis sur-mesure",
+    "tabQuoteLine2": "prestations traiteur",
+    "footnotePre": "Pour toutes autres demandes, contactez-nous au",
+    "footnoteMid": "ou par mail"
+  },
+  "restaurant": {
+    "title": "Réserver une table au restaurant",
+    "subtitle": "Votre réservation ne sera confirmée que lorsque vous aurez eu un retour de notre part.",
+    "submit": "Réserver",
+    "success": "Votre demande de réservation a bien été envoyée. Nous vous recontacterons pour confirmer votre réservation."
+  },
+  "catering": {
+    "title": "Demande de devis prestation traiteur",
+    "subtitle": "Votre demande de devis ne sera confirmée que lorsque vous aurez eu un retour de notre part.",
+    "submit": "Envoyer",
+    "success": "Votre demande de devis a bien été envoyée. Nous vous recontacterons prochainement."
+  },
+  "thanks": "Merci !",
+  "stayCrossSell": {
+    "title": "Et si vous prolongiez le dîner par une nuit à pied ?",
+    "body": "À quelques pas du restaurant, Le Clos du Petit Saint Thomas (16 Grand Rue, La Garnache) vous accueille dans deux maisons du XVIIᵉ siècle classées 4 étoiles (7, 12 ou 19 couchages) avec patio clos de 150 m², sauna finlandais et bain nordique au feu de bois.",
+    "inlineLead": "Envie d'un week-end complet sans reprendre la voiture ?",
+    "guideCta": "Découvrir notre séjour gastronomique en Vendée",
+    "closCta": "Voir les disponibilités du Clos"
+  },
+  "submitting": "Envoi…",
+  "error": "Nous n'avons pas pu enregistrer votre demande. Merci de nous contacter par téléphone ou directement par mail.",
+  "fields": {
+    "firstName": "Prénom",
+    "lastName": "Nom de famille",
+    "email": "E-mail",
+    "phone": "Numéro de téléphone",
+    "seats": "Nombre de couverts",
+    "eventLocation": "Lieu de l'évènement",
+    "dateResto": "Date souhaitée",
+    "dateCatering": "Date de l'évènement",
+    "guests": "Nombre de convives attendus",
+    "schedule": "Horaire",
+    "comment": "Commentaire"
+  },
+  "slots": {
+    "lunch": "Déjeuner",
+    "dinner": "Dîner"
+  },
+  "placeholders": {
+    "commentResto": "Merci de nous préciser si vous avez des allergies ou des régimes alimentaires spécifiques.",
+    "commentCatering": "Merci de nous donner un maximum d'indications sur la nature de votre évènement et vos souhaits afin que nous puissions cibler au mieux votre demande."
+  },
+  "validation": {
+    "firstName": "Merci de renseigner votre prénom",
+    "lastName": "Merci de renseigner votre nom de famille",
+    "email": "Merci de rentrer votre e-mail",
+    "emailInvalid": "L'adresse e-mail n'est pas valide",
+    "phone": "Merci de rentrer votre numéro de téléphone",
+    "seats": "Merci de rentrer le nombre de couverts",
+    "guests": "Merci d'indiquer le nombre de convives attendus",
+    "date": "Merci de sélectionner votre date de réservation",
+    "dateCatering": "Merci de sélectionner la date de votre évènement",
+    "slot": "Merci de choisir un horaire"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "lpst-emails",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "email dev --dir src/emails --port 3002",
+    "typecheck": "bun check --no-script",
+    "test": "bun test --isolate --randomize src"
+  },
+  "dependencies": {
+    "@react-email/components": "1.0.12",
+    "@react-email/render": "2.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@react-email/ui": "6.11.17",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react-email": "6.11.17",
+    "typescript": "7.0.2"
+  }
+}

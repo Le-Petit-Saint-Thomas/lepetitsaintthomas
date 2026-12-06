@@ -1,0 +1,70 @@
+# Scheduled and manual checks verify the production Hetzner host and public HTTPS.
+name: Production health
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lpst-production-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: >-
+      github.ref == 'refs/heads/main' && (vars.DEPLOY_TARGET == 'hetzner' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: infrastructure
+    steps:
+      - name: Start check timer
+        id: timing
+        run: printf 'started=%s\n' "$(date -u +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare verified Hetzner SSH
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
+          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
+          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: bash .github/scripts/hetzner-ssh.sh
+      - name: Check public HTTPS
+        if: '!cancelled()'
+        run: |
+          failed=0
+          for url in \
+            https://api.lepetitsaintthomas.com/health \
+            https://lepetitsaintthomas.com/ \
+            https://admin.lepetitsaintthomas.com/ \
+            https://leclosdupetitsaintthomas.com/; do
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 10 --max-time 15 "$url") || code=000
+            echo "$url: HTTP $code"
+            [[ $code =~ ^[23][0-9]{2}$ ]] || failed=1
+          done
+          exit "$failed"
+      - name: Check host and target services
+        if: '!cancelled()'
+        run: |
+          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < packages/lpst-infra/deploy/hetzner/scripts/check-host.sh
+      - name: Report check latency and Actions usage
+        if: always()
+        env:
+          STARTED: ${{ steps.timing.outputs.started }}
+        run: |
+          elapsed=$(( $(date -u +%s) - STARTED ))
+          {
+            echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
+            echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
+            echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove Hetzner SSH credentials
+        if: always()
+        run: |
+          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi

@@ -1,0 +1,177 @@
+// Shared content styles (used by both editor and display)
+%announcement-base-styles {
+  font-family: var(--font-barlow), sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-foreground);
+
+  // Ensure all child elements inherit font-family
+  * {
+    font-family: inherit;
+  }
+
+  > *:first-child {
+    margin-top: 0;
+  }
+
+  p {
+    margin-bottom: 1rem;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  ul,
+  ol {
+    margin-left: 1.5rem;
+    margin-bottom: 1rem;
+    padding-left: 0.5rem;
+  }
+
+  li {
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+  }
+
+  a {
+    color: #a44e16;
+    text-decoration: none;
+    font-weight: 500;
+
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
+
+  strong,
+  b {
+    font-family: var(--font-barlow), sans-serif;
+    font-weight: 700;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.75rem;
+    font-family: var(--font-barlow), sans-serif;
+    font-weight: 600;
+    color: var(--color-foreground);
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  h3 {
+    font-size: 1.1rem;
+  }
+}
+
+// Announcement content display (modal, preview)
+.announcement-content {
+  @extend %announcement-base-styles;
+}
+
+// Tiptap Editor styles — reconciled to the Tailwind brand: square corners,
+// brand borders, white/cream fills (no more rounded gray "other app" look).
+.tiptap-editor {
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  overflow: hidden;
+
+  .tiptap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-cream);
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+      color: var(--color-muted-foreground);
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+
+      &:hover {
+        background: var(--color-cream-2);
+        color: var(--color-foreground);
+      }
+
+      &.is-active {
+        background: var(--color-primary);
+        color: #fff;
+        border-color: var(--color-primary);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--color-border);
+      margin: 4px 8px;
+    }
+  }
+
+  .tiptap-content {
+    padding: 16px;
+    min-height: 300px;
+    background: #fff;
+
+    .ProseMirror {
+      @extend %announcement-base-styles;
+      outline: none;
+      min-height: 280px;
+
+      // Fix for lists inside paragraphs in Tiptap
+      li p {
+        margin-bottom: 0;
+      }
+
+      p.is-editor-empty:first-child::before {
+        content: attr(data-placeholder);
+        float: left;
+        color: var(--color-muted-foreground);
+        opacity: 0.7;
+        pointer-events: none;
+        height: 0;
+      }
+    }
+  }
+}
+
+// Preview container style
+.announcement-preview {
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 16px;
+  background: var(--color-cream);
+
+  .announcement-preview-title {
+    color: var(--color-primary);
+    font-family: var(--font-barlow), sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+}

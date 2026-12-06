@@ -1,0 +1,36 @@
+{
+  "metaTitle": "À propos",
+  "metaDescription": "L'histoire du Petit Saint Thomas, restaurant gastronomique tenu par David et Magali à La Garnache, en Vendée.",
+  "hero": {
+    "eyebrow": "Le Petit Saint Thomas",
+    "title": "À propos"
+  },
+  "founders": {
+    "title": "Magali & David Bourmaud",
+    "imageAlt": "David et Magali",
+    "bio": "Ces deux passionnés se sont rencontrés sur les bancs de l’école hôtelière et ne se sont plus jamais quittés. Après avoir affûté leur savoir faire de la Normandie à la Côte d’Azur, ils reviennent dans leur région natale et reprennent le Petit Saint Thomas en 2001. Amoureux de leur métier, ils partagent autour d’eux les valeurs qui leur sont chères : le travail des bons et beaux produits, sublimés par un accueil chaleureux et professionnel.",
+    "associationAlt": "Association maîtres restaurateurs"
+  },
+  "commitments": {
+    "title": "Des engagements dans l'assiette !",
+    "imageAlt": "Le chef David Bourmaud pesant des tomates chez un producteur local",
+    "leadLabel": "Nos engagements :",
+    "leadValue": "sur-mesure, fait-maison, et produits locaux de saison qualitatifs.",
+    "p1": "Les démarches qualitatives et éco-responsables que nous avons choisies nous poussent à sourcer un maximum de produits localement, dont la plupart sont en agriculture biologique. Nos mots d’ordre : travailler des produits bruts et tous élaborés “maison”. Nous sommes d’ailleurs certifiés Maître Restaurateur de Vendée.",
+    "p2": "Pour tenir ces engagements, nous nous appuyons sur un réseau de producteurs locaux passionnés, en circuit court : maraîchers en agriculture biologique, cueilleurs sauvages, éleveurs et pêcheurs de la région, et bien d’autres."
+  },
+  "press": {
+    "title": "Nos parutions presse et médias"
+  },
+  "gallery": {
+    "alt1": "Le restaurant Le Petit Saint Thomas vu de l'extérieur",
+    "alt2": "Une maraîchère avec le chef David Bourmaud",
+    "alt3": "Le chef David Bourmaud en cuisine",
+    "alt4": "Cueillette de figues fraîches",
+    "alt5": "Une table dressée au restaurant",
+    "alt6": "Un dessert gourmand"
+  },
+  "contact": {
+    "alt": "Bannière maître restaurateur"
+  }
+}

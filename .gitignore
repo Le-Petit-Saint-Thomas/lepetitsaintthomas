@@ -1,0 +1,45 @@
+node_modules/
+.nx/
+.bun-test-timings.jsoncache
+.nx/
+.bun-test-timings.jsonworkspace-data
+.env
+.env.local
+dist/
+.next/
+coverage/
+.vitest/
+.DS_Store
+
+# Hetzner runtime secrets/state are transferred privately, never committed.
+/packages/lpst-infra/deploy/hetzner/env/*.env
+/packages/lpst-infra/deploy/hetzner/image-refs.env
+
+# CI refreshes encrypted stack configuration from the last operator deployment.
+/packages/lpst-infra/Pulumi.*.yaml
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+/.graft/
+
+# Generated from pdfjs-dist during lpst-restaurant build/dev.
+/packages/lpst-restaurant/public/cmaps/
+/packages/lpst-restaurant/public/standard_fonts/
+
+# Local private inputs and generated outputs.
+.local/
+.vercel/
+.superpowers/
+*.tsbuildinfo
+**/next-env.d.ts
+__pycache__/
+*.pyc
+.venv/
+**/*.mbox
+**/*.mbox/
+**/*.pdf
+**/*.PDF
+**/*.sqlite
+**/*.sqlite3
+.env*
+!**/.env.example

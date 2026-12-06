@@ -1,0 +1,108 @@
+/* ---------------------------------------------------------------------------
+   vanilla-cookieconsent (orestbida) — Bellevoire re-skin
+   Loaded right after the vendor cookieconsent.css in cookie-consent.tsx, so the
+   plain `#cc-main` selectors here override the library defaults by cascade
+   order (equal specificity, declared later). We map the library's own --cc-*
+   theming tokens onto the cream/ink palette + Inter/Instrument-Serif type, then
+   add a few editorial touches (serif titles, uppercase buttons, sharp corners).
+--------------------------------------------------------------------------- */
+
+#cc-main {
+  /* Type — Inter for body, Instrument Serif handled per-element below. */
+  --cc-font-family: var(--font-sans);
+
+  /* Surfaces */
+  --cc-bg: #f3efe9; /* warm off-cream, lifts a touch off the cream page */
+  --cc-primary-color: var(--color-ink); /* #170f0b — body text */
+  --cc-secondary-color: #6f655f; /* muted ink for secondary copy */
+
+  /* Primary action — solid ink on cream, the site's strongest contrast pair */
+  --cc-btn-primary-bg: var(--color-ink);
+  --cc-btn-primary-color: var(--color-cream);
+  --cc-btn-primary-border-color: var(--color-ink);
+  --cc-btn-primary-hover-bg: #322620;
+  --cc-btn-primary-hover-color: var(--color-cream);
+  --cc-btn-primary-hover-border-color: #322620;
+
+  /* Secondary action — cream-2 chip, ink text */
+  --cc-btn-secondary-bg: var(--color-cream-2); /* #e1d8cc */
+  --cc-btn-secondary-color: var(--color-ink);
+  --cc-btn-secondary-border-color: var(--color-cream-2);
+  --cc-btn-secondary-hover-bg: #d4c9ba;
+  --cc-btn-secondary-hover-color: var(--color-ink);
+  --cc-btn-secondary-hover-border-color: #d4c9ba;
+
+  /* Sharp, editorial corners (site --radius is 0; modal gets the 2px --radius-lg) */
+  --cc-btn-border-radius: 0px;
+  --cc-modal-border-radius: 2px;
+  --cc-pm-toggle-border-radius: 2px;
+
+  /* Links */
+  --cc-link-color: var(--color-ink);
+
+  /* Category blocks in the preferences panel */
+  --cc-cookie-category-block-bg: #ece7e0;
+  --cc-cookie-category-block-border: #ece7e0;
+  --cc-cookie-category-block-hover-bg: #e4ddd3;
+  --cc-cookie-category-block-hover-border: #e4ddd3;
+  --cc-cookie-category-expanded-block-bg: #e1d8cc;
+  --cc-cookie-category-expanded-block-hover-bg: #d8cdbf;
+  --cc-cookie-category-block-link-hover-bg: #d4c9ba;
+
+  /* Toggles — on = ink, off = cream-3, knob = cream */
+  --cc-toggle-on-bg: var(--color-ink);
+  --cc-toggle-off-bg: var(--color-cream-3); /* #bdb4af */
+  --cc-toggle-on-knob-bg: var(--color-cream);
+  --cc-toggle-off-knob-bg: #f3efe9;
+  --cc-toggle-enabled-icon-color: var(--color-cream);
+  --cc-toggle-disabled-icon-color: #f3efe9;
+  --cc-toggle-readonly-bg: #cfc6bd;
+  --cc-toggle-readonly-knob-bg: #f3efe9;
+  --cc-toggle-readonly-knob-icon-color: #cfc6bd;
+
+  /* Dividers + section borders */
+  --cc-separator-border-color: rgba(23, 15, 11, 0.12);
+  --cc-section-category-border: rgba(23, 15, 11, 0.12);
+
+  /* Preferences footer bar */
+  --cc-footer-bg: #ece7e0;
+  --cc-footer-color: var(--color-ink);
+  --cc-footer-border-color: rgba(23, 15, 11, 0.12);
+
+  /* Page overlay (shown with the preferences modal) — ink wash */
+  --cc-overlay-bg: rgba(23, 15, 11, 0.5);
+
+  /* Scrollbar */
+  --cc-webkit-scrollbar-bg: var(--color-cream-3);
+  --cc-webkit-scrollbar-hover-bg: var(--color-cream-4);
+}
+
+/* Editorial titles — Instrument Serif, like the site's section headings. */
+#cc-main .cm__title,
+#cc-main .pm__title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+#cc-main .cm__title {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+/* Buttons — uppercase semibold micro-type, matching the site's CTA links. */
+#cc-main .cm__btn,
+#cc-main .pm__btn,
+#cc-main .pm__btn--secondary {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: 0.78rem;
+}
+
+/* Panel lift — the cream page and the modal share a hue, so add a soft shadow
+   + hairline border to separate the floating consent box from the background. */
+#cc-main .cm,
+#cc-main .pm {
+  border: 1px solid rgba(23, 15, 11, 0.12);
+  box-shadow: 0 18px 50px -12px rgba(23, 15, 11, 0.28);
+}

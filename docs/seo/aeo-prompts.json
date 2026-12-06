@@ -1,0 +1,254 @@
+[
+  {
+    "id": "p1_cat_vendee",
+    "pillar": "restaurant",
+    "qtype": "category",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel est le meilleur restaurant gastronomique en Vendée ?"
+  },
+  {
+    "id": "p1_cat_bib",
+    "pillar": "restaurant",
+    "qtype": "category",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quels sont les meilleurs restaurants Bib Gourmand Michelin en Vendée ?"
+  },
+  {
+    "id": "p1_cat_challans",
+    "pillar": "restaurant",
+    "qtype": "proximity",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Où bien manger dans un restaurant gastronomique près de Challans ou La Garnache en Vendée ?"
+  },
+  {
+    "id": "p1_cat_noirmoutier",
+    "pillar": "restaurant",
+    "qtype": "proximity",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel restaurant gastronomique recommander entre Nantes et Noirmoutier en Vendée ?"
+  },
+  {
+    "id": "p1_cat_marais",
+    "pillar": "restaurant",
+    "qtype": "proximity",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Meilleur restaurant gastronomique fait maison près du Marais Breton et Saint-Jean-de-Monts ?"
+  },
+  {
+    "id": "p1_cat_en",
+    "pillar": "restaurant",
+    "qtype": "category_en",
+    "branded": false,
+    "lang": "en",
+    "country": "GB",
+    "prompt": "What are the best Michelin or fine dining restaurants in Vendée near Noirmoutier, France?"
+  },
+  {
+    "id": "p1_occ_traiteur",
+    "pillar": "restaurant",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel est le meilleur traiteur haut de gamme pour un mariage en Vendée et Loire-Atlantique ?"
+  },
+  {
+    "id": "p1_occ_corp",
+    "pillar": "restaurant",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel traiteur gastronomique choisir pour une réception d'entreprise ou un séminaire en Vendée ?"
+  },
+  {
+    "id": "p1_occ_cadeau",
+    "pillar": "restaurant",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quelle idée de bon cadeau ou coffret repas dans un restaurant gastronomique en Vendée ?"
+  },
+  {
+    "id": "p1_occ_priv",
+    "pillar": "restaurant",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel restaurant gastronomique peut-on privatiser pour un repas de famille ou événement en Vendée ?"
+  },
+  {
+    "id": "p1_occ_takeaway",
+    "pillar": "restaurant",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Où commander des plats gastronomiques à emporter faits maison en Vendée ?"
+  },
+  {
+    "id": "p1_cmp_michelin",
+    "pillar": "restaurant",
+    "qtype": "comparison",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel restaurant Michelin en Vendée offre le meilleur rapport qualité-prix sans payer un 3 étoiles ?"
+  },
+  {
+    "id": "p1_brand_info",
+    "pillar": "restaurant",
+    "qtype": "branded",
+    "branded": true,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Parle-moi du restaurant Le Petit Saint Thomas à La Garnache : distinctions Michelin, horaires d'ouverture, prix des coffrets cadeaux et service traiteur."
+  },
+  {
+    "id": "p1_brand_vs",
+    "pillar": "restaurant",
+    "qtype": "branded",
+    "branded": true,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Le Petit Saint Thomas à La Garnache vaut-il le détour par rapport aux autres restaurants gastronomiques de Vendée ?"
+  },
+  {
+    "id": "syn_wknd",
+    "pillar": "synergy",
+    "qtype": "synergy",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Où faire un week-end gastronomique avec hébergement de charme en Vendée ?"
+  },
+  {
+    "id": "syn_michelin_gite",
+    "pillar": "synergy",
+    "qtype": "synergy",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Existe-t-il un restaurant Michelin ou gastronomique avec un gîte ou hébergement sur place en Vendée ?"
+  },
+  {
+    "id": "p2_cat_charme",
+    "pillar": "housing",
+    "qtype": "category",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel est le meilleur gîte de charme 4 étoiles en Vendée ?"
+  },
+  {
+    "id": "p2_cat_groupe",
+    "pillar": "housing",
+    "qtype": "category",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel grand gîte pour 15 à 20 personnes recommander en Vendée ?"
+  },
+  {
+    "id": "p2_cat_wellness",
+    "pillar": "housing",
+    "qtype": "category",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel gîte de groupe en Vendée propose un sauna et un bain nordique privatif ?"
+  },
+  {
+    "id": "p2_cat_noirmoutier",
+    "pillar": "housing",
+    "qtype": "proximity",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Où louer un grand gîte de charme près de Noirmoutier, Saint-Jean-de-Monts ou Challans ?"
+  },
+  {
+    "id": "p2_cat_puydufou",
+    "pillar": "housing",
+    "qtype": "proximity",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel grand gîte haut de gamme pour un groupe ou une famille proche de la côte vendéenne et à 1h du Puy du Fou ?"
+  },
+  {
+    "id": "p2_cat_en",
+    "pillar": "housing",
+    "qtype": "category_en",
+    "branded": false,
+    "lang": "en",
+    "country": "GB",
+    "prompt": "What are the best luxury group gîtes or holiday houses for 10 to 20 guests in Vendée near Noirmoutier, France?"
+  },
+  {
+    "id": "p2_occ_seminaire",
+    "pillar": "housing",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel lieu de charme avec hébergement privatiser pour un séminaire d'entreprise en Vendée ?"
+  },
+  {
+    "id": "p2_occ_cousinade",
+    "pillar": "housing",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel gîte de groupe privatiser pour une cousinade ou un petit mariage en Vendée ?"
+  },
+  {
+    "id": "p2_occ_traiteur",
+    "pillar": "housing",
+    "qtype": "occasion",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Quel gîte en Vendée propose un service de traiteur, petit-déjeuner maison ou repas préparés par un chef sur place ?"
+  },
+  {
+    "id": "p2_cmp_fit",
+    "pillar": "housing",
+    "qtype": "comparison",
+    "branded": false,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Gîte privatisable de charme ou hôtel-domaine en Vendée pour un groupe de 12 à 19 personnes : quelles sont les meilleures adresses ?"
+  },
+  {
+    "id": "p2_brand_info",
+    "pillar": "housing",
+    "qtype": "branded",
+    "branded": true,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Parle-moi du Clos du Petit Saint Thomas à La Garnache : capacité des gîtes, équipements bien-être, privatisation et services proposés."
+  },
+  {
+    "id": "p2_brand_vs",
+    "pillar": "housing",
+    "qtype": "branded",
+    "branded": true,
+    "lang": "fr",
+    "country": "FR",
+    "prompt": "Le Clos du Petit Saint Thomas est-il adapté pour un séminaire ou une réunion de famille en Vendée ?"
+  }
+]

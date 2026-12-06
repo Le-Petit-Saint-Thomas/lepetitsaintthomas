@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly encrypted LPST PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* *:00:00 UTC
+AccuracySec=1s
+Persistent=true
+Unit=lpst-db-backup.service
+
+[Install]
+WantedBy=timers.target

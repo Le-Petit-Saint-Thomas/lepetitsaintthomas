@@ -1,0 +1,32 @@
+{
+  "name": "lpst-api-hooks",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./config": "./src/config/api.ts",
+    "./types": "./src/types/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./booking": "./src/booking/index.ts",
+    "./menu": "./src/menu/index.ts",
+    "./announcement": "./src/announcement/index.ts",
+    "./blocked-dates": "./src/blockedDates/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check --no-script"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.29",
+    "axios": "1.21.1",
+    "better-auth": "1.7.29",
+    "swr": "2.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "typescript": "7.0.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

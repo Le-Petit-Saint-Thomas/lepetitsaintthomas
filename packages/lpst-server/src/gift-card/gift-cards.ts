@@ -1,0 +1,223 @@
+// Gift cards, issued by the Make scenario after a PayPal payment: each gets
+// an id made of its payment day and that day's sequence (D03122025-1).
+// Issuing is not idempotent: a replayed call issues another card.
+import { and, desc, gte, lte } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+
+import { ValidationFailed } from '#app/http.ts';
+import type { Issue } from '#app/http.ts';
+import { Drizzle } from '#shared/database.ts';
+import { giftCard } from '#shared/schema.ts';
+
+const MONTHS: Readonly<Record<string, number>> = {
+  Apr: 3,
+  Aug: 7,
+  Dec: 11,
+  Feb: 1,
+  Jan: 0,
+  Jul: 6,
+  Jun: 5,
+  Mar: 2,
+  May: 4,
+  Nov: 10,
+  Oct: 9,
+  Sep: 8,
+};
+
+// Hours behind UTC.
+const ZONES: Readonly<Record<string, number>> = {
+  CDT: 5,
+  CST: 6,
+  EDT: 4,
+  EST: 5,
+  GMT: 0,
+  MDT: 6,
+  MST: 7,
+  PDT: 7,
+  PST: 8,
+  UTC: 0,
+};
+
+const PAYPAL_DATE =
+  /^(?<hours>\d{2}):(?<minutes>\d{2}):(?<seconds>\d{2}) (?<month>[A-Za-z]{3}) (?<day>\d{2}), (?<year>\d{4}) (?<zone>[A-Z]{3})$/u;
+
+/**
+ * PayPal's date ("06:25:43 Dec 03, 2025 PST") as an instant. Make currently
+ * sends the whole IPN as a JSON string instead: its `payment_date` is read,
+ * and nothing else of it.
+ */
+export const parsePayPalDate = (value: string): Date | undefined => {
+  let text = value.trim();
+
+  if (text.startsWith('{')) {
+    try {
+      const ipn = JSON.parse(text) as { payment_date?: unknown } | null;
+
+      if (typeof ipn?.payment_date !== 'string') {
+        return undefined;
+      }
+
+      text = ipn.payment_date.trim();
+    } catch {
+      return undefined;
+    }
+  }
+
+  const parts = PAYPAL_DATE.exec(text)?.groups;
+
+  if (parts === undefined) {
+    return undefined;
+  }
+
+  const month = MONTHS[parts['month'] ?? ''];
+  const offset = ZONES[parts['zone'] ?? ''];
+  const year = Number(parts['year']);
+  const day = Number(parts['day']);
+  const hours = Number(parts['hours']);
+  const minutes = Number(parts['minutes']);
+  const seconds = Number(parts['seconds']);
+
+  if (
+    month === undefined ||
+    offset === undefined ||
+    year < 1000 ||
+    hours > 23 ||
+    minutes > 59 ||
+    seconds > 59
+  ) {
+    return undefined;
+  }
+
+  const civil = new Date(Date.UTC(year, month, day, hours, minutes, seconds));
+
+  if (
+    civil.getUTCFullYear() !== year ||
+    civil.getUTCMonth() !== month ||
+    civil.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+
+  return new Date(civil.getTime() + offset * 60 * 60 * 1000);
+};
+
+/** PayPal's Latin-1 `%XX` name, decoded, with only its first letter capital. */
+export const decodeName = (name: string): string => {
+  const decoded = name.replaceAll(/%(?<hex>[0-9A-Fa-f]{2})/gu, (_match, hex) =>
+    String.fromCodePoint(Number.parseInt(hex as string, 16))
+  );
+
+  return decoded.charAt(0).toUpperCase() + decoded.slice(1).toLowerCase();
+};
+
+const nameOf = (body: Record<string, unknown>, field: string, issues: Issue[]): string => {
+  const raw = body[field];
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+
+  // A Latin-1 %XX name can be three times its decoded length.
+  if (trimmed === '' || trimmed.length > 768) {
+    issues.push({ message: 'Invalid customer name', path: [field] });
+
+    return '';
+  }
+
+  const name = decodeName(trimmed);
+
+  const control = [...name].some((character) => {
+    const code = character.codePointAt(0) ?? 0;
+
+    return code < 32 || code === 127;
+  });
+
+  if (name.length > 256 || name.trim() === '' || control) {
+    issues.push({ message: 'Invalid customer name', path: [field] });
+  }
+
+  return name;
+};
+
+const giftIdOf = (date: Date, sequence: number): string => {
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+
+  return `D${day}${month}${date.getUTCFullYear()}-${sequence}`;
+};
+
+export interface GiftCardsService {
+  readonly issue: (
+    body: Record<string, unknown>
+  ) => Effect.Effect<{ readonly giftId: string }, ValidationFailed>;
+}
+
+export class GiftCards extends Context.Service<GiftCards, GiftCardsService>()(
+  'lpst-server/gift-card/GiftCards'
+) {}
+
+export const GiftCardsLive = Layer.effect(
+  GiftCards,
+  Effect.gen(function* GiftCardsLive() {
+    const db = yield* Drizzle;
+
+    return {
+      issue: (body) =>
+        Effect.gen(function* issue() {
+          const issues: Issue[] = [];
+          const firstName = nameOf(body, 'firstName', issues);
+          const lastName = nameOf(body, 'lastName', issues);
+          const raw = body['paymentDate'];
+
+          // 64 KiB holds the observed IPN and bounds what is parsed.
+          const paidAt =
+            typeof raw === 'string' && raw.length <= 65_536 ? parsePayPalDate(raw) : undefined;
+
+          if (paidAt === undefined) {
+            issues.push({
+              message: 'Invalid PayPal payment date',
+              path: ['paymentDate'],
+            });
+          }
+
+          const customerName = `${firstName} ${lastName}`.trim();
+
+          if (issues.length === 0 && [...customerName].length > 255) {
+            issues.push({
+              message: 'Customer name exceeds the database limit',
+              path: ['firstName'],
+            });
+          }
+
+          if (issues.length > 0 || paidAt === undefined) {
+            return yield* new ValidationFailed({ issues });
+          }
+
+          const dayStart = new Date(paidAt);
+
+          dayStart.setUTCHours(0, 0, 0, 0);
+
+          const dayEnd = new Date(paidAt);
+
+          dayEnd.setUTCHours(23, 59, 59, 999);
+
+          const [last] = yield* db
+            .select({ sequence: giftCard.dailySequence })
+            .from(giftCard)
+            .where(and(gte(giftCard.paymentDate, dayStart), lte(giftCard.paymentDate, dayEnd)))
+            .orderBy(desc(giftCard.dailySequence))
+            .limit(1)
+            .pipe(Effect.orDie);
+
+          const dailySequence = (last?.sequence ?? 0) + 1;
+          const giftId = giftIdOf(paidAt, dailySequence);
+
+          yield* db
+            .insert(giftCard)
+            .values({ customerName, dailySequence, giftId, paymentDate: paidAt })
+            .pipe(Effect.orDie);
+
+          yield* Effect.logInfo('Gift card created', { customerName, giftId });
+
+          return { giftId };
+        }),
+    };
+  })
+);

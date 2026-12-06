@@ -1,0 +1,42 @@
+# The stack's settings; every REPLACE value must be discovered and verified.
+# No provider tokens, application credentials or SSH private keys belong here.
+config:
+  lepetitsaintthomas:serverType: cpx22
+  lepetitsaintthomas:location: nbg1
+  lepetitsaintthomas:image: ubuntu-24.04
+  lepetitsaintthomas:cloudflareAccountId: REPLACE_ACCOUNT_ID
+  lepetitsaintthomas:sshPublicKeys:
+    - ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 operator
+  # Parallel array: existing numeric Hetzner key ID, or null for a new key.
+  # Supply IDs for any already registered fingerprints, even with a new server.
+  # lepetitsaintthomas:sshKeyImportIds: ['REPLACE_NUMERIC_SSH_KEY_ID']
+
+  # If a matching server was already purchased, import BOTH it and its current
+  # IPv4 Primary IP. Supply their existing names if different from the defaults.
+  # lepetitsaintthomas:serverImportId: 'REPLACE_NUMERIC_SERVER_ID'
+  # lepetitsaintthomas:primaryIpImportId: 'REPLACE_NUMERIC_PRIMARY_IP_ID'
+  # lepetitsaintthomas:serverName: lpst-prod
+  # lepetitsaintthomas:primaryIpName: lpst-prod-ipv4
+
+  # The Cloudflare edge (src/edge.ts): zones, tunnel, TLS settings, rate limit,
+  # Access. Absent or disabled, DNS stays where it is and nothing is created.
+  # packages/lpst-infra/README.md has the procedure; `records` lists
+  # every existing record that is not one of the sites' (mail, verifications).
+  # lepetitsaintthomas:edge:
+  #   enabled: true
+  #   access: false           # Cloudflare Access on the backoffice: true once the zones are active
+  #   directZones: [restaurant, housing, legacy]   # served from the server directly; emptied zone by zone
+  #   closePublicWeb: false   # true once the tunnel serves every site
+  #   records:
+  #     - { zone: restaurant, name: lepetitsaintthomas.com, type: MX, content: REPLACE, priority: 1 }
+  #     - { zone: restaurant, name: lepetitsaintthomas.com, type: TXT, content: 'REPLACE' }
+
+  # Menus and encrypted backups use separate private EU R2 buckets;
+  # assets.lepetitsaintthomas.com is served through the Hetzner PDF route.
+
+  # Provision first. Runtime is enabled only after console-verified host keys.
+  # lepetitsaintthomas:monitoring:
+  #   enabled: true
+  #   sshPublicKey: ssh-ed25519 REPLACE_PUBLIC_KEY_BASE64 monitoring
+  #   runtimeEnabled: false
+  #   published: false

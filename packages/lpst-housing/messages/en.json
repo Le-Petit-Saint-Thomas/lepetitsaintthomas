@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "title": "Le Clos du Petit Saint Thomas",
+    "description": "Two character gîtes rated 4★ tourist accommodation, set in two 17th-century buildings in La Garnache, Vendée, France."
+  },
+  "nav": {
+    "primaryAria": "Primary navigation",
+    "siteNavAria": "Site navigation",
+    "homeAria": "Home — Le Clos du Petit Saint Thomas",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "housings": "Accommodations",
+    "menu": "Menu",
+    "stayConnected": "Stay connected",
+    "bookNow": "Book",
+    "restaurant": "Restaurant",
+    "restaurantName": "Le Petit Saint Thomas",
+    "restaurantAria": "Le Petit Saint Thomas restaurant (opens the restaurant website)"
+  },
+  "common": {
+    "book": "Book",
+    "bookNow": "Book",
+    "learnMore": "Learn more",
+    "viewGallery": "View gallery",
+    "viewAllServices": "All our services",
+    "viewAllActivities": "Explore the area",
+    "moreAboutUs": "About us",
+    "send": "Send",
+    "sendMessage": "Send message",
+    "viewMore": "View more",
+    "close": "Close"
+  },
+  "footer": {
+    "contact": "CONTACT",
+    "housings": "ACCOMMODATIONS",
+    "sitemap": "SITEMAP",
+    "socials": "SOCIALS",
+    "terms": "Terms & conditions",
+    "privacy": "Legal notice",
+    "manageCookies": "Cookies",
+    "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved.",
+    "news": "News"
+  },
+  "cookieConsent": {
+    "consentModal": {
+      "title": "A word about cookies",
+      "description": "We use cookies to run the site and, with your consent, to measure how it is used. You decide what to accept. To learn more, see our <a href=\"/en/privacy-policy\">legal notice</a>.",
+      "acceptAllBtn": "Accept all",
+      "acceptNecessaryBtn": "Reject all",
+      "showPreferencesBtn": "Customise"
+    },
+    "preferencesModal": {
+      "title": "Cookie preferences",
+      "acceptAllBtn": "Accept all",
+      "acceptNecessaryBtn": "Reject all",
+      "savePreferencesBtn": "Save my choices",
+      "closeIconLabel": "Close",
+      "sections": [
+        {
+          "title": "Strictly necessary cookies",
+          "description": "Essential for the site and the booking module to work. They always stay on.",
+          "linkedCategory": "necessary"
+        },
+        {
+          "title": "Audience measurement",
+          "description": "They help us understand how the site is used, so we can improve it. Nothing is measured without your consent.",
+          "linkedCategory": "analytics"
+        },
+        {
+          "title": "Any questions?",
+          "description": "You can change your choices at any time. Full details are in our <a href=\"/en/privacy-policy\">legal notice</a>."
+        }
+      ]
+    }
+  },
+  "housingDetail": {
+    "welcomeTo": "Welcome to",
+    "spaces": "The spaces",
+    "amenities": "Amenities",
+    "design": "Style",
+    "and": "&",
+    "tone": "Atmosphere"
+  },
+  "faq": {
+    "heading": "Good to know",
+    "subheading": "Everything you might wonder before (and during) your stay at Le Clos du Petit Saint Thomas."
+  },
+  "legal": {
+    "lastUpdate": "Last update:"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you're looking for doesn't exist or has moved.",
+    "cta": "Back to home"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "Something went wrong on our end. You can try again.",
+    "retry": "Try again",
+    "home": "Back to home"
+  },
+  "form": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Your email",
+    "phone": "Your phone",
+    "selectHousing": "Choose accommodation",
+    "selectHousingPlaceholder": "Select accommodation…",
+    "dateOfStay": "Arrival date",
+    "dateOfLeave": "Departure date",
+    "addons": "Optional services & experiences",
+    "addonsPlaceholder": "Sauna, wine tasting, breakfast…",
+    "message": "Your message",
+    "messagePlaceholder": "Write your message here…",
+    "firstNamePlaceholder": "John",
+    "lastNamePlaceholder": "Doe",
+    "emailPlaceholder": "example@email.com",
+    "phonePlaceholder": "+33 6 12 34 56 78",
+    "bookingFormAria": "Booking form",
+    "contactFormAria": "Contact form",
+    "sending": "Sending…",
+    "successTitle": "Message sent",
+    "successBody": "Thank you for your message. We'll get back to you shortly.",
+    "successDiningCrossSell": "Planning to walk to dinner during your stay? Remember to reserve your table at sister MICHELIN Guide-selected restaurant Le Petit Saint Thomas.",
+    "successSynergyCta": "Explore our gastronomic stay",
+    "successRestaurantCta": "Book a table at Le Petit Saint Thomas",
+    "errorBody": "Something went wrong. Please try again or email us directly.",
+    "requiredError": "Please fill in all required fields."
+  }
+}

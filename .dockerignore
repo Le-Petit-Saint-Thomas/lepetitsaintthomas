@@ -1,0 +1,27 @@
+# Every image builds from the repository root (packages/lpst-infra/docker).
+# Each Dockerfile copies only the manifests and sources it needs; this keeps
+# the rest, and anything private, out of the build context.
+.git
+.github
+.nx
+.graft
+.trail
+graft
+docs
+tools
+**/node_modules
+**/.next
+**/dist
+**/out
+**/coverage
+**/*.tsbuildinfo
+**/.local
+**/.env
+**/.env.local
+**/.env.localhost
+**/.env.*.local
+**/docs
+
+# Infrastructure code, stack configuration, state and host files are never
+# an image's input.
+packages/lpst-infra

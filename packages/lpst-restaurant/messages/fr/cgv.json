@@ -1,0 +1,21 @@
+{
+  "metaTitle": "Conditions générales de vente",
+  "metaDescription": "Conditions générales de vente du Petit Saint Thomas.",
+  "title": "Conditions générales de vente",
+  "restaurant": {
+    "title": "Vente au restaurant (à destination des clients particuliers)",
+    "p1": "Services proposés par SARL Le Petit Saint Thomas : restauration sur place, restauration à emporter, traiteur, bar à vins. Les prix affichés sur le site sont TTC, service compris. Le prix des menus ne comprend pas les boissons.",
+    "paymentLabel": "Modalités de paiement acceptées :",
+    "paymentValue": "chèque, espèces, virement bancaire, carte bancaire, titres restaurants, chèques vacances."
+  },
+  "catering": {
+    "title": "Vente traiteur",
+    "p1": "Les conditions générales de vente applicables aux prestations traiteur sont communiquées avec chaque devis personnalisé."
+  },
+  "disputes": {
+    "title": "Règlement des litiges",
+    "p1Before": "Conformément à la réglementation, vous pouvez recourir à la plateforme européenne de règlement en ligne des litiges (RLL) : ",
+    "linkLabel": "ec.europa.eu/consumers/odr",
+    "p1After": "."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "title": "Catering",
+    "description": "Bespoke wedding and event catering across the Vendée and Loire-Atlantique. Weddings, birthdays and corporate events entrusted to Le Petit Saint Thomas."
+  },
+  "hero": {
+    "eyebrow": "Weddings · Private · Corporate · Takeaway",
+    "title": "Catering services",
+    "alt": "Wedding buffet prepared by the catering team at Le Petit Saint Thomas"
+  },
+  "wedding": {
+    "title": "Bespoke catering for your wedding",
+    "p1": "Welcome drinks, the meal, cocktails, the evening, the day-after gathering, drinks, advice, planning and coordination… We take care of everything to make your day unforgettable. Our fully bespoke offering is unique to your wedding, created for you and with you.",
+    "alt": "A glass of champagne",
+    "cta": "Request information"
+  },
+  "private": {
+    "title": "Events for private clients",
+    "p1": "Birthday, christening, special occasion… We guide you through your project, finding the format that best suits your wishes, within your budget and at the venue of your choice.",
+    "alt": "A wedding table",
+    "cta": "Request information"
+  },
+  "business": {
+    "title": "Corporate receptions for professionals",
+    "p1": "We support you from breakfast through to the evening, tailored to your needs and wishes. We provide a complete solution to ensure a first-class reception.",
+    "alt": "Canapés",
+    "cta": "Request information"
+  },
+  "takeaway": {
+    "title": "Takeaway dishes",
+    "p1": "Le Petit Saint Thomas also offers takeaway dishes, prepared as individual ready-plated cocottes. Easy to reheat in the oven and enjoy wherever you are!",
+    "onlyBooking": "Available by reservation only",
+    "byPhone": "by phone on",
+    "byMail": "or by email at",
+    "cta": "View the takeaway menu",
+    "alt": "Takeaway dishes"
+  },
+  "reviews": {
+    "r1": "Thank you to the whole Petit Saint-Thomas team for helping make this moment so special! Every single guest praised your work, both for the quality of what was on the plate and for your service, warm and sincere.",
+    "r2": "For several years now it has been a real pleasure to recommend Le Petit Saint Thomas to my clients. Every collaboration ends in resounding success and the complete satisfaction of my clients, who fall entirely for David's cooking and Magali's invaluable advice. Choosing Le Petit St Thomas for your event guarantees a truly unique moment for your guests.",
+    "r3": "A huge thank you for treating our taste buds so beautifully! We had nothing but wonderful feedback and it was a real pleasure for us. Thank you for the quality of your dishes and a big thank you for your kindness. We felt in very good hands and trusted you completely."
+  },
+  "gallery": {
+    "alt1": "An elegant wedding place setting",
+    "alt2": "A wall of champagne glasses",
+    "alt3": "A plated main course",
+    "alt4": "A cheese buffet",
+    "alt5": "A live ham-carving station",
+    "alt6": "Service at an outdoor reception"
+  },
+  "contact": {
+    "alt": "Wedding reception hall"
+  }
+}

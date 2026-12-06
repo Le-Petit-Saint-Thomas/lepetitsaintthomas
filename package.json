@@ -1,0 +1,41 @@
+{
+  "name": "lepetitsaintthomas",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "lint": "bun lint --no-script --type-aware",
+    "fmt": "bun fmt --no-script",
+    "check": "bun fmt --no-script --check && bun lint --no-script --type-aware",
+    "fix": "bun lint --no-script --type-aware --fix && bun fmt --no-script",
+    "typecheck": "bun run --workspaces --parallel typecheck",
+    "build": "nx run-many -t build",
+    "test": "nx run-many -t test",
+    "nx": "nx"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "nx": "24.1.0",
+    "typescript": "7.0.2",
+    "ultracite": "8.3.1"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "engine.io-client>ws": "8.23.0"
+  },
+  "engines": {
+    "bun": "1.4.5",
+    "node": ">=26.13.0"
+  },
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [
+    "@parcel/watcher",
+    "@pulumi/command",
+    "@swc/core",
+    "esbuild",
+    "nx",
+    "sharp"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "version": "2.5.5",
+  "commit": "c98982ac60eccb74cdab1d04c30e18057895ce87",
+  "image": "louislam/uptime-kuma@sha256:22f93b4ee7d963be1222cbe198e024cf3eb8898b397bd0339e2ff4988797329e",
+  "platform": "linux/amd64",
+  "socketIoClient": "4.8.3"
+}

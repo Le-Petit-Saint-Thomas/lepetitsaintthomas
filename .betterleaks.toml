@@ -1,0 +1,15 @@
+# Betterleaks' rules, which CI runs over the repository's commits (the
+# `secrets` job), and what of their findings is here on purpose.
+#
+# Discarded, whatever the rule:
+# - a value that says it is synthetic or test-only;
+# - credentials in a URL to this machine (localhost, 127.0.0.1), as the
+#   development database's `postgres://lpst:lpst@localhost:54329/lpst`,
+#   which reach nothing but the stack on the computer that runs it.
+filter = '''
+filter.matchesAny(finding["secret"], [`(?i)synthetic|test-only|schema-only|__SET_PRIVATELY__|Fixture-long-unique-Password`]) ||
+filter.matchesAny(finding["match"], [`@(?:127\.0\.0\.1|localhost)(?:[:/]|$)`])
+'''
+
+[extend]
+useDefault = true
