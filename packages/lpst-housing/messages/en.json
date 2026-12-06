@@ -38,7 +38,11 @@
     "terms": "Terms & conditions",
     "privacy": "Legal notice",
     "manageCookies": "Cookies",
-    "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved."
+    "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved.",
+    "guideGroup": "Group gîte Vendée (19 guests)",
+    "guideWellness": "Sauna & Nordic bath gîte",
+    "guideSeminar": "Seminars & private hire",
+    "guideNoirmoutier": "Gîte near Noirmoutier"
   },
   "cookieConsent": {
     "consentModal": {

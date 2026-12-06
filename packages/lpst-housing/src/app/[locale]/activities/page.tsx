@@ -7,8 +7,11 @@ import { MotionH2 } from '@/components/motion/motion-h-2';
 import { ParallaxImage } from '@/components/motion/parallax-image';
 import { Nav } from '@/components/nav';
 import { ReserveCTA } from '@/components/reserve-cta';
+import { MxpSlideUnderline } from '@/components/slide-underline';
 import { getContent } from '@/content';
 import type { ActivityDetail } from '@/content';
+import { getItineraryTeasers } from '@/content/itinerary-guides';
+import { Link } from '@/i18n/navigation';
 import { pageMetadata } from '@/lib/seo';
 
 export const generateMetadata = async ({
@@ -201,6 +204,8 @@ const ActivitiesPage = async ({
   setRequestLocale(locale);
   const content = getContent(locale);
   const t = await getTranslations('activitiesPage');
+  const itineraries = getItineraryTeasers(locale);
+  const isEn = locale === 'en';
 
   return (
     <>
@@ -398,6 +403,58 @@ const ActivitiesPage = async ({
                   );
                 });
               })()}
+            </div>
+          </section>
+
+          {/* Standalone Vendée itinerary guides */}
+          <section className="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
+            <div className="border-ink/15 mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] border-t pt-[50px] md:pt-[80px]">
+              <header className="flex max-w-[780px] flex-col gap-[12px]">
+                <p className="text-ink/60 font-sans text-[12px] font-semibold tracking-[0.14em] uppercase">
+                  {isEn
+                    ? 'Vendée day-trip & stay guides'
+                    : 'Guides d’itinéraires en Vendée'}
+                </p>
+                <h2 className="text-ink font-serif text-[32px] leading-[1.05] font-normal md:text-[48px]">
+                  {isEn
+                    ? 'Explore the coast, islands & Puy du Fou from La Garnache'
+                    : 'Organisez vos escapades depuis Le Clos du Petit Saint Thomas'}
+                </h2>
+                <p className="text-ink/80 font-sans text-[14px] leading-[21px] tracking-[-0.02em] lg:text-[16px] lg:leading-[24px]">
+                  {isEn
+                    ? 'Located at 16 Grand Rue in La Garnache, Le Clos puts Atlantic beaches (20 min), Île de Noirmoutier and the Passage du Gois (30 min), Nantes (45 min) and Puy du Fou (1 hr) within effortless driving distance. Read our detailed local itineraries below.'
+                    : 'Depuis le 16 Grand Rue à La Garnache, vous rayonnez facilement vers les plages de Saint-Jean-de-Monts (20 min), Saint-Gilles-Croix-de-Vie (25 min), l’île de Noirmoutier et le Passage du Gois (30 min), Nantes (45 min) et le Puy du Fou (1 h). Retrouvez nos guides complets ci-dessous.'}
+                </p>
+              </header>
+
+              <div className="grid grid-cols-1 gap-[24px] md:grid-cols-2">
+                {itineraries.map((guide) => (
+                  <article
+                    key={guide.slug}
+                    className="border-ink/15 flex flex-col justify-between gap-[18px] border p-[24px] md:p-[32px]"
+                  >
+                    <div className="flex flex-col gap-[10px]">
+                      <p className="text-ink/55 font-sans text-[11px] font-semibold tracking-[0.12em] uppercase">
+                        {guide.distance}
+                      </p>
+                      <h3 className="text-ink font-serif text-[26px] leading-[1.1] font-normal md:text-[32px]">
+                        {guide.title}
+                      </h3>
+                      <p className="text-ink/80 font-sans text-[14px] leading-[21px] tracking-[-0.02em]">
+                        {guide.summary}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/activities/${guide.slug}`}
+                      className="text-ink inline-block w-fit font-sans text-[12px] font-semibold tracking-[0.02em] uppercase lg:text-[14px]"
+                    >
+                      <MxpSlideUnderline>
+                        {isEn ? 'Read full itinerary' : 'Lire le guide complet'}
+                      </MxpSlideUnderline>
+                    </Link>
+                  </article>
+                ))}
+              </div>
             </div>
           </section>
 

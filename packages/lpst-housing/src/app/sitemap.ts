@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 
 import { getContent } from '@/content';
+import { HOUSING_INTENT_SLUGS } from '@/content/intent-pages';
+import { ITINERARY_SLUGS } from '@/content/itinerary-guides';
 import { routing } from '@/i18n/routing';
 
 const BASE = 'https://leclosdupetitsaintthomas.com';
@@ -29,7 +31,15 @@ const sitemap = (): MetadataRoute.Sitemap => {
     getContent(routing.defaultLocale).housingDetails
   ).map((slug) => `/hebergements/${slug}`);
 
-  const paths = [...STATIC_PATHS, ...housingPaths];
+  const intentPaths = HOUSING_INTENT_SLUGS.map((slug) => `/${slug}`);
+  const itineraryPaths = ITINERARY_SLUGS.map((slug) => `/activities/${slug}`);
+
+  const paths = [
+    ...STATIC_PATHS,
+    ...housingPaths,
+    ...intentPaths,
+    ...itineraryPaths,
+  ];
 
   return paths.map((path) => ({
     alternates: {

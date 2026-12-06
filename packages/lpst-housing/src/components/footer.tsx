@@ -156,6 +156,38 @@ export const Footer = () => {
 
         <div className="bg-ink/15 h-px w-full" aria-hidden="true" />
 
+        <nav
+          aria-label="Guides"
+          className="flex flex-wrap items-center justify-center gap-x-[28px] gap-y-[10px] py-[4px] lg:justify-start"
+        >
+          <Link
+            href="/grand-gite-groupe-vendee"
+            className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+          >
+            <MxpSlideUnderline>{t('guideGroup')}</MxpSlideUnderline>
+          </Link>
+          <Link
+            href="/gite-sauna-bain-nordique-vendee"
+            className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+          >
+            <MxpSlideUnderline>{t('guideWellness')}</MxpSlideUnderline>
+          </Link>
+          <Link
+            href="/seminaire-privatisation-vendee"
+            className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+          >
+            <MxpSlideUnderline>{t('guideSeminar')}</MxpSlideUnderline>
+          </Link>
+          <Link
+            href="/gite-proche-noirmoutier-plages"
+            className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+          >
+            <MxpSlideUnderline>{t('guideNoirmoutier')}</MxpSlideUnderline>
+          </Link>
+        </nav>
+
+        <div className="bg-ink/15 h-px w-full" aria-hidden="true" />
+
         {/*
           Mobile (<810): Terms/Privacy stacked above © text — flex-col-reverse, centered.
           Tablet (810-1199): grid-cols-2 — © text in left half (left-aligned), Terms+Privacy centered in right half.
