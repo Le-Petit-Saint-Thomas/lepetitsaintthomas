@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
   // Hide the dev indicator overlay (also avoids a devtools pointer-capture bug)
   devIndicators: false,
   output: 'standalone',
+  // Preserve equity from the legacy /housing route (formerly #2 ranked URL).
+  redirects() {
+    return Promise.resolve([
+      {
+        destination: '/hebergements/le-clos-du-petit-saint-thomas',
+        source: '/housing',
+        statusCode: 301,
+      },
+      {
+        destination: '/en/hebergements/le-clos-du-petit-saint-thomas',
+        source: '/en/housing',
+        statusCode: 301,
+      },
+    ]);
+  },
 };
 
 export default withNextIntl(nextConfig);

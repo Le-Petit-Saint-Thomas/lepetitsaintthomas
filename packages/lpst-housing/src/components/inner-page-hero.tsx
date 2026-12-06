@@ -246,7 +246,9 @@ export const InnerPageHero = ({
           }
         >
           {/* One semantic <h1> (display:contents) so its two lines remain
-              separate flex items without producing two H1s on the page. */}
+              separate flex items without producing two H1s on the page.
+              Keep a literal space text node between the two spans so raw SSR
+              HTML and crawlers read "Nos services" instead of "Nosservices". */}
           <h1 className="contents">
             <span
               className={`block text-center ${stacked ? 'w-full' : ''} ${titleClass}${italicLine === 1 ? ' italic' : ''}`}
@@ -254,11 +256,14 @@ export const InnerPageHero = ({
               <BlurWordReveal text={titleLine1} delay={0.2} />
             </span>
             {titleLine2 ? (
-              <span
-                className={`block text-center ${stacked ? 'w-full' : ''} ${titleClass}${italicLine === 2 ? ' italic' : ''}`}
-              >
-                <BlurWordReveal text={titleLine2} delay={0.3} />
-              </span>
+              <>
+                {' '}
+                <span
+                  className={`block text-center ${stacked ? 'w-full' : ''} ${titleClass}${italicLine === 2 ? ' italic' : ''}`}
+                >
+                  <BlurWordReveal text={titleLine2} delay={0.3} />
+                </span>
+              </>
             ) : null}
           </h1>
         </div>

@@ -40,6 +40,8 @@ const nextConfig = {
   // subdomain. Redirects run before the next-intl middleware (proxy.ts), so
   // /admin never gets locale-prefixed. Query strings are preserved, which the
   // backend's OAuth callback redirect (…/admin?error=…) relies on.
+  // Accommodation moved to the dedicated sister domain leclosdupetitsaintthomas.com;
+  // /housing and /en/housing return HTTP 301 so legacy backlinks transfer equity.
   redirects() {
     return Promise.resolve([
       {
@@ -51,6 +53,16 @@ const nextConfig = {
         destination: 'https://admin.lepetitsaintthomas.com/:path*',
         permanent: true,
         source: '/admin/:path*',
+      },
+      {
+        destination: 'https://leclosdupetitsaintthomas.com/',
+        source: '/housing',
+        statusCode: 301,
+      },
+      {
+        destination: 'https://leclosdupetitsaintthomas.com/en',
+        source: '/en/housing',
+        statusCode: 301,
       },
     ]);
   },
