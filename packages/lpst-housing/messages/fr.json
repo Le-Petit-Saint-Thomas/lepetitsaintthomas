@@ -13,7 +13,6 @@
     "menu": "Menu",
     "stayConnected": "Restons en contact",
     "bookNow": "Réserver",
-    "gastronomicStay": "Séjour gastro",
     "restaurant": "Restaurant",
     "restaurantName": "Le Petit Saint Thomas",
     "restaurantAria": "Restaurant Le Petit Saint Thomas (ouvre le site du restaurant)"
@@ -40,11 +39,7 @@
     "privacy": "Mentions légales",
     "manageCookies": "Cookies",
     "rights": "© 2026 Le Clos du Petit Saint Thomas. Tous droits réservés.",
-    "guideSynergy": "Séjour gastronomique Vendée",
-    "guideGroup": "Grand gîte groupe Vendée",
-    "guideWellness": "Gîte sauna & bain nordique",
-    "guideSeminar": "Séminaire & privatisation",
-    "guideNoirmoutier": "Gîte proche Noirmoutier"
+    "news": "Actualités"
   },
   "cookieConsent": {
     "consentModal": {

@@ -171,7 +171,13 @@ export const Footer = () => {
           <p className="text-ink/70 w-full text-center font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:text-left lg:text-[16px] lg:leading-[22.4px]">
             {t('rights')}
           </p>
-          <div className="flex items-center justify-center gap-[20px] md:gap-x-[30px] md:gap-y-[14px] lg:justify-start">
+          <div className="flex flex-wrap items-center justify-center gap-[20px] md:gap-x-[30px] md:gap-y-[14px] lg:justify-start">
+            <Link
+              href="/actualites"
+              className="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+            >
+              <MxpSlideUnderline>{t('news')}</MxpSlideUnderline>
+            </Link>
             <Link
               href="/terms-conditions"
               className="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
@@ -193,49 +199,6 @@ export const Footer = () => {
             </button>
           </div>
         </motion.div>
-
-        <div className="bg-ink/10 h-px w-full" aria-hidden="true" />
-
-        {/* Quiet editorial index */}
-        <nav
-          aria-label="Guides"
-          className="text-ink/45 flex flex-row flex-wrap items-center justify-center gap-x-[20px] gap-y-[10px] font-sans text-[12px] leading-[16px] font-normal tracking-[-0.02em] md:justify-start"
-        >
-          <Link
-            href="/sejour-gastronomique-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideSynergy')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/grand-gite-groupe-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideGroup')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/gite-sauna-bain-nordique-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideWellness')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/seminaire-privatisation-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideSeminar')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/gite-proche-noirmoutier-plages"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideNoirmoutier')}
-          </Link>
-        </nav>
       </motion.div>
     </footer>
   );

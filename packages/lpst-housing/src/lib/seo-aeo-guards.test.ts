@@ -162,6 +162,7 @@ test('public/llms.txt matches fr.ts/en.ts ground truth and contains zero halluci
     '36 €',
     '120 €',
     'https://lepetitsaintthomas.com/',
+    'https://leclosdupetitsaintthomas.com/actualites',
     ...HOUSING_INTENT_SLUGS.map(
       (slug) => `https://leclosdupetitsaintthomas.com/${slug}`
     ),
@@ -309,6 +310,11 @@ test('core commercial pages (/book, /services, /hebergements/*) meet the 500-wor
 test('all intent, synergy, and itinerary guides meet word floors and appear in sitemap', () => {
   const entries = sitemap();
   const urls = new Set(entries.map((entry) => entry.url));
+
+  expect(
+    urls.has('https://leclosdupetitsaintthomas.com/actualites'),
+    'sitemap missing https://leclosdupetitsaintthomas.com/actualites'
+  ).toBe(true);
 
   for (const slug of HOUSING_INTENT_SLUGS) {
     const canonicalUrl = `https://leclosdupetitsaintthomas.com/${slug}`;

@@ -15,6 +15,7 @@ const STATIC_PATHS = [
   '/gallery',
   '/contact',
   '/book',
+  '/actualites',
   '/privacy-policy',
   '/terms-conditions',
   '/contrat',

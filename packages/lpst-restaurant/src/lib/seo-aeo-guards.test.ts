@@ -143,6 +143,7 @@ test('public/llms.txt matches ground-truth hours, prices, sister facts, and guid
     '12 guests',
     '19 guests',
     'https://leclosdupetitsaintthomas.com/',
+    'https://lepetitsaintthomas.com/actualites',
     ...RESTAURANT_INTENT_SLUGS.map(
       (slug) => `https://lepetitsaintthomas.com/${slug}`
     ),
@@ -252,6 +253,11 @@ test('server-rendered /menu and /takeaway catalogs meet the 500-word floor in FR
 test('all intent & synergy pages meet word floors, have spaced H1 titles, and appear in sitemap', () => {
   const entries = sitemap();
   const urls = new Set(entries.map((entry) => entry.url));
+
+  expect(
+    urls.has('https://lepetitsaintthomas.com/actualites'),
+    'sitemap missing https://lepetitsaintthomas.com/actualites'
+  ).toBe(true);
 
   for (const slug of RESTAURANT_INTENT_SLUGS) {
     const canonicalUrl = `https://lepetitsaintthomas.com/${slug}`;

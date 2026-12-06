@@ -168,6 +168,9 @@ export const SiteFooter = () => {
         {/* Credentials */}
         <div className="flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left">
           <div className="text-cream/75 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-light">
+            <Link href="/actualites" className={link}>
+              {t('news')}
+            </Link>
             <Link href="/mentions-legales" className={link}>
               {t('legalNotice')}
             </Link>
@@ -211,49 +214,6 @@ export const SiteFooter = () => {
             </a>
           </p>
         </div>
-
-        <div className="bg-cream/10 h-px w-full" aria-hidden />
-
-        {/* Quiet editorial index */}
-        <nav
-          aria-label="Guides"
-          className="text-cream/45 flex flex-row flex-wrap items-center justify-center gap-x-5 gap-y-1.5 py-6 text-xs font-light md:justify-start"
-        >
-          <Link
-            href="/sejour-gastronomique-vendee"
-            className="hover:text-cream/85 transition-colors"
-          >
-            {t('guideSynergy')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/restaurant-gastronomique-challans"
-            className="hover:text-cream/85 transition-colors"
-          >
-            {t('guideChallans')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/traiteur-mariage-vendee"
-            className="hover:text-cream/85 transition-colors"
-          >
-            {t('guideCatering')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/bon-cadeau-restaurant-vendee"
-            className="hover:text-cream/85 transition-colors"
-          >
-            {t('guideGiftBox')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/restaurant-gastronomique-noirmoutier-nantes"
-            className="hover:text-cream/85 transition-colors"
-          >
-            {t('guideNoirmoutier')}
-          </Link>
-        </nav>
       </div>
     </footer>
   );

@@ -19,6 +19,7 @@ const ROUTES: {
   { changeFrequency: 'monthly', path: '/about', priority: 0.8 },
   { changeFrequency: 'monthly', path: '/offer', priority: 0.7 },
   { changeFrequency: 'monthly', path: '/takeaway', priority: 0.7 },
+  { changeFrequency: 'weekly', path: '/actualites', priority: 0.8 },
   {
     changeFrequency: 'monthly',
     path: '/sejour-gastronomique-vendee',

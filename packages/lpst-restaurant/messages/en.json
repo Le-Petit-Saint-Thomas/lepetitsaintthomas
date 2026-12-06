@@ -13,7 +13,6 @@
     "about": "About",
     "restaurant": "Restaurant",
     "catering": "Catering",
-    "gastronomicStay": "Culinary Stay",
     "housing": "Accommodation",
     "menu": "Menu",
     "offer": "Gift",
@@ -37,11 +36,7 @@
     "manageCookies": "Manage cookies",
     "design": "Design",
     "credit": "© Built by:",
-    "guideSynergy": "Gastronomic stay Vendée",
-    "guideChallans": "Fine dining near Challans",
-    "guideCatering": "Wedding catering Vendée",
-    "guideGiftBox": "Dining gift vouchers",
-    "guideNoirmoutier": "Nantes & Noirmoutier dining"
+    "news": "News & Guides"
   },
   "newsletter": {
     "blurb": "Sign up so you don't miss any of our news.",
