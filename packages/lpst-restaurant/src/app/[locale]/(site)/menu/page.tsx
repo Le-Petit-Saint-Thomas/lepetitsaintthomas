@@ -2,8 +2,11 @@ import type { Metadata } from 'next';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { JsonLd } from '@/components/json-ld';
+import { MenuCatalog } from '@/components/menu-catalog';
 import { MenuSection } from '@/components/menu-section';
 import { buildAlternates } from '@/config/seo';
+import { menuSchema } from '@/lib/structured-data';
 
 export const generateMetadata = async ({
   params,
@@ -31,11 +34,13 @@ const MenuPage = async ({
 
   return (
     <>
+      <JsonLd data={menuSchema(locale)} />
       <Breadcrumbs
         locale={locale}
         items={[{ name: t('meta.title'), path: '/menu' }]}
       />
       <MenuSection />
+      <MenuCatalog locale={locale} />
     </>
   );
 };

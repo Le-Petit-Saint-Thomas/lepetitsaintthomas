@@ -1,7 +1,10 @@
 // schema.org JSON-LD builders. The Restaurant node is the primary entity for
 // the site (a FoodEstablishment/LocalBusiness subtype); WebSite ties the domain
 // to it, and BreadcrumbList powers breadcrumb rich results on inner pages.
+import { localizedUrl } from '@/config/seo';
 import { SITE_URL, SITE_NAME, toAbsoluteUrl } from '@/config/site';
+import { getRestaurantMenuData, getTakeawayMenuData } from '@/content/menus';
+import type { MenuCourseSection } from '@/content/menus';
 
 export const RESTAURANT_ID = `${SITE_URL}/#restaurant`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
@@ -107,3 +110,71 @@ export const breadcrumbSchema = (items: { name: string; url: string }[]) => ({
     position: i + 1,
   })),
 });
+
+const toOfferNode = (price: number | undefined) =>
+  price === undefined
+    ? undefined
+    : {
+        '@type': 'Offer',
+        price: price.toFixed(2),
+        priceCurrency: 'EUR',
+      };
+
+const toMenuItemNode = (dish: MenuCourseSection['items'][number]) => ({
+  '@type': 'MenuItem',
+  description: dish.description,
+  name: dish.name,
+  offers: toOfferNode(dish.price),
+});
+
+const toMenuSectionNode = (section: MenuCourseSection) => ({
+  '@type': 'MenuSection',
+  description: section.description,
+  hasMenuItem: section.items.map(toMenuItemNode),
+  name: section.name,
+  offers: toOfferNode(section.price),
+});
+
+/** Schema.org Menu / MenuSection / MenuItem node for /menu. */
+export const menuSchema = (locale: string) => {
+  const catalog = getRestaurantMenuData(locale);
+
+  return {
+    '@context': 'https://schema.org',
+    '@id': `${localizedUrl(locale, '/menu')}#menu`,
+    '@type': 'Menu',
+    hasMenuSection: [
+      ...catalog.setMenus.map(toMenuSectionNode),
+      ...catalog.aLaCarteSections.map(toMenuSectionNode),
+    ],
+    inLanguage: locale === 'en' ? 'en-GB' : 'fr-FR',
+    mainEntityOfPage: localizedUrl(locale, '/menu'),
+    name:
+      locale === 'en'
+        ? 'Seasonal Menu — Le Petit Saint Thomas'
+        : 'La Carte de saison — Le Petit Saint Thomas',
+    url: localizedUrl(locale, '/menu'),
+  };
+};
+
+/** Schema.org Menu / MenuSection / MenuItem node for /takeaway. */
+export const takeawayMenuSchema = (locale: string) => {
+  const catalog = getTakeawayMenuData(locale);
+
+  return {
+    '@context': 'https://schema.org',
+    '@id': `${localizedUrl(locale, '/takeaway')}#menu`,
+    '@type': 'Menu',
+    hasMenuSection: [
+      ...catalog.regularSections.map(toMenuSectionNode),
+      ...catalog.festiveSections.map(toMenuSectionNode),
+    ],
+    inLanguage: locale === 'en' ? 'en-GB' : 'fr-FR',
+    mainEntityOfPage: localizedUrl(locale, '/takeaway'),
+    name:
+      locale === 'en'
+        ? 'Takeaway Menu — Le Petit Saint Thomas'
+        : 'Plats à emporter — Le Petit Saint Thomas',
+    url: localizedUrl(locale, '/takeaway'),
+  };
+};
