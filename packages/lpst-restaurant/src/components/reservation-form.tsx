@@ -15,6 +15,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { Link } from '@/i18n/navigation';
 import { toParisIso } from '@/lib/arrival-date';
 import { isEmail } from '@/lib/email';
 
@@ -235,6 +236,11 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
   };
 
   if (status === 'ok') {
+    const closBookUrl =
+      dateLocale === 'en-GB'
+        ? 'https://leclosdupetitsaintthomas.com/en/book'
+        : 'https://leclosdupetitsaintthomas.com/book';
+
     return (
       <div className={cn(bg, 'bg-cover bg-center px-5 py-16 lg:py-24')}>
         <div className="mx-auto max-w-3xl bg-white/85 p-10 text-center backdrop-blur">
@@ -244,6 +250,30 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
           <p className="font-barlow text-foreground/80 mt-4 text-[15px] leading-relaxed font-light">
             {t(`${variant}.success`)}
           </p>
+          <div className="border-primary/20 bg-cream/60 mt-8 border p-6 text-left">
+            <p className="text-primary font-serif text-xl italic">
+              {t('stayCrossSell.title')}
+            </p>
+            <p className="font-barlow text-foreground/80 mt-2 text-sm leading-relaxed font-light">
+              {t('stayCrossSell.body')}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link
+                href="/sejour-gastronomique-vendee"
+                className="border-primary bg-primary font-barlow hover:text-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
+              >
+                {t('stayCrossSell.guideCta')}
+              </Link>
+              <a
+                href={closBookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="border-primary text-primary font-barlow hover:bg-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.14em] uppercase transition-colors duration-300 hover:text-white"
+              >
+                {t('stayCrossSell.closCta')}
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -467,6 +497,19 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
             </button>
           </div>
         </form>
+
+        <div className="border-primary/20 mt-8 border-t pt-6 text-center">
+          <p className="font-barlow text-foreground/80 text-sm font-light">
+            {t('stayCrossSell.inlineLead')}{' '}
+            <Link
+              href="/sejour-gastronomique-vendee"
+              className="text-primary font-medium underline underline-offset-4"
+            >
+              {t('stayCrossSell.guideCta')}
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </div>
   );

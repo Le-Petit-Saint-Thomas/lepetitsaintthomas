@@ -26,6 +26,13 @@
     "success": "Votre demande de devis a bien été envoyée. Nous vous recontacterons prochainement."
   },
   "thanks": "Merci !",
+  "stayCrossSell": {
+    "title": "Et si vous prolongiez le dîner par une nuit à pied ?",
+    "body": "À quelques pas du restaurant, Le Clos du Petit Saint Thomas (16 Grand Rue, La Garnache) vous accueille dans deux maisons du XVIIᵉ siècle classées 4 étoiles (7, 12 ou 19 couchages) avec patio clos de 150 m², sauna finlandais et bain nordique au feu de bois.",
+    "inlineLead": "Envie d'un week-end complet sans reprendre la voiture ?",
+    "guideCta": "Découvrir notre séjour gastronomique en Vendée",
+    "closCta": "Voir les disponibilités du Clos"
+  },
   "submitting": "Envoi…",
   "error": "Nous n'avons pas pu enregistrer votre demande. Merci de nous contacter par téléphone ou directement par mail.",
   "fields": {

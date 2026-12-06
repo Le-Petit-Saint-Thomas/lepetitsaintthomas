@@ -21,6 +21,11 @@ const ROUTES: {
   { changeFrequency: 'monthly', path: '/takeaway', priority: 0.7 },
   {
     changeFrequency: 'monthly',
+    path: '/sejour-gastronomique-vendee',
+    priority: 0.9,
+  },
+  {
+    changeFrequency: 'monthly',
     path: '/restaurant-gastronomique-challans',
     priority: 0.8,
   },

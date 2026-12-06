@@ -1,11 +1,12 @@
 'use client';
 
 import { useTurnstile } from 'lpst-ui/components/turnstile';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
+import { Link } from '@/i18n/navigation';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -50,6 +51,7 @@ const FormField = ({
 );
 
 export const ContactForm = () => {
+  const locale = useLocale();
   const tf = useTranslations('form');
   const tc = useTranslations('common');
 
@@ -120,14 +122,42 @@ export const ContactForm = () => {
   };
 
   if (status === 'success') {
+    const restaurantBookUrl =
+      locale === 'en'
+        ? 'https://lepetitsaintthomas.com/en/booking'
+        : 'https://lepetitsaintthomas.com/booking';
+
     return (
-      <output className="flex flex-col gap-[14px]" aria-live="polite">
+      <output className="flex flex-col gap-[18px]" aria-live="polite">
         <h3 className="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
           {tf('successTitle')}
         </h3>
         <p className="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
           {tf('successBody')}
         </p>
+        <div className="border-ink/15 flex flex-col gap-[10px] border-t pt-[16px]">
+          <p className="text-cream-4 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+            {tf('successDiningCrossSell')}
+          </p>
+          <div className="flex flex-wrap gap-[20px]">
+            <Link
+              href="/sejour-gastronomique-vendee"
+              className="text-ink inline-block w-fit font-sans text-[12px] leading-[13px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+            >
+              <MxpSlideUnderline>{tf('successSynergyCta')}</MxpSlideUnderline>
+            </Link>
+            <a
+              href={restaurantBookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ink inline-block w-fit font-sans text-[12px] leading-[13px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+            >
+              <MxpSlideUnderline>
+                {tf('successRestaurantCta')}
+              </MxpSlideUnderline>
+            </a>
+          </div>
+        </div>
       </output>
     );
   }

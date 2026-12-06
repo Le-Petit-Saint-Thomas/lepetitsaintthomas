@@ -13,6 +13,7 @@
     "menu": "Menu",
     "stayConnected": "Stay connected",
     "bookNow": "Book",
+    "gastronomicStay": "Culinary Stay",
     "restaurant": "Restaurant",
     "restaurantName": "Le Petit Saint Thomas",
     "restaurantAria": "Le Petit Saint Thomas restaurant (opens the restaurant website)"
@@ -39,6 +40,7 @@
     "privacy": "Legal notice",
     "manageCookies": "Cookies",
     "rights": "© 2026 Le Clos du Petit Saint Thomas. All rights reserved.",
+    "guideSynergy": "Gastronomic stay Vendée",
     "guideGroup": "Group gîte Vendée (19 guests)",
     "guideWellness": "Sauna & Nordic bath gîte",
     "guideSeminar": "Seminars & private hire",
@@ -124,6 +126,9 @@
     "sending": "Sending…",
     "successTitle": "Message sent",
     "successBody": "Thank you for your message. We'll get back to you shortly.",
+    "successDiningCrossSell": "Planning to walk to dinner during your stay? Remember to reserve your table at sister Michelin Bib Gourmand restaurant Le Petit Saint Thomas.",
+    "successSynergyCta": "Explore our gastronomic stay",
+    "successRestaurantCta": "Book a table at Le Petit Saint Thomas",
     "errorBody": "Something went wrong. Please try again or email us directly.",
     "requiredError": "Please fill in all required fields."
   }

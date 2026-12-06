@@ -13,6 +13,7 @@
     "menu": "Menu",
     "stayConnected": "Restons en contact",
     "bookNow": "Réserver",
+    "gastronomicStay": "Séjour gastro",
     "restaurant": "Restaurant",
     "restaurantName": "Le Petit Saint Thomas",
     "restaurantAria": "Restaurant Le Petit Saint Thomas (ouvre le site du restaurant)"
@@ -39,6 +40,7 @@
     "privacy": "Mentions légales",
     "manageCookies": "Cookies",
     "rights": "© 2026 Le Clos du Petit Saint Thomas. Tous droits réservés.",
+    "guideSynergy": "Séjour gastronomique Vendée",
     "guideGroup": "Grand gîte groupe Vendée",
     "guideWellness": "Gîte sauna & bain nordique",
     "guideSeminar": "Séminaire & privatisation",
@@ -124,6 +126,9 @@
     "sending": "Envoi…",
     "successTitle": "Message envoyé",
     "successBody": "Merci pour votre message. Nous revenons vers vous au plus vite.",
+    "successDiningCrossSell": "Vous prévoyez de dîner à pied durant votre séjour ? Pensez aussi à réserver votre table au restaurant Bib Gourmand Michelin Le Petit Saint Thomas.",
+    "successSynergyCta": "Découvrir le séjour gastronomique",
+    "successRestaurantCta": "Réserver une table au Petit Saint Thomas",
     "errorBody": "Une erreur est survenue. Réessayez ou écrivez-nous directement par e-mail.",
     "requiredError": "Merci de remplir tous les champs requis."
   }

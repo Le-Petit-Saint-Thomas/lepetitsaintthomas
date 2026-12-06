@@ -161,6 +161,12 @@ export const Footer = () => {
           className="flex flex-wrap items-center justify-center gap-x-[28px] gap-y-[10px] py-[4px] lg:justify-start"
         >
           <Link
+            href="/sejour-gastronomique-vendee"
+            className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+          >
+            <MxpSlideUnderline>{t('guideSynergy')}</MxpSlideUnderline>
+          </Link>
+          <Link
             href="/grand-gite-groupe-vendee"
             className="text-ink inline-block font-sans text-[12px] leading-[14px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
           >

@@ -142,6 +142,19 @@ export const Nav = () => {
             only: on phones the top bar is too tight, so it moves into the
             slide-out menu as its own category (see below).
           */}
+          <Link
+            href="/sejour-gastronomique-vendee"
+            onClick={() => setOpen(false)}
+            className="hidden font-sans text-[12px] leading-[12px] font-semibold tracking-[0.02em] uppercase lg:flex lg:text-[14px]"
+          >
+            <SlideUnderline>{tn('gastronomicStay')}</SlideUnderline>
+          </Link>
+
+          <span
+            aria-hidden
+            className="hidden h-[14px] w-px bg-current opacity-30 lg:block lg:h-[16px]"
+          />
+
           <a
             href={RESTAURANT_URL}
             aria-label={tn('restaurantAria')}
@@ -276,6 +289,15 @@ export const Nav = () => {
                   {tn('restaurant')}
                 </p>
                 <ul className="flex flex-col items-start gap-[15px]">
+                  <li>
+                    <Link
+                      href="/sejour-gastronomique-vendee"
+                      onClick={() => setOpen(false)}
+                      className="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase"
+                    >
+                      <SlideUnderline>{tn('gastronomicStay')}</SlideUnderline>
+                    </Link>
+                  </li>
                   <li>
                     <a
                       href={RESTAURANT_URL}

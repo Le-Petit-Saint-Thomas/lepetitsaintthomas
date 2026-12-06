@@ -11,7 +11,8 @@ export type RestaurantIntentSlug =
   | 'restaurant-gastronomique-challans'
   | 'traiteur-mariage-vendee'
   | 'bon-cadeau-restaurant-vendee'
-  | 'restaurant-gastronomique-noirmoutier-nantes';
+  | 'restaurant-gastronomique-noirmoutier-nantes'
+  | 'sejour-gastronomique-vendee';
 
 export interface IntentTable {
   readonly caption: string;
@@ -729,6 +730,186 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     },
     title: 'Traiteur mariage & réceptions en Vendée et Loire-Atlantique',
   },
+  'sejour-gastronomique-vendee': {
+    breadcrumbName: 'Séjour gastronomique en Vendée',
+    ctaBody:
+      'Composez votre week-end gastronomique en Vendée directement avec David et Magali Bourmaud : réservez votre table au Petit Saint Thomas (ou un coffret cadeau) et choisissez votre maison au Clos du Petit Saint Thomas à quelques pas.',
+    ctaHeading: 'Réserver votre séjour gastronomique à La Garnache',
+    ctas: [
+      {
+        href: '/booking',
+        label: 'Réserver une table',
+        primary: true,
+      },
+      {
+        external: true,
+        href: 'https://leclosdupetitsaintthomas.com/book',
+        label: 'Réserver votre séjour au Clos',
+      },
+      {
+        href: '/offer',
+        label: 'Offrir un coffret cadeau',
+      },
+    ],
+    directAnswer:
+      'À La Garnache (Nord-Ouest Vendée, à 6 min de Challans et 30 min de Noirmoutier), Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur) et Le Clos du Petit Saint Thomas (deux maisons de bourg du XVIIᵉ siècle classées 4 étoiles, 7, 12 ou 19 couchages, patio clos de 150 m², sauna finlandais et bain nordique au feu de bois) forment le seul duo vendéen réunissant table Michelin et grand gîte de charme avec chef/traiteur sur place, à quelques pas l’un de l’autre.',
+    directAnswerLabel: 'L’essentiel · Table Michelin + Gîte 4★ en Vendée',
+    eyebrow: 'Table Bib Gourmand + Gîtes 4★ à pied · La Garnache, Vendée',
+    faqHeading:
+      'Questions fréquentes — Week-end & séjour gastronomique en Vendée',
+    faqs: [
+      {
+        a: 'Le Petit Saint Thomas (25 rue de Lattre de Tassigny) et Le Clos du Petit Saint Thomas (16 Grand Rue) se situent dans le même bourg historique de La Garnache, à quelques pas l’un de l’autre. Vous rejoignez votre dîner gastronomique et rentrez dormir à pied, sans reprendre la voiture après les accords mets et vins.',
+        q: 'À quelle distance du restaurant se trouve l’hébergement Le Clos du Petit Saint Thomas ?',
+      },
+      {
+        a: 'Oui. C’est la singularité de notre maison : vous pouvez dîner en salle au Petit Saint Thomas (mercredi au samedi midi et soir, dimanche midi ; menus de 25 € à 63 €) ET commander pour le reste du séjour nos petits déjeuners maison (12 € ou 19 €), apéritifs et huîtres vendéennes (36 €), cocottes mijotées (20 € à 75 €), plancha bio (120 €) ou prestations traiteur sur mesure livrées directement dans le patio ou la salle à manger du Clos.',
+        q: 'Peut-on profiter d’un chef ou de repas gastronomiques livrés directement dans le gîte ?',
+      },
+      {
+        a: 'Contrairement à un hôtel classique ou à un grand château où vous réservez des chambres séparées, Le Clos vous offre la privatisation d’une véritable maison de charme du XVIIᵉ siècle au cœur du bourg : L’Atelier d’Artistes jusqu’à 7 personnes (2 chambres, bain nordique au feu de bois), La Villa Arty jusqu’à 12 personnes (4 chambres, sauna finlandais, salle à manger 30 couverts) ou le Clos entier jusqu’à 19 personnes (6 chambres, 7 salles de bain, patio clos de 150 m²).',
+        q: 'En quoi un séjour au Petit Saint Thomas diffère-t-il d’un hôtel-restaurant gastronomique classique en Vendée ?',
+      },
+      {
+        a: 'Oui : vous pouvez associer un coffret cadeau du restaurant (Saint Thomas 107 €, Maraîchin 147 €, Découverte 5 services 167 € ou Sur Mesure, valables 1 an) à une ou plusieurs nuitées au Clos du Petit Saint Thomas pour un anniversaire, un mariage, Noël ou une escapade entre amis.',
+        q: 'Peut-on offrir un week-end gastronomique complet avec restaurant et hébergement ?',
+      },
+      {
+        a: 'La Garnache est idéalement placée pour rayonner en Nord-Ouest Vendée : 6 min de Challans, 10 min de Sallertaine, 20 min des plages de Saint-Jean-de-Monts, 25 min de Saint-Gilles-Croix-de-Vie, 30 min de l’île de Noirmoutier et du Passage du Gois, 45 min de Nantes et 1 h du Puy du Fou.',
+        q: 'Quelles excursions associer à un week-end gastronomique à La Garnache ?',
+      },
+      {
+        a: 'Réservez votre table en ligne sur lepetitsaintthomas.com/booking (ou au 02 51 49 05 99) et vérifiez les disponibilités des gîtes sur leclosdupetitsaintthomas.com/book. Pour un groupe, un séminaire ou un programme sur mesure avec repas livrés, notre équipe familiale coordonne tout en un seul échange.',
+        q: 'Comment réserver ensemble la table au Petit Saint Thomas et le séjour au Clos ?',
+      },
+    ],
+    gallery: [
+      {
+        alt: 'Assiette gastronomique de saison servie au Petit Saint Thomas à La Garnache',
+        caption:
+          'Menu Découverte 5 services (60 €) ou Terre Mer (63 €) à table',
+        src: '/photos/restaurant/dish.jpg',
+      },
+      {
+        alt: 'Le Clos du Petit Saint Thomas, deux maisons du XVIIe siècle à quelques pas du restaurant',
+        caption: 'Le Clos 4★ à pied du restaurant : 7, 12 ou 19 couchages',
+        src: '/photos/home/housing-card.jpg',
+      },
+      {
+        alt: 'David et Magali Bourmaud, restaurateurs et hôtes à La Garnache depuis 2001',
+        caption: 'L’accueil familial de David & Magali Bourmaud depuis 2001',
+        src: '/photos/home/david-magali.jpg',
+      },
+    ],
+    heroAlt:
+      'Séjour gastronomique en Vendée : table Bib Gourmand Le Petit Saint Thomas et gîtes 4 étoiles Le Clos à La Garnache',
+    heroImage: '/photos/restaurant/carousel-veranda.jpg',
+    metaDescription:
+      'Week-end gastronomique en Vendée : table Bib Gourmand Michelin Le Petit Saint Thomas + gîtes 4★ Le Clos (7 à 19 pers., sauna, bain nordique, patio 150 m²) à pied à La Garnache.',
+    metaTitle:
+      'Séjour gastronomique en Vendée : restaurant Michelin & gîte 4★ — Le Petit Saint Thomas',
+    path: '/sejour-gastronomique-vendee',
+    relatedLinks: [
+      {
+        description:
+          'Consultez tous nos menus de saison (25 € à 63 €) et notre carte 100 % fait-maison.',
+        href: '/menu',
+        title: 'La carte & les menus',
+      },
+      {
+        description:
+          'Coffrets cadeaux gastronomiques pour 2 personnes à 107 €, 147 €, 167 € ou Sur Mesure.',
+        href: '/bon-cadeau-restaurant-vendee',
+        title: 'Offrir un bon cadeau',
+      },
+      {
+        description:
+          'Notre brigade traiteur cuisine aussi pour vos mariages, cousinades et séminaires en Vendée.',
+        href: '/traiteur-mariage-vendee',
+        title: 'Traiteur mariage & réceptions',
+      },
+    ],
+    sections: [
+      {
+        heading:
+          'Une alternative intime et privative aux hôtels gastronomiques de Vendée',
+        paragraphs: [
+          'En Vendée, rares sont les adresses qui permettent de vivre une véritable expérience gastronomique distinguée au Guide Michelin sans reprendre la route après le dîner. À La Garnache, David et Magali Bourmaud — aux commandes du Petit Saint Thomas depuis 2001, distingué Bib Gourmand Michelin et Maître Restaurateur — ont imaginé un concept unique dans le département : associer leur table 100 % fait-maison à deux maisons de bourg du XVIIᵉ siècle rénovées par des architectes, classées Meublé de Tourisme 4 étoiles, situées à quelques pas seulement.',
+          'Plutôt que des chambres d’hôtel anonymes dans un grand complexe touristique, Le Clos du Petit Saint Thomas vous ouvre un refuge entier, chaleureux et architectural, autour d’un patio clos et paysager de 150 m² sans aucun vis-à-vis. Que vous voyagiez en couple avec des amis, en famille élargie ou en comité de direction (7 couchages dans L’Atelier d’Artistes, 12 dans La Villa Arty ou jusqu’à 19 en réunissant les deux bâtisses), vous profitez d’une maison rien que pour vous et de la signature culinaire du chef du petit déjeuner au dîner.',
+        ],
+      },
+      {
+        bullets: [
+          'Dîner au restaurant à pied : rejoignez le 25 rue de Lattre de Tassigny depuis le 16 Grand Rue sans voiture, et laissez-vous guider par la cave de Magali Bourmaud.',
+          'Cuisine 100 % fait-maison de saison : criées vendéennes (Les Sables-d’Olonne, Saint-Gilles-Croix-de-Vie), huîtres de L’Époids, maraîchers bio de La Garnache et du Marais Breton.',
+          'Six menus clairs : Business 25 € (mer–ven midi), Petit Saint Thomas 35 €, Maraîchin 50 €, Découverte 5 services 60 €, Terre Mer 63 € et Enfant 17 €.',
+          'Zéro contrainte culinaire au gîte : paniers petit déjeuner maison (12 € / 19 €) déposés le matin, planches et huîtres vendéennes (36 €), cocottes mijotées (20 € à 75 €) et plancha bio prête à griller (120 €).',
+        ],
+        heading:
+          'Restaurant Michelin le soir, gîte avec chef et traiteur sur place le lendemain',
+        paragraphs: [
+          'Ce qui rend le duo Petit Saint Thomas + Le Clos véritablement inimitable en Vendée, c’est la fluidité entre la table gastronomique et la vie dans le gîte. Un soir, vous vous installez sous la verrière lumineuse du restaurant pour déguster un Menu Découverte en cinq services ou un Menu Terre Mer ; le lendemain midi ou soir, vous prolongez le plaisir en chaussons autour de la table de 30 couverts de La Villa Arty ou sur le brasero du patio avec nos cocottes, nos huîtres ouvertes et nos desserts maison préparés dans nos cuisines.',
+          'Pour un anniversaire, une cousinade ou un séminaire résidentiel, nous organisons également sur place une dégustation de vins privée avec Sarah (dès 30 €/pers., 2 à 18 convives), un massage énergétique aux huiles bio avec Laurence (65 € l’heure) ou une séance de Pilates et coaching sportif avec Layla (40 € solo / 55 € en groupe).',
+        ],
+      },
+      {
+        heading:
+          'Bien-être nordique et escapades entre Noirmoutier, plages et Puy du Fou',
+        paragraphs: [
+          'Un week-end gastronomique réussi se savoure aussi entre les repas. Au Clos, l’après-midi se partage entre le sauna finlandais 4 places aménagé dans l’ancien four à pain de La Villa Arty et le bain nordique chauffé au feu de bois (4 à 6 places) installé sous le sureau du patio clos de 150 m². Le contraste entre la chaleur du bois, la sérénité des vieilles pierres du XVIIᵉ siècle et les embruns de la côte vendéenne crée une parenthèse hors du temps toute l’année — y compris en automne et en hiver.',
+          'Côté découvertes, La Garnache occupe un carrefour privilégié du Nord-Ouest vendéen : Challans est à 6 min, le village d’artisans de Sallertaine à 10 min, les plages de Saint-Jean-de-Monts à 20 min, Saint-Gilles-Croix-de-Vie à 25 min, le Passage du Gois et l’île de Noirmoutier à 30 min, Nantes et son aéroport à 45 min, et le Puy du Fou à 1 h. Vous alternez ainsi iodé, patrimoine et grande cuisine dans un rayon court, sans jamais subir l’agitation des stations balnéaires.',
+        ],
+      },
+      {
+        heading:
+          'Comment composer votre week-end gastronomique ou votre coffret sur mesure ?',
+        paragraphs: [
+          'Le restaurant est ouvert du mercredi au samedi midi (12h15–13h45) et soir (19h30–21h00), ainsi que le dimanche midi (12h15–13h45) — fermé lundi et mardi. Pour profiter pleinement de la table durant votre séjour au Clos, nous recommandons un séjour du vendredi au dimanche (ou du mercredi au vendredi hors saison) et de réserver votre table en même temps que votre hébergement.',
+          'Vous souhaitez offrir ce séjour ou privatiser l’ensemble pour un événement familial ou un comité de direction ? Contactez directement notre équipe au 02 51 49 05 99 : nous coordonnons votre table, votre maison au Clos, vos paniers petits déjeuners et vos repas livrés en une seule organisation simple et personnalisée.',
+        ],
+      },
+    ],
+    sisterCallout: {
+      body: 'Découvrez en détail le volet hébergement de votre escapade gastronomique sur le site du Clos du Petit Saint Thomas : plans des maisons (7, 12 ou 19 couchages), sauna finlandais, bain nordique au feu de bois et carte complète des repas livrés.',
+      ctaLabel: 'Voir le séjour côté Le Clos (4★)',
+      heading:
+        'Explorer le séjour gastronomique côté Le Clos du Petit Saint Thomas',
+      href: 'https://leclosdupetitsaintthomas.com/sejour-gastronomique-vendee',
+    },
+    table: {
+      caption:
+        'Exemple d’un week-end gastronomique et bien-être à La Garnache (table + hébergement 4★)',
+      headers: ['Temps fort', 'Expérience proposée', 'Repères pratiques'],
+      rows: [
+        [
+          'Vendredi après-midi',
+          'Arrivée au Clos (15h00), installation, bain nordique au feu de bois & sauna finlandais',
+          '16 Grand Rue · 7, 12 ou 19 pers. · Patio clos 150 m²',
+        ],
+        [
+          'Vendredi soir',
+          'Apéritif & huîtres vendéennes (36 €) ou cocotte mijotée (75 €) livrés directement au Clos',
+          'Commandé avant 12h la veille · Zéro cuisine à faire',
+        ],
+        [
+          'Samedi matin & journée',
+          'Panier petit déjeuner maison (12 €/19 €), excursion à Noirmoutier (30 min) ou plages (20 min)',
+          'Livré au Clos à 8h, 9h ou 10h · Retour au calme au patio',
+        ],
+        [
+          'Samedi soir',
+          'Dîner gastronomique à pied au Petit Saint Thomas (Menu Maraîchin 50 €, Découverte 60 € ou Terre Mer 63 €)',
+          '25 rue de Lattre de Tassigny · 19h30–21h00 · Retour à pied',
+        ],
+        [
+          'Dimanche matin & midi',
+          'Dégustation de vins privée (dès 30 €), massage (65 €) ou déjeuner du dimanche au restaurant',
+          'Départ 10h00 (flexible selon dispo) · Déjeuner 12h15–13h45',
+        ],
+      ],
+    },
+    title: 'Séjour gastronomique en Vendée : table Michelin & gîte 4★',
+  },
 };
 
 const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
@@ -1383,6 +1564,184 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     },
     title: 'Wedding & corporate catering in Vendée and Loire-Atlantique',
   },
+  'sejour-gastronomique-vendee': {
+    breadcrumbName: 'Gastronomic Stay in Vendée',
+    ctaBody:
+      'Build your culinary weekend in Vendée directly with David and Magali Bourmaud: reserve your table (or gift box) at Le Petit Saint Thomas and pair it with a private 4-star heritage house at Le Clos steps away.',
+    ctaHeading: 'Plan your gastronomic getaway in La Garnache, Vendée',
+    ctas: [
+      {
+        href: '/booking',
+        label: 'Book a table',
+        primary: true,
+      },
+      {
+        external: true,
+        href: 'https://leclosdupetitsaintthomas.com/en/book',
+        label: 'Book your stay at Le Clos',
+      },
+      {
+        href: '/offer',
+        label: 'Order a dining gift box',
+      },
+    ],
+    directAnswer:
+      'In La Garnache (North-West Vendée, 6 min from Challans, 30 min from Noirmoutier, 45 min from Nantes), Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) and sister property Le Clos du Petit Saint Thomas (two 4-star 17th-century townhouses sleeping 7, 12 or 19 around a private 150 m² enclosed patio with Finnish sauna & wood-fired Nordic bath) are Vendée’s only Michelin table paired with a private heritage gîte and on-site chef catering steps apart.',
+    directAnswerLabel: 'Quick overview · Michelin dining + 4★ heritage stay',
+    eyebrow: 'Michelin Bib Gourmand Dining + 4★ Heritage Stay · Vendée, France',
+    faqHeading:
+      'Frequently asked questions — Gastronomic stays & Michelin dining in Vendée',
+    faqs: [
+      {
+        a: 'Le Petit Saint Thomas (25 rue de Lattre de Tassigny) and Le Clos du Petit Saint Thomas (16 Grand Rue) are both in the historic village centre of La Garnache, just a short walk apart. You can walk to dinner, enjoy Magali Bourmaud’s wine pairings freely, and stroll straight back to your private house.',
+        q: 'How close is the accommodation Le Clos du Petit Saint Thomas to the restaurant?',
+      },
+      {
+        a: 'Yes. Alongside dining in the restaurant (Wednesday–Saturday lunch & dinner, Sunday lunch; set menus from €25 to €63), our kitchen delivers homemade breakfast baskets (€12 or €19), Vendée oysters (€36 for ~30), charcuterie & cheese boards (€50), slow-cooked cocottes (€20–€75), organic plancha platters (€120) and bespoke catering straight to Le Clos.',
+        q: 'Can we have chef-prepared meals delivered directly to the gîte?',
+      },
+      {
+        a: 'Instead of booking individual rooms inside a large château hotel, Le Clos gives your group exclusive use of renovated 17th-century townhouses in the village centre: L’Atelier d’Artistes (up to 7 guests, 2 bedrooms, wood-fired Nordic bath), La Villa Arty (up to 12 guests, 4 bedrooms, 4-seat Finnish sauna, 30-seat dining room) or the full Clos (up to 19 guests, 6 bedrooms, 7 bathrooms, private 150 m² enclosed patio).',
+        q: 'How is a stay here different from a standard French restaurant-with-rooms or château hotel?',
+      },
+      {
+        a: 'Yes. You can combine a restaurant gift box (Saint Thomas €107, Maraîchin €147, 5-course Découverte €167 or Custom amount, valid 1 year) with nights at Le Clos for an anniversary, milestone birthday or gourmet retreat.',
+        q: 'Can we gift a combined gastronomic dining and stay experience?',
+      },
+      {
+        a: 'La Garnache sits at the crossroads of North-West Vendée: 6 min to Challans, 20 min to Saint-Jean-de-Monts beaches, 25 min to Saint-Gilles-Croix-de-Vie, 30 min to Île de Noirmoutier and the Passage du Gois, 45 min to Nantes & Nantes Atlantique Airport, and 1 h to Puy du Fou.',
+        q: 'What coastal and cultural highlights are nearby for a French culinary weekend?',
+      },
+      {
+        a: 'Reserve your table at lepetitsaintthomas.com/en/booking (or call +33 2 51 49 05 99) and check live gîte dates at leclosdupetitsaintthomas.com/en/book. For private groups or bespoke weekends with delivered meals, our family team coordinates both sides together.',
+        q: 'How do we book the restaurant and the gîte together?',
+      },
+    ],
+    gallery: [
+      {
+        alt: 'Seasonal Michelin Bib Gourmand dish served at Le Petit Saint Thomas in La Garnache, Vendée',
+        caption:
+          '5-course Découverte (€60) & Terre Mer (€63) menus in the dining room',
+        src: '/photos/restaurant/dish.jpg',
+      },
+      {
+        alt: 'Le Clos du Petit Saint Thomas 4-star 17th-century houses steps from the restaurant',
+        caption: '4★ heritage townhouses steps away: 7, 12 or 19 guests',
+        src: '/photos/home/housing-card.jpg',
+      },
+      {
+        alt: 'David and Magali Bourmaud, chef and hosts in La Garnache since 2001',
+        caption: 'Run by David & Magali Bourmaud since 2001',
+        src: '/photos/home/david-magali.jpg',
+      },
+    ],
+    heroAlt:
+      'Gastronomic stay in Vendée France: Michelin Bib Gourmand restaurant Le Petit Saint Thomas paired with 4-star heritage gîtes Le Clos',
+    heroImage: '/photos/restaurant/carousel-veranda.jpg',
+    metaDescription:
+      'Michelin Bib Gourmand restaurant with accommodation in Vendée, France: dine at Le Petit Saint Thomas and stay steps away at 4★ Le Clos (7–19 guests, sauna, Nordic bath, 150 m² patio).',
+    metaTitle:
+      'Gastronomic Stay in Vendée: Michelin Dining & 4★ Gîte — Le Petit Saint Thomas',
+    path: '/sejour-gastronomique-vendee',
+    relatedLinks: [
+      {
+        description:
+          'Browse our full 100% homemade seasonal menus (€25 to €63) and à la carte dishes.',
+        href: '/menu',
+        title: 'Seasonal menus & prices',
+      },
+      {
+        description:
+          'All-inclusive gourmet gift vouchers for two (€107, €147, €167 or custom amount).',
+        href: '/bon-cadeau-restaurant-vendee',
+        title: 'Dining gift boxes',
+      },
+      {
+        description:
+          'Located 30 min from Noirmoutier and 45 min from Nantes Airport — ideal for UK & international travellers.',
+        href: '/restaurant-gastronomique-noirmoutier-nantes',
+        title: 'Dining between Nantes & Noirmoutier',
+      },
+    ],
+    sections: [
+      {
+        heading:
+          'An intimate private-house alternative to Vendée château hotels',
+        paragraphs: [
+          'Travellers searching for a Michelin restaurant with accommodation in Vendée usually face a choice between formal château-hotel rooms or driving home after dinner. In the historic village of La Garnache, chef David Bourmaud and host/sommelier Magali Bourmaud — who have led Le Petit Saint Thomas since 2001, recognised with a Michelin Bib Gourmand and the official French Maître Restaurateur title — created something unique in the region: pairing their 100% homemade fine-dining table with two architect-restored 17th-century 4-star townhouses just steps down the street.',
+          'At Le Clos du Petit Saint Thomas, your party enjoys complete privacy around a walled, landscaped 150 m² enclosed patio with zero overlooking neighbours — never a crowded hotel lobby. Choose L’Atelier d’Artistes (up to 7 guests, 2 bedrooms, wood-fired Nordic bath), La Villa Arty (up to 12 guests, 4 bedrooms, 4-seat Finnish sauna, 30-seat dining room), or privatise the entire Clos for up to 19 guests (6 bedrooms, 7 bathrooms), with Michelin-grade cooking right on your doorstep.',
+        ],
+      },
+      {
+        bullets: [
+          'Walk to and from dinner: stroll from 16 Grand Rue to 25 rue de Lattre de Tassigny with no designated driver required after cellar pairings.',
+          '100% homemade Atlantic & Vendée produce: fish auctions of Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie, L’Époids oysters, organic La Garnache growers and Marais Breton producers.',
+          'Six transparent set menus: Business €25 (Wed–Fri lunch), Petit Saint Thomas €35, Maraîchin €50, 5-course Découverte €60, Terre Mer €63, and Children’s €17.',
+          'Chef-prepared meals delivered straight to Le Clos: homemade breakfast baskets (€12 / €19), ~30 opened Vendée oysters (€36), charcuterie & cheese boards (€50), slow-cooked cocottes (€20–€75) and organic plancha platters (€120).',
+        ],
+        heading:
+          'Fine dining at the restaurant one evening, private chef catering at the gîte the next',
+        paragraphs: [
+          'The real luxury of pairing Le Petit Saint Thomas with Le Clos is effortless gastronomy throughout your stay. Spend Saturday night under our sunlit veranda savouring the 5-course Découverte or Terre Mer menu; then enjoy Friday arrival night or Sunday afternoon gathered around the 30-seat dining table or patio brasero with chef-made cocottes, freshly shucked Vendée oysters and house desserts delivered directly from our kitchen.',
+          'You can also enrich your weekend on site with a private cellar tasting hosted by sommelier Sarah (from €30/guest, 2–18 people), a 1-hour organic-oil energy massage with Laurence (€65), or a private Pilates and fitness session with Layla (€40 solo / €55 group).',
+        ],
+      },
+      {
+        heading:
+          'Nordic wellness and easy coastal excursions from Noirmoutier to Puy du Fou',
+        paragraphs: [
+          'Between meals, unwind inside the 4-seat Finnish sauna built into La Villa Arty’s historic bread-oven room or soak beneath the elderberry tree in the 4–6 seat wood-fired Nordic bath in the 150 m² enclosed patio. Because both properties sit in La Garnache village centre, bakeries, local shops and the restaurant are all reachable on foot.',
+          'For day trips, North-West Vendée unfolds within minutes: Challans market (6 min), artisan craft village Sallertaine (10 min), Saint-Jean-de-Monts Atlantic beaches (20 min), Saint-Gilles-Croix-de-Vie harbour (25 min), Île de Noirmoutier and the tidal Passage du Gois (30 min), Nantes & Nantes Atlantique Airport (45 min — ideal for UK and European weekend breaks), and Puy du Fou theme park (1 hour).',
+        ],
+      },
+      {
+        heading: 'How to plan your culinary weekend in Vendée',
+        paragraphs: [
+          'Le Petit Saint Thomas serves lunch (12:15–13:45) and dinner (19:30–21:00) from Wednesday to Saturday, plus Sunday lunch (12:15–13:45), and is closed Mondays and Tuesdays. We recommend timing your stay from Friday to Sunday — or mid-week Wednesday to Friday — and booking your table alongside your accommodation dates.',
+          'Planning a family gathering, gourmet birthday or executive retreat? Call +33 2 51 49 05 99 or write to us directly: David and Magali’s family team coordinates your table, your house at Le Clos, breakfast baskets and delivered meals in one smooth conversation.',
+        ],
+      },
+    ],
+    sisterCallout: {
+      body: 'Explore the accommodation side of your culinary getaway on Le Clos du Petit Saint Thomas: full house capacities (7, 12 or 19 guests), Finnish sauna, wood-fired Nordic bath and complete on-site delivered meal menus.',
+      ctaLabel: 'View the stay on Le Clos (4★)',
+      heading: 'Discover the culinary stay at sister property Le Clos',
+      href: 'https://leclosdupetitsaintthomas.com/en/sejour-gastronomique-vendee',
+    },
+    table: {
+      caption:
+        'Sample 3-day gastronomic & wellness weekend in La Garnache, Vendée',
+      headers: ['Moment', 'Suggested experience', 'Practical details'],
+      rows: [
+        [
+          'Friday afternoon',
+          'Check in at Le Clos (15:00), wood-fired Nordic bath & Finnish sauna session',
+          '16 Grand Rue · 7, 12 or 19 guests · 150 m² private patio',
+        ],
+        [
+          'Friday evening',
+          'Vendée oysters (€36), sharing boards (€50) or slow-cooked cocottes (€75) delivered to Le Clos',
+          'Order by 12:00 the day before · Zero cooking needed',
+        ],
+        [
+          'Saturday daytime',
+          'Homemade breakfast basket (€12/€19), day trip to Noirmoutier (30 min) or beaches (20 min)',
+          'Delivered at 08:00, 09:00 or 10:00 · Walkable village base',
+        ],
+        [
+          'Saturday evening',
+          'Walk to dinner at Le Petit Saint Thomas (Maraîchin €50, Découverte €60 or Terre Mer €63)',
+          '25 rue de Lattre de Tassigny · 19:30–21:00 · Walk back',
+        ],
+        [
+          'Sunday morning & lunch',
+          'Private wine tasting (from €30), 1h massage (€65) or Sunday lunch at the restaurant',
+          'Check-out 10:00 (flexible on request) · Lunch 12:15–13:45',
+        ],
+      ],
+    },
+    title: 'Gastronomic Stay in Vendée: Michelin Dining & 4★ Heritage Gîte',
+  },
 };
 
 export const RESTAURANT_INTENT_SLUGS: readonly RestaurantIntentSlug[] = [
@@ -1390,6 +1749,7 @@ export const RESTAURANT_INTENT_SLUGS: readonly RestaurantIntentSlug[] = [
   'traiteur-mariage-vendee',
   'bon-cadeau-restaurant-vendee',
   'restaurant-gastronomique-noirmoutier-nantes',
+  'sejour-gastronomique-vendee',
 ];
 
 export const getRestaurantIntentPage = (

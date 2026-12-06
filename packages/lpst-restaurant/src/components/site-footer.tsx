@@ -170,6 +170,9 @@ export const SiteFooter = () => {
           aria-label="Guides"
           className="text-cream/85 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-5 text-xs font-light"
         >
+          <Link href="/sejour-gastronomique-vendee" className={link}>
+            {t('guideSynergy')}
+          </Link>
           <Link href="/restaurant-gastronomique-challans" className={link}>
             {t('guideChallans')}
           </Link>
