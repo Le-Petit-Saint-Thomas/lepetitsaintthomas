@@ -86,7 +86,7 @@ Dear France Today Editorial Team,
 
 Just 45 minutes south of Nantes Airport and 30 minutes from Île de Noirmoutier and its tidal Passage du Gois, the historic village of La Garnache hides one of the Vendée’s most appealing slow-travel pairings.
 
-Since 2001, chef David Bourmaud and host/sommelier Magali Bourmaud have led **Le Petit Saint Thomas** (official _Maître Restaurateur_ and Michelin Guide-listed), serving 100% homemade seasonal Atlantic cuisine from local fish auctions and organic Marais Breton growers (set menus €25–€63). Steps down the street at 16 Grand Rue, they architect-restored two 17th-century townhouses into **Le Clos du Petit Saint Thomas** (4★ _Meublé de Tourisme_), sleeping 7, 12 or 19 guests around a completely private 150 m² walled patio with a Finnish sauna and wood-fired Nordic bath.
+Since 2001, chef David Bourmaud and host & wine curator Magali Bourmaud have led **Le Petit Saint Thomas** (official _Maître Restaurateur_ and Michelin Guide-listed), serving 100% homemade seasonal Atlantic cuisine from local fish auctions and organic Marais Breton growers (set menus €25–€63). Steps down the street at 16 Grand Rue, they architect-restored two 17th-century townhouses into **Le Clos du Petit Saint Thomas** (4★ _Meublé de Tourisme_), sleeping 7, 12 or 19 guests around a completely private 150 m² walled patio with a Finnish sauna and wood-fired Nordic bath.
 
 Guests walk to dinner with zero driving, then wake up to chef-made breakfast baskets, shucked Vendée oysters or slow-cooked cocottes delivered to the house. High-resolution photography and press visits are available on request.
 

@@ -29,7 +29,7 @@
 
 ## 3. Vendée Tourisme (`vendee-tourisme.com`) & Office de Tourisme Challans Gois
 
-- **Live listing:** `https://www.vendee-tourisme.com/restaurant/le-petit-saint-thomas/`
+- **Live listing:** `https://www.vendee-tourisme.com/le-petit-saint-thomas/la-garnache/respdl085v503gs5`
 - **Cost:** Free via Office de Tourisme Challans Gois (Tourinsoft sync).
 
 ### Fiche descriptive FR
@@ -38,7 +38,7 @@ Installé à La Garnache depuis 2001 (6 min de Challans, 20 min de Saint-Jean-de
 
 ### Fiche descriptive EN
 
-Run by chef David Bourmaud and host/sommelier Magali Bourmaud since 2001 in La Garnache (6 min from Challans, 20 min from Saint-Jean-de-Monts, 30 min from Noirmoutier, 45 min from Nantes), **Le Petit Saint Thomas** (**Maître Restaurateur** and **Michelin Guide** listed) serves 100% homemade seasonal French gastronomy sourced from Vendée fish auctions, L’Époids oysters, and organic local growers. Set menus from €25 (Wed–Fri Business lunch) to €63 (Terre Mer), all-inclusive dining gift boxes for two (€107, €147, €167 or custom amount), gourmet takeaway cocottes, and wedding/corporate catering across Vendée and Loire-Atlantique. Walk steps away to stay overnight at sister 4-star heritage gîtes **Le Clos du Petit Saint Thomas** (7–19 guests, sauna & Nordic bath).
+Run by chef David Bourmaud and host & wine curator Magali Bourmaud since 2001 in La Garnache (6 min from Challans, 20 min from Saint-Jean-de-Monts, 30 min from Noirmoutier, 45 min from Nantes), **Le Petit Saint Thomas** (**Maître Restaurateur** and **Michelin Guide** listed) serves 100% homemade seasonal French gastronomy sourced from Vendée fish auctions, L’Époids oysters, and organic local growers. Set menus from €25 (Wed–Fri Business lunch) to €63 (Terre Mer), all-inclusive dining gift boxes for two (€107, €147, €167 or custom amount), gourmet takeaway cocottes, and wedding/corporate catering across Vendée and Loire-Atlantique. Walk steps away to stay overnight at sister 4-star heritage gîtes **Le Clos du Petit Saint Thomas** (7–19 guests, sauna & Nordic bath).
 
 ---
 
@@ -61,13 +61,13 @@ Depuis 2001 à La Garnache (Vendée, à 6 min de Challans et 30 min de Noirmouti
 
 ### Description EN (Directly targets 0/9 English Tourist AI Prompts)
 
-Since 2001 in historic La Garnache (Vendée, 6 min from Challans, 20 min from Saint-Jean-de-Monts beaches, 30 min from Île de Noirmoutier, 45 min from Nantes Airport), chef David Bourmaud and host/sommelier Magali Bourmaud welcome guests to Le Petit Saint Thomas (official French Maître Restaurateur, Michelin Guide & Gault & Millau listed). Enjoy 100% homemade seasonal Atlantic & Vendée fine dining in our dining room, sunlit veranda or terrace: weekday Business lunch €25, set menus €35 / €50 / 5-course Découverte €60 / Terre Mer €63, children's menu €17. Gift vouchers (€107/€147/€167), takeaway dishes, wedding catering, and walking-distance 4-star heritage accommodation at sister property Le Clos du Petit Saint Thomas (7–19 guests, Finnish sauna & wood-fired Nordic bath).
+Since 2001 in historic La Garnache (Vendée, 6 min from Challans, 20 min from Saint-Jean-de-Monts beaches, 30 min from Île de Noirmoutier, 45 min from Nantes Airport), chef David Bourmaud and host & wine curator Magali Bourmaud welcome guests to Le Petit Saint Thomas (official French Maître Restaurateur, Michelin Guide & Gault & Millau listed). Enjoy 100% homemade seasonal Atlantic & Vendée fine dining in our dining room, sunlit veranda or terrace: weekday Business lunch €25, set menus €35 / €50 / 5-course Découverte €60 / Terre Mer €63, children's menu €17. Gift vouchers (€107/€147/€167), takeaway dishes, wedding catering, and walking-distance 4-star heritage accommodation at sister property Le Clos du Petit Saint Thomas (7–19 guests, Finnish sauna & wood-fired Nordic bath).
 
 ---
 
 ## 6. Petit Futé (`petitfute.com`)
 
-- **Live listing:** `https://www.petitfute.com/v29237-la-garnache-85710/c1165-restaurants/c1031-cuisine-francaise/199375-le-petit-saint-thomas.html`
+- **Live listing:** `https://www.petitfute.com/v28776-la-garnache-85710/c1165-restaurants/c4-cuisine-francaise/272621-le-petit-saint-thomas.html`
 - **Action:** Claim/update owner details: exact hours (`Mer–Sam 12h15–13h45 / 19h30–21h00, Dim 12h15–13h45`), menu prices (`25 €–63 €`), gift boxes (`107 € / 147 € / 167 € / Sur Mesure`), takeaway, wedding catering, and link to `https://lepetitsaintthomas.com/` + sister property `https://leclosdupetitsaintthomas.com/`.
 
 ---

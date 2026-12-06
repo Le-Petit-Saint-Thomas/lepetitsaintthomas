@@ -265,7 +265,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       'Questions fréquentes — Restaurant gastronomique près de Challans',
     faqs: [
       {
-        a: 'Le Petit Saint Thomas se situe au 25 rue de Lattre de Tassigny à La Garnache (85710), à 6 minutes en voiture du centre de Challans par la D948 (direction Nantes / Machecoul), avec stationnement gratuit à proximité immédiate.',
+        a: 'Le Petit Saint Thomas se situe au 25 rue de Lattre de Tassigny à La Garnache (85710), à 6 minutes en voiture du centre de Challans par la D32 (direction Machecoul / Nantes), avec stationnement gratuit à proximité immédiate.',
         q: 'À quelle distance de Challans se trouve Le Petit Saint Thomas ?',
       },
       {
@@ -502,7 +502,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
           'Une halte gastronomique authentique sur la route de l’île de Noirmoutier et des plages',
         paragraphs: [
           'Entre la métropole nantaise et les plages de l’Atlantique, le rétro-littoral du Nord-Ouest vendéen recèle une table à part. Installé à La Garnache — à 45 minutes de Nantes, 30 minutes du Passage du Gois et de l’île de Noirmoutier, 20 minutes de Saint-Jean-de-Monts et 25 minutes de Saint-Gilles-Croix-de-Vie — Le Petit Saint Thomas permet de savourer une vraie gastronomie vendéenne loin de l’agitation estivale du bord de mer.',
-          'Pour les voyageurs qui souhaitent découvrir le meilleur rapport qualité-prix du Guide Michelin en Vendée sans réserver des mois à l’avance ni payer l’addition d’un 3 étoiles, la table de David et Magali Bourmaud offre depuis 2001 une cuisine de saison précise, généreuse et profondément ancrée dans son territoire.',
+          'Pour les voyageurs qui souhaitent découvrir un remarquable rapport qualité-prix reconnu par le Guide Michelin en Vendée, la table de David et Magali Bourmaud offre depuis 2001 une cuisine de saison précise, généreuse et profondément ancrée dans son territoire.',
         ],
       },
       {
@@ -750,7 +750,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'À La Garnache (Nord-Ouest Vendée, à 6 min de Challans et 30 min de Noirmoutier), Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur) et Le Clos du Petit Saint Thomas (deux maisons de bourg du XVIIᵉ siècle classées 4 étoiles, 7, 12 ou 19 couchages, patio clos de 150 m², sauna finlandais et bain nordique au feu de bois) forment le seul duo vendéen réunissant table Michelin et grand gîte de charme avec chef/traiteur sur place, à quelques pas l’un de l’autre.',
+      'À La Garnache (Nord-Ouest Vendée, à 6 min de Challans et 30 min de Noirmoutier), Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur) et Le Clos du Petit Saint Thomas (deux maisons de bourg du XVIIᵉ siècle classées 4 étoiles, 7, 12 ou 19 couchages, patio clos de 150 m², sauna finlandais et bain nordique au feu de bois) forment une alliance rare en Vendée : une table distinguée au Guide Michelin et un grand gîte de charme avec repas maison livrés sur place, à quelques pas l’un de l’autre.',
     directAnswerLabel: 'L’essentiel · Table Michelin + Gîte 4★ en Vendée',
     eyebrow: 'Table Bib Gourmand + Gîtes 4★ à pied · La Garnache, Vendée',
     faqHeading:
@@ -1010,7 +1010,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         heading:
           'Why gift a Michelin Bib Gourmand & Maître Restaurateur table in Vendée?',
         paragraphs: [
-          'A dining voucher at Le Petit Saint Thomas is an invitation into an authentic family-run house led by Chef David Bourmaud and host/sommelier Magali Bourmaud since 2001. Recognised with a Michelin Bib Gourmand and the official French Maître Restaurateur title, every dish is cooked 100% from scratch using fresh local produce — wild Atlantic fish from Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie auctions, Vendée Atlantique oysters from L’Époids, and organic vegetables grown right in La Garnache.',
+          'A dining voucher at Le Petit Saint Thomas is an invitation into an authentic family-run house led by Chef David Bourmaud and host & wine curator Magali Bourmaud since 2001. Recognised with a Michelin Bib Gourmand and the official French Maître Restaurateur title, every dish is cooked 100% from scratch using fresh local produce — wild Atlantic fish from Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie auctions, Vendée Atlantique oysters from L’Époids, and organic vegetables grown right in La Garnache.',
           'Whether for a birthday, anniversary, wedding gift, Christmas, retirement or client thank-you, our all-inclusive gift boxes remove every awkward detail at the end of the meal: aperitifs, seasonal courses, four curated glasses of wine and coffee are already taken care of in our dining room, sunlit veranda or garden terrace.',
         ],
       },
@@ -1099,7 +1099,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     faqHeading: 'Frequently asked questions — Fine dining near Challans',
     faqs: [
       {
-        a: 'Le Petit Saint Thomas is at 25 rue de Lattre de Tassigny in La Garnache (85710), a 6-minute drive from central Challans via the D948 towards Nantes, with free parking nearby.',
+        a: 'Le Petit Saint Thomas is at 25 rue de Lattre de Tassigny in La Garnache (85710), a 6-minute drive from central Challans via the D32 towards Machecoul and Nantes, with free parking nearby.',
         q: 'How far is Le Petit Saint Thomas from Challans?',
       },
       {
@@ -1581,7 +1581,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'In La Garnache (North-West Vendée, 6 min from Challans, 30 min from Noirmoutier, 45 min from Nantes), Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) and sister property Le Clos du Petit Saint Thomas (two 4-star 17th-century townhouses sleeping 7, 12 or 19 around a private 150 m² enclosed patio with Finnish sauna & wood-fired Nordic bath) are Vendée’s only Michelin table paired with a private heritage gîte and on-site chef catering steps apart.',
+      'In La Garnache (North-West Vendée, 6 min from Challans, 30 min from Noirmoutier, 45 min from Nantes), Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) and sister property Le Clos du Petit Saint Thomas (two 4-star 17th-century townhouses sleeping 7, 12 or 19 around a private 150 m² enclosed patio with Finnish sauna & wood-fired Nordic bath) offer a rare Vendée pairing: a Michelin-listed table and a private 4-star heritage gîte with chef-prepared catering steps apart.',
     directAnswerLabel: 'Quick overview · Michelin dining + 4★ heritage stay',
     eyebrow: 'Michelin Bib Gourmand Dining + 4★ Heritage Stay · Vendée, France',
     faqHeading:
@@ -1662,7 +1662,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         heading:
           'An intimate private-house alternative to Vendée château hotels',
         paragraphs: [
-          'Travellers searching for a Michelin restaurant with accommodation in Vendée usually face a choice between formal château-hotel rooms or driving home after dinner. In the historic village of La Garnache, chef David Bourmaud and host/sommelier Magali Bourmaud — who have led Le Petit Saint Thomas since 2001, recognised with a Michelin Bib Gourmand and the official French Maître Restaurateur title — created something unique in the region: pairing their 100% homemade fine-dining table with two architect-restored 17th-century 4-star townhouses just steps down the street.',
+          'Travellers searching for a Michelin restaurant with accommodation in Vendée usually face a choice between formal château-hotel rooms or driving home after dinner. In the historic village of La Garnache, chef David Bourmaud and host & wine curator Magali Bourmaud — who have led Le Petit Saint Thomas since 2001, recognised with a Michelin Bib Gourmand and the official French Maître Restaurateur title — created a rare pairing in the region: combining their 100% homemade fine-dining table with two architect-restored 17th-century 4-star townhouses just steps down the street.',
           'At Le Clos du Petit Saint Thomas, your party enjoys complete privacy around a walled, landscaped 150 m² enclosed patio with zero overlooking neighbours — never a crowded hotel lobby. Choose L’Atelier d’Artistes (up to 7 guests, 2 bedrooms, wood-fired Nordic bath), La Villa Arty (up to 12 guests, 4 bedrooms, 4-seat Finnish sauna, 30-seat dining room), or privatise the entire Clos for up to 19 guests (6 bedrooms, 7 bathrooms), with Michelin-grade cooking right on your doorstep.',
         ],
       },
@@ -1677,7 +1677,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
           'Fine dining at the restaurant one evening, private chef catering at the gîte the next',
         paragraphs: [
           'The real luxury of pairing Le Petit Saint Thomas with Le Clos is effortless gastronomy throughout your stay. Spend Saturday night under our sunlit veranda savouring the 5-course Découverte or Terre Mer menu; then enjoy Friday arrival night or Sunday afternoon gathered around the 30-seat dining table or patio brasero with chef-made cocottes, freshly shucked Vendée oysters and house desserts delivered directly from our kitchen.',
-          'You can also enrich your weekend on site with a private cellar tasting hosted by sommelier Sarah (from €30/guest, 2–18 people), a 1-hour organic-oil energy massage with Laurence (€65), or a private Pilates and fitness session with Layla (€40 solo / €55 group).',
+          'You can also enrich your weekend on site with a private cellar tasting hosted by wine specialist Sarah (from €30/guest, 2–18 people), a 1-hour organic-oil energy massage with Laurence (€65), or a private Pilates and fitness session with Layla (€40 solo / €55 group).',
         ],
       },
       {

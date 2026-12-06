@@ -101,14 +101,14 @@ const FR_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
       },
       {
         bullets: [
-          'Matinée nature : balade à pied ou à vélo dans le Marais Breton, visite de la Bourrine du Bois Juquaud ou promenade en canoë à Sallertaine (10 min).',
+          'Matinée nature : balade à pied ou à vélo dans le Marais Breton, promenade en canoë à Sallertaine (10 min) ou visite de la Bourrine du Bois Juquaud à Saint-Hilaire-de-Riez.',
           'Halte gourmande : marché traditionnel de Challans (6 min) ou déjeuner au restaurant Le Petit Saint Thomas à La Garnache.',
           'Journée culturelle à Nantes (45 min) : l’Éléphant des Machines de l’Île, le Château des Ducs de Bretagne, le Passage Pommeraye et le Jardin des Plantes.',
         ],
         heading:
           'Nantes à 45 minutes : une escapade urbaine facile depuis votre gîte',
         paragraphs: [
-          'Séjourner au Clos permet d’alterner journées océanes, nature sauvage du marais et escapade citadine à Nantes. Grâce à la proximité de la D948 et de l’aéroport Nantes Atlantique (45 min), c’est aussi un point de rendez-vous très pratique pour les cousinades et séminaires réunissant des participants venus de toute la France ou de l’étranger.',
+          'Séjourner au Clos permet d’alterner journées océanes, nature sauvage du marais et escapade citadine à Nantes. Grâce à la proximité de l’axe Challans–Machecoul–Nantes (D32 / D95) et de l’aéroport Nantes Atlantique (45 min), c’est aussi un point de rendez-vous très pratique pour les cousinades et séminaires réunissant des participants venus de toute la France ou de l’étranger.',
         ],
       },
     ],

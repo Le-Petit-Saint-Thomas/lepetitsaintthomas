@@ -154,7 +154,7 @@ const FR_BOOKING_RATES: BookingRatesCatalog = {
       title: 'Taxe de séjour & charges incluses',
     },
     {
-      body: 'Les frais de ménage de fin de séjour sont réglés lors de la réservation (un ménage intermédiaire avec renouvellement du linge est offert pour tout séjour de plus de 10 jours). Le linge de lit et de toilette en coton avec lits faits à l’arrivée est proposé en option.',
+      body: 'Les frais de ménage de fin de séjour sont réglés lors de la réservation (un ménage supplémentaire est inclus pour tout séjour de plus de 10 jours). Le linge de lit et de toilette en coton avec lits faits à l’arrivée est proposé en option.',
       title: 'Ménage & linge en coton',
     },
     {
@@ -510,7 +510,11 @@ const FR_SERVICE_MENUS: ServicesMenuCatalog = {
               priceLabel: '14 €',
             },
             {
-              name: 'AOP Cahors, Les Croizille, Croizillon · AOP Côtes du Rhône, Le Clos du Caillou, Caillou Rouge',
+              name: 'AOP Cahors, Les Croizille, Croizillon',
+              priceLabel: 'Sur demande',
+            },
+            {
+              name: 'AOP Côtes du Rhône, Le Clos du Caillou, Caillou Rouge',
               priceEur: 18,
               priceLabel: '18 €',
             },
@@ -888,7 +892,11 @@ const EN_SERVICE_MENUS: ServicesMenuCatalog = {
               priceLabel: '€14',
             },
             {
-              name: 'AOP Cahors, Les Croizille, Croizillon · AOP Côtes du Rhône, Le Clos du Caillou, Caillou Rouge',
+              name: 'AOP Cahors, Les Croizille, Croizillon',
+              priceLabel: 'On request',
+            },
+            {
+              name: 'AOP Côtes du Rhône, Le Clos du Caillou, Caillou Rouge',
               priceEur: 18,
               priceLabel: '€18',
             },

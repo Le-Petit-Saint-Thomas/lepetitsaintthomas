@@ -905,7 +905,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
       {
         bullets: [
-          'Effortless travel from the UK & Europe: 45 minutes from Nantes Atlantique Airport (direct flights from London, Manchester, Edinburgh, Dublin) and easy motorway access from Normandy/Brittany ferry ports.',
+          'Effortless travel from the UK & Europe: 45 minutes from Nantes Atlantique Airport (direct flights from the UK and across Europe) and easy road access from Normandy/Brittany ferry ports.',
           'Walkable village life: bakery, supermarket, pharmacy and our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas all steps away.',
           'After-beach comfort: 7 bathrooms across the full Clos, professional plancha, brasero, 4-seat Finnish sauna and wood-fired Nordic bath.',
         ],
@@ -1475,7 +1475,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         heading:
           'A 4-star heritage gîte created by Michelin-recognised restaurateurs',
         paragraphs: [
-          'Planning a culinary getaway in Western France usually means choosing between the freedom of a private holiday house and the pleasure of Michelin-grade dining. At 16 Grand Rue in La Garnache, chef David Bourmaud and host/sommelier Magali Bourmaud — who have run Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) since 2001 — restored two neighbouring 17th-century village-centre townhouses to bring both experiences together under one family roof.',
+          'Planning a culinary getaway in Western France usually means choosing between the freedom of a private holiday house and the pleasure of Michelin-grade dining. At 16 Grand Rue in La Garnache, chef David Bourmaud and host & wine curator Magali Bourmaud — who have run Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) since 2001 — restored two neighbouring 17th-century village-centre townhouses to bring both experiences together under one family roof.',
           'Spanning over 400 m² and officially rated Meublé de Tourisme 4★, Le Clos du Petit Saint Thomas is an intimate, architect-designed alternative to formal Vendée château hotels. Privatise L’Atelier d’Artistes (up to 7 guests), La Villa Arty (up to 12 guests), or the full Clos (up to 19 guests across 6 bedrooms and 7 bathrooms) around a completely enclosed, landscaped 150 m² patio — with our fine-dining table just steps away down the street.',
         ],
       },
@@ -1498,7 +1498,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           'Finnish sauna, wood-fired Nordic bath and private on-site wellness partners',
         paragraphs: [
           'Great culinary weekends deserve unhurried afternoons. Step into the 4-seat Finnish sauna tucked inside La Villa Arty’s original bread-oven room, or unwind outdoors in the 4–6 seat wood-fired Nordic bath beneath the elderberry tree in the 150 m² walled patio. Full Clos guests enjoy exclusive access to both.',
-          'Enhance your retreat with our vetted local partners coming directly to Le Clos: a private wine tasting led by sommelier Sarah (2–18 guests, from €30/guest), a 1-hour organic-oil energy massage with Laurence (€65), or a private Pilates and fitness session with Layla (€40 solo / €55 group).',
+          'Enhance your retreat with our vetted local partners coming directly to Le Clos: a private wine tasting led by wine specialist Sarah (2–18 guests, from €30/guest), a 1-hour organic-oil energy massage with Laurence (€65), or a private Pilates and fitness session with Layla (€40 solo / €55 group).',
         ],
       },
       {
