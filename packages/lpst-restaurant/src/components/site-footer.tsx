@@ -165,6 +165,30 @@ export const SiteFooter = () => {
 
         <div className="bg-cream/25 h-px w-full" aria-hidden />
 
+        {/* Editorial guides strip */}
+        <nav
+          aria-label="Guides"
+          className="text-cream/85 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-5 text-xs font-light"
+        >
+          <Link href="/restaurant-gastronomique-challans" className={link}>
+            {t('guideChallans')}
+          </Link>
+          <Link href="/traiteur-mariage-vendee" className={link}>
+            {t('guideCatering')}
+          </Link>
+          <Link href="/bon-cadeau-restaurant-vendee" className={link}>
+            {t('guideGiftBox')}
+          </Link>
+          <Link
+            href="/restaurant-gastronomique-noirmoutier-nantes"
+            className={link}
+          >
+            {t('guideNoirmoutier')}
+          </Link>
+        </nav>
+
+        <div className="bg-cream/25 h-px w-full" aria-hidden />
+
         {/* Credentials */}
         <div className="flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left">
           <div className="text-cream/75 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-light">

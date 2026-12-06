@@ -19,6 +19,26 @@ const ROUTES: {
   { changeFrequency: 'monthly', path: '/about', priority: 0.8 },
   { changeFrequency: 'monthly', path: '/offer', priority: 0.7 },
   { changeFrequency: 'monthly', path: '/takeaway', priority: 0.7 },
+  {
+    changeFrequency: 'monthly',
+    path: '/restaurant-gastronomique-challans',
+    priority: 0.8,
+  },
+  {
+    changeFrequency: 'monthly',
+    path: '/traiteur-mariage-vendee',
+    priority: 0.8,
+  },
+  {
+    changeFrequency: 'monthly',
+    path: '/bon-cadeau-restaurant-vendee',
+    priority: 0.8,
+  },
+  {
+    changeFrequency: 'monthly',
+    path: '/restaurant-gastronomique-noirmoutier-nantes',
+    priority: 0.8,
+  },
   // Accommodation is intentionally absent: it lives entirely on the external
   // leclosdupetitsaintthomas.com site (where the nav + home card point). The
   // restaurant site no longer carries its own /housing page or copy, so Google
