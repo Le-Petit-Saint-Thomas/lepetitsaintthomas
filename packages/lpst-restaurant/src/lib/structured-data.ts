@@ -9,14 +9,24 @@ import type { MenuCourseSection } from '@/content/menus';
 export const RESTAURANT_ID = `${SITE_URL}/#restaurant`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 
+export const SISTER_LODGING_ID =
+  'https://leclosdupetitsaintthomas.com/#lodging';
+
+export const SISTER_LODGING_URL = 'https://leclosdupetitsaintthomas.com/';
+
+const FOUNDERS = [
+  { '@type': 'Person', name: 'David Bourmaud' },
+  { '@type': 'Person', name: 'Magali Bourmaud' },
+];
+
 const DESCRIPTIONS = new Map<string, string>([
   [
     'en',
-    'Michelin Bib Gourmand and Maître Restaurateur fine-dining restaurant in La Garnache, Vendée. 100% homemade cooking from local, seasonal produce, between Noirmoutier and Nantes.',
+    'Michelin Bib Gourmand and Maître Restaurateur fine-dining restaurant in La Garnache, Vendée. 100% homemade cooking from local, seasonal produce, between Challans, Noirmoutier and Nantes. Run by David & Magali Bourmaud since 2001.',
   ],
   [
     'fr',
-    'Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100% fait-maison, produits locaux et de saison, entre Noirmoutier et Nantes.',
+    'Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100 % fait-maison, produits locaux et de saison, entre Challans, Noirmoutier et Nantes. Tenu par David & Magali Bourmaud depuis 2001.',
   ],
 ]);
 
@@ -34,13 +44,31 @@ export const restaurantSchema = (locale: string) => ({
     postalCode: '85710',
     streetAddress: '25 rue de Lattre de Tassigny',
   },
-  areaServed: ['La Garnache', 'Challans', 'Noirmoutier', 'Nantes', 'Vendée'],
+  areaServed: [
+    'La Garnache',
+    'Challans',
+    'Saint-Jean-de-Monts',
+    'Saint-Gilles-Croix-de-Vie',
+    'Noirmoutier',
+    'Nantes',
+    'Vendée',
+    'Loire-Atlantique',
+  ],
   // Real distinctions (also stated in the prose description) — structuring
   // them reinforces the entity's credibility/E-E-A-T for Google.
   award: ['Michelin Bib Gourmand', 'Maître Restaurateur'],
   currenciesAccepted: 'EUR',
+  // Reciprocal cross-domain entity link to sister heritage gîtes Le Clos.
+  department: {
+    '@id': SISTER_LODGING_ID,
+    '@type': 'LodgingBusiness',
+    name: 'Le Clos du Petit Saint Thomas',
+    url: SISTER_LODGING_URL,
+  },
   description: DESCRIPTIONS.get(locale) ?? DESCRIPTIONS.get('fr'),
   email: 'contact@lepetitsaintthomas.com',
+  founder: FOUNDERS,
+  foundingDate: '2001',
   geo: {
     '@type': 'GeoCoordinates',
     latitude: 46.8895223,
@@ -76,12 +104,17 @@ export const restaurantSchema = (locale: string) => ({
       opens: '12:15',
     },
   ],
-  paymentAccepted: 'Cash, Credit Card',
+  paymentAccepted: 'Cash, Credit Card, Bank Transfer, Cheque, Chèques-Vacances',
   priceRange: '€€€',
   sameAs: [
     'https://www.facebook.com/LePetitSaintThomas/',
     'https://www.instagram.com/lepetitsaintthomas/',
     'https://www.tripadvisor.fr/Restaurant_Review-g2260917-d2232696-Reviews-Le_petit_Saint_Thomas-La_Garnache_Vendee_Pays_de_la_Loire.html',
+    'https://guide.michelin.com/fr/fr/pays-de-la-loire/la-garnache/restaurant/le-petit-st-thomas',
+    'https://fr.gaultmillau.com/en/restaurants/le-petit-saint-thomas-restaurant',
+    'https://www.petitfute.com/v28776-la-garnache-85710/c1165-restaurants/c4-cuisine-francaise/272621-le-petit-saint-thomas.html',
+    'https://www.mariages.net/traiteur-mariage/le-petit-saint-thomas--e255239',
+    'https://www.vendee-tourisme.com/le-petit-saint-thomas/la-garnache/respdl085v503gs5',
   ],
   servesCuisine: ['Française', 'Gastronomique'],
   telephone: '+33251490599',
@@ -178,3 +211,19 @@ export const takeawayMenuSchema = (locale: string) => {
     url: localizedUrl(locale, '/takeaway'),
   };
 };
+
+/** FAQPage node from a list of question/answer pairs. */
+export const faqPageSchema = (
+  items: readonly { readonly a: string; readonly q: string }[]
+) => ({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((item) => ({
+    '@type': 'Question',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+    name: item.q,
+  })),
+});

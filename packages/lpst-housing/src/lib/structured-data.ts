@@ -8,8 +8,29 @@ import type { HousingOfferFact } from '@/content/commercial';
 
 const BASE = 'https://leclosdupetitsaintthomas.com';
 
+export const SISTER_RESTAURANT_ID =
+  'https://lepetitsaintthomas.com/#restaurant';
+
+export const SISTER_RESTAURANT_URL = 'https://lepetitsaintthomas.com/';
+
 // Le Clos du Petit Saint Thomas, 16 Grand Rue, La Garnache (from Google Maps pin).
 const GEO = { latitude: 46.8899023, longitude: -1.8312939 };
+
+const FOUNDERS = [
+  { '@type': 'Person', name: 'David Bourmaud' },
+  { '@type': 'Person', name: 'Magali Bourmaud' },
+];
+
+// Verified external profiles & listings for Le Clos du Petit Saint Thomas.
+// Add grandsgites.com, gitesxxl.fr, vendee-tourisme.com direct listing, and
+// 1001salles.com / abcsalles.com URLs here once published.
+const EXTERNAL_DIRECTORY_URLS = [
+  'https://www.airbnb.fr/rooms/1233931439073531003',
+  'https://www.airbnb.fr/rooms/1229577016384958156',
+  'https://www.gochallansgois.fr/hebergements-locatifs/le-clos-du-petit-saint-thomas-la-villa-arty/',
+  'https://www.gochallansgois.fr/hebergements-locatifs/le-clos-du-petit-saint-thomas-latelier-dartistes/',
+  'https://www.petitfute.com/v28954-sallertaine-85300/c1166-hebergement/c1042-location/2143754-le-clos-du-petit-saint-thomas.html',
+] as const;
 
 const POSTAL_ADDRESS = {
   '@type': 'PostalAddress',
@@ -62,17 +83,41 @@ export const siteLodgingJsonLd = (locale: string, description: string) => {
       name,
       value: true,
     })),
+    areaServed: [
+      'La Garnache',
+      'Challans',
+      'Saint-Jean-de-Monts',
+      'Saint-Gilles-Croix-de-Vie',
+      'Noirmoutier',
+      'Puy du Fou',
+      'Nantes',
+      'Vendée',
+    ],
     checkinTime: '15:00',
     checkoutTime: '10:00',
+    // Reciprocal cross-domain entity link to sister Michelin Bib Gourmand restaurant.
+    department: {
+      '@id': SISTER_RESTAURANT_ID,
+      '@type': 'Restaurant',
+      name: 'Le Petit Saint Thomas',
+      url: SISTER_RESTAURANT_URL,
+    },
     description,
     email: c.contact.email.toLowerCase(),
+    founder: FOUNDERS,
     geo: { '@type': 'GeoCoordinates', ...GEO },
+    hasMap:
+      'https://www.google.com/maps/search/?api=1&query=46.8899023,-1.8312939',
     image: `${BASE}/photos/home/banner.jpg`,
+    maximumAttendeeCapacity: 19,
     name: 'Le Clos du Petit Saint Thomas',
     numberOfRooms: 6,
     petsAllowed: false,
     priceRange: '€€€',
-    sameAs: c.socialLinks.filter((l) => l.external).map((l) => l.href),
+    sameAs: [
+      ...c.socialLinks.filter((l) => l.external).map((l) => l.href),
+      ...EXTERNAL_DIRECTORY_URLS,
+    ],
     starRating: { '@type': 'Rating', bestRating: '5', ratingValue: '4' },
     telephone: c.contact.phoneHref.replace('tel:', ''),
     url: localeUrl(locale),
@@ -221,13 +266,18 @@ export const websiteJsonLd = (locale: string) => ({
 export const faqJsonLd = (locale: string) => {
   const c = getContent(locale);
 
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: c.faqs.map((f) => ({
-      '@type': 'Question',
-      acceptedAnswer: { '@type': 'Answer', text: f.a },
-      name: f.q,
-    })),
-  };
+  return customFaqJsonLd(c.faqs);
 };
+
+/** FAQPage markup from any custom list of Q&A items (used by intent pages). */
+export const customFaqJsonLd = (
+  items: readonly { readonly a: string; readonly q: string }[]
+) => ({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((f) => ({
+    '@type': 'Question',
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+    name: f.q,
+  })),
+});
