@@ -1,4 +1,6 @@
 import { getContent } from '@/content';
+import { getBookingRatesData, getServicesMenuData } from '@/content/commercial';
+import type { HousingOfferFact } from '@/content/commercial';
 
 // Schema.org JSON-LD builders for Le Clos du Petit Saint Thomas (a 4★ gîte).
 // The original site had no structured data at all — this adds LodgingBusiness,
@@ -19,10 +21,11 @@ const POSTAL_ADDRESS = {
 } as const;
 
 const AMENITIES = [
-  'Sauna',
+  'Finnish sauna',
+  'Wood-fired Nordic bath',
+  '150 m² enclosed patio',
   'WiFi',
   'Free parking',
-  'Terrace',
   'Fully equipped kitchen',
 ];
 
@@ -76,6 +79,32 @@ export const siteLodgingJsonLd = (locale: string, description: string) => {
   };
 };
 
+const toHousingOfferNode = (locale: string, offer: HousingOfferFact) => ({
+  '@type': 'Offer',
+  availability: 'https://schema.org/InStock',
+  description: `${offer.rateSummary} ${offer.stayFormats}.`,
+  eligibleQuantity: {
+    '@type': 'QuantitativeValue',
+    maxValue: offer.maxGuests,
+    unitText: 'person',
+  },
+  name: offer.name,
+  priceCurrency: 'EUR',
+  priceSpecification: [
+    {
+      '@type': 'PriceSpecification',
+      description:
+        locale === 'en'
+          ? 'Refundable security deposit (uncashed cheque)'
+          : 'Dépôt de garantie restituable (chèque non encaissé)',
+      name: locale === 'en' ? 'Security deposit' : 'Dépôt de garantie',
+      price: offer.depositEur,
+      priceCurrency: 'EUR',
+    },
+  ],
+  url: localeUrl(locale, '/book'),
+});
+
 /** Per-housing Accommodation/LodgingBusiness for the /hebergements/[slug] pages. */
 export const housingJsonLd = (locale: string, slug: string) => {
   const c = getContent(locale);
@@ -86,6 +115,7 @@ export const housingJsonLd = (locale: string, slug: string) => {
   }
 
   const facts = HOUSING_FACTS.get(slug);
+  const offer = getBookingRatesData(locale).offers.find((o) => o.slug === slug);
 
   const base = {
     '@context': 'https://schema.org',
@@ -97,9 +127,12 @@ export const housingJsonLd = (locale: string, slug: string) => {
       name,
       value: true,
     })),
+    checkinTime: '15:00',
+    checkoutTime: '10:00',
     description: h.description,
     geo: { '@type': 'GeoCoordinates', ...GEO },
     image: `${BASE}${h.mainImage}`,
+    makesOffer: offer ? toHousingOfferNode(locale, offer) : undefined,
     name: h.name,
     starRating: { '@type': 'Rating', bestRating: '5', ratingValue: '4' },
     telephone: c.contact.phoneHref.replace('tel:', ''),
@@ -124,6 +157,52 @@ export const housingJsonLd = (locale: string, slug: string) => {
     numberOfBathroomsTotal: facts.bathrooms,
     numberOfRooms: facts.bedrooms,
     petsAllowed: false,
+  };
+};
+
+/** OfferCatalog JSON-LD for /book listing all 3 accommodations and stay terms. */
+export const bookingOffersJsonLd = (locale: string) => {
+  const catalog = getBookingRatesData(locale);
+
+  return {
+    '@context': 'https://schema.org',
+    '@id': `${localeUrl(locale, '/book')}#offers`,
+    '@type': 'OfferCatalog',
+    itemListElement: catalog.offers.map((offer) =>
+      toHousingOfferNode(locale, offer)
+    ),
+    name: catalog.compareHeading,
+    url: localeUrl(locale, '/book'),
+  };
+};
+
+/** OfferCatalog JSON-LD for /services listing all priced catering & wellness offers. */
+export const servicesCatalogJsonLd = (locale: string) => {
+  const catalog = getServicesMenuData(locale);
+
+  return {
+    '@context': 'https://schema.org',
+    '@id': `${localeUrl(locale, '/services')}#catalog`,
+    '@type': 'OfferCatalog',
+    itemListElement: catalog.categories.flatMap((category) =>
+      category.groups.flatMap((group) =>
+        group.items.map((item) => ({
+          '@type': 'Offer',
+          description: item.detail,
+          itemOffered: {
+            '@type': 'Service',
+            name: item.name,
+            provider: { '@id': `${BASE}/#lodging` },
+          },
+          price:
+            item.priceEur === undefined ? undefined : item.priceEur.toFixed(2),
+          priceCurrency: 'EUR',
+          url: `${localeUrl(locale, '/services')}#${category.id}`,
+        }))
+      )
+    ),
+    name: catalog.heading,
+    url: localeUrl(locale, '/services'),
   };
 };
 

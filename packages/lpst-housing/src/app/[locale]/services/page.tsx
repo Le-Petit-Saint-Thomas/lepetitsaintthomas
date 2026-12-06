@@ -10,8 +10,11 @@ import { ParallaxImage } from '@/components/motion/parallax-image';
 import { Nav } from '@/components/nav';
 import { ReserveCTA } from '@/components/reserve-cta';
 import { ServicesHorizontalScroller } from '@/components/services-horizontal-scroller';
+import { ServicesMenuCatalog } from '@/components/services-menu-catalog';
+import { StructuredData } from '@/components/structured-data';
 import { getContent } from '@/content';
 import { pageMetadata } from '@/lib/seo';
+import { servicesCatalogJsonLd } from '@/lib/structured-data';
 
 export const generateMetadata = async ({
   params,
@@ -41,6 +44,7 @@ const ServicesPage = async ({
 
   return (
     <>
+      <StructuredData data={servicesCatalogJsonLd(locale)} />
       <Nav />
       <main className="relative w-full">
         <InnerPageHero
@@ -107,6 +111,8 @@ const ServicesPage = async ({
             headingLine1={t('scrollerLine1')}
             headingLine2={t('scrollerLine2')}
           />
+
+          <ServicesMenuCatalog locale={locale} />
         </div>
 
         <ReserveCTA />

@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
+import { BookingRatesSummary } from '@/components/booking-rates-summary';
 import { BookingWidget } from '@/components/booking/booking-widget';
 import { FAQSection } from '@/components/faq-section';
 import { Footer } from '@/components/footer';
@@ -7,8 +8,10 @@ import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';
 import { BlurWords } from '@/components/motion/blur-words';
 import { Nav } from '@/components/nav';
 import { MxpSlideUnderline } from '@/components/slide-underline';
+import { StructuredData } from '@/components/structured-data';
 import { Link } from '@/i18n/navigation';
 import { pageMetadata } from '@/lib/seo';
+import { bookingOffersJsonLd } from '@/lib/structured-data';
 
 export const generateMetadata = async ({
   params,
@@ -67,6 +70,7 @@ const BookPage = async ({
 
   return (
     <>
+      <StructuredData data={bookingOffersJsonLd(locale)} />
       <Nav />
       <main className="bg-cream relative w-full pt-[120px] pb-[70px] md:pt-[200px] md:pb-[120px] lg:pb-[200px]">
         <div className="flex w-full flex-col gap-[70px] md:gap-[120px] lg:gap-[200px]">
@@ -118,6 +122,8 @@ const BookPage = async ({
               </AnimatedFadeUp>
             </div>
           </section>
+
+          <BookingRatesSummary locale={locale} />
 
           <FAQSection />
         </div>

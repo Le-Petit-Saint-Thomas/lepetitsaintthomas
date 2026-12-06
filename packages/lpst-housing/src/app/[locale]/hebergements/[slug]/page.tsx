@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 
+import { BookingRatesSummary } from '@/components/booking-rates-summary';
 import { Footer } from '@/components/footer';
 import { BlurWordReveal } from '@/components/inner-page-hero';
 import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';
@@ -380,6 +381,8 @@ const HotelDetailPage = async ({ params }: { params: Promise<Params> }) => {
               </AnimatedFadeUp>
             </div>
           </section>
+
+          <BookingRatesSummary locale={locale} slug={slug} />
 
           {/* GLIMPSE OF... GALLERY — bundle uses a horizontal marquee at 576x476 */}
           <section className="bg-cream relative z-[2] flex w-full flex-col gap-[40px] overflow-hidden md:gap-[60px] lg:gap-[100px]">
