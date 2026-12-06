@@ -1,7 +1,9 @@
-import Image from 'next/image';
-
 import { Footer } from '@/components/footer';
 import { InnerPageHero } from '@/components/inner-page-hero';
+import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';
+import { AnimatedImageReveal } from '@/components/motion/animated-image-reveal';
+import { MotionH2 } from '@/components/motion/motion-h-2';
+import { ParallaxImage } from '@/components/motion/parallax-image';
 import { Nav } from '@/components/nav';
 import { ReserveCTA } from '@/components/reserve-cta';
 import { MxpSlideUnderline } from '@/components/slide-underline';
@@ -35,11 +37,23 @@ const buildBreadcrumbJsonLd = (locale: string, page: HousingIntentPageData) => {
   };
 };
 
+const PlusMinusIcon = () => (
+  <span
+    aria-hidden
+    className="text-ink relative grid h-5 w-5 shrink-0 place-items-center"
+  >
+    <span className="h-px w-[18px] bg-current" />
+    <span className="absolute h-[18px] w-px bg-current transition-transform duration-300 group-open:scale-y-0" />
+  </span>
+);
+
 /**
- * Editorial intent & Vendée itinerary page layout for leclosdupetitsaintthomas.com.
- * Uses the exact luxury cream/ink/serif grammar of Le Clos while rendering a
- * direct-answer lead, structured comparison/distance table, authentic gallery,
- * FAQ section + FAQPage JSON-LD, and sister restaurant synergy callout.
+ * Editorial guide layout for leclosdupetitsaintthomas.com.
+ * Follows the exact Bellevoire Framer system of /about and /hebergements/[slug]:
+ * asymmetric split reveals, Instrument Serif lead statements, tight-tracked Inter,
+ * hairline architectural ledgers, staggered 3-photo ParallaxImage gallery,
+ * warm cream-2 band, native <details> FAQ accordion (100% SSR HTML crawlable),
+ * and <ReserveCTA />.
  */
 export const HousingIntentGuidePage = ({
   locale,
@@ -49,6 +63,7 @@ export const HousingIntentGuidePage = ({
   page: HousingIntentPageData;
 }) => {
   const isEn = locale === 'en';
+  const [leadPhoto] = page.gallery;
 
   return (
     <>
@@ -71,72 +86,90 @@ export const HousingIntentGuidePage = ({
           imageBrightness={0.78}
         />
 
-        <div className="bg-cream relative z-[2] flex w-full flex-col gap-[64px] pt-[64px] md:gap-[96px] md:pt-[100px]">
-          {/* Direct-answer lead */}
-          <section className="px-[14px] md:px-[50px]">
-            <div className="border-ink/20 mx-auto max-w-[1100px] border-l-2 pl-[20px] md:pl-[32px]">
-              <p className="text-ink/60 font-sans text-[12px] font-semibold tracking-[0.14em] uppercase">
-                {page.directAnswerLabel}
-              </p>
-              <p className="text-ink mt-[14px] font-sans text-[16px] leading-[25px] tracking-[-0.02em] md:text-[18px] md:leading-[28px]">
-                {page.directAnswer}
-              </p>
-              <div className="mt-[24px] flex flex-wrap gap-x-[32px] gap-y-[12px]">
-                <Link
-                  href="/book"
-                  className="text-ink inline-block font-sans text-[12px] font-semibold tracking-[0.04em] uppercase lg:text-[15px]"
-                >
-                  <MxpSlideUnderline>
-                    {isEn
-                      ? 'Check live availability & rates'
-                      : 'Disponibilités & réservation directe'}
-                  </MxpSlideUnderline>
-                </Link>
-                <Link
-                  href="/contact"
-                  className="text-ink/80 inline-block font-sans text-[12px] font-semibold tracking-[0.04em] uppercase lg:text-[15px]"
-                >
-                  <MxpSlideUnderline>
-                    {isEn
-                      ? 'Request a bespoke quote'
-                      : 'Demander un devis personnalisé'}
-                  </MxpSlideUnderline>
-                </Link>
-              </div>
+        <div className="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[160px] lg:pt-[160px]">
+          {/* Editorial opening — asymmetric image + Instrument Serif lead statement (mirrors /about) */}
+          <section className="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
+            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-center gap-[36px] md:grid-cols-[1fr_1.15fr] md:gap-[50px] lg:gap-[80px]">
+              {leadPhoto ? (
+                <AnimatedImageReveal className="relative aspect-[4/3] w-full overflow-hidden md:aspect-[5/6]">
+                  <ParallaxImage
+                    src={leadPhoto.src}
+                    alt={leadPhoto.alt}
+                    fill
+                    sizes="(min-width: 1200px) 580px, (min-width: 810px) 45vw, 100vw"
+                    className="object-cover"
+                  />
+                </AnimatedImageReveal>
+              ) : null}
+
+              <AnimatedFadeUp
+                className="flex flex-col items-start gap-[24px] md:gap-[30px]"
+                delay={0.1}
+              >
+                <p className="text-cream-4 font-sans text-[12px] leading-[16px] font-semibold tracking-[0.06em] uppercase">
+                  {page.directAnswerLabel}
+                </p>
+                <p className="text-ink font-serif text-[22px] leading-[1.2] font-normal tracking-[-0.01em] md:text-[26px] lg:text-[32px] lg:leading-[1.18]">
+                  {page.directAnswer}
+                </p>
+                <div className="flex flex-wrap gap-x-[36px] gap-y-[14px] pt-[6px]">
+                  <Link
+                    href="/book"
+                    className="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+                  >
+                    <MxpSlideUnderline>
+                      {isEn
+                        ? 'Check live availability'
+                        : 'Disponibilités & réservation'}
+                    </MxpSlideUnderline>
+                  </Link>
+                  <Link
+                    href="/contact"
+                    className="text-cream-4 hover:text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-colors lg:text-[16px] lg:leading-[16px]"
+                  >
+                    <MxpSlideUnderline>
+                      {isEn
+                        ? 'Request a bespoke quote'
+                        : 'Demander un devis sur mesure'}
+                    </MxpSlideUnderline>
+                  </Link>
+                </div>
+              </AnimatedFadeUp>
             </div>
           </section>
 
-          {/* Structured comparison / distance / capacity table */}
+          {/* Architectural hairline ledger — semantic <table> with zero spreadsheet boxes */}
           <section className="px-[14px] md:px-[50px]">
-            <div className="border-ink/15 mx-auto max-w-[1100px] border-t pt-[40px]">
-              <h2 className="text-ink font-serif text-[28px] leading-[1.1] font-normal md:text-[42px]">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-[32px] md:gap-[50px]">
+              <MotionH2 align="left" className="max-w-[900px]">
                 {page.table.caption}
-              </h2>
-              <div className="mt-[28px] overflow-x-auto">
-                <table className="border-ink/15 w-full border-collapse border text-left font-sans text-[14px]">
-                  <thead className="bg-ink/5">
-                    <tr>
+              </MotionH2>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-ink/20 border-b">
                       {page.table.headers.map((header) => (
                         <th
                           key={header}
                           scope="col"
-                          className="border-ink/15 text-ink border px-[16px] py-[12px] text-[11px] font-semibold tracking-[0.1em] uppercase"
+                          className="text-cream-4 px-[16px] py-[14px] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase first:pl-0 last:pr-0 lg:text-[12px]"
                         >
                           {header}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-ink/15 divide-y">
                     {page.table.rows.map((row) => (
-                      <tr key={row[0]} className="border-ink/15 border-b">
+                      <tr key={row[0]}>
                         {row.map((cell, idx) => (
                           <td
                             key={`${row[0]}-${idx}`}
                             className={
                               idx === 0
-                                ? 'border-ink/15 text-ink border px-[16px] py-[14px] font-medium'
-                                : 'border-ink/15 text-ink/80 border px-[16px] py-[14px]'
+                                ? 'text-ink py-[20px] pr-[24px] pl-0 font-serif text-[20px] leading-[1.15] font-normal md:w-[26%] lg:text-[24px]'
+                                : 'text-ink/80 px-[16px] py-[20px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] last:pr-0 lg:text-[16px] lg:leading-[22.4px]'
                             }
                           >
                             {cell}
@@ -150,77 +183,92 @@ export const HousingIntentGuidePage = ({
             </div>
           </section>
 
-          {/* Editorial sections */}
+          {/* Editorial chapters — asymmetric two-column layout matching /hebergements/[slug] */}
           <section className="px-[14px] md:px-[50px]">
-            <div className="mx-auto flex max-w-[1100px] flex-col gap-[48px]">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-[56px] md:gap-[80px]">
               {page.sections.map((section) => (
                 <article
                   key={section.heading}
-                  className="border-ink/15 flex flex-col gap-[16px] border-t pt-[32px]"
+                  className="border-ink/15 grid grid-cols-1 gap-[20px] border-t pt-[36px] md:grid-cols-[5fr_7fr] md:gap-[50px] md:pt-[50px]"
                 >
-                  <h2 className="text-ink font-serif text-[28px] leading-[1.1] font-normal md:text-[42px]">
+                  <h2 className="text-ink font-serif text-[28px] leading-[1.08] font-normal md:text-[36px] lg:text-[44px]">
                     {section.heading}
                   </h2>
-                  {section.paragraphs.map((paragraph) => (
-                    <p
-                      key={paragraph.slice(0, 48)}
-                      className="text-ink/85 font-sans text-[15px] leading-[24px] tracking-[-0.02em] md:text-[16px] md:leading-[26px]"
-                    >
-                      {paragraph}
-                    </p>
-                  ))}
-                  {section.bullets ? (
-                    <ul className="mt-[8px] flex flex-col gap-[12px]">
-                      {section.bullets.map((bullet) => (
-                        <li
-                          key={bullet.slice(0, 48)}
-                          className="border-ink/25 text-ink/85 border-l pl-[18px] font-sans text-[14px] leading-[22px] md:text-[15px]"
-                        >
-                          {bullet}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  <div className="flex flex-col gap-[16px]">
+                    {section.paragraphs.map((paragraph) => (
+                      <p
+                        key={paragraph.slice(0, 48)}
+                        className="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+                      >
+                        {paragraph}
+                      </p>
+                    ))}
+                    {section.bullets ? (
+                      <ul className="border-ink/15 mt-[8px] flex flex-col divide-y border-t border-b">
+                        {section.bullets.map((bullet) => (
+                          <li
+                            key={bullet.slice(0, 48)}
+                            className="text-ink/85 py-[12px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] lg:text-[15px] lg:leading-[22px]"
+                          >
+                            {bullet}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
                 </article>
               ))}
             </div>
           </section>
 
-          {/* Authentic photography strip */}
+          {/* Staggered 3-image ParallaxImage gallery matching /hebergements/[slug] */}
           <section className="px-[14px] md:px-[50px]">
-            <div className="mx-auto grid max-w-[1340px] grid-cols-1 gap-[20px] md:grid-cols-3">
-              {page.gallery.map((photo) => (
-                <figure key={photo.src} className="flex flex-col gap-[10px]">
-                  <div className="relative aspect-[4/3] w-full overflow-hidden">
-                    <Image
-                      src={photo.src}
-                      alt={photo.alt}
-                      fill
-                      sizes="(min-width: 768px) 33vw, 100vw"
-                      className="object-cover"
-                    />
-                  </div>
-                  <figcaption className="text-ink/65 font-sans text-[13px]">
-                    {photo.caption}
-                  </figcaption>
-                </figure>
-              ))}
+            <div className="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[10px] md:grid-cols-3">
+              {page.gallery.map((photo, idx) => {
+                const galleryAspects = [
+                  'aspect-[440/424]',
+                  'aspect-[440/520]',
+                  'aspect-[440/340]',
+                ];
+
+                const aspectCls = galleryAspects[idx] ?? 'aspect-[440/424]';
+
+                return (
+                  <figure key={photo.src} className="flex flex-col gap-[10px]">
+                    <AnimatedImageReveal
+                      className={`relative w-full overflow-hidden ${aspectCls}`}
+                      delay={idx * 0.1}
+                    >
+                      <ParallaxImage
+                        src={photo.src}
+                        alt={photo.alt}
+                        fill
+                        sizes="(min-width: 810px) 33vw, 100vw"
+                        className="object-cover"
+                      />
+                    </AnimatedImageReveal>
+                    <figcaption className="text-cream-4 font-sans text-[12px] leading-[16.8px] tracking-[-0.03em] lg:text-[14px]">
+                      {photo.caption}
+                    </figcaption>
+                  </figure>
+                );
+              })}
             </div>
           </section>
 
-          {/* Sister restaurant cross-domain callout */}
-          <section className="px-[14px] md:px-[50px]">
-            <div className="bg-ink text-cream mx-auto flex max-w-[1100px] flex-col justify-between gap-[24px] p-[28px] md:flex-row md:items-center md:p-[48px]">
-              <div className="flex max-w-[680px] flex-col gap-[12px]">
-                <p className="text-cream/70 font-sans text-[12px] font-semibold tracking-[0.14em] uppercase">
+          {/* Warm cream-2 architectural band for sister restaurant synergy */}
+          <section className="bg-cream-2 w-full px-[14px] py-[56px] md:px-[50px] md:py-[84px]">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col justify-between gap-[28px] md:flex-row md:items-end md:gap-[50px]">
+              <div className="flex max-w-[720px] flex-col gap-[14px]">
+                <p className="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase">
                   {isEn
                     ? 'Sister Michelin Bib Gourmand Restaurant · Steps Away'
                     : 'Restaurant partenaire Bib Gourmand Michelin · À quelques pas'}
                 </p>
-                <h2 className="font-serif text-[28px] leading-[1.1] font-normal md:text-[38px]">
+                <h2 className="text-ink font-serif text-[32px] leading-[1.04] font-normal md:text-[44px] lg:text-[56px]">
                   {page.sisterCallout.heading}
                 </h2>
-                <p className="text-cream/85 font-sans text-[14px] leading-[22px] md:text-[15px]">
+                <p className="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
                   {page.sisterCallout.body}
                 </p>
               </div>
@@ -228,7 +276,7 @@ export const HousingIntentGuidePage = ({
                 href={page.sisterCallout.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-cream shrink-0 font-sans text-[12px] font-semibold tracking-[0.04em] uppercase lg:text-[14px]"
+                className="text-ink shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
               >
                 <MxpSlideUnderline>
                   {page.sisterCallout.ctaLabel}
@@ -237,43 +285,45 @@ export const HousingIntentGuidePage = ({
             </div>
           </section>
 
-          {/* FAQ section */}
-          <section className="px-[14px] md:px-[50px]">
-            <div className="border-ink/15 mx-auto max-w-[1100px] border-t pt-[40px]">
-              <h2 className="text-ink font-serif text-[28px] leading-[1.1] font-normal md:text-[42px]">
-                {page.faqHeading}
-              </h2>
-              <dl className="mt-[28px] flex flex-col gap-[20px]">
-                {page.faqs.map((faq) => (
-                  <div
-                    key={faq.q}
-                    className="border-ink/15 flex flex-col gap-[8px] border p-[22px] md:p-[28px]"
-                  >
-                    <dt className="text-ink font-serif text-[22px] leading-[1.15] font-normal md:text-[26px]">
+          {/* Native <details> FAQ accordion — pixel-matched to FAQSection, 100% SSR HTML crawlable */}
+          <section className="bg-cream flex w-full flex-col items-center px-[14px] md:px-[50px]">
+            <header className="flex w-full max-w-[1340px] flex-col items-start gap-[14px]">
+              <MotionH2 align="left">{page.faqHeading}</MotionH2>
+            </header>
+
+            <div className="mt-10 flex w-full max-w-[1340px] flex-col md:mt-[60px]">
+              {page.faqs.map((faq) => (
+                <details
+                  key={faq.q}
+                  className="border-ink/15 group border-b py-[22px] first:border-t md:py-[26px]"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-left [&::-webkit-details-marker]:hidden">
+                    <span className="text-ink font-serif text-[24px] leading-[26px] font-normal md:text-[32px] md:leading-[34px] lg:text-[38px] lg:leading-[40px]">
                       {faq.q}
-                    </dt>
-                    <dd className="text-ink/80 font-sans text-[14px] leading-[22px] md:text-[15px]">
-                      {faq.a}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+                    </span>
+                    <PlusMinusIcon />
+                  </summary>
+                  <p className="text-ink/75 mt-[16px] max-w-[68ch] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+                    {faq.a}
+                  </p>
+                </details>
+              ))}
             </div>
           </section>
 
-          {/* Related links */}
-          <section className="px-[14px] pb-[64px] md:px-[50px] md:pb-[96px]">
-            <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-[20px] md:grid-cols-3">
+          {/* Quiet hairline index of related pages (zero boxed cards) */}
+          <section className="px-[14px] pb-[40px] md:px-[50px] md:pb-[70px]">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col">
               {page.relatedLinks.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="border-ink/15 hover:border-ink/50 flex flex-col gap-[8px] border p-[22px] transition-colors"
+                  className="border-ink/15 hover:bg-cream-2/35 group grid grid-cols-1 items-baseline gap-[8px] border-t py-[22px] transition-colors last:border-b md:grid-cols-[5fr_7fr] md:gap-[40px]"
                 >
-                  <span className="text-ink font-serif text-[22px] leading-[1.15] font-normal">
+                  <span className="text-ink font-serif text-[22px] leading-[1.15] font-normal md:text-[28px]">
                     {item.title}
                   </span>
-                  <span className="text-ink/75 font-sans text-[14px] leading-[20px]">
+                  <span className="text-cream-4 group-hover:text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] transition-colors lg:text-[16px]">
                     {item.description}
                   </span>
                 </Link>

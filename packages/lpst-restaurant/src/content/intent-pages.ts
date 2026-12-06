@@ -307,8 +307,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/restaurant/banner.jpg',
     metaDescription:
       'Vous cherchez un restaurant gastronomique près de Challans ? Le Petit Saint Thomas à La Garnache (6 min) : Bib Gourmand Michelin, Maître Restaurateur, menus de 25 € à 63 €.',
-    metaTitle:
-      'Restaurant gastronomique près de Challans — Le Petit Saint Thomas (La Garnache)',
+    metaTitle: 'Restaurant gastronomique près de Challans (La Garnache)',
     path: '/restaurant-gastronomique-challans',
     relatedLinks: [
       {
@@ -643,8 +642,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/catering/footer.jpg',
     metaDescription:
       'Traiteur gastronomique haut de gamme pour mariage, réception privée et séminaire d’entreprise en Vendée et Loire-Atlantique. Cuisine 100 % fait-maison par Le Petit Saint Thomas.',
-    metaTitle:
-      'Traiteur mariage & entreprises en Vendée et Loire-Atlantique — Le Petit Saint Thomas',
+    metaTitle: 'Traiteur mariage & entreprises en Vendée et Loire-Atlantique',
     path: '/traiteur-mariage-vendee',
     relatedLinks: [
       {
@@ -806,8 +804,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/restaurant/carousel-veranda.jpg',
     metaDescription:
       'Week-end gastronomique en Vendée : table Bib Gourmand Michelin Le Petit Saint Thomas + gîtes 4★ Le Clos (7 à 19 pers., sauna, bain nordique, patio 150 m²) à pied à La Garnache.',
-    metaTitle:
-      'Séjour gastronomique en Vendée : restaurant Michelin & gîte 4★ — Le Petit Saint Thomas',
+    metaTitle: 'Séjour gastronomique en Vendée : restaurant Michelin & gîte 4★',
     path: '/sejour-gastronomique-vendee',
     relatedLinks: [
       {
@@ -1144,8 +1141,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/restaurant/banner.jpg',
     metaDescription:
       'Looking for fine dining near Challans, Vendée? Le Petit Saint Thomas in La Garnache (6 min): Michelin Bib Gourmand, Maître Restaurateur, homemade menus from €25 to €63.',
-    metaTitle:
-      'Fine-Dining Restaurant near Challans, Vendée — Le Petit Saint Thomas',
+    metaTitle: 'Fine-Dining Restaurant near Challans, Vendée',
     path: '/restaurant-gastronomique-challans',
     relatedLinks: [
       {
@@ -1478,8 +1474,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/catering/footer.jpg',
     metaDescription:
       'High-end wedding, private and corporate catering in Vendée and Loire-Atlantique by Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur, La Garnache).',
-    metaTitle:
-      'Wedding & Corporate Catering in Vendée and Loire-Atlantique — Le Petit Saint Thomas',
+    metaTitle: 'Wedding & Corporate Catering in Vendée and Loire-Atlantique',
     path: '/traiteur-mariage-vendee',
     relatedLinks: [
       {
@@ -1640,8 +1635,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     heroImage: '/photos/restaurant/carousel-veranda.jpg',
     metaDescription:
       'Michelin Bib Gourmand restaurant with accommodation in Vendée, France: dine at Le Petit Saint Thomas and stay steps away at 4★ Le Clos (7–19 guests, sauna, Nordic bath, 150 m² patio).',
-    metaTitle:
-      'Gastronomic Stay in Vendée: Michelin Dining & 4★ Gîte — Le Petit Saint Thomas',
+    metaTitle: 'Gastronomic Stay in Vendée: Michelin Dining & 4★ Gîte',
     path: '/sejour-gastronomique-vendee',
     relatedLinks: [
       {

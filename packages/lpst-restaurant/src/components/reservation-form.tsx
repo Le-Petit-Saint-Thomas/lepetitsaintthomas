@@ -250,17 +250,17 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
           <p className="font-barlow text-foreground/80 mt-4 text-[15px] leading-relaxed font-light">
             {t(`${variant}.success`)}
           </p>
-          <div className="border-primary/20 bg-cream/60 mt-8 border p-6 text-left">
+          <div className="border-border mt-8 border-t pt-6 text-center">
             <p className="text-primary font-serif text-xl italic">
               {t('stayCrossSell.title')}
             </p>
-            <p className="font-barlow text-foreground/80 mt-2 text-sm leading-relaxed font-light">
+            <p className="font-barlow text-foreground/75 mx-auto mt-2 max-w-xl text-sm leading-relaxed font-light">
               {t('stayCrossSell.body')}
             </p>
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Link
                 href="/sejour-gastronomique-vendee"
-                className="border-primary bg-primary font-barlow hover:text-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
+                className="border-primary bg-primary font-barlow hover:text-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
               >
                 {t('stayCrossSell.guideCta')}
               </Link>
@@ -268,7 +268,7 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
                 href={closBookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="border-primary text-primary font-barlow hover:bg-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.14em] uppercase transition-colors duration-300 hover:text-white"
+                className="border-primary text-primary font-barlow hover:bg-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-300 hover:text-white"
               >
                 {t('stayCrossSell.closCta')}
               </a>
@@ -498,12 +498,12 @@ export const ReservationForm = ({ variant }: { variant: Variant }) => {
           </div>
         </form>
 
-        <div className="border-primary/20 mt-8 border-t pt-6 text-center">
-          <p className="font-barlow text-foreground/80 text-sm font-light">
+        <div className="border-border/70 mt-8 border-t pt-5 text-center">
+          <p className="font-barlow text-foreground/65 text-xs font-light">
             {t('stayCrossSell.inlineLead')}{' '}
             <Link
               href="/sejour-gastronomique-vendee"
-              className="text-primary font-medium underline underline-offset-4"
+              className="text-primary/90 hover:text-primary font-normal underline underline-offset-4 transition-colors"
             >
               {t('stayCrossSell.guideCta')}
             </Link>

@@ -1,18 +1,26 @@
-import Image from 'next/image';
-
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { ContactBanner } from '@/components/contact-banner';
 import { InnerPageHero } from '@/components/inner-page-hero';
 import { JsonLd } from '@/components/json-ld';
+import { AnimatedFadeUp } from '@/components/motion/animated-fade-up';
+import { MotionH2 } from '@/components/motion/motion-h-2';
+import { ParallaxImage } from '@/components/motion/parallax-image';
+import { Eyebrow, Section } from '@/components/section';
 import type { RestaurantIntentPageData } from '@/content/intent-pages';
 import { Link } from '@/i18n/navigation';
 import { faqPageSchema, restaurantSchema } from '@/lib/structured-data';
 
+const primaryBtn =
+  'inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary';
+
+const outlineBtn =
+  'inline-flex items-center justify-center border border-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary transition-colors duration-300 hover:bg-primary hover:text-white';
+
 /**
- * Editorial intent guide layout for lepetitsaintthomas.com.
- * Keeps the house visual grammar (InnerPageHero, cream/white alternating bands,
- * Goudy italic display headings, Barlow body, sharp editorial borders) while
- * delivering direct-answer lead copy, structured tables, authentic photography,
- * and FAQPage JSON-LD.
+ * Editorial guide layout for lepetitsaintthomas.com.
+ * Follows the exact Pause Graphique visual system of /restaurant and /catering:
+ * <Section> / <Section tinted>, <MotionH2>, <ParallaxImage>, hairline ledgers,
+ * native <details> FAQ accordion (100% SSR crawlable), and <ContactBanner>.
  */
 export const IntentGuidePage = ({
   locale,
@@ -22,6 +30,9 @@ export const IntentGuidePage = ({
   page: RestaurantIntentPageData;
 }) => {
   const isEn = locale === 'en';
+  const [firstSection, ...restSections] = page.sections;
+  const [leadPhoto, ...secondaryPhotos] = page.gallery;
+  const [primaryCta] = page.ctas;
 
   return (
     <>
@@ -38,83 +49,116 @@ export const IntentGuidePage = ({
         alt={page.heroAlt}
       />
 
-      {/* Direct-answer lead (first 60 words) */}
-      <section className="bg-cream text-ink py-14 md:py-20">
-        <div className="mx-auto max-w-5xl px-5 md:px-10">
-          <div className="border-primary/40 border-l-2 bg-white p-7 md:p-10">
-            <p className="text-label text-primary">{page.directAnswerLabel}</p>
-            <p className="font-barlow mt-4 text-base leading-relaxed font-normal md:text-lg">
-              {page.directAnswer}
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              {page.ctas.map((cta) =>
-                cta.external ? (
-                  <a
-                    key={cta.href + cta.label}
-                    href={cta.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={
-                      cta.primary
-                        ? 'bg-primary font-barlow inline-block px-7 py-3 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-opacity hover:opacity-90'
-                        : 'border-primary text-primary hover:bg-primary font-barlow inline-block border px-7 py-3 text-xs font-semibold tracking-[0.14em] uppercase transition-colors hover:text-white'
-                    }
-                  >
-                    {cta.label}
-                  </a>
-                ) : (
-                  <Link
-                    key={cta.href + cta.label}
-                    href={cta.href}
-                    className={
-                      cta.primary
-                        ? 'bg-primary font-barlow inline-block px-7 py-3 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-opacity hover:opacity-90'
-                        : 'border-primary text-primary hover:bg-primary font-barlow inline-block border px-7 py-3 text-xs font-semibold tracking-[0.14em] uppercase transition-colors hover:text-white'
-                    }
-                  >
-                    {cta.label}
-                  </Link>
-                )
-              )}
+      {/* Editorial opening statement (direct answer in the first 60 words) */}
+      <Section tinted>
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
+          <Eyebrow>{page.directAnswerLabel}</Eyebrow>
+          <AnimatedFadeUp
+            as="p"
+            className="text-foreground/85 font-barlow text-base leading-relaxed font-light md:text-lg"
+          >
+            {page.directAnswer}
+          </AnimatedFadeUp>
+          <AnimatedFadeUp className="mt-2 flex flex-wrap justify-center gap-3">
+            {page.ctas.map((cta) =>
+              cta.external ? (
+                <a
+                  key={cta.href + cta.label}
+                  href={cta.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cta.primary ? primaryBtn : outlineBtn}
+                >
+                  {cta.label}
+                </a>
+              ) : (
+                <Link
+                  key={cta.href + cta.label}
+                  href={cta.href}
+                  className={cta.primary ? primaryBtn : outlineBtn}
+                >
+                  {cta.label}
+                </Link>
+              )
+            )}
+          </AnimatedFadeUp>
+        </div>
+      </Section>
+
+      {/* First editorial narrative paired with authentic photography (mirrors /restaurant) */}
+      {firstSection ? (
+        <Section>
+          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+            {leadPhoto ? (
+              <AnimatedFadeUp className="relative mx-auto aspect-[4/3] w-full overflow-hidden">
+                <ParallaxImage
+                  src={leadPhoto.src}
+                  alt={leadPhoto.alt}
+                  fill
+                  sizes="(max-width: 1024px) 95vw, 45vw"
+                  className="object-cover"
+                />
+              </AnimatedFadeUp>
+            ) : null}
+            <div className="flex flex-col items-start gap-6">
+              <MotionH2 align="left">{firstSection.heading}</MotionH2>
+              {firstSection.paragraphs.map((paragraph) => (
+                <AnimatedFadeUp
+                  key={paragraph.slice(0, 48)}
+                  as="p"
+                  className="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+                >
+                  {paragraph}
+                </AnimatedFadeUp>
+              ))}
+              {firstSection.bullets ? (
+                <ul className="border-border/80 mt-1 flex w-full flex-col divide-y border-t border-b">
+                  {firstSection.bullets.map((bullet) => (
+                    <li
+                      key={bullet.slice(0, 48)}
+                      className="font-barlow text-foreground/80 py-3 text-sm leading-relaxed font-light"
+                    >
+                      {bullet}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           </div>
-        </div>
-      </section>
+        </Section>
+      ) : null}
 
-      {/* Structured comparison / pricing / distance table */}
-      <section className="border-border border-t bg-white py-14 md:py-20">
-        <div className="mx-auto max-w-5xl px-5 md:px-10">
-          <h2 className="font-serif text-[28px] leading-[1.15] italic md:text-[38px]">
-            {page.table.caption}
-          </h2>
-          <div className="mt-8 overflow-x-auto">
-            <table className="border-border font-barlow w-full border-collapse border text-left text-sm">
-              <thead className="bg-cream">
-                <tr>
+      {/* Minimal hairline editorial ledger (semantic <table> without spreadsheet chrome) */}
+      <Section tinted>
+        <div className="mx-auto max-w-5xl">
+          <div className="text-center">
+            <MotionH2>{page.table.caption}</MotionH2>
+          </div>
+          <div className="mt-10 overflow-x-auto">
+            <table className="font-barlow w-full border-collapse text-left">
+              <thead>
+                <tr className="border-primary/30 border-b">
                   {page.table.headers.map((header) => (
                     <th
                       key={header}
                       scope="col"
-                      className="border-border text-ink border px-4 py-3 text-xs font-semibold tracking-[0.1em] uppercase"
+                      className="text-primary px-4 py-3.5 text-[11px] font-semibold tracking-[0.18em] uppercase first:pl-0 last:pr-0"
                     >
                       {header}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-border/70 divide-y">
                 {page.table.rows.map((row) => (
-                  <tr
-                    key={row[0]}
-                    className="border-border even:bg-cream/35 border-b"
-                  >
+                  <tr key={row[0]}>
                     {row.map((cell, idx) => (
                       <td
                         key={`${row[0]}-${idx}`}
                         className={
                           idx === 0
-                            ? 'border-border text-ink border px-4 py-3.5 font-medium'
-                            : 'border-border text-ink/85 border px-4 py-3.5'
+                            ? 'text-foreground py-5 pr-6 pl-0 font-serif text-xl leading-snug italic md:w-[28%]'
+                            : 'text-foreground/80 px-4 py-5 text-[15px] leading-relaxed font-light last:pr-0'
                         }
                       >
                         {cell}
@@ -126,78 +170,86 @@ export const IntentGuidePage = ({
             </table>
           </div>
         </div>
-      </section>
+      </Section>
 
-      {/* Editorial deep-dive sections */}
-      <section className="border-border bg-cream border-t py-14 md:py-20">
-        <div className="mx-auto flex max-w-5xl flex-col gap-12 px-5 md:px-10">
-          {page.sections.map((section) => (
-            <article key={section.heading} className="flex flex-col gap-4">
-              <h2 className="font-serif text-[28px] leading-[1.15] italic md:text-[38px]">
-                {section.heading}
-              </h2>
-              {section.paragraphs.map((paragraph) => (
-                <p
-                  key={paragraph.slice(0, 48)}
-                  className="text-ink/85 font-barlow text-base leading-relaxed"
-                >
-                  {paragraph}
-                </p>
-              ))}
-              {section.bullets ? (
-                <ul className="mt-2 flex flex-col gap-3">
-                  {section.bullets.map((bullet) => (
-                    <li
-                      key={bullet.slice(0, 48)}
-                      className="border-primary/40 text-ink/85 font-barlow border-l-2 bg-white px-5 py-3.5 text-sm leading-relaxed md:text-base"
-                    >
-                      {bullet}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* Authentic photography strip */}
-      <section className="border-border border-t bg-white py-14 md:py-20">
-        <div className="mx-auto max-w-6xl px-5 md:px-10">
-          <div className="grid gap-6 md:grid-cols-3">
-            {page.gallery.map((photo) => (
-              <figure key={photo.src} className="flex flex-col gap-3">
-                <div className="relative aspect-[4/3] w-full overflow-hidden">
-                  <Image
-                    src={photo.src}
-                    alt={photo.alt}
-                    fill
-                    sizes="(min-width: 768px) 33vw, 100vw"
-                    className="object-cover"
-                  />
+      {/* Remaining editorial chapters in airy two-column split */}
+      {restSections.length > 0 ? (
+        <Section>
+          <div className="mx-auto flex max-w-5xl flex-col gap-16">
+            {restSections.map((section, idx) => (
+              <article
+                key={section.heading}
+                className={
+                  idx > 0
+                    ? 'border-border/70 grid gap-8 border-t pt-14 lg:grid-cols-[5fr_7fr] lg:gap-14'
+                    : 'grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-14'
+                }
+              >
+                <div className="flex flex-col items-start">
+                  <h2 className="font-serif text-3xl leading-[1.12] italic md:text-[38px]">
+                    {section.heading}
+                  </h2>
                 </div>
-                <figcaption className="text-muted-foreground font-barlow text-xs">
-                  {photo.caption}
-                </figcaption>
-              </figure>
+                <div className="flex flex-col gap-5">
+                  {section.paragraphs.map((paragraph) => (
+                    <p
+                      key={paragraph.slice(0, 48)}
+                      className="font-barlow text-foreground/80 text-[15px] leading-relaxed font-light"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                  {section.bullets ? (
+                    <ul className="border-border/70 mt-2 flex flex-col divide-y border-t border-b">
+                      {section.bullets.map((bullet) => (
+                        <li
+                          key={bullet.slice(0, 48)}
+                          className="font-barlow text-foreground/80 py-3.5 text-[15px] leading-relaxed font-light"
+                        >
+                          {bullet}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </article>
             ))}
           </div>
-        </div>
-      </section>
 
-      {/* Sister property cross-domain synergy callout */}
-      <section className="bg-primary py-14 text-white md:py-18">
-        <div className="mx-auto flex max-w-5xl flex-col gap-5 px-5 md:flex-row md:items-center md:justify-between md:px-10">
-          <div className="max-w-2xl">
-            <p className="text-label text-white/80">
+          {secondaryPhotos.length > 0 ? (
+            <div className="mx-auto mt-16 grid max-w-5xl gap-8 md:grid-cols-2">
+              {secondaryPhotos.map((photo) => (
+                <figure key={photo.src} className="flex flex-col gap-3">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden">
+                    <ParallaxImage
+                      src={photo.src}
+                      alt={photo.alt}
+                      fill
+                      sizes="(min-width: 768px) 45vw, 100vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <figcaption className="text-muted-foreground font-serif text-sm italic">
+                    {photo.caption}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {/* Sister property cross-domain editorial note */}
+      <Section tinted>
+        <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[1fr_auto] lg:gap-14">
+          <div className="flex flex-col items-start gap-4">
+            <Eyebrow>
               {isEn
                 ? 'Sister 4★ Heritage Property · Steps Away'
                 : 'Hébergement partenaire 4★ · À quelques pas'}
-            </p>
-            <h2 className="mt-2 font-serif text-[28px] leading-[1.15] italic md:text-[36px]">
-              {page.sisterCallout.heading}
-            </h2>
-            <p className="font-barlow mt-3 text-sm leading-relaxed text-white/90 md:text-base">
+            </Eyebrow>
+            <MotionH2 align="left">{page.sisterCallout.heading}</MotionH2>
+            <p className="font-barlow text-foreground/80 max-w-2xl text-[15px] leading-relaxed font-light">
               {page.sisterCallout.body}
             </p>
           </div>
@@ -205,98 +257,75 @@ export const IntentGuidePage = ({
             href={page.sisterCallout.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-primary font-barlow shrink-0 border border-white px-7 py-3.5 text-center text-xs font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:bg-white"
+            className={outlineBtn}
           >
             {page.sisterCallout.ctaLabel}
           </a>
         </div>
-      </section>
+      </Section>
 
-      {/* FAQ section */}
-      <section className="border-border bg-cream border-t py-14 md:py-20">
-        <div className="mx-auto max-w-5xl px-5 md:px-10">
-          <h2 className="font-serif text-[28px] leading-[1.15] italic md:text-[38px]">
-            {page.faqHeading}
-          </h2>
-          <dl className="mt-8 flex flex-col gap-5">
+      {/* Native <details> FAQ accordion — refined hairlines, 100% SSR HTML crawlable */}
+      <Section>
+        <div className="mx-auto max-w-4xl">
+          <div className="text-center">
+            <MotionH2>{page.faqHeading}</MotionH2>
+          </div>
+          <div className="border-border/80 mt-12 divide-y border-t border-b">
             {page.faqs.map((faq) => (
-              <div
-                key={faq.q}
-                className="border-border border bg-white p-6 md:p-7"
-              >
-                <dt className="font-serif text-xl italic md:text-2xl">
-                  {faq.q}
-                </dt>
-                <dd className="text-ink/85 font-barlow mt-3 text-sm leading-relaxed md:text-base">
+              <details key={faq.q} className="group py-5 md:py-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-left [&::-webkit-details-marker]:hidden">
+                  <span className="text-foreground group-hover:text-primary font-serif text-xl leading-snug italic transition-colors md:text-2xl">
+                    {faq.q}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="text-primary relative grid size-5 shrink-0 place-items-center"
+                  >
+                    <span className="h-px w-4 bg-current" />
+                    <span className="absolute h-4 w-px bg-current transition-transform duration-300 group-open:scale-y-0" />
+                  </span>
+                </summary>
+                <p className="font-barlow text-foreground/80 mt-4 max-w-3xl text-[15px] leading-relaxed font-light">
                   {faq.a}
-                </dd>
-              </div>
+                </p>
+              </details>
             ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* Final CTA + related internal links */}
-      <section className="border-border border-t bg-white py-14 md:py-20">
-        <div className="mx-auto max-w-5xl px-5 md:px-10">
-          <div className="bg-cream border-border border p-8 text-center md:p-12">
-            <h2 className="font-serif text-[28px] leading-[1.15] italic md:text-[40px]">
-              {page.ctaHeading}
-            </h2>
-            <p className="text-ink/80 font-barlow mx-auto mt-4 max-w-2xl text-sm leading-relaxed md:text-base">
-              {page.ctaBody}
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              {page.ctas.map((cta) =>
-                cta.external ? (
-                  <a
-                    key={`bottom-${cta.href}-${cta.label}`}
-                    href={cta.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={
-                      cta.primary
-                        ? 'bg-primary font-barlow inline-block px-7 py-3 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-opacity hover:opacity-90'
-                        : 'border-primary text-primary hover:bg-primary font-barlow inline-block border px-7 py-3 text-xs font-semibold tracking-[0.14em] uppercase transition-colors hover:text-white'
-                    }
-                  >
-                    {cta.label}
-                  </a>
-                ) : (
-                  <Link
-                    key={`bottom-${cta.href}-${cta.label}`}
-                    href={cta.href}
-                    className={
-                      cta.primary
-                        ? 'bg-primary font-barlow inline-block px-7 py-3 text-xs font-semibold tracking-[0.14em] text-white uppercase transition-opacity hover:opacity-90'
-                        : 'border-primary text-primary hover:bg-primary font-barlow inline-block border px-7 py-3 text-xs font-semibold tracking-[0.14em] uppercase transition-colors hover:text-white'
-                    }
-                  >
-                    {cta.label}
-                  </Link>
-                )
-              )}
-            </div>
           </div>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {page.relatedLinks.map((link) => (
+          {/* Discreet editorial cross-links */}
+          <div className="mt-14 grid gap-8 md:grid-cols-3">
+            {page.relatedLinks.map((related) => (
               <Link
-                key={link.href}
-                href={link.href}
-                className="border-border hover:border-primary flex flex-col gap-2 border p-6 transition-colors"
+                key={related.href}
+                href={related.href}
+                className="border-border/80 hover:border-primary group flex flex-col gap-2 border-t pt-5 transition-colors"
               >
-                <span className="text-primary font-serif text-xl italic">
-                  {link.title}
+                <span className="text-foreground group-hover:text-primary font-serif text-xl italic transition-colors">
+                  {related.title}
                 </span>
-                <span className="text-ink/75 font-barlow text-sm leading-relaxed">
-                  {link.description}
+                <span className="text-foreground/70 font-barlow text-sm leading-relaxed font-light">
+                  {related.description}
                 </span>
               </Link>
             ))}
           </div>
         </div>
-      </section>
+      </Section>
+
+      {/* Signature full-bleed contact/booking banner matching /restaurant & /catering */}
+      <ContactBanner
+        image="/photos/restaurant/footer.jpg"
+        alt={page.heroAlt}
+        heading={page.ctaHeading}
+        cta={
+          primaryCta
+            ? { href: primaryCta.href, label: primaryCta.label }
+            : {
+                href: '/booking',
+                label: isEn ? 'Book a table' : 'Réserver une table',
+              }
+        }
+      />
     </>
   );
 };

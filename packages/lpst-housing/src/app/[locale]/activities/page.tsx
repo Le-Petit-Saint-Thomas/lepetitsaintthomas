@@ -406,50 +406,50 @@ const ActivitiesPage = async ({
             </div>
           </section>
 
-          {/* Standalone Vendée itinerary guides */}
+          {/* Standalone Vendée itinerary guides — clean Bellevoire hairline index */}
           <section className="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
-            <div className="border-ink/15 mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] border-t pt-[50px] md:pt-[80px]">
-              <header className="flex max-w-[780px] flex-col gap-[12px]">
-                <p className="text-ink/60 font-sans text-[12px] font-semibold tracking-[0.14em] uppercase">
+            <div className="mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] md:gap-[50px]">
+              <header className="flex max-w-[740px] flex-col gap-[14px]">
+                <p className="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase">
                   {isEn
                     ? 'Vendée day-trip & stay guides'
                     : 'Guides d’itinéraires en Vendée'}
                 </p>
-                <h2 className="text-ink font-serif text-[32px] leading-[1.05] font-normal md:text-[48px]">
+                <MotionH2 align="left">
                   {isEn
-                    ? 'Explore the coast, islands & Puy du Fou from La Garnache'
-                    : 'Organisez vos escapades depuis Le Clos du Petit Saint Thomas'}
-                </h2>
-                <p className="text-ink/80 font-sans text-[14px] leading-[21px] tracking-[-0.02em] lg:text-[16px] lg:leading-[24px]">
+                    ? 'From La Garnache to the coast'
+                    : 'Depuis La Garnache vers la côte'}
+                </MotionH2>
+                <p className="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
                   {isEn
-                    ? 'Located at 16 Grand Rue in La Garnache, Le Clos puts Atlantic beaches (20 min), Île de Noirmoutier and the Passage du Gois (30 min), Nantes (45 min) and Puy du Fou (1 hr) within effortless driving distance. Read our detailed local itineraries below.'
-                    : 'Depuis le 16 Grand Rue à La Garnache, vous rayonnez facilement vers les plages de Saint-Jean-de-Monts (20 min), Saint-Gilles-Croix-de-Vie (25 min), l’île de Noirmoutier et le Passage du Gois (30 min), Nantes (45 min) et le Puy du Fou (1 h). Retrouvez nos guides complets ci-dessous.'}
+                    ? 'Located at 16 Grand Rue in La Garnache, Le Clos puts Atlantic beaches (20 min), Île de Noirmoutier and the Passage du Gois (30 min), Nantes (45 min) and Puy du Fou (1 hr) within effortless driving distance.'
+                    : 'Depuis le 16 Grand Rue à La Garnache, vous rayonnez facilement vers les plages de Saint-Jean-de-Monts (20 min), Saint-Gilles-Croix-de-Vie (25 min), l’île de Noirmoutier et le Passage du Gois (30 min), Nantes (45 min) et le Puy du Fou (1 h).'}
                 </p>
               </header>
 
-              <div className="grid grid-cols-1 gap-[24px] md:grid-cols-2">
+              <div className="border-ink/15 divide-ink/15 divide-y border-t border-b">
                 {itineraries.map((guide) => (
                   <article
                     key={guide.slug}
-                    className="border-ink/15 flex flex-col justify-between gap-[18px] border p-[24px] md:p-[32px]"
+                    className="grid grid-cols-1 items-baseline gap-[12px] py-[26px] md:grid-cols-[5fr_5fr_auto] md:gap-[40px] md:py-[32px]"
                   >
-                    <div className="flex flex-col gap-[10px]">
-                      <p className="text-ink/55 font-sans text-[11px] font-semibold tracking-[0.12em] uppercase">
+                    <div className="flex flex-col gap-[6px]">
+                      <p className="text-cream-4 font-sans text-[11px] font-semibold tracking-[0.06em] uppercase">
                         {guide.distance}
                       </p>
-                      <h3 className="text-ink font-serif text-[26px] leading-[1.1] font-normal md:text-[32px]">
+                      <h3 className="text-ink font-serif text-[26px] leading-[1.08] font-normal md:text-[32px]">
                         {guide.title}
                       </h3>
-                      <p className="text-ink/80 font-sans text-[14px] leading-[21px] tracking-[-0.02em]">
-                        {guide.summary}
-                      </p>
                     </div>
+                    <p className="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] lg:text-[15px]">
+                      {guide.summary}
+                    </p>
                     <Link
                       href={`/activities/${guide.slug}`}
-                      className="text-ink inline-block w-fit font-sans text-[12px] font-semibold tracking-[0.02em] uppercase lg:text-[14px]"
+                      className="text-ink inline-block w-fit shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
                     >
                       <MxpSlideUnderline>
-                        {isEn ? 'Read full itinerary' : 'Lire le guide complet'}
+                        {isEn ? 'Read itinerary' : 'Lire le guide'}
                       </MxpSlideUnderline>
                     </Link>
                   </article>

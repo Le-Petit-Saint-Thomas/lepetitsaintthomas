@@ -101,12 +101,6 @@ const BookPage = async ({
                 className="flex w-full flex-col gap-[50px] md:flex-1 lg:w-[670px] lg:flex-none lg:shrink-0 lg:pr-[50px]"
               >
                 <SidebarCard
-                  heading={t('synergyHeading')}
-                  body={t('synergyBody')}
-                  ctaLabel={t('synergyCta')}
-                  ctaHref="/sejour-gastronomique-vendee"
-                />
-                <SidebarCard
                   heading={t('servicesHeading')}
                   body={t('servicesBody')}
                   ctaLabel={tc('viewAllServices')}

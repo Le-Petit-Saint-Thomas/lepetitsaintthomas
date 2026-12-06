@@ -26,7 +26,6 @@ const LINKS: NavLink[] = [
   { href: '/about', key: 'about' },
   { href: '/restaurant', key: 'restaurant' },
   { href: '/catering', key: 'catering' },
-  { href: '/sejour-gastronomique-vendee', key: 'gastronomicStay' },
   {
     external: true,
     href: 'https://leclosdupetitsaintthomas.com/',
