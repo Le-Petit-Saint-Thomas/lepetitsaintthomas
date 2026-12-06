@@ -1,6 +1,6 @@
 # Le Petit Saint Thomas — Off-Site Directory Sync Kits (FR + EN)
 
-> **Draft copy only — for manual submission/update by David & Magali Bourmaud.** **IMPORTANT:** Confirm **2026 Guide Michelin** status (_Bib Gourmand_ vs _Sélection Guide Michelin_) before publishing any Michelin wording externally.
+> **Draft copy only — for manual submission/update by David & Magali Bourmaud.** Confirmed 2026 Guide Michelin status: **Sélection Guide Michelin** (_MICHELIN Guide Selected_) & **Maître Restaurateur** (no Bib Gourmand).
 
 ---
 
@@ -8,7 +8,7 @@
 
 - **Live listing:** `https://guide.michelin.com/fr/fr/pays-de-la-loire/la-garnache/restaurant/le-petit-st-thomas`
 - **Action:** Log in to Michelin's restaurateur portal (or contact the editorial team via the listing's "Signaler une erreur / Mettre à jour" link) to verify:
-  1. **2026 distinction status** (Bib Gourmand vs Sélection Michelin) so website, `llms.txt`, and directories match the Guide 100%.
+  1. **Listing details** (_Sélection Guide Michelin_, no Bib Gourmand) so website, `llms.txt`, and directories match the Guide 100%.
   2. **Canonical website URL:** `https://lepetitsaintthomas.com/` (exact apex, HTTPS).
   3. **Exact hours:** Mercredi–Samedi `12:15–13:45` & `19:30–21:00` · Dimanche `12:15–13:45` · Fermé lundi et mardi.
   4. **Updated menu price range:** `25 €` (Business mer–ven midi) à `63 €` (Menu Terre Mer) — menus `35 €`, `50 €`, `60 €`, `63 €`.

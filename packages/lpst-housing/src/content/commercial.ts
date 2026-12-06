@@ -418,7 +418,7 @@ const FR_SERVICE_MENUS: ServicesMenuCatalog = {
       ],
       id: 'aperitifs-repas',
       intro:
-        'Profitez de la table Bib Gourmand Michelin du Petit Saint Thomas sans quitter Le Clos : apéritifs vendéens, cocottes familiales, plateaux plancha bio et pâtisseries maison livrés directement dans votre hébergement.',
+        'Profitez de la table du Petit Saint Thomas (Sélection Guide Michelin) sans quitter Le Clos : apéritifs vendéens, cocottes familiales, plateaux plancha bio et pâtisseries maison livrés directement dans votre hébergement.',
       number: '06',
       provider: 'Fait maison par Le Petit Saint Thomas',
       title: 'Apéritifs, cocottes, plancha bio & desserts',
@@ -800,7 +800,7 @@ const EN_SERVICE_MENUS: ServicesMenuCatalog = {
       ],
       id: 'aperitifs-repas',
       intro:
-        'Enjoy Michelin Bib Gourmand cooking by Le Petit Saint Thomas without leaving Le Clos: Vendée aperitif boards, slow-cooked family cocottes, organic plancha platters and homemade pastries delivered to your gîte.',
+        'Enjoy MICHELIN Guide-selected cooking by Le Petit Saint Thomas without leaving Le Clos: Vendée aperitif boards, slow-cooked family cocottes, organic plancha platters and homemade pastries delivered to your gîte.',
       number: '06',
       provider: 'Homemade by Le Petit Saint Thomas',
       title: 'Aperitifs, cocottes, organic plancha & desserts',

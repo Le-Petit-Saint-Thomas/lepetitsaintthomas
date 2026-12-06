@@ -2,7 +2,7 @@
 
 > **Draft copy only — for manual submission by David & Magali Bourmaud.** These 6 gatekeepers drive the vast majority of AI citations and organic referral traffic for Vendée group gîtes, where Le Clos currently has 0 presence (`grandsgites.com` = 28 AI citations, `vendee-tourisme.com` = 14, `gitesxxl.fr` = 12).
 >
-> _Before pasting, verify 2026 Guide Michelin status (Bib Gourmand vs Sélection) for the sister restaurant mention._
+> _Confirmed distinction for the sister restaurant mention: Sélection Guide Michelin (MICHELIN Guide Selected) & Maître Restaurateur._
 
 ---
 

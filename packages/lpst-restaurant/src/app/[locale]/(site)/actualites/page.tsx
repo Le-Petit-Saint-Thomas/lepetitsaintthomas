@@ -47,7 +47,7 @@ export const generateMetadata = async ({
     alternates: buildAlternates(locale, '/actualites'),
     description: isEn
       ? 'Editorial guides from Le Petit Saint Thomas in La Garnache (Vendée): gastronomic stay with Le Clos, Michelin dining near Challans, wedding catering, gift boxes and stops between Nantes and Noirmoutier.'
-      : 'Actualités et guides du Petit Saint Thomas à La Garnache (Vendée) : séjour gastronomique avec Le Clos, table Bib Gourmand près de Challans, traiteur mariage, bons cadeaux et escale entre Nantes et Noirmoutier.',
+      : 'Actualités et guides du Petit Saint Thomas à La Garnache (Vendée) : séjour gastronomique avec Le Clos, table sélectionnée au Guide Michelin près de Challans, traiteur mariage, bons cadeaux et escale entre Nantes et Noirmoutier.',
     title: isEn
       ? 'News & Guides — Dining & Vendée'
       : 'Actualités & guides — La table en Vendée',
@@ -77,8 +77,8 @@ const ActualitesPage = async ({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     description: isEn
-      ? 'Editorial guides and news from Le Petit Saint Thomas, Michelin Bib Gourmand & Maître Restaurateur restaurant in La Garnache, Vendée.'
-      : 'Actualités et guides pratiques du Petit Saint Thomas, restaurant Bib Gourmand Michelin et Maître Restaurateur à La Garnache en Vendée.',
+      ? 'Editorial guides and news from Le Petit Saint Thomas, MICHELIN Guide-selected & Maître Restaurateur restaurant in La Garnache, Vendée.'
+      : 'Actualités et guides pratiques du Petit Saint Thomas, restaurant sélectionné au Guide Michelin et Maître Restaurateur à La Garnache en Vendée.',
     inLanguage: isEn ? 'en-GB' : 'fr-FR',
     mainEntity: {
       '@type': 'ItemList',

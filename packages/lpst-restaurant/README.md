@@ -1,6 +1,6 @@
 # Le Petit Saint Thomas — Website
 
-Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a BIB Michelin / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `packages/lpst-housing`; its former `/admin` backoffice now lives in `packages/lpst-admin` (admin.lepetitsaintthomas.com).
+Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a MICHELIN Guide-selected / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `packages/lpst-housing`; its former `/admin` backoffice now lives in `packages/lpst-admin` (admin.lepetitsaintthomas.com).
 
 ## Stack
 

@@ -222,7 +222,7 @@ const FR_RESTAURANT_MENU: RestaurantMenuCatalog = {
   giftBoxCta: 'Offrir un coffret cadeau',
   introBody:
     'Au Petit Saint Thomas à La Garnache (à 6 minutes de Challans et 30 minutes de Noirmoutier), tous nos plats sont 100 % fait-maison, élaborés sur place à partir de produits bruts, frais et locaux. Notre carte imprimée évolue au rythme des saisons et des arrivages des criées vendéennes ; vous en retrouvez ci-dessous le détail complet en lecture directe ainsi que dans la visionneuse PDF ci-dessus.',
-  introEyebrow: 'Bib Gourmand Michelin · Maître Restaurateur · Vendée',
+  introEyebrow: 'Sélection Guide Michelin · Maître Restaurateur · Vendée',
   introHeading: 'La carte de saison en lecture complète',
   paymentsHeading: 'Moyens de paiement acceptés',
   paymentsItems: [
@@ -561,7 +561,7 @@ const EN_RESTAURANT_MENU: RestaurantMenuCatalog = {
   giftBoxCta: 'Gift a dining voucher',
   introBody:
     'At Le Petit Saint Thomas in La Garnache (6 minutes from Challans and 30 minutes from Île de Noirmoutier), every dish is 100% homemade on site from fresh, raw Vendée produce. Our printed menu evolves with the seasons and Atlantic fish auctions; read every set menu, à la carte dish, price and local supplier directly below alongside the PDF viewer above.',
-  introEyebrow: 'Michelin Bib Gourmand · Maître Restaurateur · Vendée',
+  introEyebrow: 'MICHELIN Guide Selected · Maître Restaurateur · Vendée',
   introHeading: 'The complete seasonal menu',
   paymentsHeading: 'Accepted payment methods',
   paymentsItems: [
@@ -687,7 +687,7 @@ const EN_RESTAURANT_MENU: RestaurantMenuCatalog = {
     },
     {
       description:
-        'Our signature three-course Bib Gourmand menu, refreshed regularly with the market.',
+        'Our signature three-course seasonal menu, refreshed regularly with the market.',
       items: [
         {
           description:
@@ -1054,7 +1054,7 @@ const EN_TAKEAWAY_MENU: TakeawayMenuCatalog = {
     },
   ],
   introBody:
-    'Enjoy Chef David Bourmaud’s 100% homemade Michelin Bib Gourmand cooking at home in Vendée. Our takeaway dishes are plated in individual oven-ready cocottes, ideal for a relaxed gourmet dinner near Challans, a family celebration, or a stay at our sister gîte Le Clos du Petit Saint Thomas.',
+    'Enjoy Chef David Bourmaud’s 100% homemade MICHELIN Guide-selected cooking at home in Vendée. Our takeaway dishes are plated in individual oven-ready cocottes, ideal for a relaxed gourmet dinner near Challans, a family celebration, or a stay at our sister gîte Le Clos du Petit Saint Thomas.',
   introEyebrow: 'Homemade gourmet cocottes · La Garnache',
   introHeading: 'Complete takeaway menu & prices',
   leClosNote:

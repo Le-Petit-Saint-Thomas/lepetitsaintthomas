@@ -329,8 +329,8 @@ const ActualitesPage = async ({
               <div className="flex flex-col items-start justify-between gap-[16px] pt-[12px] md:flex-row md:items-center">
                 <p className="text-ink/80 font-sans text-[14px] leading-[20px] font-normal tracking-[-0.03em] lg:text-[15px]">
                   {isEn
-                    ? 'Looking for our Michelin Bib Gourmand restaurant, wedding catering or gift boxes?'
-                    : 'Vous cherchez nos guides sur la table Bib Gourmand, le traiteur mariage ou les coffrets cadeaux ?'}
+                    ? 'Looking for our MICHELIN Guide-selected restaurant, wedding catering or gift boxes?'
+                    : 'Vous cherchez nos guides sur la table du Guide Michelin, le traiteur mariage ou les coffrets cadeaux ?'}
                 </p>
                 <a
                   href={restaurantActualitesUrl}

@@ -262,8 +262,8 @@ export const HousingIntentGuidePage = ({
               <div className="flex max-w-[720px] flex-col gap-[14px]">
                 <p className="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase">
                   {isEn
-                    ? 'Sister Michelin Bib Gourmand Restaurant · Steps Away'
-                    : 'Restaurant partenaire Bib Gourmand Michelin · À quelques pas'}
+                    ? 'Sister MICHELIN Guide Restaurant · Steps Away'
+                    : 'Restaurant partenaire Guide Michelin · À quelques pas'}
                 </p>
                 <h2 className="text-ink font-serif text-[32px] leading-[1.04] font-normal md:text-[44px] lg:text-[56px]">
                   {page.sisterCallout.heading}

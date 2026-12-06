@@ -2,7 +2,7 @@
 
 > **Drafts for owner review and manual submission.** No external accounts have been created and no emails or outreach have been sent.
 >
-> **ACTION REQUIRED BEFORE PUBLISHING:** Confirm the **2026 Guide Michelin** distinction for Le Petit Saint Thomas (**Bib Gourmand** vs **Sélection / Guide Michelin**) before pasting any Michelin wording into third-party directories or press emails. On our December 2026 live check of `guide.michelin.com`, the listing displayed _"Un restaurant du guide MICHELIN"_ without the Bib Gourmand icon. If the 2026 edition lists Le Petit Saint Thomas as _Sélection Michelin_ (and historically Bib Gourmand), update that phrase in every kit below before submitting.
+> **Confirmed 2026 Guide Michelin status:** Le Petit Saint Thomas is listed as **Sélection Guide Michelin** (_MICHELIN Guide Selected_) and **Maître Restaurateur** (no Michelin star and no Bib Gourmand). All copy below reflects this confirmed distinction.
 
 ## Single Source of Truth (NAP & Ground-Truth Facts)
 
@@ -16,7 +16,7 @@ Keep every external directory, profile, and press pitch **100% identical** to th
 - **Phone:** `+33 2 51 49 05 99` (`02 51 49 05 99`)
 - **Emails:** `contact@lepetitsaintthomas.com` (general) / `reservationssaintthomas@gmail.com` (bookings & takeaway)
 - **Website:** `https://lepetitsaintthomas.com/` (EN: `https://lepetitsaintthomas.com/en`)
-- **Distinctions:** Guide Michelin (_verify 2026 Bib Gourmand vs Selection_), **Maître Restaurateur** (100% homemade fresh cooking), Gault & Millau, Petit Futé
+- **Distinctions:** Sélection Guide Michelin (_MICHELIN Guide Selected_), **Maître Restaurateur** (100% homemade fresh cooking), Gault & Millau, Petit Futé
 - **Opening Hours:**
   - Wednesday–Saturday: `12:15–13:45` & `19:30–21:00`
   - Sunday: `12:15–13:45` (closed Sunday evening)

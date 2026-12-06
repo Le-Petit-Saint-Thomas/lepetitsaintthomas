@@ -179,6 +179,8 @@ test('all structured data builders serialize cleanly and include reciprocal enti
   const restaurant = JSON.parse(serializeJsonLd(restaurantSchema('fr')));
 
   expect(restaurant['@type']).toBe('Restaurant');
+  expect(restaurant.award).toContain('MICHELIN Guide Selected');
+  expect(restaurant.award).not.toContain('Michelin Bib Gourmand');
   expect(restaurant.sameAs).toContain(
     'https://guide.michelin.com/fr/fr/pays-de-la-loire/la-garnache/restaurant/le-petit-st-thomas'
   );

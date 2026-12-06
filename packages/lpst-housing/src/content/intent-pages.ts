@@ -77,7 +77,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'À combien de minutes de Noirmoutier et des premières plages se situe Le Clos ?',
       },
       {
-        a: 'Oui : vous profitez du calme d’un bourg historique avec toutes les commodités à pied (boulangerie, supermarché, pharmacie, restaurant Bib Gourmand), sans les embouteillages côtiers ni les tarifs surcotés du front de mer, tout en rejoignant l’océan en 20 minutes.',
+        a: 'Oui : vous profitez du calme d’un bourg historique avec toutes les commodités à pied (boulangerie, supermarché, pharmacie, restaurant sélectionné au Guide Michelin), sans les embouteillages côtiers ni les tarifs surcotés du front de mer, tout en rejoignant l’océan en 20 minutes.',
         q: 'Pourquoi séjourner à La Garnache plutôt que directement sur la côte ou sur l’île ?',
       },
       {
@@ -169,7 +169,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'À quelques pas du Clos, prolongez vos journées sur la côte à la table Bib Gourmand Michelin du Petit Saint Thomas (poissons des criées vendéennes, Saint-Jacques, huîtres de L’Époids) ou faites-vous livrer petits déjeuners, cocottes et plateaux plancha bio dans votre patio.',
+      body: 'À quelques pas du Clos, prolongez vos journées sur la côte à la table sélectionnée au Guide Michelin du Petit Saint Thomas (poissons des criées vendéennes, Saint-Jacques, huîtres de L’Époids) ou faites-vous livrer petits déjeuners, cocottes et plateaux plancha bio dans votre patio.',
       ctaLabel: 'Découvrir Le Petit Saint Thomas',
       heading: 'Gastronomie vendéenne à pied depuis votre gîte',
       href: 'https://lepetitsaintthomas.com/',
@@ -318,14 +318,15 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         heading:
           'Bien-être + gastronomie maison : l’expérience complète du Clos',
         paragraphs: [
-          'Rien ne prolonge mieux une séance de sauna et de bain nordique qu’un petit déjeuner maison livré à 9h (12 € ou 19 €), un plateau d’huîtres de Vendée ouvertes (36 €), une cocotte mijotée par Le Petit Saint Thomas (20 € à 75 €) ou un dîner gastronomique à pied dans notre restaurant partenaire Bib Gourmand Michelin.',
+          'Rien ne prolonge mieux une séance de sauna et de bain nordique qu’un petit déjeuner maison livré à 9h (12 € ou 19 €), un plateau d’huîtres de Vendée ouvertes (36 €), une cocotte mijotée par Le Petit Saint Thomas (20 € à 75 €) ou un dîner gastronomique à pied dans notre restaurant partenaire sélectionné au Guide Michelin.',
         ],
       },
     ],
     sisterCallout: {
       body: 'Associez votre parenthèse sauna & bain nordique à un dîner gastronomique au Petit Saint Thomas (à quelques pas) ou commandez nos petits déjeuners (12 €/19 €) et cocottes maison livrés directement au Clos.',
       ctaLabel: 'Voir la table Le Petit Saint Thomas',
-      heading: 'Ajoutez la gastronomie Bib Gourmand à votre séjour détente',
+      heading:
+        'Ajoutez la gastronomie du Petit Saint Thomas à votre séjour détente',
       href: 'https://lepetitsaintthomas.com/menu',
     },
     table: {
@@ -383,7 +384,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'Combien y a-t-il de chambres et de salles de bain pour un groupe ?',
       },
       {
-        a: 'Oui. Notre restaurant partenaire Bib Gourmand Michelin Le Petit Saint Thomas (à quelques pas) livre directement au Clos petits déjeuners maison (12 €/19 €), apéritifs, huîtres de Vendée (36 €), cocottes pour 6 personnes (20 €–75 €), plateaux plancha bio (120 €) et vins de cave.',
+        a: 'Oui. Notre restaurant partenaire sélectionné au Guide Michelin Le Petit Saint Thomas (à quelques pas) livre directement au Clos petits déjeuners maison (12 €/19 €), apéritifs, huîtres de Vendée (36 €), cocottes pour 6 personnes (20 €–75 €), plateaux plancha bio (120 €) et vins de cave.',
         q: 'Peut-on commander des repas traiteur ou petits déjeuners livrés au grand gîte ?',
       },
       {
@@ -456,10 +457,10 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           'Patio clos de 150 m² sans vis-à-vis : une cour intérieure pavée et arborée reliant les deux maisons, dotée d’une plancha professionnelle, d’un brasero, de chiliennes et d’une grande table de jardin.',
           'Double espace bien-être : sauna finlandais 4 places dans La Villa Arty + bain nordique extérieur 4 à 6 places chauffé au feu de bois sous le sureau.',
           'Accueil familles & enfants : 2 lits bébé (1 par maison), rehausseurs, chaise haute, jeux, Wi-Fi haut débit et commerces à pied dans le bourg (boulangerie, supermarché, pharmacie).',
-          'Zéro corvée de cuisine si vous le souhaitez : livraison directe de petits déjeuners maison (12 € / 19 €), apéritifs, huîtres de Vendée, cocottes pour 6 personnes (20 €–75 €) et plateaux plancha bio (120 €) préparés par notre restaurant Bib Gourmand Michelin Le Petit Saint Thomas.',
+          'Zéro corvée de cuisine si vous le souhaitez : livraison directe de petits déjeuners maison (12 € / 19 €), apéritifs, huîtres de Vendée, cocottes pour 6 personnes (20 €–75 €) et plateaux plancha bio (120 €) préparés par notre restaurant sélectionné au Guide Michelin Le Petit Saint Thomas.',
         ],
         heading:
-          'Patio privatif de 150 m², sauna, bain nordique et restauration Bib Gourmand livrée',
+          'Patio privatif de 150 m², sauna, bain nordique et restauration gastronomique livrée',
         paragraphs: [
           'Lorsque vous privatisez l’ensemble du Clos, le patio de 150 m² et les deux équipements bien-être sont 100 % réservés à votre groupe. Et si votre effectif est plus restreint, vous pouvez louer séparément La Villa Arty (jusqu’à 12 personnes) ou L’Atelier d’Artistes (jusqu’à 7 personnes).',
         ],
@@ -473,10 +474,10 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'À quelques pas dans le même bourg, réunissez votre groupe autour de la table Bib Gourmand Michelin du Petit Saint Thomas ou faites-vous livrer petits déjeuners, huîtres de Vendée, cocottes et plancha bio directement au Clos.',
+      body: 'À quelques pas dans le même bourg, réunissez votre groupe autour de la table sélectionnée au Guide Michelin du Petit Saint Thomas ou faites-vous livrer petits déjeuners, huîtres de Vendée, cocottes et plancha bio directement au Clos.',
       ctaLabel: 'Découvrir Le Petit Saint Thomas',
       heading:
-        'Un restaurant Bib Gourmand Michelin à deux pas pour votre groupe',
+        'Un restaurant sélectionné au Guide Michelin à deux pas pour votre groupe',
       href: 'https://lepetitsaintthomas.com/',
     },
     table: {
@@ -513,7 +514,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
   'seminaire-privatisation-vendee': {
     breadcrumbName: 'Séminaire & privatisation Vendée',
     directAnswer:
-      'Le Clos du Petit Saint Thomas (La Garnache, Vendée — 45 min de Nantes, 6 min de Challans, 20 min des plages) se privatise à la demi-journée, à la journée ou avec hébergement (jusqu’à 19 couchages, 6 chambres, 7 salles de bain, salle à manger jusqu’à 30 convives, Wi-Fi, patio clos de 150 m²) pour vos séminaires d’entreprise, comités de direction, cousinades, mariages en petit comité et shootings photo, avec restauration traiteur Bib Gourmand Michelin sur place par Le Petit Saint Thomas.',
+      'Le Clos du Petit Saint Thomas (La Garnache, Vendée — 45 min de Nantes, 6 min de Challans, 20 min des plages) se privatise à la demi-journée, à la journée ou avec hébergement (jusqu’à 19 couchages, 6 chambres, 7 salles de bain, salle à manger jusqu’à 30 convives, Wi-Fi, patio clos de 150 m²) pour vos séminaires d’entreprise, comités de direction, cousinades, mariages en petit comité et shootings photo, avec restauration traiteur du Petit Saint Thomas (Sélection Guide Michelin) sur place.',
     directAnswerLabel: 'Privatisation clé en main · Avec ou sans couchage',
     eyebrow: 'Séminaires · Cousinades · Petits mariages · Shootings photo',
     faqHeading:
@@ -528,7 +529,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'Quelle est la capacité pour un séminaire d’entreprise ou un comité de direction ?',
       },
       {
-        a: 'Oui, c’est notre force unique en Vendée : notre restaurant partenaire Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur, à quelques pas) assure petits déjeuners maison, pauses, cocktails déjeunatoires, plateaux plancha bio, cocottes ou dîners gastronomiques servis au Clos ou au restaurant.',
+        a: 'Oui, c’est notre force unique en Vendée : notre restaurant partenaire Le Petit Saint Thomas (Sélection Guide Michelin & Maître Restaurateur, à quelques pas) assure petits déjeuners maison, pauses, cocktails déjeunatoires, plateaux plancha bio, cocottes ou dîners gastronomiques servis au Clos ou au restaurant.',
         q: 'Assurez-vous la restauration traiteur pour les séminaires et petits mariages ?',
       },
       {
@@ -563,7 +564,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
     heroTagline:
       'Comités de direction, séminaires résidentiels, cousinades, petits mariages et shootings photo à 45 min de Nantes.',
     metaDescription:
-      'Privatisez un lieu de charme 4★ en Vendée (La Garnache, 45 min Nantes) pour séminaire d’entreprise, cousinade, petit mariage ou shooting : jusqu’à 19 couchages, table 30 pers., traiteur Bib Gourmand.',
+      'Privatisez un lieu de charme 4★ en Vendée (La Garnache, 45 min Nantes) pour séminaire d’entreprise, cousinade, petit mariage ou shooting : jusqu’à 19 couchages, table 30 pers., traiteur gastronomique.',
     metaTitle:
       'Séminaire d’entreprise & privatisation de charme en Vendée — Le Clos du Petit Saint Thomas',
     path: '/seminaire-privatisation-vendee',
@@ -604,9 +605,9 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           'Shootings photo & tournages : architecture XVIIᵉ siècle, tomettes d’époque, grande verrière d’atelier d’artiste et décoration « Arty » à la lumière naturelle remarquable.',
         ],
         heading:
-          'Quatre usages, une logistique fluide avec traiteur Bib Gourmand intégré',
+          'Quatre usages, une logistique fluide avec traiteur gastronomique intégré',
         paragraphs: [
-          'Parce que Le Clos est géré par David et Magali Bourmaud (propriétaires du restaurant Bib Gourmand Michelin et service traiteur Le Petit Saint Thomas à deux pas), vous disposez d’un interlocuteur unique pour le lieu, l’hébergement, la restauration sur mesure (du petit déjeuner maison au dîner gastronomique) et les animations sur place (dégustation de vins, coaching bien-être, massages).',
+          'Parce que Le Clos est géré par David et Magali Bourmaud (propriétaires du restaurant sélectionné au Guide Michelin et service traiteur Le Petit Saint Thomas à deux pas), vous disposez d’un interlocuteur unique pour le lieu, l’hébergement, la restauration sur mesure (du petit déjeuner maison au dîner gastronomique) et les animations sur place (dégustation de vins, coaching bien-être, massages).',
         ],
       },
       {
@@ -620,7 +621,8 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
     sisterCallout: {
       body: 'Besoin d’un dîner de gala, d’un cocktail déjeunatoire ou d’un repas de mariage en petit comité ? Notre brigade traiteur Le Petit Saint Thomas cuisine 100 % maison sur place ou vous accueille à sa table gastronomique à quelques pas.',
       ctaLabel: 'Voir notre service traiteur',
-      heading: 'Traiteur gastronomique & table Bib Gourmand intégrés',
+      heading:
+        'Traiteur gastronomique & table sélectionnée au Guide Michelin intégrés',
       href: 'https://lepetitsaintthomas.com/traiteur-mariage-vendee',
     },
     table: {
@@ -654,9 +656,9 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
   'sejour-gastronomique-vendee': {
     breadcrumbName: 'Séjour gastronomique en Vendée',
     directAnswer:
-      'Au 16 Grand Rue à La Garnache (Vendée, à 6 min de Challans et 30 min de Noirmoutier), Le Clos du Petit Saint Thomas réunit deux maisons de bourg du XVIIᵉ siècle classées 4 étoiles (7, 12 ou 19 couchages, patio clos de 150 m², sauna finlandais et bain nordique au feu de bois) à quelques pas de notre restaurant partenaire Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur), avec dîner à pied et repas du chef livrés sur place.',
+      'Au 16 Grand Rue à La Garnache (Vendée, à 6 min de Challans et 30 min de Noirmoutier), Le Clos du Petit Saint Thomas réunit deux maisons de bourg du XVIIᵉ siècle classées 4 étoiles (7, 12 ou 19 couchages, patio clos de 150 m², sauna finlandais et bain nordique au feu de bois) à quelques pas de notre restaurant partenaire Le Petit Saint Thomas (Sélection Guide Michelin & Maître Restaurateur), avec dîner à pied et repas du chef livrés sur place.',
     directAnswerLabel: 'L’essentiel · Gîte 4★ avec chef & table Michelin',
-    eyebrow: 'Gîtes 4★ + Table Bib Gourmand à pied · La Garnache, Vendée',
+    eyebrow: 'Gîtes 4★ + Table Guide Michelin à pied · La Garnache, Vendée',
     faqHeading:
       'Questions fréquentes — Séjour gastronomique & gîte avec chef en Vendée',
     faqs: [
@@ -673,7 +675,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'Combien de personnes peuvent séjourner au Clos pour un week-end gastronomique ?',
       },
       {
-        a: 'Oui. C’est toute la force de notre duo par rapport à un hôtel ou un château gastronomique : votre groupe dispose d’une grande maison privative avec patio clos, sauna, bain nordique et salle à manger de 30 places, tout en bénéficiant d’une table Bib Gourmand Michelin à pied et de repas livrés sur place.',
+        a: 'Oui. C’est toute la force de notre duo par rapport à un hôtel ou un château gastronomique : votre groupe dispose d’une grande maison privative avec patio clos, sauna, bain nordique et salle à manger de 30 places, tout en bénéficiant d’une table sélectionnée au Guide Michelin à pied et de repas livrés sur place.',
         q: 'Peut-on organiser une cousinade, un anniversaire ou un séminaire gastronomique au Clos ?',
       },
       {
@@ -710,7 +712,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
     heroLine1: 'Séjour',
     heroLine2: 'gastronomique',
     heroTagline:
-      'Gîtes 4★ pour 7, 12 ou 19 personnes, sauna & bain nordique, à pied de notre table Bib Gourmand Michelin en Vendée.',
+      'Gîtes 4★ pour 7, 12 ou 19 personnes, sauna & bain nordique, à pied de notre table sélectionnée au Guide Michelin en Vendée.',
     metaDescription:
       'Gîte avec chef et table Michelin en Vendée : séjournez au Clos 4★ (7 à 19 pers., sauna, bain nordique, patio 150 m²) à pied du Petit Saint Thomas à La Garnache.',
     metaTitle:
@@ -747,7 +749,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         heading:
           'Un gîte de charme 4 étoiles pensé par des restaurateurs Michelin',
         paragraphs: [
-          'En Vendée, organiser un week-end gastronomique en famille, entre amis ou entre collègues oblige souvent à arbitrer entre la convivialité d’une grande maison privée et le plaisir d’une vraie table gastronomique. Au 16 Grand Rue à La Garnache, David et Magali Bourmaud — restaurateurs depuis 2001 à la tête du Petit Saint Thomas (Bib Gourmand Michelin et Maître Restaurateur) — ont conçu Le Clos du Petit Saint Thomas pour réunir les deux mondes sans compromis.',
+          'En Vendée, organiser un week-end gastronomique en famille, entre amis ou entre collègues oblige souvent à arbitrer entre la convivialité d’une grande maison privée et le plaisir d’une vraie table gastronomique. Au 16 Grand Rue à La Garnache, David et Magali Bourmaud — restaurateurs depuis 2001 à la tête du Petit Saint Thomas (sélectionné au Guide Michelin et Maître Restaurateur) — ont conçu Le Clos du Petit Saint Thomas pour réunir les deux mondes sans compromis.',
           'Installé dans deux bâtisses de bourg du XVIIᵉ siècle rénovées par des architectes (plus de 400 m² habitables, classées Meublé de Tourisme 4 étoiles), Le Clos offre une alternative intimiste et chaleureuse aux grands hôtels ou châteaux gastronomiques de Vendée. Ici, vous privatisez une maison complète — L’Atelier d’Artistes (jusqu’à 7 personnes), La Villa Arty (jusqu’à 12 personnes) ou l’ensemble du Clos (jusqu’à 19 personnes, 6 chambres, 7 salles de bain) — articulée autour d’un patio clos paysager de 150 m² sans vis-à-vis, à quelques pas seulement du restaurant.',
         ],
       },
@@ -783,9 +785,10 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Découvrez les menus de saison (25 € à 63 €), les coffrets cadeaux (107 €, 147 €, 167 €) et réservez votre table au restaurant Bib Gourmand Michelin Le Petit Saint Thomas, à quelques pas du Clos.',
+      body: 'Découvrez les menus de saison (25 € à 63 €), les coffrets cadeaux (107 €, 147 €, 167 €) et réservez votre table au restaurant sélectionné au Guide Michelin Le Petit Saint Thomas, à quelques pas du Clos.',
       ctaLabel: 'Voir le séjour côté Restaurant',
-      heading: 'Découvrir la table Bib Gourmand Le Petit Saint Thomas',
+      heading:
+        'Découvrir la table sélectionnée au Guide Michelin Le Petit Saint Thomas',
       href: 'https://lepetitsaintthomas.com/sejour-gastronomique-vendee',
     },
     table: {
@@ -800,7 +803,7 @@ const FR_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         ],
         [
           'Dîner à pied au restaurant',
-          'Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur)',
+          'Le Petit Saint Thomas (Sélection Guide Michelin & Maître Restaurateur)',
           'Menus 25 € à 63 € · Mer–Sam midi & soir, Dim midi',
         ],
         [
@@ -833,7 +836,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'How close is Le Clos to Île de Noirmoutier and the Atlantic beaches?',
       },
       {
-        a: 'La Garnache sits just inland in a peaceful historic village with bakery, supermarket, pharmacy and our Michelin Bib Gourmand sister restaurant within walking distance — avoiding peak coastal traffic while keeping every beach 20–30 minutes away.',
+        a: 'La Garnache sits just inland in a peaceful historic village with bakery, supermarket, pharmacy and our MICHELIN Guide sister restaurant within walking distance — avoiding peak coastal traffic while keeping every beach 20–30 minutes away.',
         q: 'Why stay in La Garnache instead of directly on the beachfront?',
       },
       {
@@ -906,11 +909,11 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       {
         bullets: [
           'Effortless travel from the UK & Europe: 45 minutes from Nantes Atlantique Airport (direct flights from the UK and across Europe) and easy road access from Normandy/Brittany ferry ports.',
-          'Walkable village life: bakery, supermarket, pharmacy and our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas all steps away.',
+          'Walkable village life: bakery, supermarket, pharmacy and our MICHELIN Guide sister restaurant Le Petit Saint Thomas all steps away.',
           'After-beach comfort: 7 bathrooms across the full Clos, professional plancha, brasero, 4-seat Finnish sauna and wood-fired Nordic bath.',
         ],
         heading:
-          'Atlantic beaches by day, Michelin Bib Gourmand dining and Nordic bath by evening',
+          'Atlantic beaches by day, MICHELIN Guide dining and Nordic bath by evening',
         paragraphs: [
           'Cross the tidal Passage du Gois in the morning, explore Noirmoutier’s Bois de la Chaize or take the ferry from Fromentine to Île d’Yeu, then unwind back at Le Clos with freshly shucked Vendée oysters (€36), an organic plancha platter (€120) delivered to the patio, or dinner on foot at Le Petit Saint Thomas.',
         ],
@@ -923,9 +926,9 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Steps from Le Clos in La Garnache, enjoy Michelin Bib Gourmand Atlantic seafood dining at Le Petit Saint Thomas or have homemade breakfasts, Vendée oysters and slow-cooked cocottes delivered straight to your gîte.',
+      body: 'Steps from Le Clos in La Garnache, enjoy MICHELIN Guide Atlantic seafood dining at Le Petit Saint Thomas or have homemade breakfasts, Vendée oysters and slow-cooked cocottes delivered straight to your gîte.',
       ctaLabel: 'Explore Le Petit Saint Thomas',
-      heading: 'Michelin Bib Gourmand dining a short stroll away',
+      heading: 'MICHELIN Guide dining a short stroll away',
       href: 'https://lepetitsaintthomas.com/en',
     },
     table: {
@@ -993,7 +996,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'Can we book massages or private Pilates sessions at Le Clos?',
       },
       {
-        a: 'Yes — off-season wellness weekends combining the sauna, wood-fired Nordic bath and Michelin Bib Gourmand dining at our sister restaurant Le Petit Saint Thomas are among our guests’ favourite stays.',
+        a: 'Yes — off-season wellness weekends combining the sauna, wood-fired Nordic bath and MICHELIN Guide dining at our sister restaurant Le Petit Saint Thomas are among our guests’ favourite stays.',
         q: 'Is Le Clos suited to autumn and winter wellness breaks in Vendée?',
       },
     ],
@@ -1065,14 +1068,14 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         ],
         heading: 'Tailor-made wellness treatments delivered right to your gîte',
         paragraphs: [
-          'Pair your sauna and Nordic bath sessions with trusted local practitioners who come straight to Le Clos with 24 hours’ notice, then enjoy homemade breakfast baskets (€12/€19), slow-cooked cocottes or dinner steps away at our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas.',
+          'Pair your sauna and Nordic bath sessions with trusted local practitioners who come straight to Le Clos with 24 hours’ notice, then enjoy homemade breakfast baskets (€12/€19), slow-cooked cocottes or dinner steps away at our MICHELIN Guide sister restaurant Le Petit Saint Thomas.',
         ],
       },
     ],
     sisterCallout: {
-      body: 'Complete your wellness stay with Michelin Bib Gourmand dining steps away at Le Petit Saint Thomas or homemade breakfasts (€12/€19) and slow-cooked cocottes delivered straight to Le Clos.',
+      body: 'Complete your wellness stay with MICHELIN Guide dining steps away at Le Petit Saint Thomas or homemade breakfasts (€12/€19) and slow-cooked cocottes delivered straight to Le Clos.',
       ctaLabel: 'Explore Le Petit Saint Thomas',
-      heading: 'Pair Nordic wellness with Michelin Bib Gourmand gastronomy',
+      heading: 'Pair Nordic wellness with MICHELIN Guide gastronomy',
       href: 'https://lepetitsaintthomas.com/en/menu',
     },
     table: {
@@ -1129,7 +1132,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'How many bedrooms and bathrooms does the property offer?',
       },
       {
-        a: 'Yes — our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas (steps away) delivers homemade breakfast baskets (€12/€19), Vendée oysters (€36), family cocottes for 6 (€20–€75), organic plancha platters (€120) and cellar wines straight to your gîte.',
+        a: 'Yes — our MICHELIN Guide sister restaurant Le Petit Saint Thomas (steps away) delivers homemade breakfast baskets (€12/€19), Vendée oysters (€36), family cocottes for 6 (€20–€75), organic plancha platters (€120) and cellar wines straight to your gîte.',
         q: 'Can we order homemade catering or breakfast delivered to the gîte?',
       },
       {
@@ -1202,7 +1205,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           '150 m² completely enclosed patio: paved and landscaped with zero overlooking neighbours, linking both houses with a professional plancha, brasero and long garden dining table.',
           'Finnish sauna & wood-fired Nordic bath: 4-seat Finnish sauna in La Villa Arty plus 4–6 seat wood-fired Nordic bath under the elderberry tree.',
           'Family-ready & walkable: 2 baby cots, high chair, booster seats, Wi-Fi and village bakery, supermarket and pharmacy steps away.',
-          'Michelin Bib Gourmand catering on tap: order homemade breakfasts (€12/€19), Vendée oysters (€36), slow-cooked cocottes (€20–€75) and organic plancha platters (€120) from our sister restaurant Le Petit Saint Thomas.',
+          'MICHELIN Guide catering on tap: order homemade breakfasts (€12/€19), Vendée oysters (€36), slow-cooked cocottes (€20–€75) and organic plancha platters (€120) from our sister restaurant Le Petit Saint Thomas.',
         ],
         heading:
           'Private 150 m² patio, dual wellness facilities and optional chef-made meals',
@@ -1212,9 +1215,9 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Walk down the street to dine at our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas, or enjoy homemade breakfasts, oysters, cocottes and organic plancha platters delivered to Le Clos.',
+      body: 'Walk down the street to dine at our MICHELIN Guide sister restaurant Le Petit Saint Thomas, or enjoy homemade breakfasts, oysters, cocottes and organic plancha platters delivered to Le Clos.',
       ctaLabel: 'Explore Le Petit Saint Thomas',
-      heading: 'Michelin Bib Gourmand dining steps from your group gîte',
+      heading: 'MICHELIN Guide dining steps from your group gîte',
       href: 'https://lepetitsaintthomas.com/en',
     },
     table: {
@@ -1251,7 +1254,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
   'seminaire-privatisation-vendee': {
     breadcrumbName: 'Corporate seminars & private hire Vendée',
     directAnswer:
-      'Le Clos du Petit Saint Thomas (La Garnache, Vendée — 45 min from Nantes & Nantes Airport) is available for private hire by the half-day, full day or multi-night stay (up to 19 overnight guests, 6 bedrooms, 7 bathrooms, 30-seat dining/meeting room, Wi-Fi, 150 m² walled patio) for corporate seminars, executive offsites, family reunions, intimate weddings and photo shoots — with on-site Michelin Bib Gourmand catering by Le Petit Saint Thomas.',
+      'Le Clos du Petit Saint Thomas (La Garnache, Vendée — 45 min from Nantes & Nantes Airport) is available for private hire by the half-day, full day or multi-night stay (up to 19 overnight guests, 6 bedrooms, 7 bathrooms, 30-seat dining/meeting room, Wi-Fi, 150 m² walled patio) for corporate seminars, executive offsites, family reunions, intimate weddings and photo shoots — with on-site MICHELIN Guide catering by Le Petit Saint Thomas.',
     directAnswerLabel: 'Private Hire · With or without overnight stay',
     eyebrow:
       'Corporate Seminars · Family Reunions · Intimate Weddings · Shoots',
@@ -1267,7 +1270,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         q: 'What is the capacity for an executive offsite or board retreat?',
       },
       {
-        a: 'Yes — our sister Michelin Bib Gourmand restaurant and caterer Le Petit Saint Thomas handles homemade breakfasts, coffee breaks, lunch cocktails, organic planchas, cocottes and plated dinners either on site or at the restaurant steps away.',
+        a: 'Yes — our sister MICHELIN Guide restaurant and caterer Le Petit Saint Thomas handles homemade breakfasts, coffee breaks, lunch cocktails, organic planchas, cocottes and plated dinners either on site or at the restaurant steps away.',
         q: 'Is on-site gastronomic catering included as an option?',
       },
       {
@@ -1288,7 +1291,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
       {
         alt: 'Homemade catering canapés by Le Petit Saint Thomas for events at Le Clos',
-        caption: '100% homemade catering by our sister Bib Gourmand brigade',
+        caption: '100% homemade catering by our sister Guide Michelin brigade',
         src: '/photos/privatisation/appetizer.jpg',
       },
     ],
@@ -1298,9 +1301,9 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
     heroLine1: 'Seminars &',
     heroLine2: 'private hire',
     heroTagline:
-      'Executive offsites, family reunions, intimate weddings & photo shoots 45 min from Nantes with Bib Gourmand catering.',
+      'Executive offsites, family reunions, intimate weddings & photo shoots 45 min from Nantes with gourmet catering.',
     metaDescription:
-      'Private hire 4★ heritage venue in Vendée (45 min Nantes Airport) for corporate seminars, family reunions, intimate weddings & photo shoots: up to 19 beds, 30-seat room, Bib Gourmand catering.',
+      'Private hire 4★ heritage venue in Vendée (45 min Nantes Airport) for corporate seminars, family reunions, intimate weddings & photo shoots: up to 19 beds, 30-seat room, gourmet catering.',
     metaTitle:
       'Corporate Seminars & Private Event Venue in Vendée — Le Clos du Petit Saint Thomas',
     path: '/seminaire-privatisation-vendee',
@@ -1339,17 +1342,16 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           'Intimate weddings: bespoke gastronomic menus, tableware/furniture hire options and seamless coordination with David & Magali Bourmaud.',
           'Photo shoots & film productions: 17th-century stonework, terracotta tiles, artist-studio glass roof and curated contemporary interiors.',
         ],
-        heading:
-          'One dedicated team for venue, lodging and Bib Gourmand catering',
+        heading: 'One dedicated team for venue, lodging and gourmet catering',
         paragraphs: [
           'Because Le Clos is owned by David and Magali Bourmaud — founders of sister restaurant and caterer Le Petit Saint Thomas — your seminar or private celebration benefits from one seamless point of contact for accommodation, bespoke 100% homemade catering and on-site team activities.',
         ],
       },
     ],
     sisterCallout: {
-      body: 'From executive lunches to intimate wedding dinners, our sister Michelin Bib Gourmand catering team Le Petit Saint Thomas delivers 100% homemade gastronomy on site or hosts your group steps away.',
+      body: 'From executive lunches to intimate wedding dinners, our sister MICHELIN Guide catering team Le Petit Saint Thomas delivers 100% homemade gastronomy on site or hosts your group steps away.',
       ctaLabel: 'Explore our catering team',
-      heading: 'Integrated Michelin Bib Gourmand catering on site',
+      heading: 'Integrated MICHELIN Guide catering on site',
       href: 'https://lepetitsaintthomas.com/en/traiteur-mariage-vendee',
     },
     table: {
@@ -1382,10 +1384,9 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
   'sejour-gastronomique-vendee': {
     breadcrumbName: 'Gastronomic Stay in Vendée',
     directAnswer:
-      'At 16 Grand Rue in La Garnache (Vendée, 6 min from Challans and 30 min from Noirmoutier), Le Clos du Petit Saint Thomas pairs two 4-star 17th-century village-centre townhouses (7, 12 or 19 guests, private 150 m² enclosed patio, Finnish sauna & wood-fired Nordic bath) with our sister Michelin Bib Gourmand & Maître Restaurateur restaurant Le Petit Saint Thomas steps away — walk to dinner and enjoy chef-prepared meals delivered straight to the gîte.',
+      'At 16 Grand Rue in La Garnache (Vendée, 6 min from Challans and 30 min from Noirmoutier), Le Clos du Petit Saint Thomas pairs two 4-star 17th-century village-centre townhouses (7, 12 or 19 guests, private 150 m² enclosed patio, Finnish sauna & wood-fired Nordic bath) with our sister MICHELIN Guide Selected & Maître Restaurateur restaurant Le Petit Saint Thomas steps away — walk to dinner and enjoy chef-prepared meals delivered straight to the gîte.',
     directAnswerLabel: 'Quick overview · 4★ Heritage Gîte + Michelin Table',
-    eyebrow:
-      '4★ Heritage Gîtes + Michelin Bib Gourmand Dining · Vendée, France',
+    eyebrow: '4★ Heritage Gîtes + MICHELIN Guide Dining · Vendée, France',
     faqHeading:
       'Frequently asked questions — Gastronomic stay & private-chef gîte in Vendée',
     faqs: [
@@ -1433,12 +1434,12 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     heroAlt:
-      'Le Clos du Petit Saint Thomas, 4-star heritage gîtes paired with Michelin Bib Gourmand restaurant Le Petit Saint Thomas in Vendée, France',
+      'Le Clos du Petit Saint Thomas, 4-star heritage gîtes paired with MICHELIN Guide restaurant Le Petit Saint Thomas in Vendée, France',
     heroImage: '/photos/housing/clos-main.jpg',
     heroLine1: 'Gastronomic',
     heroLine2: 'stay',
     heroTagline:
-      '4★ heritage townhouses for 7, 12 or 19 guests with sauna & Nordic bath, steps from our Michelin Bib Gourmand restaurant in Vendée.',
+      '4★ heritage townhouses for 7, 12 or 19 guests with sauna & Nordic bath, steps from our MICHELIN Guide restaurant in Vendée.',
     metaDescription:
       'Gîte with private chef catering & Michelin dining in Vendée, France: stay at 4★ Le Clos (7–19 guests, sauna, Nordic bath, 150 m² patio) steps from Le Petit Saint Thomas.',
     metaTitle:
@@ -1475,7 +1476,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         heading:
           'A 4-star heritage gîte created by Michelin-recognised restaurateurs',
         paragraphs: [
-          'Planning a culinary getaway in Western France usually means choosing between the freedom of a private holiday house and the pleasure of Michelin-grade dining. At 16 Grand Rue in La Garnache, chef David Bourmaud and host & wine curator Magali Bourmaud — who have run Le Petit Saint Thomas (Michelin Bib Gourmand & Maître Restaurateur) since 2001 — restored two neighbouring 17th-century village-centre townhouses to bring both experiences together under one family roof.',
+          'Planning a culinary getaway in Western France usually means choosing between the freedom of a private holiday house and the pleasure of Michelin-grade dining. At 16 Grand Rue in La Garnache, chef David Bourmaud and host & wine curator Magali Bourmaud — who have run Le Petit Saint Thomas (MICHELIN Guide Selected & Maître Restaurateur) since 2001 — restored two neighbouring 17th-century village-centre townhouses to bring both experiences together under one family roof.',
           'Spanning over 400 m² and officially rated Meublé de Tourisme 4★, Le Clos du Petit Saint Thomas is an intimate, architect-designed alternative to formal Vendée château hotels. Privatise L’Atelier d’Artistes (up to 7 guests), La Villa Arty (up to 12 guests), or the full Clos (up to 19 guests across 6 bedrooms and 7 bathrooms) around a completely enclosed, landscaped 150 m² patio — with our fine-dining table just steps away down the street.',
         ],
       },
@@ -1487,7 +1488,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
           'House desserts & 150-bottle cellar: Jivara chocolate parfait or raspberry-tarragon entremet (€8/slice), curated wines (€10–€43/bottle), craft cocktails in jars (€4.50).',
         ],
         heading:
-          'Private-chef convenience at the gîte, Michelin Bib Gourmand dining steps away',
+          'Private-chef convenience at the gîte, MICHELIN Guide dining steps away',
         paragraphs: [
           'Staying at Le Clos removes the usual logistics of feeding a group on holiday. Two fully equipped kitchens let you cook whenever you wish, while Le Petit Saint Thomas’s kitchen steps in whenever you want to relax — delivering morning breakfast baskets, shucked oysters, slow-cooked cocottes or bespoke catering straight to the 30-seat dining room or patio brasero.',
           'On the evening of your choice (Wednesday to Saturday, or Sunday lunch), stroll a few moments from 16 Grand Rue to 25 rue de Lattre de Tassigny to enjoy David’s 100% homemade seasonal menus (€25 to €63) and Magali’s wine pairings — then walk home with zero driving required.',
@@ -1511,10 +1512,9 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Explore the seasonal menus (€25–€63), gourmet gift boxes (€107, €147, €167) and book your table at sister Michelin Bib Gourmand restaurant Le Petit Saint Thomas, just steps away.',
+      body: 'Explore the seasonal menus (€25–€63), gourmet gift boxes (€107, €147, €167) and book your table at sister MICHELIN Guide restaurant Le Petit Saint Thomas, just steps away.',
       ctaLabel: 'Explore the restaurant side',
-      heading:
-        'Discover sister Michelin Bib Gourmand table Le Petit Saint Thomas',
+      heading: 'Discover sister MICHELIN Guide table Le Petit Saint Thomas',
       href: 'https://lepetitsaintthomas.com/en/sejour-gastronomique-vendee',
     },
     table: {
@@ -1533,7 +1533,7 @@ const EN_HOUSING_INTENT: Record<HousingIntentSlug, HousingIntentPageData> = {
         ],
         [
           'Walk-to Michelin dining',
-          'Le Petit Saint Thomas (Bib Gourmand Michelin & Maître Restaurateur)',
+          'Le Petit Saint Thomas (Sélection Guide Michelin & Maître Restaurateur)',
           'Set menus €25–€63 · Wed–Sat lunch & dinner, Sun lunch',
         ],
         [

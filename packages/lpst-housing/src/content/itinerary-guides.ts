@@ -243,7 +243,7 @@ const FR_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Sur la route entre Noirmoutier et Nantes, profitez de la table Bib Gourmand Michelin du Petit Saint Thomas à La Garnache pour savourer Saint-Jacques, merlu de criée et huîtres fines claires de L’Époids.',
+      body: 'Sur la route entre Noirmoutier et Nantes, profitez de la table sélectionnée au Guide Michelin du Petit Saint Thomas à La Garnache pour savourer Saint-Jacques, merlu de criée et huîtres fines claires de L’Époids.',
       ctaLabel: 'Réserver au Petit Saint Thomas',
       heading: 'Dîner gastronomique au retour de Noirmoutier',
       href: 'https://lepetitsaintthomas.com/restaurant-gastronomique-noirmoutier-nantes',
@@ -504,7 +504,7 @@ const FR_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Avant ou après votre journée au Puy du Fou, offrez à votre famille un vrai repas fait maison à la table Bib Gourmand du Petit Saint Thomas ou commandez nos cocottes (20 €–75 €) prêtes à réchauffer à votre retour.',
+      body: 'Avant ou après votre journée au Puy du Fou, offrez à votre famille un vrai repas fait maison à la table sélectionnée au Guide Michelin du Petit Saint Thomas ou commandez nos cocottes (20 €–75 €) prêtes à réchauffer à votre retour.',
       ctaLabel: 'Découvrir Le Petit Saint Thomas',
       heading: 'Repas maison avant ou après le Puy du Fou',
       href: 'https://lepetitsaintthomas.com/',
@@ -629,7 +629,7 @@ const EN_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Taste Marais Breton produce back in La Garnache at our Michelin Bib Gourmand sister restaurant Le Petit Saint Thomas — steps from your gîte.',
+      body: 'Taste Marais Breton produce back in La Garnache at our MICHELIN Guide sister restaurant Le Petit Saint Thomas — steps from your gîte.',
       ctaLabel: 'Discover Le Petit Saint Thomas',
       heading: 'Savour local Marais Breton gastronomy on foot',
       href: 'https://lepetitsaintthomas.com/en/restaurant-gastronomique-noirmoutier-nantes',
@@ -746,12 +746,12 @@ const EN_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
         ],
         heading: 'Making the most of Île de Noirmoutier',
         paragraphs: [
-          'Flat and peaceful with 80 km of cycle paths, Noirmoutier rewards slow exploration before returning to Le Clos’s 7 bathrooms, walled 150 m² patio and Michelin Bib Gourmand dining just up the street.',
+          'Flat and peaceful with 80 km of cycle paths, Noirmoutier rewards slow exploration before returning to Le Clos’s 7 bathrooms, walled 150 m² patio and MICHELIN Guide dining just up the street.',
         ],
       },
     ],
     sisterCallout: {
-      body: 'End your Noirmoutier excursion with Michelin Bib Gourmand Atlantic seafood at Le Petit Saint Thomas in La Garnache — scallops, wild hake and L’Époids oysters.',
+      body: 'End your Noirmoutier excursion with MICHELIN Guide Atlantic seafood at Le Petit Saint Thomas in La Garnache — scallops, wild hake and L’Époids oysters.',
       ctaLabel: 'Book Le Petit Saint Thomas',
       heading: 'Fine dining back in La Garnache after Noirmoutier',
       href: 'https://lepetitsaintthomas.com/en/restaurant-gastronomique-noirmoutier-nantes',
@@ -1000,7 +1000,7 @@ const EN_ITINERARIES: Record<ItinerarySlug, HousingIntentPageData> = {
       },
     ],
     sisterCallout: {
-      body: 'Celebrate before or after Puy du Fou with Michelin Bib Gourmand dining at Le Petit Saint Thomas or chilled homemade cocottes (€20–€75) ready to reheat when you return.',
+      body: 'Celebrate before or after Puy du Fou with MICHELIN Guide dining at Le Petit Saint Thomas or chilled homemade cocottes (€20–€75) ready to reheat when you return.',
       ctaLabel: 'Discover Le Petit Saint Thomas',
       heading: 'Homemade gastronomy before or after Puy du Fou',
       href: 'https://lepetitsaintthomas.com/en',

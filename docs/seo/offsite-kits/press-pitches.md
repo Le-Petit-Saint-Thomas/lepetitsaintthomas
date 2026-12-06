@@ -2,7 +2,7 @@
 
 > **Draft emails only — NEVER sent automatically.** Each pitch is calibrated to **120–180 words**, factual, non-promotional, and tailored to the exact DR 70–90 outlets that power top-ranking Vendée peers (`lesbrisants.com`, `damonalodges.com`, `chateau-boisniard.com`).
 >
-> _Before sending: verify 2026 Guide Michelin status (Bib Gourmand vs Sélection) and insert the owner's direct signature/mobile if desired._
+> _Before sending: insert the owner's direct signature/mobile if desired._
 
 ---
 

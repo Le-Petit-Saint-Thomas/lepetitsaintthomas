@@ -10,7 +10,7 @@ export const DEFAULT_TITLE =
   'Le Petit Saint Thomas — Restaurant gastronomique en Vendée';
 
 export const DEFAULT_DESCRIPTION =
-  'Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100% fait-maison, produits locaux et de saison, entre Noirmoutier et Nantes.';
+  'Restaurant gastronomique sélectionné au Guide Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100% fait-maison, produits locaux et de saison, entre Noirmoutier et Nantes.';
 
 // Real photo used as the default social-share (Open Graph / Twitter) image.
 export const DEFAULT_OG_IMAGE = '/photos/restaurant/banner.jpg';

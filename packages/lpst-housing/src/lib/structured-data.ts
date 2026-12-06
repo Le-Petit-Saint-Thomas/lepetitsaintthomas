@@ -95,7 +95,7 @@ export const siteLodgingJsonLd = (locale: string, description: string) => {
     ],
     checkinTime: '15:00',
     checkoutTime: '10:00',
-    // Reciprocal cross-domain entity link to sister Michelin Bib Gourmand restaurant.
+    // Reciprocal cross-domain entity link to sister MICHELIN Guide-selected restaurant.
     department: {
       '@id': SISTER_RESTAURANT_ID,
       '@type': 'Restaurant',

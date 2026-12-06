@@ -22,11 +22,11 @@ const FOUNDERS = [
 const DESCRIPTIONS = new Map<string, string>([
   [
     'en',
-    'Michelin Bib Gourmand and Maître Restaurateur fine-dining restaurant in La Garnache, Vendée. 100% homemade cooking from local, seasonal produce, between Challans, Noirmoutier and Nantes. Run by David & Magali Bourmaud since 2001.',
+    'MICHELIN Guide-selected and Maître Restaurateur fine-dining restaurant in La Garnache, Vendée. 100% homemade cooking from local, seasonal produce, between Challans, Noirmoutier and Nantes. Run by David & Magali Bourmaud since 2001.',
   ],
   [
     'fr',
-    'Restaurant gastronomique BIB Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100 % fait-maison, produits locaux et de saison, entre Challans, Noirmoutier et Nantes. Tenu par David & Magali Bourmaud depuis 2001.',
+    'Restaurant gastronomique sélectionné au Guide Michelin et Maître Restaurateur à La Garnache, en Vendée. Cuisine 100 % fait-maison, produits locaux et de saison, entre Challans, Noirmoutier et Nantes. Tenu par David & Magali Bourmaud depuis 2001.',
   ],
 ]);
 
@@ -56,7 +56,7 @@ export const restaurantSchema = (locale: string) => ({
   ],
   // Real distinctions (also stated in the prose description) — structuring
   // them reinforces the entity's credibility/E-E-A-T for Google.
-  award: ['Michelin Bib Gourmand', 'Maître Restaurateur'],
+  award: ['MICHELIN Guide Selected', 'Maître Restaurateur'],
   currenciesAccepted: 'EUR',
   // Reciprocal cross-domain entity link to sister heritage gîtes Le Clos.
   department: {
