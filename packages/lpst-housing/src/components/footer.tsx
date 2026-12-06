@@ -156,49 +156,6 @@ export const Footer = () => {
 
         <div className="bg-ink/15 h-px w-full" aria-hidden="true" />
 
-        {/* Quiet editorial index */}
-        <nav
-          aria-label="Guides"
-          className="text-ink/45 flex flex-wrap items-center justify-center gap-x-[16px] gap-y-[6px] font-sans text-[12px] leading-[16px] font-normal tracking-[-0.02em] md:justify-start"
-        >
-          <Link
-            href="/sejour-gastronomique-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideSynergy')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/grand-gite-groupe-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideGroup')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/gite-sauna-bain-nordique-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideWellness')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/seminaire-privatisation-vendee"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideSeminar')}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link
-            href="/gite-proche-noirmoutier-plages"
-            className="hover:text-ink transition-colors"
-          >
-            {t('guideNoirmoutier')}
-          </Link>
-        </nav>
-
-        <div className="bg-ink/8 h-px w-full" aria-hidden="true" />
-
         {/*
           Mobile (<810): Terms/Privacy stacked above © text — flex-col-reverse, centered.
           Tablet (810-1199): grid-cols-2 — © text in left half (left-aligned), Terms+Privacy centered in right half.
@@ -236,6 +193,49 @@ export const Footer = () => {
             </button>
           </div>
         </motion.div>
+
+        <div className="bg-ink/10 h-px w-full" aria-hidden="true" />
+
+        {/* Quiet editorial index */}
+        <nav
+          aria-label="Guides"
+          className="text-ink/45 flex flex-row flex-wrap items-center justify-center gap-x-[20px] gap-y-[10px] font-sans text-[12px] leading-[16px] font-normal tracking-[-0.02em] md:justify-start"
+        >
+          <Link
+            href="/sejour-gastronomique-vendee"
+            className="hover:text-ink transition-colors"
+          >
+            {t('guideSynergy')}
+          </Link>
+          <span aria-hidden>·</span>
+          <Link
+            href="/grand-gite-groupe-vendee"
+            className="hover:text-ink transition-colors"
+          >
+            {t('guideGroup')}
+          </Link>
+          <span aria-hidden>·</span>
+          <Link
+            href="/gite-sauna-bain-nordique-vendee"
+            className="hover:text-ink transition-colors"
+          >
+            {t('guideWellness')}
+          </Link>
+          <span aria-hidden>·</span>
+          <Link
+            href="/seminaire-privatisation-vendee"
+            className="hover:text-ink transition-colors"
+          >
+            {t('guideSeminar')}
+          </Link>
+          <span aria-hidden>·</span>
+          <Link
+            href="/gite-proche-noirmoutier-plages"
+            className="hover:text-ink transition-colors"
+          >
+            {t('guideNoirmoutier')}
+          </Link>
+        </nav>
       </motion.div>
     </footer>
   );
