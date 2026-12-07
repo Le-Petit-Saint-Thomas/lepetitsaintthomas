@@ -22,8 +22,8 @@
     "lpst-api-hooks": "workspace:*",
     "lpst-ui": "workspace:*",
     "lucide-react": "1.85.0",
-    "next": "16.4.6",
-    "next-intl": "4.16.2",
+    "next": "16.5.0",
+    "next-intl": "4.16.3",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -35,7 +35,7 @@
     "web-vitals": "6.2.3"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "16.4.6",
+    "@next/bundle-analyzer": "16.5.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/bun": "1.4.5",
     "@types/google.maps": "3.67.0",
