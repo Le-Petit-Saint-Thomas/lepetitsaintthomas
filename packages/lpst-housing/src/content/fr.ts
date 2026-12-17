@@ -348,10 +348,10 @@ export const housingDetails: SiteContent['housingDetails'] = {
 export const services: Service[] = [
   {
     description:
-      "Un sauna finlandais quatre places, installé dans l'ancienne pièce du four à pain, avec sa salle de douche et ses WC.",
+      "Un sauna finlandais quatre places, installé dans l'ancienne pièce du four à pain, avec sa salle de douche et ses WC. À combiner avec notre bain nordique extérieur pour 4 à 6 personnes, à utiliser toute l'année en bain chaud (chauffé au feu de bois) ou froid.",
     image: '/photos/service/sauna.jpg',
     number: '01',
-    title: 'Sauna finlandais',
+    title: 'Sauna finlandais & bain nordique',
   },
   {
     description:
@@ -384,7 +384,7 @@ export const extraServices: Service[] = [
     description: 'Préparé maison par Le Petit Saint Thomas.',
     detailImages: ['/photos/services/menus/petit-dejeuner-fr.webp'],
     image: '/photos/service/petit-dejeuner.webp',
-    number: '05',
+    number: '06',
     title: 'Panier petit déjeuner',
   },
   {
@@ -397,7 +397,7 @@ export const extraServices: Service[] = [
       '/photos/services/menus/sucre-fr.webp',
     ],
     image: '/photos/service/aperitifs-brunch.webp',
-    number: '06',
+    number: '07',
     title: 'Apéritifs & repas',
   },
   {
@@ -407,7 +407,7 @@ export const extraServices: Service[] = [
       '/photos/services/menus/cocktails-fr.webp',
     ],
     image: '/photos/service/boissons-jars.webp',
-    number: '07',
+    number: '08',
     title: 'Les boissons',
   },
   {
@@ -415,7 +415,7 @@ export const extraServices: Service[] = [
       'Créée sur mesure et animée par une professionnelle. À partir de 4 personnes.',
     detailImages: ['/photos/services/menus/degustation-fr.webp'],
     image: '/photos/service/degustation-sarah.webp',
-    number: '08',
+    number: '09',
     title: 'Dégustation de vins',
   },
   {
@@ -423,7 +423,7 @@ export const extraServices: Service[] = [
       'Renforcement musculaire, cross training ou pilates, en solo ou en groupe, animés à domicile par Layla.',
     detailImages: ['/photos/services/menus/sport-fr.webp'],
     image: '/photos/service/cours-de-sport-layla-v4.webp',
-    number: '09',
+    number: '10',
     title: 'Cours de sport',
   },
   {
@@ -431,12 +431,33 @@ export const extraServices: Service[] = [
       "Soin énergétique d'une heure, corps entier, à l'huile bio, réalisé par Laurence.",
     detailImages: ['/photos/services/menus/massage-fr.webp'],
     image: '/photos/service/massage.jpg',
-    number: '10',
+    number: '11',
     title: 'Massage à domicile',
   },
 ];
 
-export const allServices: Service[] = [...services, ...extraServices];
+export const allServices: Service[] = [
+  {
+    description:
+      "Un sauna finlandais quatre places, installé dans l'ancienne pièce du four à pain, avec sa salle de douche et ses WC.",
+    image: '/photos/service/sauna.jpg',
+    number: '01',
+    title: 'Sauna finlandais',
+  },
+  {
+    description:
+      "Un bain nordique extérieur pour 4 à 6 personnes, à utiliser toute l'année en bain chaud (chauffé au feu de bois) ou froid. À combiner avec le sauna finlandais.",
+    image: '/photos/service/bain-nordique.webp',
+    imagePosition: '50% 75%',
+    number: '02',
+    title: 'Bain nordique',
+  },
+  ...services.slice(1),
+  ...extraServices,
+].map((service, index) => ({
+  ...service,
+  number: String(index + 1).padStart(2, '0'),
+}));
 
 // "Activities" repurposed → Alentours (the area).
 export const activities: Activity[] = [

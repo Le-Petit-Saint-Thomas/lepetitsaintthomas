@@ -16,6 +16,14 @@ interface Props {
   headingLine2: string;
 }
 
+const DESKTOP_PADDING_LEFT = 1500;
+const DESKTOP_HEADING_WIDTH = 550;
+const DESKTOP_HEADING_GAP = 100;
+const DESKTOP_CARD_WIDTH = 500;
+const DESKTOP_CARD_GAP = 50;
+const DESKTOP_GUTTER = 50;
+const DESKTOP_START_X = -(DESKTOP_PADDING_LEFT - DESKTOP_GUTTER);
+
 const ServicesVerticalStack = ({
   services,
   headingLine1,
@@ -50,6 +58,11 @@ const ServicesVerticalStack = ({
                   fill
                   sizes="(min-width: 810px) 345px, 100vw"
                   className="object-cover"
+                  style={
+                    service.imagePosition
+                      ? { objectPosition: service.imagePosition }
+                      : undefined
+                  }
                 />
               </div>
               <div className="flex flex-col gap-[10px]">
@@ -85,27 +98,45 @@ const ServicesHorizontalScrollerDesktop = ({
   const t = useTranslations('common');
   const ref = useRef<HTMLDivElement>(null);
 
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === 'undefined' ? 1440 : window.innerWidth
+  );
+
+  useEffect(() => {
+    const update = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', update);
+
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
   const { scrollYProgress } = useScroll({
     offset: ['start start', 'end end'],
     target: ref,
   });
 
-  // Bundle behavior captured at 1440x900 (linear scroll mapping with spring lag):
-  //   p=0.10 → tx≈-2138
-  //   p=0.50 → tx≈-4419
-  //   p=0.80 → tx≈-5941
-  //   p≈0.92 → tx=-6000      (clamped after late-stage spring decay)
-  // Bundle linear slope (settled): ~-5510 per unit progress. Active range starts
-  // at tx=-1544 (heading + first card visible) and ends at tx=-6000 (last card resting).
-  // Linear range covers ~80% of total scroll: p∈[0, 0.81] → tx∈[-1544, -6000].
-  //
   // The scroller has pl-[1500px], so at rest the heading's left edge sits at
-  // (1500 + tx). Starting at -1450px lands it ~50px from the viewport edge
-  // (matching the site's desktop gutter) instead of clipping it off-screen.
+  // (1500 + tx). Starting at -1450px lands it 50px from the left viewport edge
+  // (matching the site's desktop gutter), and ending at endX rests the last
+  // card 50px from the right viewport edge regardless of card count.
+  const trackEnd =
+    DESKTOP_PADDING_LEFT +
+    DESKTOP_HEADING_WIDTH +
+    DESKTOP_HEADING_GAP +
+    services.length * DESKTOP_CARD_WIDTH +
+    Math.max(0, services.length - 1) * DESKTOP_CARD_GAP;
+
+  const endX = Math.min(
+    DESKTOP_START_X,
+    -(trackEnd + DESKTOP_GUTTER - viewportWidth)
+  );
+
+  const travel = Math.abs(endX - DESKTOP_START_X);
+  const sectionHeight = Math.max(4460, Math.round(travel * 0.95));
+
   const x = useTransform(
     scrollYProgress,
-    [0, 0.81, 1],
-    ['-1450px', '-6000px', '-6000px']
+    [0, 0.85, 1],
+    [`${DESKTOP_START_X}px`, `${endX}px`, `${endX}px`]
   );
 
   return (
@@ -113,7 +144,7 @@ const ServicesHorizontalScrollerDesktop = ({
       ref={ref}
       data-framer-name="Services row"
       className="relative w-full bg-[#a8c5d6]"
-      style={{ height: '4460px' }}
+      style={{ height: `${sectionHeight}px` }}
     >
       <div className="sticky top-0 flex h-screen w-full items-center overflow-hidden">
         <motion.div
@@ -144,6 +175,11 @@ const ServicesHorizontalScrollerDesktop = ({
                     fill
                     sizes="500px"
                     className="object-cover"
+                    style={
+                      service.imagePosition
+                        ? { objectPosition: service.imagePosition }
+                        : undefined
+                    }
                   />
                 </div>
                 <div className="flex flex-row gap-[20px]">
