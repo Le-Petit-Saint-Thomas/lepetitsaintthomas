@@ -14,6 +14,8 @@ export interface Service {
   title: string;
   description: string;
   image: string;
+  /** CSS object-position for the cover crop; defaults to centered. */
+  imagePosition?: string;
   /**
    * Optional full-detail menu pages (the printed "carte des services" flyer),
    * one or more localized images shown in a "Voir plus" popup. Locale is baked

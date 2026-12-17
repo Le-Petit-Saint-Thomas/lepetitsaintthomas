@@ -341,10 +341,10 @@ export const housingDetails: SiteContent['housingDetails'] = {
 export const services: Service[] = [
   {
     description:
-      'A four-person Finnish sauna, set in the old bread-oven room, with its own shower room and toilet.',
+      'A four-person Finnish sauna, set in the old bread-oven room, with its own shower room and toilet. Pair it with our outdoor Nordic bath for 4 to 6 guests, to enjoy year-round as a hot wood-fired soak or a cold plunge.',
     image: '/photos/service/sauna.jpg',
     number: '01',
-    title: 'Finnish sauna',
+    title: 'Finnish sauna & Nordic bath',
   },
   {
     description:
@@ -377,7 +377,7 @@ export const extraServices: Service[] = [
     description: 'Homemade by Le Petit Saint Thomas.',
     detailImages: ['/photos/services/menus/petit-dejeuner-en.webp'],
     image: '/photos/service/petit-dejeuner.webp',
-    number: '05',
+    number: '06',
     title: 'Breakfast basket',
   },
   {
@@ -390,7 +390,7 @@ export const extraServices: Service[] = [
       '/photos/services/menus/sucre-en.webp',
     ],
     image: '/photos/service/aperitifs-brunch.webp',
-    number: '06',
+    number: '07',
     title: 'Aperitifs & meals',
   },
   {
@@ -400,14 +400,14 @@ export const extraServices: Service[] = [
       '/photos/services/menus/cocktails-en.webp',
     ],
     image: '/photos/service/boissons-jars.webp',
-    number: '07',
+    number: '08',
     title: 'Beverages',
   },
   {
     description: 'Tailor-made and hosted by a professional. From 4 guests.',
     detailImages: ['/photos/services/menus/degustation-en.webp'],
     image: '/photos/service/degustation-sarah.webp',
-    number: '08',
+    number: '09',
     title: 'Wine tasting',
   },
   {
@@ -415,7 +415,7 @@ export const extraServices: Service[] = [
       'Strength training, cross training or pilates, solo or in a group, hosted at home by Layla.',
     detailImages: ['/photos/services/menus/sport-en.webp'],
     image: '/photos/service/cours-de-sport-layla-v4.webp',
-    number: '09',
+    number: '10',
     title: 'Sports session',
   },
   {
@@ -423,12 +423,33 @@ export const extraServices: Service[] = [
       'A one-hour full-body energetic treatment with organic oil, by Laurence.',
     detailImages: ['/photos/services/menus/massage-en.webp'],
     image: '/photos/service/massage.jpg',
-    number: '10',
+    number: '11',
     title: 'At-home massage',
   },
 ];
 
-export const allServices: Service[] = [...services, ...extraServices];
+export const allServices: Service[] = [
+  {
+    description:
+      'A four-person Finnish sauna, set in the old bread-oven room, with its own shower room and toilet.',
+    image: '/photos/service/sauna.jpg',
+    number: '01',
+    title: 'Finnish sauna',
+  },
+  {
+    description:
+      'An outdoor Nordic bath for 4 to 6 guests, to enjoy year-round as a hot wood-fired soak or a cold plunge. Ideal to pair with the Finnish sauna.',
+    image: '/photos/service/bain-nordique.webp',
+    imagePosition: '50% 75%',
+    number: '02',
+    title: 'Nordic bath',
+  },
+  ...services.slice(1),
+  ...extraServices,
+].map((service, index) => ({
+  ...service,
+  number: String(index + 1).padStart(2, '0'),
+}));
 
 // "Activities" repurposed → Alentours (the area).
 export const activities: Activity[] = [

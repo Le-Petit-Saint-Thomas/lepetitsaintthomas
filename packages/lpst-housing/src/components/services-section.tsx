@@ -22,10 +22,12 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 const ServiceImage = ({
   src,
   alt,
+  imagePosition,
   scale,
 }: {
   src: string;
   alt: string;
+  imagePosition?: string;
   scale?: MotionValue<number>;
 }) => (
   <div className="relative h-[234px] w-full overflow-hidden md:aspect-[1.548] md:h-auto md:flex-[435] lg:aspect-auto lg:h-[244px] lg:w-[378px] lg:flex-initial">
@@ -39,6 +41,7 @@ const ServiceImage = ({
         fill
         sizes="(min-width: 1200px) 378px, (min-width: 810px) 50vw, 100vw"
         className="object-cover"
+        style={imagePosition ? { objectPosition: imagePosition } : undefined}
       />
     </motion.div>
   </div>
@@ -89,6 +92,7 @@ const ServiceRow = ({ service }: { service: Service }) => {
           <ServiceImage
             src={service.image}
             alt={service.title}
+            imagePosition={service.imagePosition}
             scale={reduce ? undefined : scale}
           />
         </div>
