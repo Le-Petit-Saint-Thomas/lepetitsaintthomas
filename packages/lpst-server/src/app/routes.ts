@@ -1,6 +1,6 @@
 // Every route of the API, with the paths, bodies and answers the sites, the
 // backoffice and the Make scenario already use.
-import { Clock, Config, Effect, Option, Record, Redacted } from 'effect';
+import { Clock, Config, Context, Effect, Option, Record, Redacted } from 'effect';
 import { Mac } from 'effect/crypto';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
@@ -23,6 +23,16 @@ import { Turnstile } from '#submissions/turnstile.ts';
 
 type Request = HttpServerRequest.HttpServerRequest;
 
+/**
+ * Set to `true` by the Cloudflare Worker entrypoint (`src/worker.ts`) where
+ * Cloudflare's edge strips and sets `cf-connecting-ip` authoritatively.
+ * Standalone/local servers leave this absent (`false`) so direct callers
+ * cannot spoof `cf-connecting-ip`.
+ */
+export class TrustCloudflareEdge extends Context.Service<TrustCloudflareEdge, boolean>()(
+  'lpst-server/app/TrustCloudflareEdge'
+) {}
+
 const queryOf = (request: Request): URLSearchParams =>
   new URL(request.url, 'http://localhost').searchParams;
 
@@ -41,12 +51,29 @@ const MAX_PROXY_SIGNATURE_SKEW_SECONDS = 60;
 const HEX_SHA256_RE = /^[a-f0-9]{64}$/u;
 const CLIENT_IP_RE = /^[0-9a-fA-F.:]+$/u;
 
-const computeProxyIpSignature = (
+const computeProxyIpSignature = async (
   clientIp: string,
   timestampSeconds: number,
   secret: string
-): string =>
-  new Bun.CryptoHasher('sha256', secret).update(`${timestampSeconds}.${clientIp}`).digest('hex');
+): Promise<string> => {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(secret),
+    { hash: 'SHA-256', name: 'HMAC' },
+    false,
+    ['sign']
+  );
+
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    textEncoder.encode(`${timestampSeconds}.${clientIp}`)
+  );
+
+  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join(
+    ''
+  );
+};
 
 /**
  * Verifies an HMAC-authenticated visitor IP forwarded by our Cloudflare
@@ -55,11 +82,11 @@ const computeProxyIpSignature = (
  * verifying this signed triad preserves per-visitor budgets and Turnstile
  * `remoteip` without letting direct callers spoof client addresses.
  */
-export const verifyForwardedClientIp = (
+export const verifyForwardedClientIp = async (
   request: Request,
   secret: string,
   nowSeconds: number
-): string | undefined => {
+): Promise<string | undefined> => {
   const normalizedSecret = secret.trim();
 
   if (normalizedSecret === '') {
@@ -92,36 +119,32 @@ export const verifyForwardedClientIp = (
     return undefined;
   }
 
-  const expected = computeProxyIpSignature(clientIp, timestampSeconds, normalizedSecret);
+  const expected = await computeProxyIpSignature(clientIp, timestampSeconds, normalizedSecret);
 
   return constantTimeHexEqual(signature, expected) ? clientIp.toLowerCase() : undefined;
 };
 
 /**
- * The visitor's address. When a request carries a valid HMAC-signed visitor IP
- * from one of our Cloudflare Workers (shared `PROXY_TRUST_SECRET`), that
- * visitor address is trusted first. Otherwise, Caddy writes the peer it saw as
- * the last `x-forwarded-for` entry; when that peer is loopback (Cloudflare
- * Tunnel), `cf-connecting-ip` is trusted.
+ * The visitor's address. On Cloudflare Workers (`trustCloudflareEdge: true`),
+ * `cf-connecting-ip` is written authoritatively by Cloudflare's edge.
+ * In standalone/local runs, `cf-connecting-ip` is trusted only behind a
+ * loopback reverse proxy; otherwise the last `x-forwarded-for` peer or socket
+ * remote address is used.
  */
-export const addressOf = (
-  request: Request,
-  proxyTrust?: { readonly nowSeconds: number; readonly secret: string }
-): string => {
-  const verifiedProxyIp =
-    proxyTrust === undefined
-      ? undefined
-      : verifyForwardedClientIp(request, proxyTrust.secret, proxyTrust.nowSeconds);
+export const peerAddressOf = (request: Request, trustCloudflareEdge = false): string => {
+  if (trustCloudflareEdge) {
+    const cfIp = request.headers['cf-connecting-ip']?.trim();
 
-  if (verifiedProxyIp !== undefined) {
-    return verifiedProxyIp;
+    if (cfIp !== undefined && cfIp !== '') {
+      return cfIp;
+    }
   }
 
   const peer = request.headers['x-forwarded-for']?.split(',').at(-1)?.trim();
-  const viaTunnel = peer !== undefined && LOOPBACK.has(peer);
+  const viaLoopback = peer !== undefined && LOOPBACK.has(peer);
 
   return (
-    (viaTunnel ? request.headers['cf-connecting-ip']?.trim() : undefined) ??
+    (viaLoopback ? request.headers['cf-connecting-ip']?.trim() : undefined) ??
     peer ??
     Option.getOrElse(request.remoteAddress, () => 'unknown')
   );
@@ -274,6 +297,8 @@ export const RoutesLive = HttpRouter.use(
     const storage = yield* Storage;
     const limit = yield* SubmissionLimit;
     const turnstile = yield* Turnstile;
+    const trustEdgeOption = yield* Effect.serviceOption(TrustCloudflareEdge);
+    const trustCloudflareEdge = Option.getOrElse(trustEdgeOption, () => false);
     const giftCardKey = yield* Config.option(Config.Redacted('GIFT_CARD_API_KEY'));
     const rawProxyTrustSecret = yield* Config.option(Config.Redacted('PROXY_TRUST_SECRET'));
     const proxyTrustSecret = Option.filter(
@@ -283,7 +308,7 @@ export const RoutesLive = HttpRouter.use(
 
     const resolveAddress = (request: Request): Effect.Effect<string> =>
       Option.match(proxyTrustSecret, {
-        onNone: () => Effect.succeed(addressOf(request)),
+        onNone: () => Effect.succeed(peerAddressOf(request, trustCloudflareEdge)),
         onSome: (secret) =>
           Effect.gen(function* resolveSignedAddress() {
             const nowMs = yield* Clock.currentTimeMillis;
@@ -294,7 +319,9 @@ export const RoutesLive = HttpRouter.use(
               request.headers[PROXY_CLIENT_IP_HEADER] !== undefined;
 
             if (hasSignedHeader) {
-              const verified = verifyForwardedClientIp(request, secretValue, nowSeconds);
+              const verified = yield* Effect.promise(() =>
+                verifyForwardedClientIp(request, secretValue, nowSeconds)
+              );
 
               if (verified !== undefined) {
                 return verified;
@@ -305,7 +332,7 @@ export const RoutesLive = HttpRouter.use(
               );
             }
 
-            return addressOf(request);
+            return peerAddressOf(request, trustCloudflareEdge);
           }),
       });
 

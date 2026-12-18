@@ -1,5 +1,5 @@
 name: lepetitsaintthomas
-description: Hetzner and Cloudflare R2 infrastructure for Le Petit Saint Thomas
+description: Cloudflare R2 and Edge infrastructure for Le Petit Saint Thomas
 runtime:
   name: nodejs
   options:
@@ -8,4 +8,4 @@ runtime:
     # the program is loaded through tsx instead, as its tests are.
     typescript: false
     nodeargs: --import tsx
-requiredPulumiVersion: 3.277.0
+requiredPulumiVersion: '>=3.277.0'

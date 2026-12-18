@@ -50,22 +50,13 @@ const isGiftCardAnalyticsBody = (value: unknown): value is GiftCardAnalyticsResp
   'period' in value;
 
 let app: TestApp;
-let previousGiftKey: string | undefined;
 
-beforeAll(() => {
-  previousGiftKey = process.env['GIFT_CARD_API_KEY'];
-  process.env['GIFT_CARD_API_KEY'] = GIFT_KEY;
-  app = startApp();
+beforeAll(async () => {
+  app = await startApp({ env: { GIFT_CARD_API_KEY: GIFT_KEY } });
 });
 
 afterAll(async () => {
   await app.dispose();
-
-  if (previousGiftKey === undefined) {
-    delete process.env['GIFT_CARD_API_KEY'];
-  } else {
-    process.env['GIFT_CARD_API_KEY'] = previousGiftKey;
-  }
 });
 
 beforeEach(async () => {
@@ -363,6 +354,19 @@ test('days are blocked one by one, by list or by range, once each', async () => 
   }
 
   expect((await app.request('/blocked-dates?from=nope')).status).toBe(400);
+
+  // Multi-month ranges exceed D1's 100-parameter per-statement limit unless chunked.
+  const longRange = await block({
+    from: '2027-01-01',
+    reason: 'Fermeture annuelle',
+    to: '2027-02-15',
+  });
+
+  expect(longRange.status).toBe(201);
+  await expect(longRange.json()).resolves.toMatchObject({
+    blocked: 46,
+    requested: 46,
+  });
 });
 
 test('gift card analytics validates query parameters and aggregates YoY sales', async () => {

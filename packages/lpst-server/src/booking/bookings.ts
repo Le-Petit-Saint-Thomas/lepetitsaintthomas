@@ -1,5 +1,6 @@
 import { count, desc } from 'drizzle-orm';
-import { Context, DateTime, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer, Schema } from 'effect';
+import { SqlClient, SqlSchema } from 'effect/sql';
 import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-emails';
 import validator from 'validator';
 
@@ -130,33 +131,50 @@ export class Bookings extends Context.Service<Bookings, BookingsService>()(
   'lpst-server/booking/Bookings'
 ) {}
 
+const ExportedGuest = Schema.Struct({
+  email: Schema.String,
+  firstName: Schema.String,
+  lastName: Schema.String,
+});
+
 export const BookingsLive = Layer.effect(
   Bookings,
   Effect.gen(function* BookingsLive() {
     const db = yield* Drizzle;
+    const sqlClient = yield* SqlClient.SqlClient;
     const mailer = yield* Mailer;
     const inbox = yield* reservationInbox;
 
+    const findDistinctGuests = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: ExportedGuest,
+      execute: () => sqlClient`
+        SELECT email, firstName, lastName
+        FROM (
+          SELECT
+            email,
+            firstName,
+            lastName,
+            ROW_NUMBER() OVER (PARTITION BY email ORDER BY createdAt DESC, rowid DESC) AS rn
+          FROM "Booking"
+        )
+        WHERE rn = 1
+        ORDER BY email ASC
+      `,
+    });
+
     return {
-      exportEmails: db
-        .selectDistinctOn([booking.email], {
-          email: booking.email,
-          firstName: booking.firstName,
-          lastName: booking.lastName,
-        })
-        .from(booking)
-        .orderBy(booking.email, desc(booking.createdAt))
-        .pipe(
-          Effect.orDie,
-          Effect.map((guests) =>
-            [
-              'email,firstName,lastName',
-              ...guests.map(({ email, firstName, lastName }) =>
-                [email, firstName, lastName].map(toCsvCell).join(',')
-              ),
-            ].join('\n')
-          )
-        ),
+      exportEmails: findDistinctGuests(undefined).pipe(
+        Effect.orDie,
+        Effect.map((guests) =>
+          [
+            'email,firstName,lastName',
+            ...guests.map(({ email, firstName, lastName }) =>
+              [email, firstName, lastName].map(toCsvCell).join(',')
+            ),
+          ].join('\n')
+        )
+      ),
 
       list: ({ pageNumber, pageSize }) =>
         Effect.gen(function* list() {

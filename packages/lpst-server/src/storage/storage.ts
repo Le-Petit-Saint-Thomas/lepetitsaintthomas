@@ -1,14 +1,37 @@
-// The menus' PDFs, in a private S3-compatible bucket (Cloudflare R2). The
-// bucket is never public: readers get a PDF through this server's
-// /menu/files route, under STORAGE_PUBLIC_BASE_URL.
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  HeadObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
-import { Config, Context, Duration, Effect, Layer, Redacted, Schema } from 'effect';
+// The menus' PDFs, in a private Cloudflare R2 bucket (`env.MENUS_BUCKET`).
+// The bucket is never public: readers fetch PDFs through this Worker's
+// `/menu/files/*` route (aliased at `https://assets.lepetitsaintthomas.com/menus/*`),
+// under STORAGE_PUBLIC_BASE_URL.
+import { Config, Context, Duration, Effect, Layer, Schema } from 'effect';
+
+export type R2RangeSpec =
+  | { readonly length?: number; readonly offset: number }
+  | { readonly suffix: number };
+
+export interface R2ObjectLike {
+  readonly httpEtag: string;
+  readonly size: number;
+  readonly uploaded: Date;
+}
+
+export interface R2ObjectBodyLike extends R2ObjectLike {
+  readonly body: ReadableStream<Uint8Array>;
+}
+
+/** Structural subset of Cloudflare Workers `R2Bucket` used by `StorageLive`. */
+export interface R2BucketLike {
+  readonly delete: (key: string) => Promise<void>;
+  readonly get: (
+    key: string,
+    options?: { readonly range?: R2RangeSpec }
+  ) => Promise<R2ObjectBodyLike | null>;
+  readonly head: (key: string) => Promise<R2ObjectLike | null>;
+  readonly put: (
+    key: string,
+    value: Uint8Array,
+    options?: { readonly httpMetadata?: { readonly contentType?: string } }
+  ) => Promise<R2ObjectLike | null>;
+}
 
 export const DEFAULT_STORAGE_READ_TIMEOUT = Duration.seconds(10);
 export const DEFAULT_STORAGE_UPLOAD_TIMEOUT = Duration.seconds(30);
@@ -35,9 +58,6 @@ export const withStorageTimeout = <A>(
     })
   );
 
-const combineAbortSignals = (effectSignal: AbortSignal, callerSignal?: AbortSignal): AbortSignal =>
-  callerSignal === undefined ? effectSignal : AbortSignal.any([effectSignal, callerSignal]);
-
 export interface StoredFile {
   readonly body: ReadableStream<Uint8Array> | undefined;
   readonly contentLength: number | undefined;
@@ -53,7 +73,6 @@ export interface StorageService {
     options: {
       readonly head: boolean;
       readonly range?: string | undefined;
-      readonly signal?: AbortSignal | undefined;
     }
   ) => Effect.Effect<StoredFile, StorageFailed>;
   /** The public base the stored URLs start with, without a trailing slash. */
@@ -68,6 +87,11 @@ export interface StorageService {
 
 export class Storage extends Context.Service<Storage, StorageService>()(
   'lpst-server/storage/Storage'
+) {}
+
+/** Native Cloudflare R2 binding (`env.MENUS_BUCKET` in Workers, or local shim in dev/tests). */
+export class R2Binding extends Context.Service<R2Binding, R2BucketLike>()(
+  'lpst-server/storage/R2Binding'
 ) {}
 
 const httpsUrl = Effect.fn(function* httpsUrl(name: string) {
@@ -90,104 +114,187 @@ const httpsUrl = Effect.fn(function* httpsUrl(name: string) {
   return url.href.replace(/\/+$/u, '');
 });
 
-const hasHttpStatusCode = (
+type ParsedRange =
+  | { readonly kind: 'bounded'; readonly from: number; readonly to: number }
+  | { readonly kind: 'open'; readonly from: number }
+  | { readonly kind: 'suffix'; readonly suffix: number };
+
+const parseByteRange = (header: string): ParsedRange | undefined => {
+  const match = /^bytes=(?<from>\d*)-(?<to>\d*)$/u.exec(header);
+
+  if (match === null) {
+    return undefined;
+  }
+
+  const fromText = match.groups?.['from'] ?? '';
+  const toText = match.groups?.['to'] ?? '';
+
+  if (fromText === '' && toText === '') {
+    return undefined;
+  }
+
+  if (fromText === '') {
+    const suffix = Number(toText);
+
+    return Number.isSafeInteger(suffix) && suffix > 0 ? { kind: 'suffix', suffix } : undefined;
+  }
+
+  const from = Number(fromText);
+
+  if (!Number.isSafeInteger(from)) {
+    return undefined;
+  }
+
+  if (toText === '') {
+    return { from, kind: 'open' };
+  }
+
+  const to = Number(toText);
+
+  return Number.isSafeInteger(to) && from <= to ? { from, kind: 'bounded', to } : undefined;
+};
+
+const toR2Range = (parsed: ParsedRange): R2RangeSpec => {
+  if (parsed.kind === 'suffix') {
+    return { suffix: parsed.suffix };
+  }
+
+  if (parsed.kind === 'open') {
+    return { offset: parsed.from };
+  }
+
+  return { length: parsed.to - parsed.from + 1, offset: parsed.from };
+};
+
+const resolveRangeBounds = (
+  parsed: ParsedRange,
+  totalSize: number
+): { readonly end: number; readonly start: number } | undefined => {
+  if (totalSize <= 0) {
+    return undefined;
+  }
+
+  if (parsed.kind === 'suffix') {
+    const start = Math.max(0, totalSize - parsed.suffix);
+
+    return { end: totalSize - 1, start };
+  }
+
+  if (parsed.from >= totalSize) {
+    return undefined;
+  }
+
+  const end = parsed.kind === 'open' ? totalSize - 1 : Math.min(totalSize - 1, parsed.to);
+
+  return { end, start: parsed.from };
+};
+
+const isRangeErrorObject = (
   value: unknown
-): value is { readonly $metadata: { readonly httpStatusCode: number } } =>
-  typeof value === 'object' &&
-  value !== null &&
-  '$metadata' in value &&
-  typeof value.$metadata === 'object' &&
-  value.$metadata !== null &&
-  'httpStatusCode' in value.$metadata &&
-  typeof value.$metadata.httpStatusCode === 'number';
+): value is { readonly code?: unknown; readonly message?: unknown } =>
+  typeof value === 'object' && value !== null && ('code' in value || 'message' in value);
 
-const statusOf = (cause: unknown): number | undefined =>
-  hasHttpStatusCode(cause) ? cause.$metadata.httpStatusCode : undefined;
+const isString = (value: unknown): value is string => typeof value === 'string';
 
-const failed = (cause: unknown) => new StorageFailed({ cause, status: statusOf(cause) });
+const isStorageFailed = Schema.is(StorageFailed);
+
+const isRangeError = (cause: unknown): boolean =>
+  isRangeErrorObject(cause) &&
+  (cause.code === 10_039 ||
+    (isString(cause.message) && cause.message.toLowerCase().includes('range')));
+
+const failed = (cause: unknown): StorageFailed =>
+  isStorageFailed(cause)
+    ? cause
+    : new StorageFailed({ cause, status: isRangeError(cause) ? 416 : undefined });
 
 export const StorageLive = Layer.effect(
   Storage,
   Effect.gen(function* StorageLive() {
-    const bucket = yield* Config.NonEmptyString('STORAGE_BUCKET');
+    const bucket = yield* R2Binding;
     const publicBaseUrl = yield* httpsUrl('STORAGE_PUBLIC_BASE_URL');
-    const accessKeyId = yield* Config.NonEmptyString('STORAGE_ACCESS_KEY_ID');
-    const secretAccessKey = yield* Config.Redacted('STORAGE_SECRET_ACCESS_KEY');
-    const endpoint = yield* httpsUrl('STORAGE_ENDPOINT');
-
-    const forcePathStyle = yield* Config.Boolean('STORAGE_FORCE_PATH_STYLE').pipe(
-      Config.withDefault(true)
-    );
-
-    const region = yield* Config.NonEmptyString('STORAGE_REGION');
-
-    const client = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new S3Client({
-            credentials: {
-              accessKeyId,
-              secretAccessKey: Redacted.value(secretAccessKey),
-            },
-            endpoint,
-            forcePathStyle,
-            region,
-          })
-      ),
-      (opened) =>
-        Effect.sync(() => {
-          opened.destroy();
-        })
-    );
 
     return {
       delete: (key) =>
         withStorageTimeout(
           Effect.tryPromise({
             catch: failed,
-            try: (abortSignal) =>
-              client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal }),
+            try: () => bucket.delete(key),
           }).pipe(Effect.asVoid),
           DEFAULT_STORAGE_READ_TIMEOUT
         ),
 
-      get: (key, { head, range, signal }) =>
+      get: (key, { head, range }) =>
         withStorageTimeout(
-          Effect.tryPromise({
-            catch: failed,
-            try: async (effectSignal) => {
-              const input = { Bucket: bucket, Key: key };
-              const sending = { abortSignal: combineAbortSignals(effectSignal, signal) };
+          Effect.gen(function* getFile() {
+            if (head) {
+              const found = yield* Effect.tryPromise({
+                catch: failed,
+                try: () => bucket.head(key),
+              });
 
-              if (head) {
-                const found = await client.send(new HeadObjectCommand(input), sending);
-
-                return {
-                  body: undefined,
-                  contentLength: found.ContentLength,
-                  contentRange: undefined,
-                  etag: found.ETag,
-                  lastModified: found.LastModified,
-                };
-              }
-
-              const found = await client.send(
-                new GetObjectCommand({ ...input, Range: range }),
-                sending
-              );
-
-              if (found.Body === undefined) {
-                throw new Error('Storage did not return a readable file');
+              if (found === null) {
+                return yield* new StorageFailed({ cause: 'NoSuchKey', status: 404 });
               }
 
               return {
-                body: found.Body.transformToWebStream(),
-                contentLength: found.ContentLength,
-                contentRange: found.ContentRange,
-                etag: found.ETag,
-                lastModified: found.LastModified,
+                body: undefined,
+                contentLength: found.size,
+                contentRange: undefined,
+                etag: found.httpEtag,
+                lastModified: found.uploaded,
               };
-            },
+            }
+
+            if (range !== undefined) {
+              const parsed = parseByteRange(range);
+
+              if (parsed === undefined) {
+                return yield* new StorageFailed({ cause: 'InvalidRange', status: 416 });
+              }
+
+              const found = yield* Effect.tryPromise({
+                catch: failed,
+                try: () => bucket.get(key, { range: toR2Range(parsed) }),
+              });
+
+              if (found === null) {
+                return yield* new StorageFailed({ cause: 'NoSuchKey', status: 404 });
+              }
+
+              const bounds = resolveRangeBounds(parsed, found.size);
+
+              if (bounds === undefined) {
+                void found.body.cancel();
+
+                return yield* new StorageFailed({ cause: 'InvalidRange', status: 416 });
+              }
+
+              return {
+                body: found.body,
+                contentLength: bounds.end - bounds.start + 1,
+                contentRange: `bytes ${bounds.start}-${bounds.end}/${found.size}`,
+                etag: found.httpEtag,
+                lastModified: found.uploaded,
+              };
+            }
+
+            const found = yield* Effect.tryPromise({
+              catch: failed,
+              try: () => bucket.get(key),
+            });
+
+            if (found === null) {
+              return yield* new StorageFailed({ cause: 'NoSuchKey', status: 404 });
+            }
+
+            return {
+              body: found.body,
+              contentLength: found.size,
+              contentRange: undefined,
+              etag: found.httpEtag,
+              lastModified: found.uploaded,
+            };
           }),
           DEFAULT_STORAGE_READ_TIMEOUT
         ),
@@ -198,16 +305,10 @@ export const StorageLive = Layer.effect(
         withStorageTimeout(
           Effect.tryPromise({
             catch: failed,
-            try: (abortSignal) =>
-              client.send(
-                new PutObjectCommand({
-                  Body: body,
-                  Bucket: bucket,
-                  ContentType: contentType,
-                  Key: key,
-                }),
-                { abortSignal }
-              ),
+            try: () =>
+              bucket.put(key, body, {
+                httpMetadata: { contentType },
+              }),
           }).pipe(
             Effect.as(`${publicBaseUrl}/${key.split('/').map(encodeURIComponent).join('/')}`)
           ),
