@@ -1,5 +1,5 @@
 name: lepetitsaintthomas
-description: Hetzner and Cloudflare R2 infrastructure for Le Petit Saint Thomas
+description: Cloudflare R2 and Edge infrastructure for Le Petit Saint Thomas
 runtime:
   name: nodejs
   options:

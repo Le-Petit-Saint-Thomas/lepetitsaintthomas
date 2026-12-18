@@ -1,7 +1,6 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle } from 'drizzle-orm/d1';
 import { Config, Context, Effect, Layer, Redacted } from 'effect';
 import type { HttpServerRequest } from 'effect/http';
-import { Pool } from 'pg';
 
 import { refuse } from '#app/http.ts';
 import type { Refused } from '#app/http.ts';
@@ -14,6 +13,7 @@ import {
   user,
   verification,
 } from '#auth/schema.generated.ts';
+import { D1Binding } from '#shared/database.ts';
 import { adminUrl, production, serverUrl } from '#shared/settings.ts';
 
 export interface Admin {
@@ -35,41 +35,12 @@ export class Auth extends Context.Service<Auth, AuthService>()('lpst-server/auth
 
 const unauthenticated = refuse(401, { error: 'Not authenticated' });
 
-// Better Auth awaits each query, which the Effect driver the rest of the
-// server uses does not support: it gets a small node-postgres pool of its own.
+// Better Auth awaits each query directly through Drizzle's Cloudflare D1
+// driver, sharing the same D1 binding (`env.DB`) as the Effect domain layer.
 export const AuthLive = Layer.effect(
   Auth,
   Effect.gen(function* AuthLive() {
-    const url = yield* Config.Redacted('DATABASE_URL');
-
-    const pool = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new Pool({
-            application_name: 'lpst-server/better-auth',
-            connectionString: Redacted.value(url),
-            connectionTimeoutMillis: 5000,
-            idleTimeoutMillis: 30_000,
-            max: 4,
-            query_timeout: 10_000,
-            statement_timeout: 10_000,
-          })
-      ),
-      (opened) =>
-        Effect.promise(async () => {
-          await opened.end();
-        })
-    );
-
-    // An idle connection that breaks, as when Postgres restarts, is reported
-    // on the pool; unhandled, it would crash the process. The pool replaces it.
-    const runtimeContext = yield* Effect.context();
-    const logLost = Effect.runForkWith(runtimeContext);
-
-    pool.on('error', (error) => {
-      logLost(Effect.logWarning('Better Auth lost a database connection', error));
-    });
-
+    const d1 = yield* D1Binding;
     const configuredAdminUrl = yield* adminUrl;
     const googleClientId = yield* Config.String('GOOGLE_CLIENT_ID');
     const googleClientSecret = yield* Config.Redacted('GOOGLE_CLIENT_SECRET');
@@ -89,7 +60,7 @@ export const AuthLive = Layer.effect(
         serverUrl: configuredServerUrl,
       },
       {
-        db: drizzle({ client: pool, relations: authRelations }),
+        db: drizzle(d1, { relations: authRelations }),
         tables: { account, passkey, session, user, verification },
       }
     );

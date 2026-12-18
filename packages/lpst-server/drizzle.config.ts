@@ -1,11 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
 
-// `bun run db:generate` reads the application's tables and the ones
-// scripts/auth-schema.ts generates for Better Auth, and writes the SQL that
-// changes the database to match into ./drizzle. The server applies the
-// pending migrations when it starts (src/shared/migrations.ts).
+// `bun run db:generate` reads the application's SQLite/D1 tables and the ones
+// scripts/auth-schema.ts generates for Better Auth, and writes the SQLite
+// migrations into ./drizzle. Alchemy's `Cloudflare.D1.Database` applies
+// pending migrations automatically during `alchemy deploy`.
 export default defineConfig({
-  dialect: 'postgresql',
+  dialect: 'sqlite',
   out: './drizzle',
   schema: ['./src/shared/schema.ts', './src/auth/schema.generated.ts'],
 });

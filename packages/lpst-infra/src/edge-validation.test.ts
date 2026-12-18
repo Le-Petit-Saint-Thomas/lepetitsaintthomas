@@ -9,7 +9,8 @@ describe('refuses edge settings it does not understand', () => {
   for (const [name, settings] of [
     ['a missing switch', {}],
     ['an unknown key', { enabled: true, tunnel: true }],
-    ['closing the ports without the edge', { closePublicWeb: true, enabled: false }],
+    ['retired closePublicWeb', { closePublicWeb: true, enabled: true }],
+    ['retired directZones', { directZones: ['housing'], enabled: true }],
     [
       'an MX record without a priority',
       {

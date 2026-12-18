@@ -9,7 +9,7 @@ import {
   PROXY_CLIENT_IP_TS_HEADER,
   verifyForwardedClientIp,
 } from '#app/routes.ts';
-import { SERVER_IDLE_TIMEOUT_SECONDS, SERVER_MAX_REQUEST_BODY_BYTES } from '#app/server.ts';
+import { SERVER_MAX_REQUEST_BODY_BYTES } from '#app/server.ts';
 import { withMailTimeout } from '#mail/mailer.ts';
 import { withStorageTimeout } from '#storage/storage.ts';
 import {
@@ -20,7 +20,7 @@ import {
   TurnstileUnavailable,
 } from '#submissions/turnstile.ts';
 import type { Fetcher, SiteverifyRequest } from '#submissions/turnstile.ts';
-import { ADMIN, caughtMail, clearMail, post, startApp } from '#test/app.ts';
+import { ADMIN, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
 
 interface BookingPageResponse {
@@ -96,8 +96,8 @@ const siteverifyRefusal = (code: string) => () =>
 
 let app: TestApp;
 
-beforeAll(() => {
-  app = startApp();
+beforeAll(async () => {
+  app = await startApp();
 });
 
 afterAll(async () => {
@@ -106,7 +106,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await app.reset();
-  await clearMail();
   // A day later: every budget window has passed.
   app.advance(25 * 60 * 60 * 1000);
 });
@@ -128,13 +127,13 @@ test('a table request is recorded and both emails leave', async () => {
   expect(answer.status).toBe(201);
   await expect(answer.json()).resolves.toEqual({ id: expect.any(String) });
 
-  const mail = await caughtMail();
+  const mail = app.sentMail;
 
-  expect(mail.map((message) => message.To[0]?.Address).toSorted(compareOptionalStrings)).toEqual([
+  expect(mail.map((message) => message.to).toSorted(compareOptionalStrings)).toEqual([
     'camille@example.com',
     'restaurant@example.test',
   ]);
-  expect(mail.map((message) => message.Subject)).toContain(
+  expect(mail.map((message) => message.email.subject)).toContain(
     'Le Petit Saint Thomas - Demande de réservation'
   );
 
@@ -171,7 +170,7 @@ test.each([
     ],
     status: 400,
   });
-  await expect(caughtMail()).resolves.toHaveLength(0);
+  expect(app.sentMail).toHaveLength(0);
 });
 
 test('a catering quote needs neither a party nor a date', async () => {
@@ -188,7 +187,7 @@ test('a catering quote needs neither a party nor a date', async () => {
   );
 
   expect(answer.status).toBe(201);
-  expect((await caughtMail()).map((message) => message.Subject)).toContain(
+  expect(app.sentMail.map((message) => message.email.subject)).toContain(
     'Le Petit Saint Thomas - Demande de devis traiteur'
   );
 });
@@ -251,12 +250,12 @@ test('a contact message goes to the visitor and, with reply-to, to Le Clos', asy
   expect(answer.status).toBe(201);
   await expect(answer.json()).resolves.toEqual({ success: true });
 
-  const owners = (await caughtMail()).find(
-    (message) => message.To[0]?.Address === 'clos@example.test'
-  );
+  const owners = app.sentMail.find((message) => message.to === 'clos@example.test');
 
-  expect(owners?.ReplyTo[0]?.Address).toBe('camille@example.com');
-  expect(owners?.Subject).toBe('Le Clos du Petit Saint Thomas - Nouveau message de Camille Martin');
+  expect(owners?.replyTo).toBe('camille@example.com');
+  expect(owners?.email.subject).toBe(
+    'Le Clos du Petit Saint Thomas - Nouveau message de Camille Martin'
+  );
 });
 
 test('a newsletter subscription is recorded and announced', async () => {
@@ -266,7 +265,7 @@ test('a newsletter subscription is recorded and announced', async () => {
   );
 
   expect(answer.status).toBe(201);
-  expect((await caughtMail())[0]?.Subject).toBe(
+  expect(app.sentMail[0]?.email.subject).toBe(
     'Le Petit Saint Thomas - Nouvelle inscription à notre newsletter !'
   );
 
@@ -395,11 +394,11 @@ test('TURNSTILE_SECRET_KEY, unset or empty, turns the check off; set, it is on',
 });
 
 describe('with a Turnstile key', () => {
-  let guarded: ReturnType<typeof startApp>;
+  let guarded: TestApp;
   const asked: SiteverifyRequest[] = [];
 
-  beforeAll(() => {
-    guarded = startApp({
+  beforeAll(async () => {
+    guarded = await startApp({
       turnstile: Turnstile.layer(Option.some(Redacted.make('test-turnstile-secret')), (request) => {
         asked.push(request);
 
@@ -416,8 +415,9 @@ describe('with a Turnstile key', () => {
     await guarded.dispose();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     asked.length = 0;
+    await guarded.reset();
     guarded.advance(25 * 60 * 60 * 1000);
   });
 
@@ -433,7 +433,7 @@ describe('with a Turnstile key', () => {
     expect(answer.status).toBe(403);
     await expect(answer.json()).resolves.toEqual({ status: 403, title: 'Bot check failed' });
     expect(asked).toHaveLength(0);
-    await expect(caughtMail()).resolves.toHaveLength(0);
+    expect(guarded.sentMail).toHaveLength(0);
   });
 
   test.each(['/booking', '/contact', '/newsletterSubscription'])(
@@ -584,10 +584,10 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
     );
     expect(oversizedName.status).toBe(400);
 
-    await expect(caughtMail()).resolves.toHaveLength(0);
+    expect(app.sentMail).toHaveLength(0);
   });
 
-  test('SMTP and object-storage timeout wrappers abort hung operations cleanly', async () => {
+  test('Gmail API and object-storage timeout wrappers abort hung operations cleanly', async () => {
     const mailExit = await Effect.runPromiseExit(
       withMailTimeout(Effect.never, Duration.millis(25))
     );
@@ -601,10 +601,10 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
 
   describe('with PROXY_TRUST_SECRET', () => {
     const PROXY_SECRET = 'shared-worker-origin-hmac-secret-0123456789';
-    let proxied: ReturnType<typeof startApp>;
+    let proxied: TestApp;
 
-    beforeAll(() => {
-      proxied = startApp({ env: { PROXY_TRUST_SECRET: PROXY_SECRET } });
+    beforeAll(async () => {
+      proxied = await startApp({ env: { PROXY_TRUST_SECRET: PROXY_SECRET } });
     });
 
     afterAll(async () => {
@@ -613,7 +613,6 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
 
     beforeEach(async () => {
       await proxied.reset();
-      await clearMail();
       proxied.advance(25 * 60 * 60 * 1000);
     });
 
@@ -652,7 +651,7 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
       );
 
       expect(
-        verifyForwardedClientIp(
+        await verifyForwardedClientIp(
           makeProxyMockRequest({
             [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
             [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
@@ -664,7 +663,7 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
       ).toBe('203.0.113.5');
 
       expect(
-        verifyForwardedClientIp(
+        await verifyForwardedClientIp(
           makeProxyMockRequest({
             [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
             [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
@@ -677,7 +676,7 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
 
       const ipv6Sig = await signProxyIpWithWebCrypto('2001:DB8::1', nowSeconds, PROXY_SECRET);
       expect(
-        verifyForwardedClientIp(
+        await verifyForwardedClientIp(
           makeProxyMockRequest({
             [PROXY_CLIENT_IP_HEADER]: '2001:DB8::1',
             [PROXY_CLIENT_IP_SIG_HEADER]: ipv6Sig,
@@ -688,11 +687,10 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
         )
       ).toBe('2001:db8::1');
 
-      expect(SERVER_IDLE_TIMEOUT_SECONDS).toBe(60);
       expect(SERVER_MAX_REQUEST_BODY_BYTES).toBe(12 * 1024 * 1024);
 
       expect(
-        verifyForwardedClientIp(
+        await verifyForwardedClientIp(
           makeProxyMockRequest({
             [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
             [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
@@ -704,7 +702,7 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
       ).toBeUndefined();
 
       expect(
-        verifyForwardedClientIp(
+        await verifyForwardedClientIp(
           makeProxyMockRequest({
             [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
             [PROXY_CLIENT_IP_SIG_HEADER]: staleSig,

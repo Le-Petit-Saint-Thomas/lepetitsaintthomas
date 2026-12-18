@@ -1,19 +1,6 @@
-// The application's tables, as the previous server (Prisma) created them:
-// quoted PascalCase names, camelCase columns, text ids. The baseline
-// migration in ./drizzle creates them only where they do not exist, so the
-// production database is adopted as it is.
-import {
-  boolean,
-  date,
-  index,
-  pgEnum,
-  pgTable,
-  smallint,
-  text,
-  timestamp,
-  uniqueIndex,
-  varchar,
-} from 'drizzle-orm/pg-core';
+// The application's tables in Cloudflare D1 (SQLite): quoted PascalCase
+// names, camelCase columns, UUID text ids, millisecond epoch timestamps.
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { DateTime } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 
@@ -22,54 +9,53 @@ const id = () =>
     .primaryKey()
     .$defaultFn(() => SecureRandom.uuidV4Unsafe());
 
-const moment = () => timestamp({ precision: 3, withTimezone: true });
+const moment = () => integer({ mode: 'timestamp_ms' });
+
+const nowDate = () => DateTime.toDate(DateTime.nowUnsafe());
 
 const stamps = {
-  createdAt: moment().notNull().defaultNow(),
-  updatedAt: moment()
-    .notNull()
-    .$defaultFn(() => DateTime.toDate(DateTime.nowUnsafe()))
-    .$onUpdateFn(() => DateTime.toDate(DateTime.nowUnsafe())),
+  createdAt: moment().notNull().$defaultFn(nowDate),
+  updatedAt: moment().notNull().$defaultFn(nowDate).$onUpdateFn(nowDate),
 };
 
-export const category = pgEnum('Category', ['RESTAURANT', 'WINEBAR', 'CATERING']);
+export const CATEGORIES = ['RESTAURANT', 'WINEBAR', 'CATERING'] as const;
 
-export const menuType = pgEnum('MenuType', [
+export const MENU_TYPES_ENUM = [
   'takeaway',
   'menu',
   'valentine_day',
   'christmas',
   'new_year_eve',
-]);
+] as const;
 
-export const booking = pgTable('Booking', {
+export const booking = sqliteTable('Booking', {
   id: id(),
-  firstName: varchar({ length: 255 }).notNull(),
-  lastName: varchar({ length: 255 }).notNull(),
+  firstName: text().notNull(),
+  lastName: text().notNull(),
   email: text().notNull(),
-  phone: varchar({ length: 15 }).notNull(),
-  seats: smallint(),
+  phone: text().notNull(),
+  seats: integer(),
   arrivalDate: moment(),
   comment: text(),
-  category: category().notNull(),
+  category: text({ enum: CATEGORIES }).notNull(),
   ...stamps,
   eventLocation: text(),
 });
 
-export const newsletterSubscription = pgTable('NewsletterSubscription', {
+export const newsletterSubscription = sqliteTable('NewsletterSubscription', {
   id: id(),
   email: text().notNull(),
   ...stamps,
 });
 
-export const giftCard = pgTable(
+export const giftCard = sqliteTable(
   'GiftCard',
   {
     id: id(),
     giftId: text().notNull(),
     paymentDate: moment().notNull(),
-    customerName: varchar({ length: 255 }).notNull(),
-    dailySequence: smallint().notNull(),
+    customerName: text().notNull(),
+    dailySequence: integer().notNull(),
     ...stamps,
   },
   (table) => [
@@ -78,38 +64,65 @@ export const giftCard = pgTable(
   ]
 );
 
-export const menu = pgTable(
+/**
+ * Atomic per-UTC-day sequence counter for gift cards (replaces Postgres
+ * advisory locks on D1/SQLite via `INSERT ... ON CONFLICT DO UPDATE RETURNING`).
+ */
+export const giftCardSequence = sqliteTable('GiftCardSequence', {
+  day: text().primaryKey(),
+  sequence: integer().notNull(),
+});
+
+export const menu = sqliteTable(
   'Menu',
   {
     id: id(),
-    type: menuType().notNull(),
-    name: varchar({ length: 255 }).notNull(),
-    isActive: boolean().notNull().default(false),
+    type: text({ enum: MENU_TYPES_ENUM }).notNull(),
+    name: text().notNull(),
+    isActive: integer({ mode: 'boolean' }).notNull().default(false),
     pdfUrl: text(),
     ...stamps,
   },
   (table) => [uniqueIndex('Menu_type_key').on(table.type)]
 );
 
-export const announcement = pgTable('Announcement', {
+export const announcement = sqliteTable('Announcement', {
   id: id(),
-  title: varchar({ length: 255 }).notNull(),
+  title: text().notNull(),
   content: text().notNull(),
-  isActive: boolean().notNull().default(false),
+  isActive: integer({ mode: 'boolean' }).notNull().default(false),
   ...stamps,
 });
 
-export const blockedDate = pgTable(
+export const blockedDate = sqliteTable(
   'BlockedDate',
   {
     id: id(),
     // A calendar day, read and written as `YYYY-MM-DD`.
-    date: date({ mode: 'string' }).notNull(),
-    reason: varchar({ length: 255 }),
+    date: text().notNull(),
+    reason: text(),
     ...stamps,
   },
   (table) => [
     uniqueIndex('BlockedDate_date_key').on(table.date),
     index('BlockedDate_date_idx').on(table.date),
+  ]
+);
+
+/**
+ * Persistent sliding-window admission budget shared across all Worker isolates
+ * for public form submissions (per IP, per recipient, per duplicate, and global).
+ */
+export const submissionBudget = sqliteTable(
+  'SubmissionBudget',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    bucketKey: text().notNull(),
+    recordedAt: integer().notNull(),
+    expiresAt: integer().notNull(),
+  },
+  (table) => [
+    index('SubmissionBudget_bucketKey_recordedAt_idx').on(table.bucketKey, table.recordedAt),
+    index('SubmissionBudget_expiresAt_idx').on(table.expiresAt),
   ]
 );

@@ -1,4 +1,5 @@
-# Scheduled and manual checks verify the production Hetzner host and public HTTPS.
+# Scheduled and manual checks verify all production Cloudflare Workers and live
+# Cloudflare D1 connectivity over public HTTPS.
 name: Production health
 
 on:
@@ -16,24 +17,13 @@ concurrency:
 jobs:
   health:
     if: >-
-      github.ref == 'refs/heads/main' && (vars.DEPLOY_TARGET == 'hetzner' || github.event_name == 'workflow_dispatch')
+      github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: infrastructure
     steps:
       - name: Start check timer
         id: timing
         run: printf 'started=%s\n' "$(date -u +%s)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Prepare verified Hetzner SSH
-        env:
-          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
-          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
-          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
-          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
-        run: bash .github/scripts/hetzner-ssh.sh
       - name: Check public HTTPS
         if: '!cancelled()'
         run: |
@@ -44,6 +34,7 @@ jobs:
 
           for url in \
             https://api.lepetitsaintthomas.com/health \
+            https://api.lepetitsaintthomas.com/menu/public \
             https://lepetitsaintthomas.com/ \
             https://lepetitsaintthomas.com/api/health \
             https://leclosdupetitsaintthomas.com/ \
@@ -59,6 +50,9 @@ jobs:
               failed=1
             elif [[ $url == https://api.lepetitsaintthomas.com/health ]] && ! grep -qx 'OK' "$body_file"; then
               echo "$url: unexpected backend health body" >&2
+              failed=1
+            elif [[ $url == https://api.lepetitsaintthomas.com/menu/public ]] && ! grep -q '^\[' "$body_file"; then
+              echo "$url: expected JSON array from D1 menu query" >&2
               failed=1
             fi
           done
@@ -90,10 +84,6 @@ jobs:
           fi
 
           exit "$failed"
-      - name: Check host and target services
-        if: '!cancelled()'
-        run: |
-          ssh -F "$LPST_SSH_CONFIG" lpst bash -s < packages/lpst-infra/deploy/hetzner/scripts/check-host.sh
       - name: Report check latency and Actions usage
         if: always()
         env:
@@ -101,11 +91,7 @@ jobs:
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
-            echo "Target: Hetzner (backend) + Cloudflare Workers (web apps). Host checks include backup, disk, memory/swap, OOM, backend loopback health and an application database read."
+            echo "Target: 100% Cloudflare Workers + Cloudflare D1 + Cloudflare R2."
+            echo "Checks include API health, live D1 read (/menu/public), restaurant & housing SSR + /api/health, and admin Access/health."
             echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
-            echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Remove Hetzner SSH credentials
-        if: always()
-        run: |
-          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi

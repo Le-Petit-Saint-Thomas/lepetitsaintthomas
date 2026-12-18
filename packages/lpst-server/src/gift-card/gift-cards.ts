@@ -1,13 +1,13 @@
 // Gift cards, issued by the Make scenario after a PayPal payment: each gets
 // an id made of its payment day and that day's sequence (D03122025-1).
 // Issuing is not idempotent: a replayed call issues another card.
-import { and, desc, gte, lte, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { Context, DateTime, Effect, Layer, Option, Schema } from 'effect';
 
 import { isJsonString, ValidationFailed } from '#app/http.ts';
 import type { Issue, JsonObject } from '#app/http.ts';
 import { Drizzle } from '#shared/database.ts';
-import { giftCard } from '#shared/schema.ts';
+import { giftCard, giftCardSequence } from '#shared/schema.ts';
 
 const MONTHS = new Map<string, number>([
   ['Apr', 3],
@@ -195,40 +195,32 @@ export const GiftCardsLive = Layer.effect(
           }
 
           const paidUtc = DateTime.makeUnsafe(paidAt);
-          const dayStart = DateTime.toDate(DateTime.startOf(paidUtc, 'day'));
-          const dayEnd = DateTime.toDate(DateTime.endOf(paidUtc, 'day'));
-          const lockKey = `lpst-server/gift-card/${DateTime.formatIsoDateUtc(paidUtc)}`;
+          const day = DateTime.formatIsoDateUtc(paidUtc);
 
-          // Serialize same-day issuance via a transaction-scoped advisory lock
-          // so concurrent PayPal IPNs never compute the same dailySequence and
-          // collide on GiftCard_giftId_key.
-          const giftId = yield* db
-            .transaction((tx) =>
-              Effect.gen(function* issueInTransaction() {
-                yield* tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+          // Atomically increment the per-UTC-day sequence counter in D1/SQLite
+          // so concurrent PayPal IPNs always get distinct consecutive numbers
+          // without interactive transactions or Postgres advisory locks.
+          const [counter] = yield* db
+            .insert(giftCardSequence)
+            .values({ day, sequence: 1 })
+            .onConflictDoUpdate({
+              set: { sequence: sql`${giftCardSequence.sequence} + 1` },
+              target: giftCardSequence.day,
+            })
+            .returning({ sequence: giftCardSequence.sequence })
+            .pipe(Effect.orDie);
 
-                const [last] = yield* tx
-                  .select({ sequence: giftCard.dailySequence })
-                  .from(giftCard)
-                  .where(
-                    and(gte(giftCard.paymentDate, dayStart), lte(giftCard.paymentDate, dayEnd))
-                  )
-                  .orderBy(desc(giftCard.dailySequence))
-                  .limit(1);
+          const dailySequence = counter?.sequence ?? 1;
+          const giftId = giftIdOf(paidAt, dailySequence);
 
-                const dailySequence = (last?.sequence ?? 0) + 1;
-                const issuedGiftId = giftIdOf(paidAt, dailySequence);
-
-                yield* tx.insert(giftCard).values({
-                  customerName,
-                  dailySequence,
-                  giftId: issuedGiftId,
-                  paymentDate: paidAt,
-                });
-
-                return issuedGiftId;
-              })
-            )
+          yield* db
+            .insert(giftCard)
+            .values({
+              customerName,
+              dailySequence,
+              giftId,
+              paymentDate: paidAt,
+            })
             .pipe(Effect.orDie);
 
           yield* Effect.logInfo('Gift card created', { customerName, giftId });

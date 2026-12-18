@@ -72,6 +72,8 @@ test('infrastructure validation never schedules cloud mutations', () => {
     'apply',
     'workers:plan',
     'workers:deploy',
+    'workers:plan:api',
+    'workers:deploy:api',
     'workers:plan:restaurant',
     'workers:deploy:restaurant',
     'workers:plan:housing',
