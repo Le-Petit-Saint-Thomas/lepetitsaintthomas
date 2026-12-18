@@ -63,35 +63,31 @@ const runStep = (step, env, directory) => {
 const releases = [
   [
     'lpst-server',
-    'docker',
+    'cloudflare-workers',
     'backend',
-    'backend',
-    'lepetitsaintthomas/backend',
-    '',
+    'src/api.stack.ts',
+    'lpst-api-prod',
   ],
   [
     'lpst-restaurant',
     'cloudflare-workers',
-    '',
     'website-restaurant',
-    '',
     'src/restaurant.stack.ts',
+    'lpst-restaurant-prod',
   ],
   [
     'lpst-admin',
     'cloudflare-workers',
-    '',
     'website-admin',
-    '',
     'src/admin.stack.ts',
+    'lpst-admin-prod',
   ],
   [
     'lpst-housing',
     'cloudflare-workers',
-    '',
     'website-housing',
-    '',
     'src/housing.stack.ts',
+    'lpst-housing-prod',
   ],
 ];
 
@@ -113,7 +109,7 @@ test('CI runs on every pull request and every main commit, unfiltered', () => {
   );
 });
 
-test('nothing is released unless every check passed on main', () => {
+test('nothing is released unless every check passed on main (with zero Docker or Hetzner jobs)', () => {
   const ci = workflow('ci');
   const gate = ci.jobs.ci;
 
@@ -125,11 +121,22 @@ test('nothing is released unless every check passed on main', () => {
     'build',
     'server',
     'infra',
-    'images',
   ]) {
     assert.ok(ci.jobs[job], `${job} must exist`);
     assert.ok(gate.needs.includes(job), `the gate must wait for ${job}`);
   }
+
+  assert.equal(ci.jobs.images, undefined, 'Docker images job must be removed');
+  assert.equal(
+    ci.jobs.server.services,
+    undefined,
+    'server job must not require Postgres/Mailpit Docker services'
+  );
+  assert.equal(
+    existsSync(join(root, '.github/workflows/deploy-hetzner-config.yml')),
+    false
+  );
+  assert.equal(existsSync(join(root, '.github/scripts/hetzner-ssh.sh')), false);
 
   // Main and merge_group force the full suite and forbid any skipped job.
   assert.match(ci.jobs.select.steps.at(-1).run, /--full/u);
@@ -145,8 +152,7 @@ test('nothing is released unless every check passed on main', () => {
   assert.equal(ci.jobs.release.needs, 'plan');
   assert.match(ci.jobs.release.if, /needs\.plan\.outputs\.any == 'true'/u);
 
-  // `bun --cwd <dir> run <script>` silently prints `bun run` usage and exits 0;
-  // `--cwd` must follow `bun run` so server integration tests actually execute.
+  // `--cwd` must follow `bun run` so server tests actually execute.
   const serverRun = ci.jobs.server.steps.find((step) =>
     step.run?.includes('server tests')
   );
@@ -156,86 +162,50 @@ test('nothing is released unless every check passed on main', () => {
   assert.doesNotMatch(serverRun.run, /bun --cwd\b/u);
 });
 
-test('the release plan routes backend to Hetzner Docker and web apps to Cloudflare Workers via Alchemy', async () => {
+test('the release plan routes all four apps (API + D1 first, then web apps) to Cloudflare Workers via Alchemy', async () => {
   const { RELEASES } = await import(join(root, 'scripts/release-plan.ts'));
 
   assert.deepEqual(
     RELEASES.map((release) => [
       release.project,
       release.target,
-      release.service,
       release.environment,
-      release.image,
       release.stack,
+      release.workerName,
     ]),
     releases
   );
 
-  const compose = parse(
-    readFileSync(
-      join(root, 'packages/lpst-infra/deploy/hetzner/compose.yaml'),
-      'utf-8'
-    )
-  );
-
   for (const release of RELEASES) {
-    if (release.target === 'docker') {
-      assert.ok(compose.services[release.service], release.service);
-      assert.ok(existsSync(join(root, release.dockerfile)), release.dockerfile);
-    } else {
-      assert.equal(compose.services[release.project], undefined);
-      assert.ok(
-        existsSync(join(root, 'packages/lpst-infra', release.stack)),
-        release.stack
-      );
-    }
+    assert.ok(
+      existsSync(join(root, 'packages/lpst-infra', release.stack)),
+      release.stack
+    );
   }
 });
 
-test('applications are released one at a time, by digest (backend) or Alchemy Workers (web), and checked in public', () => {
+test('applications are released one at a time via Alchemy Cloudflare Workers with version snapshot, strict HTTPS checks, and atomic rollback', () => {
   const { release } = workflow('ci').jobs;
 
   assert.equal(release.strategy['max-parallel'], 1);
   assert.equal(release.strategy['fail-fast'], true);
   assert.equal(release.environment, '${{ matrix.release.environment }}');
 
-  const image = release.steps.find((step) =>
-    step.uses?.startsWith('docker/build-push-action@')
+  // Zero Docker or SSH steps remain in the release pipeline.
+  assert.equal(
+    release.steps.some((step) => step.uses?.startsWith('docker/')),
+    false
   );
-
-  assert.equal(image.id, 'image');
-  assert.equal(image.if, "${{ matrix.release.target == 'docker' }}");
-  assert.equal(image.with.platforms, 'linux/amd64');
-  assert.equal(image.with.push, true);
-  assert.equal(image.with.file, '${{ matrix.release.dockerfile }}');
-  assert.deepEqual(image.with.tags.trim().split('\n'), [
-    '${{ matrix.release.image }}:latest',
-    '${{ matrix.release.image }}:sha-${{ github.sha }}',
-  ]);
-
-  const deploy = release.steps.find(
-    (step) => step.name === 'Deploy the digest'
+  assert.equal(
+    release.steps.some((step) => step.run?.includes('hetzner-ssh.sh')),
+    false
   );
-
-  assert.equal(deploy.if, "${{ matrix.release.target == 'docker' }}");
-  assert.equal(deploy.env.IMAGE_DIGEST, '${{ steps.image.outputs.digest }}');
-  assert.match(deploy.run, /\^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\|/u);
-  assert.match(
-    deploy.run,
-    /\/opt\/lpst\/scripts\/deploy-service\.sh "\$SERVICE" "\$IMAGE_REPOSITORY@\$IMAGE_DIGEST"/u
-  );
-  // No workflow value is pasted into the shell: only variables are.
-  assert.doesNotMatch(deploy.run, /\$\{\{/u);
 
   const workerSnapshot = release.steps.find(
     (step) => step.name === 'Record live Cloudflare Worker version'
   );
   assert.ok(workerSnapshot, 'Worker snapshot step must exist before deploy');
   assert.equal(workerSnapshot.id, 'worker_snapshot');
-  assert.equal(
-    workerSnapshot.if,
-    "${{ matrix.release.target == 'cloudflare-workers' }}"
-  );
   assert.match(workerSnapshot.run, /bun src\/worker-rollback\.ts capture/u);
   assert.doesNotMatch(workerSnapshot.run, /\$\{\{/u);
 
@@ -244,15 +214,23 @@ test('applications are released one at a time, by digest (backend) or Alchemy Wo
   );
 
   assert.ok(workerDeploy, 'Cloudflare Workers Alchemy deploy step must exist');
-  assert.equal(
-    workerDeploy.if,
-    "${{ matrix.release.target == 'cloudflare-workers' }}"
-  );
   assert.equal(workerDeploy['working-directory'], 'packages/lpst-infra');
   assert.equal(workerDeploy.env.RELEASE_SHA, '${{ github.sha }}');
   assert.equal(
     workerDeploy.env.PROXY_TRUST_SECRET,
     '${{ secrets.PROXY_TRUST_SECRET }}'
+  );
+  assert.equal(
+    workerDeploy.env.GMAIL_SERVICE_ACCOUNT_EMAIL,
+    '${{ secrets.GMAIL_SERVICE_ACCOUNT_EMAIL }}'
+  );
+  assert.equal(
+    workerDeploy.env.GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY,
+    '${{ secrets.GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY }}'
+  );
+  assert.equal(
+    workerDeploy.env.GMAIL_SENDER_EMAIL,
+    '${{ vars.GMAIL_SENDER_EMAIL }}'
   );
   assert.match(
     workerDeploy.run,
@@ -279,10 +257,6 @@ test('applications are released one at a time, by digest (backend) or Alchemy Wo
       names.indexOf('Deploy Cloudflare Worker via Alchemy')
   );
   assert.ok(
-    names.indexOf('Deploy the digest') <
-      names.indexOf('Check the public address')
-  );
-  assert.ok(
     names.indexOf('Deploy Cloudflare Worker via Alchemy') <
       names.indexOf('Check the public address')
   );
@@ -299,60 +273,11 @@ test('applications are released one at a time, by digest (backend) or Alchemy Wo
   assert.match(publicCheck.run, /cloudflareaccess\\\.com\//u);
   assert.doesNotMatch(publicCheck.run, /2\?\?\|3\?\?/u);
   assert.doesNotMatch(publicCheck.run, /\$\{\{/u);
-
-  const cleanup = release.steps.at(-1);
-
-  assert.equal(cleanup.name, 'Remove the SSH credentials');
-  assert.equal(cleanup.if, '${{ always() }}');
 });
 
-test('the deploy steps refuse anything but a valid digest/backend service or a known Alchemy stack', () => {
+test('the deploy and rollback steps refuse anything but known Alchemy stacks and Worker script names', () => {
   const { release } = workflow('ci').jobs;
-
-  const deploy = release.steps.find(
-    (step) => step.name === 'Deploy the digest'
-  );
-
   const directory = fixture();
-  const bin = join(directory, 'bin');
-  const log = join(directory, 'ssh.log');
-
-  spawnSync('mkdir', ['-p', bin]);
-  writeFileSync(join(bin, 'ssh'), `#!/bin/sh\necho "$@" >> "${log}"\n`);
-  chmodSync(join(bin, 'ssh'), 0o755);
-
-  const run = (env) =>
-    runStep(
-      deploy,
-      {
-        IMAGE_DIGEST: `sha256:${'a'.repeat(64)}`,
-        IMAGE_REPOSITORY: 'lepetitsaintthomas/backend',
-        LPST_SSH_CONFIG: '/dev/null',
-        PATH: `${bin}:${process.env.PATH}`,
-        SERVICE: 'backend',
-        ...env,
-      },
-      directory
-    );
-
-  assert.equal(run({}).status, 0);
-  assert.match(
-    readFileSync(log, 'utf-8'),
-    /deploy-service\.sh backend lepetitsaintthomas\/backend@sha256:a{64}/u
-  );
-
-  for (const env of [
-    { IMAGE_DIGEST: 'latest' },
-    { IMAGE_DIGEST: '' },
-    { IMAGE_DIGEST: `sha256:${'a'.repeat(63)}` },
-    { SERVICE: 'postgres' },
-    { SERVICE: 'restaurant' },
-    { SERVICE: 'admin' },
-    { SERVICE: 'housing' },
-    { SERVICE: 'backend; rm -rf /' },
-  ]) {
-    assert.notEqual(run(env).status, 0, JSON.stringify(env));
-  }
 
   const workerDeploy = release.steps.find(
     (step) => step.name === 'Deploy Cloudflare Worker via Alchemy'
@@ -382,7 +307,7 @@ test('the deploy steps refuse anything but a valid digest/backend service or a k
     '',
     'lpst-workers-prod',
     'lpst-admin-dev',
-    'lpst-admin-prod; rm -rf /',
+    'lpst-api-prod; rm -rf /',
   ]) {
     assert.notEqual(
       runStep(workerSnapshot, { WORKER_NAME: badWorker }, directory).status,
@@ -412,12 +337,7 @@ test('only the notes job may write to the repository', () => {
 });
 
 test('every action is pinned to a commit and checkouts keep no credentials', () => {
-  for (const name of [
-    'ci',
-    'infra',
-    'deploy-hetzner-config',
-    'production-health',
-  ]) {
+  for (const name of ['ci', 'infra', 'production-health']) {
     for (const [job, { steps }] of Object.entries(workflow(name).jobs)) {
       for (const step of steps ?? []) {
         if (step.uses === undefined || step.uses.startsWith('./')) {
@@ -434,7 +354,7 @@ test('every action is pinned to a commit and checkouts keep no credentials', () 
   }
 });
 
-test('privileged infra preview excludes forks and manual operations require main', () => {
+test('privileged infra preview excludes forks, manual operations require main, and HCLOUD_TOKEN is gone', () => {
   const w = workflow('infra');
   assert.equal(w.on.pull_request_target, undefined);
   assert.match(
@@ -460,47 +380,21 @@ test('privileged infra preview excludes forks and manual operations require main
     assert.equal(action.with['work-dir'], 'packages/lpst-infra');
     assert.equal(action.with['stack-name'], '${{ vars.PULUMI_STACK }}');
     assert.equal(action.with['comment-on-pr'], false);
+    assert.equal(action.env.HCLOUD_TOKEN, undefined);
     assert.ok(job.steps.some((s) => s.run?.includes('pulumi config refresh')));
   }
 
   assert.equal(w.concurrency['cancel-in-progress'], false);
 });
 
-test('configuration deployment is gated, serialized, and uses only the installed privileged helper', () => {
-  const w = workflow('deploy-hetzner-config');
-  assert.equal(w.on.pull_request, undefined);
-  assert.equal(w.on.pull_request_target, undefined);
-  assert.equal(w.concurrency['cancel-in-progress'], false);
-  assert.match(w.jobs.deploy.if, /github\.ref == 'refs\/heads\/main'/u);
-  assert.match(w.jobs.deploy.if, /vars\.DEPLOY_TARGET == 'hetzner'/u);
-  assert.equal(w.jobs.deploy.needs, 'wait-for-ci');
-  assert.match(w.jobs.deploy.if, /needs\.wait-for-ci\.result == 'success'/u);
-
-  const step = w.jobs.deploy.steps.find(
-    (s) => s.name === 'Install shared configuration'
-  );
-
-  assert.match(step.run, /mktemp -d \/opt\/lpst\/staging\/config\./u);
-  assert.match(step.run, /sudo \/usr\/local\/sbin\/lpst-apply-config/u);
-  assert.doesNotMatch(
-    step.run,
-    /systemd|\.env|compose.*(?:up|down)|prune|\/usr\/local\/sbin.*cp/u
-  );
-});
-
-test('production health checks public HTTPS for scheduled and manual runs', () => {
+test('production health checks public Cloudflare Workers and live D1 reads without SSH', () => {
   const w = workflow('production-health');
   assert.deepEqual(w.on.schedule, [{ cron: '17 */6 * * *' }]);
   assert.ok(Object.hasOwn(w.on, 'workflow_dispatch'));
-  assert.match(w.jobs.health.if, /vars\.DEPLOY_TARGET == 'hetzner'/u);
-  assert.match(w.jobs.health.if, /github\.event_name == 'workflow_dispatch'/u);
-
-  const host = w.jobs.health.steps.find(
-    (s) => s.name === 'Check host and target services'
+  assert.equal(
+    w.jobs.health.steps.some((s) => s.run?.includes('ssh')),
+    false
   );
-
-  assert.equal(host.if, '!cancelled()');
-  assert.match(host.run, /check-host\.sh/u);
 
   const publicCheck = w.jobs.health.steps.find(
     (s) => s.name === 'Check public HTTPS'
@@ -510,6 +404,7 @@ test('production health checks public HTTPS for scheduled and manual runs', () =
 
   for (const url of [
     'https://api.lepetitsaintthomas.com/health',
+    'https://api.lepetitsaintthomas.com/menu/public',
     'https://lepetitsaintthomas.com/',
     'https://lepetitsaintthomas.com/api/health',
     'https://admin.lepetitsaintthomas.com/',
@@ -530,12 +425,9 @@ test('production health checks public HTTPS for scheduled and manual runs', () =
 const makeCurlStub = (directory) => {
   const bin = join(directory, 'bin');
   mkdirSync(bin, { recursive: true });
-  // No-op sleep so retry loops complete immediately in unit tests.
   writeFileSync(join(bin, 'sleep'), '#!/bin/sh\nexit 0\n');
   chmodSync(join(bin, 'sleep'), 0o755);
 
-  // Pure bash-builtin stub curl (zero child process spawns) reading per-URL fixture files.
-  // Supports simulated exit-7 network errors (printing 000 to stdout just like real curl).
   writeFileSync(
     join(bin, 'curl'),
     `#!/bin/bash
@@ -581,7 +473,7 @@ fi
   return bin;
 };
 
-test('CI release and production-health public HTTPS scripts enforce strict 200/Access checks and handle curl failures cleanly', () => {
+test('CI release and production-health public HTTPS scripts enforce strict 200/Access/D1 checks and handle curl failures cleanly', () => {
   const ciStep = workflow('ci').jobs.release.steps.find(
     (step) => step.name === 'Check the public address'
   );
@@ -692,8 +584,7 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
   assert.match(netErr.stdout, /-> 000\); retrying/u);
   assert.doesNotMatch(netErr.stdout, /000\n000/u);
 
-  // 5. Admin 302 passes ONLY when Location starts with https://<team>.cloudflareaccess.com/
-  //    (handles both `Location: https://...` and header without space `LOCATION:https://...`).
+  // 5. Admin 302 passes ONLY when Location starts with https://<team>.cloudflareaccess.com/.
   const validAccess = runWithRules(
     ciStep,
     {
@@ -737,7 +628,7 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
     assert.notEqual(badAdmin.status, 0, badHeaders);
   }
 
-  // 7. Backend passes ONLY on 200 with exact body "OK".
+  // 7. API Worker passes ONLY on 200 with exact body "OK".
   assert.equal(
     runWithRules(
       ciStep,
@@ -770,7 +661,7 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
     0
   );
 
-  // 8. production-health.yml passes when all endpoints are healthy and rejects spoofed Access redirects.
+  // 8. production-health.yml passes when all Workers + D1 read are healthy and rejects spoofed Access redirects or bad D1 responses.
   const healthyProdRules = {
     'https://admin.lepetitsaintthomas.com/': {
       body: '',
@@ -779,6 +670,7 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
         'HTTP/2 302\r\nlocation: https://lpst.cloudflareaccess.com/cdn-cgi/access/login\r\n',
     },
     'https://api.lepetitsaintthomas.com/health': { body: 'OK', code: 200 },
+    'https://api.lepetitsaintthomas.com/menu/public': { body: '[]', code: 200 },
     'https://leclosdupetitsaintthomas.com/': { body: '<html/>', code: 200 },
     'https://leclosdupetitsaintthomas.com/api/health': {
       body: '{"ok":true}',
@@ -794,6 +686,16 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
   assert.notEqual(
     runWithRules(prodStep, {
       ...healthyProdRules,
+      'https://api.lepetitsaintthomas.com/menu/public': {
+        body: '{"error":"d1 failed"}',
+        code: 200,
+      },
+    }).status,
+    0
+  );
+  assert.notEqual(
+    runWithRules(prodStep, {
+      ...healthyProdRules,
       'https://admin.lepetitsaintthomas.com/': {
         body: '',
         code: 302,
@@ -802,80 +704,5 @@ test('CI release and production-health public HTTPS scripts enforce strict 200/A
       },
     }).status,
     0
-  );
-});
-
-test('verified SSH rejects missing or malformed credentials and enables strict host checking', () => {
-  const script = join(root, '.github/scripts/hetzner-ssh.sh');
-  assert.ok(existsSync(script), 'verified SSH setup is required');
-  const directory = fixture();
-  const key = join(directory, 'fixture-key');
-  assert.equal(
-    spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', key])
-      .status,
-    0
-  );
-
-  const hostKey = readFileSync(`${key}.pub`, 'utf-8')
-    .trim()
-    .split(' ')
-    .slice(0, 2)
-    .join(' ');
-
-  const environment = {
-    ...process.env,
-    GITHUB_ENV: join(directory, 'env'),
-    HETZNER_HOST: '192.0.2.7',
-    HETZNER_KNOWN_HOSTS: `192.0.2.7 ${hostKey}\n`,
-    HETZNER_PRIVATE_KEY: readFileSync(key, 'utf-8'),
-    HETZNER_USERNAME: 'deploy',
-    RUNNER_TEMP: directory,
-  };
-
-  for (const overrides of [
-    { HETZNER_KNOWN_HOSTS: '' },
-    { HETZNER_HOST: 'host\nProxyCommand malicious' },
-    { HETZNER_USERNAME: 'root;false' },
-    { HETZNER_PRIVATE_KEY: 'invalid' },
-    { HETZNER_KNOWN_HOSTS: `192.0.2.8 ${hostKey}` },
-  ]) {
-    assert.notEqual(
-      spawnSync('bash', [script], {
-        encoding: 'utf-8',
-        env: { ...environment, ...overrides },
-      }).status,
-      0
-    );
-  }
-
-  writeFileSync(environment.GITHUB_ENV, '');
-
-  const result = spawnSync('bash', [script], {
-    encoding: 'utf-8',
-    env: environment,
-  });
-
-  assert.equal(result.status, 0, result.stderr);
-
-  const values = Object.fromEntries(
-    readFileSync(environment.GITHUB_ENV, 'utf-8')
-      .trim()
-      .split('\n')
-      .map((line) => line.split('='))
-  );
-
-  const config = spawnSync(
-    'ssh',
-    ['-G', '-F', values.LPST_SSH_CONFIG, 'lpst'],
-    { encoding: 'utf-8' }
-  );
-
-  assert.equal(config.status, 0, config.stderr);
-  assert.match(config.stdout, /stricthostkeychecking true/u);
-  assert.match(config.stdout, /batchmode yes/u);
-  assert.match(config.stdout, /hostname 192\.0\.2\.7/u);
-  assert.doesNotMatch(
-    readFileSync(values.LPST_SSH_CONFIG, 'utf-8'),
-    /StrictHostKeyChecking no|ssh-keyscan/u
   );
 });

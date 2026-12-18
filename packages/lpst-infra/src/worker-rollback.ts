@@ -21,7 +21,7 @@ const DEFAULT_REQUEST_TIMEOUT = Duration.seconds(15);
 const MAX_API_RESPONSE_BYTES = 256 * 1024;
 
 const ACCOUNT_ID_RE = /^[a-f0-9]{32}$/u;
-const SCRIPT_NAME_RE = /^lpst-(?:restaurant|housing|admin)-prod$/u;
+const SCRIPT_NAME_RE = /^lpst-(?:api|restaurant|housing|admin)-prod$/u;
 const VERSION_ID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iu;
 
 export class WorkerRollbackInputError extends Schema.TaggedError<

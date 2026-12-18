@@ -1,20 +1,47 @@
-// Better Auth itself, on the real database: what a browser can do before
-// Google is involved, and that nothing is reachable without a session.
-import { Effect, Layer, ManagedRuntime } from 'effect';
+// Better Auth itself, on the real Drizzle SQLite/D1 schema: what a browser
+// can do before Google is involved, and that nothing is reachable without a
+// session.
+import { Database } from 'bun:sqlite';
+
+import { ConfigProvider, Effect, Layer, ManagedRuntime } from 'effect';
 import { HttpServerRequest } from 'effect/http';
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 
 import { Auth, AuthLive } from '#auth/auth.ts';
 import { isStaffEmail } from '#auth/options.ts';
-import { DatabaseLive } from '#shared/database.ts';
-import { MigrationsLive } from '#shared/migrations.ts';
+import { D1Binding } from '#shared/database.ts';
+import { createLocalD1Database } from '#shared/local-d1.ts';
+import { applyLocalMigrations } from '#shared/migrations.ts';
+import { loadTestMigrations } from '#test/app.ts';
+
+const sqlite = new Database(':memory:');
+const d1 = createLocalD1Database(sqlite);
 
 const runtime = ManagedRuntime.make(
-  AuthLive.pipe(Layer.provideMerge(MigrationsLive), Layer.provideMerge(DatabaseLive))
+  AuthLive.pipe(
+    Layer.provide(Layer.succeed(D1Binding, d1)),
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnvRecord({
+          ADMIN_CLIENT_URL: 'http://localhost:3001',
+          BETTER_AUTH_SECRET: 'test-better-auth-secret-0123456789abcdef',
+          GOOGLE_CLIENT_ID: 'test-google-client-id',
+          GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
+          NODE_ENV: 'test',
+          SERVER_URL: 'http://localhost:4000',
+        })
+      )
+    )
+  )
 );
+
+beforeAll(async () => {
+  await applyLocalMigrations(d1, loadTestMigrations());
+});
 
 afterAll(async () => {
   await runtime.dispose();
+  sqlite.close();
 });
 
 const hasUrl = (value: unknown): value is { readonly url: string } =>

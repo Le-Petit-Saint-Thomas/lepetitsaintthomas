@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
-import { baseConfig, run, runStack } from '../test-support/stack.js';
+import { baseConfig, runStack } from '../test-support/stack.js';
 import type {
   FixtureConfiguration,
   ResourceOfType,
@@ -13,42 +13,23 @@ import type {
 const ofType = <Type extends ResourceType>(result: StackResult, type: Type) =>
   result.resources.filter((resource): resource is ResourceOfType<Type> => resource.type === type);
 
-const HOSTS = [
-  'api.lepetitsaintthomas.com',
-  'assets.lepetitsaintthomas.com',
-  'restaurant-petit-st-thomas.com',
-  'www.leclosdupetitsaintthomas.com',
-  'www.lepetitsaintthomas.com',
-  'www.restaurant-petit-st-thomas.com',
-];
-
-const WORKER_DOMAINS = [
-  'admin.lepetitsaintthomas.com',
-  'leclosdupetitsaintthomas.com',
-  'lepetitsaintthomas.com',
-];
-
 const edge = (settings: FixtureConfiguration = {}) =>
   runStack({ ...baseConfig, edge: { enabled: true, ...settings } });
 
-test('without the edge, the stack registers nothing at Cloudflare but storage', () => {
+test('without the edge, the stack registers nothing at Cloudflare but menus storage', () => {
   for (const config of [baseConfig, { ...baseConfig, edge: { enabled: false } }]) {
     const result = runStack(config);
 
     assert.deepEqual(
       [...new Set(result.resources.map((resource) => resource.type))]
-        .filter((type) => type.startsWith('cloudflare:'))
+        .filter((type) => type !== 'pulumi:pulumi:Stack')
         .toSorted(),
-      [
-        'cloudflare:index/r2Bucket:R2Bucket',
-        'cloudflare:index/r2BucketLifecycle:R2BucketLifecycle',
-        'cloudflare:index/r2ManagedDomain:R2ManagedDomain',
-      ]
+      ['cloudflare:index/r2Bucket:R2Bucket', 'cloudflare:index/r2ManagedDomain:R2ManagedDomain']
     );
   }
 });
 
-test('the three zones are created protected, in this account', () => {
+test('the three zones are created protected, in this account, with zero tunnel or Hetzner host records', () => {
   const result = edge();
   const zones = ofType(result, 'cloudflare:index/zone:Zone');
 
@@ -63,65 +44,13 @@ test('the three zones are created protected, in this account', () => {
     assert.equal(zone.inputs.type, 'full');
     assert.equal(result.options[zone.name].protect, true);
   }
-});
 
-test('every host Caddy answers has a proxied record and a tunnel route to the loopback', () => {
-  const result = edge();
-
-  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
-
-  assert.deepEqual(records.map((record) => record.inputs.name).toSorted(), HOSTS);
-
-  // Worker custom domains are managed by Alchemy Cloudflare Workers stacks and
-  // must not have conflicting Hetzner Tunnel CNAME records.
-  for (const workerDomain of WORKER_DOMAINS) {
-    assert.ok(
-      !records.some((record) => record.inputs.name === workerDomain),
-      `${workerDomain} must be routed by Alchemy Workers, not Hetzner tunnel CNAME`
-    );
-  }
-
-  for (const record of records) {
-    assert.equal(record.inputs.type, 'CNAME');
-    assert.equal(record.inputs.proxied, true);
-    assert.match(record.inputs.content, /\.cfargotunnel\.com$/u);
-  }
-
-  const [routes] = ofType(
-    result,
-    'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig'
-  );
-
-  assert.ok(routes);
-
-  const { ingresses } = routes.inputs.config;
-
-  // The last rule refuses any host the list does not name.
-  assert.deepEqual(ingresses.at(-1), { service: 'http_status:404' });
-
-  for (const host of HOSTS) {
-    const [challenge, site] = ingresses.filter((rule) => rule.hostname === host);
-
-    // Certificate challenges reach Caddy's plain port; the rest goes to its
-    // TLS port under the public name, so its certificate verifies.
-    assert.equal(challenge?.service, 'http://localhost:80');
-    assert.equal(challenge?.path, String.raw`^/\.well-known/acme-challenge/`);
-    assert.equal(site?.service, 'https://localhost:443');
-    assert.equal(site?.originRequest?.originServerName, host);
-    // An expired certificate on the loopback must not take a site down.
-    assert.equal(site?.originRequest?.noTlsVerify, true);
-    assert.equal(site?.path, undefined);
-  }
-
-  assert.equal(ingresses.length, HOSTS.length * 2 + 1);
-});
-
-test("the stack hands over the token the server's tunnel runs with", () => {
-  // The token is wrapped with pulumi.secret in src/edge.ts; this harness
-  // unwraps outputs, so only its presence is checked here.
-  assert.match(
-    JSON.stringify(edge().outputs),
-    /"edge":\{[^}]*\}[^}]*"tunnelToken":"mock-tunnel-token"/u
+  // All web, API, assets, and redirect hostnames are managed directly by Alchemy
+  // Cloudflare Workers custom domains / aliases / redirects, never tunnel CNAMEs.
+  assert.equal(ofType(result, 'cloudflare:index/dnsRecord:DnsRecord').length, 0);
+  assert.ok(
+    !result.resources.some((resource) => resource.type.includes('Tunnel')),
+    'Cloudflare Tunnel must be completely removed after cutting Hetzner'
   );
 });
 
@@ -140,9 +69,7 @@ test('one invisible Turnstile widget covers both sites, and its keys are handed 
     'lepetitsaintthomas.com',
   ]);
 
-  // The secret is wrapped with pulumi.secret in src/edge.ts; this harness
-  // unwraps outputs, so only the values handed over are checked here.
-  const outputs = JSON.stringify(edge().outputs);
+  const outputs = JSON.stringify(result.outputs);
 
   assert.match(outputs, /"turnstileSiteKey":"mock-turnstile-sitekey"/u);
   assert.match(outputs, /"turnstileSecretKey":"mock-turnstile-secret"/u);
@@ -176,7 +103,7 @@ test('each zone is strict about TLS and signed', () => {
   );
 });
 
-test('the edge keeps menu files, and neither pages nor optimised images', () => {
+test('the edge keeps menu PDF files cached, with tiered cache and web analytics enabled', () => {
   const result = edge();
 
   const cache = ofType(result, 'cloudflare:index/ruleset:Ruleset').find(
@@ -193,7 +120,7 @@ test('the edge keeps menu files, and neither pages nor optimised images', () => 
   assert.equal(ofType(result, 'cloudflare:index/webAnalyticsSite:WebAnalyticsSite').length, 2);
 });
 
-test('the public forms are rate-limited at the edge', () => {
+test('the public forms are rate-limited at the edge, with trusted first-party Worker bypass on api.*', () => {
   const result = edge();
   const rulesets = ofType(result, 'cloudflare:index/ruleset:Ruleset');
   const rateLimits = rulesets.filter((ruleset) => ruleset.inputs.phase === 'http_ratelimit');
@@ -233,9 +160,6 @@ test('the public forms are rate-limited at the edge', () => {
   assert.ok(housingRule.expression.includes('"/api/contact"'));
   assert.ok(housingRule.expression.includes('"/api/contact/"'));
 
-  // First-party Worker subrequests on `api.*` skip `http_ratelimit` via a
-  // WAF custom rule keyed on Cloudflare's trusted `cf.worker.upstream_zone`
-  // so 6+ concurrent visitors never self-DDoS on the shared Worker egress IP.
   const firewall = rulesets.find((ruleset) => ruleset.name === 'lpst-firewall');
   assert.equal(firewall?.inputs.phase, 'http_request_firewall_custom');
   assert.equal(firewall?.inputs.rules.length, 2);
@@ -299,9 +223,7 @@ test('mail and verification records are carried over, never proxied', () => {
     ],
   });
 
-  const carried = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord').filter(
-    (record) => record.inputs.type !== 'CNAME'
-  );
+  const carried = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
 
   assert.equal(carried.length, 3);
 
@@ -310,44 +232,4 @@ test('mail and verification records are carried over, never proxied', () => {
   }
 
   assert.equal(carried.find((record) => record.inputs.type === 'MX')?.inputs.priority, 1);
-});
-
-test('a direct zone answers with the server itself, unproxied, the others through the tunnel', () => {
-  const result = edge({ directZones: ['housing'] });
-  const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
-
-  const housing = records.filter((record) =>
-    record.inputs.name.endsWith('leclosdupetitsaintthomas.com')
-  );
-
-  const restaurant = records.find((record) => record.inputs.name === 'api.lepetitsaintthomas.com');
-
-  assert.equal(housing.length, 1);
-
-  for (const record of housing) {
-    assert.equal(record.inputs.type, 'A');
-    assert.equal(record.inputs.content, '203.0.113.10');
-    assert.equal(record.inputs.proxied, false);
-  }
-
-  assert.equal(restaurant?.inputs.type, 'CNAME');
-  assert.equal(restaurant?.inputs.proxied, true);
-
-  // The ports cannot close while a zone is still served from them.
-  const refused = run({
-    ...baseConfig,
-    edge: { closePublicWeb: true, directZones: ['housing'], enabled: true },
-  });
-
-  assert.notEqual(refused.status, 0);
-});
-
-const firewallPorts = (result: StackResult) =>
-  ofType(result, 'hcloud:index/firewall:Firewall')[0]
-    ?.inputs.rules.map((rule) => rule.port)
-    .toSorted();
-
-test('the web ports stay open until the stack says the tunnel serves the sites', () => {
-  assert.deepEqual(firewallPorts(edge()), ['22', '443', '80']);
-  assert.deepEqual(firewallPorts(edge({ closePublicWeb: true })), ['22']);
 });

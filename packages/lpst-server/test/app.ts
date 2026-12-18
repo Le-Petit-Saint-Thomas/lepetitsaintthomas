@@ -1,7 +1,10 @@
-// The server's routes on the real database and mail transport, called as a
-// browser would, without a listening socket. Storage is an in-memory
-// bucket and sign-in is a header, so tests need neither R2 nor Google.
-import { sql } from 'drizzle-orm';
+import { Database } from 'bun:sqlite';
+// The server's routes on a real in-memory SQLite database behind the Cloudflare
+// D1 binding adapter and the real R2 storage layer behind a local R2 shim,
+// called as a browser would without a listening socket or Docker services.
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { ConfigProvider, Effect, Layer } from 'effect';
 import type { Config } from 'effect';
 import { HttpRouter } from 'effect/http';
@@ -16,11 +19,14 @@ import { BlockedDatesLive } from '#blocked-dates/blocked-dates.ts';
 import { BookingsLive } from '#booking/bookings.ts';
 import { MessagesLive } from '#contact/messages.ts';
 import { GiftCardsLive } from '#gift-card/gift-cards.ts';
-import { MailerLive } from '#mail/mailer.ts';
+import { Mailer } from '#mail/mailer.ts';
+import type { Outgoing } from '#mail/mailer.ts';
 import { MenusLive } from '#menu/menus.ts';
-import { DatabaseLive, Drizzle } from '#shared/database.ts';
-import { MigrationsLive } from '#shared/migrations.ts';
-import { Storage, StorageFailed } from '#storage/storage.ts';
+import { D1Binding, DatabaseLive } from '#shared/database.ts';
+import { createLocalD1Database } from '#shared/local-d1.ts';
+import { applyLocalMigrations } from '#shared/migrations.ts';
+import { createLocalR2Bucket } from '#storage/local-r2.ts';
+import { R2Binding, StorageLive } from '#storage/storage.ts';
 import { SubmissionLimit } from '#submissions/limit.ts';
 import { TurnstileLive } from '#submissions/turnstile.ts';
 import type { Turnstile } from '#submissions/turnstile.ts';
@@ -28,14 +34,30 @@ import type { Turnstile } from '#submissions/turnstile.ts';
 export const ADMIN = { cookie: 'test-admin=1' } as const;
 
 export interface TestApp {
-  readonly bucket: Map<string, Uint8Array>;
   /** Moves the submission budget's clock forward. */
   readonly advance: (milliseconds: number) => void;
+  readonly bucket: Map<string, Uint8Array>;
+  readonly clearMail: () => void;
   readonly dispose: () => Promise<void>;
   readonly request: (path: string, init?: RequestInit) => Promise<Response>;
-  /** Truncates every domain table and empties the in-memory bucket between tests. */
+  /** Empties every domain table, the in-memory R2 bucket, and captured mail. */
   readonly reset: () => Promise<void>;
+  /** Outgoing emails captured by the test mailer, oldest first. */
+  readonly sentMail: readonly Outgoing[];
 }
+
+const DRIZZLE_DIR = path.join(import.meta.dirname, '..', 'drizzle');
+
+/** Reads the ordered Drizzle SQLite migration files from `packages/lpst-server/drizzle`. */
+export const loadTestMigrations = (): readonly { readonly id: string; readonly sql: string }[] =>
+  readdirSync(DRIZZLE_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted()
+    .map((id) => ({
+      id,
+      sql: readFileSync(path.join(DRIZZLE_DIR, id, 'migration.sql'), 'utf-8'),
+    }));
 
 const AuthTest = Layer.succeed(Auth, {
   admin: (request) =>
@@ -50,81 +72,59 @@ const AuthTest = Layer.succeed(Auth, {
   handle: () => Promise.resolve(new Response(null, { status: 404 })),
 });
 
-const storageOf = (bucket: Map<string, Uint8Array>) =>
-  Layer.succeed(Storage, {
-    delete: (key) =>
-      Effect.sync(() => {
-        bucket.delete(key);
-      }),
-    get: (key, { head, range }) =>
-      Effect.suspend(() => {
-        const stored = bucket.get(key);
-
-        if (stored === undefined) {
-          return Effect.fail(new StorageFailed({ cause: 'NoSuchKey', status: 404 }));
-        }
-
-        const bounds = /^bytes=(?<from>\d+)-(?<to>\d+)$/u.exec(range ?? '')?.groups;
-
-        const from = Number(bounds?.['from'] ?? 0);
-        const to = Number(bounds?.['to'] ?? stored.byteLength - 1);
-
-        if (from >= stored.byteLength) {
-          return Effect.fail(new StorageFailed({ cause: 'InvalidRange', status: 416 }));
-        }
-
-        const part = stored.slice(from, to + 1);
-
-        return Effect.succeed({
-          body: head ? undefined : (new Response(part).body ?? undefined),
-          contentLength: head ? stored.byteLength : part.byteLength,
-          contentRange:
-            bounds === undefined ? undefined : `bytes ${from}-${to}/${stored.byteLength}`,
-          etag: `"${key}-${stored.byteLength}"`,
-          lastModified: new Date('2026-11-01T10:00:00.000Z'),
-        });
-      }),
-    publicBaseUrl: 'https://assets.example.test',
-    upload: (key, body) =>
-      Effect.sync(() => {
-        bucket.set(key, body);
-
-        return `https://assets.example.test/${key}`;
-      }),
-  });
-
 const TABLES = [
   'Booking',
   'NewsletterSubscription',
   'GiftCard',
+  'GiftCardSequence',
   'Menu',
   'Announcement',
   'BlockedDate',
+  'SubmissionBudget',
 ];
 
+const DEFAULT_TEST_ENV = {
+  ADMIN_CLIENT_URL: 'http://localhost:3001',
+  BETTER_AUTH_SECRET: 'test-better-auth-secret-0123456789abcdef',
+  GOOGLE_CLIENT_ID: 'test-google-client-id',
+  GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
+  LCST_CONTACT_EMAIL: 'clos@example.test',
+  LPST_RESERVATION_EMAIL: 'restaurant@example.test',
+  NODE_ENV: 'test',
+  SERVER_URL: 'http://localhost:4000',
+  STORAGE_PUBLIC_BASE_URL: 'https://assets.example.test',
+} as const;
+
 export interface AppOptions {
-  /** Extra environment bindings overlaid onto `process.env` for this test app instance. */
+  /** Extra environment bindings overlaid onto test defaults for this app instance. */
   readonly env?: Readonly<Record<string, string>>;
   /** The bot check; by default the real one, off without TURNSTILE_SECRET_KEY. */
   readonly turnstile?: Layer.Layer<Turnstile, Config.ConfigError>;
 }
 
-const isStringEnvEntry = (
-  entry: readonly [string, string | undefined]
-): entry is [string, string] => typeof entry[1] === 'string';
+/** A fresh app on an isolated in-memory D1 SQLite database. Dispose when done. */
+export const startApp = async ({
+  env,
+  turnstile = TurnstileLive,
+}: AppOptions = {}): Promise<TestApp> => {
+  const sqlite = new Database(':memory:');
+  const d1 = createLocalD1Database(sqlite);
 
-/** A fresh app on emptied tables. Dispose it when the file is done. */
-export const startApp = ({ env, turnstile = TurnstileLive }: AppOptions = {}): TestApp => {
+  await applyLocalMigrations(d1, loadTestMigrations());
+
   const bucket = new Map<string, Uint8Array>();
+  const r2 = createLocalR2Bucket(bucket);
+  const sentMail: Outgoing[] = [];
   let clock = Date.parse('2026-11-25T09:00:00.000Z');
 
-  const truncate = Effect.gen(function* emptied() {
-    const db = yield* Drizzle;
+  const MailerTest = Layer.succeed(Mailer, {
+    send: (mail) =>
+      Effect.sync(() => {
+        sentMail.push(mail);
 
-    yield* db.execute(sql.raw(`TRUNCATE ${TABLES.map((name) => `"${name}"`).join(', ')}`));
+        return `msg-${sentMail.length}`;
+      }),
   });
-
-  const Emptied = Layer.effectDiscard(truncate);
 
   const Services = Layer.mergeAll(
     BookingsLive,
@@ -132,41 +132,37 @@ export const startApp = ({ env, turnstile = TurnstileLive }: AppOptions = {}): T
     MenusLive,
     AnnouncementsLive,
     BlockedDatesLive,
-    GiftCardsLive
+    GiftCardsLive,
+    SubmissionLimit.d1Layer({ now: () => clock })
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(MailerLive, storageOf(bucket), AuthTest)),
-    Layer.provideMerge(Emptied),
-    Layer.provideMerge(MigrationsLive),
+    Layer.provideMerge(Layer.mergeAll(MailerTest, StorageLive, AuthTest)),
     Layer.provideMerge(DatabaseLive)
   );
 
-  const baseAppLayer = Layer.mergeAll(RoutesLive, EdgeLive).pipe(
+  const appLayer = Layer.mergeAll(RoutesLive, EdgeLive).pipe(
     Layer.provide(Services),
-    Layer.provide(SubmissionLimit.layer({ now: () => clock })),
-    Layer.provide(turnstile)
+    Layer.provide(turnstile),
+    Layer.provide(Layer.succeed(D1Binding, d1)),
+    Layer.provide(Layer.succeed(R2Binding, r2)),
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnvRecord({
+          ...DEFAULT_TEST_ENV,
+          ...env,
+        })
+      )
+    )
   );
-
-  const appLayer =
-    env === undefined
-      ? baseAppLayer
-      : baseAppLayer.pipe(
-          Layer.provide(
-            ConfigProvider.layer(
-              ConfigProvider.fromEnvRecord({
-                ...Object.fromEntries(Object.entries(process.env).filter(isStringEnvEntry)),
-                ...env,
-              })
-            )
-          )
-        );
 
   const { dispose, handler } = HttpRouter.toWebHandler(appLayer, { disableLogger: true });
 
   const reset = async (): Promise<void> => {
     bucket.clear();
-    await Effect.runPromise(
-      truncate.pipe(Effect.provide(MigrationsLive), Effect.provide(DatabaseLive))
-    );
+    sentMail.length = 0;
+
+    for (const table of TABLES) {
+      await d1.prepare(`DELETE FROM "${table}"`).run();
+    }
   };
 
   return {
@@ -174,9 +170,17 @@ export const startApp = ({ env, turnstile = TurnstileLive }: AppOptions = {}): T
       clock += milliseconds;
     },
     bucket,
-    dispose,
-    request: (path, init) => handler(new Request(new URL(path, 'http://api.test').href, init)),
+    clearMail: () => {
+      sentMail.length = 0;
+    },
+    dispose: async () => {
+      await dispose();
+      sqlite.close();
+    },
+    request: (urlPath, init) =>
+      handler(new Request(new URL(urlPath, 'http://api.test').href, init)),
     reset,
+    sentMail,
   };
 };
 
@@ -185,33 +189,3 @@ export const post = (body: JsonObject, headers: Record<string, string> = {}) => 
   headers: { 'content-type': 'application/json', ...headers },
   method: 'POST',
 });
-
-interface CaughtMail {
-  readonly ReplyTo: readonly { readonly Address: string }[];
-  readonly Subject: string;
-  readonly To: readonly { readonly Address: string }[];
-}
-
-const isMailpitResponse = (value: unknown): value is { readonly messages: readonly CaughtMail[] } =>
-  typeof value === 'object' &&
-  value !== null &&
-  'messages' in value &&
-  Array.isArray(value.messages);
-
-const mailpit = process.env['MAILPIT_URL'] ?? '';
-
-/** What Mailpit caught, newest first. */
-export const caughtMail = async (): Promise<readonly CaughtMail[]> => {
-  const answer = await fetch(`${mailpit}/api/v1/messages`);
-  const parsed: unknown = await answer.json();
-
-  if (!isMailpitResponse(parsed)) {
-    throw new Error('Unexpected Mailpit response payload');
-  }
-
-  return parsed.messages;
-};
-
-export const clearMail = async (): Promise<void> => {
-  await fetch(`${mailpit}/api/v1/messages`, { method: 'DELETE' });
-};

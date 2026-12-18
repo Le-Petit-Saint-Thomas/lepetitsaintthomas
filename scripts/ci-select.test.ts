@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 
 import {
   ALL_BUILD_APPS,
-  ALL_IMAGE_TARGETS,
   ALL_UNIT_ROOTS,
   GLOBAL_INPUTS,
   loadReverseWorkspaceDeps,
@@ -20,7 +19,6 @@ describe('selectTargets', () => {
 
     expect(result.full).toBe(true);
     expect(result.buildApps).toEqual([...ALL_BUILD_APPS]);
-    expect(result.imageTargets).toEqual([...ALL_IMAGE_TARGETS]);
     expect(result.runServer).toBe(true);
     expect(result.runInfra).toBe(true);
     expect(result.unitRoots).toEqual(Object.values(ALL_UNIT_ROOTS));
@@ -38,7 +36,7 @@ describe('selectTargets', () => {
     }
   });
 
-  test('narrows a single-site PR to only that site build and unit tests (no Docker web image)', () => {
+  test('narrows a single-site PR to only that site build and unit tests', () => {
     const result = selectTargets(
       ['packages/lpst-restaurant/src/components/astro/SiteFooter.astro'],
       reverseDeps,
@@ -47,7 +45,6 @@ describe('selectTargets', () => {
 
     expect(result.full).toBe(false);
     expect(result.buildApps).toEqual(['lpst-restaurant']);
-    expect(result.imageTargets).toEqual([]);
     expect(result.runServer).toBe(false);
     expect(result.runInfra).toBe(false);
     expect(result.unitRoots).toEqual(['packages/lpst-restaurant/src']);
@@ -66,7 +63,6 @@ describe('selectTargets', () => {
       'lpst-admin',
       'lpst-housing',
     ]);
-    expect(result.imageTargets).toEqual([]);
     expect(result.unitRoots).toContain('packages/lpst-web-server/src');
     expect(result.unitRoots).toContain('packages/lpst-restaurant/src');
     expect(result.unitRoots).toContain('packages/lpst-admin/src');
@@ -84,7 +80,6 @@ describe('selectTargets', () => {
 
     expect(result.full).toBe(false);
     expect(result.buildApps).toEqual(['lpst-restaurant', 'lpst-housing']);
-    expect(result.imageTargets).toEqual([]);
     expect(result.runServer).toBe(false);
     expect(result.runInfra).toBe(false);
   });
@@ -97,25 +92,19 @@ describe('selectTargets', () => {
     );
 
     expect(result.runServer).toBe(true);
-    expect(result.imageTargets.map((target) => target.name)).toEqual([
-      'lpst-server',
-    ]);
     expect(result.unitRoots).toContain('packages/lpst-emails/src');
     expect(result.unitRoots).toContain('packages/lpst-automation/make');
     expect(result.runInfra).toBe(false);
   });
 
-  test('propagates server.Dockerfile changes to the backend image and infra', () => {
+  test('propagates Alchemy infra changes to lpst-infra tests', () => {
     const result = selectTargets(
-      ['packages/lpst-infra/docker/server.Dockerfile'],
+      ['packages/lpst-infra/src/api.stack.ts'],
       reverseDeps,
       false
     );
 
     expect(result.runInfra).toBe(true);
-    expect(result.imageTargets.map((target) => target.name)).toEqual([
-      'lpst-server',
-    ]);
     expect(result.runServer).toBe(false);
   });
 
@@ -135,7 +124,6 @@ describe('selectTargets', () => {
 
     expect(result.full).toBe(false);
     expect(result.buildApps).toEqual([]);
-    expect(result.imageTargets).toEqual([]);
     expect(result.runServer).toBe(false);
     expect(result.runInfra).toBe(false);
     expect(result.unitRoots).toEqual([]);

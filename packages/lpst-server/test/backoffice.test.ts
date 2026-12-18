@@ -37,8 +37,8 @@ const hasId = (value: unknown): value is { readonly id: string } =>
 
 let app: TestApp;
 
-beforeAll(() => {
-  app = startApp();
+beforeAll(async () => {
+  app = await startApp();
 });
 
 afterAll(async () => {
@@ -339,4 +339,17 @@ test('days are blocked one by one, by list or by range, once each', async () => 
   }
 
   expect((await app.request('/blocked-dates?from=nope')).status).toBe(400);
+
+  // Multi-month ranges exceed D1's 100-parameter per-statement limit unless chunked.
+  const longRange = await block({
+    from: '2027-01-01',
+    reason: 'Fermeture annuelle',
+    to: '2027-02-15',
+  });
+
+  expect(longRange.status).toBe(201);
+  await expect(longRange.json()).resolves.toMatchObject({
+    blocked: 46,
+    requested: 46,
+  });
 });

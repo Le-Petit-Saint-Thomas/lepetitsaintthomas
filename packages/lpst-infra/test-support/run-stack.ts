@@ -6,9 +6,6 @@ import type { FixtureConfiguration } from './stack-types.js';
 const isPlainObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const hasPublicKey = (value: unknown): value is { readonly publicKey: string } =>
-  isPlainObject(value) && 'publicKey' in value && isString(value.publicKey);
-
 const isFixtureConfiguration = (value: unknown): value is FixtureConfiguration =>
   isPlainObject(value);
 
@@ -30,7 +27,6 @@ interface FixtureState {
     providerIds: Record<string, string>;
   };
   existingDns?: string[];
-  existingSshKeys?: Record<string, string>;
 }
 
 const rawFixture: unknown = JSON.parse(process.env.LPST_PROVIDER_FIXTURE ?? '{}');
@@ -47,21 +43,11 @@ const options: Record<string, pulumi.CustomResourceOptions> = {};
 await pulumi.runtime.setMocks(
   {
     call(args) {
-      // The one read the stack makes: the token the server's tunnel runs with.
-      if (
-        args.token ===
-        'cloudflare:index/getZeroTrustTunnelCloudflaredToken:getZeroTrustTunnelCloudflaredToken'
-      ) {
-        return { token: 'mock-tunnel-token' };
-      }
-
       throw new Error(`Unexpected provider invocation: ${args.token}`);
     },
     newResource(args) {
       resources.push(args);
 
-      // Model the engine's already-managed URNs and provider-side existence.
-      // A removed AAAA has neither a managed URN nor a valid original import ID.
       const previous = fixture.previous?.resources.find(
         (resource) => resource.name === args.name && resource.type === args.type
       );
@@ -77,25 +63,8 @@ await pulumi.runtime.setMocks(
       }
 
       const inputs: object = isPlainObject(args.inputs) ? args.inputs : {};
-
-      if (!previous && args.type === 'hcloud:index/sshKey:SshKey') {
-        const existingId = hasPublicKey(args.inputs)
-          ? fixture.existingSshKeys?.[args.inputs.publicKey]
-          : undefined;
-
-        if (existingId && args.id !== existingId) {
-          throw new Error('ssh_key_fingerprint_already_exists');
-        }
-      }
-
-      let fallbackId = '201';
-
-      if (args.type === 'hcloud:index/primaryIp:PrimaryIp') {
-        fallbackId = '101';
-      } else if (args.type === 'cloudflare:index/dnsRecord:DnsRecord') {
-        fallbackId = `new-dns-${args.name}`;
-      }
-
+      const fallbackId =
+        args.type === 'cloudflare:index/dnsRecord:DnsRecord' ? `new-dns-${args.name}` : '201';
       const id = (previous && fixture.previous?.providerIds[args.name]) || args.id || fallbackId;
       providerIds[args.name] = id;
 
@@ -103,16 +72,8 @@ await pulumi.runtime.setMocks(
         id,
         state: {
           ...inputs,
-          ipAddress: '203.0.113.10',
-          ipv4Address: '203.0.113.10',
-          // What Cloudflare computes for a Turnstile widget.
           secret: 'mock-turnstile-secret',
           sitekey: 'mock-turnstile-sitekey',
-          stderr: '',
-          stdout: JSON.stringify({
-            pushUrl:
-              'https://monitoring.lepetitsaintthomas.com/api/push/FIXTURE_PRIVATE_PUSH_TOKEN',
-          }),
         },
       };
     },

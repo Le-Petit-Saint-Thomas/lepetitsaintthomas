@@ -1,22 +1,17 @@
-// The Cloudflare edge in front of the sites: the three zones, a tunnel from
-// Cloudflare to the server (so the server needs no public web port), the
-// zones' TLS and security settings, a firewall and a Turnstile widget for
-// the public forms and Cloudflare Access in front of the backoffice.
+// The Cloudflare edge for all three zones: zones, non-proxied mail/verification
+// records, strict TLS/DNSSEC/Tiered Cache settings, form rate limits, WAF rules,
+// menu PDF edge caching, Web Analytics, Cloudflare Access for the backoffice,
+// and an invisible Turnstile widget for public forms.
 //
-// Nothing here exists until the stack sets `edge.enabled`. The zones are
-// created at Cloudflare without changing who answers DNS: that happens when
-// the registrar's name servers are changed by hand
-// (this package's README, "Moving DNS and the edge to Cloudflare").
+// All public hostnames (`lepetitsaintthomas.com`, `www.*`, `admin.*`, `api.*`,
+// `assets.*`, `leclosdupetitsaintthomas.com`, `restaurant-petit-st-thomas.com`)
+// are routed directly by the four Alchemy Cloudflare Workers stacks
+// (`src/api.stack.ts`, `src/restaurant.stack.ts`, `src/housing.stack.ts`,
+// `src/admin.stack.ts`) using custom domains, aliases, and edge 301 redirects.
 import * as cloudflare from '@pulumi/cloudflare';
 import * as pulumi from '@pulumi/pulumi';
 
 import type { EdgeConfig, InfrastructureConfig } from './config.js';
-
-/** One public host name and where it lives. */
-interface Host {
-  readonly name: string;
-  readonly zone: ZoneKey;
-}
 
 export type ZoneKey = 'restaurant' | 'housing' | 'legacy';
 
@@ -31,38 +26,13 @@ export const ADMIN_HOST = 'admin.lepetitsaintthomas.com';
 export const API_HOST = 'api.lepetitsaintthomas.com';
 export const ASSETS_HOST = 'assets.lepetitsaintthomas.com';
 
-// Origin & redirect hosts the Hetzner server's Caddy answers
-// (deploy/hetzner/Caddyfile). The three public web apps (`lepetitsaintthomas.com`,
-// `admin.lepetitsaintthomas.com`, `leclosdupetitsaintthomas.com`) are deployed as
-// Cloudflare Workers via Alchemy (`src/workers.stack.ts`), which owns their
-// custom-domain routing directly on Cloudflare's edge.
-export const WORKER_CUSTOM_DOMAINS: readonly Host[] = [
-  { name: 'lepetitsaintthomas.com', zone: 'restaurant' },
-  { name: ADMIN_HOST, zone: 'restaurant' },
-  { name: 'leclosdupetitsaintthomas.com', zone: 'housing' },
-];
-
-export const HOSTS: readonly Host[] = [
-  { name: 'www.lepetitsaintthomas.com', zone: 'restaurant' },
-  { name: API_HOST, zone: 'restaurant' },
-  { name: ASSETS_HOST, zone: 'restaurant' },
-  { name: 'www.leclosdupetitsaintthomas.com', zone: 'housing' },
-  { name: 'restaurant-petit-st-thomas.com', zone: 'legacy' },
-  { name: 'www.restaurant-petit-st-thomas.com', zone: 'legacy' },
-];
-
-// What each zone is set to, by Cloudflare's setting id. Strict TLS to the
-// origin, HTTPS everywhere, nothing older than TLS 1.2, and HSTS for a year
-// across subdomains (every host of these zones is served over HTTPS).
+// What each zone is set to, by Cloudflare's setting id. Strict TLS, HTTPS
+// everywhere, nothing older than TLS 1.2, and HSTS for a year across subdomains.
 const ZONE_SETTINGS = {
-  // A returning visitor's first request rides the TLS handshake. Cloudflare
-  // only does so for requests that are safe to replay (GET, no body).
   '0rtt': 'on',
   always_use_https: 'on',
   automatic_https_rewrites: 'on',
   browser_check: 'on',
-  // The browser starts on a page's styles and fonts while the server is
-  // still rendering it.
   early_hints: 'on',
   http3: 'on',
   min_tls_version: '1.2',
@@ -79,14 +49,12 @@ const ZONE_SETTINGS = {
   tls_1_3: 'on',
 } as const;
 
-// The public forms that send mail, both on the API directly and through the
-// Cloudflare Worker proxy routes on the restaurant and housing zones. Both
-// bare and trailing-slash variants are listed because Astro defaults to
-// `trailingSlash: 'ignore'` and routes `POST /api/booking/` identically to
-// `POST /api/booking`. The server keeps its own budget (lpst-server,
-// src/submissions/limit.ts); these rules stop floods at the Cloudflare edge
-// before burning Worker invocations or origin connections. Each zone keeps a
-// single rate-limit rule to fit Cloudflare's Free plan limit.
+// The public forms that send mail, both on the API Worker directly and through
+// the Astro Worker proxy routes on the restaurant and housing zones. Both bare
+// and trailing-slash variants are listed because Astro defaults to
+// `trailingSlash: 'ignore'`. The API Worker also enforces a persistent
+// D1-backed sliding-window budget (`lpst-server/src/submissions/limit.ts`);
+// these edge rules stop floods before burning Worker invocations.
 const withTrailingSlashes = (paths: readonly string[]): readonly string[] =>
   paths.flatMap((path) => (path.endsWith('/') ? [path] : [path, `${path}/`]));
 
@@ -101,48 +69,25 @@ const formExpression =
 
 const housingFormExpression = `(http.host eq "${ZONES.housing}" and http.request.method eq "POST" and http.request.uri.path in {${HOUSING_WORKER_FORM_PATHS.map((path) => `"${path}"`).join(' ')}})`;
 
-// Worker-to-origin subrequests from our own Cloudflare Workers arrive at
-// `api.*` from Cloudflare's shared Worker egress IP (`2a06:98c0:3600::103`).
-// Skipping `http_ratelimit` on `api.*` ONLY when Cloudflare's trusted
-// `cf.worker.upstream_zone` matches our two public Worker zones prevents 6+
-// concurrent real visitors in the same colo from self-DDoSing each other on
-// `api.*`, while keeping external callers to `api.*` and every visitor on the
-// Worker zones strictly rate-limited per IP.
+// Worker-to-Worker subrequests from our Astro sites arrive at `api.*` from
+// Cloudflare's shared Worker egress IP. Skipping `http_ratelimit` on `api.*`
+// ONLY when Cloudflare's trusted `cf.worker.upstream_zone` matches our two
+// public Worker zones prevents concurrent real visitors in the same colo from
+// colliding on the shared egress IP, while keeping external callers to `api.*`
+// and every visitor on the site zones strictly rate-limited per IP.
 const trustedWorkerApiSkipExpression = `(http.host eq "${API_HOST}" and http.request.method eq "POST" and cf.worker.upstream_zone in {"${ZONES.restaurant}" "${ZONES.housing}"})`;
 
 export interface EdgeOutputs {
   /** The name servers to set at the registrar, per zone. */
   readonly nameServers: Record<ZoneKey, pulumi.Output<string[]>>;
-  /** What the server's cloudflared runs with (deploy/hetzner/env/tunnel.env). */
-  readonly tunnelToken: pulumi.Output<string>;
-  /** Turnstile's public key, passed into the Cloudflare Workers (PUBLIC_TURNSTILE_SITE_KEY). */
+  /** Turnstile's public key, passed into the site Workers (`PUBLIC_TURNSTILE_SITE_KEY`). */
   readonly turnstileSiteKey: pulumi.Output<string>;
-  /** Turnstile's secret, the server's TURNSTILE_SECRET_KEY (deploy/hetzner/env/backend.env). */
+  /** Turnstile's secret, passed into the API Worker (`TURNSTILE_SECRET_KEY`). */
   readonly turnstileSecretKey: pulumi.Output<string>;
 }
 
-// Cloudflare reaches the server's own Caddy over the loopback, under the
-// public host name, so Caddy's routes and redirects stay exactly as they
-// are. Certificate challenges go to Caddy's plain port, through the
-// tunnel, so Caddy renews its certificates with the public ports closed.
-// The tunnel does not check that certificate: visitors see Cloudflare's
-// own, the hop is the server's loopback, and a renewal that ever failed
-// must not take the sites down.
-const loopbackTls = (name: string) => ({
-  http2Origin: true,
-  noTlsVerify: true,
-  originServerName: name,
-});
-
-export const createEdge = (
-  config: InfrastructureConfig,
-  edge: EdgeConfig,
-  serverIpv4: pulumi.Input<string>
-): EdgeOutputs => {
+export const createEdge = (config: InfrastructureConfig, edge: EdgeConfig): EdgeOutputs => {
   const accountId = config.cloudflareAccountId;
-
-  // Zone keys in a fixed order, so resources are registered the same way
-  // on every run.
   const zoneKeys: ZoneKey[] = ['restaurant', 'housing', 'legacy'];
 
   const createZone = (key: ZoneKey) =>
@@ -163,68 +108,8 @@ export const createEdge = (
     restaurant: restaurantZone,
   };
 
-  const tunnel = new cloudflare.ZeroTrustTunnelCloudflared(
-    'lpst-tunnel',
-    { accountId, configSrc: 'cloudflare', name: 'lpst-prod' },
-    { protect: true }
-  );
-
-  new cloudflare.ZeroTrustTunnelCloudflaredConfig('lpst-tunnel-routes', {
-    accountId,
-    config: {
-      ingresses: [
-        ...HOSTS.flatMap(({ name }) => [
-          {
-            hostname: name,
-            path: String.raw`^/\.well-known/acme-challenge/`,
-            service: 'http://localhost:80',
-          },
-          {
-            hostname: name,
-            originRequest: loopbackTls(name),
-            service: 'https://localhost:443',
-          },
-        ]),
-        { service: 'http_status:404' },
-      ],
-    },
-    tunnelId: tunnel.id,
-  });
-
-  for (const { name, zone } of HOSTS) {
-    // A direct zone answers with the server itself, unproxied, exactly as
-    // before Cloudflare; the others go through the tunnel.
-    const direct = edge.directZones.includes(zone);
-
-    new cloudflare.DnsRecord(
-      `lpst-host-${name.replaceAll('.', '-')}`,
-      direct
-        ? {
-            comment: 'Managed by Pulumi (lpst-infra): the server, directly',
-            content: serverIpv4,
-            name,
-            proxied: false,
-            ttl: 300,
-            type: 'A',
-            zoneId: zones[zone].id,
-          }
-        : {
-            comment: 'Managed by Pulumi (lpst-infra): the tunnel to the server',
-            content: pulumi.interpolate`${tunnel.id}.cfargotunnel.com`,
-            name,
-            proxied: true,
-            ttl: 1,
-            type: 'CNAME',
-            zoneId: zones[zone].id,
-          },
-      // One record replaces the other at the same name: the old one goes first.
-      { deleteBeforeReplace: true }
-    );
-  }
-
-  // The records the zones already had at the previous DNS host and that are
-  // not the sites': mail (MX, SPF, DKIM, DMARC) and verifications. They are
-  // never proxied.
+  // Non-proxied records preserved beside the Workers' custom domains:
+  // Google Workspace mail (MX, SPF, DKIM, DMARC) and domain verifications.
   for (const [index, record] of edge.records.entries()) {
     const recordArgs: cloudflare.DnsRecordArgs = {
       comment: 'Managed by Pulumi (lpst-infra)',
@@ -252,15 +137,11 @@ export const createEdge = (
       });
     }
 
-    // Signed zones: the DS record Cloudflare shows goes to the registrar
-    // once the name servers have moved.
     new cloudflare.ZoneDnssec(`lpst-${key}-dnssec`, {
       status: 'active',
       zoneId: zones[key].id,
     });
 
-    // A cache miss in one Cloudflare location asks a location that already
-    // holds the file before it asks the server.
     new cloudflare.TieredCache(`lpst-${key}-tiered-cache`, {
       value: 'on',
       zoneId: zones[key].id,
@@ -280,7 +161,6 @@ export const createEdge = (
         expression: formExpression,
         ratelimit: {
           characteristics: ['ip.src', 'cf.colo.id'],
-          // The values every Cloudflare plan allows (ten seconds).
           mitigationTimeout: 10,
           period: 10,
           requestsPerPeriod: 5,
@@ -335,15 +215,10 @@ export const createEdge = (
     zoneId: zones.restaurant.id,
   });
 
-  // The menus' files have no extension Cloudflare caches by itself. They are
-  // kept for as long as the server says (a minute), so a busy evening asks
-  // the server once a minute instead of once a visitor.
-  //
-  // Pages and static Worker assets are served directly from Cloudflare Workers
-  // with immutable `_astro/*` / hashed asset caching; this edge cache rule
-  // covers only the Hetzner origin menu PDFs served via `assets.*`.
+  // Edge caching for menu PDFs served via `assets.lepetitsaintthomas.com/menus/*`
+  // (backed by the API Worker + private R2 bucket).
   new cloudflare.Ruleset('lpst-cache', {
-    description: 'What the edge keeps besides static files',
+    description: 'Menu PDF edge cache honoring origin Cache-Control',
     kind: 'zone',
     name: 'lpst-cache',
     phase: 'http_request_cache_settings',
@@ -351,7 +226,7 @@ export const createEdge = (
       {
         action: 'set_cache_settings',
         actionParameters: { cache: true, edgeTtl: { mode: 'respect_origin' } },
-        description: 'Menu files, for as long as the server allows',
+        description: 'Menu files, for as long as the API Worker allows',
         enabled: true,
         expression: `(http.host eq "${ASSETS_HOST}" and starts_with(http.request.uri.path, "/menus/"))`,
       },
@@ -359,8 +234,6 @@ export const createEdge = (
     zoneId: zones.restaurant.id,
   });
 
-  // Real visitors' page timings, without cookies: Cloudflare adds its
-  // beacon to the public sites' pages.
   for (const key of ['restaurant', 'housing'] as const) {
     new cloudflare.WebAnalyticsSite(`lpst-${key}-web-analytics`, {
       accountId,
@@ -370,9 +243,6 @@ export const createEdge = (
   }
 
   if (edge.access) {
-    // A second lock on the backoffice, before its own sign-in: only the
-    // restaurant's Google Workspace gets as far as the page. The API stays
-    // public (the sites call it) and checks its own sessions.
     const staff = new cloudflare.ZeroTrustAccessPolicy('lpst-admin-staff', {
       accountId,
       decision: 'allow',
@@ -392,21 +262,11 @@ export const createEdge = (
     });
   }
 
-  // The bot check on the public forms, on both sites (a widget's domains
-  // cover their subdomains). Invisible: visitors never see it or click
-  // anything; Cloudflare checks the browser in the background. The server
-  // checks the tokens
-  // (lpst-server, src/submissions/turnstile.ts).
   const turnstile = new cloudflare.TurnstileWidget('lpst-turnstile', {
     accountId,
     domains: [ZONES.restaurant, ZONES.housing],
     mode: 'invisible',
     name: 'Le Petit Saint Thomas — public forms',
-  });
-
-  const token = cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
-    accountId,
-    tunnelId: tunnel.id,
   });
 
   return {
@@ -415,7 +275,6 @@ export const createEdge = (
       legacy: zones.legacy.nameServers,
       restaurant: zones.restaurant.nameServers,
     },
-    tunnelToken: pulumi.secret(token.token),
     turnstileSecretKey: pulumi.secret(turnstile.secret),
     turnstileSiteKey: turnstile.sitekey,
   };
