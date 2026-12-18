@@ -156,7 +156,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
       {
         description:
-          'Consultez nos menus de saison (25 € à 63 €) et nos producteurs vendéens.',
+          'Consultez nos menus de saison 100 % fait-maison et notre carte du moment.',
         href: '/menu',
         title: 'La carte de saison',
       },
@@ -172,7 +172,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         heading:
           'Pourquoi offrir une table Sélection Guide Michelin & Maître Restaurateur en Vendée ?',
         paragraphs: [
-          'Offrir un repas au Petit Saint Thomas, ce n’est pas offrir un simple bon impersonnel : c’est offrir un véritable moment de table dans une maison vendéenne tenue avec constance par David et Magali Bourmaud depuis 2001. Distingué Guide Michelin au Guide Michelin et titulaire du titre officiel de Maître Restaurateur, le restaurant défend une cuisine 100 % fait-maison élaborée chaque matin à partir de produits frais locaux — poissons des criées des Sables-d’Olonne et de Saint-Gilles-Croix-de-Vie, huîtres fines claires de L’Époids, légumes biologiques de La Garnache et herbes rares de Challans.',
+          'Offrir un repas au Petit Saint Thomas, ce n’est pas offrir un simple bon impersonnel : c’est offrir un véritable moment de table dans une maison vendéenne tenue avec constance par David et Magali Bourmaud depuis 2001. Sélectionné au Guide Michelin et titulaire du titre officiel de Maître Restaurateur, le restaurant défend une cuisine 100 % fait-maison élaborée chaque matin à partir de produits frais locaux — poissons des criées vendéennes, huîtres de la baie de Bourgneuf, légumes biologiques de La Garnache et produits du Marais Breton.',
           'Pour un anniversaire, Noël, la fête des Mères, la fête des Pères, un départ à la retraite, un cadeau de mariage ou un remerciement professionnel, un coffret gastronomique tout compris évite toute mauvaise surprise au moment de l’addition : vos invités profitent librement de leur apéritif, de leur menu complet, de leurs accords vins sélectionnés par Magali et de leur boisson chaude, dans le calme de la salle, de la véranda lumineuse ou de la terrasse aux beaux jours.',
         ],
       },
@@ -258,7 +258,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'À 6 minutes au nord-est de Challans (25 rue de Lattre de Tassigny, 85710 La Garnache), Le Petit Saint Thomas est un restaurant gastronomique sélectionné au Guide Michelin et Maître Restaurateur tenu par David et Magali Bourmaud depuis 2001. Cuisine 100 % fait-maison de produits vendéens, Menu Business à 25 € le midi (mercredi au vendredi), menus de 35 € à 63 €, ouvert du mercredi au samedi midi et soir ainsi que le dimanche midi.',
+      'À 6 minutes au nord-est de Challans (25 rue de Lattre de Tassigny, 85710 La Garnache), Le Petit Saint Thomas est un restaurant gastronomique sélectionné au Guide Michelin et Maître Restaurateur tenu par David et Magali Bourmaud depuis 2001. Cuisine 100 % fait-maison de produits vendéens, formule déjeuner en semaine (mercredi au vendredi), menus de saison et carte du moment, ouvert du mercredi au samedi midi et soir ainsi que le dimanche midi.',
     directAnswerLabel: 'Réponse directe · 6 min de Challans',
     eyebrow: 'La Garnache · À 6 min de Challans · Sélection Guide Michelin',
     faqHeading:
@@ -269,7 +269,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'À quelle distance de Challans se trouve Le Petit Saint Thomas ?',
       },
       {
-        a: 'Du mercredi au vendredi midi, notre Menu Business est proposé à 25 € (Entrée + Plat ou Plat + Dessert du Menu Petit Saint Thomas). Les menus complets démarrent à 35 € (Menu Petit Saint Thomas), 50 € (Menu Maraîchin), 60 € (Menu Découverte 5 services) et 63 € (Menu Terre Mer), avec un Menu Enfant à 17 € (moins de 10 ans).',
+        a: 'Nous proposons une formule déjeuner en semaine (mercredi au vendredi midi), plusieurs menus gastronomiques de saison, une carte renouvelée selon le marché ainsi qu’un Menu Enfant fait maison. La carte et les tarifs actualisés sont consultables à tout moment sur notre page La Carte.',
         q: 'Quels sont les tarifs des menus midi et soir ?',
       },
       {
@@ -306,13 +306,13 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       'Salle du restaurant gastronomique Le Petit Saint Thomas à La Garnache, à 6 minutes de Challans',
     heroImage: '/photos/restaurant/banner.jpg',
     metaDescription:
-      'Vous cherchez un restaurant gastronomique près de Challans ? Le Petit Saint Thomas à La Garnache (6 min) : Sélection Guide Michelin, Maître Restaurateur, menus de 25 € à 63 €.',
+      'Vous cherchez un restaurant gastronomique près de Challans ? Le Petit Saint Thomas à La Garnache (6 min) : Sélection Guide Michelin, Maître Restaurateur, cuisine 100 % fait-maison de saison.',
     metaTitle: 'Restaurant gastronomique près de Challans (La Garnache)',
     path: '/restaurant-gastronomique-challans',
     relatedLinks: [
       {
         description:
-          'Lisez tous nos menus de saison, prix à la carte et producteurs locaux.',
+          'Consultez notre carte de saison 100 % fait-maison et nos menus du moment.',
         href: '/menu',
         title: 'Notre carte & menus de saison',
       },
@@ -335,20 +335,20 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
           'Une table de référence du Pays de Challans et du Marais Breton depuis 2001',
         paragraphs: [
           'À seulement 6 minutes du cœur de Challans, dans le bourg historique de La Garnache, Le Petit Saint Thomas est devenu depuis plus de vingt-cinq ans l’adresse gastronomique incontournable du Nord-Ouest vendéen. Aux commandes depuis 2001, David Bourmaud en cuisine et Magali Bourmaud en salle et à la cave cultivent un équilibre rare : la rigueur technique d’une table distinguée au Guide Michelin (Guide Michelin) alliée à un accueil sincère, accessible et sans ostentation.',
-          'Contrairement aux tables standardisées, notre titre de Maître Restaurateur garantit une cuisine 100 % fait-maison élaborée sur place à partir de produits bruts et frais. Les légumes bio poussent à La Garnache même (Famille Abillard) et au Perrier (Valérie et Gérald Gaborit) ; les herbes rares viennent du P’tit Marché Esnov et du marché de Challans ; les poissons sauvages et Saint-Jacques arrivent des criées des Sables-d’Olonne et de Saint-Gilles-Croix-de-Vie ; les huîtres fines claires proviennent d’Aurélien Péaud à L’Époids.',
+          'Contrairement aux tables standardisées, notre titre de Maître Restaurateur garantit une cuisine 100 % fait-maison élaborée sur place à partir de produits bruts et frais. Notre cuisine s’appuie sur un réseau fidèle de producteurs locaux : maraîchers biologiques de La Garnache et du Nord-Ouest vendéen, marchés et cueillettes du territoire, poissons sauvages et coquillages des criées vendéennes, et huîtres fines claires de la baie de Bourgneuf.',
         ],
       },
       {
         bullets: [
-          'Menu Business à 25 € (mercredi, jeudi, vendredi midi) : Entrée + Plat ou Plat + Dessert du Menu Petit Saint Thomas — pensé pour les déjeuners professionnels et escapades rapides près de Challans.',
-          'Menu Petit Saint Thomas à 35 € : trois temps renouvelés selon le marché (par exemple œuf bio poché crème de cèpes au marsala, porchetta de cochon bio, baba rhum orange).',
-          'Menu Maraîchin à 50 € : un hommage au terroir du Marais Breton et de la côte (Oreiller Belle Aurore ou Saint-Jacques snackées, sanglier de Sologne ou merlu beurre de corail, biscuit chocolat Valrhona ou finger coco).',
-          'Menu Découverte (60 €, 5 services) & Menu Terre Mer (63 €, 3 temps d’exception autour de la Saint-Jacques et du pigeonneau) pour les grandes occasions.',
+          'Déjeuner en semaine (mercredi, jeudi, vendredi midi) : une formule dédiée pensée pour les déjeuners professionnels et escapades gourmandes rapides près de Challans.',
+          'Menus de saison en trois temps : des assiettes renouvelées régulièrement selon les arrivages du marché et les produits du Marais Breton et de la côte vendéenne.',
+          'Menus dégustation : des parcours complets servis pour l’ensemble de la table pour savourer pleinement le savoir-faire de la cuisine lors des grandes occasions.',
+          'À la carte & Menu Enfant : choix d’entrées, plats, fromages et desserts faits maison, ainsi qu’une vraie assiette fraîche préparée pour les plus jeunes convives.',
         ],
         heading:
-          'Du déjeuner d’affaires à 25 € au dîner dégustation en 5 services',
+          'Du déjeuner d’affaires en semaine au dîner dégustation en plusieurs services',
         paragraphs: [
-          'Que vous recherchiez un restaurant calme pour un déjeuner client autour de Challans, un dîner en tête-à-tête sous la véranda ou un repas dominical en famille (avec un vrai Menu Enfant fait maison à 17 €), la carte s’adapte à chaque rythme. Côté vins, Magali Bourmaud vous guide dans une cave vivante mêlant vignerons des Fiefs Vendéens, Loire, Rhône et découvertes de propriétaires.',
+          'Que vous recherchiez un restaurant calme pour un déjeuner client autour de Challans, un dîner en tête-à-tête sous la véranda ou un repas dominical en famille (avec un vrai Menu Enfant fait maison), la carte s’adapte à chaque rythme. Côté vins, Magali Bourmaud vous guide dans une cave vivante mêlant vignerons des Fiefs Vendéens, Loire, Rhône et découvertes de propriétaires.',
         ],
       },
       {
@@ -368,33 +368,23 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     },
     table: {
       caption:
-        'Repères pratiques : menus, tarifs et temps de trajet jusqu’au Petit Saint Thomas (La Garnache)',
-      headers: ['Formule / Trajet', 'Tarif ou durée', 'Détails'],
+        'Repères pratiques : horaires, espaces et temps de trajet jusqu’au Petit Saint Thomas (La Garnache)',
+      headers: ['Repère', 'Informations', 'Détails'],
       rows: [
         [
-          'Menu Business',
-          '25,00 €',
-          'Mercredi à vendredi midi (Entrée + Plat ou Plat + Dessert)',
+          'Déjeuner & dîner',
+          'Mercredi à samedi · Dimanche midi',
+          '12h15–13h45 et 19h30–21h00 · Fermé dimanche soir, lundi et mardi',
         ],
         [
-          'Menu Petit Saint Thomas',
-          '35,00 €',
-          'Entrée, plat et dessert de saison 100 % fait-maison',
+          'Menus & carte de saison',
+          '100 % fait-maison',
+          'Formule déjeuner semaine, menus de saison, dégustation & Menu Enfant — carte à jour sur /menu',
         ],
         [
-          'Menu Maraîchin',
-          '50,00 €',
-          'Entrée, plat et dessert au choix (option fromages +8 € / fion +7 €)',
-        ],
-        [
-          'Menu Découverte / Terre Mer',
-          '60,00 € / 63,00 €',
-          '5 services ou parcours Terre & Mer (ensemble de la table)',
-        ],
-        [
-          'Menu Enfant (-10 ans)',
-          '17,00 €',
-          'Bœuf français ou poisson + dessert maison',
+          'Espaces de réception',
+          'Salle, véranda & terrasse',
+          'Privatisation possible pour repas d’affaires et événements familiaux',
         ],
         [
           'Depuis Challans / Soullans / Machecoul',
@@ -426,7 +416,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'Situé à La Garnache sur l’axe direct reliant Nantes (45 min) à l’île de Noirmoutier et au Passage du Gois (30 min), ainsi qu’à 20 min de Saint-Jean-de-Monts et 25 min de Saint-Gilles-Croix-de-Vie, Le Petit Saint Thomas offre une halte gastronomique sélectionné au Guide Michelin et Maître Restaurateur. Menus 100 % fait-maison de 25 € à 63 €, produits des criées vendéennes et du Marais Breton.',
+      'Situé à La Garnache sur l’axe direct reliant Nantes (45 min) à l’île de Noirmoutier et au Passage du Gois (30 min), ainsi qu’à 20 min de Saint-Jean-de-Monts et 25 min de Saint-Gilles-Croix-de-Vie, Le Petit Saint Thomas offre une halte gastronomique sélectionnée au Guide Michelin et Maître Restaurateur. Cuisine 100 % fait-maison de saison, produits des criées vendéennes et du Marais Breton.',
     directAnswerLabel: 'L’étape gastronomique Nantes ↔ Noirmoutier',
     eyebrow: 'Entre Nantes (45 min) & Noirmoutier (30 min) · Marais Breton',
     faqHeading:
@@ -441,7 +431,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'Trouve-t-on des poissons, Saint-Jacques et produits de la côte vendéenne à la carte ?',
       },
       {
-        a: 'Le Petit Saint Thomas offre un rapport qualité-prix salué par le Guide Michelin (menus de 35 € à 63 €, déjeuner Business à 25 € en semaine), loin des tarifs des tables multi-étoilées de la côte tout en garantissant un 100 % fait-maison Maître Restaurateur.',
+        a: 'Le Petit Saint Thomas offre un rapport qualité-prix salué par le Guide Michelin (formule déjeuner en semaine et menus gastronomiques de saison), loin des tarifs des tables multi-étoilées de la côte tout en garantissant un 100 % fait-maison Maître Restaurateur.',
         q: 'Comment Le Petit Saint Thomas se situe-t-il face aux tables étoilées de Noirmoutier ?',
       },
       {
@@ -507,8 +497,8 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
       {
         bullets: [
-          'Océan & criées vendéennes : merlu, Saint-Jacques snackées, crustacés et poissons sauvages sélectionnés aux criées des Sables-d’Olonne et de Saint-Gilles-Croix-de-Vie, huîtres fines claires d’Aurélien Péaud à L’Époids.',
-          'Marais Breton & bocage : légumes biologiques cultivés à La Garnache (Famille Abillard), fruits et légumes du Perrier (Valérie & Gérald Gaborit), herbes rares de Challans (Le P’tit Marché Esnov), Filières Biodiversité Maraîchine.',
+          'Océan & criées vendéennes : poissons sauvages, coquillages et crustacés sélectionnés aux criées vendéennes, huîtres fines claires de la baie de Bourgneuf.',
+          'Marais Breton & bocage : légumes biologiques cultivés à La Garnache et dans le Nord-Ouest vendéen, fruits et légumes de plein champ, œufs bio fermiers et élevages durables du Marais Breton.',
           'Spécialités revisitées : « Fion » à la mizotte fondue au cumin, bousât maraîchin au caramel au beurre salé, accords avec les vins AOP Fiefs Vendéens et de la vallée de la Loire.',
         ],
         heading: 'La Vendée maritime et maraîchine dans chaque assiette',
@@ -539,7 +529,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         [
           'Challans',
           '6 min',
-          'Déjeuner Business (25 €) ou dîner gastronomique',
+          'Déjeuner d’affaires en semaine ou dîner gastronomique',
         ],
         [
           'Saint-Jean-de-Monts & plages',
@@ -721,7 +711,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         ],
         [
           'Plats à emporter & Le Clos',
-          'Cocottes individuelles (15 €–26 €) ou repas livrés au Clos du Petit Saint Thomas',
+          'Cocottes individuelles fait-maison ou repas livrés au Clos du Petit Saint Thomas',
           'Retrait à La Garnache ou livraison directe au Clos',
         ],
       ],
@@ -761,7 +751,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'À quelle distance du restaurant se trouve l’hébergement Le Clos du Petit Saint Thomas ?',
       },
       {
-        a: 'Oui. C’est la singularité de notre maison : vous pouvez dîner en salle au Petit Saint Thomas (mercredi au samedi midi et soir, dimanche midi ; menus de 25 € à 63 €) ET commander pour le reste du séjour nos petits déjeuners maison (12 € ou 19 €), apéritifs et huîtres vendéennes (36 €), cocottes mijotées (20 € à 75 €), plancha bio (120 €) ou prestations traiteur sur mesure livrées directement dans le patio ou la salle à manger du Clos.',
+        a: 'Oui. C’est la singularité de notre maison : vous pouvez dîner en salle au Petit Saint Thomas (mercredi au samedi midi et soir, dimanche midi ; cuisine 100 % fait-maison de saison) ET commander pour le reste du séjour nos petits déjeuners maison (12 € ou 19 €), apéritifs et huîtres vendéennes (36 €), cocottes mijotées (20 € à 75 €), plancha bio (120 €) ou prestations traiteur sur mesure livrées directement dans le patio ou la salle à manger du Clos.',
         q: 'Peut-on profiter d’un chef ou de repas gastronomiques livrés directement dans le gîte ?',
       },
       {
@@ -784,8 +774,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     gallery: [
       {
         alt: 'Assiette gastronomique de saison servie au Petit Saint Thomas à La Garnache',
-        caption:
-          'Menu Découverte 5 services (60 €) ou Terre Mer (63 €) à table',
+        caption: 'Menus gastronomiques et dégustation de saison servis à table',
         src: '/photos/restaurant/dish.jpg',
       },
       {
@@ -809,7 +798,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     relatedLinks: [
       {
         description:
-          'Consultez tous nos menus de saison (25 € à 63 €) et notre carte 100 % fait-maison.',
+          'Consultez nos menus de saison et notre carte 100 % fait-maison.',
         href: '/menu',
         title: 'La carte & les menus',
       },
@@ -839,7 +828,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         bullets: [
           'Dîner au restaurant à pied : rejoignez le 25 rue de Lattre de Tassigny depuis le 16 Grand Rue sans voiture, et laissez-vous guider par la cave de Magali Bourmaud.',
           'Cuisine 100 % fait-maison de saison : criées vendéennes (Les Sables-d’Olonne, Saint-Gilles-Croix-de-Vie), huîtres de L’Époids, maraîchers bio de La Garnache et du Marais Breton.',
-          'Six menus clairs : Business 25 € (mer–ven midi), Petit Saint Thomas 35 €, Maraîchin 50 €, Découverte 5 services 60 €, Terre Mer 63 € et Enfant 17 €.',
+          'Des menus de saison renouvelés au fil du marché : déjeuner en semaine, menus gastronomiques, menus dégustation et Menu Enfant fait maison.',
           'Zéro contrainte culinaire au gîte : paniers petit déjeuner maison (12 € / 19 €) déposés le matin, planches et huîtres vendéennes (36 €), cocottes mijotées (20 € à 75 €) et plancha bio prête à griller (120 €).',
         ],
         heading:
@@ -895,7 +884,7 @@ const FR_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         ],
         [
           'Samedi soir',
-          'Dîner gastronomique à pied au Petit Saint Thomas (Menu Maraîchin 50 €, Découverte 60 € ou Terre Mer 63 €)',
+          'Dîner gastronomique à pied au Petit Saint Thomas (menus de saison & carte du moment)',
           '25 rue de Lattre de Tassigny · 19h30–21h00 · Retour à pied',
         ],
         [
@@ -994,7 +983,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
       {
         description:
-          'Read our current seasonal set menus (€25–€63) and local producers.',
+          'Browse our 100% homemade seasonal menus and current carte.',
         href: '/menu',
         title: 'Seasonal menu & prices',
       },
@@ -1093,7 +1082,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'Just 6 minutes north-east of Challans (25 rue de Lattre de Tassigny, 85710 La Garnache), Le Petit Saint Thomas is a MICHELIN Guide-selected and Maître Restaurateur fine-dining restaurant run by David and Magali Bourmaud since 2001. 100% homemade seasonal Vendée cuisine, €25 weekday Business Lunch (Wed–Fri), full set menus from €35 to €63, open Wednesday to Saturday lunch & dinner and Sunday lunch.',
+      'Just 6 minutes north-east of Challans (25 rue de Lattre de Tassigny, 85710 La Garnache), Le Petit Saint Thomas is a MICHELIN Guide-selected and Maître Restaurateur fine-dining restaurant run by David and Magali Bourmaud since 2001. 100% homemade seasonal Vendée cuisine, weekday business lunch (Wed–Fri) and seasonal tasting menus, open Wednesday to Saturday lunch & dinner and Sunday lunch.',
     directAnswerLabel: 'Direct answer · 6 min from Challans',
     eyebrow: 'La Garnache · 6 min from Challans · MICHELIN Guide',
     faqHeading: 'Frequently asked questions — Fine dining near Challans',
@@ -1103,7 +1092,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'How far is Le Petit Saint Thomas from Challans?',
       },
       {
-        a: 'Wednesday to Friday lunch features our €25 Business Lunch Menu (Starter + Main or Main + Dessert). Full set menus are €35 (Menu Petit Saint Thomas), €50 (Menu Maraîchin), €60 (5-course Discovery Menu) and €63 (Terre Mer Menu), plus a €17 homemade Children’s Menu (under 10).',
+        a: 'We serve a weekday Business Lunch (Wednesday to Friday), seasonal multi-course and tasting set menus, à la carte dishes, and a homemade Children’s Menu. Current menus and prices are always published on our Menu page.',
         q: 'What are your lunch and dinner menu prices?',
       },
       {
@@ -1140,13 +1129,13 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       'Dining room of Le Petit Saint Thomas fine-dining restaurant 6 minutes from Challans',
     heroImage: '/photos/restaurant/banner.jpg',
     metaDescription:
-      'Looking for fine dining near Challans, Vendée? Le Petit Saint Thomas in La Garnache (6 min): MICHELIN Guide, Maître Restaurateur, homemade menus from €25 to €63.',
+      'Looking for fine dining near Challans, Vendée? Le Petit Saint Thomas in La Garnache (6 min): MICHELIN Guide, Maître Restaurateur, 100% homemade seasonal cuisine.',
     metaTitle: 'Fine-Dining Restaurant near Challans, Vendée',
     path: '/restaurant-gastronomique-challans',
     relatedLinks: [
       {
         description:
-          'Browse every set menu, à la carte price and local Vendée producer.',
+          'Browse our current seasonal menus and 100% homemade à la carte dishes.',
         href: '/menu',
         title: 'Seasonal menu & prices',
       },
@@ -1169,19 +1158,19 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
           'A benchmark MICHELIN Guide table in the Challans & Marais Breton area since 2001',
         paragraphs: [
           'Located six minutes north-east of Challans in the historic village of La Garnache, Le Petit Saint Thomas has been North-West Vendée’s reference fine-dining address for over twenty-five years. Owners David Bourmaud (Chef) and Magali Bourmaud (Dining Room & Cellar) pair the discipline of a MICHELIN Guide kitchen with genuine, unpretentious Vendée hospitality.',
-          'Our official Maître Restaurateur title guarantees 100% scratch-cooked cuisine from fresh local ingredients: organic vegetables grown right in La Garnache (Famille Abillard) and Le Perrier (Valérie & Gérald Gaborit), rare heirloom produce and herbs from Challans (Le P’tit Marché Esnov), coastal fish and scallops from Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie fish auctions, and Vendée Atlantique oysters from Aurélien Péaud in L’Époids.',
+          'Our official Maître Restaurateur title guarantees 100% scratch-cooked cuisine from fresh local ingredients: organic vegetables grown in La Garnache and North-West Vendée, coastal fish and scallops from Vendée fish auctions, and Vendée Atlantique oysters.',
         ],
       },
       {
         bullets: [
-          'Business Lunch Menu (€25, Wed–Fri lunch): Starter + Main or Main + Dessert from the Menu Petit Saint Thomas — tailored for local business lunches and relaxed weekday stops.',
-          'Menu Petit Saint Thomas (€35): three homemade seasonal courses celebrating market arrivals.',
-          'Menu Maraîchin (€50): choice of signature starters, mains (Sologne wild boar or Atlantic hake) and homemade desserts, plus optional cheese or warm Vendée Mizotte “Fion”.',
-          'Menu Découverte (€60, 5 courses) and Menu Terre Mer (€63, 3 surf-and-turf tasting courses) for memorable evenings.',
+          'Weekday Business Lunch (Wed–Fri lunch): tailored for local business lunches and relaxed weekday stops near Challans.',
+          'Three-course seasonal set menus: refreshed regularly with daily market arrivals and produce from the Marais Breton and Atlantic coast.',
+          'Tasting menus: multi-course chef’s journeys served for the whole table for memorable evenings and celebrations.',
+          'À la carte & Children’s Menu: seasonal starters, mains, cheeses and homemade desserts, plus a real scratch-cooked menu for young guests.',
         ],
-        heading: 'From €25 weekday lunch to five-course tasting dinner',
+        heading: 'From weekday business lunch to multi-course tasting dinner',
         paragraphs: [
-          'Whether you are hosting clients near Challans, celebrating a special evening in the sunlit veranda, or gathering the family for Sunday lunch (with a real homemade €17 Children’s Menu), every guest enjoys attentive wine pairing guidance from Magali Bourmaud’s 150+ label cellar.',
+          'Whether you are hosting clients near Challans, celebrating a special evening in the sunlit veranda, or gathering the family for Sunday lunch (with a real homemade Children’s Menu), every guest enjoys attentive wine pairing guidance from Magali Bourmaud’s 150+ label cellar.',
         ],
       },
       {
@@ -1199,33 +1188,23 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     },
     table: {
       caption:
-        'Menus, prices and driving times to Le Petit Saint Thomas (La Garnache)',
-      headers: ['Menu / Route', 'Price or drive time', 'Details'],
+        'Hours, dining spaces and driving times to Le Petit Saint Thomas (La Garnache)',
+      headers: ['Detail', 'Overview', 'Practical information'],
       rows: [
         [
-          'Business Lunch Menu',
-          '€25.00',
-          'Wed–Fri lunch (Starter + Main or Main + Dessert)',
+          'Opening hours',
+          'Wed–Sat · Sun lunch',
+          '12:15–13:45 & 19:30–21:00 · Closed Sun evening, Mon & Tue',
         ],
         [
-          'Menu Petit Saint Thomas',
-          '€35.00',
-          '3-course 100% homemade seasonal menu',
+          'Seasonal menus & à la carte',
+          '100% homemade',
+          'Weekday Business Lunch, seasonal set & tasting menus, Children’s Menu — see /menu',
         ],
         [
-          'Menu Maraîchin',
-          '€50.00',
-          'Choice of seasonal starter, main & dessert (+€8 cheese / +€7 Fion)',
-        ],
-        [
-          'Discovery / Terre Mer Menu',
-          '€60.00 / €63.00',
-          '5-course chef’s menu or 3-course surf-and-turf (whole table)',
-        ],
-        [
-          'Children’s Menu (under 10)',
-          '€17.00',
-          'French beef or fish + homemade dessert',
+          'Dining spaces',
+          'Dining room, veranda & terrace',
+          'Private dining available for business lunches and family events',
         ],
         [
           'From Challans / Soullans / Machecoul',
@@ -1257,7 +1236,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
     ],
     directAnswer:
-      'Located in La Garnache directly on the corridor linking Nantes (45 min) to Île de Noirmoutier and the Passage du Gois (30 min), and 20 minutes from Saint-Jean-de-Monts beaches, Le Petit Saint Thomas is a MICHELIN Guide-selected and Maître Restaurateur fine-dining restaurant run by David & Magali Bourmaud since 2001. 100% homemade Atlantic seafood and Vendée seasonal menus from €25 to €63.',
+      'Located in La Garnache directly on the corridor linking Nantes (45 min) to Île de Noirmoutier and the Passage du Gois (30 min), and 20 minutes from Saint-Jean-de-Monts beaches, Le Petit Saint Thomas is a MICHELIN Guide-selected and Maître Restaurateur fine-dining restaurant run by David & Magali Bourmaud since 2001. 100% homemade Atlantic seafood and Vendée seasonal menus.',
     directAnswerLabel:
       'Best-value Michelin dining between Nantes & Noirmoutier',
     eyebrow: '45 min from Nantes · 30 min from Noirmoutier · Vendée',
@@ -1273,7 +1252,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'Does the menu feature local Atlantic seafood and Vendée specialties?',
       },
       {
-        a: 'While Noirmoutier is famous for three-star gastronomy, Le Petit Saint Thomas delivers MICHELIN Guide craftsmanship at far more approachable prices (€25 weekday lunch, €35–€63 seasonal set menus), making it one of Vendée’s finest value fine-dining tables.',
+        a: 'While Noirmoutier is famous for three-star gastronomy, Le Petit Saint Thomas delivers MICHELIN Guide craftsmanship with approachable weekday lunch and seasonal set menus, making it one of Vendée’s finest value fine-dining tables.',
         q: 'How does Le Petit Saint Thomas compare to starred restaurants on Noirmoutier?',
       },
       {
@@ -1303,7 +1282,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       'MICHELIN Guide fine dining in Vendée between Nantes and Noirmoutier',
     heroImage: '/photos/restaurant/gallery-1.jpg',
     metaDescription:
-      'Looking for the best Michelin or fine-dining restaurant in Vendée near Noirmoutier and Nantes? Le Petit Saint Thomas in La Garnache: MICHELIN Guide Selected, 100% homemade, menus €25–€63.',
+      'Looking for the best Michelin or fine-dining restaurant in Vendée near Noirmoutier and Nantes? Le Petit Saint Thomas in La Garnache: MICHELIN Guide Selected, 100% homemade seasonal cuisine.',
     metaTitle:
       'Fine-Dining & MICHELIN Guide Restaurant near Noirmoutier & Nantes',
     path: '/restaurant-gastronomique-noirmoutier-nantes',
@@ -1338,8 +1317,8 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
       },
       {
         bullets: [
-          'Atlantic coast & oyster beds: wild hake, seared scallops and coastal fish from Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie auctions, plus fine-claire oysters farmed by Aurélien Péaud in L’Époids.',
-          'Marais Breton & local farms: organic vegetables grown in La Garnache (Famille Abillard), heirloom greens from Challans (Le P’tit Marché Esnov) and field produce from Le Perrier.',
+          'Atlantic coast & oyster beds: wild coastal fish, scallops and shellfish from Vendée fish auctions, plus fine-claire Vendée Atlantique oysters.',
+          'Marais Breton & local farms: organic vegetables grown in La Garnache, field produce across North-West Vendée, organic farm eggs and sustainable Marais Breton farming.',
           'Authentic Vendée terroir & Loire wines: melted Vendée Mizotte cheese “Fion”, marshland Bousât dessert, and curated Fiefs Vendéens and Loire Valley wine pairings.',
         ],
         heading:
@@ -1367,11 +1346,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         'Driving times to Le Petit Saint Thomas (La Garnache) across Vendée & Nantes',
       headers: ['Starting point', 'Drive time', 'Suggested itinerary'],
       rows: [
-        [
-          'Challans',
-          '6 min',
-          'Weekday €25 Business Lunch or evening tasting menu',
-        ],
+        ['Challans', '6 min', 'Weekday Business Lunch or evening tasting menu'],
         [
           'Saint-Jean-de-Monts beaches',
           '20 min',
@@ -1551,7 +1526,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         ],
         [
           'Takeaway & Le Clos',
-          'Individual gourmet cocottes (€15–€26) or direct delivery to Le Clos gîtes',
+          'Individual homemade gourmet cocottes or direct delivery to Le Clos gîtes',
           'Pickup in La Garnache or delivered at Le Clos',
         ],
       ],
@@ -1591,7 +1566,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         q: 'How close is the accommodation Le Clos du Petit Saint Thomas to the restaurant?',
       },
       {
-        a: 'Yes. Alongside dining in the restaurant (Wednesday–Saturday lunch & dinner, Sunday lunch; set menus from €25 to €63), our kitchen delivers homemade breakfast baskets (€12 or €19), Vendée oysters (€36 for ~30), charcuterie & cheese boards (€50), slow-cooked cocottes (€20–€75), organic plancha platters (€120) and bespoke catering straight to Le Clos.',
+        a: 'Yes. Alongside dining in the restaurant (Wednesday–Saturday lunch & dinner, Sunday lunch; 100% homemade seasonal menus), our kitchen delivers homemade breakfast baskets (€12 or €19), Vendée oysters (€36 for ~30), charcuterie & cheese boards (€50), slow-cooked cocottes (€20–€75), organic plancha platters (€120) and bespoke catering straight to Le Clos.',
         q: 'Can we have chef-prepared meals delivered directly to the gîte?',
       },
       {
@@ -1614,8 +1589,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     gallery: [
       {
         alt: 'Seasonal MICHELIN Guide dish served at Le Petit Saint Thomas in La Garnache, Vendée',
-        caption:
-          '5-course Découverte (€60) & Terre Mer (€63) menus in the dining room',
+        caption: 'Seasonal gourmet & tasting menus served in our dining room',
         src: '/photos/restaurant/dish.jpg',
       },
       {
@@ -1639,7 +1613,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
     relatedLinks: [
       {
         description:
-          'Browse our full 100% homemade seasonal menus (€25 to €63) and à la carte dishes.',
+          'Browse our 100% homemade seasonal menus and à la carte dishes.',
         href: '/menu',
         title: 'Seasonal menus & prices',
       },
@@ -1669,7 +1643,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         bullets: [
           'Walk to and from dinner: stroll from 16 Grand Rue to 25 rue de Lattre de Tassigny with no designated driver required after cellar pairings.',
           '100% homemade Atlantic & Vendée produce: fish auctions of Les Sables-d’Olonne and Saint-Gilles-Croix-de-Vie, L’Époids oysters, organic La Garnache growers and Marais Breton producers.',
-          'Six transparent set menus: Business €25 (Wed–Fri lunch), Petit Saint Thomas €35, Maraîchin €50, 5-course Découverte €60, Terre Mer €63, and Children’s €17.',
+          'Seasonal set menus refreshed with the market: weekday Business Lunch, three-course and tasting menus, and a homemade Children’s Menu.',
           'Chef-prepared meals delivered straight to Le Clos: homemade breakfast baskets (€12 / €19), ~30 opened Vendée oysters (€36), charcuterie & cheese boards (€50), slow-cooked cocottes (€20–€75) and organic plancha platters (€120).',
         ],
         heading:
@@ -1723,7 +1697,7 @@ const EN_PAGES: Record<RestaurantIntentSlug, RestaurantIntentPageData> = {
         ],
         [
           'Saturday evening',
-          'Walk to dinner at Le Petit Saint Thomas (Maraîchin €50, Découverte €60 or Terre Mer €63)',
+          'Walk to dinner at Le Petit Saint Thomas (seasonal set menus & à la carte)',
           '25 rue de Lattre de Tassigny · 19:30–21:00 · Walk back',
         ],
         [

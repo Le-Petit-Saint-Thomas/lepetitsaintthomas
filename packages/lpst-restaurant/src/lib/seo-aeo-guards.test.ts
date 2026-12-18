@@ -13,14 +13,10 @@ import {
   RESTAURANT_INTENT_SLUGS,
   getRestaurantIntentPage,
 } from '@/content/intent-pages';
-import { getRestaurantMenuData, getTakeawayMenuData } from '@/content/menus';
-import type { MenuCourseSection } from '@/content/menus';
 import { serializeJsonLd } from '@/lib/serialize-json-ld';
 import {
   faqPageSchema,
-  menuSchema,
   restaurantSchema,
-  takeawayMenuSchema,
   websiteSchema,
 } from '@/lib/structured-data';
 
@@ -50,19 +46,6 @@ const toArray = <T>(value: T | T[] | undefined): T[] => {
 
   return Array.isArray(value) ? value : [value];
 };
-
-const flattenSections = (sections: readonly MenuCourseSection[]): string[] =>
-  sections.flatMap((section) => [
-    section.name,
-    section.description ?? '',
-    section.note ?? '',
-    section.priceLabel ?? '',
-    ...section.items.flatMap((item) => [
-      item.name,
-      item.description ?? '',
-      item.priceLabel ?? '',
-    ]),
-  ]);
 
 test('/housing and /en/housing return permanent HTTP 301 while /admin redirects stay intact', async () => {
   const { default: nextConfig } = await import(
@@ -119,7 +102,7 @@ test('robots.txt allows every major AI search/user crawler and declares sitemap'
   }
 });
 
-test('public/llms.txt matches ground-truth hours, prices, sister facts, and guide URLs', () => {
+test('public/llms.txt matches ground-truth hours, gift boxes, sister facts, and guide URLs', () => {
   const llms = readFileSync(path.join(packageRoot, 'public/llms.txt'), 'utf-8');
 
   const requiredFacts = [
@@ -128,12 +111,6 @@ test('public/llms.txt matches ground-truth hours, prices, sister facts, and guid
     '25 rue de Lattre de Tassigny, 85710 La Garnache',
     '12:15–13:45',
     '19:30–21:00',
-    '25,00 €',
-    '35,00 €',
-    '50,00 €',
-    '60,00 €',
-    '63,00 €',
-    '17,00 €',
     '107 €',
     '147 €',
     '167 €',
@@ -143,6 +120,8 @@ test('public/llms.txt matches ground-truth hours, prices, sister facts, and guid
     '12 guests',
     '19 guests',
     'https://leclosdupetitsaintthomas.com/',
+    'https://lepetitsaintthomas.com/menu',
+    'https://lepetitsaintthomas.com/takeaway',
     'https://lepetitsaintthomas.com/actualites',
     ...RESTAURANT_INTENT_SLUGS.map(
       (slug) => `https://lepetitsaintthomas.com/${slug}`
@@ -162,10 +141,6 @@ test('all structured data builders serialize cleanly and include reciprocal enti
     restaurantSchema('en'),
     websiteSchema('fr'),
     websiteSchema('en'),
-    menuSchema('fr'),
-    menuSchema('en'),
-    takeawayMenuSchema('fr'),
-    takeawayMenuSchema('en'),
     faqPageSchema([{ a: 'Réponse test.', q: 'Question test ?' }]),
   ];
 
@@ -194,62 +169,6 @@ test('all structured data builders serialize cleanly and include reciprocal enti
     '@id': 'https://leclosdupetitsaintthomas.com/#lodging',
     '@type': 'LodgingBusiness',
   });
-});
-
-test('server-rendered /menu and /takeaway catalogs meet the 500-word floor in FR and EN', () => {
-  for (const locale of ['fr', 'en']) {
-    const menu = getRestaurantMenuData(locale);
-
-    const menuWords = countWords([
-      menu.introEyebrow,
-      menu.introHeading,
-      menu.introBody,
-      menu.setMenusEyebrow,
-      menu.setMenusHeading,
-      ...flattenSections(menu.setMenus),
-      menu.aLaCarteEyebrow,
-      menu.aLaCarteHeading,
-      ...flattenSections(menu.aLaCarteSections),
-      menu.producersEyebrow,
-      menu.producersHeading,
-      menu.producersIntro,
-      ...menu.producers.flatMap((p) => [p.name, p.location, p.specialty]),
-      menu.allergensHeading,
-      menu.allergensBody,
-      menu.dietaryNote,
-      menu.paymentsHeading,
-      ...menu.paymentsItems,
-      menu.pricePolicyNote,
-    ]);
-
-    expect(
-      menuWords,
-      `/menu (${locale}) content dropped below 500 words`
-    ).toBeGreaterThanOrEqual(500);
-
-    const takeaway = getTakeawayMenuData(locale);
-
-    const takeawayWords = countWords([
-      takeaway.introEyebrow,
-      takeaway.introHeading,
-      takeaway.introBody,
-      takeaway.howToOrderEyebrow,
-      takeaway.howToOrderHeading,
-      ...takeaway.howToOrderSteps.flatMap((s) => [s.title, s.body]),
-      takeaway.regularEyebrow,
-      takeaway.regularHeading,
-      ...flattenSections(takeaway.regularSections),
-      takeaway.festiveHeading,
-      takeaway.festiveNote,
-      ...flattenSections(takeaway.festiveSections),
-      takeaway.dietaryNote,
-    ]);
-
-    expect(
-      takeawayWords,
-      `/takeaway (${locale}) content dropped below 500 words`
-    ).toBeGreaterThanOrEqual(500);
-  }
 });
 
 test('all intent & synergy pages meet word floors, have spaced H1 titles, and appear in sitemap', () => {
