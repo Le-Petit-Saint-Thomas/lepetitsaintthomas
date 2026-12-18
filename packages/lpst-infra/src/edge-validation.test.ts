@@ -41,7 +41,7 @@ describe('refuses edge settings it does not understand', () => {
       },
     ],
   ] satisfies [string, FixtureConfiguration][]) {
-    test(`${name}`, () => {
+    test(name, () => {
       const result = run({ ...baseConfig, edge: settings });
 
       assert.notEqual(result.status, 0);

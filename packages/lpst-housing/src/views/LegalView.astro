@@ -1,0 +1,51 @@
+---
+import Footer from '@/components/astro/Footer.astro';
+import LegalPage from '@/components/astro/LegalPage.astro';
+import type { LegalSection } from '@/components/astro/LegalPage.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { getMessages, getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { pageMetadata } from '@/lib/seo';
+import { ORGANIZATION_ID, localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+  readonly namespace: 'legalPagePrivacy' | 'legalPageTerms' | 'legalPageContrat';
+  readonly path: '/privacy-policy' | '/terms-conditions' | '/contrat';
+}
+
+const { locale, namespace, path } = Astro.props;
+const t = getTranslations(locale, namespace);
+const sections: readonly LegalSection[] = getMessages(locale)[namespace].sections;
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  imageAlt: t('metaTitle'),
+  locale,
+  path,
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: locale === 'en' ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, path) },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': ORGANIZATION_ID }}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <LegalPage
+    locale={locale}
+    title={t('title')}
+    lastUpdate={t('lastUpdateDate')}
+    intro={t('intro')}
+    sections={sections}
+  />
+  <Footer locale={locale} />
+</BaseLayout>

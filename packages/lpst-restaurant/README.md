@@ -1,14 +1,14 @@
 # Le Petit Saint Thomas — Website
 
-Bilingual (FR/EN) Next.js 16 site for **Le Petit Saint Thomas**, a MICHELIN Guide-selected / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `packages/lpst-housing`; its former `/admin` backoffice now lives in `packages/lpst-admin` (admin.lepetitsaintthomas.com).
+Bilingual (FR/EN) Astro 7 site for **Le Petit Saint Thomas**, a MICHELIN Guide-selected / Maître Restaurateur gastronomic restaurant and wine bar in La Garnache, Vendée. Canonical domain: [lepetitsaintthomas.com](https://lepetitsaintthomas.com). Sister site of the gîte, `packages/lpst-housing`; its former `/admin` backoffice now lives in `packages/lpst-admin` (admin.lepetitsaintthomas.com).
 
 ## Stack
 
-- **Framework:** Next.js 16.2 (App Router, React 19, TypeScript)
-- **i18n:** next-intl 4 — French (default) at `/`, English at `/en` (`localePrefix: as-needed`)
+- **Framework:** Astro 7 (islands-first SSR on Cloudflare Workers) + React 19 interactive islands + Effect v4 server layer (`lpst-web-server`)
+- **i18n:** custom FR/EN routing & typed catalogs (`src/i18n/`) — French (default) at `/`, English at `/en`
 - **Styling:** Tailwind CSS v4; shared brand UI primitives from `lpst-ui` (`packages/lpst-ui`)
-- **Animations:** framer-motion; smooth scroll via Lenis
-- **Data:** SWR + axios via `lpst-api-hooks` (`packages/lpst-api-hooks`) against the backend API (`packages/lpst-server`)
+- **Animations:** framer-motion (interactive islands); smooth scroll via Lenis
+- **Data:** Effect v4 `/api/*` Worker endpoints (`src/pages/api/`) backed by `lpst-server`
 - **Menus:** PDF rendering via react-pdf / pdfjs-dist (see `AGENTS.md` for the `pdfjs-dist` sharp edge)
 - **Analytics:** GA4 (gtag.js), consent-gated via vanilla-cookieconsent; Core Web Vitals reported with attribution (`src/lib/web-vitals.ts`)
 
@@ -28,7 +28,7 @@ Localized — French at the root, English under `/en`.
 
 ### Admin
 
-The `/admin` backoffice moved to `packages/lpst-admin` (admin.lepetitsaintthomas.com). This app's `next.config.mjs` permanently redirects `/admin` and `/admin/:path*` there, query strings preserved — the backend's OAuth callback relies on that until `ADMIN_CLIENT_URL` is set on the backend box.
+The `/admin` backoffice moved to `packages/lpst-admin` (admin.lepetitsaintthomas.com). This app's Astro middleware (`src/server/redirects.ts`) permanently redirects `/admin` and `/admin/*` there, query strings preserved.
 
 ## Content & i18n
 
@@ -37,53 +37,44 @@ The `/admin` backoffice moved to `packages/lpst-admin` (admin.lepetitsaintthomas
 
 ## Tests
 
-`bun run test` runs Vitest in the Node environment. Tests live beside the helpers and i18n configuration they exercise; `bun run test:watch` watches them during development.
+`bun run test` runs the colocated Bun test suites; `bun run test:watch` watches them during development.
 
 - `bun run test:i18n` — `src/i18n/messages-parity.test.ts` checks FR/EN keys in the base catalogs and every namespace.
-- `bun run test:arrival-date` — `src/lib/arrival-date.test.mjs` covers the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. `vitest.config.mts` starts workers with `TZ=America/New_York`: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. The cases also exercise London and Kiritimati devices and both daylight-saving transitions.
-- `bun run test:runtime` — `src/lib/serialize-json-ld.test.mjs` verifies that JSON-LD data cannot close its script element.
+- `bun run test:arrival-date` — `src/lib/arrival-date.test.mjs` covers the helper that turns the picked civil day + time slot into the ISO instant the booking API receives. The test script runs with `TZ=America/New_York`: the slot is a **Europe/Paris** wall-clock time and must resolve identically whatever the visitor's device timezone is. The cases also exercise London and Kiritimati devices and both daylight-saving transitions.
 
 ## SEO
 
-JSON-LD structured data (`src/lib/structured-data.ts`), `src/app/sitemap.ts` (entries stamped with `lastModified`), `src/app/robots.ts`. Site-wide constants live in `src/config/{site,seo}.ts`. The committed `Caddyfile` serves the canonical apex host with security headers and 301s `www` to apex.
+JSON-LD structured data (`src/lib/structured-data.ts`), `src/pages/sitemap.xml.ts` (entries stamped with `lastModified`), `src/pages/robots.txt.ts`. Site-wide constants live in `src/config/{site,seo}.ts`. The committed `Caddyfile` redirects `www` to the canonical apex host served by Cloudflare Workers.
 
 ## Development
 
 Requires Node 26 and the Bun version in the root `.bun-version`; dependencies install from the repository root with `bun install`.
 
 ```bash
-bun install       # from the repo root
-bun run dev           # from this directory — http://localhost:3000
-bun run test          # all colocated Vitest suites
+bun install           # from the repo root
+bun run dev           # from this directory — http://localhost:4321
+bun run test          # all colocated test suites
 bun run test:watch    # watch the suites
 bun run test:i18n     # FR/EN message-key parity
-bun run build         # Production build
-bun run analyze       # Build with the bundle analyzer
+bun run build         # Production Cloudflare Worker build
 ```
 
-Environment is committed: `.env.development` / `.env.production` set `NEXT_PUBLIC_API_URL` (backend base URL — the build fails if unset, see `packages/lpst-api-hooks/src/config/api.ts`) and `NEXT_PUBLIC_MEASUREMENT_ID` (GA4). Booking features need the backend running locally (`bun nx run lpst-server:start:dev`).
+Environment defaults live in `.env.development` / `.env.production` (`PUBLIC_API_URL`, `PUBLIC_MEASUREMENT_ID`, `PUBLIC_TURNSTILE_SITE_KEY`) and are overridden at runtime via Cloudflare Worker bindings in `packages/lpst-infra/src/workers.stack.ts`. Booking features need the backend running locally (`bun nx run lpst-server:start:dev`).
 
 ## Deployment
 
-Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this site builds its image (`packages/lpst-infra/docker/web.Dockerfile`), deploys it and checks its public address. See the root README.
-
-```bash
-docker compose up app --build   # local production-like container
-```
-
-`NEXT_PUBLIC_API_URL` is baked into the image at build time (compose arg, default `https://api.lepetitsaintthomas.com`).
+Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this site deploys `packages/lpst-infra/src/restaurant.stack.ts` to Cloudflare Workers via Alchemy and checks its public address. See the root README.
 
 ## Project structure
 
 ```
 src/
-  app/[locale]/(site)/  # public localized pages
-  components/           # nav, footer, page sections, pdfViewer (shared ui primitives live in packages/lpst-ui)
-  config/               # site.ts, seo.ts (API base URL comes from lpst-api-hooks)
-  hooks/                # newsletter subscription + window hooks (shared SWR data hooks live in packages/lpst-api-hooks)
-  i18n/                 # next-intl routing, request config + message parity test
+  pages/                # Astro routes (FR at /, EN at /en, /api/* Effect v4 endpoints)
+  views/                # Shared Astro page views (pure HTML + hydrated interactive islands)
+  components/           # Astro static sections (`astro/`) + interactive React islands
+  config/               # site.ts, seo.ts
+  i18n/                 # FR/EN catalogs, locale helpers + message parity test
   lib/                  # structured data, web vitals, utilities + colocated tests
+  server/               # Effect v4 runtime config, redirects, and API handlers
 messages/{fr,en}/       # per-namespace UI strings (JSON)
-make/                   # Make.com scenario blueprint (PayPal gift-card flow)
-vitest.config.mts       # Node test environment, including non-Paris TZ
 ```

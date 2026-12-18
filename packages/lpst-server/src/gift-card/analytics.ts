@@ -1,6 +1,10 @@
 // Pure Year-over-Year analytics for gift card ("bon cadeau") orders:
 // Europe/Paris calendar day bucketing, safe comparison-year alignment
 // (including Feb 29 leap years), coffret normalization, and KPI deltas.
+import { DateTime } from 'effect';
+
+import { isJsonNumber, isJsonString } from '#app/http.ts';
+import type { JsonValue } from '#app/http.ts';
 import { isCalendarDate } from '#shared/fields.ts';
 
 export const GIFT_CARD_STATUSES = ['valid', 'refunded', 'invalid', 'test'] as const;
@@ -29,12 +33,12 @@ const FRENCH_SHORT_DAY = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
 });
 
-const CANONICAL_COFFRETS: Readonly<Record<string, string>> = {
-  'coffret decouverte': 'Coffret Découverte',
-  'coffret maraichin': 'Coffret Maraîchin',
-  'coffret saint thomas': 'Coffret Saint Thomas',
-  'coffret sur mesure': 'Coffret Sur Mesure',
-};
+const CANONICAL_COFFRETS = new Map<string, string>([
+  ['coffret decouverte', 'Coffret Découverte'],
+  ['coffret maraichin', 'Coffret Maraîchin'],
+  ['coffret saint thomas', 'Coffret Saint Thomas'],
+  ['coffret sur mesure', 'Coffret Sur Mesure'],
+]);
 
 /** Lowercases, trims, collapses spaces, and strips diacritics for matching. */
 export const normalizeKey = (value: string): string =>
@@ -57,15 +61,15 @@ export const normalizeCoffretType = (raw: string | null | undefined): string => 
     return 'Autre';
   }
 
-  return CANONICAL_COFFRETS[normalizeKey(trimmed)] ?? trimmed;
+  return CANONICAL_COFFRETS.get(normalizeKey(trimmed)) ?? trimmed;
 };
 
 /**
  * Parses an amount in euros (number or string like `"147.00"`, `"147,00"`,
  * `"\t110.00"`, `"-167.00"`, `"167 €"`) into integer cents.
  */
-export const parseAmountToCents = (raw: unknown): number | undefined => {
-  if (typeof raw === 'number') {
+export const parseAmountToCents = (raw: JsonValue | undefined): number | undefined => {
+  if (isJsonNumber(raw)) {
     if (!Number.isFinite(raw) || Math.abs(raw) > 100_000) {
       return undefined;
     }
@@ -73,7 +77,7 @@ export const parseAmountToCents = (raw: unknown): number | undefined => {
     return Math.round(raw * 100);
   }
 
-  if (typeof raw !== 'string') {
+  if (!isJsonString(raw)) {
     return undefined;
   }
 
@@ -115,9 +119,13 @@ export const toParisDay = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
-const parseIsoParts = (
-  iso: string
-): { readonly day: number; readonly month: number; readonly year: number } => {
+interface IsoParts {
+  readonly day: number;
+  readonly month: number;
+  readonly year: number;
+}
+
+const parseIsoParts = (iso: string): IsoParts => {
   const [year = 0, month = 1, day = 1] = iso.split('-').map(Number);
 
   return { day, month, year };
@@ -144,7 +152,7 @@ export const expandCalendarDays = (from: string, to: string): string[] => {
   const days: string[] = [];
 
   for (let current = Date.parse(`${from}T00:00:00.000Z`); current <= end; current += MS_PER_DAY) {
-    days.push(new Date(current).toISOString().slice(0, 10));
+    days.push(DateTime.formatIsoDateUtc(DateTime.makeUnsafe(current)));
   }
 
   return days;
@@ -153,8 +161,16 @@ export const expandCalendarDays = (from: string, to: string): string[] => {
 const shortFrenchLabel = (iso: string): string => {
   const { day, month, year } = parseIsoParts(iso);
 
-  return FRENCH_SHORT_DAY.format(new Date(Date.UTC(year, month - 1, day)));
+  return FRENCH_SHORT_DAY.format(
+    DateTime.toDate(DateTime.makeUnsafe(Date.UTC(year, month - 1, day)))
+  );
 };
+
+const utcStartOfBufferedDay = (iso: string): Date =>
+  DateTime.toDate(DateTime.makeUnsafe(Date.parse(`${iso}T00:00:00.000Z`) - MS_PER_DAY));
+
+const utcEndOfBufferedDay = (iso: string): Date =>
+  DateTime.toDate(DateTime.makeUnsafe(Date.parse(`${iso}T23:59:59.999Z`) + MS_PER_DAY));
 
 export interface AnalyticsWindow {
   readonly compareFrom: string;
@@ -186,17 +202,14 @@ export const resolveAnalyticsWindow = (
   const compareTo = shiftEndpoint(to, yearDelta);
   const currentDays = expandCalendarDays(from, to);
 
-  const utcStart = (iso: string): Date => new Date(Date.parse(`${iso}T00:00:00.000Z`) - MS_PER_DAY);
-  const utcEnd = (iso: string): Date => new Date(Date.parse(`${iso}T23:59:59.999Z`) + MS_PER_DAY);
-
   return {
     compareFrom,
     compareTo,
-    compareUtcEnd: utcEnd(compareTo),
-    compareUtcStart: utcStart(compareFrom),
+    compareUtcEnd: utcEndOfBufferedDay(compareTo),
+    compareUtcStart: utcStartOfBufferedDay(compareFrom),
     currentDays,
-    currentUtcEnd: utcEnd(to),
-    currentUtcStart: utcStart(from),
+    currentUtcEnd: utcEndOfBufferedDay(to),
+    currentUtcStart: utcStartOfBufferedDay(from),
     daysCount: currentDays.length,
     from,
     to,
@@ -218,22 +231,22 @@ export interface GiftCardGlobalMeta {
   readonly totalValidCards: number;
 }
 
-export interface GiftCardPeriodTotals {
+export type GiftCardPeriodTotals = {
   readonly averageCents: number;
   readonly count: number;
   readonly volumeCents: number;
-}
+};
 
-export interface GiftCardDelta {
+export type GiftCardDelta = {
   readonly averageDeltaCents: number;
   readonly averageDeltaPct: number | null;
   readonly countDelta: number;
   readonly countDeltaPct: number | null;
   readonly volumeDeltaCents: number;
   readonly volumeDeltaPct: number | null;
-}
+};
 
-export interface GiftCardDailyPoint {
+export type GiftCardDailyPoint = {
   readonly compareCount: number;
   readonly compareCumulativeCents: number;
   readonly compareDate: string | null;
@@ -244,9 +257,9 @@ export interface GiftCardDailyPoint {
   readonly currentVolumeCents: number;
   readonly dayIndex: number;
   readonly label: string;
-}
+};
 
-export interface GiftCardCoffretComparison {
+export type GiftCardCoffretComparison = {
   readonly coffretType: string;
   readonly compareCount: number;
   readonly compareVolumeCents: number;
@@ -255,9 +268,9 @@ export interface GiftCardCoffretComparison {
   readonly currentVolumeCents: number;
   readonly volumeDeltaCents: number;
   readonly volumeDeltaPct: number | null;
-}
+};
 
-export interface GiftCardAnalyticsResponse {
+export type GiftCardAnalyticsResponse = {
   readonly byCoffret: readonly GiftCardCoffretComparison[];
   readonly comparison: GiftCardPeriodTotals;
   readonly current: GiftCardPeriodTotals;
@@ -278,7 +291,7 @@ export interface GiftCardAnalyticsResponse {
     readonly from: string;
     readonly to: string;
   };
-}
+};
 
 const percentDelta = (current: number, baseline: number): number | null =>
   baseline === 0 ? null : Math.round(((current - baseline) / baseline) * 1000) / 10;

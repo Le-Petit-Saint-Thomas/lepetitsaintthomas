@@ -1,0 +1,64 @@
+---
+interface Props {
+  readonly align?: 'left' | 'center' | 'right';
+  readonly amount?: number;
+  readonly as?: 'h1' | 'h2' | 'h3';
+  readonly class?: string;
+  readonly delay?: number;
+  readonly duration?: number;
+  readonly stagger?: number;
+  readonly text: string;
+}
+
+const {
+  align = 'center',
+  amount = 0.4,
+  as = 'h2',
+  class: className = '',
+  delay = 0,
+  duration = 1.2,
+  stagger = 0.08,
+  text,
+} = Astro.props;
+
+const Tag = as;
+const alignClass =
+  align === 'left'
+    ? 'text-left'
+    : align === 'right'
+      ? 'text-right'
+      : 'text-center';
+
+const headingClass =
+  `block w-full font-serif italic font-normal text-foreground text-[34px] leading-[1.05] md:text-[52px] lg:text-[64px] ${alignClass} ${className}`.trim();
+
+const words = text.split(/\s+/u).filter(Boolean);
+const containerStyle =
+  duration !== 1.2 ? `--reveal-dur:${duration}s;` : undefined;
+---
+
+<Tag
+  class={headingClass}
+  data-reveal="blur-words"
+  data-reveal-amount={String(amount)}
+  style={containerStyle}
+>
+  {
+    words.map((word, index) => {
+      const wordDelay = Number((delay + index * stagger).toFixed(3));
+
+      return (
+        <>
+          <span
+            data-blur-word
+            class="inline-block"
+            style={`--blur-delay:${wordDelay}s;`}
+          >
+            {word}
+          </span>
+          {index < words.length - 1 ? ' ' : ''}
+        </>
+      );
+    })
+  }
+</Tag>

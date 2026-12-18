@@ -1,0 +1,284 @@
+---
+import SlideUnderline from '@/components/astro/SlideUnderline.astro';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath, routing, switchLocalePath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly currentPath: string;
+  readonly locale: Locale;
+}
+
+const { currentPath, locale } = Astro.props;
+const content = getContent(locale);
+const tn = getTranslations(locale, 'nav');
+
+const restaurantUrl =
+  locale === 'en'
+    ? 'https://lepetitsaintthomas.com/en'
+    : 'https://lepetitsaintthomas.com/';
+---
+
+<div
+  data-housing-nav
+  data-open="false"
+  data-open-label={tn('openMenu')}
+  data-close-label={tn('closeMenu')}
+>
+  <div
+    data-nav-scrim
+    aria-hidden="true"
+    transition:name="housing-nav-scrim"
+    transition:animate="none"
+    class="pointer-events-none fixed inset-x-0 top-0 z-20 h-[120px] bg-gradient-to-b from-black/40 to-transparent transition-[opacity,transform] duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[160px]"
+  >
+  </div>
+
+  <nav
+    data-nav-bar
+    aria-label={tn('primaryAria')}
+    transition:name="housing-nav-bar"
+    transition:animate="none"
+    class="text-cream fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] transition-transform duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[100px] md:px-[50px] md:py-[30px]"
+  >
+    <a
+      href={localizedPath(locale, '/')}
+      aria-label={tn('homeAria')}
+      class="flex h-[26px] items-center gap-[5px] md:h-[40px] md:gap-[10px]"
+      data-nav-close-trigger
+    >
+      <span class="relative block h-[26px] md:h-[40px]">
+        <img
+          data-logo-light
+          src="/logos/logo-white.svg"
+          alt="Le Clos du Petit Saint Thomas"
+          width="317"
+          height="107"
+          decoding="async"
+          class="block h-full w-auto opacity-100 transition-opacity duration-500"
+        />
+        <img
+          data-logo-dark
+          src="/logos/logo-ink.svg"
+          alt=""
+          aria-hidden="true"
+          width="317"
+          height="107"
+          decoding="async"
+          class="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500"
+        />
+      </span>
+    </a>
+
+    <div
+      data-nav-controls
+      class="flex items-center gap-[12px] md:gap-[20px]"
+    >
+      <a
+        href={restaurantUrl}
+        aria-label={tn('restaurantAria')}
+        data-nav-close-trigger
+        class="hidden font-sans text-[12px] leading-[12px] font-semibold tracking-[0.02em] uppercase md:flex lg:text-[14px]"
+      >
+        <SlideUnderline>{tn('restaurant')}</SlideUnderline>
+      </a>
+
+      <span
+        aria-hidden="true"
+        class="hidden h-[14px] w-px bg-current opacity-30 md:block md:h-[16px]"
+      ></span>
+
+      <div class="flex items-center gap-[6px]">
+        {
+          routing.locales.map((loc, i) => (
+            <span class="flex items-center gap-[6px]">
+              {i > 0 ? (
+                <span aria-hidden="true" class="opacity-40">
+                  /
+                </span>
+              ) : null}
+              <a
+                href={switchLocalePath(currentPath, loc)}
+                hreflang={loc}
+                aria-label={loc === 'fr' ? 'Français' : 'English'}
+                aria-current={loc === locale ? 'true' : undefined}
+                class={`cursor-pointer font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity lg:text-[14px] ${
+                  loc === locale
+                    ? 'opacity-100'
+                    : 'opacity-50 hover:opacity-100'
+                }`}
+              >
+                {loc}
+              </a>
+            </span>
+          ))
+        }
+      </div>
+
+      <span
+        aria-hidden="true"
+        class="h-[14px] w-px bg-current opacity-30 md:h-[16px]"
+      ></span>
+
+      <a
+        href={localizedPath(locale, '/book')}
+        data-nav-close-trigger
+        class="flex items-center border border-current px-[11px] py-[7px] transition-colors duration-300 hover:bg-current/10 md:px-[16px] md:py-[9px]"
+      >
+        <span
+          class="font-sans text-[12px] leading-[12px] font-semibold tracking-[0.02em] uppercase lg:text-[14px]"
+        >
+          {tn('bookNow')}
+        </span>
+      </a>
+
+      <button
+        type="button"
+        data-nav-toggle
+        aria-label={tn('openMenu')}
+        aria-expanded="false"
+        aria-controls="primary-menu"
+        class="relative h-[30px] w-[40px] cursor-pointer"
+      >
+        <span
+          data-bar-top
+          aria-hidden="true"
+          class="absolute block h-px origin-center bg-current"
+          style="left:9px;top:14.5px;width:22px;"
+        ></span>
+        <span
+          data-bar-bottom
+          aria-hidden="true"
+          class="absolute block h-px origin-center bg-current"
+          style="left:9px;top:14.5px;width:22px;"
+        ></span>
+      </button>
+    </div>
+  </nav>
+
+  <button
+    type="button"
+    data-nav-backdrop
+    aria-label={tn('closeMenu')}
+    tabindex="-1"
+    aria-hidden="true"
+    class="pointer-events-none fixed inset-0 z-20 border-0 bg-transparent p-0 opacity-0 transition-opacity duration-500"
+  >
+  </button>
+
+  <aside
+    id="primary-menu"
+    data-nav-drawer
+    data-lenis-prevent
+    aria-label={tn('siteNavAria')}
+    aria-hidden="true"
+    inert
+    class="bg-cream text-ink fixed inset-y-0 right-0 z-20 flex w-full max-w-[600px] translate-x-full flex-col items-center justify-center px-[30px] pt-[100px] pb-[50px] transition-transform duration-500 md:px-[50px] md:py-[50px]"
+  >
+    <div
+      class="flex h-full w-full max-w-[500px] flex-col items-center justify-between gap-[10px] md:gap-[10px]"
+    >
+      <div
+        class="flex w-full flex-col items-start gap-0 md:flex-1 md:flex-row md:items-center md:justify-center"
+      >
+        <div
+          class="flex w-full flex-col-reverse gap-[30px] md:flex-row md:items-start md:gap-0"
+        >
+          <section class="flex w-full flex-col items-start gap-[20px] md:hidden">
+            <p
+              class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em]"
+            >
+              {tn('restaurant')}
+            </p>
+            <ul class="flex flex-col items-start gap-[15px]">
+              <li>
+                <a
+                  href={restaurantUrl}
+                  aria-label={tn('restaurantAria')}
+                  data-nav-close-trigger
+                  class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase"
+                >
+                  <SlideUnderline>{tn('restaurantName')}</SlideUnderline>
+                </a>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            class="flex w-full flex-col items-start gap-[20px] md:w-1/2"
+          >
+            <p
+              class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em] lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]"
+            >
+              {tn('housings')}
+            </p>
+            <ul class="flex flex-col items-start gap-[15px]">
+              {
+                content.housings.map((h) => (
+                  <li>
+                    <a
+                      href={localizedPath(locale, h.href)}
+                      data-nav-close-trigger
+                      class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+                    >
+                      <SlideUnderline>
+                        {h.footerName ?? h.name}
+                      </SlideUnderline>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </section>
+
+          <section
+            class="flex w-full flex-col items-start gap-[20px] md:w-1/2"
+          >
+            <p
+              class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em] lg:text-[14px] lg:leading-[19.6px] lg:tracking-[-0.04em]"
+            >
+              {tn('menu')}
+            </p>
+            <ul
+              class="flex flex-col items-start gap-[10px] md:gap-[14px]"
+            >
+              {
+                content.sitemapLinks.map((l) => (
+                  <li>
+                    <a
+                      href={localizedPath(locale, l.href)}
+                      data-nav-close-trigger
+                      class="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+                    >
+                      <SlideUnderline>{l.label}</SlideUnderline>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <div
+        class="flex w-full flex-col items-stretch gap-[16px] md:gap-[20px]"
+      >
+        <div class="flex w-full flex-col items-start gap-[10px]">
+          <p
+            class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em] lg:text-[14px] lg:leading-[19.6px]"
+          >
+            {tn('stayConnected')}
+          </p>
+          <a
+            href={content.contact.emailHref}
+            data-nav-close-trigger
+            class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+          >
+            <SlideUnderline>{content.contact.email}</SlideUnderline>
+          </a>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>

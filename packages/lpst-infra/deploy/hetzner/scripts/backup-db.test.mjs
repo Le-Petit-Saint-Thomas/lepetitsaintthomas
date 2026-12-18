@@ -199,7 +199,10 @@ test('backups serialize with deployments and configuration through the shared lo
     spawnSync('flock', ['-n', `${f.root}/deploy.lock`, 'true']).status,
     0
   );
-  const deploy = f.start('deploy-service.sh', ['admin', image('admin', 'a')]);
+  const deploy = f.start('deploy-service.sh', [
+    'backend',
+    image('backend', 'a'),
+  ]);
   const config = f.start('apply-config.sh', [await stage(f)]);
 
   const results = await Promise.all([

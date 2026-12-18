@@ -1,8 +1,14 @@
-import type { GiftCardDailyPoint } from 'lpst-api-hooks/types';
+import * as DateTime from 'effect/DateTime';
 
-export type ChartMode = 'cumulative' | 'volume' | 'count';
+import type {
+  GiftCardChartMode,
+  GiftCardDailyPoint,
+  GiftCardPresetId,
+} from '../domain/models.ts';
 
-export type PeriodPresetId = 'mtd' | 'last30' | 'ytd';
+export type ChartMode = GiftCardChartMode;
+
+export type PeriodPresetId = GiftCardPresetId;
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral';
 
@@ -99,7 +105,7 @@ const FR_FULL_DATE_FORMATTER = new Intl.DateTimeFormat('fr-FR', {
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 /** Today's calendar date (`YYYY-MM-DD`) in Europe/Paris regardless of host TZ. */
-export const parisTodayIso = (now: Date = new Date()): string => {
+export const parisTodayIso = (now: Date): string => {
   const parts = PARIS_ISO_FORMATTER.formatToParts(now);
   let year = '1970';
   let month = '01';
@@ -135,7 +141,9 @@ export const yearOfIso = (iso: string): number => parseIsoDateParts(iso).year;
 /** Shift a `YYYY-MM-DD` calendar day by `deltaDays` using pure UTC date math. */
 export const shiftIsoDays = (iso: string, deltaDays: number): string => {
   const { day, month, year } = parseIsoDateParts(iso);
-  const shifted = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  const shifted = DateTime.toDate(
+    DateTime.makeUnsafe(Date.UTC(year, month - 1, day + deltaDays))
+  );
 
   return formatIsoDateParts(
     shifted.getUTCFullYear(),
@@ -161,17 +169,6 @@ export const isValidAnalyticsRange = (from: string, to: string): boolean => {
 
   return countIsoDays(from, to) <= MAX_ANALYTICS_RANGE_DAYS;
 };
-
-/** Local-midnight `Date` for binding an ISO day string to `DateField`. */
-export const isoToLocalDate = (iso: string): Date => {
-  const { day, month, year } = parseIsoDateParts(iso);
-
-  return new Date(year, month - 1, day);
-};
-
-/** Local `Date` from `DateField` back to a `YYYY-MM-DD` string. */
-export const localDateToIso = (date: Date): string =>
-  formatIsoDateParts(date.getFullYear(), date.getMonth() + 1, date.getDate());
 
 export const defaultCompareYear = (fromIso: string): number =>
   yearOfIso(fromIso) - 1;
@@ -211,42 +208,36 @@ export const buildAvailableCompareYears = (
   return years;
 };
 
+const PRESET_RESOLVERS: Readonly<
+  Record<PeriodPresetId, (todayIso: string) => DateRange>
+> = {
+  last30: (todayIso) => ({
+    from: shiftIsoDays(todayIso, -29),
+    to: todayIso,
+  }),
+  mtd: (todayIso) => {
+    const { month, year } = parseIsoDateParts(todayIso);
+
+    return {
+      from: formatIsoDateParts(year, month, 1),
+      to: todayIso,
+    };
+  },
+  ytd: (todayIso) => {
+    const { year } = parseIsoDateParts(todayIso);
+
+    return {
+      from: formatIsoDateParts(year, 1, 1),
+      to: todayIso,
+    };
+  },
+};
+
 /** Compute a preset's `[from, to]` range anchored to Europe/Paris `todayIso`. */
 export const resolvePeriodPreset = (
   presetId: PeriodPresetId,
   todayIso: string
-): DateRange => {
-  const { month, year } = parseIsoDateParts(todayIso);
-
-  switch (presetId) {
-    case 'mtd': {
-      return {
-        from: formatIsoDateParts(year, month, 1),
-        to: todayIso,
-      };
-    }
-
-    case 'last30': {
-      return {
-        from: shiftIsoDays(todayIso, -29),
-        to: todayIso,
-      };
-    }
-
-    case 'ytd': {
-      return {
-        from: formatIsoDateParts(year, 1, 1),
-        to: todayIso,
-      };
-    }
-
-    default: {
-      const exhaustive: never = presetId;
-
-      return exhaustive;
-    }
-  }
-};
+): DateRange => PRESET_RESOLVERS[presetId](todayIso);
 
 export const detectActivePreset = (
   range: DateRange,
@@ -266,7 +257,7 @@ export const detectActivePreset = (
 const isoToUtcDate = (iso: string): Date => {
   const { day, month, year } = parseIsoDateParts(iso);
 
-  return new Date(Date.UTC(year, month - 1, day));
+  return DateTime.toDate(DateTime.makeUnsafe(Date.UTC(year, month - 1, day)));
 };
 
 export const formatFrenchDayShort = (iso: string): string =>
@@ -330,10 +321,7 @@ export const formatEur = (
 ): string => {
   const euros = cents / 100;
 
-  const showDecimals =
-    options?.decimals === undefined
-      ? Math.round(cents) % 100 !== 0
-      : options.decimals;
+  const showDecimals = options?.decimals ?? Math.round(cents) % 100 !== 0;
 
   const formatted = showDecimals
     ? FR_DEC_2_FORMATTER.format(euros)
@@ -485,39 +473,27 @@ export const computeAxisTickIndices = (
   return indices;
 };
 
+const MODE_VALUE_EXTRACTORS: Readonly<
+  Record<ChartMode, (point: GiftCardDailyPoint) => ModePairValue>
+> = {
+  count: (point) => ({
+    compare: point.compareCount,
+    current: point.currentCount,
+  }),
+  cumulative: (point) => ({
+    compare: point.compareCumulativeCents / 100,
+    current: point.currentCumulativeCents / 100,
+  }),
+  volume: (point) => ({
+    compare: point.compareVolumeCents / 100,
+    current: point.currentVolumeCents / 100,
+  }),
+};
+
 export const valueForMode = (
   point: GiftCardDailyPoint,
   mode: ChartMode
-): ModePairValue => {
-  switch (mode) {
-    case 'cumulative': {
-      return {
-        compare: point.compareCumulativeCents / 100,
-        current: point.currentCumulativeCents / 100,
-      };
-    }
-
-    case 'volume': {
-      return {
-        compare: point.compareVolumeCents / 100,
-        current: point.currentVolumeCents / 100,
-      };
-    }
-
-    case 'count': {
-      return {
-        compare: point.compareCount,
-        current: point.currentCount,
-      };
-    }
-
-    default: {
-      const exhaustive: never = mode;
-
-      return exhaustive;
-    }
-  }
-};
+): ModePairValue => MODE_VALUE_EXTRACTORS[mode](point);
 
 export const findPeakPoint = (
   points: readonly GiftCardDailyPoint[],
@@ -562,6 +538,9 @@ export const formatChartAxisLabel = (
   return String(parseIsoDateParts(isoDate).day);
 };
 
+const clampNumber = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
+
 /**
  * Separates two Y coordinates by at least `minGap` within `[minY, maxY]` so
  * right-edge cumulative callouts never collide when totals are close.
@@ -573,19 +552,18 @@ export const separateLabelPairY = (
   maxY: number,
   minGap = 15
 ): SeparatedLabelPairY => {
-  const clamp = (value: number) => Math.min(maxY, Math.max(minY, value));
-  let first = clamp(primaryY);
-  let second = clamp(secondaryY);
+  let first = clampNumber(primaryY, minY, maxY);
+  let second = clampNumber(secondaryY, minY, maxY);
 
   if (Math.abs(first - second) < minGap) {
     const mid = (first + second) / 2;
 
     if (first <= second) {
-      first = clamp(mid - minGap / 2);
-      second = clamp(first + minGap);
+      first = clampNumber(mid - minGap / 2, minY, maxY);
+      second = clampNumber(first + minGap, minY, maxY);
     } else {
-      second = clamp(mid - minGap / 2);
-      first = clamp(second + minGap);
+      second = clampNumber(mid - minGap / 2, minY, maxY);
+      first = clampNumber(second + minGap, minY, maxY);
     }
   }
 

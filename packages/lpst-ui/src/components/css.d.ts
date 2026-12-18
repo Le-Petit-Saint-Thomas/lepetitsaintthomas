@@ -1,3 +1,3 @@
-// The Next.js apps consuming this lib handle CSS imports natively (via the
-// `next` type declarations); this shim keeps the lib's standalone `tsc` green.
+// The Vite/Astro apps consuming this lib handle CSS imports natively;
+// this shim keeps the lib's standalone typecheck green.
 declare module '*.css';

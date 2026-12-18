@@ -18,20 +18,14 @@ import { fileURLToPath } from 'node:url';
 const runtime = fileURLToPath(new URL('../', import.meta.url));
 
 const repositories = {
-  admin: 'lepetitsaintthomas/web-admin',
   backend: 'lepetitsaintthomas/backend',
-  housing: 'lepetitsaintthomas/web-housing',
-  restaurant: 'lepetitsaintthomas/web-restaurant',
 };
 
 const image = (service, digit) =>
-  `${repositories[service]}@sha256:${digit.repeat(64)}`;
+  `${repositories[service] ?? `lepetitsaintthomas/web-${service}`}@sha256:${digit.repeat(64)}`;
 
 const previous = {
-  ADMIN_IMAGE: image('admin', '3'),
   BACKEND_IMAGE: image('backend', '1'),
-  HOUSING_IMAGE: image('housing', '4'),
-  RESTAURANT_IMAGE: image('restaurant', '2'),
 };
 
 const refsText = (refs) =>
@@ -94,7 +88,7 @@ if (COMMAND === 'docker') {
     appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
     if (args[1] === 'ls' && args.includes('--quiet')) {
       if (process.env.FAKE_CONTAINER_LIST_FAILURE) process.exit(1);
-      for (const service of ['backend', 'restaurant', 'admin', 'housing']) {
+      for (const service of ['backend']) {
         process.stdout.write('current-' + service + '\\n');
       }
       const extra = JSON.parse(process.env.FAKE_EXTRA_CONTAINER_IMAGES || '[]');
@@ -192,7 +186,7 @@ if (COMMAND === 'docker') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify({ command: 'upload-complete' }) + '\\n');
 } else if (COMMAND === 'curl') {
   appendFileSync(process.env.FAKE_CALLS, JSON.stringify(record) + '\\n');
-  const services = { 'http://127.0.0.1:4000/health': 'backend', 'http://127.0.0.1:3000/': 'restaurant', 'http://127.0.0.1:3001/': 'admin', 'http://127.0.0.1:3002/': 'housing' };
+  const services = { 'http://127.0.0.1:4000/health': 'backend' };
   const service = services[args.at(-1)];
   if (!service) process.exit(96);
   const filename = path.join(root, 'state', 'active-' + service);
@@ -252,13 +246,7 @@ const fixture = async (t, { sourceDirectory = runtime } = {}) => {
     await mkdir(path.join(root, name), { recursive: true });
   }
 
-  for (const service of [
-    'backend',
-    'postgres',
-    'restaurant',
-    'admin',
-    'housing',
-  ]) {
+  for (const service of ['backend', 'postgres']) {
     await writeFile(
       path.join(root, 'env', `${service}.env`),
       'FIXTURE_ONLY=not-a-secret\n'

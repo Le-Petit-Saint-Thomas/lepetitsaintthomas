@@ -1,5 +1,5 @@
 const containsControl = (value: string): boolean =>
-  [...value].some((character) => {
+  Array.from(value).some((character) => {
     const code = character.codePointAt(0) ?? 0;
 
     return code < 32 || code === 127;
@@ -18,9 +18,13 @@ export const objectKeyFromUrl = (url: string, publicBaseUrl: string): string | u
       return undefined;
     }
 
-    const rawPath = url.match(/^https:\/\/[^/?#]+(?<path>[^?#]*)/iu)?.groups?.['path'];
+    const rawPath = /^https:\/\/[^/?#]+(?<path>[^?#]*)/iu.exec(url)?.groups?.['path'];
 
-    if (!rawPath || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/iu.test(rawPath)) {
+    if (
+      rawPath === undefined ||
+      rawPath === '' ||
+      /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/iu.test(rawPath)
+    ) {
       return undefined;
     }
 
@@ -54,8 +58,8 @@ export const isMenuKey = (key: string): boolean =>
   key.startsWith('menus/') &&
   key.endsWith('.pdf') &&
   new TextEncoder().encode(key).byteLength <= 1024 &&
-  // oxlint-disable-next-line no-control-regex
-  !/[\u0000-\u001F\u007F\\]/u.test(key) &&
+  !containsControl(key) &&
+  !key.includes('\\') &&
   key.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 
 /** A single `bytes=from-to` range with at least one bound, in order. */

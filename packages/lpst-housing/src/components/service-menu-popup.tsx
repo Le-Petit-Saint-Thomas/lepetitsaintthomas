@@ -1,12 +1,9 @@
-'use client';
-
 import { motion, useReducedMotion } from 'framer-motion';
-import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
-import { useScrollLock } from '@/components/smooth-scroll-provider';
+import { lockPageScroll, unlockPageScroll } from '@/lib/scroll-lock';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -17,25 +14,18 @@ const ServiceMenuPopup = ({
   title,
   closeLabel,
 }: {
-  open: boolean;
-  onClose: () => void;
-  images: string[];
-  title: string;
-  closeLabel: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly images: readonly string[];
+  readonly title: string;
+  readonly closeLabel: string;
 }) => {
-  const { lock, unlock } = useScrollLock();
   const reduce = useReducedMotion();
-  // Keep the latest onClose without re-running the lock effect on every render.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  // `closing` plays the exit animation while `open` is still true; the unmount
-  // (onClose) is then fired on a timer matched to the fade-out. This gives a
-  // real enter AND exit animation without AnimatePresence (which, inside a
-  // portal, animated the exit but never unmounted the node) and without relying
-  // on framer's onAnimationComplete (which didn't fire reliably here).
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -62,7 +52,7 @@ const ServiceMenuPopup = ({
       return;
     }
 
-    lock();
+    lockPageScroll();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -79,12 +69,10 @@ const ServiceMenuPopup = ({
         clearTimeout(closeTimer.current);
       }
 
-      unlock();
+      unlockPageScroll();
     };
-  }, [open, lock, unlock, beginClose]);
+  }, [open, beginClose]);
 
-  // Both early returns sit AFTER every hook above so hook order stays identical
-  // between server and client.
   if (typeof document === 'undefined' || !open) {
     return null;
   }
@@ -99,8 +87,6 @@ const ServiceMenuPopup = ({
       aria-modal="true"
       aria-label={title}
     >
-      {/* Backdrop — click to dismiss; touch-action:none so dragging the
-          backdrop never leaks to the page behind it. */}
       <button
         type="button"
         aria-label={closeLabel}
@@ -109,11 +95,6 @@ const ServiceMenuPopup = ({
         style={{ touchAction: 'none' }}
       />
 
-      {/* Scroll panel — square cream sheet on a dimmed backdrop (matches the
-          Nav slide-out menu: bg-cream, sharp corners, hairline rules — no disc,
-          no generic drop-shadow). `.service-menu-scroll` is what the Lenis
-          prevent predicate looks for to route the gesture to native scroll while
-          the page is locked; overscroll-contain holds the edges. */}
       <motion.div
         className="service-menu-scroll bg-cream relative z-[1] my-[3vh] flex max-h-[94vh] w-[calc(100%-28px)] max-w-[560px] flex-col overflow-y-auto overscroll-contain"
         initial={{ scale: reduce ? 1 : 0.985, y: reduce ? 0 : 28 }}
@@ -123,8 +104,6 @@ const ServiceMenuPopup = ({
         }}
         transition={{ duration: 0.42, ease: EASE }}
       >
-        {/* Header — serif title + hairline "×", on a pinned cream bar with a
-            bottom rule (the site's editorial divider, border-ink/15). */}
         <div className="border-ink/15 bg-cream sticky top-0 z-[2] flex items-center justify-between gap-[20px] border-b px-[20px] py-[16px] md:px-[28px] md:py-[18px]">
           <h3 className="text-ink font-serif text-[22px] leading-[24px] font-normal tracking-[-0.02em] md:text-[28px] md:leading-[30px]">
             {title}
@@ -139,9 +118,6 @@ const ServiceMenuPopup = ({
             whileTap={{ scale: 0.9 }}
             className="text-ink flex h-[28px] w-[28px] shrink-0 items-center justify-center"
           >
-            {/* Hairline "×" that spins a quarter-turn and brightens on hover,
-                on the site's signature easing (same curve as the Nav burger).
-                Variant propagates from the parent button's whileHover. */}
             <motion.svg
               viewBox="0 0 24 24"
               fill="none"
@@ -163,13 +139,14 @@ const ServiceMenuPopup = ({
         </div>
 
         {images.map((src) => (
-          <Image
+          <img
             key={src}
             src={src}
             alt={title}
             width={1241}
             height={1755}
-            sizes="(min-width: 600px) 560px, 100vw"
+            loading="lazy"
+            decoding="async"
             className="h-auto w-full"
           />
         ))}
@@ -179,12 +156,6 @@ const ServiceMenuPopup = ({
   );
 };
 
-/**
- * "Voir plus" trigger + the menu popup it opens. Self-contained so a service
- * card only needs <ServiceMenuTrigger images={service.detailImages} … />.
- * The popup shows the printed services-menu page(s) for the active locale
- * (the locale is already baked into `images` by the per-locale content file).
- */
 export const ServiceMenuTrigger = ({
   images,
   title,
@@ -192,11 +163,11 @@ export const ServiceMenuTrigger = ({
   closeLabel,
   className,
 }: {
-  images: string[];
-  title: string;
-  label: string;
-  closeLabel: string;
-  className?: string;
+  readonly images: readonly string[];
+  readonly title: string;
+  readonly label: string;
+  readonly closeLabel: string;
+  readonly className?: string;
 }) => {
   const [open, setOpen] = useState(false);
 

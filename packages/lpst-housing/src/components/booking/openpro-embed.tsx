@@ -1,12 +1,22 @@
-'use client';
-
-import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { advancePollAttempt } from './poll-attempt';
 
 /** Alliance-Réseaux / OpenPro product references — one per housing. */
 export type OpenProUi = 'OSMB-131925-1' | 'OSMB-131925-2' | 'OSMB-131925-3';
+
+export interface OpenProEmbedLabels {
+  readonly errorBody: string;
+  readonly errorTitle: string;
+  readonly loading: string;
+}
+
+const DEFAULT_LABELS: OpenProEmbedLabels = {
+  errorBody:
+    'Contactez-nous directement par téléphone ou par e-mail pour vérifier les disponibilités.',
+  errorTitle: 'Le calendrier de réservation est momentanément indisponible.',
+  loading: 'Chargement des disponibilités…',
+};
 
 interface OpenProWidget {
   PreApp: (key: string, value: string) => void;
@@ -31,7 +41,6 @@ interface AllianceReseauxApi {
 const COMMON_OPTS = { idIntegration: 316, idPanier: 'MQUxMTE' } as const;
 const POLL_MS = 250;
 
-/** Returns the vendor API only once it's fully ready (Widget.Instance defined). */
 declare global {
   interface Window {
     AllianceReseaux?: unknown;
@@ -61,63 +70,51 @@ const getReadyApi = (): AllianceReseauxApi | undefined => {
 
 type Status = 'loading' | 'ready' | 'error';
 
-const LoadingNote = () => {
-  const t = useTranslations('bookPage');
+const LoadingNote = ({ text }: { readonly text: string }) => (
+  <p className="text-ink/50 py-[40px] text-center font-sans text-[13px] tracking-[-0.02em]">
+    {text}
+  </p>
+);
 
-  return (
-    <p className="text-ink/50 py-[40px] text-center font-sans text-[13px] tracking-[-0.02em]">
-      {t('booking.loading')}
+const BookingFallback = ({
+  title,
+  body,
+}: {
+  readonly title: string;
+  readonly body: string;
+}) => (
+  <div className="border-ink/15 flex flex-col gap-[12px] border px-[24px] py-[28px]">
+    <p className="text-ink font-serif text-[20px] leading-[1.1] md:text-[24px]">
+      {title}
     </p>
-  );
-};
-
-/** Shown when the vendor booking module can't load — keep the user able to book. */
-const BookingFallback = () => {
-  const t = useTranslations('bookPage');
-
-  return (
-    <div className="border-ink/15 flex flex-col gap-[12px] border px-[24px] py-[28px]">
-      <p className="text-ink font-serif text-[20px] leading-[1.1] md:text-[24px]">
-        {t('booking.errorTitle')}
-      </p>
-      <p className="text-ink/60 font-sans text-[13px] leading-[1.5]">
-        {t('booking.errorBody')}
-      </p>
-      <div className="flex flex-col gap-[4px] pt-[4px]">
-        <a
-          href="tel:+33251490599"
-          className="text-ink font-sans text-[15px] underline underline-offset-2"
-        >
-          02 51 49 05 99
-        </a>
-        <a
-          href="mailto:contact@leclosdupetitsaintthomas.com"
-          className="text-ink/70 font-sans text-[13px] underline underline-offset-2"
-        >
-          contact@leclosdupetitsaintthomas.com
-        </a>
-      </div>
+    <p className="text-ink/60 font-sans text-[13px] leading-[1.5]">{body}</p>
+    <div className="flex flex-col gap-[4px] pt-[4px]">
+      <a
+        href="tel:+33251490599"
+        className="text-ink font-sans text-[15px] underline underline-offset-2"
+      >
+        02 51 49 05 99
+      </a>
+      <a
+        href="mailto:contact@leclosdupetitsaintthomas.com"
+        className="text-ink/70 font-sans text-[13px] underline underline-offset-2"
+      >
+        contact@leclosdupetitsaintthomas.com
+      </a>
     </div>
-  );
-};
+  </div>
+);
 
-/**
- * Mounts a single OpenPro "Produit" availability widget into
- * `#widget-produit-<ui>`. The vendor `noyau-1.0.min.js` script (loaded once by
- * <BookingWidget/>) defines `window.AllianceReseaux` asynchronously, so we poll
- * until it's ready, initialise once (guarded by a `data-initialized` marker),
- * then wait for the widget to render. If the script or API never becomes
- * available within MAX_ATTEMPTS — or the loader errored (`scriptFailed`) — we
- * stop polling and show a contact fallback instead of an indefinite blank panel.
- */
 export const OpenProEmbed = ({
   ui,
   langue = 'fr',
   scriptFailed = false,
+  labels = DEFAULT_LABELS,
 }: {
-  ui: OpenProUi;
-  langue?: string;
-  scriptFailed?: boolean;
+  readonly ui: OpenProUi;
+  readonly langue?: string;
+  readonly scriptFailed?: boolean;
+  readonly labels?: OpenProEmbedLabels;
 }) => {
   const [status, setStatus] = useState<Status>('loading');
 
@@ -130,7 +127,6 @@ export const OpenProEmbed = ({
     let attempts = 0;
     let intervalId: ReturnType<typeof setInterval> | undefined;
 
-    // Returns true to stop polling (resolved or given up), false to keep going.
     const tick = (): boolean => {
       if (cancelled) {
         return true;
@@ -140,11 +136,9 @@ export const OpenProEmbed = ({
 
       if (!el) {
         return false;
-        // mount div not in the DOM yet
       }
 
       if (el.childNodes.length > 0) {
-        // the vendor has rendered its content
         setStatus('ready');
 
         return true;
@@ -176,11 +170,9 @@ export const OpenProEmbed = ({
         widget.Initialise();
         el.dataset.initialized = 'true';
 
-        // wait for the widget to render its children
         return false;
       }
 
-      // Initialised — waiting for the vendor to inject its DOM.
       const nextAttempt = advancePollAttempt(attempts);
       ({ attempts } = nextAttempt);
 
@@ -193,8 +185,6 @@ export const OpenProEmbed = ({
       return false;
     };
 
-    // Reset and begin polling together so a ready vendor DOM cannot be overwritten
-    // by a later loading reset. Cleanup can cancel the entire initialization.
     queueMicrotask(() => {
       if (cancelled) {
         return;
@@ -220,10 +210,6 @@ export const OpenProEmbed = ({
     };
   }, [ui, langue, scriptFailed]);
 
-  // The vendor mounts its popups at <body> (OUTSIDE React). If this widget
-  // unmounts while one is open (tab switch / navigating away from /book), the
-  // orphaned overlay nodes would otherwise keep the app-root scroll-lock observer
-  // (SmoothScrollProvider) freezing the page. Remove them on unmount.
   useEffect(
     () => () => {
       for (const node of document.querySelectorAll(
@@ -240,8 +226,12 @@ export const OpenProEmbed = ({
   return (
     <div className="lcst-booking-panel">
       <div id={`widget-produit-${ui}`} hidden={displayStatus === 'error'} />
-      {displayStatus === 'loading' ? <LoadingNote /> : null}
-      {displayStatus === 'error' ? <BookingFallback /> : null}
+      {displayStatus === 'loading' ? (
+        <LoadingNote text={labels.loading} />
+      ) : null}
+      {displayStatus === 'error' ? (
+        <BookingFallback title={labels.errorTitle} body={labels.errorBody} />
+      ) : null}
     </div>
   );
 };

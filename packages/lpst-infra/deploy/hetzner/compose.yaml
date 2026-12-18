@@ -15,6 +15,9 @@ x-http-health: &http-health
   start_period: 30s
   retries: 5
 
+# Web applications (`lpst-restaurant`, `lpst-housing`, `lpst-admin`) run on
+# Cloudflare Workers deployed via Alchemy (`packages/lpst-infra/src/workers.stack.ts`).
+# Hetzner hosts PostgreSQL, the API backend, and the Cloudflare Tunnel.
 services:
   postgres:
     <<: *service-defaults
@@ -36,10 +39,10 @@ services:
     # No published database port.
 
   # Cloudflare's tunnel to this server's Caddy (lpst-infra, src/edge.ts): the
-  # sites are reached through it once DNS is at Cloudflare, and the public web
-  # ports can then close. It runs only when asked for by name
-  # (docker compose --profile tunnel up --detach tunnel), with the token
-  # `pulumi stack output edge` shows, in env/tunnel.env as TUNNEL_TOKEN.
+  # API, menu assets, and legacy redirects are reached through it once DNS is
+  # at Cloudflare, and the public web ports can then close. It runs only when
+  # asked for by name (docker compose --profile tunnel up --detach tunnel),
+  # with the token `pulumi stack output edge` shows, in env/tunnel.env as TUNNEL_TOKEN.
   tunnel:
     <<: *service-defaults
     profiles: [tunnel]
@@ -81,63 +84,4 @@ services:
           'node',
           '-e',
           'const r=require("http").get("http://127.0.0.1:4000/health",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
-        ]
-
-  restaurant:
-    <<: *service-defaults
-    image: ${RESTAURANT_IMAGE:?Set RESTAURANT_IMAGE to the restaurant repository digest}
-    mem_limit: 768m
-    env_file: ${LPST_ROOT:-/opt/lpst}/env/restaurant.env
-    environment:
-      NODE_ENV: production
-      PORT: '80'
-    ports: ['127.0.0.1:3000:80']
-    healthcheck:
-      <<: *http-health
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
-        ]
-
-  admin:
-    <<: *service-defaults
-    image: ${ADMIN_IMAGE:?Set ADMIN_IMAGE to the admin repository digest}
-    mem_limit: 512m
-    env_file: ${LPST_ROOT:-/opt/lpst}/env/admin.env
-    environment:
-      NODE_ENV: production
-      PORT: '80'
-    ports: ['127.0.0.1:3001:80']
-    healthcheck:
-      <<: *http-health
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          'const r=require("http").get("http://127.0.0.1:80/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
-        ]
-
-  housing:
-    <<: *service-defaults
-    image: ${HOUSING_IMAGE:?Set HOUSING_IMAGE to the housing repository digest}
-    mem_limit: 768m
-    user: node
-    env_file: ${LPST_ROOT:-/opt/lpst}/env/housing.env
-    environment:
-      NODE_ENV: production
-      PORT: '3000'
-      HOSTNAME: 0.0.0.0
-    ports: ['127.0.0.1:3002:3000']
-    healthcheck:
-      <<: *http-health
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          'const r=require("http").get("http://127.0.0.1:3000/",s=>{s.resume();process.exit(s.statusCode>=200&&s.statusCode<400?0:1)});r.setTimeout(3000,()=>r.destroy());r.on("error",()=>process.exit(1));',
         ]

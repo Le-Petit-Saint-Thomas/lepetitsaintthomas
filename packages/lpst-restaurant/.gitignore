@@ -11,9 +11,11 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
+# astro / cloudflare
+/.astro/
+/.cloudflare/
+/.wrangler/
+/dist/
 
 # production
 /build
@@ -39,7 +41,6 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # Local SEO audit workspace (reports, venv, image backups)
 seo-audit/

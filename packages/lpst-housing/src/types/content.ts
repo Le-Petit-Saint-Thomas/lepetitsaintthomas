@@ -47,3 +47,18 @@ export interface FooterLink {
   href: string;
   external?: boolean;
 }
+
+export type LegalBlock =
+  | { readonly kind: 'p'; readonly text: string }
+  | { readonly kind: 'ul'; readonly items: readonly string[] }
+  | {
+      readonly kind: 'link';
+      readonly href: string;
+      readonly linkText: string;
+      readonly text?: string;
+    };
+
+export interface LegalSection {
+  readonly title: string;
+  readonly blocks: readonly LegalBlock[];
+}

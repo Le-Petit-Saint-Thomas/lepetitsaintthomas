@@ -26,9 +26,8 @@ import {
 const upCalls = (calls) =>
   calls.filter((call) => call.command === 'docker' && call.args.includes('up'));
 
-test('all website deployments work without backup credentials and never dump PostgreSQL', async (t) => {
+test('deploy-service rejects migrated Cloudflare Workers web services', async (t) => {
   const f = await fixture(t);
-  await rm(`${f.root}/env/backup.env`);
 
   for (const service of ['admin', 'restaurant', 'housing']) {
     const result = await f.run('deploy-service.sh', [
@@ -36,37 +35,38 @@ test('all website deployments work without backup credentials and never dump Pos
       image(service, 'a'),
     ]);
 
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(
+      result.code,
+      0,
+      `${service} must not deploy via Hetzner Docker`
+    );
   }
 
-  const recordedCalls2 = await f.calls();
-  assert.ok(
-    recordedCalls2.every(
-      (call) => call.command !== 'aws' && call.operation !== 'pg_dump'
-    )
-  );
+  assert.deepEqual(await f.calls(), []);
 });
 
-test('loopback health checks use the four correct URLs and accept redirects without following them', async (t) => {
+test('loopback health check uses the backend health URL and accepts redirects without following them', async (t) => {
   const f = await fixture(t);
 
-  for (const service of ['backend', 'restaurant', 'admin', 'housing']) {
-    const runResult5 = await f.run('check-service.sh', [service], {
-      FAKE_HTTP_STATUS: '307',
-    });
+  const runResult5 = await f.run('check-service.sh', ['backend'], {
+    FAKE_HTTP_STATUS: '307',
+  });
 
-    assert.equal(runResult5.code, 0);
+  assert.equal(runResult5.code, 0);
+
+  for (const legacyWeb of ['restaurant', 'admin', 'housing']) {
+    const rejected = await f.run('check-service.sh', [legacyWeb]);
+    assert.notEqual(
+      rejected.code,
+      0,
+      `${legacyWeb} must not be checked on Hetzner loopback`
+    );
   }
 
   const calls = await f.calls();
   assert.deepEqual(
     calls.map((call) => call.args.at(-1)),
-    [
-      'http://127.0.0.1:4000/health',
-      'http://127.0.0.1:3000/',
-      'http://127.0.0.1:3001/',
-      'http://127.0.0.1:3002/',
-    ]
+    ['http://127.0.0.1:4000/health']
   );
   assert.ok(
     calls.every(
@@ -75,7 +75,7 @@ test('loopback health checks use the four correct URLs and accept redirects with
   );
   const before = performance.now();
 
-  const runResult6 = await f.run('check-service.sh', ['admin'], {
+  const runResult6 = await f.run('check-service.sh', ['backend'], {
     FAKE_ALL_UNHEALTHY: '1',
     LPST_HEALTH_TIMEOUT_SECONDS: '1',
   });
@@ -86,7 +86,7 @@ test('loopback health checks use the four correct URLs and accept redirects with
     'one-second timeout must bound an unhealthy check'
   );
 
-  const runResult7 = await f.run('check-service.sh', ['admin'], {
+  const runResult7 = await f.run('check-service.sh', ['backend'], {
     LPST_HEALTH_TIMEOUT_SECONDS: '121',
   });
 
@@ -358,7 +358,10 @@ test('configuration installation and service deployment share one lock', async (
     await delay(10);
   }
 
-  const deploy = f.start('deploy-service.sh', ['admin', image('admin', 'a')]);
+  const deploy = f.start('deploy-service.sh', [
+    'backend',
+    image('backend', 'a'),
+  ]);
   const results = await Promise.all([apply.result, deploy.result]);
   assert.ok(
     results.every((result) => result.code === 0),
@@ -373,6 +376,6 @@ test('configuration installation and service deployment share one lock', async (
   );
   assert.deepEqual(await f.refs(), {
     ...previous,
-    ADMIN_IMAGE: image('admin', 'a'),
+    BACKEND_IMAGE: image('backend', 'a'),
   });
 });

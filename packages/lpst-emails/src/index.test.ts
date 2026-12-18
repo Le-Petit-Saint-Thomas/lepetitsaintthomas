@@ -66,7 +66,10 @@ test('the restaurant notice lists every field and dashes the missing ones', asyn
     ['COMMENTAIRE', '-'],
   ] as const) {
     expect(email.text).toMatch(
-      new RegExp(`${label}\\s+${value.replaceAll(/[+]/gu, '\\+')}`, 'u')
+      new RegExp(
+        `${label}\\s+${value.replaceAll(/[+]/gu, String.raw`\+`)}`,
+        'u'
+      )
     );
   }
 });

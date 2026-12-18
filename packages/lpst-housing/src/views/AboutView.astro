@@ -1,0 +1,291 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import StarMarkIcon from '@/components/astro/StarMarkIcon.astro';
+import { GalleryMarquee } from '@/components/gallery-marquee';
+import { HOUSING_SPOTLIGHT_LOGOS } from '@/content/editorial';
+import { getTranslations, splitAnchorTag } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { heroPictureProps, pageMetadata } from '@/lib/seo';
+import { ORGANIZATION_ID, localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'aboutPage');
+const tc = getTranslations(locale, 'common');
+const historyP1Parts = splitAnchorTag(t('historyP1'));
+
+const heroImage = '/photos/gallery/optimized/galerie.webp';
+const sisterRestaurantUrl =
+  locale === 'en'
+    ? 'https://lepetitsaintthomas.com/en'
+    : 'https://lepetitsaintthomas.com/';
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: heroImage,
+  imageAlt: t('brand'),
+  locale,
+  path: '/about',
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: locale === 'en' ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, '/about') },
+];
+
+const spotlightLogos = HOUSING_SPOTLIGHT_LOGOS;
+
+const marqueeImages = [
+  { alt: t('brand'), src: '/photos/housing/arty-gallery1.jpg' },
+  { alt: t('brand'), src: '/photos/housing/artiste-gallery1.jpg' },
+  { alt: t('brand'), src: '/photos/housing/patio.jpg' },
+  { alt: t('brand'), src: '/photos/home/banner.jpg' },
+  { alt: t('ownersHeading'), src: '/photos/home/owners.jpg' },
+] as const;
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': ORGANIZATION_ID }}
+  pageType="AboutPage"
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      eyebrow={t('eyebrow')}
+      titleLine1={t('line1')}
+      titleLine2={t('line2')}
+      italicLine={2}
+      tagline={t('tagline')}
+      taglineWidthPhone={200}
+      imageSrc={heroImage}
+      imageAlt={t('brand')}
+      {...heroPictureProps(heroImage)}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] pb-[74px] md:gap-[120px] md:pt-[120px] md:pb-[120px] lg:gap-[200px] lg:pt-[200px] lg:pb-[205px]"
+    >
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] md:gap-[60px] lg:gap-[100px]"
+      >
+        <div
+          class="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-0"
+        >
+          <h2 class="flex w-full max-w-full flex-col md:w-[700px] lg:w-[950px]">
+            <BlurWords
+              text={t('welcomeLine1')}
+              delay={0}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-left md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />{' '}
+            <BlurWords
+              text={t('welcomeLine2')}
+              delay={0.2}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />{' '}
+            <BlurWords
+              text={t('welcomeLine3')}
+              delay={0.4}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-right md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+          </h2>
+        </div>
+
+        <div
+          class="grid w-full grid-cols-1 items-start gap-[30px] md:flex md:flex-row md:gap-0 lg:grid lg:grid-cols-[731px_1fr]"
+        >
+          <div
+            data-reveal="image"
+            class="w-full max-w-full md:w-auto md:flex-[1.2_0_0%] lg:w-[731px] lg:flex-none"
+          >
+            <ParallaxBox
+              class="aspect-[0.857] w-full lg:aspect-auto lg:h-[853px] lg:w-[731px]"
+            >
+              <ResponsivePicture
+                src="/photos/home/owners.jpg"
+                alt={t('ownersHeading')}
+                sizes="(min-width: 1024px) 731px, 100vw"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+            </ParallaxBox>
+          </div>
+          <div
+            data-reveal="fade"
+            style="--reveal-delay:0.1s;"
+            class="flex flex-col gap-[14px] px-[14px] md:flex-[1_0_0%] md:gap-[30px] md:px-0 md:pr-[50px] md:pl-[30px] lg:pr-[50px] lg:pl-[50px]"
+          >
+            <h3
+              class="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+            >
+              {t('ownersHeading')}
+            </h3>
+            <p
+              class="text-ink font-serif text-[18px] leading-[19.8px] font-normal tracking-[-0.01em] md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
+            >
+              {t('bodyP1')}
+            </p>
+            <div
+              class="text-ink flex flex-col gap-[14px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              <p>{t('bodyP2')}</p>
+              <p>{t('bodyP3')}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        data-reveal="fade"
+        class="bg-cream relative z-[2] flex w-full flex-col items-center gap-[20px] px-[14px] md:gap-[30px] md:px-[50px]"
+      >
+        <p
+          class="text-ink text-center font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+        >
+          {t('spotlight')}
+        </p>
+        <div
+          class="flex w-full max-w-[1340px] flex-wrap items-center justify-center gap-x-[50px] gap-y-[24px]"
+        >
+          {
+            spotlightLogos.map((logo) => (
+              <a
+                href={logo.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={logo.label}
+                class="block transition-opacity hover:opacity-70"
+              >
+                <ResponsivePicture
+                  src={logo.src}
+                  alt={logo.label}
+                  width={logo.width}
+                  height={logo.height}
+                  sizes="120px"
+                  class="h-[52px] w-auto md:h-[60px]"
+                />
+              </a>
+            ))
+          }
+        </div>
+      </section>
+
+      <section
+        class="relative z-[2] flex h-[800px] w-full items-center justify-center overflow-hidden px-[14px] md:aspect-[1.157/1] md:h-auto md:px-[50px] lg:aspect-auto lg:h-[960px]"
+      >
+        <div class="absolute inset-0 z-0">
+          <ParallaxBox position="absolute" class="inset-0">
+            <ResponsivePicture
+              src="/photos/home/banner.jpg"
+              alt={t('brand')}
+              sizes="100vw"
+              class="absolute inset-0 h-full w-full object-cover"
+            />
+          </ParallaxBox>
+          <div class="bg-ink/30 absolute inset-0"></div>
+        </div>
+        <div
+          data-scroll-rotate
+          data-rotate-start="0.2"
+          data-rotate-end="0.6"
+          class="relative z-[1] flex w-full justify-center"
+        >
+          <div
+            data-scroll-rotate-target
+            class="bg-cream text-ink relative z-[1] flex w-full max-w-full flex-col justify-center gap-[14px] p-[30px] will-change-transform md:h-[737px] md:gap-[30px] md:p-[50px] lg:h-[600px] lg:w-[950px]"
+          >
+            <StarMarkIcon
+              class="text-ink h-[32px] w-[40px] md:h-[40px] md:w-[50px]"
+            />
+            <h2
+              class="text-ink font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            >
+              {t('historyHeading')}
+            </h2>
+            <div
+              class="text-ink flex flex-col gap-[10px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:flex-row md:gap-[50px] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              <p class="flex-1">
+                {
+                  historyP1Parts ? (
+                    <>
+                      {historyP1Parts.before}
+                      <a
+                        href={sisterRestaurantUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline underline-offset-2 transition-opacity hover:opacity-70"
+                      >
+                        {historyP1Parts.linkText}
+                      </a>
+                      {historyP1Parts.after}
+                    </>
+                  ) : (
+                    t('historyP1')
+                  )
+                }
+              </p>
+              <p class="flex-1">{t('historyP2')}</p>
+            </div>
+            <p
+              class="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:w-[400px] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              {t('historyP3')}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col gap-[60px] overflow-hidden md:gap-[60px] lg:gap-[100px]"
+      >
+        <header
+          class="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-[50px]"
+        >
+          <h2
+            data-reveal="blur"
+            data-reveal-amount="0.4"
+            class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          >
+            {t('stepIntoLead')} <span class="italic">{t('brand')}</span>
+          </h2>
+          <p
+            data-reveal="fade"
+            style="--reveal-delay:0.2s;"
+            class="text-ink text-center font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+          >
+            {t('stepIntoTagline')}
+          </p>
+          <div
+            data-reveal="fade"
+            style="--reveal-delay:0.3s;"
+            class="text-[12px] leading-[12px] md:text-[12px] md:leading-[12px] lg:text-[16px] lg:leading-[16px]"
+          >
+            <a
+              href={localizedPath(locale, '/gallery')}
+              class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+            >
+              <MxpSlideUnderline>{tc('viewGallery')}</MxpSlideUnderline>
+            </a>
+          </div>
+        </header>
+        <GalleryMarquee client:visible images={marqueeImages} />
+      </section>
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

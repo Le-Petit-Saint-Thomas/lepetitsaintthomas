@@ -125,7 +125,7 @@ describe('the committed files', () => {
   it.each(committed.map((file) => [path.relative(PACKAGE, file), file]))(
     '%s holds nothing that looks like a credential',
     (_name, file) => {
-      const text = readFileSync(file, 'utf-8');
+      const text = readFileSync(file, 'utf8');
 
       for (const pattern of SECRET_LOOKING) {
         expect(text).not.toMatch(pattern);
@@ -136,7 +136,7 @@ describe('the committed files', () => {
   it.each(committed.map((file) => [path.relative(PACKAGE, file), file]))(
     '%s names no address but the restaurant’s own',
     (_name, file) => {
-      const addresses = readFileSync(file, 'utf-8').match(ADDRESS) ?? [];
+      const addresses = readFileSync(file, 'utf8').match(ADDRESS) ?? [];
 
       expect(
         addresses.filter((address) => !ALLOWED_ADDRESSES.has(address))
@@ -146,7 +146,7 @@ describe('the committed files', () => {
 
   it('hold no editor samples', () => {
     for (const file of committed) {
-      expect(readFileSync(file, 'utf-8')).not.toMatch(/"samples"\s*:/u);
+      expect(readFileSync(file, 'utf8')).not.toMatch(/"samples"\s*:/u);
     }
   });
 });

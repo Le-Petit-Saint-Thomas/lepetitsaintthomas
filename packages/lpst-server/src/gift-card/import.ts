@@ -2,6 +2,8 @@
 // ("Inventaire commande bon cadeau" exported as .xlsx or .csv).
 import { inflateRawSync } from 'node:zlib';
 
+import { DateTime } from 'effect';
+
 import { normalizeCoffretType, normalizeKey, parseAmountToCents } from '#gift-card/analytics.ts';
 import type { GiftCardStatus } from '#gift-card/analytics.ts';
 import { isCalendarDate } from '#shared/fields.ts';
@@ -28,32 +30,33 @@ export interface ParsedGiftCardImport {
 
 const textDecoder = new TextDecoder('utf-8');
 
-const XML_ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  apos: "'",
-  gt: '>',
-  lt: '<',
-  quot: '"',
-};
+const XML_ENTITIES = new Map<string, string>([
+  ['amp', '&'],
+  ['apos', "'"],
+  ['gt', '>'],
+  ['lt', '<'],
+  ['quot', '"'],
+]);
 
 const decodeXmlEntities = (value: string): string =>
-  value.replaceAll(/&(?<entity>#x[0-9a-fA-F]+|#\d+|amp|apos|gt|lt|quot);/gu, (match, entity) => {
-    const token = entity as string;
+  value.replaceAll(
+    /&(?<entity>#x[0-9a-fA-F]+|#\d+|amp|apos|gt|lt|quot);/gu,
+    (match, token: string) => {
+      if (token.startsWith('#x') || token.startsWith('#X')) {
+        const code = Number.parseInt(token.slice(2), 16);
 
-    if (token.startsWith('#x') || token.startsWith('#X')) {
-      const code = Number.parseInt(token.slice(2), 16);
+        return Number.isNaN(code) ? match : String.fromCodePoint(code);
+      }
 
-      return Number.isNaN(code) ? match : String.fromCodePoint(code);
+      if (token.startsWith('#')) {
+        const code = Number(token.slice(1));
+
+        return Number.isNaN(code) ? match : String.fromCodePoint(code);
+      }
+
+      return XML_ENTITIES.get(token) ?? match;
     }
-
-    if (token.startsWith('#')) {
-      const code = Number(token.slice(1));
-
-      return Number.isNaN(code) ? match : String.fromCodePoint(code);
-    }
-
-    return XML_ENTITIES[token] ?? match;
-  });
+  );
 
 /**
  * Extracts entries from a ZIP archive (STORED or DEFLATE) using only Node's
@@ -122,15 +125,15 @@ export const extractZipEntries = (data: Uint8Array): Map<string, Uint8Array> => 
   return entries;
 };
 
-const readXmlAttributes = (tag: string): Record<string, string> => {
-  const attrs: Record<string, string> = {};
+const readXmlAttributes = (tag: string): Map<string, string> => {
+  const attrs = new Map<string, string>();
 
   for (const match of tag.matchAll(/(?<name>[\w:-]+)="(?<value>[^"]*)"/gu)) {
     const name = match.groups?.['name'];
     const value = match.groups?.['value'];
 
     if (name !== undefined && value !== undefined) {
-      attrs[name] = decodeXmlEntities(value);
+      attrs.set(name, decodeXmlEntities(value));
     }
   }
 
@@ -168,8 +171,8 @@ const resolveCommandeSheetPath = (entries: Map<string, Uint8Array>): string => {
 
     for (const match of relsXml.matchAll(/<Relationship\s+(?<attrs>[^>]*?)\/>/gu)) {
       const attrs = readXmlAttributes(match.groups?.['attrs'] ?? '');
-      const id = attrs['Id'];
-      const target = attrs['Target'];
+      const id = attrs.get('Id');
+      const target = attrs.get('Target');
 
       if (id !== undefined && target !== undefined) {
         const normalized = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
@@ -182,8 +185,8 @@ const resolveCommandeSheetPath = (entries: Map<string, Uint8Array>): string => {
 
     for (const match of workbookXml.matchAll(/<sheet\s+(?<attrs>[^>]*?)\/>/gu)) {
       const attrs = readXmlAttributes(match.groups?.['attrs'] ?? '');
-      const name = attrs['name'] ?? '';
-      const relId = attrs['r:id'];
+      const name = attrs.get('name') ?? '';
+      const relId = attrs.get('r:id');
       const target = relId === undefined ? undefined : targetsById.get(relId);
 
       if (target !== undefined) {
@@ -241,7 +244,7 @@ const parseXlsxGrid = (data: Uint8Array): string[][] => {
     )) {
       const attrs = readXmlAttributes(cellMatch.groups?.['attrs'] ?? '');
       const inner = cellMatch.groups?.['inner'] ?? '';
-      const ref = attrs['r'] ?? '';
+      const ref = attrs.get('r') ?? '';
       const colLetters = /^[A-Za-z]+/u.exec(ref)?.[0];
 
       if (colLetters === undefined) {
@@ -249,7 +252,7 @@ const parseXlsxGrid = (data: Uint8Array): string[][] => {
       }
 
       const colIndex = columnLettersToIndex(colLetters);
-      const cellType = attrs['t'];
+      const cellType = attrs.get('t');
       let value = '';
 
       if (cellType === 'inlineStr') {
@@ -384,9 +387,9 @@ export const parseGiftCardDate = (raw: string): string | undefined => {
     const serial = Number(trimmed);
 
     if (serial >= 25_000 && serial <= 80_000) {
-      const iso = new Date(EXCEL_EPOCH_MS + Math.floor(serial) * MS_PER_DAY)
-        .toISOString()
-        .slice(0, 10);
+      const iso = DateTime.formatIsoDateUtc(
+        DateTime.makeUnsafe(EXCEL_EPOCH_MS + Math.floor(serial) * MS_PER_DAY)
+      );
 
       return isCalendarDate(iso) ? iso : undefined;
     }
@@ -496,6 +499,8 @@ const sequenceFromGiftId = (giftId: string): number | undefined => {
   return Number.isInteger(value) && value >= 1 && value <= 32_767 ? value : undefined;
 };
 
+const cellAt = (row: readonly string[], index: number): string => (row[index] ?? '').trim();
+
 const buildImportFromGrid = (grid: readonly (readonly string[])[]): ParsedGiftCardImport => {
   if (grid.length === 0) {
     return { rows: [], skippedBlank: 0, warnings: ['Empty spreadsheet'] };
@@ -506,8 +511,6 @@ const buildImportFromGrid = (grid: readonly (readonly string[])[]): ParsedGiftCa
   const warnings: string[] = [];
   const dayCounters = new Map<string, number>();
   let skippedBlank = 0;
-
-  const cellAt = (row: readonly string[], index: number): string => (row[index] ?? '').trim();
 
   for (let rowIndex = 1; rowIndex < grid.length; rowIndex += 1) {
     const rawRow = grid[rowIndex] ?? [];
@@ -559,7 +562,7 @@ const buildImportFromGrid = (grid: readonly (readonly string[])[]): ParsedGiftCa
 
     // Noon UTC maps to 13:00 CET / 14:00 CEST in Europe/Paris, preserving the
     // exact calendar day across both UTC and Europe/Paris regardless of DST.
-    const paymentDate = new Date(`${transactionDate}T12:00:00.000Z`);
+    const paymentDate = DateTime.toDate(DateTime.makeUnsafe(`${transactionDate}T12:00:00.000Z`));
 
     rows.push({
       amountCents,

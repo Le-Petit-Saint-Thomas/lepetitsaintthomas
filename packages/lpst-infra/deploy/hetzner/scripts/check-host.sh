@@ -36,7 +36,7 @@ free -m || problem 'Unable to read host memory and swap'
 if [[ -r /proc/vmstat ]]; then
   awk '$1 == "oom_kill" { print "Host OOM kills since boot: " $2 }' /proc/vmstat
 fi
-for service in backend restaurant admin housing; do
+for service in backend; do
   if LPST_HEALTH_TIMEOUT_SECONDS=10 bash "$root/scripts/check-service.sh" "$service"; then
     echo "$service: healthy on target loopback"
   else

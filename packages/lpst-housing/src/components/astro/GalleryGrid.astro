@@ -1,0 +1,94 @@
+---
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { buildGalleryRows } from '@/lib/gallery-layout';
+import type { GalleryImage } from '@/types/content';
+
+interface Props {
+  readonly anchor: string;
+  readonly images: readonly GalleryImage[];
+  readonly label: string;
+  readonly priorityFirst?: boolean;
+}
+
+const { anchor, images, label, priorityFirst = false } = Astro.props;
+const rows = buildGalleryRows(images.length);
+
+const PCT_CLASS = new Map<number, string>([
+  [100, 'md:w-full'],
+  [50, 'md:w-1/2'],
+  [80, 'md:w-[80%]'],
+]);
+
+const ALIGN_CLASS = new Map<string, string>([
+  ['center', 'md:mx-auto'],
+  ['left', ''],
+  ['right', 'md:ml-auto'],
+]);
+
+const FLEX_CLASS = new Map<number, string>([
+  [40, 'md:flex-[40]'],
+  [50, 'md:flex-[50]'],
+  [60, 'md:flex-[60]'],
+]);
+
+const PORTRAIT_SOLO = 'md:w-[46%] md:mx-auto';
+---
+
+<section
+  id={anchor}
+  class="flex w-full min-w-0 scroll-mt-[120px] flex-col gap-[14px] md:gap-[20px] lg:gap-[50px]"
+>
+  <h2 class="sr-only">{label}</h2>
+
+  {
+    rows.map((row) => {
+      const solo = row.cells.length === 1;
+
+      return (
+        <div class="flex w-full flex-col gap-[14px] md:flex-row md:items-start md:gap-[20px] lg:gap-[50px]">
+          {row.cells.map((cell, ci) => {
+            const img = images[row.startIndex + ci];
+
+            if (!img) {
+              return null;
+            }
+
+            const ratio = img.aspect ?? cell.aspect;
+            const portrait = ratio < 1;
+
+            let sizeClass = FLEX_CLASS.get(cell.flex ?? 50) ?? 'md:flex-[50]';
+
+            if (solo) {
+              sizeClass = portrait
+                ? PORTRAIT_SOLO
+                : `${PCT_CLASS.get(row.pct ?? 100) ?? 'md:w-full'} ${ALIGN_CLASS.get(row.align ?? 'left') ?? ''}`;
+            }
+
+            return (
+              <div
+                data-reveal="fade"
+                data-reveal-amount="0.2"
+                class:list={['w-full', sizeClass]}
+                style="--reveal-dur:1.2s;"
+              >
+                <ParallaxBox
+                  class="w-full"
+                  style={`aspect-ratio:${String(ratio)};`}
+                >
+                  <ResponsivePicture
+                    src={img.src}
+                    alt={img.alt}
+                    priority={priorityFirst && row.startIndex + ci === 0}
+                    sizes="(min-width: 768px) 50vw, 100vw"
+                    class="absolute inset-0 h-full w-full object-cover"
+                  />
+                </ParallaxBox>
+              </div>
+            );
+          })}
+        </div>
+      );
+    })
+  }
+</section>

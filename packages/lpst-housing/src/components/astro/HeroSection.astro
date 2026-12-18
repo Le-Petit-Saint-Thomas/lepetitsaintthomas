@@ -1,0 +1,58 @@
+---
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'heroSection');
+---
+
+<header
+  class="bg-ink sticky top-0 z-[1] flex h-[100svh] min-h-[640px] w-full items-end justify-center"
+>
+  <div class="absolute inset-0 overflow-hidden">
+    <div
+      class="animate-ken-burns absolute inset-0"
+      style="--kb-scale: 1.2; --kb-delay: 0.2s;"
+    >
+      <ResponsivePicture
+        src="/photos/gallery/optimized/00-HERO-LE CLOS ST THOMAS-v2.webp"
+        alt={t('bgAlt')}
+        priority
+        sizes="100vw"
+        class="absolute inset-0 h-full w-full object-cover"
+      />
+      <div
+        class="from-ink/60 via-ink/10 absolute inset-0 bg-gradient-to-t to-transparent"
+      >
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="relative z-[1] flex w-full flex-col items-center gap-[14px] px-[14px] pb-[70px] md:gap-[30px] md:px-[50px] md:pb-[60px]"
+  >
+    <p
+      class="animate-hero-fade text-cream w-[240px] text-center font-sans text-[16px] leading-[19.2px] font-normal tracking-[-0.48px] md:w-[300px] md:text-[18px] md:leading-[21.6px] md:tracking-[-0.54px] lg:text-[22px] lg:leading-[26.4px] lg:tracking-[-0.66px]"
+      style="--fade-dur: 2s; --fade-delay: 0.4s;"
+    >
+      {t('tagline')}
+    </p>
+    <div class="animate-hero-wordmark w-full max-w-[1000px]">
+      <h1 class="sr-only">{t('wordmarkAlt')}</h1>
+      <img
+        src="/logos/logo-white.svg"
+        alt=""
+        aria-hidden="true"
+        width="1000"
+        height="337"
+        decoding="async"
+        class="block h-auto w-full"
+      />
+    </div>
+  </div>
+</header>

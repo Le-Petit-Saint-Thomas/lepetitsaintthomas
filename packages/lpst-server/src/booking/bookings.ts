@@ -1,10 +1,10 @@
 import { count, desc } from 'drizzle-orm';
-import { Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-emails';
 import validator from 'validator';
 
 import { invalid } from '#app/http.ts';
-import type { ValidationFailed } from '#app/http.ts';
+import type { JsonObject, ValidationFailed } from '#app/http.ts';
 import { formatArrival, isWithinServiceHours } from '#booking/service-hours.ts';
 import { Mailer, reservationInbox } from '#mail/mailer.ts';
 import { Drizzle } from '#shared/database.ts';
@@ -28,7 +28,7 @@ interface Request {
 
 // A table needs a party and an arrival within a service; a catering quote
 // needs neither, the event being elsewhere and its details still open.
-const read = (body: Record<string, unknown>): Effect.Effect<Request, ValidationFailed> =>
+const read = (body: JsonObject): Effect.Effect<Request, ValidationFailed> =>
   Effect.gen(function* read() {
     const { category } = body;
 
@@ -38,20 +38,22 @@ const read = (body: Record<string, unknown>): Effect.Effect<Request, ValidationF
 
     const table = category === 'RESTAURANT';
     const fields = new Fields(body);
-    const firstName = fields.text('firstName');
-    const lastName = fields.text('lastName');
+    const firstName = fields.text('firstName', { max: 255, min: 1 });
+    const lastName = fields.text('lastName', { max: 255, min: 1 });
     const email = fields.matching('email', isEmail, 'Invalid email');
 
     const phone = fields.matching(
       'phone',
-      (value) => validator.isMobilePhone(value),
+      (value) => value.length <= 15 && validator.isMobilePhone(value),
       'Invalid mobile phone number'
     );
 
-    const seats = fields.positiveInteger('seats', { optional: !table });
-    const comment = fields.text('comment', { optional: true });
+    const seats = fields.positiveInteger('seats', { max: 500, optional: !table });
+    const comment = fields.text('comment', { max: 5000, optional: true });
 
-    const eventLocation = table ? undefined : fields.text('eventLocation', { optional: true });
+    const eventLocation = table
+      ? undefined
+      : fields.text('eventLocation', { max: 2048, optional: true });
 
     const arrival = fields.matching(
       'arrivalDate',
@@ -60,7 +62,8 @@ const read = (body: Record<string, unknown>): Effect.Effect<Request, ValidationF
       { optional: !table }
     );
 
-    const arrivalDate = arrival === undefined ? undefined : new Date(arrival);
+    const arrivalDate =
+      arrival === undefined ? undefined : DateTime.toDate(DateTime.makeUnsafe(arrival));
 
     if (table && arrivalDate !== undefined && !isWithinServiceHours(arrivalDate)) {
       fields.issue('arrivalDate', 'arrivalDate is outside the restaurant service hours');
@@ -84,11 +87,31 @@ const read = (body: Record<string, unknown>): Effect.Effect<Request, ValidationF
 const toCsvCell = (value: string): string => {
   // A leading formula trigger, even after whitespace or controls and in its
   // full-width form, is neutralized: spreadsheets would run it.
-  // oxlint-disable-next-line no-control-regex
-  const unsafeStart = /^[\s\u0000-\u001F\u007F-\u009F]*[=+\-@＝＋－＠\t\r\n]/u;
+  const unsafeStart = /^[\s\p{Cc}]*[=+\-@＝＋－＠\t\r\n]/u;
   const text = unsafeStart.test(value) ? `'${value}` : value;
 
   return `"${text.replaceAll('"', '""')}"`;
+};
+
+type BookingRow = typeof booking.$inferSelect;
+
+export type BookingSummary = Omit<
+  BookingRow,
+  'arrivalDate' | 'comment' | 'eventLocation' | 'seats'
+> & {
+  readonly arrivalDate: Date | undefined;
+  readonly comment: string | undefined;
+  readonly seats: number | undefined;
+};
+
+export type BookingPage = {
+  readonly bookings: readonly BookingSummary[];
+  readonly count: number;
+  readonly hasNextPage: boolean;
+  readonly hasPreviousPage: boolean;
+  readonly pageNumber: number;
+  readonly pageSize: number;
+  readonly totalPages: number;
 };
 
 export interface BookingsService {
@@ -98,11 +121,9 @@ export interface BookingsService {
   readonly list: (page: {
     readonly pageNumber: number;
     readonly pageSize: number;
-  }) => Effect.Effect<Record<string, unknown>, ValidationFailed>;
+  }) => Effect.Effect<BookingPage, ValidationFailed>;
   /** Records a request and emails the guest and the restaurant. */
-  readonly request: (
-    body: Record<string, unknown>
-  ) => Effect.Effect<{ readonly id: string }, ValidationFailed>;
+  readonly request: (body: JsonObject) => Effect.Effect<{ readonly id: string }, ValidationFailed>;
 }
 
 export class Bookings extends Context.Service<Bookings, BookingsService>()(

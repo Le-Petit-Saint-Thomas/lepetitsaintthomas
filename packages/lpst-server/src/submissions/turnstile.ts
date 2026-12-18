@@ -5,10 +5,10 @@
 // Cloudflare is asked whether that token is good. When Cloudflare cannot
 // answer, the submission goes through: a booking is not lost because a third
 // party is down, and the server's own budget still applies.
-import { Config, Context, Data, Duration, Effect, Layer, Option, Redacted } from 'effect';
+import { Config, Context, Duration, Effect, Layer, Option, Redacted, Schema } from 'effect';
 
-import { refuse } from '#app/http.ts';
-import type { Refused } from '#app/http.ts';
+import { isJsonObject, isJsonString, refuse } from '#app/http.ts';
+import type { JsonValue, Refused } from '#app/http.ts';
 
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
@@ -18,9 +18,12 @@ const TIMEOUT = Duration.seconds(5);
 const MAX_TOKEN_LENGTH = 2048;
 
 /** Cloudflare could not tell: unreachable, too slow, or failing on its side or ours. */
-export class TurnstileUnavailable extends Data.TaggedError('TurnstileUnavailable')<{
-  readonly cause: unknown;
-}> {}
+export class TurnstileUnavailable extends Schema.TaggedError<
+  TurnstileUnavailable,
+  { readonly brand: unique symbol }
+>()('TurnstileUnavailable', {
+  cause: Schema.Unknown,
+}) {}
 
 export interface SiteverifyRequest {
   readonly remoteip?: string | undefined;
@@ -37,17 +40,19 @@ export type Siteverify = (
 // server's key refused. Either way the visitor is not the one to turn away.
 const NOT_THE_VISITOR = new Set(['internal-error', 'invalid-input-secret', 'missing-input-secret']);
 
-const verdictOf = (answer: unknown): Effect.Effect<boolean, TurnstileUnavailable> => {
-  const { 'error-codes': codes, success } = (answer ?? {}) as {
-    'error-codes'?: unknown;
-    success?: unknown;
-  };
+const decodeSiteverifyJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
 
-  if (success === true) {
+const verdictOf = (answer: JsonValue): Effect.Effect<boolean, TurnstileUnavailable> => {
+  if (!isJsonObject(answer)) {
+    return Effect.succeed(false);
+  }
+
+  if (answer['success'] === true) {
     return Effect.succeed(true);
   }
 
-  const reasons = Array.isArray(codes) ? codes.filter((code) => typeof code === 'string') : [];
+  const codes = answer['error-codes'];
+  const reasons = Array.isArray(codes) ? codes.filter(isJsonString) : [];
 
   return reasons.some((code) => NOT_THE_VISITOR.has(code))
     ? Effect.fail(new TurnstileUnavailable({ cause: reasons }))
@@ -76,13 +81,18 @@ export const cloudflareSiteverify =
           throw new Error(`siteverify answered ${answer.status}`);
         }
 
-        return (await answer.json()) as unknown;
+        return await answer.text();
       },
     }).pipe(
       Effect.timeoutOrElse({
         duration: timeout,
         orElse: () => Effect.fail(new TurnstileUnavailable({ cause: 'timed out' })),
       }),
+      Effect.flatMap((text) =>
+        decodeSiteverifyJson(text).pipe(
+          Effect.mapError((cause) => new TurnstileUnavailable({ cause }))
+        )
+      ),
       Effect.flatMap(verdictOf)
     );
 
@@ -91,7 +101,7 @@ export interface TurnstileService {
    * Lets the submission through, or refuses it with 403. Without a secret
    * key, everything goes through.
    */
-  readonly check: (token: unknown, address: string) => Effect.Effect<void, Refused>;
+  readonly check: (token: JsonValue | undefined, address: string) => Effect.Effect<void, Refused>;
 }
 
 const rejected = refuse(403, { status: 403, title: 'Bot check failed' });
@@ -109,7 +119,7 @@ export class Turnstile extends Context.Service<Turnstile, TurnstileService>()(
           onNone: () => Effect.void,
           onSome: (key) =>
             Effect.gen(function* check() {
-              if (typeof token !== 'string' || token === '' || token.length > MAX_TOKEN_LENGTH) {
+              if (!isJsonString(token) || token === '' || token.length > MAX_TOKEN_LENGTH) {
                 return yield* rejected;
               }
 

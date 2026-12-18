@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 import { migrate as migrateDrizzle } from 'drizzle-orm/effect-postgres/migrator';
 import type { MigrationConfig } from 'drizzle-orm/migrator';
 import { Effect, Layer } from 'effect';
@@ -8,7 +6,9 @@ import { SqlClient } from 'effect/sql';
 import { Drizzle } from '#shared/database.ts';
 
 /** Where the migrations live: packages/lpst-server/drizzle. */
-export const migrationsFolder = path.join(import.meta.dirname, '..', '..', 'drizzle');
+export const migrationsFolder = decodeURIComponent(
+  new URL('../../drizzle', import.meta.url).pathname
+);
 
 // Applies the pending migrations in one transaction that holds an advisory
 // lock, so two servers starting together take turns and each migration runs

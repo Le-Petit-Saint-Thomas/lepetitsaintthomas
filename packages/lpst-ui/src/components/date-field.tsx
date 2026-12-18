@@ -1,5 +1,3 @@
-'use client';
-
 import { Calendar as CalendarIcon, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
@@ -10,9 +8,8 @@ import type { Matcher } from 'react-day-picker';
 
 import { cn } from '../lib/utils';
 
-// Built-in strings, keyed by language. `locale` is a BCP-47 tag; the admin tree
-// renders outside next-intl's provider so it relies on the "fr-FR" default,
-// while the public booking form passes the active locale (see ReservationForm).
+// Built-in strings, keyed by language. `locale` is a BCP-47 tag (defaults to
+// "fr-FR"), while public forms pass the active locale (see ReservationForm).
 const STRINGS = {
   en: { clear: 'Clear date', placeholder: 'Choose a date' },
   fr: { clear: 'Effacer la date', placeholder: 'Choisir une date' },

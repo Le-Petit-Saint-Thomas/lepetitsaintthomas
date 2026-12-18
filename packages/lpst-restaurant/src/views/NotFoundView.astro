@@ -1,0 +1,57 @@
+---
+import { pageSeo } from '@/config/seo';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const COPY = {
+  en: {
+    body: "The page you are looking for doesn't exist or has been moved.",
+    cta: 'Back to home',
+    eyebrow: 'Error 404',
+    title: 'Page not found',
+  },
+  fr: {
+    body: "La page que vous recherchez n'existe pas ou a été déplacée.",
+    cta: "Retour à l'accueil",
+    eyebrow: 'Erreur 404',
+    title: 'Page introuvable',
+  },
+} as const;
+
+const t = COPY[locale];
+const home = locale === 'en' ? '/en' : '/';
+
+const seo = pageSeo({
+  description: t.body,
+  locale,
+  noIndex: true,
+  path: '/404',
+  title: t.title,
+});
+---
+
+<BaseLayout chrome={false} locale={locale} seo={seo}>
+  <main class="bg-background flex min-h-svh flex-col items-center justify-center gap-6 px-5 py-24 text-center">
+    <p class="font-barlow text-primary text-xs font-semibold tracking-[0.18em] uppercase">
+      {t.eyebrow}
+    </p>
+    <h1 class="text-foreground font-serif text-4xl italic md:text-5xl">
+      {t.title}
+    </h1>
+    <p class="font-barlow text-foreground/70 max-w-prose text-[15px] leading-relaxed font-light">
+      {t.body}
+    </p>
+    <a
+      href={home}
+      class="border-primary bg-primary font-barlow hover:text-primary inline-flex items-center justify-center border px-7 py-3.5 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
+    >
+      {t.cta}
+    </a>
+  </main>
+</BaseLayout>

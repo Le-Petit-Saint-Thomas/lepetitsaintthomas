@@ -1,42 +1,34 @@
-# website-admin
+# lpst-admin
 
 Admin backoffice for Le Petit Saint Thomas — **admin.lepetitsaintthomas.com**.
 
-Next.js (App Router) app extracted from `packages/lpst-restaurant`'s former `/admin` tree. It serves the admin UI at the root path (`/`, `/bookings`, `/menus`, `/availability`, `/announcement`) and talks to the same backend API (`packages/lpst-server`) with cookie-based Google OAuth sessions. French only — no next-intl (the admin UI is hardcoded French).
+Effect UI (`effect/ui`) + Vite 8 application deployed to Cloudflare Workers via Alchemy (`@alchemy.run/cloudflare`, `packages/lpst-infra/src/admin.stack.ts`). It serves the admin UI at the root path (`/`, `/bookings`, `/menus`, `/availability`, `/announcement`) and talks to the backend API (`packages/lpst-server`) with cookie-based Better Auth Google OAuth and passkey sessions. French only.
 
-The authenticated UI is a persistent-sidebar backoffice (`AdminShell`): one-click section navigation plus a two-property switcher (`src/lib/property.ts`) whose selection persists to localStorage. Every api-hook is still single-tenant (LPST); the second property (Le Clos) is `coming_soon`, so it short-circuits to a `<ComingSoon>` placeholder and fires no data requests until its `status` flips to `live`. See `AGENTS.md` for the seam details.
+The authenticated UI is a persistent-sidebar backoffice (`src/App.ts` + `src/views/`): one-click section navigation plus a two-property switcher (`src/domain/models.ts`). Le Clos (`leclos`) currently renders a coming-soon placeholder and fires no data requests until live.
 
-Shared code lives in the workspace libs:
-
-- `packages/lpst-api-hooks` (`lpst-api-hooks`) — auth/booking/menu/announcement/ blocked-dates SWR hooks, API types, `API_URL` config.
-- `packages/lpst-ui` (`lpst-ui`) — button/input/label/switch/spinner/ textarea/date-field/confirm-dialog components + the `cn` util.
-
-Both are raw-TypeScript workspace packages pulled in via `transpilePackages` (next.config.js) and scanned by Tailwind via `@source` in `src/app/globals.css`.
+The Worker entrypoint (`src/worker.ts`) serves `/api/health`, `/api/config`, and SPA routes through `lpst-web-server` with `X-Robots-Tag: noindex, nofollow` and standard security headers (reinforced by `public/_headers`).
 
 ## Develop
 
-Requires Node 26 and the Bun version in the root `.bun-version`; dependencies install from the repository root with `bun install`.
+Requires the Bun version in the root `.bun-version`; dependencies install from the repository root with `bun install`.
 
 ```sh
-bun install                      # repo root
-bun nx run lpst-admin:dev     # http://localhost:3001 (restaurant dev owns 3000)
+bun install                  # repo root
+bun nx run lpst-admin:dev    # http://127.0.0.1:3001 (with @effect/ui-devtools on :4774)
 ```
 
-`.env.development` points `NEXT_PUBLIC_API_URL` at a local backend (`http://localhost:4000`). The backend's CORS allow-list includes `http://localhost:3001`; set `ADMIN_CLIENT_URL=http://localhost:3001` in the backend env for the OAuth flow to land back on the local admin app.
+`.env.development` points `VITE_API_URL` at a local backend (`http://localhost:4000`). The backend's CORS allow-list includes `http://localhost:3001` and `http://127.0.0.1:3001`; set `ADMIN_CLIENT_URL` in the backend env to match the URL you open for the OAuth flow to land back on the local admin app.
 
-## Build / run
+## Build / test
 
 ```sh
-bun nx run lpst-admin:build   # next build (NEXT_PUBLIC_API_URL is baked in)
-bun nx run lpst-admin:start
+bun nx run lpst-admin:typecheck
+bun nx run lpst-admin:test
+bun nx run lpst-admin:build
 ```
 
-`NEXT_PUBLIC_API_URL` is inlined at **build** time and the build fails if it is unset (see `packages/lpst-api-hooks/src/config/api.ts`); production uses the committed `.env.production`.
-
-## Tests
-
-`bun nx run lpst-admin:test` runs Vitest in the Node environment; `bun nx run lpst-admin:test:watch` watches the suites. Tests live beside their implementations: `src/lib/async-action.test.mjs` covers pending-state cleanup and final refreshes, and `src/components/tiptapEditor/tiptap-editor.test.mjs` exercises the installed editor schema's bullet and ordered list commands. Keep the editor suite green when updating Tiptap or ProseMirror dependencies.
+`VITE_API_URL` defaults to `.env.production` (`https://api.lepetitsaintthomas.com`) and is passed per stage by `packages/lpst-infra/src/workers.stack.ts`.
 
 ## Deploy
 
-Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this site builds its image (`packages/lpst-infra/docker/web.Dockerfile`), deploys it and checks its public address. See the root README.
+Checks and releases run from the root workflow, `.github/workflows/ci.yml`: a merge to `main` that affects this package deploys `packages/lpst-infra/src/admin.stack.ts` to Cloudflare Workers via Alchemy and verifies its public address.

@@ -7,6 +7,7 @@
 // wrote when the modules were set up; a scenario that needs another passes
 // it, and the builder grows an option.
 import type { BlueprintNode, JSONValue } from '@makehq/sdk';
+import { Record } from 'effect';
 
 /** A module as a scenario states it: everything but the editor's metadata. */
 export type Module = Omit<BlueprintNode, 'metadata'> & {
@@ -162,6 +163,18 @@ type Column =
   | 'Y'
   | 'Z';
 
+const sheetRowValues = (values: Readonly<Partial<Record<Column, string>>>) => {
+  const entries: [string, string][] = [];
+
+  for (const [column, cell] of Object.entries(values)) {
+    if (cell !== undefined) {
+      entries.push([String(COLUMNS.indexOf(column)), cell]);
+    }
+  }
+
+  return Record.fromEntries(entries);
+};
+
 /** Appends a row to a Google Sheets sheet with a header row. */
 export const sheetsAddRow = (
   id: number,
@@ -187,12 +200,7 @@ export const sheetsAddRow = (
     spreadsheetId: drivePath(options.spreadsheet),
     valueInputOption: 'USER_ENTERED',
     // Make numbers the columns from 0.
-    values: Object.fromEntries(
-      Object.entries(options.values).map(([column, value]) => [
-        String(COLUMNS.indexOf(column)),
-        value,
-      ])
-    ),
+    values: sheetRowValues(options.values),
   },
   module: 'google-sheets:addRow',
   parameters: { __IMTCONN__: options.connection },

@@ -1,0 +1,38 @@
+---
+import { MenuSection } from '@/components/menu-section';
+import { localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'menu');
+
+const seo = pageSeo({
+  description: t('meta.description'),
+  image: '/photos/restaurant/dish.jpg',
+  imageAlt: t('meta.title'),
+  locale,
+  path: '/menu',
+  title: t('meta.title'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('meta.title'), url: localizedUrl(locale, '/menu') },
+  ],
+  locale,
+  seo,
+});
+---
+
+<BaseLayout locale={locale} seo={seo} jsonLd={jsonLd}>
+  <MenuSection client:idle locale={locale} />
+</BaseLayout>

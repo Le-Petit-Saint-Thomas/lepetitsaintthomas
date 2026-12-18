@@ -2,10 +2,10 @@
 // written and read as `YYYY-MM-DD`. The weekly closures are not rows here
 // but the service table in src/booking/service-hours.ts.
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
-import { Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 
-import { invalid, ValidationFailed } from '#app/http.ts';
-import type { Issue } from '#app/http.ts';
+import { invalid, isJsonArray, isJsonString, ValidationFailed } from '#app/http.ts';
+import type { Issue, JsonObject } from '#app/http.ts';
 import { Drizzle } from '#shared/database.ts';
 import { isCalendarDate } from '#shared/fields.ts';
 import { blockedDate } from '#shared/schema.ts';
@@ -20,24 +20,20 @@ const expandRange = (from: string, to: string): string[] => {
   const days: string[] = [];
 
   for (let day = Date.parse(`${from}T00:00:00.000Z`); day <= end; day += MS_PER_DAY) {
-    days.push(new Date(day).toISOString().slice(0, 10));
+    days.push(DateTime.formatIsoDateUtc(DateTime.makeUnsafe(day)));
   }
 
   return days;
 };
 
-const dateOf = (
-  body: Record<string, unknown>,
-  name: string,
-  issues: Issue[]
-): string | undefined => {
+const dateOf = (body: JsonObject, name: string, issues: Issue[]): string | undefined => {
   const value = body[name];
 
   if (value === undefined) {
     return undefined;
   }
 
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) {
+  if (!isJsonString(value) || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) {
     issues.push({ message: 'Date must be in YYYY-MM-DD format', path: [name] });
 
     return undefined;
@@ -57,7 +53,7 @@ const checked = (issues: readonly Issue[]) =>
 
 export interface BlockedDatesService {
   /** Blocks one day, a list of days or a range; days already blocked stay. */
-  readonly block: (body: Record<string, unknown>) => Effect.Effect<
+  readonly block: (body: JsonObject) => Effect.Effect<
     {
       readonly blocked: number;
       readonly dates: readonly string[];
@@ -65,7 +61,7 @@ export interface BlockedDatesService {
     },
     ValidationFailed
   >;
-  readonly list: (range: Record<string, unknown>) => Effect.Effect<
+  readonly list: (range: JsonObject) => Effect.Effect<
     {
       readonly blockedDates: readonly {
         readonly date: string;
@@ -99,14 +95,14 @@ export const BlockedDatesLive = Layer.effect(
           const dates: string[] = [];
 
           if (listed !== undefined) {
-            if (!Array.isArray(listed) || listed.length === 0) {
+            if (!isJsonArray(listed) || listed.length === 0) {
               issues.push({
                 message: 'Expected at least one date',
                 path: ['dates'],
               });
             } else {
               for (const [position, value] of listed.entries()) {
-                if (typeof value === 'string' && isCalendarDate(value)) {
+                if (isJsonString(value) && isCalendarDate(value)) {
                   dates.push(value);
                 } else {
                   issues.push({
@@ -120,7 +116,7 @@ export const BlockedDatesLive = Layer.effect(
 
           const { reason } = body;
 
-          if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 255)) {
+          if (reason !== undefined && (!isJsonString(reason) || reason.trim().length > 255)) {
             issues.push({
               message: 'Expected at most 255 characters',
               path: ['reason'],
@@ -164,7 +160,7 @@ export const BlockedDatesLive = Layer.effect(
           }
 
           const days = [...requested].toSorted();
-          const trimmed = typeof reason === 'string' ? reason.trim() : '';
+          const trimmed = isJsonString(reason) ? reason.trim() : '';
 
           const created = yield* db
             .insert(blockedDate)

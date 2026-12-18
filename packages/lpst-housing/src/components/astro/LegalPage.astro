@@ -1,0 +1,122 @@
+---
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import type { LegalBlock, LegalSection } from '@/types/content';
+
+export type { LegalBlock, LegalSection };
+
+interface Props {
+  readonly locale: Locale;
+  readonly title: string;
+  readonly lastUpdate?: string;
+  readonly intro?: string;
+  readonly sections: readonly LegalSection[];
+}
+
+const { locale, title, lastUpdate, intro, sections } = Astro.props;
+const t = getTranslations(locale, 'legal');
+
+const introParagraphs = (intro ?? '')
+  .split('\n\n')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const bodyType =
+  'font-sans text-[14px] font-normal leading-[19.6px] tracking-[-0.04em] text-ink lg:text-[16px] lg:leading-[22.4px]';
+---
+
+<main class="bg-cream relative w-full pt-[120px] md:pt-[160px] lg:pt-[200px]">
+  <section
+    class="mx-auto flex w-full max-w-[800px] flex-col gap-[60px] px-[14px] pb-[120px] md:px-0 md:pb-[160px] lg:pb-[200px]"
+  >
+    <header
+      data-reveal="stagger-fade"
+      data-reveal-amount="0.3"
+      class="flex flex-col gap-[20px]"
+    >
+      <h1
+        data-stagger-item
+        style="--stagger-delay:0s;"
+        class="text-ink font-serif text-[48px] leading-[48px] font-normal md:text-[72px] md:leading-[68px] lg:text-[90px] lg:leading-[84px]"
+      >
+        {title}
+      </h1>
+      {
+        lastUpdate ? (
+          <div
+            data-stagger-item
+            style="--stagger-delay:0.08s;"
+            class="text-ink flex flex-row gap-[5px] font-sans text-[14px] leading-[16.8px] font-medium tracking-[-0.04em] md:text-[16px] md:leading-[19.2px]"
+          >
+            <span>{t('lastUpdate')}</span>
+            <span>{lastUpdate}</span>
+          </div>
+        ) : null
+      }
+      {
+        introParagraphs.map((p, idx) => (
+          <p
+            data-stagger-item
+            style={`--stagger-delay:${Number(((lastUpdate ? 2 : 1) * 0.08 + idx * 0.08).toFixed(2))}s;`}
+            class={bodyType}
+          >
+            {p}
+          </p>
+        ))
+      }
+    </header>
+
+    <div class="flex flex-col gap-[40px]">
+      {
+        sections.map((s) => (
+          <article
+            data-reveal="stagger-fade"
+            data-reveal-amount="0.2"
+            class="flex flex-col gap-[14px]"
+          >
+            <h2
+              data-stagger-item
+              style="--stagger-delay:0s;"
+              class="text-ink font-serif text-[24px] leading-[26px] font-normal tracking-[-0.02em] md:text-[28px] md:leading-[30px] lg:text-[32px] lg:leading-[34px]"
+            >
+              {s.title}
+            </h2>
+            {s.blocks.map((b, bIdx) => {
+              const blockDelay = `--stagger-delay:${Number(((bIdx + 1) * 0.06).toFixed(2))}s;`;
+
+              return b.kind === 'ul' ? (
+                <ul
+                  data-stagger-item
+                  style={blockDelay}
+                  class:list={[
+                    'marker:text-ink list-disc space-y-[8px] pl-[26px]',
+                    bodyType,
+                  ]}
+                >
+                  {b.items.map((it) => (
+                    <li>{it}</li>
+                  ))}
+                </ul>
+              ) : b.kind === 'link' ? (
+                <p data-stagger-item style={blockDelay} class={bodyType}>
+                  {b.text ? `${b.text} ` : ''}
+                  <a
+                    href={localizedPath(locale, b.href)}
+                    class="underline underline-offset-2 transition-opacity duration-300 hover:opacity-70"
+                  >
+                    {b.linkText}
+                  </a>
+                </p>
+              ) : (
+                <p data-stagger-item style={blockDelay} class={bodyType}>
+                  {b.text}
+                </p>
+              );
+            })}
+          </article>
+        ))
+      }
+    </div>
+  </section>
+</main>
