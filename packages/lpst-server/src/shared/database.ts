@@ -1,30 +1,28 @@
-import { PgClient } from '@effect/sql-pg';
-import * as PgDrizzle from 'drizzle-orm/effect-postgres';
-import { Config, Context, Duration, Layer } from 'effect';
+import type { D1Database } from '@cloudflare/workers-types';
+import { D1Client } from '@effect/sql-d1';
+import * as D1Drizzle from 'drizzle-orm/effect-d1';
+import { Context, Effect, Layer } from 'effect';
 
-// The Postgres pool, read from DATABASE_URL. Connections open on first use,
-// so the layer builds while the database is down and queries fail instead.
-// Explicit pool, lock, and statement timeouts keep a degraded Postgres from
-// exhausting sockets or hanging Worker subrequests indefinitely.
-export const SqlLive = PgClient.layerConfig({
-  acquireTimeout: Config.succeed(Duration.seconds(5)),
-  applicationName: Config.succeed('lpst-server'),
-  connectTimeout: Config.succeed(Duration.seconds(5)),
-  idleTimeout: Config.succeed(Duration.seconds(30)),
-  maxConnections: Config.succeed(10),
-  startupParameters: Config.succeed({
-    lock_timeout: '5000',
-    statement_timeout: '10000',
-  }),
-  url: Config.Redacted('DATABASE_URL'),
-});
+/** The Cloudflare D1 binding (`env.DB` in Workers, or a `bun:sqlite` shim in tests/dev). */
+export class D1Binding extends Context.Service<D1Binding, D1Database>()(
+  'lpst-server/shared/D1Binding'
+) {}
 
-/** Drizzle, running its queries through the pool above. */
-export class Drizzle extends Context.Service<Drizzle, PgDrizzle.EffectPgDatabase>()(
+/** Effect SQL D1Client + SqlClient backed by the bound D1 database. */
+export const SqlLive = Layer.unwrap(
+  Effect.gen(function* SqlLive() {
+    const db = yield* D1Binding;
+
+    return D1Client.layer({ db });
+  })
+);
+
+/** Drizzle, running its queries through the D1 client above. */
+export class Drizzle extends Context.Service<Drizzle, D1Drizzle.EffectSQLiteD1Database>()(
   'lpst-server/shared/Drizzle'
 ) {
-  static readonly layer = Layer.effect(Drizzle, PgDrizzle.makeWithDefaults());
+  static readonly layer = Layer.effect(Drizzle, D1Drizzle.makeWithDefaults({}));
 }
 
-/** PgClient, SqlClient and Drizzle, sharing one pool. */
+/** D1Client, SqlClient, and Drizzle sharing one Cloudflare D1 binding. */
 export const DatabaseLive = Drizzle.layer.pipe(Layer.provideMerge(SqlLive));

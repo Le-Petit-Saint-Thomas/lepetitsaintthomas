@@ -73,10 +73,9 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
     basePath: authBasePath,
     baseURL: settings.serverUrl,
     database: drizzleAdapter(database.db, {
-      provider: 'pg',
+      provider: 'sqlite',
       schema: database.tables,
-      schemaName: 'auth',
-      transaction: true,
+      transaction: false,
     }),
     databaseHooks: {
       user: {

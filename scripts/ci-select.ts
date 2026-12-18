@@ -8,16 +8,9 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
-export interface ImageTarget {
-  readonly app: string;
-  readonly dockerfile: string;
-  readonly name: string;
-}
-
 export interface Selection {
   readonly buildApps: readonly string[];
   readonly full: boolean;
-  readonly imageTargets: readonly ImageTarget[];
   readonly reason: string;
   readonly runInfra: boolean;
   readonly runServer: boolean;
@@ -56,12 +49,6 @@ export const ALL_BUILD_APPS = [
   'lpst-admin',
   'lpst-housing',
 ] as const;
-
-// Only the API backend builds a Docker image; all three web applications
-// (`lpst-restaurant`, `lpst-admin`, `lpst-housing`) deploy to Cloudflare Workers via Alchemy.
-export const ALL_IMAGE_TARGETS: readonly ImageTarget[] = [
-  { app: '', dockerfile: 'server.Dockerfile', name: 'lpst-server' },
-];
 
 export const ALL_UNIT_ROOTS = {
   'lpst-admin': 'packages/lpst-admin/src',
@@ -185,7 +172,6 @@ const isGlobalInput = (file: string): boolean =>
 const fullSelection = (reason: string): Selection => ({
   buildApps: [...ALL_BUILD_APPS],
   full: true,
-  imageTargets: [...ALL_IMAGE_TARGETS],
   reason,
   runInfra: true,
   runServer: true,
@@ -194,11 +180,8 @@ const fullSelection = (reason: string): Selection => ({
 
 interface DiffSignals {
   readonly directPackages: ReadonlySet<string>;
-  readonly touchedDevCompose: boolean;
-  readonly touchedDockerignore: boolean;
   readonly touchedScripts: boolean;
-  readonly touchedServerDockerfile: boolean;
-  readonly touchedWorkflowsOrScripts: boolean;
+  readonly touchedWorkflows: boolean;
 }
 
 const normalizeFiles = (changedFiles: readonly string[]): string[] => {
@@ -218,10 +201,7 @@ const normalizeFiles = (changedFiles: readonly string[]): string[] => {
 const scanDiffSignals = (files: readonly string[]): DiffSignals => {
   const directPackages = new Set<string>();
   let touchedScripts = false;
-  let touchedServerDockerfile = false;
-  let touchedDockerignore = false;
-  let touchedDevCompose = false;
-  let touchedWorkflowsOrScripts = false;
+  let touchedWorkflows = false;
 
   for (const file of files) {
     if (file.startsWith('packages/')) {
@@ -245,33 +225,15 @@ const scanDiffSignals = (files: readonly string[]): DiffSignals => {
       touchedScripts = true;
     }
 
-    if (file === 'packages/lpst-infra/docker/server.Dockerfile') {
-      touchedServerDockerfile = true;
-    }
-
-    if (file === '.dockerignore') {
-      touchedDockerignore = true;
-    }
-
-    if (file === 'packages/lpst-infra/docker/compose.dev.yaml') {
-      touchedDevCompose = true;
-    }
-
-    if (
-      file.startsWith('.github/workflows/') ||
-      file.startsWith('.github/scripts/')
-    ) {
-      touchedWorkflowsOrScripts = true;
+    if (file.startsWith('.github/workflows/')) {
+      touchedWorkflows = true;
     }
   }
 
   return {
     directPackages,
-    touchedDevCompose,
-    touchedDockerignore,
     touchedScripts,
-    touchedServerDockerfile,
-    touchedWorkflowsOrScripts,
+    touchedWorkflows,
   };
 };
 
@@ -302,17 +264,8 @@ export const selectTargets = (
   const affected = expandDependents(signals.directPackages, reverseDeps);
   const buildApps = ALL_BUILD_APPS.filter((app) => affected.has(app));
 
-  const imageTargets = ALL_IMAGE_TARGETS.filter(
-    (target) =>
-      signals.touchedDockerignore ||
-      affected.has(target.name) ||
-      signals.touchedServerDockerfile
-  );
-
-  const runServer = affected.has('lpst-server') || signals.touchedDevCompose;
-
-  const runInfra =
-    affected.has('lpst-infra') || signals.touchedWorkflowsOrScripts;
+  const runServer = affected.has('lpst-server');
+  const runInfra = affected.has('lpst-infra') || signals.touchedWorkflows;
 
   const unitRoots: string[] = [];
 
@@ -325,7 +278,6 @@ export const selectTargets = (
   return {
     buildApps,
     full: false,
-    imageTargets,
     reason: `diff touched ${normalized.length} file(s); affected packages: ${[...affected].toSorted().join(', ') || 'none'}`,
     runInfra,
     runServer,
@@ -385,8 +337,6 @@ if (import.meta.main) {
     `reason=${selection.reason}`,
     `has_build=${selection.buildApps.length > 0}`,
     `build_apps=${JSON.stringify(selection.buildApps)}`,
-    `has_images=${selection.imageTargets.length > 0}`,
-    `image_targets=${JSON.stringify(selection.imageTargets)}`,
     `run_server=${selection.runServer}`,
     `run_infra=${selection.runInfra}`,
     `has_unit=${selection.unitRoots.length > 0}`,

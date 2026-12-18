@@ -13,6 +13,20 @@ import { blockedDate } from '#shared/schema.ts';
 /** A range may not expand past a year: a typo must not write decades. */
 export const MAX_RANGE_DAYS = 366;
 
+// Cloudflare D1 caps bound parameters at 100 per statement; each BlockedDate
+// row binds 5 columns (id, date, reason, createdAt, updatedAt), so 15 rows = 75.
+const D1_INSERT_CHUNK_SIZE = 15;
+
+const chunkDays = (days: readonly string[]): readonly (readonly string[])[] => {
+  const chunks: (readonly string[])[] = [];
+
+  for (let offset = 0; offset < days.length; offset += D1_INSERT_CHUNK_SIZE) {
+    chunks.push(days.slice(offset, offset + D1_INSERT_CHUNK_SIZE));
+  }
+
+  return chunks;
+};
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const expandRange = (from: string, to: string): string[] => {
@@ -162,25 +176,32 @@ export const BlockedDatesLive = Layer.effect(
           const days = [...requested].toSorted();
           const trimmed = isJsonString(reason) ? reason.trim() : '';
 
-          const created = yield* db
-            .insert(blockedDate)
-            .values(
-              days.map((day) => ({
-                date: day,
-                reason: trimmed === '' ? null : trimmed,
-              }))
-            )
-            .onConflictDoNothing()
-            .returning({ id: blockedDate.id })
-            .pipe(Effect.orDie);
+          const insertedChunks = yield* Effect.forEach(
+            chunkDays(days),
+            (batch) =>
+              db
+                .insert(blockedDate)
+                .values(
+                  batch.map((day) => ({
+                    date: day,
+                    reason: trimmed === '' ? null : trimmed,
+                  }))
+                )
+                .onConflictDoNothing()
+                .returning({ id: blockedDate.id })
+                .pipe(Effect.orDie),
+            { concurrency: 1 }
+          );
+
+          const created = insertedChunks.reduce((sum, rows) => sum + rows.length, 0);
 
           yield* Effect.logInfo('Blocked dates', {
-            created: created.length,
+            created,
             requested: days.length,
           });
 
           return {
-            blocked: created.length,
+            blocked: created,
             dates: days,
             requested: days.length,
           };

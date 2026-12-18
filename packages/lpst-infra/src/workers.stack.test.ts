@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import * as ConfigProvider from 'effect/ConfigProvider';
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
 import { describe, expect, test } from 'vitest';
 
 import AdminStack from './admin.stack.js';
+import ApiStack from './api.stack.js';
 import HousingStack from './housing.stack.js';
 import RestaurantStack from './restaurant.stack.js';
 import WorkersStack, {
@@ -13,10 +15,16 @@ import WorkersStack, {
   DEFAULT_API_URL,
   isProductionStage,
   isValidStage,
+  PRODUCTION_ASSETS_HOST,
   PRODUCTION_HOSTNAMES,
+  PRODUCTION_REDIRECT_HOSTNAMES,
+  readApiWorkerEnvVars,
   resolveApiUrlForStage,
+  resolveAssetsHostname,
+  resolveD1DatabaseName,
   resolveStageHostnames,
   resolveStageUrls,
+  resolveWorkerDomainConfig,
   resolveWorkerLimits,
   resolveWorkerObservability,
   resolveWorkerScriptName,
@@ -29,48 +37,72 @@ import WorkersStack, {
 } from './workers.stack.js';
 
 describe('Alchemy Cloudflare Workers stacks', () => {
-  test('resolves production and preview hostnames and URLs deterministically', () => {
+  test('resolves production and preview hostnames, D1 names, aliases, redirects, and URLs deterministically', () => {
     expect(resolveStageHostnames('prod')).toEqual(PRODUCTION_HOSTNAMES);
     expect(resolveStageUrls('prod')).toEqual({
       admin: 'https://admin.lepetitsaintthomas.com',
+      api: 'https://api.lepetitsaintthomas.com',
       housing: 'https://leclosdupetitsaintthomas.com',
       restaurant: 'https://lepetitsaintthomas.com',
     });
 
     expect(resolveStageHostnames('pr-42')).toEqual({
       admin: 'pr-42-admin.lepetitsaintthomas.com',
+      api: 'pr-42-api.lepetitsaintthomas.com',
       housing: 'pr-42.leclosdupetitsaintthomas.com',
       restaurant: 'pr-42.lepetitsaintthomas.com',
     });
+    expect(resolveD1DatabaseName('prod')).toBe('lpst-db-prod');
+    expect(resolveD1DatabaseName('pr-42')).toBe('lpst-db-pr-42');
+    expect(resolveAssetsHostname('prod')).toBe(PRODUCTION_ASSETS_HOST);
+    expect(resolveAssetsHostname('pr-42')).toBe('pr-42-assets.lepetitsaintthomas.com');
     expect(DEFAULT_API_URL).toBe('https://api.lepetitsaintthomas.com');
+
+    expect(resolveWorkerDomainConfig('api', 'prod')).toEqual({
+      aliases: ['assets.lepetitsaintthomas.com'],
+      name: 'api.lepetitsaintthomas.com',
+    });
+    expect(resolveWorkerDomainConfig('restaurant', 'prod')).toEqual({
+      name: 'lepetitsaintthomas.com',
+      redirects: [...PRODUCTION_REDIRECT_HOSTNAMES.restaurant],
+    });
+    expect(resolveWorkerDomainConfig('housing', 'prod')).toEqual({
+      name: 'leclosdupetitsaintthomas.com',
+      redirects: [...PRODUCTION_REDIRECT_HOSTNAMES.housing],
+    });
+    expect(resolveWorkerDomainConfig('admin', 'prod')).toBe('admin.lepetitsaintthomas.com');
+    expect(resolveWorkerDomainConfig('api', 'pr-42')).toBe('pr-42-api.lepetitsaintthomas.com');
+    expect(resolveWorkerDomainConfig('restaurant', 'pr-42')).toBe('pr-42.lepetitsaintthomas.com');
   });
 
-  test('exports named Alchemy stacks for each web app and the unified Workers stack', () => {
+  test('exports named Alchemy stacks for the API, each web app, and the unified Workers stack', () => {
+    expect(ApiStack.stackName).toBe('LpstApi');
     expect(RestaurantStack.stackName).toBe('LpstRestaurant');
     expect(HousingStack.stackName).toBe('LpstHousing');
     expect(AdminStack.stackName).toBe('LpstAdmin');
     expect(WorkersStack.stackName).toBe('LpstWorkers');
   });
 
-  test('all web app rootDirs, Astro configs, and Effect UI Worker entry + headers exist on disk', () => {
+  test('all Worker rootDirs, Drizzle migrations, Astro configs, and Effect UI Worker entry + headers exist on disk', () => {
+    expect(existsSync(WORKER_ROOT_DIRS.api)).toBe(true);
     expect(existsSync(WORKER_ROOT_DIRS.restaurant)).toBe(true);
     expect(existsSync(WORKER_ROOT_DIRS.housing)).toBe(true);
     expect(existsSync(WORKER_ROOT_DIRS.admin)).toBe(true);
 
+    const apiWorkerEntry = path.join(WORKER_ROOT_DIRS.api, 'src/worker.ts');
+    const apiMigrationsDir = path.join(WORKER_ROOT_DIRS.api, 'drizzle');
     const restaurantAstroConfig = path.join(WORKER_ROOT_DIRS.restaurant, 'astro.config.ts');
     const housingAstroConfig = path.join(WORKER_ROOT_DIRS.housing, 'astro.config.ts');
     const adminWorkerEntry = path.join(WORKER_ROOT_DIRS.admin, 'src/worker.ts');
     const adminHeaders = path.join(WORKER_ROOT_DIRS.admin, 'public/_headers');
 
+    expect(existsSync(apiWorkerEntry)).toBe(true);
+    expect(existsSync(apiMigrationsDir)).toBe(true);
     expect(existsSync(restaurantAstroConfig)).toBe(true);
     expect(existsSync(housingAstroConfig)).toBe(true);
     expect(existsSync(adminWorkerEntry)).toBe(true);
     expect(existsSync(adminHeaders)).toBe(true);
 
-    // Alchemy injects its own Cloudflare adapter and fails if an Astro config
-    // already declares one, so `astro.config.ts` disables the local adapter
-    // when `ALCHEMY_ASTRO_BUILD=1` is set in the Alchemy Worker env. Both sites
-    // also explicitly disable Astro KV sessions (`session: false`).
     const restaurantConfigSource = readFileSync(restaurantAstroConfig, 'utf8');
     const housingConfigSource = readFileSync(housingAstroConfig, 'utf8');
 
@@ -81,15 +113,17 @@ describe('Alchemy Cloudflare Workers stacks', () => {
     expect(readFileSync(adminHeaders, 'utf8')).toContain('X-Robots-Tag: noindex, nofollow');
   });
 
-  test('legacy Next.js web.Dockerfile has been removed in favor of Cloudflare Workers', () => {
-    const webDockerfile = path.resolve(import.meta.dirname, '../docker/web.Dockerfile');
-    const serverDockerfile = path.resolve(import.meta.dirname, '../docker/server.Dockerfile');
+  test('legacy Docker and Hetzner directories have been removed completely', () => {
+    const dockerDir = path.resolve(import.meta.dirname, '../docker');
+    const deployDir = path.resolve(import.meta.dirname, '../deploy');
+    const hetznerSource = path.resolve(import.meta.dirname, 'hetzner.ts');
 
-    expect(existsSync(webDockerfile)).toBe(false);
-    expect(existsSync(serverDockerfile)).toBe(true);
+    expect(existsSync(dockerDir)).toBe(false);
+    expect(existsSync(deployDir)).toBe(false);
+    expect(existsSync(hetznerSource)).toBe(false);
   });
 
-  test('pins immutable production stack names, logical IDs, script names, and domains to prevent destructive renames', () => {
+  test('pins immutable production stack names, logical IDs, D1 database name, script names, and domains to prevent destructive renames', () => {
     expect(WORKER_STACK_INVARIANTS).toEqual({
       admin: {
         logicalId: 'Admin',
@@ -97,27 +131,92 @@ describe('Alchemy Cloudflare Workers stacks', () => {
         prodScriptName: 'lpst-admin-prod',
         stackName: 'LpstAdmin',
       },
+      api: {
+        databaseLogicalId: 'ApiDb',
+        logicalId: 'Api',
+        prodAliases: ['assets.lepetitsaintthomas.com'],
+        prodDatabaseName: 'lpst-db-prod',
+        prodDomain: 'api.lepetitsaintthomas.com',
+        prodScriptName: 'lpst-api-prod',
+        stackName: 'LpstApi',
+      },
       housing: {
         logicalId: 'Housing',
         prodDomain: 'leclosdupetitsaintthomas.com',
+        prodRedirects: ['www.leclosdupetitsaintthomas.com'],
         prodScriptName: 'lpst-housing-prod',
         stackName: 'LpstHousing',
       },
       restaurant: {
         logicalId: 'Restaurant',
         prodDomain: 'lepetitsaintthomas.com',
+        prodRedirects: [
+          'www.lepetitsaintthomas.com',
+          'restaurant-petit-st-thomas.com',
+          'www.restaurant-petit-st-thomas.com',
+        ],
         prodScriptName: 'lpst-restaurant-prod',
         stackName: 'LpstRestaurant',
       },
     });
 
+    expect(resolveWorkerScriptName('api', 'prod')).toBe('lpst-api-prod');
     expect(resolveWorkerScriptName('restaurant', 'prod')).toBe('lpst-restaurant-prod');
     expect(resolveWorkerScriptName('housing', 'prod')).toBe('lpst-housing-prod');
     expect(resolveWorkerScriptName('admin', 'prod')).toBe('lpst-admin-prod');
-    expect(resolveWorkerScriptName('restaurant', 'pr-42')).toBe('lpst-restaurant-pr-42');
+    expect(resolveWorkerScriptName('api', 'pr-42')).toBe('lpst-api-pr-42');
+    expect(ApiStack.stackName).toBe(WORKER_STACK_INVARIANTS.api.stackName);
     expect(RestaurantStack.stackName).toBe(WORKER_STACK_INVARIANTS.restaurant.stackName);
     expect(HousingStack.stackName).toBe(WORKER_STACK_INVARIANTS.housing.stackName);
     expect(AdminStack.stackName).toBe(WORKER_STACK_INVARIANTS.admin.stackName);
+  });
+
+  test('validates required production secrets for the API Worker while allowing optional preview configs', async () => {
+    const missingProdExit = await Effect.runPromiseExit(
+      readApiWorkerEnvVars('prod').pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({})))
+      )
+    );
+
+    expect(Exit.isFailure(missingProdExit)).toBe(true);
+
+    const previewEntries = await Effect.runPromise(
+      readApiWorkerEnvVars('pr-42').pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({})))
+      )
+    );
+
+    expect(previewEntries).toEqual([]);
+
+    const prodEntries = await Effect.runPromise(
+      readApiWorkerEnvVars('prod').pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnvRecord({
+              BETTER_AUTH_SECRET: 'auth-secret',
+              GMAIL_SENDER_EMAIL: 'contact@lepetitsaintthomas.com',
+              GMAIL_SERVICE_ACCOUNT_EMAIL: 'lpst-mailer@lpst-prod.iam.gserviceaccount.com',
+              GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY: 'pem-key',
+              GOOGLE_CLIENT_ID: 'client-id',
+              GOOGLE_CLIENT_SECRET: 'client-secret',
+              LPST_RESERVATION_EMAIL: 'reservation@lepetitsaintthomas.com',
+              PROXY_TRUST_SECRET: 'proxy-secret',
+            })
+          )
+        )
+      )
+    );
+
+    expect(prodEntries.map(([key]) => key)).toEqual([
+      'BETTER_AUTH_SECRET',
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'GMAIL_SERVICE_ACCOUNT_EMAIL',
+      'GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY',
+      'GMAIL_SENDER_EMAIL',
+      'LPST_RESERVATION_EMAIL',
+      'PROXY_TRUST_SECRET',
+    ]);
   });
 
   test('rejects invalid stage labels and blocks unified LpstWorkers stack from deploying to production', async () => {
@@ -131,6 +230,7 @@ describe('Alchemy Cloudflare Workers stacks', () => {
       expect(isValidStage(badStage)).toBe(false);
       expect(() => resolveStageHostnames(badStage)).toThrow();
       expect(() => resolveWorkerScriptName('admin', badStage)).toThrow();
+      expect(() => resolveD1DatabaseName(badStage)).toThrow();
       const exit = await Effect.runPromiseExit(validateStage(badStage));
       expect(Exit.isFailure(exit)).toBe(true);
     }
@@ -141,8 +241,6 @@ describe('Alchemy Cloudflare Workers stacks', () => {
       expect(Exit.isFailure(exit)).toBe(true);
     }
 
-    // Ambiguous `production` stage is refused on single-app stacks too so nobody
-    // deploys rogue `lpst-*-production` scripts outside `lpst-*-prod` rollback/DNS.
     expect(await Effect.runPromise(validateDeployStage('prod'))).toBe('prod');
     expect(await Effect.runPromise(validateDeployStage('pr-42'))).toBe('pr-42');
     expect(Exit.isFailure(await Effect.runPromiseExit(validateDeployStage('production')))).toBe(

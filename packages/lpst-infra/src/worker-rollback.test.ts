@@ -66,7 +66,7 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
       captureLiveWorkerVersion({
         accountId: ACCOUNT_ID,
         apiToken: TOKEN,
-        scriptName: 'lpst-restaurant-prod',
+        scriptName: 'lpst-api-prod',
       }).pipe(Effect.provide(mockHttpLayer(() => new Response('not found', { status: 404 }))))
     );
     expect(firstDeploy).toBeUndefined();

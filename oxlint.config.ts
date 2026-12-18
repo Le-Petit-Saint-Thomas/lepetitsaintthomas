@@ -24,6 +24,7 @@ const effectPackages = [
   'packages/lpst-restaurant/src/pages/api/**',
   'packages/lpst-restaurant/src/middleware.ts',
   'packages/lpst-infra/src/workers.stack.ts',
+  'packages/lpst-infra/src/api.stack.ts',
   'packages/lpst-infra/src/restaurant.stack.ts',
   'packages/lpst-infra/src/housing.stack.ts',
   'packages/lpst-infra/src/admin.stack.ts',
@@ -38,6 +39,7 @@ const effectUiPackages = ['packages/lpst-admin/src/**'];
 
 const effectStacks = [
   'packages/lpst-infra/src/workers.stack.ts',
+  'packages/lpst-infra/src/api.stack.ts',
   'packages/lpst-infra/src/restaurant.stack.ts',
   'packages/lpst-infra/src/housing.stack.ts',
   'packages/lpst-infra/src/admin.stack.ts',
@@ -201,7 +203,6 @@ export default defineConfig({
     '.graft/**',
     'graft/**',
     'packages/lpst-server/data/**',
-    'packages/lpst-infra/deploy/monitoring/vendor/**',
     '**/*.astro',
   ],
   jsPlugins: [
@@ -448,6 +449,13 @@ export default defineConfig({
       },
     },
     {
+      files: ['packages/lpst-server/src/shared/database.ts'],
+      rules: {
+        // `@effect/sql-d1` currently annotates `D1Client` with `@stability unstable` in Effect v4.
+        'effecttsgo/unstable-api-usage': 'off',
+      },
+    },
+    {
       files: ['packages/lpst-server/test/**/*.ts'],
       rules: {
         'no-await-in-loop': 'off',
@@ -459,64 +467,21 @@ export default defineConfig({
       files: [
         'packages/lpst-infra/src/cloudflare.ts',
         'packages/lpst-infra/src/edge.ts',
-        'packages/lpst-infra/src/monitoring-runtime.ts',
       ],
       rules: {
         'no-new': 'off',
       },
     },
     {
-      files: [
-        'packages/lpst-infra/**/*.test.{ts,mjs}',
-        'packages/lpst-infra/deploy/**/*.test.mjs',
-        'packages/lpst-infra/deploy/**/test-support/**',
-        'packages/lpst-infra/deploy/monitoring/scripts/configure.mjs',
-      ],
+      files: ['packages/lpst-infra/**/*.test.{ts,mjs}'],
       rules: {
         'no-await-in-loop': 'off',
       },
     },
     {
-      files: [
-        'packages/lpst-infra/deploy/**/*.test.mjs',
-        'packages/lpst-infra/deploy/**/test-support/**',
-        '.github/**/*.test.mjs',
-      ],
+      files: ['.github/**/*.test.mjs'],
       rules: {
         'no-template-curly-in-string': 'off',
-      },
-    },
-    {
-      files: [
-        'packages/lpst-infra/deploy/monitoring/scripts/configure.mjs',
-        'packages/lpst-infra/deploy/monitoring/production/install.linux.test.mjs',
-        'packages/lpst-infra/deploy/monitoring/scripts/import-managed.linux.test.mjs',
-        'packages/lpst-infra/deploy/monitoring/scripts/backup.integration.test.mjs',
-        'packages/lpst-infra/deploy/hetzner/scripts/backup-db.test.mjs',
-      ],
-      rules: {
-        'no-bitwise': 'off',
-      },
-    },
-    {
-      files: [
-        'packages/lpst-infra/deploy/monitoring/scripts/configure.mjs',
-        'packages/lpst-infra/deploy/monitoring/scripts/configure.integration.test.mjs',
-        'packages/lpst-infra/deploy/monitoring/test-support/protocol-fixture.mjs',
-        'packages/lpst-infra/deploy/monitoring/caddyfile.linux.test.mjs',
-        'packages/lpst-infra/deploy/hetzner/test-support/runtime-fixture.mjs',
-        'packages/lpst-infra/deploy/hetzner/caddyfile.test.mjs',
-        'packages/lpst-infra/deploy/hetzner/scripts/rewrite-menu-urls.test.mjs',
-      ],
-      rules: {
-        'promise/avoid-new': 'off',
-        'promise/prefer-await-to-callbacks': 'off',
-      },
-    },
-    {
-      files: ['packages/lpst-infra/deploy/monitoring/scripts/configure.mjs'],
-      rules: {
-        'promise/prefer-await-to-then': 'off',
       },
     },
     {
