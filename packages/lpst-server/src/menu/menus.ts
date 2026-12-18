@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { Context, Effect, Layer } from 'effect';
+import { Context, DateTime, Effect, Layer } from 'effect';
 
 import { refuse } from '#app/http.ts';
 import type { Refused } from '#app/http.ts';
@@ -24,6 +24,18 @@ export const MENU_TYPES: readonly {
 
 type Menu = typeof menu.$inferSelect;
 
+export type MenuPlaceholder = {
+  readonly createdAt: null;
+  readonly id: null;
+  readonly isActive: false;
+  readonly name: string;
+  readonly pdfUrl: null;
+  readonly type: MenuType;
+  readonly updatedAt: null;
+};
+
+export type MenuEntry = Menu | MenuPlaceholder;
+
 const known = (type: string) =>
   Effect.fromNullishOr(MENU_TYPES.find((entry) => entry.type === type)).pipe(
     Effect.mapError(() => refuse(400, { error: 'Invalid menu type' }))
@@ -31,7 +43,7 @@ const known = (type: string) =>
 
 export interface MenusService {
   /** Every menu type, with what is stored for it or an empty placeholder. */
-  readonly all: Effect.Effect<readonly Record<string, unknown>[]>;
+  readonly all: Effect.Effect<readonly MenuEntry[]>;
   /** The menus visitors may read. */
   readonly published: Effect.Effect<readonly Menu[]>;
   readonly publishedOf: (type: string) => Effect.Effect<Menu, Refused>;
@@ -141,12 +153,17 @@ export const MenusLive = Layer.effect(
       save: (type, { isActive, pdf }) =>
         Effect.gen(function* save() {
           const entry = yield* known(type);
+          const now = yield* DateTime.now;
 
           const pdfUrl =
             pdf === undefined
               ? undefined
               : yield* storage
-                  .upload(`menus/${type}/${Date.now()}.pdf`, pdf, 'application/pdf')
+                  .upload(
+                    `menus/${type}/${DateTime.toEpochMillis(now)}.pdf`,
+                    pdf,
+                    'application/pdf'
+                  )
                   .pipe(Effect.orDie);
 
           const stored = yield* find(entry.type);
@@ -163,20 +180,28 @@ export const MenusLive = Layer.effect(
               .returning()
               .pipe(Effect.orDie);
 
-            return created === undefined
-              ? yield* Effect.die(new Error('The menu was not created'))
-              : created;
+            if (created === undefined) {
+              return yield* Effect.die(new Error('The menu was not created'));
+            }
+
+            return created;
           }
 
           if (pdfUrl !== undefined) {
             yield* discard(stored.pdfUrl);
           }
 
-          const saved = yield* update(stored.id, {
-            updatedAt: new Date(),
-            ...(pdfUrl === undefined ? {} : { pdfUrl }),
-            ...(isActive === undefined ? {} : { isActive }),
-          });
+          const change: Partial<Menu> = { updatedAt: DateTime.toDate(now) };
+
+          if (pdfUrl !== undefined) {
+            change.pdfUrl = pdfUrl;
+          }
+
+          if (isActive !== undefined) {
+            change.isActive = isActive;
+          }
+
+          const saved = yield* update(stored.id, change);
 
           yield* Effect.logInfo('Menu updated', {
             hasNewPdf: pdf !== undefined,

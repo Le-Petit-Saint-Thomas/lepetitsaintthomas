@@ -1,0 +1,80 @@
+---
+import AboutSection from '@/components/astro/AboutSection.astro';
+import BannerSection from '@/components/astro/BannerSection.astro';
+import Footer from '@/components/astro/Footer.astro';
+import HeroSection from '@/components/astro/HeroSection.astro';
+import HotelsSection from '@/components/astro/HotelsSection.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import ServicesSection from '@/components/astro/ServicesSection.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { ActivitiesSection } from '@/components/activities-section';
+import { GallerySection } from '@/components/gallery-section';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { pageMetadata } from '@/lib/seo';
+import { LODGING_ID } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'homePage');
+const heroT = getTranslations(locale, 'heroSection');
+const tc = getTranslations(locale, 'common');
+
+const heroImage =
+  '/photos/gallery/optimized/00-HERO-LE CLOS ST THOMAS-v2.webp';
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: '/photos/home/banner.jpg',
+  imageAlt: heroT('bgAlt'),
+  locale,
+  path: '',
+  title: t('metaTitle'),
+});
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  pageMainEntity={{ '@id': LODGING_ID }}
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <HeroSection locale={locale} />
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[73px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]"
+    >
+      <AboutSection locale={locale} />
+      <HotelsSection locale={locale} />
+      <ServicesSection locale={locale} />
+      <BannerSection
+        locale={locale}
+        imageSrc="/photos/gallery/optimized/6- EXT-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-3.webp"
+        imageAlt={t('banner1alt')}
+        bigWords={[t('banner1w1'), t('banner1w2'), t('banner1w3')]}
+        italicWord={2}
+        spacedHeading={t('banner1heading')}
+      />
+      <ActivitiesSection client:visible locale={locale} />
+      <BannerSection
+        locale={locale}
+        imageSrc="/photos/gallery/optimized/12-CHAMBRE 3-LE CLOS ST THOMAS-GREAU-PHOTOGRAPHIE-1.webp"
+        imageAlt={t('banner2alt')}
+        bigWords={[t('banner2w1'), t('banner2w2'), t('banner2w3')]}
+        italicWord={1}
+        spacedHeading={t('banner2heading')}
+        subtitleWidth={450}
+        ctaLabel={tc('bookNow')}
+        ctaHref="/book"
+      />
+      <GallerySection client:visible locale={locale} />
+      <ReserveSection locale={locale} />
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

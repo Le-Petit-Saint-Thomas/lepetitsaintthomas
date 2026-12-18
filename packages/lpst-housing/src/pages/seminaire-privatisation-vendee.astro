@@ -1,0 +1,8 @@
+---
+import HousingIntentGuidePage from '@/components/astro/HousingIntentGuidePage.astro';
+import { getHousingIntentPage } from '@/content/intent-pages';
+
+const page = getHousingIntentPage('fr', 'seminaire-privatisation-vendee');
+---
+
+<HousingIntentGuidePage locale="fr" page={page} />

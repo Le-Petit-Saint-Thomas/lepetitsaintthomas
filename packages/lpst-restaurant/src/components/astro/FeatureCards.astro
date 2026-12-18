@@ -1,0 +1,91 @@
+---
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { localizedPath } from '@/config/seo';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'home');
+const sisterHousingUrl =
+  locale === 'en'
+    ? 'https://leclosdupetitsaintthomas.com/en'
+    : 'https://leclosdupetitsaintthomas.com/';
+
+interface Card {
+  readonly external?: boolean;
+  readonly height: number;
+  readonly href: string;
+  readonly key: 'restaurant' | 'catering' | 'housing';
+  readonly src: string;
+  readonly width: number;
+}
+
+const CARDS: readonly Card[] = [
+  {
+    height: 1600,
+    href: '/restaurant',
+    key: 'restaurant',
+    src: '/photos/home/restaurant-menu.jpg',
+    width: 1068,
+  },
+  {
+    height: 2048,
+    href: '/catering',
+    key: 'catering',
+    src: '/photos/home/catering-menu.jpg',
+    width: 1366,
+  },
+  {
+    external: true,
+    height: 1200,
+    href: sisterHousingUrl,
+    key: 'housing',
+    src: '/photos/home/housing-card.jpg',
+    width: 800,
+  },
+];
+---
+
+<section class="mx-auto w-full max-w-screen-2xl px-5 py-16 md:px-10 md:py-24">
+  <div class="grid gap-4 md:grid-cols-3 md:gap-6">
+    {
+      CARDS.map((card, i) => {
+        const title = t(`cards.${card.key}`);
+        const href = card.external ? card.href : localizedPath(locale, card.href);
+
+        return (
+          <article
+            data-reveal="fade-up"
+            style={`--reveal-delay:${Number((i * 0.1).toFixed(2))}s;`}
+          >
+            <a
+              href={href}
+              {...(card.external
+                ? { rel: 'noopener noreferrer', target: '_blank' }
+                : {})}
+            >
+              <div class="group relative block aspect-[3/4] overflow-hidden">
+                <ResponsivePicture
+                  src={card.src}
+                  alt={title}
+                  width={card.width}
+                  height={card.height}
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  class="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
+                />
+                <div class="absolute inset-0 bg-black/30 transition-colors duration-500 group-hover:bg-black/10"></div>
+                <span class="absolute inset-0 flex items-center justify-center text-center font-serif text-3xl text-white italic md:text-4xl">
+                  {title}
+                </span>
+              </div>
+            </a>
+          </article>
+        );
+      })
+    }
+  </div>
+</section>

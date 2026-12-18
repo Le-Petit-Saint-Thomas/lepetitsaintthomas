@@ -1,14 +1,11 @@
-'use client';
-
 import { useTurnstile } from 'lpst-ui/components/turnstile';
-import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
-import { Link } from '@/i18n/navigation';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
 
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -20,12 +17,12 @@ const FormField = ({
   autoComplete,
   required = false,
 }: {
-  label: string;
-  name: string;
-  type?: string;
-  textarea?: boolean;
-  autoComplete?: string;
-  required?: boolean;
+  readonly label: string;
+  readonly name: string;
+  readonly type?: string;
+  readonly textarea?: boolean;
+  readonly autoComplete?: string;
+  readonly required?: boolean;
 }) => (
   <label className="flex flex-col gap-2">
     <span className="sr-only">{label}</span>
@@ -50,17 +47,33 @@ const FormField = ({
   </label>
 );
 
-export const ContactForm = () => {
-  const locale = useLocale();
-  const tf = useTranslations('form');
-  const tc = useTranslations('common');
+const isFormString = (value: FormDataEntryValue | null): value is string =>
+  typeof value === 'string';
 
-  // Invisible unless Cloudflare wants the visitor to act; off without a site key.
+const getFormField = (data: FormData, name: string): string => {
+  const entry = data.get(name);
+
+  return isFormString(entry) ? entry.trim() : '';
+};
+
+interface ContactPayload {
+  email: string;
+  firstName: string;
+  lastName: string;
+  message: string;
+  phone: string;
+  turnstileToken?: string;
+}
+
+export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
+  const tf = getTranslations(locale, 'form');
+  const tc = getTranslations(locale, 'common');
+
   const turnstile = useTurnstile();
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (status === 'submitting') {
@@ -70,14 +83,17 @@ export const ContactForm = () => {
     const form = event.currentTarget;
     const data = new FormData(form);
 
-    const payload = {
-      email: String(data.get('email') ?? '').trim(),
-      firstName: String(data.get('firstName') ?? '').trim(),
-      lastName: String(data.get('lastName') ?? '').trim(),
-      message: String(data.get('message') ?? '').trim(),
-      phone: String(data.get('phone') ?? '').trim(),
-      turnstileToken: turnstile.token,
+    const payload: ContactPayload = {
+      email: getFormField(data, 'email'),
+      firstName: getFormField(data, 'firstName'),
+      lastName: getFormField(data, 'lastName'),
+      message: getFormField(data, 'message'),
+      phone: getFormField(data, 'phone'),
     };
+
+    if (turnstile.token) {
+      payload.turnstileToken = turnstile.token;
+    }
 
     if (
       !payload.firstName ||
@@ -94,22 +110,21 @@ export const ContactForm = () => {
     setStatus('submitting');
     setErrorMessage('');
 
-    let sent = false;
+    let sent: boolean;
 
     try {
-      const response = await fetch(`${API_URL}/contact`, {
+      // Submitted through the Worker's Effect v4 `/api/contact` route (typed Schema + HttpClient).
+      const response = await fetch('/api/contact', {
         body: JSON.stringify(payload),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       });
 
-      // A refused bot check (403) is an error like any other.
       sent = response.ok;
     } catch {
       sent = false;
     }
 
-    // A token is good for one submission.
     turnstile.reset();
 
     if (sent) {
@@ -140,12 +155,12 @@ export const ContactForm = () => {
             {tf('successDiningCrossSell')}
           </p>
           <div className="flex flex-wrap gap-[20px]">
-            <Link
-              href="/sejour-gastronomique-vendee"
+            <a
+              href={localizedPath(locale, '/sejour-gastronomique-vendee')}
               className="text-ink inline-block w-fit font-sans text-[12px] leading-[13px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
             >
               <MxpSlideUnderline>{tf('successSynergyCta')}</MxpSlideUnderline>
-            </Link>
+            </a>
             <a
               href={restaurantBookUrl}
               target="_blank"
@@ -164,7 +179,9 @@ export const ContactForm = () => {
 
   return (
     <form
-      onSubmit={handleSubmit}
+      onSubmit={(event) => {
+        void handleSubmit(event);
+      }}
       className="flex w-full flex-col gap-[10px] md:gap-[30px]"
       aria-label={tf('contactFormAria')}
       noValidate

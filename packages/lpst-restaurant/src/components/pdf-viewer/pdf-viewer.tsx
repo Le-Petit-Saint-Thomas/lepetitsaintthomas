@@ -9,10 +9,10 @@ import { pdfjs, Document, Page } from 'react-pdf';
 import { useResizeObserver } from 'use-resize-observer';
 
 // Lightweight Ant-free loading spinner (rust on cream).
-const Spinner = () => (
+const Spinner = ({ label }: { readonly label: string }) => (
   <output
     className="border-primary/25 border-t-primary my-8 block size-8 animate-spin rounded-full border-2"
-    aria-label="Chargement"
+    aria-label={label}
   />
 );
 
@@ -30,12 +30,16 @@ const options = {
 type PDFFile = string | File | null;
 
 interface LPSTPDfViewerProps {
-  pdf: PDFFile;
+  readonly errorMessage: string;
+  readonly loadingLabel?: string;
+  readonly pdf: PDFFile;
 }
 
-export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
-  const { pdf } = props;
-
+export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = ({
+  errorMessage,
+  loadingLabel = 'Chargement',
+  pdf,
+}) => {
   const [numPages, setNumPages] = useState<number>();
   const { ref, width = 1 } = useResizeObserver<HTMLDivElement>();
 
@@ -45,13 +49,24 @@ export const LPSTPDFViewer: FC<LPSTPDfViewerProps> = (props) => {
     setNumPages(nextNumPages);
   };
 
+  const errorNode = (
+    <p
+      role="alert"
+      className="font-barlow text-foreground py-4 text-center text-sm"
+    >
+      {errorMessage}
+    </p>
+  );
+
   return (
     <div className="bg-cream px-4 py-12 sm:py-16">
       <div ref={ref} className="mx-auto w-full max-w-3xl">
         <Document
           className="flex flex-col items-center gap-8 sm:gap-10"
+          error={errorNode}
           file={pdf}
-          loading={<Spinner />}
+          loading={<Spinner label={loadingLabel} />}
+          noData={errorNode}
           onLoadSuccess={onDocumentLoadSuccess}
           options={options}
           suspense={false}

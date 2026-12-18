@@ -1,26 +1,17 @@
-'use client';
-
 import { useAnimationFrame, useReducedMotion } from 'framer-motion';
-import Image from 'next/image';
 import { useRef } from 'react';
 
+import { ResponsivePicture } from '@/components/responsive-picture';
+
 interface Item {
-  src: string;
-  alt: string;
+  readonly src: string;
+  readonly alt: string;
 }
 
-/**
- * Bundle gallery marquee: a CSS-translated row of 576×476 slides; each slide
- * scales from 0.9 (off-centre, → 518×429) up to 1.0 as its centre passes the
- * viewport centre, so the focused image grows out of the row. The scale is
- * transform-only (visual), so the layout pitch never reflows. Driven per-frame.
- */
 export const GalleryMarquee = ({
   images,
-  sizes,
 }: {
-  images: Item[];
-  sizes?: string;
+  readonly images: readonly Item[];
 }) => {
   const looped = [...images, ...images, ...images, ...images];
   const reduce = useReducedMotion();
@@ -57,12 +48,11 @@ export const GalleryMarquee = ({
             }}
             className="relative h-[290px] w-[351px] shrink-0 overflow-hidden md:h-[33vw] md:w-[40vw] lg:h-[476px] lg:w-[576px]"
           >
-            <Image
+            <ResponsivePicture
               src={img.src}
               alt={img.alt}
-              fill
-              sizes={sizes ?? '(min-width: 810px) 576px, 290px'}
-              className="object-cover"
+              sizes="(min-width: 1024px) 576px, (min-width: 768px) 40vw, 351px"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           </div>
         ))}

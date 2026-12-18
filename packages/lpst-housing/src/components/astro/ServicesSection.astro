@@ -1,0 +1,103 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'servicesSection');
+const tc = getTranslations(locale, 'common');
+---
+
+<section
+  data-framer-name="Section - Services"
+  class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
+>
+  <header class="flex w-full flex-col">
+    <h2 class="flex w-full flex-col">
+      <BlurWords
+        text={t('line1')}
+        delay={0}
+        class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+      />{' '}
+      <BlurWords
+        text={t('line2')}
+        delay={0.2}
+        class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+      />
+    </h2>
+  </header>
+
+  <div class="flex w-full flex-col gap-[20px]">
+    {
+      content.services.map((service) => (
+        <div data-service-row class="w-full">
+          <article
+            data-service-row-inner
+            data-reveal="fade"
+            data-reveal-amount="0.2"
+            class="border-ink/15 flex w-full flex-col items-start gap-[14px] border-t pt-[20px] will-change-transform md:gap-[30px] md:pt-[19px] lg:flex-row lg:gap-[50px]"
+          >
+            <div class="flex w-full flex-row items-baseline gap-[14px] md:gap-[30px] lg:contents">
+              <span class="text-ink block w-[24px] shrink-0 font-sans text-[14px] leading-[16.8px] font-medium tracking-[-0.03em] md:text-[18px] md:leading-[21.6px] lg:text-[20px] lg:leading-[24px]">
+                {service.number}
+              </span>
+              <h3 class="text-ink block w-full font-serif text-[32px] leading-[32px] font-normal tracking-[-0.04em] md:text-[48px] md:leading-[48px] lg:w-[410px] lg:shrink-0 lg:text-[60px] lg:leading-[60px]">
+                {service.title}
+              </h3>
+            </div>
+            <div class="flex w-full flex-col gap-[14px] md:flex-row md:gap-[60px] lg:contents">
+              <p class="text-ink block w-full font-sans text-[14px] leading-[16.8px] font-normal tracking-[-0.03em] md:flex-[405] md:text-[18px] md:leading-[21.6px] md:tracking-[-0.04em] lg:w-[378px] lg:flex-initial lg:text-[20px] lg:leading-[24px] lg:font-medium lg:tracking-[-0.03em]">
+                {service.description}
+              </p>
+              <div class="relative h-[234px] w-full overflow-hidden md:aspect-[1.548] md:h-auto md:flex-[435] lg:aspect-auto lg:h-[244px] lg:w-[378px] lg:flex-initial">
+                <div
+                  data-service-row-img
+                  class="absolute inset-0 will-change-transform"
+                >
+                  <ResponsivePicture
+                    src={service.image}
+                    alt={service.title}
+                    sizes="(min-width: 1024px) 378px, (min-width: 768px) 50vw, 100vw"
+                    class="absolute inset-0 h-full w-full object-cover"
+                    style={
+                      service.imagePosition
+                        ? `object-position: ${service.imagePosition};`
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      ))
+    }
+  </div>
+
+  <footer
+    class="flex w-full flex-col items-center justify-center gap-[20px] text-center md:gap-[30px]"
+  >
+    <p
+      data-reveal="fade"
+      data-reveal-amount="0.4"
+      class="text-ink w-full max-w-full text-center font-serif text-[24px] leading-[24px] md:w-[550px] md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+    >
+      {t('intro')}
+    </p>
+    <a
+      href={localizedPath(locale, '/services')}
+      class="text-ink inline-block w-fit font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+    >
+      <MxpSlideUnderline>{tc('viewAllServices')}</MxpSlideUnderline>
+    </a>
+  </footer>
+</section>

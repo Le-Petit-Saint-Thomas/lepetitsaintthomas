@@ -1,0 +1,39 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import { FaqAccordion } from '@/components/faq-accordion';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'faq');
+---
+
+<section
+  data-faq-section
+  class="bg-cream relative z-[2] flex w-full flex-col items-center px-[14px] md:px-[50px]"
+>
+  <header
+    class="flex w-full max-w-[1340px] flex-col items-start gap-[14px] md:gap-[20px]"
+  >
+    <BlurWords
+      as="h2"
+      text={t('heading')}
+      class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+    />
+    <p
+      data-reveal="fade"
+      style="--reveal-delay:0.24s;"
+      class="text-ink max-w-[600px] font-sans text-[14px] leading-[19.6px] tracking-[-0.04em] md:text-[14px] md:leading-[20px] lg:text-[16px] lg:leading-[22.4px]"
+    >
+      {t('subheading')}
+    </p>
+  </header>
+
+  <FaqAccordion client:visible items={content.faqs} />
+</section>

@@ -1,0 +1,79 @@
+---
+import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
+
+interface Props {
+  readonly alt: string;
+  readonly ariaHidden?: boolean;
+  readonly class?: string;
+  readonly decoding?: 'async' | 'auto' | 'sync';
+  readonly height?: number;
+  readonly loading?: 'eager' | 'lazy';
+  readonly priority?: boolean;
+  readonly sizes?: string;
+  readonly src: string;
+  readonly style?: string;
+  readonly width?: number;
+}
+
+const {
+  alt,
+  ariaHidden,
+  class: className,
+  decoding = 'async',
+  height,
+  loading,
+  priority = false,
+  sizes = '100vw',
+  src,
+  style,
+  width,
+} = Astro.props;
+
+const meta = getImageMeta(src);
+const resolvedWidth = width ?? meta?.width;
+const resolvedHeight = height ?? meta?.height;
+const resolvedLoading = loading ?? (priority ? 'eager' : 'lazy');
+const avifSrcSet =
+  meta?.avif && meta.avif.length > 0 ? formatSrcSet(meta.avif) : undefined;
+const webpSrcSet =
+  meta?.webp && meta.webp.length > 0 ? formatSrcSet(meta.webp) : undefined;
+const hasSources = avifSrcSet !== undefined || webpSrcSet !== undefined;
+---
+
+{
+  hasSources ? (
+    <picture class="contents">
+      {avifSrcSet ? (
+        <source type="image/avif" srcset={avifSrcSet} sizes={sizes} />
+      ) : null}
+      {webpSrcSet ? (
+        <source type="image/webp" srcset={webpSrcSet} sizes={sizes} />
+      ) : null}
+      <img
+        src={src}
+        alt={alt}
+        width={resolvedWidth}
+        height={resolvedHeight}
+        loading={resolvedLoading}
+        decoding={decoding}
+        fetchpriority={priority ? 'high' : undefined}
+        aria-hidden={ariaHidden ? 'true' : undefined}
+        class={className}
+        style={style}
+      />
+    </picture>
+  ) : (
+    <img
+      src={src}
+      alt={alt}
+      width={resolvedWidth}
+      height={resolvedHeight}
+      loading={resolvedLoading}
+      decoding={decoding}
+      fetchpriority={priority ? 'high' : undefined}
+      aria-hidden={ariaHidden ? 'true' : undefined}
+      class={className}
+      style={style}
+    />
+  )
+}

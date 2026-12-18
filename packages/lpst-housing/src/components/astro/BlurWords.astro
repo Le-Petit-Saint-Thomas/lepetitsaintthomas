@@ -1,0 +1,71 @@
+---
+interface Props {
+  readonly amount?: number;
+  readonly as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+  readonly class?: string;
+  readonly delay?: number;
+  readonly duration?: number;
+  readonly italicFrom?: number;
+  readonly mode?: 'mount' | 'view';
+  readonly stagger?: number;
+  readonly text: string;
+  readonly wordClass?: string;
+}
+
+const {
+  amount = 0.4,
+  as = 'span',
+  class: className = '',
+  delay = 0,
+  duration = 1.2,
+  italicFrom = Number.POSITIVE_INFINITY,
+  mode = 'view',
+  stagger = 0.08,
+  text,
+  wordClass = '',
+} = Astro.props;
+
+const Tag = as;
+const words = text.split(/\s+/u).filter(Boolean);
+const isMount = mode === 'mount';
+const containerStyle =
+  !isMount && duration !== 1.2 ? `--reveal-dur:${duration}s;` : undefined;
+---
+
+<Tag
+  class={className}
+  data-reveal={isMount ? undefined : 'blur-words'}
+  data-reveal-amount={isMount ? undefined : String(amount)}
+  style={containerStyle}
+>
+  {
+    words.map((word, index) => {
+      const wordDelay = Number((delay + index * stagger).toFixed(3));
+      const wordClasses = [
+        isMount ? 'animate-blur-word' : '',
+        'inline-block',
+        index >= italicFrom ? 'italic' : '',
+        wordClass,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const wordStyle =
+        isMount && duration !== 1.2
+          ? `--blur-delay:${wordDelay}s;animation-duration:${duration}s;`
+          : `--blur-delay:${wordDelay}s;`;
+
+      return (
+        <>
+          <span
+            data-blur-word={isMount ? undefined : ''}
+            class={wordClasses}
+            style={wordStyle}
+          >
+            {word}
+          </span>
+          {index < words.length - 1 ? ' ' : ''}
+        </>
+      );
+    })
+  }
+</Tag>

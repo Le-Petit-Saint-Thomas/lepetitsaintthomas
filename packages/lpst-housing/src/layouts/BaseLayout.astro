@@ -1,0 +1,296 @@
+---
+import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
+
+import { toMarkdownUrl } from 'lpst-web-server/markdown';
+import { serializeJsonLd } from 'lpst-web-server/seo';
+import type { JsonLdNode } from 'lpst-web-server/seo';
+
+import { CookieConsentBanner } from '@/components/cookie-consent';
+import { getMessages, getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
+import { GOOGLE_SITE_VERIFICATION, SITE_NAME } from '@/lib/seo';
+import type { PageSeoMetadata } from '@/lib/seo';
+import { buildHousingGraph } from '@/lib/structured-data';
+import { resolveHousingRuntimeConfig } from '@/server/runtime';
+
+import '@/styles/globals.css';
+
+interface Props {
+  readonly aboutId?: string;
+  readonly breadcrumbs?: readonly {
+    readonly name: string;
+    readonly url: string;
+  }[];
+  readonly enableOpenProGuard?: boolean;
+  readonly extraJsonLd?: readonly (JsonLdNode | null | undefined)[];
+  readonly locale: Locale;
+  readonly pageMainEntity?: JsonLdNode;
+  readonly pageType?:
+    | 'WebPage'
+    | 'AboutPage'
+    | 'ContactPage'
+    | 'CollectionPage'
+    | 'ImageGallery';
+  readonly preloadImage?: {
+    readonly sizes?: string;
+    readonly src: string;
+  };
+  readonly seo: PageSeoMetadata;
+}
+
+const {
+  aboutId,
+  breadcrumbs,
+  enableOpenProGuard = false,
+  extraJsonLd = [],
+  locale,
+  pageMainEntity,
+  pageType,
+  preloadImage,
+  seo,
+} = Astro.props;
+
+const metaT = getTranslations(locale, 'meta');
+const cookieConsentTranslations = {
+  en: getMessages('en').cookieConsent,
+  fr: getMessages('fr').cookieConsent,
+};
+const runtimeConfig = await resolveHousingRuntimeConfig(Astro.locals);
+const isNoIndex = seo.noIndex === true;
+
+const graphJsonLd = isNoIndex
+  ? undefined
+  : buildHousingGraph({
+      aboutId,
+      breadcrumbs,
+      extraNodes: extraJsonLd,
+      locale,
+      pageMainEntity,
+      pageType,
+      seo,
+      siteDescription: metaT('description'),
+    });
+
+const preloadMeta = preloadImage ? getImageMeta(preloadImage.src) : undefined;
+const preloadAvifSrcSet =
+  preloadMeta?.avif && preloadMeta.avif.length > 0
+    ? formatSrcSet(preloadMeta.avif)
+    : undefined;
+
+const publicRuntimeConfig = {
+  apiUrl: runtimeConfig.apiUrl,
+  ...(runtimeConfig.analyticsId ? { gaId: runtimeConfig.analyticsId } : {}),
+  ...(runtimeConfig.turnstileSiteKey
+    ? { turnstileSiteKey: runtimeConfig.turnstileSiteKey }
+    : {}),
+};
+
+const openProVendorCssGuardScript = `(function () {
+  if (window.__lpstOpenProCssGuardInstalled) return;
+  window.__lpstOpenProCssGuardInstalled = true;
+  function isVendorThemeCss(node) {
+    try {
+      if (!node || node.nodeType !== 1 || node.tagName !== "LINK") return false;
+      var href = node.getAttribute("href");
+      if (!href) return false;
+      var url = new URL(href, window.location.href);
+      var loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+      if (loopback && url.pathname.indexOf("/widgets/") !== -1) return true;
+      return url.pathname.indexOf("/widgets/themes/") !== -1 && /\\.css$/.test(url.pathname);
+    } catch (e) {
+      return false;
+    }
+  }
+  var origAppendChild = Node.prototype.appendChild;
+  Node.prototype.appendChild = function (node) {
+    if (isVendorThemeCss(node)) return node;
+    return origAppendChild.call(this, node);
+  };
+  var origInsertBefore = Node.prototype.insertBefore;
+  Node.prototype.insertBefore = function (node, ref) {
+    if (isVendorThemeCss(node)) return node;
+    return origInsertBefore.call(this, node, ref);
+  };
+})();`;
+
+const gaConsentDefaultScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'granted',security_storage:'granted',wait_for_update:500});gtag('set','ads_data_redaction',true);gtag('set','url_passthrough',true);`;
+
+const serializedPublicConfig = serializeJsonLd(publicRuntimeConfig);
+const markdownAlternateUrl = isNoIndex
+  ? undefined
+  : toMarkdownUrl(seo.canonical);
+const robotsContent = isNoIndex
+  ? 'noindex, nofollow'
+  : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+---
+
+<!doctype html>
+<html lang={locale} class="antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f5f3ee" />
+    <meta name="application-name" content={SITE_NAME} />
+    <meta name="robots" content={robotsContent} />
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    <meta name="google-site-verification" content={GOOGLE_SITE_VERIFICATION} />
+    {
+      !isNoIndex ? (
+        <>
+          <link rel="canonical" href={seo.canonical} />
+          <link rel="alternate" hreflang="fr" href={seo.hreflang.fr} />
+          <link rel="alternate" hreflang="en" href={seo.hreflang.en} />
+          <link
+            rel="alternate"
+            hreflang="x-default"
+            href={seo.hreflang['x-default']}
+          />
+          {markdownAlternateUrl ? (
+            <link
+              rel="alternate"
+              type="text/markdown"
+              href={markdownAlternateUrl}
+              title={seo.title}
+            />
+          ) : null}
+        </>
+      ) : null
+    }
+
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={seo.description} />
+    <meta property="og:type" content="website" />
+    {!isNoIndex ? <meta property="og:url" content={seo.canonical} /> : null}
+    <meta property="og:site_name" content={seo.siteName} />
+    <meta property="og:locale" content={seo.ogLocale} />
+    <meta property="og:locale:alternate" content={seo.alternateOgLocale} />
+    <meta property="og:image" content={seo.image} />
+    <meta property="og:image:type" content={seo.imageType} />
+    <meta property="og:image:width" content={String(seo.imageWidth)} />
+    <meta property="og:image:height" content={String(seo.imageHeight)} />
+    <meta property="og:image:alt" content={seo.imageAlt} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={seo.title} />
+    <meta name="twitter:description" content={seo.description} />
+    <meta name="twitter:image" content={seo.image} />
+    <meta name="twitter:image:alt" content={seo.imageAlt} />
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    {
+      preloadImage ? (
+        preloadAvifSrcSet ? (
+          <link
+            rel="preload"
+            as="image"
+            type="image/avif"
+            imagesrcset={preloadAvifSrcSet}
+            imagesizes={preloadImage.sizes ?? '100vw'}
+            fetchpriority="high"
+          />
+        ) : (
+          <link
+            rel="preload"
+            as="image"
+            href={preloadImage.src}
+            fetchpriority="high"
+          />
+        )
+      ) : null
+    }
+
+    <link
+      rel="preload"
+      href="/fonts/inter/inter-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <Font cssVariable="--font-instrument-serif" preload />
+
+    <ClientRouter />
+
+    <noscript>
+      <style>
+        [data-reveal],
+        [data-reveal] [data-blur-word],
+        [data-reveal] [data-stagger-item] {
+          opacity: 1 !important;
+          filter: none !important;
+          transform: none !important;
+          transition: none !important;
+        }
+        [data-faq-panel] {
+          height: auto !important;
+          opacity: 1 !important;
+          overflow: visible !important;
+        }
+      </style>
+    </noscript>
+
+    {/* Expose non-secret public runtime config from Cloudflare Worker bindings */}
+    <script
+      is:inline
+      set:html={`window.__LPST_PUBLIC_CONFIG__=${serializedPublicConfig};`}
+    />
+
+    {
+      enableOpenProGuard ? (
+        <script
+          is:inline
+          data-astro-rerun
+          id="openpro-vendor-css-guard"
+          set:html={openProVendorCssGuardScript}
+        />
+      ) : null
+    }
+
+    {
+      runtimeConfig.analyticsId ? (
+        <script
+          is:inline
+          id="ga-consent-default"
+          set:html={gaConsentDefaultScript}
+        />
+      ) : null
+    }
+
+    {
+      graphJsonLd ? (
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={serializeJsonLd(graphJsonLd)}
+        />
+      ) : null
+    }
+  </head>
+  <body
+    class="bg-cream text-ink font-sans"
+    data-openpro-guard={enableOpenProGuard ? 'true' : undefined}
+  >
+    <slot />
+    <CookieConsentBanner
+      client:idle
+      locale={locale}
+      translations={cookieConsentTranslations}
+    />
+
+    <script>
+      import { installHousingMotionRuntime } from '@/lib/motion-runtime';
+
+      installHousingMotionRuntime();
+    </script>
+  </body>
+</html>

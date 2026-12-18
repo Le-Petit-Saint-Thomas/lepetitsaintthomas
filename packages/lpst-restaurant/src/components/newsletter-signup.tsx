@@ -1,34 +1,28 @@
-'use client';
-
 import { useTurnstile } from 'lpst-ui/components/turnstile';
-import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
-import { useCreateNewsletterSubscription } from '@/hooks/newsletter-subscription/newsletter-subscription';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
 import { isEmail } from '@/lib/email';
 
-/**
- * Modern (non-Ant) newsletter form for the App Router footer. Reuses the same
- * `useCreateNewsletterSubscription` mutation as the legacy footer so behaviour
- * and the backend contract are unchanged.
- */
-export const NewsletterSignup = () => {
-  const t = useTranslations('newsletter');
+interface NewsletterRequestBody {
+  email: string;
+  turnstileToken?: string;
+}
 
-  const { createNewsletterSubscription, isMutating } =
-    useCreateNewsletterSubscription();
-
-  // Invisible unless Cloudflare wants the visitor to act; off without a site key.
+export const NewsletterSignup = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'newsletter');
   const turnstile = useTurnstile();
 
   const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const [status, setStatus] = useState<'idle' | 'ok' | 'error' | 'invalid'>(
     'idle'
   );
 
-  const onSubmit = async (e: FormEvent) => {
+  const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!isEmail(email)) {
@@ -37,20 +31,30 @@ export const NewsletterSignup = () => {
       return;
     }
 
-    let sent = false;
+    setSubmitting(true);
+    let sent: boolean;
+
+    const body: NewsletterRequestBody = {
+      email: email.trim(),
+    };
+
+    if (turnstile.token) {
+      body.turnstileToken = turnstile.token;
+    }
 
     try {
-      await createNewsletterSubscription({
-        email,
-        turnstileToken: turnstile.token,
+      const response = await fetch('/api/newsletter', {
+        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
       });
-      sent = true;
+
+      sent = response.ok;
     } catch {
-      // A refused bot check (403) lands here too.
       sent = false;
     }
 
-    // A token is good for one submission.
+    setSubmitting(false);
     turnstile.reset();
 
     if (sent) {
@@ -62,9 +66,12 @@ export const NewsletterSignup = () => {
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2.5">
-      {/* Visually hidden but present in the DOM so the field has a real <label>
-          (the compact footer has no visible label by design). */}
+    <form
+      onSubmit={(e) => {
+        void onSubmit(e);
+      }}
+      className="flex flex-col gap-2.5"
+    >
       <label htmlFor="newsletter-email" className="sr-only">
         {t('ariaLabel')}
       </label>
@@ -88,26 +95,26 @@ export const NewsletterSignup = () => {
       {turnstile.widget}
       <button
         type="submit"
-        disabled={isMutating}
+        disabled={submitting}
         className="border-cream bg-cream font-barlow text-ink hover:text-cream border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-300 hover:bg-transparent disabled:opacity-60"
       >
-        {isMutating ? '…' : t('submit')}
+        {submitting ? '…' : t('submit')}
       </button>
-      {status === 'ok' && (
+      {status === 'ok' ? (
         <output className="font-barlow text-cream/80 text-xs">
           {t('success')}
         </output>
-      )}
-      {status === 'invalid' && (
+      ) : null}
+      {status === 'invalid' ? (
         <p className="font-barlow text-cream text-xs" role="alert">
           {t('invalid')}
         </p>
-      )}
-      {status === 'error' && (
+      ) : null}
+      {status === 'error' ? (
         <p className="font-barlow text-cream text-xs" role="alert">
           {t('error')}
         </p>
-      )}
+      ) : null}
     </form>
   );
 };

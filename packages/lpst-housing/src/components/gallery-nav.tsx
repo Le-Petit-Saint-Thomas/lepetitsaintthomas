@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
@@ -77,20 +75,29 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
 
     // Auto-hide the mobile bar on scroll-down / reveal on scroll-up, mirroring the
     // main navbar (same 6px jitter threshold and 120px top guard).
-    let prevY = window.scrollY;
+    let anchorY = window.scrollY;
 
     const onScroll = () => {
       compute();
       const y = window.scrollY;
-      const delta = y - prevY;
-      prevY = y;
       setOpen(false);
+
+      if (y <= 120) {
+        anchorY = y;
+        setHidden(false);
+
+        return;
+      }
+
+      const delta = y - anchorY;
 
       if (Math.abs(delta) < 6) {
         return;
       }
 
-      if (delta > 0 && y > 120) {
+      anchorY = y;
+
+      if (delta > 0) {
         setHidden(true);
       } else if (delta < 0) {
         setHidden(false);

@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from 'effect';
 import { contactNoticeEmail, contactReceivedEmail, newsletterNoticeEmail } from 'lpst-emails';
 
-import type { ValidationFailed } from '#app/http.ts';
+import type { JsonObject, ValidationFailed } from '#app/http.ts';
 import { housingInbox, Mailer, reservationInbox } from '#mail/mailer.ts';
 import { Drizzle } from '#shared/database.ts';
 import { Fields, isEmail } from '#shared/fields.ts';
@@ -10,11 +10,11 @@ import { newsletterSubscription } from '#shared/schema.ts';
 export interface MessagesService {
   /** Le Clos's contact form: one email to the visitor, one to the owners. */
   readonly contact: (
-    body: Record<string, unknown>
+    body: JsonObject
   ) => Effect.Effect<{ readonly success: true }, ValidationFailed>;
   /** Records a newsletter subscription and tells the restaurant. */
   readonly subscribe: (
-    body: Record<string, unknown>
+    body: JsonObject
   ) => Effect.Effect<{ readonly id: string }, ValidationFailed>;
 }
 

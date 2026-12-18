@@ -6,18 +6,22 @@
   ],
   "type": "module",
   "scripts": {
-    "lint": "bun lint --no-script --type-aware",
+    "lint": "effect-tsgo --tsrs-lint oxlint --deny-warnings",
     "fmt": "bun fmt --no-script",
-    "check": "bun fmt --no-script --check && bun lint --no-script --type-aware",
-    "fix": "bun lint --no-script --type-aware --fix && bun fmt --no-script",
-    "typecheck": "bun run --workspaces --parallel typecheck",
+    "check": "bun fmt --no-script --check && bun scripts/check-no-suppressions.ts && bun run lint",
+    "fix": "effect-tsgo --tsrs-lint oxlint --fix && bun fmt --no-script",
+    "typecheck": "bun run --workspaces --parallel typecheck && bun check --no-script -p scripts/tsconfig.json",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "nx": "nx"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.3.0",
+    "@effect/tsgo": "0.78.0",
     "@types/bun": "1.4.5",
     "nx": "24.1.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "ultracite": "8.3.1"
   },
@@ -36,6 +40,7 @@
     "@swc/core",
     "esbuild",
     "nx",
-    "sharp"
+    "sharp",
+    "workerd"
   ]
 }

@@ -2,19 +2,22 @@
 // The token comes from MAKE_API_TOKEN and is never printed: it stays
 // Redacted until the SDK is built with it.
 import { Make, MakeError } from '@makehq/sdk';
-import { Config, Context, Data, Effect, Layer, Redacted } from 'effect';
+import { Config, Context, Effect, Layer, Redacted, Schema } from 'effect';
 
 import type { ScenarioBlueprint, ScenarioScheduling } from './compile.ts';
 import type { LiveScenario } from './live.ts';
 
-export class MakeRequestFailed extends Data.TaggedError('MakeRequestFailed')<{
-  readonly operation: 'read' | 'update';
-  readonly scenarioId: number;
-  /** Make's HTTP status, when it answered. */
-  readonly status: number | undefined;
+export class MakeRequestFailed extends Schema.TaggedError<
+  MakeRequestFailed,
+  { readonly brand: unique symbol }
+>()('MakeRequestFailed', {
   /** Make's own message (never the request, which holds the token). */
-  readonly message: string;
-}> {}
+  message: Schema.String,
+  operation: Schema.Literals(['read', 'update']),
+  scenarioId: Schema.Finite,
+  /** Make's HTTP status, when it answered. */
+  status: Schema.UndefinedOr(Schema.Finite),
+}) {}
 
 export interface MakeClientService {
   /** The scenario's blueprint and scheduling as Make stores them. */
@@ -74,17 +77,29 @@ export const makeClient = (make: Make): MakeClientService => ({
     ),
 
   update: (scenarioId, { blueprint, scheduling }) =>
-    Effect.tryPromise({
-      catch: failure('update', scenarioId),
-      // The SDK types `blueprint` as its Blueprint, which also carries the
-      // scheduling and the interface; as text it is sent as it is. The
-      // scenario's interface (its inputs and outputs) is left as it is.
-      try: () =>
-        make.scenarios.update(scenarioId, {
-          blueprint: JSON.stringify(blueprint),
-          scheduling: JSON.stringify(scheduling),
-        }),
-    }).pipe(Effect.asVoid),
+    Effect.gen(function* updateScenario() {
+      const encodeJson = Schema.encodeUnknownEffect(
+        Schema.fromJsonString(Schema.Unknown)
+      );
+      const blueprintText = yield* encodeJson(blueprint).pipe(
+        Effect.mapError(failure('update', scenarioId))
+      );
+      const schedulingText = yield* encodeJson(scheduling).pipe(
+        Effect.mapError(failure('update', scenarioId))
+      );
+
+      yield* Effect.tryPromise({
+        catch: failure('update', scenarioId),
+        // The SDK types `blueprint` as its Blueprint, which also carries the
+        // scheduling and the interface; as text it is sent as it is. The
+        // scenario's interface (its inputs and outputs) is left as it is.
+        try: () =>
+          make.scenarios.update(scenarioId, {
+            blueprint: blueprintText,
+            scheduling: schedulingText,
+          }),
+      });
+    }),
 });
 
 export const MakeClientLive = Layer.effect(

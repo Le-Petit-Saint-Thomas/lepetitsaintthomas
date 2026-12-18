@@ -1,0 +1,99 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Le Petit Saint Thomas — Effect UI admin backoffice (Tailwind v4).
+   Brand charter (Pause Graphique):
+     • Pantone 2429 C  #c25e1c  rust (primary)
+     • Blanc           #ffffff  white
+     • Pantone 10123 C #c89407  gold (secondary)
+     • Pantone 2263    #778d6c  sage green (secondary)
+   Type: Sorts Mill Goudy (italic display) + Barlow (body).
+   ───────────────────────────────────────────────────────────────────────── */
+
+@import 'tailwindcss';
+
+@theme {
+  --color-primary: #c25e1c;
+  --color-gold: #c89407;
+  --color-sage: #778d6c;
+  --color-cream: #f4efe9;
+  --color-cream-2: #eae2d8;
+  --color-cream-3: #ddd2c4;
+  --color-ink: #2b2622;
+
+  --color-background: #ffffff;
+  --color-foreground: var(--color-ink);
+  --color-card: #ffffff;
+  --color-card-foreground: var(--color-ink);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-cream);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-cream);
+  --color-muted-foreground: #7a6f6a;
+  --color-destructive: oklch(0.577 0.245 27.325);
+  --color-border: #e6ddd3;
+  --color-input: #e6ddd3;
+  --color-ring: #c25e1c;
+
+  --font-goudy: 'Sorts Mill Goudy', Georgia, serif;
+  --font-barlow: 'Barlow', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-goudy);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-goudy);
+}
+
+@layer base {
+  .app-shell {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-weight: 300;
+    color: var(--color-foreground);
+    background-color: var(--color-cream);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .app-shell ::selection {
+    background-color: var(--color-primary);
+    color: #ffffff;
+  }
+}
+
+.announcement-content h2 {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.35rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.announcement-content h3 {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  margin: 0.65rem 0 0.35rem;
+}
+
+.announcement-content p {
+  margin: 0 0 0.65rem;
+  line-height: 1.6;
+}
+
+.announcement-content ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin: 0 0 0.65rem;
+}
+
+.announcement-content ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+  margin: 0 0 0.65rem;
+}
+
+.announcement-content a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.announcement-content strong {
+  font-weight: 600;
+}

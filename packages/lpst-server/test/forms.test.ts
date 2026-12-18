@@ -1,6 +1,17 @@
-import { ConfigProvider, Effect, Exit, Layer, Option, Redacted } from 'effect';
+import { ConfigProvider, Duration, Effect, Exit, Layer, Option, Redacted } from 'effect';
+import { HttpServerRequest } from 'effect/http';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
+import type { JsonObject, JsonValue } from '#app/http.ts';
+import {
+  PROXY_CLIENT_IP_HEADER,
+  PROXY_CLIENT_IP_SIG_HEADER,
+  PROXY_CLIENT_IP_TS_HEADER,
+  verifyForwardedClientIp,
+} from '#app/routes.ts';
+import { SERVER_IDLE_TIMEOUT_SECONDS, SERVER_MAX_REQUEST_BODY_BYTES } from '#app/server.ts';
+import { withMailTimeout } from '#mail/mailer.ts';
+import { withStorageTimeout } from '#storage/storage.ts';
 import {
   cloudflareSiteverify,
   SITEVERIFY_URL,
@@ -11,6 +22,77 @@ import {
 import type { Fetcher, SiteverifyRequest } from '#submissions/turnstile.ts';
 import { ADMIN, caughtMail, clearMail, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
+
+interface BookingPageResponse {
+  readonly bookings: readonly JsonObject[];
+  readonly count: number;
+}
+
+interface ValidationErrorsResponse {
+  readonly errors: readonly { readonly path: readonly string[] }[];
+}
+
+const isBookingPageResponse = (value: unknown): value is BookingPageResponse =>
+  typeof value === 'object' &&
+  value !== null &&
+  'bookings' in value &&
+  Array.isArray(value.bookings) &&
+  'count' in value &&
+  typeof value.count === 'number';
+
+const isValidationErrorsResponse = (value: unknown): value is ValidationErrorsResponse =>
+  typeof value === 'object' && value !== null && 'errors' in value && Array.isArray(value.errors);
+
+const compareOptionalStrings = (left: string | undefined, right: string | undefined): number =>
+  (left ?? '').localeCompare(right ?? '');
+
+const sendFloodContact = (lastName: string) =>
+  app.request(
+    '/contact',
+    post({
+      email: 'flood@example.com',
+      firstName: 'A',
+      lastName,
+      message: 'x',
+    })
+  );
+
+const sendDirectVisitor = (index: number) =>
+  app.request(
+    '/newsletterSubscription',
+    post(
+      { email: `visitor-${index}@example.com` },
+      {
+        // Believed only when the request came through the tunnel.
+        'cf-connecting-ip': `198.51.100.${index}`,
+        'x-forwarded-for': '203.0.113.7',
+      }
+    )
+  );
+
+const sendTunneledVisitor = (index: number) =>
+  app.request(
+    '/newsletterSubscription',
+    post(
+      { email: `tunnel-${index}@example.com` },
+      {
+        'cf-connecting-ip': `198.51.100.${index}`,
+        // The peer Caddy saw: cloudflared, on the server itself.
+        'x-forwarded-for': '127.0.0.1',
+      }
+    )
+  );
+
+const askSiteverify = (fetcher: Fetcher, timeout?: number) =>
+  Effect.runPromiseExit(
+    cloudflareSiteverify(
+      fetcher,
+      timeout
+    )({ remoteip: '203.0.113.9', response: 'the-token', secret: 'the-secret' })
+  );
+
+const siteverifyRefusal = (code: string) => () =>
+  Promise.resolve(Response.json({ 'error-codes': [code], success: false }));
 
 let app: TestApp;
 
@@ -48,7 +130,7 @@ test('a table request is recorded and both emails leave', async () => {
 
   const mail = await caughtMail();
 
-  expect(mail.map((message) => message.To[0]?.Address).toSorted()).toEqual([
+  expect(mail.map((message) => message.To[0]?.Address).toSorted(compareOptionalStrings)).toEqual([
     'camille@example.com',
     'restaurant@example.test',
   ]);
@@ -57,11 +139,11 @@ test('a table request is recorded and both emails leave', async () => {
   );
 
   const listed = await app.request('/booking?pageSize=5', { headers: ADMIN });
+  const page: unknown = await listed.json();
 
-  const page = (await listed.json()) as {
-    bookings: readonly Record<string, unknown>[];
-    count: number;
-  };
+  if (!isBookingPageResponse(page)) {
+    throw new Error('Expected booking page response');
+  }
 
   expect(page.count).toBe(1);
   expect(page.bookings[0]).toMatchObject({
@@ -117,12 +199,14 @@ test('every invalid field is reported at once', async () => {
     post({ category: 'RESTAURANT', email: 'nope', phone: '12' })
   );
 
-  const { errors } = (await answer.json()) as {
-    errors: readonly { path: readonly string[] }[];
-  };
+  const parsed: unknown = await answer.json();
+
+  if (!isValidationErrorsResponse(parsed)) {
+    throw new Error('Expected validation errors response');
+  }
 
   expect(answer.status).toBe(400);
-  expect(errors.map((issue) => issue.path[0]).toSorted()).toEqual([
+  expect(parsed.errors.map((issue) => issue.path[0]).toSorted(compareOptionalStrings)).toEqual([
     'arrivalDate',
     'email',
     'firstName',
@@ -207,21 +291,10 @@ test('the same submission twice within fifteen minutes is refused', async () => 
 });
 
 test('one recipient gets at most three submissions an hour', async () => {
-  const send = (lastName: string) =>
-    app.request(
-      '/contact',
-      post({
-        email: 'flood@example.com',
-        firstName: 'A',
-        lastName,
-        message: 'x',
-      })
-    );
-
-  expect((await send('one')).status).toBe(201);
-  expect((await send('two')).status).toBe(201);
-  expect((await send('three')).status).toBe(201);
-  expect((await send('four')).status).toBe(429);
+  expect((await sendFloodContact('one')).status).toBe(201);
+  expect((await sendFloodContact('two')).status).toBe(201);
+  expect((await sendFloodContact('three')).status).toBe(201);
+  expect((await sendFloodContact('four')).status).toBe(429);
 });
 
 test('a malformed or oversized body is refused before any work', async () => {
@@ -239,46 +312,20 @@ test('a malformed or oversized body is refused before any work', async () => {
 });
 
 test('a visitor cannot dodge the per-address budget with a header of their own', async () => {
-  const send = (index: number) =>
-    app.request(
-      '/newsletterSubscription',
-      post(
-        { email: `visitor-${index}@example.com` },
-        {
-          // Believed only when the request came through the tunnel.
-          'cf-connecting-ip': `198.51.100.${index}`,
-          'x-forwarded-for': '203.0.113.7',
-        }
-      )
-    );
-
   for (let index = 0; index < 10; index += 1) {
-    const admitted = await send(index);
+    const admitted = await sendDirectVisitor(index);
 
     expect([index, admitted.status]).toEqual([index, 201]);
   }
 
-  const refused = await send(10);
+  const refused = await sendDirectVisitor(10);
 
   expect(refused.status).toBe(429);
 });
 
 test('behind the tunnel, each visitor has their own budget', async () => {
-  const send = (index: number) =>
-    app.request(
-      '/newsletterSubscription',
-      post(
-        { email: `tunnel-${index}@example.com` },
-        {
-          'cf-connecting-ip': `198.51.100.${index}`,
-          // The peer Caddy saw: cloudflared, on the server itself.
-          'x-forwarded-for': '127.0.0.1',
-        }
-      )
-    );
-
   for (let index = 0; index < 12; index += 1) {
-    const admitted = await send(index);
+    const admitted = await sendTunneledVisitor(index);
 
     expect([index, admitted.status]).toEqual([index, 201]);
   }
@@ -326,7 +373,7 @@ test('without a Turnstile key, a submission needs no token, and a stray one is i
   expect(stray.status).toBe(201);
 });
 
-const checkWith = (env: Record<string, string>, token: unknown) =>
+const checkWith = (env: Record<string, string>, token: JsonValue | undefined) =>
   Effect.runPromiseExit(
     Effect.gen(function* checked() {
       const turnstile = yield* Turnstile;
@@ -374,7 +421,7 @@ describe('with a Turnstile key', () => {
     guarded.advance(25 * 60 * 60 * 1000);
   });
 
-  const subscribe = (body: Record<string, unknown>) =>
+  const subscribe = (body: JsonObject) =>
     guarded.request(
       '/newsletterSubscription',
       post({ email: 'guarded@example.com', ...body }, { 'x-forwarded-for': '203.0.113.9' })
@@ -441,27 +488,16 @@ describe("Cloudflare's siteverify", () => {
   const answering =
     (answer: () => Promise<Response>, seen: Seen = {}): Fetcher =>
     (url, init) => {
-      seen.url = String(url);
-      seen.body = String(init?.body);
+      seen.url = url;
+      seen.body = init?.body instanceof URLSearchParams ? init.body.toString() : '';
 
       return answer();
     };
 
-  const ask = (fetcher: Fetcher, timeout?: number) =>
-    Effect.runPromiseExit(
-      cloudflareSiteverify(
-        fetcher,
-        timeout
-      )({ remoteip: '203.0.113.9', response: 'the-token', secret: 'the-secret' })
-    );
-
-  const refusal = (code: string) => () =>
-    Promise.resolve(Response.json({ 'error-codes': [code], success: false }));
-
   test('posts the secret, the token and the address', async () => {
     const seen: Seen = {};
 
-    const exit = await ask(
+    const exit = await askSiteverify(
       answering(() => Promise.resolve(Response.json({ success: true })), seen)
     );
 
@@ -475,24 +511,24 @@ describe("Cloudflare's siteverify", () => {
   });
 
   test('a token Cloudflare refuses is a no', async () => {
-    const exit = await ask(answering(refusal('invalid-input-response')));
+    const exit = await askSiteverify(answering(siteverifyRefusal('invalid-input-response')));
 
     expect(exit).toEqual(Exit.succeed(false));
   });
 
   test.each([
-    ['Cloudflare failing', refusal('internal-error')],
-    ['the server key refused', refusal('invalid-input-secret')],
+    ['Cloudflare failing', siteverifyRefusal('internal-error')],
+    ['the server key refused', siteverifyRefusal('invalid-input-secret')],
     ['an error status', () => Promise.resolve(new Response('', { status: 502 }))],
     ['no network', () => Promise.reject(new TypeError('fetch failed'))],
   ])('%s is not an answer', async (_why, answer) => {
-    const exit = await ask(answering(answer));
+    const exit = await askSiteverify(answering(answer));
 
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
   test('a slow Cloudflare is given up on', async () => {
-    const exit = await ask(
+    const exit = await askSiteverify(
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
@@ -503,5 +539,214 @@ describe("Cloudflare's siteverify", () => {
     );
 
     expect(Exit.isFailure(exit)).toBe(true);
+  });
+});
+
+const signProxyIpWithWebCrypto = async (
+  clientIp: string,
+  timestampSeconds: number,
+  secret: string
+) => {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { hash: 'SHA-256', name: 'HMAC' },
+    false,
+    ['sign']
+  );
+  const rawSig = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(`${timestampSeconds}.${clientIp}`)
+  );
+
+  return Array.from(new Uint8Array(rawSig), (byte) => byte.toString(16).padStart(2, '0')).join('');
+};
+
+const makeProxyMockRequest = (headers: Record<string, string>) =>
+  HttpServerRequest.fromWeb(new Request('http://api.test/newsletterSubscription', { headers }));
+
+describe('SRE hardening regressions (validation limits, signed Worker IP forwarding, and I/O timeouts)', () => {
+  test('booking fields exceeding DB column limits (phone > 15, seats > 500, name > 255) fail 400 with zero emails sent', async () => {
+    const oversizedPhone = await app.request(
+      '/booking',
+      post({ ...table, phone: '+336123456789012' })
+    );
+    expect(oversizedPhone.status).toBe(400);
+
+    const oversizedSeats = await app.request('/booking', post({ ...table, seats: 40_000 }));
+    expect(oversizedSeats.status).toBe(400);
+
+    const oversizedName = await app.request(
+      '/booking',
+      post({ ...table, firstName: 'A'.repeat(256) })
+    );
+    expect(oversizedName.status).toBe(400);
+
+    await expect(caughtMail()).resolves.toHaveLength(0);
+  });
+
+  test('SMTP and object-storage timeout wrappers abort hung operations cleanly', async () => {
+    const mailExit = await Effect.runPromiseExit(
+      withMailTimeout(Effect.never, Duration.millis(25))
+    );
+    expect(Exit.isFailure(mailExit)).toBe(true);
+
+    const storageExit = await Effect.runPromiseExit(
+      withStorageTimeout(Effect.never, Duration.millis(25))
+    );
+    expect(Exit.isFailure(storageExit)).toBe(true);
+  });
+
+  describe('with PROXY_TRUST_SECRET', () => {
+    const PROXY_SECRET = 'shared-worker-origin-hmac-secret-0123456789';
+    let proxied: ReturnType<typeof startApp>;
+
+    beforeAll(() => {
+      proxied = startApp({ env: { PROXY_TRUST_SECRET: PROXY_SECRET } });
+    });
+
+    afterAll(async () => {
+      await proxied.dispose();
+    });
+
+    beforeEach(async () => {
+      await proxied.reset();
+      await clearMail();
+      proxied.advance(25 * 60 * 60 * 1000);
+    });
+
+    test('verified Worker-signed client IPs preserve distinct per-visitor budgets behind a single Worker egress IP, while forged or stale headers are ignored', async () => {
+      const nowSeconds = Math.floor(Date.now() / 1000);
+
+      // 12 distinct visitors all arriving via the SAME Cloudflare Worker egress IP (`2a06:98c0:3600::103`):
+      // without PROXY_TRUST_SECRET they would collide on the 10/15min per-IP limit and fail at #11.
+      for (let index = 0; index < 12; index += 1) {
+        const visitorIp = `198.51.100.${index + 10}`;
+        const sig = await signProxyIpWithWebCrypto(visitorIp, nowSeconds, PROXY_SECRET);
+
+        const response = await proxied.request(
+          '/newsletterSubscription',
+          post(
+            { email: `proxied-visitor-${index}@example.com` },
+            {
+              'cf-connecting-ip': '2a06:98c0:3600::103',
+              'x-forwarded-for': '127.0.0.1',
+              [PROXY_CLIENT_IP_HEADER]: visitorIp,
+              [PROXY_CLIENT_IP_SIG_HEADER]: sig,
+              [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+            }
+          )
+        );
+
+        expect([index, response.status]).toEqual([index, 201]);
+      }
+
+      // Direct verification edge cases: wrong secret, expired timestamp (>60s), and invalid IP literal are rejected.
+      const validSig = await signProxyIpWithWebCrypto('203.0.113.5', nowSeconds, PROXY_SECRET);
+      const staleSig = await signProxyIpWithWebCrypto(
+        '203.0.113.5',
+        nowSeconds - 120,
+        PROXY_SECRET
+      );
+
+      expect(
+        verifyForwardedClientIp(
+          makeProxyMockRequest({
+            [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
+            [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+          }),
+          PROXY_SECRET,
+          nowSeconds
+        )
+      ).toBe('203.0.113.5');
+
+      expect(
+        verifyForwardedClientIp(
+          makeProxyMockRequest({
+            [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
+            [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+          }),
+          `  ${PROXY_SECRET}\r\n`,
+          nowSeconds
+        )
+      ).toBe('203.0.113.5');
+
+      const ipv6Sig = await signProxyIpWithWebCrypto('2001:DB8::1', nowSeconds, PROXY_SECRET);
+      expect(
+        verifyForwardedClientIp(
+          makeProxyMockRequest({
+            [PROXY_CLIENT_IP_HEADER]: '2001:DB8::1',
+            [PROXY_CLIENT_IP_SIG_HEADER]: ipv6Sig,
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+          }),
+          PROXY_SECRET,
+          nowSeconds
+        )
+      ).toBe('2001:db8::1');
+
+      expect(SERVER_IDLE_TIMEOUT_SECONDS).toBe(60);
+      expect(SERVER_MAX_REQUEST_BODY_BYTES).toBe(12 * 1024 * 1024);
+
+      expect(
+        verifyForwardedClientIp(
+          makeProxyMockRequest({
+            [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
+            [PROXY_CLIENT_IP_SIG_HEADER]: validSig,
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+          }),
+          'wrong-secret',
+          nowSeconds
+        )
+      ).toBeUndefined();
+
+      expect(
+        verifyForwardedClientIp(
+          makeProxyMockRequest({
+            [PROXY_CLIENT_IP_HEADER]: '203.0.113.5',
+            [PROXY_CLIENT_IP_SIG_HEADER]: staleSig,
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds - 120),
+          }),
+          PROXY_SECRET,
+          nowSeconds
+        )
+      ).toBeUndefined();
+
+      // Forged header falls back to Worker egress IP and hits the 10/15min cap on the 11th attempt.
+      for (let index = 0; index < 10; index += 1) {
+        const res = await proxied.request(
+          '/newsletterSubscription',
+          post(
+            { email: `forged-${index}@example.com` },
+            {
+              'cf-connecting-ip': '2a06:98c0:3600::103',
+              'x-forwarded-for': '127.0.0.1',
+              [PROXY_CLIENT_IP_HEADER]: `203.0.113.${index + 1}`,
+              [PROXY_CLIENT_IP_SIG_HEADER]: '0'.repeat(64),
+              [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+            }
+          )
+        );
+        expect([index, res.status]).toEqual([index, 201]);
+      }
+
+      const eleventhForged = await proxied.request(
+        '/newsletterSubscription',
+        post(
+          { email: 'forged-11@example.com' },
+          {
+            'cf-connecting-ip': '2a06:98c0:3600::103',
+            'x-forwarded-for': '127.0.0.1',
+            [PROXY_CLIENT_IP_HEADER]: '203.0.113.99',
+            [PROXY_CLIENT_IP_SIG_HEADER]: '0'.repeat(64),
+            [PROXY_CLIENT_IP_TS_HEADER]: String(nowSeconds),
+          }
+        )
+      );
+      expect(eleventhForged.status).toBe(429);
+    });
   });
 });

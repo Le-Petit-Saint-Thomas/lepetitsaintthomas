@@ -1,35 +1,31 @@
-'use client';
-
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { cn } from 'lpst-ui/lib/utils';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ResponsivePicture } from '@/components/responsive-picture';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+
 export interface CarouselItem {
-  src: string;
-  title?: string;
-  alt?: string;
+  readonly alt?: string;
+  readonly src: string;
+  readonly title?: string;
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const AUTOPLAY_MS = 5500;
 
-/**
- * Editorial crossfade carousel. The image fills the frame; the only controls are
- * a Goudy caption and two minimal arrows, both *inside* the image, so it reads as
- * a magazine spread. Auto-advances (paused on hover / reduced-motion), with manual
- * arrows + swipe; any manual move resets the timer.
- */
 export const Carousel = ({
-  items,
   aspect = 'aspect-[4/5]',
+  items,
+  locale,
 }: {
-  items: CarouselItem[];
-  aspect?: string;
+  readonly aspect?: string;
+  readonly items: readonly CarouselItem[];
+  readonly locale: Locale;
 }) => {
-  const t = useTranslations('common');
+  const t = getTranslations(locale, 'common');
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduce = useReducedMotion();
@@ -40,8 +36,6 @@ export const Carousel = ({
     [items.length]
   );
 
-  // Auto-advance. Re-runs on every `active` change, so manual navigation resets
-  // the countdown. Disabled while hovered or when reduced-motion is preferred.
   useEffect(() => {
     if (paused || reduce || items.length < 2) {
       return;
@@ -56,6 +50,10 @@ export const Carousel = ({
   }, [active, paused, reduce, items.length]);
 
   const item = items[active];
+
+  if (!item) {
+    return null;
+  }
 
   const onPointerDown = (e: React.PointerEvent) => {
     startX.current = e.clientX;
@@ -99,28 +97,24 @@ export const Carousel = ({
             scale: { duration: AUTOPLAY_MS / 1000, ease: 'linear' },
           }}
         >
-          <Image
+          <ResponsivePicture
             src={item.src}
             alt={item.alt ?? item.title ?? ''}
-            fill
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-full w-full object-cover"
             draggable={false}
           />
         </motion.div>
       </AnimatePresence>
 
-      {/* Bottom scrim for control legibility */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
 
-      {/* Caption */}
-      {item.title && (
+      {item.title ? (
         <span className="pointer-events-none absolute bottom-6 left-6 font-serif text-2xl text-white italic md:text-3xl">
           {item.title}
         </span>
-      )}
+      ) : null}
 
-      {/* Arrows — bare white chevrons; framer-motion spring nudge on hover */}
       <div className="absolute right-5 bottom-5 flex gap-1.5">
         <motion.button
           type="button"

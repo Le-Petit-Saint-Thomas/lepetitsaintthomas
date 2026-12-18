@@ -29,7 +29,11 @@
       "dependsOn": ["^build"],
       "cache": true,
       "inputs": ["default", "^default"],
-      "outputs": ["{projectRoot}/dist", "{projectRoot}/.next"]
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/.astro",
+        "{projectRoot}/.cloudflare"
+      ]
     },
     "test": {
       "cache": false

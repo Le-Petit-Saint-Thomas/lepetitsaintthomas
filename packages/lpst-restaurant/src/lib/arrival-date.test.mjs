@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // non-Paris TZ=America/New_York; run this suite with bun run test:arrival-date.
 import { afterEach, test } from 'vitest';
 
-import { toParisIso } from './arrival-date.ts';
+import { fromIsoDay, toParisIso } from './arrival-date.ts';
 
 const initialTimezone = process.env.TZ;
 
@@ -40,14 +40,6 @@ const CASES = [
   ['2026-10-25', '12:15', '2026-10-25T11:15:00.000Z'],
 ];
 
-// react-day-picker hands the form a Date at the device's local midnight for the
-// day the user clicked, which is what the helper receives.
-const localMidnight = (isoDay) => {
-  const [y, m, d] = isoDay.split('-').map(Number);
-
-  return new Date(y, m - 1, d);
-};
-
 test('the process timezone is not Europe/Paris', () => {
   assert.notEqual(process.env.TZ, 'Europe/Paris');
 });
@@ -58,7 +50,7 @@ for (const zone of DEVICE_ZONES) {
 
     for (const [isoDay, slot, expected] of CASES) {
       assert.equal(
-        toParisIso(localMidnight(isoDay), slot),
+        toParisIso(fromIsoDay(isoDay), slot),
         expected,
         `${isoDay} ${slot} in ${zone}`
       );

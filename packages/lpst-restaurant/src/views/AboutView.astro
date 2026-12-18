@@ -1,0 +1,167 @@
+---
+import ContactBanner from '@/components/astro/ContactBanner.astro';
+import MotionH2 from '@/components/astro/MotionH2.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import PhotoGallery from '@/components/astro/PhotoGallery.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import Section from '@/components/astro/Section.astro';
+import VideoHero from '@/components/astro/VideoHero.astro';
+import { PressLogoStrip } from '@/components/press-logo-strip';
+import type { PressLogo } from '@/components/press-logo-strip';
+import { localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { RESTAURANT_PRESS_LOGOS } from '@/content/editorial';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ORGANIZATION_ID, buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'about');
+const tc = getTranslations(locale, 'common');
+
+const seo = pageSeo({
+  description: t('metaDescription'),
+  image: '/photos/about/david-magali.jpg',
+  imageAlt: t('founders.imageAlt'),
+  locale,
+  path: '/about',
+  title: t('metaTitle'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('metaTitle'), url: localizedUrl(locale, '/about') },
+  ],
+  locale,
+  pageMainEntity: { '@id': ORGANIZATION_ID },
+  pageType: 'AboutPage',
+  seo,
+});
+
+const pressLogos: readonly PressLogo[] = RESTAURANT_PRESS_LOGOS;
+
+const galleryImages = [
+  { alt: t('gallery.alt1'), src: '/photos/about/gallery-1.jpg' },
+  { alt: t('gallery.alt2'), src: '/photos/about/gallery-2.jpg' },
+  { alt: t('gallery.alt3'), src: '/photos/about/gallery-3.jpg' },
+  { alt: t('gallery.alt4'), src: '/photos/about/gallery-4.jpg' },
+  { alt: t('gallery.alt5'), src: '/photos/about/gallery-5.jpg' },
+  { alt: t('gallery.alt6'), src: '/photos/about/gallery-6.jpg' },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{ rawUrl: true, src: '/videos/pst-teaser-poster.jpg' }}
+>
+  <VideoHero
+    eyebrow={t('hero.eyebrow')}
+    title={t('hero.title')}
+    webmSrc="/videos/pst-teaser.webm"
+    mp4Src="/videos/pst-teaser.mp4"
+    poster="/videos/pst-teaser-poster.jpg"
+    href="https://vimeo.com/889809418"
+    linkLabel={tc('watchVideo')}
+  />
+
+  <Section tinted>
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="mx-auto w-full max-w-md">
+        <ParallaxBox class="aspect-square w-full">
+          <ResponsivePicture
+            src="/photos/about/david-magali.jpg"
+            alt={t('founders.imageAlt')}
+            sizes="(min-width: 1024px) 448px, 100vw"
+            class="h-full w-full object-cover"
+          />
+        </ParallaxBox>
+      </div>
+      <div class="flex flex-col items-start gap-6">
+        <MotionH2 align="left" text={t('founders.title')} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('founders.bio')}
+        </p>
+        <div data-reveal="fade-up">
+          <ResponsivePicture
+            src="/photos/about/asso-maitre-restaurateur.png"
+            alt={t('founders.associationAlt')}
+            width={470}
+            height={151}
+            sizes="192px"
+            class="h-auto w-48"
+          />
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Section>
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="mx-auto w-full max-w-md lg:order-2">
+        <ParallaxBox class="aspect-square w-full">
+          <ResponsivePicture
+            src="/photos/about/catering.jpg"
+            alt={t('commitments.imageAlt')}
+            sizes="(min-width: 1024px) 448px, 100vw"
+            class="h-full w-full object-cover"
+          />
+        </ParallaxBox>
+      </div>
+      <div class="flex flex-col items-start gap-6 lg:order-1">
+        <MotionH2 align="left" text={t('commitments.title')} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-primary text-[15px] font-medium"
+        >
+          {t('commitments.leadLabel')}
+          <br />
+          <span class="text-foreground">{t('commitments.leadValue')}</span>
+        </p>
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('commitments.p1')}
+        </p>
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('commitments.p2')}
+        </p>
+      </div>
+    </div>
+  </Section>
+
+  <Section tinted>
+    <div class="flex flex-col items-center gap-10">
+      <MotionH2 align="center" text={t('press.title')} />
+      <div data-reveal="fade-up" class="w-full">
+        <PressLogoStrip client:visible logos={pressLogos} />
+      </div>
+    </div>
+  </Section>
+
+  <PhotoGallery images={galleryImages} />
+
+  <ContactBanner
+    locale={locale}
+    image="/photos/about/footer.jpg"
+    alt={t('contact.alt')}
+    cta={{
+      href: 'mailto:contact@lepetitsaintthomas.com',
+      label: tc('contactUs'),
+    }}
+  />
+</BaseLayout>

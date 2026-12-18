@@ -48,7 +48,11 @@ export const AuthLive = Layer.effect(
           new Pool({
             application_name: 'lpst-server/better-auth',
             connectionString: Redacted.value(url),
+            connectionTimeoutMillis: 5000,
+            idleTimeoutMillis: 30_000,
             max: 4,
+            query_timeout: 10_000,
+            statement_timeout: 10_000,
           })
       ),
       (opened) =>
@@ -59,22 +63,30 @@ export const AuthLive = Layer.effect(
 
     // An idle connection that breaks, as when Postgres restarts, is reported
     // on the pool; unhandled, it would crash the process. The pool replaces it.
-    const logLost = Effect.runForkWith(yield* Effect.context());
+    const runtimeContext = yield* Effect.context();
+    const logLost = Effect.runForkWith(runtimeContext);
 
     pool.on('error', (error) => {
       logLost(Effect.logWarning('Better Auth lost a database connection', error));
     });
 
+    const configuredAdminUrl = yield* adminUrl;
+    const googleClientId = yield* Config.String('GOOGLE_CLIENT_ID');
+    const googleClientSecret = yield* Config.Redacted('GOOGLE_CLIENT_SECRET');
+    const isProduction = yield* production;
+    const betterAuthSecret = yield* Config.Redacted('BETTER_AUTH_SECRET');
+    const configuredServerUrl = yield* serverUrl;
+
     const auth = makeAuth(
       {
-        adminUrl: yield* adminUrl,
+        adminUrl: configuredAdminUrl,
         google: {
-          clientId: yield* Config.String('GOOGLE_CLIENT_ID'),
-          clientSecret: Redacted.value(yield* Config.Redacted('GOOGLE_CLIENT_SECRET')),
+          clientId: googleClientId,
+          clientSecret: Redacted.value(googleClientSecret),
         },
-        production: yield* production,
-        secret: Redacted.value(yield* Config.Redacted('BETTER_AUTH_SECRET')),
-        serverUrl: yield* serverUrl,
+        production: isProduction,
+        secret: Redacted.value(betterAuthSecret),
+        serverUrl: configuredServerUrl,
       },
       {
         db: drizzle({ client: pool, relations: authRelations }),
@@ -86,10 +98,15 @@ export const AuthLive = Layer.effect(
       admin: (request) =>
         Effect.tryPromise({
           catch: () => unauthenticated,
-          try: () =>
-            auth.api.getSession({
-              headers: new Headers(request.headers as Record<string, string>),
-            }),
+          try: () => {
+            const headers = new Headers();
+
+            for (const [name, value] of Object.entries(request.headers)) {
+              headers.set(name, value);
+            }
+
+            return auth.api.getSession({ headers });
+          },
         }).pipe(
           Effect.flatMap((found) =>
             // The domain is checked on every request too, so an account

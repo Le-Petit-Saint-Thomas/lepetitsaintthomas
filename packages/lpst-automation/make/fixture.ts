@@ -13,32 +13,35 @@
 //   not pushed yet, which the test is there to say, unless the scenario
 //   lists the change as unpushed: make/unpushed.ts).
 // A text Make answers that matches no file is written out in full.
-import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-
+import { BunFileSystem } from '@effect/platform-bun';
 import type { JSONValue } from '@makehq/sdk';
-import { Context, Data, Effect, Layer } from 'effect';
+import { Context, Effect, FileSystem, Layer, Option, Schema } from 'effect';
 
-import type {
-  Scenario,
-  ScenarioBlueprint,
-  ScenarioScheduling,
-} from './compile.ts';
+import type { Scenario, ScenarioScheduling } from './compile.ts';
 import { isNumber, isObject, mapStrings } from './json.ts';
-import { stripSamples } from './live.ts';
+import {
+  isScenarioBlueprint,
+  isScenarioScheduling,
+  stripSamples,
+} from './live.ts';
 import type { LiveScenario } from './live.ts';
 
-export class FixtureInvalid extends Data.TaggedError('FixtureInvalid')<{
-  readonly fixture: string;
-  readonly reason: string;
-}> {}
+export class FixtureInvalid extends Schema.TaggedError<
+  FixtureInvalid,
+  { readonly brand: unique symbol }
+>()('FixtureInvalid', {
+  fixture: Schema.String,
+  reason: Schema.String,
+}) {}
 
-export class FixtureUnavailable extends Data.TaggedError('FixtureUnavailable')<{
-  readonly fixture: string;
-  readonly operation: 'read' | 'write';
-  readonly cause: unknown;
-}> {}
+export class FixtureUnavailable extends Schema.TaggedError<
+  FixtureUnavailable,
+  { readonly brand: unique symbol }
+>()('FixtureUnavailable', {
+  cause: Schema.Unknown,
+  fixture: Schema.String,
+  operation: Schema.Literals(['read', 'write']),
+}) {}
 
 /** The fixture as committed: placeholders where the scenario's files go. */
 export interface Fixture {
@@ -55,7 +58,7 @@ const PLACEHOLDER = /^file:(?<name>[\w.-]+) sha256:(?<hash>[0-9a-f]{64})$/u;
 const SHORTEST_FILE = 64;
 
 const sha256 = (text: string): string =>
-  createHash('sha256').update(text).digest('hex');
+  new Bun.CryptoHasher('sha256').update(text).digest('hex');
 
 const placeholder = (name: string, hash: string): string =>
   `file:${name} sha256:${hash}`;
@@ -107,8 +110,33 @@ export const toFixture = (
   };
 };
 
+const encodeFixtureJson = Schema.encodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown, { space: 2 })
+);
+
 export const fixtureText = (fixture: Fixture): string =>
-  `${JSON.stringify(fixture, null, 2)}\n`;
+  `${Option.getOrElse(encodeFixtureJson(fixture), () => '{}')}\n`;
+
+const isJsonValue = (value: unknown): value is JSONValue => {
+  if (
+    value === null ||
+    typeof value === 'boolean' ||
+    typeof value === 'number' ||
+    typeof value === 'string'
+  ) {
+    return true;
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isJsonValue);
+  }
+
+  return typeof value === 'object' && Object.values(value).every(isJsonValue);
+};
+
+const decodeJsonValue = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.declare(isJsonValue))
+);
 
 export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
   scenario: Scenario,
@@ -117,14 +145,13 @@ export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
   const invalid = (reason: string) =>
     new FixtureInvalid({ fixture: scenario.fixture.pathname, reason });
 
-  const parsed: JSONValue = yield* Effect.try({
-    catch: () => invalid('not JSON'),
-    try: () => JSON.parse(text),
-  });
+  const parsed: JSONValue = yield* decodeJsonValue(text).pipe(
+    Effect.mapError(() => invalid('not JSON'))
+  );
 
   if (
     !isObject(parsed) ||
-    !isObject(parsed['scheduling']) ||
+    !isScenarioScheduling(parsed['scheduling']) ||
     !isObject(parsed['blueprint']) ||
     !Array.isArray(parsed['blueprint']['flow'])
   ) {
@@ -137,15 +164,14 @@ export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
 
   if (scenarioId !== scenario.id) {
     return yield* invalid(
-      `holds scenario ${JSON.stringify(scenarioId)}, not ${scenario.id}`
+      `holds scenario ${String(scenarioId)}, not ${scenario.id}`
     );
   }
 
   return {
     blueprint,
     scenarioId: scenario.id,
-    // SAFETY: the scheduling object Make answered, as toFixture wrote it.
-    scheduling: scheduling as ScenarioScheduling,
+    scheduling,
     version: isNumber(version) ? version : null,
   } satisfies Fixture;
 });
@@ -185,9 +211,15 @@ export const resolveFixture = Effect.fn('resolveFixture')(
       });
     }
 
+    if (!isScenarioBlueprint(blueprint)) {
+      return yield* new FixtureInvalid({
+        fixture: scenario.fixture.pathname,
+        reason: 'resolved blueprint is missing name, flow, or metadata',
+      });
+    }
+
     return {
-      // SAFETY: a blueprint Make answered, its placeholders swapped for texts.
-      blueprint: blueprint as ScenarioBlueprint,
+      blueprint,
       scheduling: fixture.scheduling,
       version: fixture.version ?? undefined,
     } satisfies LiveScenario;
@@ -209,26 +241,41 @@ export class Fixtures extends Context.Service<Fixtures, FixturesService>()(
   'lpst-automation/make/fixture/Fixtures'
 ) {}
 
-export const FixturesLive = Layer.succeed(
+export const FixturesLive = Layer.effect(
   Fixtures,
-  Fixtures.of({
-    read: (scenario) => {
-      const path = fileURLToPath(scenario.fixture);
+  Effect.gen(function* makeFixtures() {
+    const fs = yield* FileSystem.FileSystem;
 
-      return Effect.tryPromise({
-        catch: (cause) =>
-          new FixtureUnavailable({ cause, fixture: path, operation: 'read' }),
-        try: () => readFile(path, 'utf-8'),
-      }).pipe(Effect.flatMap((text) => parseFixture(scenario, text)));
-    },
-    write: (scenario, fixture) => {
-      const path = fileURLToPath(scenario.fixture);
+    return Fixtures.of({
+      read: (scenario) => {
+        const filePath = decodeURIComponent(scenario.fixture.pathname);
 
-      return Effect.tryPromise({
-        catch: (cause) =>
-          new FixtureUnavailable({ cause, fixture: path, operation: 'write' }),
-        try: () => writeFile(path, fixtureText(fixture)),
-      });
-    },
+        return fs.readFileString(filePath).pipe(
+          Effect.mapError(
+            (cause) =>
+              new FixtureUnavailable({
+                cause,
+                fixture: filePath,
+                operation: 'read',
+              })
+          ),
+          Effect.flatMap((text) => parseFixture(scenario, text))
+        );
+      },
+      write: (scenario, fixture) => {
+        const filePath = decodeURIComponent(scenario.fixture.pathname);
+
+        return fs.writeFileString(filePath, fixtureText(fixture)).pipe(
+          Effect.mapError(
+            (cause) =>
+              new FixtureUnavailable({
+                cause,
+                fixture: filePath,
+                operation: 'write',
+              })
+          )
+        );
+      },
+    });
   })
-);
+).pipe(Layer.provide(BunFileSystem.layer));

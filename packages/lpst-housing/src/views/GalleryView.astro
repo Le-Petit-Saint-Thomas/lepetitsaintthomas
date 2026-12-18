@@ -1,0 +1,114 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import Footer from '@/components/astro/Footer.astro';
+import GalleryGrid from '@/components/astro/GalleryGrid.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { GalleryNav } from '@/components/gallery-nav';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { pageMetadata } from '@/lib/seo';
+import { LODGING_ID, localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'galleryPage');
+
+const navGroups: {
+  axis: string;
+  rooms: { label: string; anchor: string }[];
+}[] = [];
+
+for (const room of content.galleryByHousing) {
+  let group = navGroups.find((g) => g.axis === room.axis);
+
+  if (!group) {
+    group = { axis: room.axis, rooms: [] };
+    navGroups.push(group);
+  }
+
+  group.rooms.push({ anchor: room.anchor, label: room.label });
+}
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: '/photos/gallery/optimized/galerie.webp',
+  imageAlt: t('metaTitle'),
+  locale,
+  path: '/gallery',
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: locale === 'en' ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, '/gallery') },
+];
+
+const firstGalleryImage = content.galleryByHousing[0]?.images[0]?.src;
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': LODGING_ID }}
+  pageType="ImageGallery"
+  preloadImage={firstGalleryImage
+    ? { sizes: '(min-width: 768px) 50vw, 100vw', src: firstGalleryImage }
+    : undefined}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="bg-cream relative w-full pt-[120px] md:pt-[200px]">
+    <section
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[36px] overflow-hidden px-[14px] pb-[70px] md:gap-[48px] md:px-[50px] md:pb-0"
+    >
+      <header
+        class="relative z-[1] flex w-full max-w-[1340px] flex-col gap-[14px] md:gap-[30px]"
+      >
+        <BlurWords
+          as="h1"
+          mode="mount"
+          text={`${t('line1')} ${t('line2')}`}
+          italicFrom={2}
+          delay={0.2}
+          class="text-ink font-serif text-[64px] leading-[57.6px] font-normal md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]"
+        />
+        <p
+          class="animate-hero-fade text-ink max-w-[700px] font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+          style="--fade-dur:1.5s;--fade-delay:0.3s;"
+        >
+          {t('tagline')}
+        </p>
+      </header>
+    </section>
+
+    <div
+      class="bg-cream relative z-[2] pb-[60px] md:mt-[120px] md:flex md:gap-x-[50px] md:px-[50px] md:pb-[120px] lg:mt-[200px] lg:gap-x-[100px] lg:pb-[206px]"
+    >
+      <GalleryNav client:idle groups={navGroups} />
+      <div
+        class="flex min-w-0 flex-1 flex-col gap-[14px] px-[14px] md:gap-[20px] md:px-0 lg:gap-[50px]"
+      >
+        {
+          content.galleryByHousing.map((room, roomIdx) => (
+            <GalleryGrid
+              anchor={room.anchor}
+              label={room.label}
+              images={room.images}
+              priorityFirst={roomIdx === 0}
+            />
+          ))
+        }
+      </div>
+    </div>
+
+    <ReserveSection locale={locale} />
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

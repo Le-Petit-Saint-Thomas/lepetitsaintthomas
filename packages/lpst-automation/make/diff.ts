@@ -1,9 +1,8 @@
 // A structural diff of two blueprints (or any JSON), readable in a
 // terminal: modules are named by id and kind rather than by their place in
 // the flow, and long texts (the email) are summarised rather than printed.
-import { createHash } from 'node:crypto';
-
 import type { JSONValue } from '@makehq/sdk';
+import { Match, Option, Schema } from 'effect';
 
 import { isObject, isString } from './json.ts';
 import type { JSONObject } from './json.ts';
@@ -15,6 +14,18 @@ export interface Change {
   readonly before?: JSONValue;
   readonly after?: JSONValue;
 }
+
+const isChange = (value: unknown): value is Change =>
+  typeof value === 'object' &&
+  value !== null &&
+  'kind' in value &&
+  (value.kind === 'added' ||
+    value.kind === 'changed' ||
+    value.kind === 'removed') &&
+  'path' in value &&
+  typeof value.path === 'string';
+
+export const ChangeSchema = Schema.declare(isChange);
 
 interface Identified {
   readonly id: number;
@@ -153,8 +164,15 @@ export const diff = (
 
 const LONG = 120;
 
+const encodeCompactJson = Schema.encodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
+const toJsonText = (value: JSONValue): string =>
+  Option.getOrElse(encodeCompactJson(value), () => String(value));
+
 const sha = (text: string): string =>
-  createHash('sha256').update(text).digest('hex').slice(0, 12);
+  new Bun.CryptoHasher('sha256').update(text).digest('hex').slice(0, 12);
 
 const describe = (value: JSONValue): string => {
   if (value === undefined) {
@@ -162,12 +180,12 @@ const describe = (value: JSONValue): string => {
   }
 
   if (isString(value) && value.length > LONG) {
-    const start = JSON.stringify(`${value.slice(0, 60)}…`);
+    const start = toJsonText(`${value.slice(0, 60)}…`);
 
     return `${start} (${value.length} characters, sha256 ${sha(value)}…)`;
   }
 
-  const text = JSON.stringify(value);
+  const text = toJsonText(value);
 
   return text.length > LONG
     ? `${text.slice(0, LONG)}… (${text.length} characters)`
@@ -202,27 +220,19 @@ const describeChange = ({ after, before }: Change): string => {
   const at = firstDifference(before, after);
 
   const around = (text: string) =>
-    JSON.stringify(text.slice(Math.max(0, at - 20), at + 40));
+    toJsonText(text.slice(Math.max(0, at - 20), at + 40));
 
   return `${both}; first difference at character ${at}: ${around(before)} → ${around(after)}`;
 };
 
+const formatChange = (change: Change): string =>
+  Match.value(change.kind).pipe(
+    Match.when('added', () => `+ ${change.path}: ${describe(change.after)}`),
+    Match.when('changed', () => `~ ${change.path}: ${describeChange(change)}`),
+    Match.when('removed', () => `- ${change.path}: ${describe(change.before)}`),
+    Match.exhaustive
+  );
+
 /** One line per change: `+` added, `-` removed, `~` changed. */
 export const formatChanges = (changes: readonly Change[]): string =>
-  changes
-    .map((change) => {
-      switch (change.kind) {
-        case 'added': {
-          return `+ ${change.path}: ${describe(change.after)}`;
-        }
-
-        case 'removed': {
-          return `- ${change.path}: ${describe(change.before)}`;
-        }
-
-        default: {
-          return `~ ${change.path}: ${describeChange(change)}`;
-        }
-      }
-    })
-    .join('\n');
+  changes.map(formatChange).join('\n');

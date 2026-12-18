@@ -1,0 +1,93 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'hotelsSection');
+const tc = getTranslations(locale, 'common');
+---
+
+<section
+  data-framer-name="Section - Hotels"
+  class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] overflow-hidden px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
+>
+  <header class="flex w-full flex-col">
+    <h2 class="flex w-full flex-col">
+      <BlurWords
+        text={t('line1')}
+        delay={0}
+        class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+      />{' '}
+      <BlurWords
+        text={t('line2')}
+        delay={0.2}
+        class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+      />
+    </h2>
+  </header>
+
+  <div class="flex w-full flex-col gap-[60px] md:gap-[80px] lg:gap-[100px]">
+    {
+      content.housings.map((hotel) => (
+        <article
+          data-reveal="fade"
+          data-reveal-amount="0.15"
+          class="flex w-full flex-col gap-[20px] md:gap-[22px] lg:flex-row lg:gap-[20px]"
+        >
+          <div class="flex w-full flex-col lg:w-[528px] lg:shrink-0">
+            <div class="flex flex-col gap-[14px] md:gap-[20px]">
+              <div class="w-full md:w-[250px]">
+                <h3 class="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]">
+                  {hotel.name}
+                </h3>
+              </div>
+              <p class="text-ink w-full max-w-[350px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:w-[350px] md:max-w-none lg:text-[16px] lg:leading-[22.4px]">
+                {hotel.description}
+              </p>
+              <a
+                href={localizedPath(locale, hotel.href)}
+                class="text-ink inline-block w-fit font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+              >
+                <MxpSlideUnderline>{tc('learnMore')}</MxpSlideUnderline>
+              </a>
+            </div>
+            <ParallaxBox
+              slope={0.028}
+              class="mt-[20px] hidden h-[200px] w-full lg:mt-auto lg:ml-auto lg:block lg:h-[300px] lg:w-[370px]"
+            >
+              <ResponsivePicture
+                src={hotel.thumbImage}
+                alt={hotel.name}
+                sizes="370px"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+            </ParallaxBox>
+          </div>
+
+          <ParallaxBox
+            slope={0.083}
+            class="h-[307px] w-full md:aspect-[1000/849] md:h-auto lg:aspect-auto lg:h-[672px] lg:w-[792px] lg:shrink-0"
+          >
+            <ResponsivePicture
+              src={hotel.mainImage}
+              alt={hotel.name}
+              sizes="(min-width: 1024px) 792px, 100vw"
+              class="absolute inset-0 h-full w-full object-cover"
+            />
+          </ParallaxBox>
+        </article>
+      ))
+    }
+  </div>
+</section>

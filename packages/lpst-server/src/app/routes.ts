@@ -1,13 +1,12 @@
 // Every route of the API, with the paths, bodies and answers the sites, the
 // backoffice and the Make scenario already use.
-import { timingSafeEqual } from 'node:crypto';
-
-import { Config, Effect, Option, Redacted } from 'effect';
+import { Clock, Config, Effect, Option, Record, Redacted } from 'effect';
+import { Mac } from 'effect/crypto';
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
 import { Announcements } from '#announcement/announcements.ts';
-import { answered, asRecord, json, readJson, refuse } from '#app/http.ts';
-import type { RouteError } from '#app/http.ts';
+import { answered, asRecord, isJsonString, json, readJson, refuse } from '#app/http.ts';
+import type { JsonObject, JsonResponseBody, JsonValue, RouteError } from '#app/http.ts';
 import { Auth } from '#auth/auth.ts';
 import { authBasePath, googleCallbackPath, legacyGoogleCallbackPath } from '#auth/options.ts';
 import { BlockedDates } from '#blocked-dates/blocked-dates.ts';
@@ -29,14 +28,95 @@ const queryOf = (request: Request): URLSearchParams =>
 
 const LOOPBACK = new Set(['127.0.0.1', '::1']);
 
+const textEncoder = new TextEncoder();
+
+const constantTimeHexEqual = (left: string, right: string): boolean =>
+  Mac.timingSafeEqual(textEncoder.encode(left), textEncoder.encode(right));
+
+export const PROXY_CLIENT_IP_HEADER = 'x-lpst-client-ip';
+export const PROXY_CLIENT_IP_TS_HEADER = 'x-lpst-client-ip-ts';
+export const PROXY_CLIENT_IP_SIG_HEADER = 'x-lpst-client-ip-sig';
+
+const MAX_PROXY_SIGNATURE_SKEW_SECONDS = 60;
+const HEX_SHA256_RE = /^[a-f0-9]{64}$/u;
+const CLIENT_IP_RE = /^[0-9a-fA-F.:]+$/u;
+
+const computeProxyIpSignature = (
+  clientIp: string,
+  timestampSeconds: number,
+  secret: string
+): string =>
+  new Bun.CryptoHasher('sha256', secret).update(`${timestampSeconds}.${clientIp}`).digest('hex');
+
 /**
- * The visitor's address. Caddy writes the peer it saw as the last
- * `x-forwarded-for` entry, whatever the visitor sent. When that peer is the
- * server itself, the request came through Cloudflare's tunnel, and only then
- * is Cloudflare's own header believed: a visitor reaching Caddy directly
- * cannot make the peer a loopback address.
+ * Verifies an HMAC-authenticated visitor IP forwarded by our Cloudflare
+ * Workers (`lpst-restaurant` / `lpst-housing`). Cloudflare overwrites
+ * `cf-connecting-ip` on Worker-to-zone subrequests with the Worker egress IP;
+ * verifying this signed triad preserves per-visitor budgets and Turnstile
+ * `remoteip` without letting direct callers spoof client addresses.
  */
-export const addressOf = (request: Request): string => {
+export const verifyForwardedClientIp = (
+  request: Request,
+  secret: string,
+  nowSeconds: number
+): string | undefined => {
+  const normalizedSecret = secret.trim();
+
+  if (normalizedSecret === '') {
+    return undefined;
+  }
+
+  const clientIp = request.headers[PROXY_CLIENT_IP_HEADER]?.trim();
+  const rawTimestamp = request.headers[PROXY_CLIENT_IP_TS_HEADER]?.trim();
+  const signature = request.headers[PROXY_CLIENT_IP_SIG_HEADER]?.trim().toLowerCase();
+
+  if (
+    clientIp === undefined ||
+    rawTimestamp === undefined ||
+    signature === undefined ||
+    clientIp.length === 0 ||
+    clientIp.length > 45 ||
+    !CLIENT_IP_RE.test(clientIp) ||
+    !/^\d{1,12}$/u.test(rawTimestamp) ||
+    !HEX_SHA256_RE.test(signature)
+  ) {
+    return undefined;
+  }
+
+  const timestampSeconds = Number(rawTimestamp);
+
+  if (
+    !Number.isSafeInteger(timestampSeconds) ||
+    Math.abs(nowSeconds - timestampSeconds) > MAX_PROXY_SIGNATURE_SKEW_SECONDS
+  ) {
+    return undefined;
+  }
+
+  const expected = computeProxyIpSignature(clientIp, timestampSeconds, normalizedSecret);
+
+  return constantTimeHexEqual(signature, expected) ? clientIp.toLowerCase() : undefined;
+};
+
+/**
+ * The visitor's address. When a request carries a valid HMAC-signed visitor IP
+ * from one of our Cloudflare Workers (shared `PROXY_TRUST_SECRET`), that
+ * visitor address is trusted first. Otherwise, Caddy writes the peer it saw as
+ * the last `x-forwarded-for` entry; when that peer is loopback (Cloudflare
+ * Tunnel), `cf-connecting-ip` is trusted.
+ */
+export const addressOf = (
+  request: Request,
+  proxyTrust?: { readonly nowSeconds: number; readonly secret: string }
+): string => {
+  const verifiedProxyIp =
+    proxyTrust === undefined
+      ? undefined
+      : verifyForwardedClientIp(request, proxyTrust.secret, proxyTrust.nowSeconds);
+
+  if (verifiedProxyIp !== undefined) {
+    return verifiedProxyIp;
+  }
+
   const peer = request.headers['x-forwarded-for']?.split(',').at(-1)?.trim();
   const viaTunnel = peer !== undefined && LOOPBACK.has(peer);
 
@@ -52,16 +132,20 @@ export const VISITOR_HEADER = 'x-lpst-visitor';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
+const readPublishedFlag = (value: JsonValue | File | null | undefined) =>
+  value === undefined || value === null ? undefined : value === 'true' || value === true;
+
+const decodeNamePart = (value: JsonValue | undefined) =>
+  decodeName(isJsonString(value) ? value : '');
+
 /** The PDF and the published flag of a menu upload (multipart or JSON). */
 const readMenuChange = (request: Request) =>
   Effect.gen(function* readMenuChange() {
-    const published = (value: unknown) =>
-      value === undefined || value === null ? undefined : value === 'true' || value === true;
-
     if (!(request.headers['content-type'] ?? '').startsWith('multipart/')) {
-      const body = asRecord(yield* readJson(request));
+      const payload = yield* readJson(request);
+      const body = asRecord(payload);
 
-      return { isActive: published(body['isActive']), pdf: undefined };
+      return { isActive: readPublishedFlag(body['isActive']), pdf: undefined };
     }
 
     // The form's own overhead is small beside the file's limit.
@@ -81,7 +165,7 @@ const readMenuChange = (request: Request) =>
     const file = form.get('pdf');
 
     if (!(file instanceof File)) {
-      return { isActive: published(form.get('isActive')), pdf: undefined };
+      return { isActive: readPublishedFlag(form.get('isActive')), pdf: undefined };
     }
 
     if (file.type !== 'application/pdf') {
@@ -92,9 +176,11 @@ const readMenuChange = (request: Request) =>
       return yield* refuse(413, { error: 'The PDF exceeds 10 MB' });
     }
 
+    const bytes = yield* Effect.promise(() => file.arrayBuffer());
+
     return {
-      isActive: published(form.get('isActive')),
-      pdf: new Uint8Array(yield* Effect.promise(() => file.arrayBuffer())),
+      isActive: readPublishedFlag(form.get('isActive')),
+      pdf: new Uint8Array(bytes),
     };
   });
 
@@ -121,16 +207,32 @@ const pdfCors = (request: Request): Record<string, string> => {
     : { vary: 'Origin' };
 };
 
-const pdfHeaders = (file: StoredFile): Record<string, string> => ({
-  'accept-ranges': 'bytes',
-  'cache-control': 'public, max-age=60',
-  'content-disposition': 'inline',
-  'content-type': 'application/pdf',
-  ...(file.contentLength === undefined ? {} : { 'content-length': String(file.contentLength) }),
-  ...(file.contentRange === undefined ? {} : { 'content-range': file.contentRange }),
-  ...(file.etag === undefined ? {} : { etag: file.etag }),
-  ...(file.lastModified === undefined ? {} : { 'last-modified': file.lastModified.toUTCString() }),
-});
+const pdfHeaders = (file: StoredFile) => {
+  const entries: [string, string][] = [
+    ['accept-ranges', 'bytes'],
+    ['cache-control', 'public, max-age=60'],
+    ['content-disposition', 'inline'],
+    ['content-type', 'application/pdf'],
+  ];
+
+  if (file.contentLength !== undefined) {
+    entries.push(['content-length', String(file.contentLength)]);
+  }
+
+  if (file.contentRange !== undefined) {
+    entries.push(['content-range', file.contentRange]);
+  }
+
+  if (file.etag !== undefined) {
+    entries.push(['etag', file.etag]);
+  }
+
+  if (file.lastModified !== undefined) {
+    entries.push(['last-modified', file.lastModified.toUTCString()]);
+  }
+
+  return Record.fromEntries(entries);
+};
 
 // The reader's copy is current: its ETag matches, or (without one) it is
 // no older than the file.
@@ -173,6 +275,39 @@ export const RoutesLive = HttpRouter.use(
     const limit = yield* SubmissionLimit;
     const turnstile = yield* Turnstile;
     const giftCardKey = yield* Config.option(Config.Redacted('GIFT_CARD_API_KEY'));
+    const rawProxyTrustSecret = yield* Config.option(Config.Redacted('PROXY_TRUST_SECRET'));
+    const proxyTrustSecret = Option.filter(
+      rawProxyTrustSecret,
+      (value) => Redacted.value(value).trim() !== ''
+    );
+
+    const resolveAddress = (request: Request): Effect.Effect<string> =>
+      Option.match(proxyTrustSecret, {
+        onNone: () => Effect.succeed(addressOf(request)),
+        onSome: (secret) =>
+          Effect.gen(function* resolveSignedAddress() {
+            const nowMs = yield* Clock.currentTimeMillis;
+            const nowSeconds = Math.floor(nowMs / 1000);
+            const secretValue = Redacted.value(secret).trim();
+            const hasSignedHeader =
+              request.headers[PROXY_CLIENT_IP_SIG_HEADER] !== undefined ||
+              request.headers[PROXY_CLIENT_IP_HEADER] !== undefined;
+
+            if (hasSignedHeader) {
+              const verified = verifyForwardedClientIp(request, secretValue, nowSeconds);
+
+              if (verified !== undefined) {
+                return verified;
+              }
+
+              yield* Effect.logWarning(
+                'Rejected forwarded client IP signature; falling back to peer address'
+              );
+            }
+
+            return addressOf(request);
+          }),
+      });
 
     const route = (
       method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*',
@@ -194,17 +329,20 @@ export const RoutesLive = HttpRouter.use(
     const form = (
       path: `/${string}`,
       name: Form,
-      submit: (body: Record<string, unknown>) => Effect.Effect<unknown, RouteError>
+      submit: (body: JsonObject) => Effect.Effect<JsonResponseBody, RouteError>
     ) =>
       route('POST', path, (request) =>
         Effect.gen(function* submitted() {
-          const { turnstileToken, ...body } = asRecord(yield* readJson(request));
-          const address = addressOf(request);
+          const payload = yield* readJson(request);
+          const { turnstileToken, ...body } = asRecord(payload);
+          const address = yield* resolveAddress(request);
 
           yield* turnstile.check(turnstileToken, address);
           yield* limit.admit(name, body, address);
 
-          return json(yield* submit(body), 201);
+          const result = yield* submit(body);
+
+          return json(result, 201);
         })
       );
 
@@ -225,9 +363,10 @@ export const RoutesLive = HttpRouter.use(
 
         // Better Auth limits attempts per visitor: it is told the address
         // this server trusts, in a header no visitor can set.
-        const forwarded = new globalThis.Request(url.href, web as RequestInit);
+        const forwarded = new globalThis.Request(url.href, web);
+        const visitorAddress = yield* resolveAddress(request);
 
-        forwarded.headers.set(VISITOR_HEADER, addressOf(request));
+        forwarded.headers.set(VISITOR_HEADER, visitorAddress);
 
         const answer = yield* Effect.promise(() => auth.handle(forwarded));
 
@@ -245,12 +384,12 @@ export const RoutesLive = HttpRouter.use(
 
         const query = queryOf(request);
 
-        return json(
-          yield* bookings.list({
-            pageNumber: Number(query.get('pageNumber') ?? 1),
-            pageSize: Number(query.get('pageSize') ?? 10),
-          })
-        );
+        const page = yield* bookings.list({
+          pageNumber: Number(query.get('pageNumber') ?? 1),
+          pageSize: Number(query.get('pageSize') ?? 10),
+        });
+
+        return json(page);
       })
     );
 
@@ -258,7 +397,9 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* exportEmails() {
         yield* auth.admin(request);
 
-        return HttpServerResponse.text(yield* bookings.exportEmails, {
+        const csv = yield* bookings.exportEmails;
+
+        return HttpServerResponse.text(csv, {
           contentType: 'text/csv',
           headers: {
             'content-disposition': 'attachment; filename="booking-emails.csv"',
@@ -294,7 +435,7 @@ export const RoutesLive = HttpRouter.use(
         const key = yield* Effect.try({
           catch: () => refuse(404, {}),
           try: () => decodeURIComponent(raw),
-        }).pipe(Effect.catch(() => Effect.succeed('')));
+        }).pipe(Effect.orElseSucceed(() => ''));
 
         if (!isMenuKey(key)) {
           return bare(404, cors);
@@ -341,7 +482,9 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* allMenus() {
         yield* auth.admin(request);
 
-        return json(yield* menus.all);
+        const all = yield* menus.all;
+
+        return json(all);
       })
     );
 
@@ -352,8 +495,9 @@ export const RoutesLive = HttpRouter.use(
     yield* route('GET', '/menu/public/:type', () =>
       Effect.gen(function* publicMenu() {
         const { type } = yield* HttpRouter.params;
+        const found = yield* menus.publishedOf(type ?? '');
 
-        return json(yield* menus.publishedOf(type ?? ''));
+        return json(found);
       })
     );
 
@@ -362,8 +506,10 @@ export const RoutesLive = HttpRouter.use(
         yield* auth.admin(request);
 
         const { type } = yield* HttpRouter.params;
+        const change = yield* readMenuChange(request);
+        const saved = yield* menus.save(type ?? '', change);
 
-        return json(yield* menus.save(type ?? '', yield* readMenuChange(request)));
+        return json(saved);
       })
     );
 
@@ -372,8 +518,9 @@ export const RoutesLive = HttpRouter.use(
         yield* auth.admin(request);
 
         const { type } = yield* HttpRouter.params;
+        const toggled = yield* menus.toggle(type ?? '');
 
-        return json(yield* menus.toggle(type ?? ''));
+        return json(toggled);
       })
     );
 
@@ -407,8 +554,10 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* currentAnnouncement() {
         yield* auth.admin(request);
 
+        const current = yield* announcements.current;
+
         return json(
-          (yield* announcements.current) ?? {
+          current ?? {
             content: '',
             id: null,
             isActive: false,
@@ -422,7 +571,10 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* saveAnnouncement() {
         yield* auth.admin(request);
 
-        return json(yield* announcements.save(asRecord(yield* readJson(request, 1024 * 1024))));
+        const payload = yield* readJson(request, 1024 * 1024);
+        const saved = yield* announcements.save(asRecord(payload));
+
+        return json(saved);
       })
     );
 
@@ -430,7 +582,9 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* toggleAnnouncement() {
         yield* auth.admin(request);
 
-        return json(yield* announcements.toggle);
+        const toggled = yield* announcements.toggle;
+
+        return json(toggled);
       })
     );
 
@@ -442,7 +596,10 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* blockDates() {
         yield* auth.admin(request);
 
-        return json(yield* blockedDates.block(asRecord(yield* readJson(request))), 201);
+        const payload = yield* readJson(request);
+        const blocked = yield* blockedDates.block(asRecord(payload));
+
+        return json(blocked, 201);
       })
     );
 
@@ -451,8 +608,9 @@ export const RoutesLive = HttpRouter.use(
         yield* auth.admin(request);
 
         const { date } = yield* HttpRouter.params;
+        const unblocked = yield* blockedDates.unblock(date ?? '');
 
-        return json(yield* blockedDates.unblock(date ?? ''));
+        return json(unblocked);
       })
     );
 
@@ -476,10 +634,7 @@ export const RoutesLive = HttpRouter.use(
           request.headers['authorization'] ?? ''
         )?.groups?.['token'];
 
-        if (
-          token === undefined ||
-          !timingSafeEqual(Buffer.from(token, 'hex'), Buffer.from(key, 'hex'))
-        ) {
+        if (token === undefined || !constantTimeHexEqual(token, key)) {
           return yield* refuse(
             401,
             { status: 401, title: 'Unauthorized' },
@@ -496,7 +651,9 @@ export const RoutesLive = HttpRouter.use(
           )
         );
 
-        return json(yield* giftCards.issue(asRecord(body)), 201);
+        const issued = yield* giftCards.issue(asRecord(body));
+
+        return json(issued, 201);
       })
     );
 
@@ -517,12 +674,11 @@ export const RoutesLive = HttpRouter.use(
     // A helper for the Make scenario: PayPal's Latin-1 names, made readable.
     yield* route('POST', '/make/decode-name', (request) =>
       Effect.gen(function* decodeNames() {
-        const body = asRecord(yield* readJson(request));
+        const payload = yield* readJson(request);
+        const body = asRecord(payload);
 
-        const part = (value: unknown) => decodeName(typeof value === 'string' ? value : '');
-
-        const firstName = part(body['firstName']);
-        const lastName = part(body['lastName']);
+        const firstName = decodeNamePart(body['firstName']);
+        const lastName = decodeNamePart(body['lastName']);
 
         return json({
           firstName,

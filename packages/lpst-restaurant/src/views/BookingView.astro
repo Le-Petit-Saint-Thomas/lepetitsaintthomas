@@ -1,0 +1,56 @@
+---
+import { BookingSection } from '@/components/booking-section';
+import type { FormType } from '@/components/booking-section';
+import { localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { RESTAURANT_ID, buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'booking');
+
+const initialType: FormType =
+  Astro.url.searchParams.get('type') === 'catering' ? 'catering' : 'restaurant';
+
+const seo = pageSeo({
+  description: t('meta.description'),
+  image: '/photos/booking/form-restaurant.jpg',
+  imageAlt: t('meta.title'),
+  locale,
+  path: '/booking',
+  title: t('meta.title'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('meta.title'), url: localizedUrl(locale, '/booking') },
+  ],
+  locale,
+  pageMainEntity: { '@id': RESTAURANT_ID },
+  pageType: 'ContactPage',
+  seo,
+});
+const heroImage =
+  initialType === 'catering'
+    ? '/photos/booking/form-catering.jpg'
+    : '/photos/booking/form-restaurant.jpg';
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{
+    sizes: '100vw',
+    src: heroImage,
+  }}
+>
+  <BookingSection client:load initialType={initialType} locale={locale} />
+</BaseLayout>

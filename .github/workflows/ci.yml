@@ -171,7 +171,8 @@ jobs:
           path: .bun-test-timings.json
           key: test-timings-${{ runner.os }}-${{ github.sha }}
 
-  # Next.js site builds: parallel per affected app on PRs; all three on main/merge_group.
+  # Web application builds (Astro 7 for restaurant/housing, Effect UI for admin):
+  # parallel per affected app on PRs; all three on main/merge_group.
   build:
     name: build (${{ matrix.app }})
     needs: select
@@ -301,8 +302,8 @@ jobs:
           LPST_INFRA_TEST_IMAGE: ${{ matrix.needs_fixture && 'lpst-infra-test:ci' || '' }}
           SUITE: ${{ matrix.suite }}
 
-  # Production images build from this commit (affected images on PRs; all four
-  # on main and merge_group). Nothing is pushed here: release pushes.
+  # Production backend Docker image build (lpst-server only; web applications
+  # deploy to Cloudflare Workers via Alchemy). Nothing is pushed here: release pushes.
   images:
     name: image (${{ matrix.target.name }})
     needs: select
@@ -418,10 +419,12 @@ jobs:
         env:
           HEAD: ${{ github.sha }}
 
-  # One application at a time, the server first: its image is built and
-  # pushed, the host swaps to that exact digest (and rolls back by itself
-  # when the new container is not healthy), then the public address is
-  # checked from here. A failure stops the applications after it.
+  # One application at a time, the API backend first:
+  # - `docker` (`lpst-server`): image is built and pushed, Hetzner swaps to
+  #   that exact digest (rolling back automatically if unhealthy).
+  # - `cloudflare-workers` (`lpst-restaurant`, `lpst-admin`, `lpst-housing`):
+  #   deployed directly to Cloudflare Workers via Alchemy (`@alchemy.run/cloudflare`).
+  # Then the public HTTPS address is checked. A failure stops releases after it.
   release:
     name: release (${{ matrix.release.project }})
     needs: plan
@@ -439,12 +442,15 @@ jobs:
         with:
           filter: blob:none
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - if: ${{ matrix.release.target == 'docker' }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: ${{ matrix.release.target == 'docker' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
       - id: image
+        if: ${{ matrix.release.target == 'docker' }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -457,6 +463,7 @@ jobs:
             ${{ matrix.release.image }}:sha-${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.release.project }}
       - name: Prepare verified SSH
+        if: ${{ matrix.release.target == 'docker' }}
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
           HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
@@ -465,33 +472,127 @@ jobs:
         run: bash .github/scripts/hetzner-ssh.sh
       # The host is given the digest that was just pushed, never a tag.
       - name: Deploy the digest
+        if: ${{ matrix.release.target == 'docker' }}
         env:
           IMAGE_REPOSITORY: ${{ matrix.release.image }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           SERVICE: ${{ matrix.release.service }}
         run: |
           [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Not an image digest' >&2; exit 2; }
-          [[ $SERVICE =~ ^(backend|restaurant|admin|housing)$ ]] || { echo 'Not a known service' >&2; exit 2; }
+          [[ $SERVICE == backend ]] || { echo 'Not a known Docker service' >&2; exit 2; }
           ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh "$SERVICE" "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
-      # The host checked the container on its loopback. This checks what a
-      # visitor reaches, so a routing failure fails the release too.
+      - if: ${{ matrix.release.target == 'cloudflare-workers' }}
+        uses: ./.github/actions/setup
+        with:
+          node: 'false'
+          budget-seconds: '60'
+      # Record the currently serving Worker version before mutating production
+      # so a failed verification step can shift 100% traffic back atomically.
+      - name: Record live Cloudflare Worker version
+        id: worker_snapshot
+        if: ${{ matrix.release.target == 'cloudflare-workers' }}
+        working-directory: packages/lpst-infra
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKER_NAME: ${{ matrix.release.workerName }}
+        run: |
+          [[ $WORKER_NAME =~ ^lpst-(restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
+          version_id=$(bun src/worker-rollback.ts capture)
+          printf 'version_id=%s\n' "$version_id" >> "$GITHUB_OUTPUT"
+          if [[ -n $version_id ]]; then
+            echo "Captured live version $version_id for $WORKER_NAME"
+          else
+            echo "No prior live deployment found for $WORKER_NAME (first deploy)"
+          fi
+      - name: Deploy Cloudflare Worker via Alchemy
+        if: ${{ matrix.release.target == 'cloudflare-workers' }}
+        working-directory: packages/lpst-infra
+        env:
+          API_URL: https://api.lepetitsaintthomas.com
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROXY_TRUST_SECRET: ${{ secrets.PROXY_TRUST_SECRET }}
+          PUBLIC_GA_ID: ${{ vars.PUBLIC_GA_ID }}
+          PUBLIC_MEASUREMENT_ID: ${{ vars.PUBLIC_MEASUREMENT_ID }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          RELEASE_SHA: ${{ github.sha }}
+          STACK: ${{ matrix.release.stack }}
+          WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
+          WORKER_SUBREQUESTS: ${{ vars.WORKER_SUBREQUESTS }}
+        run: |
+          [[ $STACK =~ ^src/(restaurant|admin|housing)\.stack\.ts$ ]] || { echo 'Not a known Alchemy stack' >&2; exit 2; }
+          bunx --bun alchemy deploy --yes --no-input --stage prod --config "$STACK"
+      # Verify public HTTPS and application health endpoints strictly so
+      # redirect loops (3xx) or broken Worker runtime configs trigger rollback.
       - name: Check the public address
         env:
+          HEALTH_URL: ${{ matrix.release.healthUrl }}
+          PROJECT: ${{ matrix.release.project }}
           URL: ${{ matrix.release.url }}
         run: |
+          body_file=$(mktemp)
+          headers_file=$(mktemp)
+          trap 'rm -f -- "$body_file" "$headers_file"' EXIT
           for _ in $(seq 1 24); do
-            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 "$URL" || echo 000)
-            case "$code" in
-              2??|3??)
-                echo "Healthy: $URL answered $code."
+            : > "$body_file"
+            : > "$headers_file"
+            code=$(curl --silent --show-error --dump-header "$headers_file" --output "$body_file" \
+              --write-out '%{http_code}' --connect-timeout 10 --max-time 15 "$URL") || code=000
+            if [[ $PROJECT == lpst-server ]]; then
+              if [[ $code == 200 ]] && grep -qx 'OK' "$body_file"; then
+                echo "Healthy: $URL answered 200 OK."
                 exit 0
-                ;;
-            esac
-            echo "Not healthy yet ($code); retrying in 5s."
+              fi
+            elif [[ $PROJECT == lpst-admin ]]; then
+              if [[ $code == 302 ]]; then
+                location=$(grep -i '^location:' "$headers_file" | tail -n 1 | tr -d '\r' || true)
+                target=${location#*:}
+                target=${target#"${target%%[![:space:]]*}"}
+                if [[ $target =~ ^https://[A-Za-z0-9-]+\.cloudflareaccess\.com/ ]]; then
+                  echo "Healthy: $URL gated by Cloudflare Access (302)."
+                  exit 0
+                fi
+                echo "Unexpected 302 redirect on $URL: $location" >&2
+              elif [[ $code == 200 ]]; then
+                : > "$body_file"
+                health_code=$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
+                  --connect-timeout 10 --max-time 15 "$HEALTH_URL") || health_code=000
+                if [[ $health_code == 200 ]] && grep -q '"ok":true' "$body_file"; then
+                  echo "Healthy: $URL (200) and $HEALTH_URL (200 ok:true)."
+                  exit 0
+                fi
+                echo "Admin health endpoint not ready yet ($health_code)."
+              fi
+            else
+              if [[ $code == 200 ]]; then
+                : > "$body_file"
+                health_code=$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
+                  --connect-timeout 10 --max-time 15 "$HEALTH_URL") || health_code=000
+                if [[ $health_code == 200 ]] && grep -q '"ok":true' "$body_file"; then
+                  echo "Healthy: $URL (200) and $HEALTH_URL (200 ok:true)."
+                  exit 0
+                fi
+                echo "Worker health endpoint not ready yet ($health_code)."
+              fi
+            fi
+            echo "Not healthy yet ($URL -> $code); retrying in 5s."
             sleep 5
           done
-          echo "$URL never answered 2xx or 3xx." >&2
+          echo "$URL failed strict health verification." >&2
           exit 1
+      - name: Rollback Cloudflare Worker on failed verification
+        if: ${{ failure() && matrix.release.target == 'cloudflare-workers' && steps.worker_snapshot.outputs.version_id != '' }}
+        working-directory: packages/lpst-infra
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ROLLBACK_REASON: CI rollback after failed verification of ${{ github.sha }}
+          ROLLBACK_VERSION_ID: ${{ steps.worker_snapshot.outputs.version_id }}
+          WORKER_NAME: ${{ matrix.release.workerName }}
+        run: |
+          [[ $WORKER_NAME =~ ^lpst-(restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
+          bun src/worker-rollback.ts rollback
       - name: Remove the SSH credentials
         if: ${{ always() }}
         run: |

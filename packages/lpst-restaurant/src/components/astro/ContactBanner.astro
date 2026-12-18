@@ -1,0 +1,51 @@
+---
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { localizedPath } from '@/config/seo';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly alt: string;
+  readonly cta: { readonly href: string; readonly label: string };
+  readonly heading?: string;
+  readonly image: string;
+  readonly locale: Locale;
+}
+
+const { alt, cta, heading, image, locale } = Astro.props;
+
+const ctaCls =
+  'inline-flex items-center justify-center border border-white px-7 py-3.5 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-white hover:text-foreground';
+
+const isInternal = cta.href.startsWith('/');
+const isHttp = cta.href.startsWith('http');
+const resolvedHref = isInternal ? localizedPath(locale, cta.href) : cta.href;
+---
+
+<section class="relative flex min-h-dvh min-h-svh w-full items-center justify-center overflow-hidden">
+  <ResponsivePicture
+    src={image}
+    alt={alt}
+    sizes="100vw"
+    class="absolute inset-0 h-full w-full object-cover"
+  />
+  <div class="absolute inset-0 bg-black/45"></div>
+  <div
+    data-reveal="fade-up"
+    class="relative z-10 flex flex-col items-center gap-6 px-6 text-center"
+  >
+    {
+      heading ? (
+        <h2 class="max-w-3xl font-serif text-3xl text-white italic md:text-5xl">
+          {heading}
+        </h2>
+      ) : null
+    }
+    <a
+      href={resolvedHref}
+      {...(isHttp ? { rel: 'noopener noreferrer', target: '_blank' } : {})}
+      class={ctaCls}
+    >
+      {cta.label}
+    </a>
+  </div>
+</section>

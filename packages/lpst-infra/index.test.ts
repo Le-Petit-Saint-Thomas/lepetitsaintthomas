@@ -22,6 +22,35 @@ interface BootstrapFile {
   permissions: string;
 }
 
+interface BootstrapDocument {
+  disable_root: boolean;
+  packages: string[];
+  ssh_pwauth: boolean;
+  swap: { size: number };
+  users: BootstrapUser[];
+  write_files: BootstrapFile[];
+}
+
+const isBootstrapDocument = (value: unknown): value is BootstrapDocument =>
+  typeof value === 'object' &&
+  value !== null &&
+  'users' in value &&
+  Array.isArray(value.users) &&
+  'write_files' in value &&
+  Array.isArray(value.write_files) &&
+  'packages' in value &&
+  Array.isArray(value.packages);
+
+const parseBootstrapDocument = (userData: string): BootstrapDocument => {
+  const parsed: unknown = parse(userData);
+  assert.ok(
+    isBootstrapDocument(parsed),
+    'cloud-init document must contain users, write_files, and packages'
+  );
+
+  return parsed;
+};
+
 const ofType = <Type extends ResourceType>(result: StackResult, type: Type) =>
   result.resources.filter((resource): resource is ResourceOfType<Type> => resource.type === type);
 
@@ -60,7 +89,9 @@ test('provisions the agreed server and retained IPv4', () => {
   assert.equal(result.options[firewall.name].protect, true);
   assert.deepEqual(server.inputs.firewallIds, [201]);
   assert.deepEqual(
-    firewall.inputs.rules.map((rule) => [rule.direction, rule.protocol, rule.port]).toSorted(),
+    firewall.inputs.rules
+      .map((rule) => [rule.direction, rule.protocol, rule.port])
+      .toSorted((left, right) => left.join(':').localeCompare(right.join(':'))),
     [
       ['in', 'tcp', '22'],
       ['in', 'tcp', '443'],
@@ -185,11 +216,13 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   assert.ok(userData.startsWith('#cloud-config\n'));
   assert.ok(Buffer.byteLength(userData) < 32 * 1024);
   assert.doesNotMatch(userData, /PRIVATE KEY|test-hcloud-secret|test-cloudflare-secret/u);
-  const config = parse(userData);
+  const config = parseBootstrapDocument(userData);
   assert.equal(config.ssh_pwauth, false);
   assert.equal(config.disable_root, false);
-  const deploy = config.users.find((user: BootstrapUser) => user.name === 'deploy');
-  const root = config.users.find((user: BootstrapUser) => user.name === 'root');
+  const deploy = config.users.find((user) => user.name === 'deploy');
+  const root = config.users.find((user) => user.name === 'root');
+  assert.ok(deploy, 'deploy user must exist');
+  assert.ok(root, 'root user must exist');
   assert.deepEqual(deploy.ssh_authorized_keys, [publicKey()]);
   assert.deepEqual(root.ssh_authorized_keys, [publicKey()]);
   assert.equal(deploy.lock_passwd, true);
@@ -197,9 +230,8 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   assert.ok(deploy.groups.includes('docker'));
   assert.equal(config.swap.size, 2_147_483_648);
 
-  const docker = config.write_files.find(
-    (file: BootstrapFile) => file.path === '/etc/docker/daemon.json'
-  );
+  const docker = config.write_files.find((file) => file.path === '/etc/docker/daemon.json');
+  assert.ok(docker, 'docker daemon.json must exist');
 
   assert.deepEqual(JSON.parse(docker.content), {
     'log-driver': 'json-file',
@@ -207,15 +239,15 @@ test('renders key-only access, swap, persistent paths and executable bootstrap w
   });
 
   const ssh = config.write_files.find(
-    (file: BootstrapFile) => file.path === '/etc/ssh/sshd_config.d/00-lpst.conf'
+    (file) => file.path === '/etc/ssh/sshd_config.d/00-lpst.conf'
   );
+  assert.ok(ssh, 'sshd hardening config must exist');
 
   assert.match(ssh.content, /PasswordAuthentication no/u);
   assert.match(ssh.content, /KbdInteractiveAuthentication no/u);
 
-  const script = config.write_files.find(
-    (file: BootstrapFile) => file.path === '/usr/local/sbin/lpst-bootstrap'
-  );
+  const script = config.write_files.find((file) => file.path === '/usr/local/sbin/lpst-bootstrap');
+  assert.ok(script, 'bootstrap script must exist');
 
   assert.equal(script.owner, 'root:root');
   assert.equal(script.permissions, '0755');

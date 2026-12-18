@@ -2,12 +2,13 @@
 // browser would, without a listening socket. Storage is an in-memory
 // bucket and sign-in is a header, so tests need neither R2 nor Google.
 import { sql } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { ConfigProvider, Effect, Layer } from 'effect';
 import type { Config } from 'effect';
 import { HttpRouter } from 'effect/http';
 
 import { AnnouncementsLive } from '#announcement/announcements.ts';
 import { refuse } from '#app/http.ts';
+import type { JsonObject } from '#app/http.ts';
 import { RoutesLive } from '#app/routes.ts';
 import { EdgeLive } from '#app/server.ts';
 import { Auth } from '#auth/auth.ts';
@@ -102,12 +103,18 @@ const TABLES = [
 ];
 
 export interface AppOptions {
+  /** Extra environment bindings overlaid onto `process.env` for this test app instance. */
+  readonly env?: Readonly<Record<string, string>>;
   /** The bot check; by default the real one, off without TURNSTILE_SECRET_KEY. */
   readonly turnstile?: Layer.Layer<Turnstile, Config.ConfigError>;
 }
 
+const isStringEnvEntry = (
+  entry: readonly [string, string | undefined]
+): entry is [string, string] => typeof entry[1] === 'string';
+
 /** A fresh app on emptied tables. Dispose it when the file is done. */
-export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestApp => {
+export const startApp = ({ env, turnstile = TurnstileLive }: AppOptions = {}): TestApp => {
   const bucket = new Map<string, Uint8Array>();
   let clock = Date.parse('2026-11-25T09:00:00.000Z');
 
@@ -133,14 +140,27 @@ export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestAp
     Layer.provideMerge(DatabaseLive)
   );
 
-  const { dispose, handler } = HttpRouter.toWebHandler(
-    Layer.mergeAll(RoutesLive, EdgeLive).pipe(
-      Layer.provide(Services),
-      Layer.provide(SubmissionLimit.layer({ now: () => clock })),
-      Layer.provide(turnstile)
-    ),
-    { disableLogger: true }
+  const baseAppLayer = Layer.mergeAll(RoutesLive, EdgeLive).pipe(
+    Layer.provide(Services),
+    Layer.provide(SubmissionLimit.layer({ now: () => clock })),
+    Layer.provide(turnstile)
   );
+
+  const appLayer =
+    env === undefined
+      ? baseAppLayer
+      : baseAppLayer.pipe(
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnvRecord({
+                ...Object.fromEntries(Object.entries(process.env).filter(isStringEnvEntry)),
+                ...env,
+              })
+            )
+          )
+        );
+
+  const { dispose, handler } = HttpRouter.toWebHandler(appLayer, { disableLogger: true });
 
   const reset = async (): Promise<void> => {
     bucket.clear();
@@ -160,7 +180,7 @@ export const startApp = ({ turnstile = TurnstileLive }: AppOptions = {}): TestAp
   };
 };
 
-export const post = (body: unknown, headers: Record<string, string> = {}) => ({
+export const post = (body: JsonObject, headers: Record<string, string> = {}) => ({
   body: JSON.stringify(body),
   headers: { 'content-type': 'application/json', ...headers },
   method: 'POST',
@@ -172,17 +192,24 @@ interface CaughtMail {
   readonly To: readonly { readonly Address: string }[];
 }
 
+const isMailpitResponse = (value: unknown): value is { readonly messages: readonly CaughtMail[] } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'messages' in value &&
+  Array.isArray(value.messages);
+
 const mailpit = process.env['MAILPIT_URL'] ?? '';
 
 /** What Mailpit caught, newest first. */
 export const caughtMail = async (): Promise<readonly CaughtMail[]> => {
   const answer = await fetch(`${mailpit}/api/v1/messages`);
+  const parsed: unknown = await answer.json();
 
-  const { messages } = (await answer.json()) as {
-    messages: readonly CaughtMail[];
-  };
+  if (!isMailpitResponse(parsed)) {
+    throw new Error('Unexpected Mailpit response payload');
+  }
 
-  return messages;
+  return parsed.messages;
 };
 
 export const clearMail = async (): Promise<void> => {

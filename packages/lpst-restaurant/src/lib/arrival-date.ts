@@ -27,13 +27,20 @@ const parisOffset = (instant: number): number => {
   );
 };
 
+/** Parse a `YYYY-MM-DD` string into a local Date at midnight (for calendar matching). */
+export const fromIsoDay = (isoDay: string): Date => {
+  const [y = 0, m = 1, d = 1] = isoDay.split('-').map(Number);
+
+  return new Date(y, m - 1, d);
+};
+
 /**
  * ISO instant for the `HH:mm` slot on the day picked in the calendar, read as
  * Paris local time. `date` is only used for its civil year/month/day, so a
  * device west of Paris cannot shift the booking onto the previous day.
  */
 export const toParisIso = (date: Date, slot: string): string => {
-  const [h, m] = slot.split(':').map(Number);
+  const [h = 0, m = 0] = slot.split(':').map(Number);
 
   const wall = Date.UTC(
     date.getFullYear(),

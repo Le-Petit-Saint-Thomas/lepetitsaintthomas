@@ -17,7 +17,9 @@ export const ack = (socket, name, ...args) =>
     socket
       .timeout(15_000)
       .emit(name, ...args, (error, result) =>
-        error ? reject(error) : resolve(result)
+        error
+          ? reject(error instanceof Error ? error : new Error(String(error)))
+          : resolve(result)
       );
   });
 

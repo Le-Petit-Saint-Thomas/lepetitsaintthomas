@@ -1,23 +1,45 @@
-'use client';
+import { useAnimationFrame, useReducedMotion } from 'framer-motion';
+import type { CSSProperties } from 'react';
+import { Fragment, useRef } from 'react';
 
-import { motion, useAnimationFrame, useReducedMotion } from 'framer-motion';
-import { useLocale, useTranslations } from 'next-intl';
-import Image from 'next/image';
-import { useRef } from 'react';
-
-import { MotionH2 } from '@/components/motion/motion-h-2';
+import { ResponsivePicture } from '@/components/responsive-picture';
 import { MxpSlideUnderline } from '@/components/slide-underline';
 import { getContent } from '@/content';
-import { Link } from '@/i18n/navigation';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+type MotionStyle = CSSProperties & {
+  readonly '--blur-delay'?: string;
+  readonly '--reveal-delay'?: string;
+};
 
-export const GallerySection = () => {
-  const t = useTranslations('gallerySection');
-  const tc = useTranslations('common');
-  const content = getContent(useLocale());
+const renderBlurLine = (text: string, baseDelay: number) => {
+  const words = text.split(/\s+/u).filter(Boolean);
 
-  // Duplicate for a seamless marquee loop (CSS translates the track -50%).
+  return words.map((word, index) => {
+    const style: MotionStyle = {
+      '--blur-delay': `${Number((baseDelay + index * 0.08).toFixed(3))}s`,
+    };
+
+    return (
+      <Fragment key={`${word}-${index}`}>
+        <span data-blur-word className="inline-block" style={style}>
+          {word}
+        </span>
+        {index < words.length - 1 ? ' ' : ''}
+      </Fragment>
+    );
+  });
+};
+
+const CTA_REVEAL_STYLE: MotionStyle = { '--reveal-delay': '0.36s' };
+
+export const GallerySection = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'gallerySection');
+  const tc = getTranslations(locale, 'common');
+  const content = getContent(locale);
+
   const looped = [
     ...content.galleryImages,
     ...content.galleryImages,
@@ -28,10 +50,6 @@ export const GallerySection = () => {
   const reduce = useReducedMotion();
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  // Bundle effect: each slide scales from 0.9 (off-centre) up to 1.0 as its
-  // centre passes the viewport centre, so the focused image (576×476) grows out
-  // of the row of smaller ones (518×429). The scale is visual-only (transform),
-  // so the layout pitch stays fixed and neighbours never reflow.
   useAnimationFrame(() => {
     if (reduce) {
       return;
@@ -58,26 +76,35 @@ export const GallerySection = () => {
       className="bg-cream relative z-[2] flex w-full flex-col gap-[30px] overflow-hidden md:gap-[60px] lg:gap-[100px]"
     >
       <header className="flex w-full flex-col items-center gap-[14px] px-[14px] md:gap-[20px] md:px-[50px]">
-        <div className="flex flex-col items-center">
-          <MotionH2>{t('headingLine1')}</MotionH2>
-          <MotionH2 italic delay={0.2}>
-            {t('headingLine2')}
-          </MotionH2>
-        </div>
-        <motion.div
+        <h2 className="flex flex-col items-center">
+          <span
+            data-reveal="blur-words"
+            data-reveal-amount="0.4"
+            className="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          >
+            {renderBlurLine(t('headingLine1'), 0)}
+          </span>{' '}
+          <span
+            data-reveal="blur-words"
+            data-reveal-amount="0.4"
+            className="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          >
+            {renderBlurLine(t('headingLine2'), 0.2)}
+          </span>
+        </h2>
+        <div
+          data-reveal="fade"
+          data-reveal-amount="0.5"
+          style={CTA_REVEAL_STYLE}
           className="flex leading-none"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ amount: 0.5, once: true }}
-          transition={{ delay: 0.36, duration: 1.5, ease: EASE }}
         >
-          <Link
-            href="/gallery"
+          <a
+            href={localizedPath(locale, '/gallery')}
             className="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
           >
             <MxpSlideUnderline>{tc('viewGallery')}</MxpSlideUnderline>
-          </Link>
-        </motion.div>
+          </a>
+        </div>
       </header>
 
       <div className="w-full overflow-hidden">
@@ -90,12 +117,11 @@ export const GallerySection = () => {
               }}
               className="relative h-[290px] w-[351px] shrink-0 overflow-hidden md:h-[33vw] md:w-[40vw] lg:h-[476px] lg:w-[576px]"
             >
-              <Image
+              <ResponsivePicture
                 src={img.src}
                 alt={img.alt}
-                fill
-                sizes="(min-width: 810px) 576px, 290px"
-                className="object-cover"
+                sizes="(min-width: 1024px) 576px, (min-width: 768px) 40vw, 351px"
+                className="absolute inset-0 h-full w-full object-cover"
               />
             </div>
           ))}

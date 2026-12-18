@@ -2,12 +2,10 @@
 // newsletter): per visitor address, per recipient, per identical submission
 // and overall. It is kept in memory, so it resets when the server restarts
 // and is not shared between instances; the server runs as one.
-import { createHash } from 'node:crypto';
-
 import { Context, Effect, Layer } from 'effect';
 
-import { refuse } from '#app/http.ts';
-import type { Refused } from '#app/http.ts';
+import { isJsonBoolean, isJsonNumber, isJsonString, refuse } from '#app/http.ts';
+import type { JsonObject, Refused } from '#app/http.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -41,7 +39,8 @@ const RECIPIENT_QUOTAS: readonly Quota[] = [
 
 const GLOBAL_QUOTAS: readonly Quota[] = [{ limit: 200, window: HOUR }];
 
-const digest = (value: string): string => createHash('sha256').update(value).digest('hex');
+const digest = (value: string): string =>
+  new Bun.CryptoHasher('sha256').update(value).digest('hex');
 
 export type Form = 'booking' | 'contact' | 'newsletter';
 
@@ -64,8 +63,8 @@ const FORM_FIELDS: Record<Form, readonly string[]> = {
   newsletter: ['email'],
 };
 
-const fingerprint = (form: Form, body: Record<string, unknown>, recipient: string): string => {
-  const hash = createHash('sha256');
+const fingerprint = (form: Form, body: JsonObject, recipient: string): string => {
+  const hash = new Bun.CryptoHasher('sha256');
 
   for (const name of FORM_FIELDS[form]) {
     const value = name === 'email' ? recipient : body[name];
@@ -73,14 +72,22 @@ const fingerprint = (form: Form, body: Record<string, unknown>, recipient: strin
     let tag = 'object';
     let primitive: string | number | boolean | null = null;
 
-    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-      tag = typeof value;
+    if (isJsonString(value)) {
+      tag = 'string';
+      primitive = value;
+    } else if (isJsonNumber(value)) {
+      tag = 'number';
+      primitive = value;
+    } else if (isJsonBoolean(value)) {
+      tag = 'boolean';
       primitive = value;
     } else if (value === undefined) {
       tag = 'undefined';
     }
 
-    hash.update(JSON.stringify([name, tag, primitive]));
+    const encoded = primitive === null ? '' : String(primitive);
+
+    hash.update(`${name.length}:${name}\0${tag}\0${encoded.length}:${encoded}\0`);
   }
 
   return hash.digest('hex');
@@ -117,7 +124,7 @@ export const makeLimit = ({ maxKeys = 10_000, now = Date.now }: LimitOptions = {
   const entries = new Map<string, Entry>();
   let global: number[] = [];
 
-  return (form: Form, body: Record<string, unknown>, address: string) => {
+  return (form: Form, body: JsonObject, address: string) => {
     const time = now();
 
     for (const [key, entry] of entries) {
@@ -132,7 +139,8 @@ export const makeLimit = ({ maxKeys = 10_000, now = Date.now }: LimitOptions = {
 
     global = global.filter((timestamp) => timestamp > time - HOUR);
 
-    const recipient = typeof body['email'] === 'string' ? body['email'].trim().toLowerCase() : '';
+    const emailField = body['email'];
+    const recipient = isJsonString(emailField) ? emailField.trim().toLowerCase() : '';
 
     const ipKey = `ip:${digest(address)}`;
     const recipientKey = `recipient:${digest(recipient)}`;
@@ -192,11 +200,7 @@ export const makeLimit = ({ maxKeys = 10_000, now = Date.now }: LimitOptions = {
 
 export interface SubmissionLimitService {
   /** Lets the submission through, or refuses it with 429 and Retry-After. */
-  readonly admit: (
-    form: Form,
-    body: Record<string, unknown>,
-    address: string
-  ) => Effect.Effect<void, Refused>;
+  readonly admit: (form: Form, body: JsonObject, address: string) => Effect.Effect<void, Refused>;
 }
 
 export class SubmissionLimit extends Context.Service<SubmissionLimit, SubmissionLimitService>()(

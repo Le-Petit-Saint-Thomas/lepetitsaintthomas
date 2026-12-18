@@ -5,6 +5,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
+import { SecureRandom } from 'effect/crypto';
 
 /** Better Auth's routes live under this path of the API's origin. */
 export const authBasePath = '/auth';
@@ -39,7 +40,7 @@ export interface AuthSettings {
 
 export interface AuthDatabase {
   readonly db: Parameters<typeof drizzleAdapter>[0];
-  readonly tables: Record<string, unknown>;
+  readonly tables: NonNullable<Parameters<typeof drizzleAdapter>[1]['schema']>;
 }
 
 // A passkey is bound to a registrable domain shared by the backoffice and
@@ -60,7 +61,7 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
       // Stated, so the checks also run under test, where they default off.
       disableCSRFCheck: false,
       disableOriginCheck: false,
-      database: { generateId: () => crypto.randomUUID() },
+      database: { generateId: () => SecureRandom.uuidV4Unsafe() },
       ipAddress: {
         // Written by the router from the address it trusts (addressOf in
         // src/app/routes.ts), replacing anything the visitor sent.
@@ -85,7 +86,7 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
           before: async (user) => {
             await Promise.resolve();
 
-            if (!isStaffEmail(user.email) || user.emailVerified !== true) {
+            if (!isStaffEmail(user.email) || !user.emailVerified) {
               throw new APIError('FORBIDDEN', {
                 message: 'This account is not allowed to sign in',
               });

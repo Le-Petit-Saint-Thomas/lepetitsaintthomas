@@ -1,0 +1,357 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { getActualitesMeta } from '@/content/editorial';
+import { getHousingIntentPage } from '@/content/intent-pages';
+import type { HousingIntentSlug } from '@/content/intent-pages';
+import { getItineraryTeasers } from '@/content/itinerary-guides';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { heroPictureProps, pageMetadata } from '@/lib/seo';
+import { localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isEn = locale === 'en';
+const BASE = 'https://leclosdupetitsaintthomas.com';
+const prefix = locale === 'fr' ? '' : `/${locale}`;
+
+const FEATURED_SLUG: HousingIntentSlug = 'sejour-gastronomique-vendee';
+
+const HOUSE_GUIDE_SLUGS: readonly HousingIntentSlug[] = [
+  'grand-gite-groupe-vendee',
+  'gite-sauna-bain-nordique-vendee',
+  'seminaire-privatisation-vendee',
+  'gite-proche-noirmoutier-plages',
+];
+
+const ALL_GUIDE_SLUGS: readonly HousingIntentSlug[] = [
+  FEATURED_SLUG,
+  ...HOUSE_GUIDE_SLUGS,
+];
+
+const featured = getHousingIntentPage(locale, FEATURED_SLUG);
+const houseGuides = HOUSE_GUIDE_SLUGS.map((slug) =>
+  getHousingIntentPage(locale, slug)
+);
+const allHouseGuides = ALL_GUIDE_SLUGS.map((slug) =>
+  getHousingIntentPage(locale, slug)
+);
+const itineraries = getItineraryTeasers(locale);
+
+const itemListElements = [
+  ...allHouseGuides.map((guide, index) => ({
+    '@type': 'ListItem',
+    description: guide.metaDescription,
+    name: `${guide.heroLine1} ${guide.heroLine2}`,
+    position: index + 1,
+    url: `${BASE}${prefix}${guide.path}`,
+  })),
+  ...itineraries.map((guide, index) => ({
+    '@type': 'ListItem',
+    description: guide.summary,
+    name: guide.title,
+    position: allHouseGuides.length + index + 1,
+    url: `${BASE}${prefix}/activities/${guide.slug}`,
+  })),
+];
+
+const itemListEntity = {
+  '@type': 'ItemList',
+  itemListElement: itemListElements,
+};
+
+const actualitesMeta = getActualitesMeta(locale);
+
+const breadcrumbs = [
+  { name: isEn ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: actualitesMeta.breadcrumbName, url: localeUrl(locale, '/actualites') },
+];
+
+const heroImage = actualitesMeta.heroImage;
+const heroAlt = actualitesMeta.heroAlt;
+
+const restaurantActualitesUrl = isEn
+  ? 'https://lepetitsaintthomas.com/en/actualites'
+  : 'https://lepetitsaintthomas.com/actualites';
+
+const seo = pageMetadata({
+  description: actualitesMeta.description,
+  image: heroImage,
+  imageAlt: heroAlt,
+  locale,
+  path: '/actualites',
+  title: actualitesMeta.seoTitle,
+});
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageType="CollectionPage"
+  pageMainEntity={itemListEntity}
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      eyebrow="La Garnache · Vendée"
+      titleLine1={isEn ? 'News' : 'Actualités'}
+      titleLine2="& guides"
+      italicLine={2}
+      titleVariant="stacked-center"
+      taglineWidth={540}
+      taglineWidthTablet={420}
+      tagline={actualitesMeta.heroTagline}
+      imageSrc={heroImage}
+      imageAlt={heroAlt}
+      {...heroPictureProps(heroImage)}
+      imageBrightness={0.78}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[160px] lg:pt-[160px]"
+    >
+      <section class="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
+        <article
+          class="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-center gap-[36px] md:grid-cols-[1fr_1.15fr] md:gap-[50px] lg:gap-[80px]"
+        >
+          <a
+            href={localizedPath(locale, featured.path)}
+            data-reveal="image"
+            class="group block w-full overflow-hidden"
+          >
+            <ParallaxBox class="aspect-[4/3] w-full md:aspect-[5/6]">
+              <ResponsivePicture
+                src={featured.heroImage}
+                alt={featured.heroAlt}
+                sizes="(min-width: 768px) 50vw, 100vw"
+                class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+            </ParallaxBox>
+          </a>
+
+          <div
+            data-reveal="fade"
+            style="--reveal-delay:0.1s;"
+            class="flex flex-col items-start gap-[22px] md:gap-[28px]"
+          >
+            <p
+              class="text-cream-4 font-sans text-[12px] leading-[16px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {featured.eyebrow}
+            </p>
+            <h2
+              class="text-ink font-serif text-[32px] leading-[1.08] font-normal tracking-[-0.01em] md:text-[42px] lg:text-[52px]"
+            >
+              <a
+                href={localizedPath(locale, featured.path)}
+                class="transition-opacity hover:opacity-75"
+              >
+                {featured.heroLine1}{' '}
+                <span class="italic">{featured.heroLine2}</span>
+              </a>
+            </h2>
+            <p
+              class="text-ink/80 font-sans text-[14px] leading-[21px] font-normal tracking-[-0.03em] lg:text-[16px] lg:leading-[24px]"
+            >
+              {featured.directAnswer}
+            </p>
+            <div class="pt-[6px]">
+              <a
+                href={localizedPath(locale, featured.path)}
+                class="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+              >
+                <MxpSlideUnderline>
+                  {isEn ? 'Read the guide' : 'Lire le guide'}
+                </MxpSlideUnderline>
+              </a>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] md:gap-[56px]"
+        >
+          <header class="flex max-w-[740px] flex-col gap-[12px]">
+            <p
+              class="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {isEn ? 'House guides' : 'La maison & ses séjours'}
+            </p>
+            <BlurWords
+              as="h2"
+              text={isEn
+                ? 'Plan your stay at Le Clos'
+                : 'Préparer votre séjour au Clos'}
+              class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+          </header>
+
+          <div
+            class="grid grid-cols-1 gap-x-[40px] gap-y-[56px] md:grid-cols-2 lg:gap-x-[60px] lg:gap-y-[80px]"
+          >
+            {
+              houseGuides.map((guide) => (
+                <article
+                  data-reveal="fade"
+                  class="flex h-full flex-col items-start gap-[16px] md:gap-[20px]"
+                >
+                  <a
+                    href={localizedPath(locale, guide.path)}
+                    class="group block w-full overflow-hidden"
+                  >
+                    <ParallaxBox class="aspect-[4/3] w-full">
+                      <ResponsivePicture
+                        src={guide.heroImage}
+                        alt={guide.heroAlt}
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                      />
+                    </ParallaxBox>
+                  </a>
+                  <p class="text-cream-4 font-sans text-[11px] font-semibold tracking-[0.06em] uppercase">
+                    {guide.eyebrow}
+                  </p>
+                  <h3 class="text-ink font-serif text-[26px] leading-[1.1] font-normal tracking-[-0.01em] md:text-[32px] lg:text-[36px]">
+                    <a
+                      href={localizedPath(locale, guide.path)}
+                      class="transition-opacity hover:opacity-75"
+                    >
+                      {guide.heroLine1}{' '}
+                      <span class="italic">{guide.heroLine2}</span>
+                    </a>
+                  </h3>
+                  <p class="text-ink/80 font-sans text-[14px] leading-[20px] font-normal tracking-[-0.03em] lg:text-[15px] lg:leading-[22px]">
+                    {guide.metaDescription}
+                  </p>
+                  <a
+                    href={localizedPath(locale, guide.path)}
+                    class="text-ink mt-auto inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+                  >
+                    <MxpSlideUnderline>
+                      {isEn ? 'Read the guide' : 'Lire le guide'}
+                    </MxpSlideUnderline>
+                  </a>
+                </article>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="bg-cream-2 w-full px-[14px] py-[70px] md:px-[50px] md:py-[100px]"
+      >
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] md:gap-[50px]"
+        >
+          <header class="flex max-w-[740px] flex-col gap-[14px]">
+            <p
+              class="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {
+                isEn
+                  ? 'Vendée weekend itineraries'
+                  : 'Itinéraires week-end en Vendée'
+              }
+            </p>
+            <BlurWords
+              as="h2"
+              text={isEn
+                ? 'From La Garnache to the coast'
+                : 'Depuis La Garnache vers la côte'}
+              class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+            <p
+              class="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              {
+                isEn
+                  ? 'Four curated routes starting from 16 Grand Rue: Noirmoutier and the Passage du Gois (30 min), Atlantic beaches (20 min), Puy du Fou (1 hr), and the Marais Breton to Nantes (45 min).'
+                  : 'Quatre itinéraires pensés depuis le 16 Grand Rue : île de Noirmoutier et Passage du Gois (30 min), plages de Saint-Jean-de-Monts (20 min), Puy du Fou (1 h) et Marais Breton vers Nantes (45 min).'
+              }
+            </p>
+          </header>
+
+          <div class="border-ink/15 divide-ink/15 divide-y border-t border-b">
+            {
+              itineraries.map((guide) => (
+                <article class="grid grid-cols-1 items-baseline gap-[12px] py-[26px] md:grid-cols-[5fr_5fr_auto] md:gap-[40px] md:py-[32px]">
+                  <div class="flex flex-col gap-[6px]">
+                    <p class="text-cream-4 font-sans text-[11px] font-semibold tracking-[0.06em] uppercase">
+                      {guide.distance}
+                    </p>
+                    <h3 class="text-ink font-serif text-[26px] leading-[1.08] font-normal md:text-[32px]">
+                      <a
+                        href={localizedPath(locale, `/activities/${guide.slug}`)}
+                        class="transition-opacity hover:opacity-75"
+                      >
+                        {guide.title}
+                      </a>
+                    </h3>
+                  </div>
+                  <p class="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] lg:text-[15px]">
+                    {guide.summary}
+                  </p>
+                  <a
+                    href={localizedPath(locale, `/activities/${guide.slug}`)}
+                    class="text-ink inline-block w-fit shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+                  >
+                    <MxpSlideUnderline>
+                      {isEn ? 'Read itinerary' : 'Lire le guide'}
+                    </MxpSlideUnderline>
+                  </a>
+                </article>
+              ))
+            }
+          </div>
+
+          <div
+            class="flex flex-col items-start justify-between gap-[16px] pt-[12px] md:flex-row md:items-center"
+          >
+            <p
+              class="text-ink/80 font-sans text-[14px] leading-[20px] font-normal tracking-[-0.03em] lg:text-[15px]"
+            >
+              {
+                isEn
+                  ? 'Looking for our MICHELIN Guide-selected restaurant, wedding catering or gift boxes?'
+                  : 'Vous cherchez nos guides sur la table du Guide Michelin, le traiteur mariage ou les coffrets cadeaux ?'
+              }
+            </p>
+            <a
+              href={restaurantActualitesUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink inline-block shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+            >
+              <MxpSlideUnderline>
+                {
+                  isEn
+                    ? 'Le Petit Saint Thomas news'
+                    : 'Actualités du Petit Saint Thomas'
+                }
+              </MxpSlideUnderline>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <ReserveSection locale={locale} />
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

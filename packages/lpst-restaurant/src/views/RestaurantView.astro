@@ -1,0 +1,185 @@
+---
+import ContactBanner from '@/components/astro/ContactBanner.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MotionH2 from '@/components/astro/MotionH2.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import PhotoGallery from '@/components/astro/PhotoGallery.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import Reviews from '@/components/astro/Reviews.astro';
+import type { Review } from '@/components/astro/Reviews.astro';
+import Section from '@/components/astro/Section.astro';
+import { Carousel } from '@/components/slide-carousel';
+import { localizedPath, localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { RESTAURANT_ID, buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'restaurant');
+const tc = getTranslations(locale, 'common');
+
+const seo = pageSeo({
+  description: t('meta.description'),
+  image: '/photos/restaurant/banner.jpg',
+  imageAlt: t('hero.alt'),
+  locale,
+  path: '/restaurant',
+  title: t('meta.title'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('meta.title'), url: localizedUrl(locale, '/restaurant') },
+  ],
+  locale,
+  pageMainEntity: { '@id': RESTAURANT_ID },
+  seo,
+});
+
+const primaryBtn =
+  'inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary';
+
+const rooms = [
+  { src: '/photos/restaurant/carousel-room.jpg', title: t('rooms.room') },
+  { src: '/photos/restaurant/carousel-veranda.jpg', title: t('rooms.veranda') },
+  { src: '/photos/restaurant/carousel-terrace.jpg', title: t('rooms.terrace') },
+];
+
+const galleryImages = [
+  { alt: t('gallery.room'), src: '/photos/restaurant/gallery-1.jpg' },
+  { alt: t('gallery.dessert'), src: '/photos/restaurant/gallery-2.jpg' },
+  { alt: t('gallery.wine'), src: '/photos/restaurant/gallery-3.jpg' },
+  { alt: t('gallery.dish'), src: '/photos/restaurant/gallery-4.jpg' },
+  { alt: t('gallery.spirits'), src: '/photos/restaurant/gallery-5.jpg' },
+  { alt: t('gallery.asparagus'), src: '/photos/restaurant/gallery-6.jpg' },
+];
+
+const reviews: readonly Review[] = [
+  { content: t('reviews.review1'), user: 'S. Guenot' },
+  { content: t('reviews.review2'), user: 'A. Hivert' },
+  { content: t('reviews.review3'), user: 'C. Gibier' },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{ sizes: '100vw', src: '/photos/restaurant/banner.jpg' }}
+>
+  <InnerPageHero
+    eyebrow={t('hero.eyebrow')}
+    title={t('hero.title')}
+    image="/photos/restaurant/banner.jpg"
+    alt={t('hero.alt')}
+  />
+
+  <Section>
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="w-full">
+        <Carousel
+          client:visible
+          items={rooms}
+          aspect="aspect-[3/2]"
+          locale={locale}
+        />
+      </div>
+      <div class="flex flex-col items-start gap-6">
+        <MotionH2 align="left" text={t('privatise.title')} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('privatise.paragraph')}
+        </p>
+        <div data-reveal="fade-up" class="flex flex-wrap gap-3">
+          <a
+            href={`${localizedPath(locale, '/booking')}?type=restaurant`}
+            class={primaryBtn}
+          >
+            {t('privatise.book')}
+          </a>
+          <a
+            href="mailto:reservationssaintthomas@gmail.com"
+            class={primaryBtn}
+          >
+            {t('privatise.request')}
+          </a>
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Section tinted>
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="mx-auto w-full max-w-md">
+        <ParallaxBox class="aspect-square w-full">
+          <ResponsivePicture
+            src="/photos/restaurant/dish.jpg"
+            alt={t('gallery.dish')}
+            sizes="(min-width: 1024px) 448px, 100vw"
+            class="h-full w-full object-cover"
+          />
+        </ParallaxBox>
+      </div>
+      <div class="flex flex-col items-start gap-6">
+        <MotionH2 align="left" text={t('menu.title')} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('menu.paragraph')}
+        </p>
+        <div data-reveal="fade-up" class="flex flex-wrap gap-3">
+          <a href={localizedPath(locale, '/menu')} class={primaryBtn}>
+            {tc('viewMenu')}
+          </a>
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Section>
+    <div class="grid gap-12 md:grid-cols-2">
+      <div data-reveal="fade-up" class="flex flex-col items-start gap-5">
+        <h2 class="font-serif text-3xl italic md:text-4xl">
+          {t('gift.title')}
+        </h2>
+        <p class="font-barlow text-foreground/80 text-[15px] leading-relaxed font-light">
+          {t('gift.paragraph')}
+        </p>
+        <a href={localizedPath(locale, '/offer')} class={primaryBtn}>
+          {tc('offerExperience')}
+        </a>
+      </div>
+      <div data-reveal="fade-up" class="flex flex-col items-start gap-5">
+        <h2 class="font-serif text-3xl italic md:text-4xl">
+          {t('takeaway.title')}
+        </h2>
+        <p class="font-barlow text-foreground/80 text-[15px] leading-relaxed font-light">
+          {t('takeaway.paragraph')}
+        </p>
+        <a href={localizedPath(locale, '/takeaway')} class={primaryBtn}>
+          {t('takeaway.cta')}
+        </a>
+      </div>
+    </div>
+  </Section>
+
+  <Reviews reviews={reviews} />
+  <PhotoGallery images={galleryImages} />
+
+  <ContactBanner
+    locale={locale}
+    image="/photos/restaurant/footer.jpg"
+    alt={t('contact.alt')}
+    cta={{ href: '/booking?type=restaurant', label: t('contact.cta') }}
+  />
+</BaseLayout>

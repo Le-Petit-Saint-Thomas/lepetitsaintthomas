@@ -1,0 +1,54 @@
+---
+import Footer from '@/components/astro/Footer.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { pageMetadata } from '@/lib/seo';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'notFound');
+const metaT = getTranslations(locale, 'meta');
+
+const seo = pageMetadata({
+  description: metaT('description'),
+  locale,
+  noIndex: true,
+  path: '/404',
+  title: `404 — ${t('title')}`,
+});
+---
+
+<BaseLayout locale={locale} seo={seo}>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main
+    class="bg-cream text-ink flex min-h-screen w-full flex-col items-center justify-center gap-[24px] px-[14px] text-center"
+  >
+    <p
+      class="font-serif text-[96px] leading-[88px] md:text-[160px] md:leading-[144px]"
+    >
+      404
+    </p>
+    <h1 class="font-serif text-[32px] leading-[32px] md:text-[48px] md:leading-[48px]">
+      {t('title')}
+    </h1>
+    <p
+      class="max-w-[480px] font-sans text-[14px] leading-[19.6px] tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+    >
+      {t('body')}
+    </p>
+    <a
+      href={localizedPath(locale, '/')}
+      class="font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+    >
+      <MxpSlideUnderline>{t('cta')}</MxpSlideUnderline>
+    </a>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

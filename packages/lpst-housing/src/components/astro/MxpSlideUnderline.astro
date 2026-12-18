@@ -1,0 +1,16 @@
+---
+interface Props {
+  readonly class?: string;
+}
+const { class: className = '' } = Astro.props;
+---
+
+<span class:list={['lpst-mxp-underline', className]}>
+  <slot />
+  <span aria-hidden="true" class="lpst-mxp-underline__default-track">
+    <span class="lpst-mxp-underline__default-bar"></span>
+  </span>
+  <span aria-hidden="true" class="lpst-mxp-underline__hover-track">
+    <span class="lpst-mxp-underline__hover-bar"></span>
+  </span>
+</span>

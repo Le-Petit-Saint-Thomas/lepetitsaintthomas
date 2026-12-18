@@ -1,13 +1,6 @@
-<!-- BEGIN:nextjs-agent-rules -->
-
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
 # Project agent memory
 
-- **Tests run on `bun test --isolate --randomize` and live beside source (keeping `vitest` imports).** `bun run test` runs pending-state/final-refresh checks in `src/lib/async-action.test.mjs` and the installed editor's real schema/list commands in `src/components/tiptapEditor/tiptap-editor.test.mjs`. Keep the editor suite green when changing Tiptap or the workspace's ProseMirror pins.
+- **Effect UI (`effect/ui`) + Vite 8 + Cloudflare Workers (`src/worker.ts`).** Follow the strict Effect and Effect UI linting rules in root `oxlint.config.ts` (`effect/*`, `effect-ui/*`, `effecttsgo/*`) with zero inline lint suppressions.
+- **Tests run on `bun test --isolate --randomize` (`src/admin.test.ts`).** UI tests use `HtmlPlay`, `TestHost.layer()`, `TestHtmlHost.layer()`, and `HtmlServer.renderToHtml`; Worker entrypoint tests exercise `handleAdminWorkerRequest` directly.
+- **Timezone**: all booking dates and day filters format and bucket in `Europe/Paris` (`src/domain/models.ts`) to match the restaurant's France service hours.
+- **Headers**: `src/worker.ts` and `public/_headers` both enforce `X-Robots-Tag: noindex, nofollow` and security headers across all routes.

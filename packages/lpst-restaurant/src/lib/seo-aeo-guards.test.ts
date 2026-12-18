@@ -1,26 +1,34 @@
+import { matchRedirect } from 'lpst-web-server';
 // Automated SEO & AEO regression guards for lepetitsaintthomas.com.
 // Fails CI if /housing 301 redirects break, robots.txt blocks AI search bots,
-// llms.txt drifts from ground-truth hours/prices/capacities, JSON-LD becomes
-// invalid, or core commercial & intent pages drop below their word floors.
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
+// build-generated llms.txt / llms-full.txt drift from ground-truth hours/prices/capacities,
+// JSON-LD becomes invalid, or core commercial & intent pages drop below their word floors.
+import {
+  AI_SEARCH_CITATION_CRAWLERS,
+  AI_TRAINING_GROUNDING_CRAWLERS,
+  serializeJsonLd,
+} from 'lpst-web-server/seo';
 import { expect, test } from 'vitest';
 
-import robots from '@/app/robots';
-import sitemap from '@/app/sitemap';
 import {
   RESTAURANT_INTENT_SLUGS,
   getRestaurantIntentPage,
 } from '@/content/intent-pages';
-import { serializeJsonLd } from '@/lib/serialize-json-ld';
+import { renderLlmsFullTxt, renderLlmsTxt } from '@/lib/llms';
 import {
+  getAllRestaurantMarkdownDocuments,
+  resolveRestaurantMarkdown,
+} from '@/lib/markdown';
+import { getRobotsConfig, renderRobotsTxt } from '@/lib/robots';
+import { getSitemapEntries } from '@/lib/sitemap';
+import {
+  FOUNDER_DAVID_ID,
+  FOUNDER_MAGALI_ID,
   faqPageSchema,
   restaurantSchema,
   websiteSchema,
 } from '@/lib/structured-data';
-
-const packageRoot = path.resolve(import.meta.dirname, '../..');
+import { RESTAURANT_REDIRECTS } from '@/server/redirects';
 
 const AI_BOTS = [
   'OAI-SearchBot',
@@ -29,6 +37,8 @@ const AI_BOTS = [
   'Claude-User',
   'PerplexityBot',
   'Perplexity-User',
+  'Google-Extended',
+  'Applebot-Extended',
   'Bingbot',
 ];
 
@@ -39,52 +49,88 @@ const countWords = (chunks: readonly string[]): number =>
     .split(/\s+/u)
     .filter((token) => token.length > 0).length;
 
-const toArray = <T>(value: T | T[] | undefined): T[] => {
+const isReadonlyArray = <T>(value: T | readonly T[]): value is readonly T[] =>
+  Array.isArray(value);
+
+const toArray = <T>(value: T | readonly T[] | undefined): readonly T[] => {
   if (value === undefined) {
     return [];
   }
 
-  return Array.isArray(value) ? value : [value];
+  return isReadonlyArray(value) ? value : [value];
 };
 
-test('/housing and /en/housing return permanent HTTP 301 while /admin redirects stay intact', async () => {
-  const { default: nextConfig } = await import(
-    path.join(packageRoot, 'next.config.mjs')
-  );
-
-  const redirects = await nextConfig.redirects();
-
-  expect(redirects).toContainEqual({
-    destination: 'https://leclosdupetitsaintthomas.com/',
-    source: '/housing',
-    statusCode: 301,
+test('/housing and /en/housing return permanent HTTP 301 while /admin redirects stay intact', () => {
+  expect(
+    matchRedirect(
+      new URL('https://lepetitsaintthomas.com/housing'),
+      RESTAURANT_REDIRECTS
+    )
+  ).toEqual({
+    location: 'https://leclosdupetitsaintthomas.com/',
+    status: 301,
   });
 
-  expect(redirects).toContainEqual({
-    destination: 'https://leclosdupetitsaintthomas.com/en',
-    source: '/en/housing',
-    statusCode: 301,
+  expect(
+    matchRedirect(
+      new URL('https://lepetitsaintthomas.com/en/housing'),
+      RESTAURANT_REDIRECTS
+    )
+  ).toEqual({
+    location: 'https://leclosdupetitsaintthomas.com/en',
+    status: 301,
   });
 
-  expect(redirects).toContainEqual({
-    destination: 'https://admin.lepetitsaintthomas.com/',
-    permanent: true,
-    source: '/admin',
+  expect(
+    matchRedirect(
+      new URL('https://lepetitsaintthomas.com/admin?error=auth_failed'),
+      RESTAURANT_REDIRECTS
+    )
+  ).toEqual({
+    location: 'https://admin.lepetitsaintthomas.com/?error=auth_failed',
+    status: 308,
   });
 
-  expect(redirects).toContainEqual({
-    destination: 'https://admin.lepetitsaintthomas.com/:path*',
-    permanent: true,
-    source: '/admin/:path*',
+  expect(
+    matchRedirect(
+      new URL('https://lepetitsaintthomas.com/admin/menus'),
+      RESTAURANT_REDIRECTS
+    )
+  ).toEqual({
+    location: 'https://admin.lepetitsaintthomas.com/menus',
+    status: 308,
   });
 });
 
-test('robots.txt allows every major AI search/user crawler and declares sitemap', () => {
-  const config = robots();
+test('robots.txt explicitly configures search/citation vs training AI crawlers and declares sitemaps', () => {
+  const config = getRobotsConfig();
   const rules = toArray(config.rules);
+  const rendered = renderRobotsTxt();
 
   expect(config.sitemap).toBe('https://lepetitsaintthomas.com/sitemap.xml');
-  expect(rules.length).toBeGreaterThan(0);
+  expect(rules.length).toBeGreaterThanOrEqual(3);
+  expect(rendered).toContain(
+    '# LLMs Index: https://lepetitsaintthomas.com/llms.txt'
+  );
+  expect(rendered).toContain(
+    '# LLMs Full Documentation: https://lepetitsaintthomas.com/llms-full.txt'
+  );
+  expect(rendered).toContain(
+    '# 1. Search, Answer-Engine Indexing & Live Citation Crawlers'
+  );
+  expect(rendered).toContain(
+    '# 2. AI Model Training & Foundation Grounding Crawlers'
+  );
+
+  for (const bot of [
+    ...AI_SEARCH_CITATION_CRAWLERS,
+    ...AI_TRAINING_GROUNDING_CRAWLERS,
+  ]) {
+    expect(
+      rendered,
+      `robots.txt missing explicit directive for ${bot}`
+    ).toContain(`User-agent: ${bot}`);
+  }
 
   for (const bot of AI_BOTS) {
     const blocked = rules.some((rule) => {
@@ -102,8 +148,37 @@ test('robots.txt allows every major AI search/user crawler and declares sitemap'
   }
 });
 
-test('public/llms.txt matches ground-truth hours, gift boxes, sister facts, and guide URLs', () => {
-  const llms = readFileSync(path.join(packageRoot, 'public/llms.txt'), 'utf-8');
+test('generated llms.txt and llms-full.txt match ground-truth FR/EN hours, gift boxes, sister facts, and guide URLs', () => {
+  const llms = renderLlmsTxt();
+  const llmsFull = renderLlmsFullTxt();
+
+  expect(llms.startsWith('# Le Petit Saint Thomas\n')).toBe(true);
+  expect(llms).toContain('\n> ');
+  expect(llms).toContain('## Optional');
+  expect(llms).toContain('https://lepetitsaintthomas.com/llms-full.txt');
+
+  // Strict llmstxt.org spec compliance: zero H3+ headings, zero non-link bullets inside H2 file-list sections,
+  // and every H2 bullet conforms strictly to `- [Title](https://...): description`.
+  const llmsLines = llms.split('\n');
+  let insideH2Section = false;
+
+  for (const line of llmsLines) {
+    expect(/^#{3,}\s/u.test(line), `llms.txt must not use H3+: ${line}`).toBe(
+      false
+    );
+
+    if (line.startsWith('## ')) {
+      insideH2Section = true;
+      continue;
+    }
+
+    if (insideH2Section && line.startsWith('- ')) {
+      expect(
+        /^- \[[^\]]+\]\(https?:\/\/[^)]+\)(?:: .+)?$/u.test(line),
+        `llms.txt H2 link violates llmstxt.org format: ${line}`
+      ).toBe(true);
+    }
+  }
 
   const requiredFacts = [
     'David Bourmaud',
@@ -123,16 +198,37 @@ test('public/llms.txt matches ground-truth hours, gift boxes, sister facts, and 
     'https://lepetitsaintthomas.com/menu',
     'https://lepetitsaintthomas.com/takeaway',
     'https://lepetitsaintthomas.com/actualites',
+    'https://lepetitsaintthomas.com/en/actualites',
     ...RESTAURANT_INTENT_SLUGS.map(
       (slug) => `https://lepetitsaintthomas.com/${slug}`
+    ),
+    ...RESTAURANT_INTENT_SLUGS.map(
+      (slug) => `https://lepetitsaintthomas.com/en/${slug}`
     ),
   ];
 
   for (const fact of requiredFacts) {
     expect(llms, `llms.txt missing ground-truth fact: ${fact}`).toContain(fact);
+    expect(
+      llmsFull,
+      `llms-full.txt missing ground-truth fact: ${fact}`
+    ).toContain(fact);
   }
 
   expect(llms).not.toContain('80 m²');
+  expect(llmsFull.length).toBeGreaterThan(llms.length * 4);
+
+  const docs = getAllRestaurantMarkdownDocuments();
+
+  expect(docs).toHaveLength(getSitemapEntries().length);
+
+  for (const entry of getSitemapEntries()) {
+    const { pathname } = new URL(entry.url);
+    const doc = resolveRestaurantMarkdown(pathname);
+
+    expect(doc, `missing markdown doc for ${pathname}`).toBeDefined();
+    expect(llmsFull).toContain(`SOURCE: ${entry.url}`);
+  }
 });
 
 test('all structured data builders serialize cleanly and include reciprocal entity links', () => {
@@ -148,7 +244,9 @@ test('all structured data builders serialize cleanly and include reciprocal enti
     const serialized = serializeJsonLd(schema);
 
     expect(serialized).not.toContain('</script>');
-    expect(() => JSON.parse(serialized)).not.toThrow();
+    expect(() => {
+      JSON.parse(serialized);
+    }).not.toThrow();
   }
 
   const restaurant = JSON.parse(serializeJsonLd(restaurantSchema('fr')));
@@ -169,10 +267,19 @@ test('all structured data builders serialize cleanly and include reciprocal enti
     '@id': 'https://leclosdupetitsaintthomas.com/#lodging',
     '@type': 'LodgingBusiness',
   });
+  expect(restaurant.founder).toEqual([
+    { '@id': FOUNDER_DAVID_ID },
+    { '@id': FOUNDER_MAGALI_ID },
+  ]);
+  expect(restaurant.potentialAction).toMatchObject({
+    '@type': 'ReserveAction',
+  });
+  expect(Array.isArray(restaurant.subjectOf)).toBe(true);
+  expect(restaurant.subjectOf.length).toBeGreaterThanOrEqual(15);
 });
 
 test('all intent & synergy pages meet word floors, have spaced H1 titles, and appear in sitemap', () => {
-  const entries = sitemap();
+  const entries = getSitemapEntries();
   const urls = new Set(entries.map((entry) => entry.url));
 
   expect(

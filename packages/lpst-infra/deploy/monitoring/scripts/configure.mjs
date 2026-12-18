@@ -76,7 +76,10 @@ const acquireLock = async (file) => {
     if (process.platform === 'linux') {
       child = spawn(
         'sh',
-        ['-c', 'flock -n 3 || exit 1; printf "locked\\n"; cat >/dev/null'],
+        [
+          '-c',
+          String.raw`flock -n 3 || exit 1; printf "locked\n"; cat >/dev/null`,
+        ],
         options
       );
     } else if (process.platform === 'darwin') {
