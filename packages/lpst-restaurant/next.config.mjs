@@ -1,4 +1,13 @@
-import { cpSync, mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -7,17 +16,46 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 // Keep pdfjs-dist's cmaps and standard fonts in public/ so the viewer's
 // /cmaps/ and /standard_fonts/ requests never 404 in dev or Docker builds.
+// Files are copied via temp-file + atomic rename so concurrent imports (e.g.
+// parallel test workers) never race on unlink/create.
 const require = createRequire(import.meta.url);
-const pdfjsDistDir = path.dirname(require.resolve('pdfjs-dist/package.json'));
+const pdfjsPackagePath = require.resolve('pdfjs-dist/package.json');
+
+const pdfjsVersion = JSON.parse(
+  readFileSync(pdfjsPackagePath, 'utf-8')
+).version;
+
+const pdfjsDistDir = path.dirname(pdfjsPackagePath);
 const publicDir = path.join(import.meta.dirname, 'public');
 
 for (const assetDir of ['cmaps', 'standard_fonts']) {
+  const sourceDir = path.join(pdfjsDistDir, assetDir);
   const destination = path.join(publicDir, assetDir);
+  const stampFile = path.join(destination, '.pdfjs-version');
+
+  if (
+    existsSync(stampFile) &&
+    readFileSync(stampFile, 'utf-8') === pdfjsVersion
+  ) {
+    continue;
+  }
+
   mkdirSync(destination, { recursive: true });
-  cpSync(path.join(pdfjsDistDir, assetDir), destination, {
-    force: true,
-    recursive: true,
-  });
+
+  const suffix = `${process.pid}-${randomUUID()}`;
+
+  for (const entry of readdirSync(sourceDir)) {
+    const target = path.join(destination, entry);
+    const tmp = `${target}.${suffix}.tmp`;
+
+    copyFileSync(path.join(sourceDir, entry), tmp);
+    renameSync(tmp, target);
+  }
+
+  const stampTmp = `${stampFile}.${suffix}.tmp`;
+
+  writeFileSync(stampTmp, pdfjsVersion);
+  renameSync(stampTmp, stampFile);
 }
 
 /** @type {import('next').NextConfig} */
