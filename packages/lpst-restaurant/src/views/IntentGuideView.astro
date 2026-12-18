@@ -1,0 +1,68 @@
+---
+import IntentGuidePage from '@/components/astro/IntentGuidePage.astro';
+import { localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getRestaurantIntentPage } from '@/content/intent-pages';
+import type { RestaurantIntentSlug } from '@/content/intent-pages';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import {
+  buildRestaurantGraph,
+  faqPageSchema,
+  guideArticleSchema,
+} from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+  readonly slug: RestaurantIntentSlug;
+}
+
+const { locale, slug } = Astro.props;
+const page = getRestaurantIntentPage(locale, slug);
+const isEn = locale === 'en';
+
+const seo = pageSeo({
+  description: page.metaDescription,
+  image: page.heroImage,
+  imageAlt: page.heroAlt,
+  locale,
+  path: page.path,
+  title: page.metaTitle,
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    {
+      name: isEn ? 'News & Guides' : 'Actualités',
+      url: localizedUrl(locale, '/actualites'),
+    },
+    { name: page.breadcrumbName, url: localizedUrl(locale, page.path) },
+  ],
+  extraNodes: [
+    guideArticleSchema({
+      canonicalUrl: seo.canonical,
+      description: page.metaDescription,
+      headline: page.title,
+      locale,
+    }),
+    faqPageSchema(
+      page.faqs,
+      `${seo.canonical}#faq`,
+      `${seo.canonical}#webpage`
+    ),
+  ],
+  locale,
+  pageMainEntity: { '@id': `${seo.canonical}#article` },
+  seo,
+});
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{ sizes: '100vw', src: page.heroImage }}
+>
+  <IntentGuidePage locale={locale} page={page} />
+</BaseLayout>

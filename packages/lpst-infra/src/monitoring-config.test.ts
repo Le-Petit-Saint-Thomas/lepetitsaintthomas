@@ -28,7 +28,7 @@ describe('invalid monitoring input fails before resource registration', () => {
   ];
 
   for (const monitoring of cases) {
-    test(`${JSON.stringify(Object.keys(monitoring))}`, () => {
+    test(JSON.stringify(Object.keys(monitoring)), () => {
       const r = run({ ...base, monitoring });
       assert.notEqual(r.status, 0);
       assert.match(r.stderr, /Invalid monitoring/u);

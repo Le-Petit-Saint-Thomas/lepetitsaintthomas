@@ -1,0 +1,197 @@
+---
+interface Props {
+  readonly eyebrow?: string;
+  readonly imageAlt: string;
+  readonly imageAvifSrcSet?: string;
+  readonly imageBrightness?: number;
+  readonly imageHeight?: number;
+  readonly imageObjectPosition?: string;
+  readonly imageSrc: string;
+  readonly imageWebpSrcSet?: string;
+  readonly imageWidth?: number;
+  readonly italicLine?: 1 | 2;
+  readonly size?: 'default' | 'large';
+  readonly tagline?: string;
+  readonly taglineWidth?: number;
+  readonly taglineWidthPhone?: number;
+  readonly taglineWidthTablet?: number;
+  readonly titleLine1: string;
+  readonly titleLine2: string;
+  readonly titleVariant?: 'inline-center' | 'stacked-center';
+}
+
+const {
+  eyebrow,
+  imageAlt,
+  imageAvifSrcSet,
+  imageBrightness = 1,
+  imageHeight,
+  imageObjectPosition,
+  imageSrc,
+  imageWebpSrcSet,
+  imageWidth,
+  italicLine = 2,
+  size = 'default',
+  tagline,
+  taglineWidth = 300,
+  taglineWidthPhone = 300,
+  taglineWidthTablet,
+  titleLine1,
+  titleLine2,
+  titleVariant = 'inline-center',
+} = Astro.props;
+
+const hasSources =
+  imageAvifSrcSet !== undefined || imageWebpSrcSet !== undefined;
+
+const HERO_MASK =
+  'linear-gradient(to top, rgba(0,0,0,0.2) 0%, rgba(0,0,0,1) 73%)';
+
+const tagTablet = taglineWidthTablet ?? taglineWidth;
+const stacked = titleVariant === 'stacked-center';
+const isLarge = size === 'large';
+
+const titleClass = isLarge
+  ? 'font-serif text-[clamp(56px,12vw,200px)] font-normal leading-[0.92] text-cream'
+  : 'font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]';
+
+const wrapperFilter =
+  imageBrightness === 1 ? '' : `filter:brightness(${imageBrightness});`;
+
+const line1Words = titleLine1.split(/\s+/u).filter(Boolean);
+const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
+---
+
+<header
+  data-inner-hero
+  class="bg-ink relative z-[1] flex h-[100svh] w-full flex-col items-center overflow-hidden will-change-transform"
+>
+  <div data-inner-hero-bg class="absolute inset-0">
+    <div
+      class="animate-ken-burns absolute inset-0"
+      style={`--kb-scale:1.2;--kb-delay:0s;-webkit-mask-image:${HERO_MASK};mask-image:${HERO_MASK};${wrapperFilter}`}
+    >
+      {
+        hasSources ? (
+          <picture class="contents">
+            {imageAvifSrcSet ? (
+              <source
+                type="image/avif"
+                srcset={imageAvifSrcSet}
+                sizes="100vw"
+              />
+            ) : null}
+            {imageWebpSrcSet ? (
+              <source
+                type="image/webp"
+                srcset={imageWebpSrcSet}
+                sizes="100vw"
+              />
+            ) : null}
+            <img
+              src={imageSrc}
+              alt={imageAlt}
+              width={imageWidth}
+              height={imageHeight}
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              class="absolute inset-0 h-full w-full object-cover"
+              style={
+                imageObjectPosition
+                  ? `object-position:${imageObjectPosition};`
+                  : undefined
+              }
+            />
+          </picture>
+        ) : (
+          <img
+            src={imageSrc}
+            alt={imageAlt}
+            width={imageWidth}
+            height={imageHeight}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+            class="absolute inset-0 h-full w-full object-cover"
+            style={
+              imageObjectPosition
+                ? `object-position:${imageObjectPosition};`
+                : undefined
+            }
+          />
+        )
+      }
+    </div>
+  </div>
+
+  <div
+    class="absolute top-1/2 right-0 left-0 z-[1] flex w-full -translate-y-1/2 justify-center px-[14px] md:px-[50px]"
+  >
+    <div
+      class={stacked
+        ? 'flex w-full max-w-[1340px] flex-col items-center'
+        : 'flex w-full max-w-[1340px] flex-row flex-wrap items-end justify-center gap-x-[20px]'}
+    >
+      {/* Keep literal spaces between word spans and lines so crawlers and SSR HTML read "Nos services". */}
+      <h1 class="contents">
+        <span
+          class:list={[
+            'block text-center',
+            stacked ? 'w-full' : '',
+            titleClass,
+            italicLine === 1 ? 'italic' : '',
+          ]}
+        >{
+          line1Words.map((word, index) => (
+            <><span
+              class="animate-blur-word inline-block whitespace-nowrap"
+              style={`--blur-delay:${Number((0.2 + index * 0.08).toFixed(3))}s;`}
+            >{word}</span>{index < line1Words.length - 1 ? ' ' : ''}</>
+          ))
+        }</span>{line2Words.length > 0 ? ' ' : ''}{
+          line2Words.length > 0 ? (
+            <span
+              class:list={[
+                'block text-center',
+                stacked ? 'w-full' : '',
+                titleClass,
+                italicLine === 2 ? 'italic' : '',
+              ]}
+            >{
+              line2Words.map((word, index) => (
+                <><span
+                  class="animate-blur-word inline-block whitespace-nowrap"
+                  style={`--blur-delay:${Number((0.3 + index * 0.08).toFixed(3))}s;`}
+                >{word}</span>{index < line2Words.length - 1 ? ' ' : ''}</>
+              ))
+            }</span>
+          ) : null
+        }
+      </h1>
+    </div>
+  </div>
+
+  {
+    eyebrow || tagline ? (
+      <div class="absolute right-0 bottom-[70px] left-0 z-[1] flex flex-col items-center gap-[14px] px-[14px] text-center md:bottom-[50px] md:gap-[20px] md:px-[50px]">
+        {eyebrow ? (
+          <p
+            class="animate-hero-fade text-cream font-sans text-[12px] leading-[16px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px]"
+            style="--fade-dur:1.5s;--fade-delay:0.5s;"
+          >
+            {eyebrow}
+          </p>
+        ) : null}
+        {tagline ? (
+          <p
+            class="animate-hero-fade text-cream w-[var(--tag-w-phone)] max-w-full font-serif text-[24px] leading-[24px] font-normal md:w-[var(--tag-w-md)] md:text-[32px] md:leading-[32px] lg:w-[var(--tag-w)] lg:text-[40px] lg:leading-[40px]"
+            style={`--fade-dur:1.5s;--fade-delay:0.7s;--tag-w:${taglineWidth}px;--tag-w-md:${tagTablet}px;--tag-w-phone:${taglineWidthPhone}px;`}
+          >
+            {tagline}
+          </p>
+        ) : null}
+      </div>
+    ) : null
+  }
+</header>

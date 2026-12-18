@@ -1,0 +1,101 @@
+---
+import MotionH2 from '@/components/astro/MotionH2.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { localizedPath } from '@/config/seo';
+import type { Locale } from '@/i18n/routing';
+
+export interface FeatureCta {
+  readonly context?: string;
+  readonly external?: boolean;
+  readonly href: string;
+  readonly label: string;
+  readonly primary?: boolean;
+}
+
+export interface FeatureRowProps {
+  readonly ctas: readonly FeatureCta[];
+  readonly image: {
+    readonly alt: string;
+    readonly height: number;
+    readonly src: string;
+    readonly width: number;
+  };
+  readonly locale: Locale;
+  readonly paragraphs: readonly string[];
+  readonly reverse?: boolean;
+  readonly tinted?: boolean;
+  readonly title: string;
+}
+
+const { ctas, image, locale, paragraphs, reverse, tinted, title } = Astro.props as FeatureRowProps;
+---
+
+<section class={`w-full ${tinted ? 'bg-cream' : ''}`}>
+  <div class="mx-auto grid max-w-screen-2xl items-center gap-10 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-2 lg:gap-16">
+    <div
+      data-reveal="fade-up"
+      class={`relative mx-auto w-full max-w-md ${reverse ? 'lg:order-2' : 'lg:order-1'}`}
+    >
+      <ParallaxBox class="aspect-square w-full">
+        <ResponsivePicture
+          src={image.src}
+          alt={image.alt}
+          width={image.width}
+          height={image.height}
+          sizes="(min-width: 1024px) 448px, 100vw"
+          class="h-full w-full object-cover"
+        />
+      </ParallaxBox>
+    </div>
+
+    <div
+      class={`flex flex-col items-start gap-6 ${reverse ? 'lg:order-1' : 'lg:order-2'}`}
+    >
+      <MotionH2 align="left" text={title} />
+      <div class="flex flex-col gap-4">
+        {
+          paragraphs.map((p, idx) => (
+            <p
+              data-reveal="fade-up"
+              style={`--reveal-delay:${Number((idx * 0.05).toFixed(2))}s;`}
+              class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+            >
+              {p}
+            </p>
+          ))
+        }
+      </div>
+      <div
+        data-reveal="fade-up"
+        class="mt-2 flex flex-wrap items-center gap-5"
+      >
+        {
+          ctas.map((cta) => {
+            const cls = cta.primary
+              ? 'inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary'
+              : 'relative inline-flex font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100';
+            const href = cta.external
+              ? cta.href
+              : localizedPath(locale, cta.href);
+
+            return (
+              <a
+                href={href}
+                {...(cta.external
+                  ? { rel: 'noopener noreferrer', target: '_blank' }
+                  : {})}
+                class={cls}
+              >
+                {cta.label}
+                {cta.context ? (
+                  <span class="sr-only"> {cta.context}</span>
+                ) : null}
+              </a>
+            );
+          })
+        }
+      </div>
+    </div>
+  </div>
+</section>

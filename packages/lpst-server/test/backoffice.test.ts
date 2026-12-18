@@ -1,7 +1,39 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
+import type { JsonObject } from '#app/http.ts';
 import { ADMIN, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
+
+interface MenuPlaceholderItem {
+  readonly id: string | null;
+  readonly type: string;
+}
+
+interface SavedMenuPayload {
+  readonly isActive: boolean;
+  readonly pdfUrl: string;
+}
+
+const isMenuPlaceholderItem = (value: unknown): value is MenuPlaceholderItem =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  'type' in value &&
+  typeof value.type === 'string';
+
+const isMenuPlaceholderList = (value: unknown): value is readonly MenuPlaceholderItem[] =>
+  Array.isArray(value) && value.every(isMenuPlaceholderItem);
+
+const isSavedMenuPayload = (value: unknown): value is SavedMenuPayload =>
+  typeof value === 'object' &&
+  value !== null &&
+  'isActive' in value &&
+  typeof value.isActive === 'boolean' &&
+  'pdfUrl' in value &&
+  typeof value.pdfUrl === 'string';
+
+const hasId = (value: unknown): value is { readonly id: string } =>
+  typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
 
 let app: TestApp;
 
@@ -54,11 +86,11 @@ test('every backoffice route refuses a visitor', async () => {
 
 test('a menu is uploaded, published, read publicly, replaced and deleted', async () => {
   const listed = await app.request('/menu', { headers: ADMIN });
+  const placeholders: unknown = await listed.json();
 
-  const placeholders = (await listed.json()) as readonly {
-    id: string | null;
-    type: string;
-  }[];
+  if (!isMenuPlaceholderList(placeholders)) {
+    throw new Error('Expected menu placeholder list');
+  }
 
   expect(placeholders.map((menu) => menu.type)).toEqual([
     'menu',
@@ -74,7 +106,11 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
     upload('true', new File([pdf], 'carte.pdf', { type: 'application/pdf' }))
   );
 
-  const menu = (await created.json()) as { isActive: boolean; pdfUrl: string };
+  const menu: unknown = await created.json();
+
+  if (!isSavedMenuPayload(menu)) {
+    throw new Error('Expected saved menu payload');
+  }
 
   expect(created.status).toBe(200);
   expect(menu.isActive).toBe(true);
@@ -84,7 +120,10 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
   const publicMenu = await app.request('/menu/public/menu');
 
   await expect(publicMenu.json()).resolves.toMatchObject({ pdfUrl: menu.pdfUrl });
-  expect((await (await app.request('/menu/public')).json()) as unknown[]).toHaveLength(1);
+
+  const publicList: unknown = await (await app.request('/menu/public')).json();
+
+  expect(Array.isArray(publicList) ? publicList : []).toHaveLength(1);
 
   // Replacing the PDF deletes the one it replaces.
   await new Promise((resolve) => {
@@ -96,7 +135,13 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
     upload('true', new File([pdf], 'carte.pdf', { type: 'application/pdf' }))
   );
 
-  expect(((await replaced.json()) as { pdfUrl: string }).pdfUrl).not.toBe(menu.pdfUrl);
+  const replacedMenu: unknown = await replaced.json();
+
+  if (!isSavedMenuPayload(replacedMenu)) {
+    throw new Error('Expected replaced menu payload');
+  }
+
+  expect(replacedMenu.pdfUrl).not.toBe(menu.pdfUrl);
   expect(app.bucket.size).toBe(1);
 
   const toggled = await app.request('/menu/menu/toggle', {
@@ -203,7 +248,7 @@ test('the announcement is edited by the backoffice and shown when active', async
 
   expect(missing.status).toBe(400);
 
-  const put = (body: unknown) =>
+  const put = (body: JsonObject) =>
     app.request('/announcement', {
       body: JSON.stringify(body),
       headers: { ...ADMIN, 'content-type': 'application/json' },
@@ -216,7 +261,11 @@ test('the announcement is edited by the backoffice and shown when active', async
     title: 'Fêtes',
   });
 
-  const first = (await saved.json()) as { id: string };
+  const first: unknown = await saved.json();
+
+  if (!hasId(first)) {
+    throw new Error('Expected announcement id');
+  }
 
   await expect((await app.request('/announcement/public')).json()).resolves.toEqual({
     active: true,
@@ -226,8 +275,13 @@ test('the announcement is edited by the backoffice and shown when active', async
 
   // Saving again edits the same announcement.
   const edited = await put({ content: 'x', isActive: true, title: 'Noël' });
+  const editedBody: unknown = await edited.json();
 
-  expect(((await edited.json()) as { id: string }).id).toBe(first.id);
+  if (!hasId(editedBody)) {
+    throw new Error('Expected edited announcement id');
+  }
+
+  expect(editedBody.id).toBe(first.id);
 
   await app.request('/announcement/toggle', { headers: ADMIN, method: 'PATCH' });
 
@@ -237,7 +291,7 @@ test('the announcement is edited by the backoffice and shown when active', async
 });
 
 test('days are blocked one by one, by list or by range, once each', async () => {
-  const block = (body: unknown) => app.request('/blocked-dates', post(body, ADMIN));
+  const block = (body: JsonObject) => app.request('/blocked-dates', post(body, ADMIN));
 
   const range = await block({
     from: '2026-12-24',

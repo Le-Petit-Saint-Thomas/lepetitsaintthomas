@@ -20,6 +20,7 @@ const UNIT_ROOTS = [
   'packages/lpst-emails/src',
   'packages/lpst-housing/src',
   'packages/lpst-restaurant/src',
+  'packages/lpst-web-server/src',
   'scripts',
 ] as const;
 
@@ -36,6 +37,21 @@ const discoverTestFiles = (roots: readonly string[]): string[] => {
   return found.toSorted();
 };
 
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+const isTimingsMap = (value: unknown): value is TimingsMap =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(isNumber);
+
+const isTimingsDocument = (value: unknown): value is Partial<TimingsDocument> =>
+  typeof value === 'object' &&
+  value !== null &&
+  (!('files' in value) || isTimingsMap(value.files));
+
 const readTimings = async (filePath: string): Promise<TimingsMap> => {
   const file = Bun.file(filePath);
 
@@ -43,10 +59,9 @@ const readTimings = async (filePath: string): Promise<TimingsMap> => {
     return {};
   }
 
-  // SAFETY: Bun writes `--timings` files as `{ version: 1, files: { [path]: milliseconds } }`.
-  const parsed = (await file.json()) as Partial<TimingsDocument>;
+  const parsed: unknown = await file.json();
 
-  return parsed.files ?? {};
+  return isTimingsDocument(parsed) ? (parsed.files ?? {}) : {};
 };
 
 const args = process.argv.slice(2);
@@ -67,11 +82,16 @@ const changedArg = args.find((arg) => arg.startsWith('--changed'));
 const extraFlags = changedArg === undefined ? [] : [changedArg];
 const rootsArg = args.find((arg) => arg.startsWith('--roots-json='));
 
-// SAFETY: `--roots-json` is emitted by `scripts/ci-select.ts` as a JSON array of repo-relative paths.
+const parseStringArray = (raw: string): string[] => {
+  const parsed: unknown = JSON.parse(raw);
+
+  return Array.isArray(parsed) ? parsed.filter(isString) : [];
+};
+
 const selectedRoots: readonly string[] =
   rootsArg === undefined
     ? UNIT_ROOTS
-    : (JSON.parse(rootsArg.slice('--roots-json='.length)) as string[]);
+    : parseStringArray(rootsArg.slice('--roots-json='.length));
 
 if (selectedRoots.length === 0) {
   process.stdout.write('No unit test roots affected by this PR diff.\n');

@@ -38,26 +38,24 @@ describe('selectTargets', () => {
     }
   });
 
-  test('narrows a single-site PR to only that site build, image, and unit tests', () => {
+  test('narrows a single-site PR to only that site build and unit tests (no Docker web image)', () => {
     const result = selectTargets(
-      ['packages/lpst-restaurant/src/components/site-footer.tsx'],
+      ['packages/lpst-restaurant/src/components/astro/SiteFooter.astro'],
       reverseDeps,
       false
     );
 
     expect(result.full).toBe(false);
     expect(result.buildApps).toEqual(['lpst-restaurant']);
-    expect(result.imageTargets.map((target) => target.name)).toEqual([
-      'lpst-restaurant',
-    ]);
+    expect(result.imageTargets).toEqual([]);
     expect(result.runServer).toBe(false);
     expect(result.runInfra).toBe(false);
     expect(result.unitRoots).toEqual(['packages/lpst-restaurant/src']);
   });
 
-  test('propagates shared lpst-ui changes to all three sites', () => {
+  test('propagates shared lpst-web-server changes to all three Cloudflare Workers web apps', () => {
     const result = selectTargets(
-      ['packages/lpst-ui/src/components/button.tsx'],
+      ['packages/lpst-web-server/src/http.ts'],
       reverseDeps,
       false
     );
@@ -68,11 +66,25 @@ describe('selectTargets', () => {
       'lpst-admin',
       'lpst-housing',
     ]);
-    expect(result.imageTargets.map((target) => target.name)).toEqual([
-      'lpst-restaurant',
-      'lpst-admin',
-      'lpst-housing',
-    ]);
+    expect(result.imageTargets).toEqual([]);
+    expect(result.unitRoots).toContain('packages/lpst-web-server/src');
+    expect(result.unitRoots).toContain('packages/lpst-restaurant/src');
+    expect(result.unitRoots).toContain('packages/lpst-admin/src');
+    expect(result.unitRoots).toContain('packages/lpst-housing/src');
+    expect(result.runServer).toBe(false);
+    expect(result.runInfra).toBe(false);
+  });
+
+  test('propagates shared lpst-ui changes to Astro web sites', () => {
+    const result = selectTargets(
+      ['packages/lpst-ui/src/components/input.tsx'],
+      reverseDeps,
+      false
+    );
+
+    expect(result.full).toBe(false);
+    expect(result.buildApps).toEqual(['lpst-restaurant', 'lpst-housing']);
+    expect(result.imageTargets).toEqual([]);
     expect(result.runServer).toBe(false);
     expect(result.runInfra).toBe(false);
   });
@@ -93,18 +105,16 @@ describe('selectTargets', () => {
     expect(result.runInfra).toBe(false);
   });
 
-  test('propagates web.Dockerfile changes to all three web images and infra', () => {
+  test('propagates server.Dockerfile changes to the backend image and infra', () => {
     const result = selectTargets(
-      ['packages/lpst-infra/docker/web.Dockerfile'],
+      ['packages/lpst-infra/docker/server.Dockerfile'],
       reverseDeps,
       false
     );
 
     expect(result.runInfra).toBe(true);
     expect(result.imageTargets.map((target) => target.name)).toEqual([
-      'lpst-restaurant',
-      'lpst-admin',
-      'lpst-housing',
+      'lpst-server',
     ]);
     expect(result.runServer).toBe(false);
   });

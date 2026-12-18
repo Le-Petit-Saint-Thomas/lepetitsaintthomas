@@ -43,9 +43,14 @@ const checks: CheckSpec[] = [
     name: 'format (bun fmt)',
   },
   {
+    budgetSeconds: 1,
+    command: [process.execPath, 'scripts/check-no-suppressions.ts'],
+    name: 'no-suppressions',
+  },
+  {
     budgetSeconds: 5,
-    command: [process.execPath, 'lint', '--no-script', '--type-aware'],
-    name: 'lint (bun lint --type-aware)',
+    command: [process.execPath, 'run', 'lint'],
+    name: 'lint (effect-tsgo oxlint)',
   },
   {
     budgetSeconds: 5,

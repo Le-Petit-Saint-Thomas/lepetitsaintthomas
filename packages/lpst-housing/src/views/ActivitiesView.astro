@@ -1,0 +1,429 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { getContent } from '@/content';
+import type { ActivityDetail } from '@/content';
+import { getActivitiesItinerariesMeta } from '@/content/editorial';
+import { getItineraryTeasers } from '@/content/itinerary-guides';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { heroPictureProps, pageMetadata } from '@/lib/seo';
+import { localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'activitiesPage');
+const itineraries = getItineraryTeasers(locale);
+const itinerariesMeta = getActivitiesItinerariesMeta(locale);
+const isEn = locale === 'en';
+
+const itineraryItemListEntity = {
+  '@type': 'ItemList',
+  itemListElement: itineraries.map((guide, index) => ({
+    '@type': 'ListItem',
+    description: guide.summary,
+    name: guide.title,
+    position: index + 1,
+    url: localeUrl(locale, `/activities/${guide.slug}`),
+  })),
+};
+
+const heroImage = '/photos/service/saint-gilles-croix-de-vie.webp';
+const heroAlt = `${t('line1')} ${t('line2')}`;
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: heroImage,
+  imageAlt: heroAlt,
+  locale,
+  path: '/activities',
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: isEn ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, '/activities') },
+];
+
+const flexBasisClass = new Map<number, string>([
+  [516, 'md:flex-[516]'],
+  [645, 'md:flex-[645]'],
+  [774, 'md:flex-[774]'],
+]);
+
+const pairAspectClass = new Map<string, string>([
+  ['516x493', 'md:aspect-[1.206]'],
+  ['516x513', 'md:aspect-[1.206]'],
+  ['645x489', 'md:aspect-[1.521]'],
+  ['645x518', 'md:aspect-[1.512]'],
+  ['645x832', 'md:aspect-[0.847]'],
+  ['645x852', 'md:aspect-[0.847]'],
+  ['774x739', 'md:aspect-[1.193]'],
+  ['774x758', 'md:aspect-[1.150]'],
+]);
+
+const pairDesktopHeightClass = new Map<number, string>([
+  [489, 'lg:h-[489px]'],
+  [493, 'lg:h-[493px]'],
+  [513, 'lg:h-[513px]'],
+  [518, 'lg:h-[518px]'],
+  [739, 'lg:h-[739px]'],
+  [758, 'lg:h-[758px]'],
+  [832, 'lg:h-[832px]'],
+  [852, 'lg:h-[852px]'],
+]);
+
+const pairDesktopWidthClass = new Map<number, string>([
+  [516, 'lg:w-[516px]'],
+  [645, 'lg:w-[645px]'],
+  [774, 'lg:w-[774px]'],
+]);
+
+const soloTabletWidthClass = new Map<number, string>([
+  [1072, 'md:w-[80%]'],
+  [938, 'md:w-[70%]'],
+]);
+
+const soloAspectClass = new Map<string, string>([
+  ['1072x732', 'md:aspect-[1.68]'],
+  ['938x625', 'md:aspect-[1.765]'],
+]);
+
+const soloDesktopWidthClass = new Map<number, string>([
+  [1072, 'lg:w-[1072px]'],
+  [938, 'lg:w-[938px]'],
+]);
+
+const soloDesktopHeightClass = new Map<number, string>([
+  [625, 'lg:h-[625px]'],
+  [732, 'lg:h-[732px]'],
+]);
+
+const soloAlignClass = {
+  'center-shift': 'md:mx-auto lg:ml-[201px]',
+  left: 'md:mr-auto',
+  right: 'md:ml-auto',
+} as const;
+
+type LayoutSpec =
+  | {
+      readonly kind: 'pair';
+      readonly left: { readonly w: number; readonly h: number; readonly mh: number };
+      readonly right: { readonly w: number; readonly h: number; readonly mh: number };
+    }
+  | {
+      readonly kind: 'solo';
+      readonly w: number;
+      readonly h: number;
+      readonly mh: number;
+      readonly align: 'left' | 'right' | 'center-shift';
+    };
+
+const layouts: readonly LayoutSpec[] = [
+  { kind: 'pair', left: { h: 518, mh: 245, w: 645 }, right: { h: 852, mh: 432, w: 645 } },
+  { align: 'left', h: 732, kind: 'solo', mh: 219, w: 1072 },
+  { kind: 'pair', left: { h: 832, mh: 416, w: 645 }, right: { h: 489, mh: 229, w: 645 } },
+  { align: 'right', h: 625, kind: 'solo', mh: 236, w: 938 },
+  { kind: 'pair', left: { h: 513, mh: 334, w: 516 }, right: { h: 758, mh: 305, w: 774 } },
+  { align: 'center-shift', h: 625, kind: 'solo', mh: 219, w: 938 },
+  { kind: 'pair', left: { h: 739, mh: 288, w: 774 }, right: { h: 493, mh: 334, w: 516 } },
+];
+
+type RenderedRow =
+  | {
+      readonly kind: 'pair';
+      readonly cards: readonly {
+        readonly activity: ActivityDetail;
+        readonly dim: { readonly w: number; readonly h: number; readonly mh: number };
+      }[];
+    }
+  | {
+      readonly kind: 'solo';
+      readonly activity: ActivityDetail;
+      readonly w: number;
+      readonly h: number;
+      readonly mh: number;
+      readonly justify: string;
+    };
+
+const rows: RenderedRow[] = [];
+let idx = 0;
+
+for (const layout of layouts) {
+  if (layout.kind === 'pair') {
+    const a1 = content.allActivityDetails[idx];
+    const a2 = content.allActivityDetails[idx + 1];
+    idx += 2;
+
+    if (a1) {
+      const cards = a2
+        ? [
+            { activity: a1, dim: layout.left },
+            { activity: a2, dim: layout.right },
+          ]
+        : [{ activity: a1, dim: layout.left }];
+
+      rows.push({ cards, kind: 'pair' });
+    }
+  } else {
+    const a = content.allActivityDetails[idx];
+    idx += 1;
+
+    if (a) {
+      rows.push({
+        activity: a,
+        h: layout.h,
+        justify: soloAlignClass[layout.align],
+        kind: 'solo',
+        mh: layout.mh,
+        w: layout.w,
+      });
+    }
+  }
+}
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={itineraryItemListEntity}
+  pageType="CollectionPage"
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      titleLine1={t('line1')}
+      titleLine2={t('line2')}
+      italicLine={2}
+      taglineWidth={450}
+      taglineWidthPhone={250}
+      taglineWidthTablet={350}
+      tagline={t('tagline')}
+      imageSrc={heroImage}
+      imageAlt={heroAlt}
+      {...heroPictureProps(heroImage)}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]"
+    >
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col items-start gap-[40px] md:gap-[60px] lg:gap-[100px]"
+      >
+        <div
+          class="flex w-full flex-col items-start gap-[20px] px-[14px] md:px-[50px]"
+        >
+          <h2 class="flex flex-col">
+            <BlurWords
+              text={t('heroLine1')}
+              delay={0}
+              class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />{' '}
+            <BlurWords
+              text={t('heroLine2')}
+              delay={0.2}
+              class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+          </h2>
+          <p
+            data-reveal="fade"
+            style="--reveal-delay:0.24s;"
+            class="text-ink w-full max-w-[340px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:w-[500px] md:max-w-none md:text-[14px] md:leading-[19.6px] lg:text-[16px] lg:leading-[22.4px]"
+          >
+            {t('heroDescription')}
+          </p>
+        </div>
+        <ParallaxBox
+          class="h-[197px] w-[90%] max-w-full md:aspect-[16/9] md:h-auto md:w-[80%] lg:aspect-auto lg:h-[648px] lg:w-[1152px]"
+          style="filter: brightness(0.9);"
+        >
+          <ResponsivePicture
+            src="/photos/service/place-napoleon.webp"
+            alt={`${t('heroLine1')} ${t('heroLine2')}`}
+            sizes="(min-width: 1024px) 1152px, (min-width: 768px) 80vw, 90vw"
+            class="absolute inset-0 h-full w-full object-cover"
+          />
+        </ParallaxBox>
+      </section>
+
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
+      >
+        <header class="flex w-full flex-col">
+          <h2 class="flex w-full flex-col">
+            <BlurWords
+              text={t('sectionLine1')}
+              delay={0}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />{' '}
+            <BlurWords
+              text={t('sectionLine2')}
+              delay={0.2}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+          </h2>
+        </header>
+
+        <div class="flex w-full flex-col gap-[40px] md:gap-[60px] lg:gap-[100px]">
+          {
+            rows.map((row) =>
+              row.kind === 'pair' ? (
+                <div
+                  data-reveal="fade"
+                  data-reveal-margin="0px 0px 300px 0px"
+                  class="mx-auto flex w-full max-w-[1340px] flex-col gap-[40px] md:flex-row md:items-start md:gap-[20px] lg:gap-[50px]"
+                >
+                  {row.cards.map(({ activity, dim }) => (
+                    <article
+                      class:list={[
+                        'flex w-full flex-col gap-[14px] md:basis-0 md:gap-[30px] lg:flex-none lg:gap-[30px]',
+                        flexBasisClass.get(dim.w) ?? 'md:flex-[645]',
+                        pairDesktopWidthClass.get(dim.w) ?? 'lg:w-[645px]',
+                      ]}
+                    >
+                      <ParallaxBox
+                        tabletFactor={0.55}
+                        class={`h-[var(--mh)] w-full md:h-auto lg:aspect-auto ${pairAspectClass.get(`${dim.w}x${dim.h}`) ?? 'md:aspect-[645/518]'} ${pairDesktopHeightClass.get(dim.h) ?? 'lg:h-[544px]'}`}
+                        style={`--mh:${dim.mh}px;`}
+                      >
+                        <ResponsivePicture
+                          src={activity.image}
+                          alt={activity.title}
+                          sizes="(min-width: 768px) 50vw, 100vw"
+                          class="absolute inset-0 h-full w-full object-cover"
+                        />
+                      </ParallaxBox>
+                      <div class="flex w-full flex-col gap-[5px] md:gap-[10px] lg:flex-row lg:items-start lg:gap-[20px]">
+                        <h3 class="text-ink font-serif text-[18px] leading-[19.8px] font-normal tracking-[-0.01em] md:text-[22px] md:leading-[24.2px] lg:w-[35%] lg:shrink-0 lg:text-[28px] lg:leading-[30.8px]">
+                          {activity.title}
+                        </h3>
+                        <div class="flex flex-1 flex-col gap-[5px] md:max-w-[400px] md:gap-[10px] lg:max-w-none">
+                          <p class="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+                            {activity.tagline}
+                          </p>
+                          <p class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em] lg:text-[14px] lg:leading-[19.6px]">
+                            {activity.description}
+                          </p>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div
+                  data-reveal="fade"
+                  data-reveal-margin="0px 0px 300px 0px"
+                  class="mx-auto flex w-full max-w-[1340px]"
+                >
+                  <article
+                    class:list={[
+                      'flex w-full flex-col gap-[14px] md:gap-[30px] lg:gap-[30px]',
+                      soloTabletWidthClass.get(row.w) ?? 'md:w-[80%]',
+                      soloDesktopWidthClass.get(row.w) ?? 'lg:w-[1072px]',
+                      row.justify,
+                    ]}
+                  >
+                    <ParallaxBox
+                      tabletFactor={0.55}
+                      class={`h-[var(--mh)] w-full md:h-auto lg:aspect-auto ${soloAspectClass.get(`${row.w}x${row.h}`) ?? 'md:aspect-[1072/732]'} ${soloDesktopHeightClass.get(row.h) ?? 'lg:h-[656px]'}`}
+                      style={`--mh:${row.mh}px;`}
+                    >
+                      <ResponsivePicture
+                        src={row.activity.image}
+                        alt={row.activity.title}
+                        sizes="(min-width: 1024px) 1072px, 100vw"
+                        class="absolute inset-0 h-full w-full object-cover"
+                      />
+                    </ParallaxBox>
+                    <div class="flex w-full flex-col gap-[5px] md:gap-[10px] lg:flex-row lg:items-start lg:gap-[20px]">
+                      <h3 class="text-ink font-serif text-[18px] leading-[19.8px] font-normal tracking-[-0.01em] md:text-[22px] md:leading-[24.2px] lg:w-[35%] lg:shrink-0 lg:text-[28px] lg:leading-[30.8px]">
+                        {row.activity.title}
+                      </h3>
+                      <div class="flex flex-1 flex-col gap-[5px] md:max-w-[400px] md:gap-[10px] lg:max-w-none">
+                        <p class="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+                          {row.activity.tagline}
+                        </p>
+                        <p class="text-cream-4 font-sans text-[12px] leading-[16.8px] font-normal tracking-[-0.04em] lg:text-[14px] lg:leading-[19.6px]">
+                          {row.activity.description}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              )
+            )
+          }
+        </div>
+      </section>
+
+      <section class="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col gap-[36px] md:gap-[50px]"
+        >
+          <header class="flex max-w-[740px] flex-col gap-[14px]">
+            <p
+              class="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {itinerariesMeta.eyebrow}
+            </p>
+            <BlurWords
+              as="h2"
+              text={itinerariesMeta.heading}
+              class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+            <p
+              class="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              {itinerariesMeta.intro}
+            </p>
+          </header>
+
+          <div class="border-ink/15 divide-ink/15 divide-y border-t border-b">
+            {
+              itineraries.map((guide) => (
+                <article class="grid grid-cols-1 items-baseline gap-[12px] py-[26px] md:grid-cols-[5fr_5fr_auto] md:gap-[40px] md:py-[32px]">
+                  <div class="flex flex-col gap-[6px]">
+                    <p class="text-cream-4 font-sans text-[11px] font-semibold tracking-[0.06em] uppercase">
+                      {guide.distance}
+                    </p>
+                    <h3 class="text-ink font-serif text-[26px] leading-[1.08] font-normal md:text-[32px]">
+                      {guide.title}
+                    </h3>
+                  </div>
+                  <p class="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] lg:text-[15px]">
+                    {guide.summary}
+                  </p>
+                  <a
+                    href={localizedPath(locale, `/activities/${guide.slug}`)}
+                    class="text-ink inline-block w-fit shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[14px]"
+                  >
+                    <MxpSlideUnderline>
+                      {isEn ? 'Read itinerary' : 'Lire le guide'}
+                    </MxpSlideUnderline>
+                  </a>
+                </article>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <ReserveSection locale={locale} />
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

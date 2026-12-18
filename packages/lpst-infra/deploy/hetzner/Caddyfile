@@ -1,3 +1,7 @@
+# Public web apps (`lepetitsaintthomas.com`, `admin.lepetitsaintthomas.com`,
+# `leclosdupetitsaintthomas.com`) are served directly by Cloudflare Workers via
+# Alchemy (`packages/lpst-infra/src/workers.stack.ts`). Hetzner Caddy proxies
+# the API backend, read-only menu assets, and legacy www/domain redirects.
 (security_headers) {
 	header {
 		X-Content-Type-Options nosniff
@@ -6,18 +10,6 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
-}
-
-lepetitsaintthomas.com {
-	import security_headers
-	# Next.js retains /admin(/:path*) redirects, including query strings.
-	reverse_proxy 127.0.0.1:3000
-}
-
-admin.lepetitsaintthomas.com {
-	import security_headers
-	header X-Robots-Tag "noindex, nofollow"
-	reverse_proxy 127.0.0.1:3001
 }
 
 api.lepetitsaintthomas.com {
@@ -43,11 +35,6 @@ assets.lepetitsaintthomas.com {
 	handle {
 		respond 404
 	}
-}
-
-leclosdupetitsaintthomas.com {
-	import security_headers
-	reverse_proxy 127.0.0.1:3002
 }
 
 www.lepetitsaintthomas.com restaurant-petit-st-thomas.com www.restaurant-petit-st-thomas.com {

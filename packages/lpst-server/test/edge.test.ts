@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
@@ -8,13 +8,11 @@ const KEY = 'a'.repeat(64);
 let app: TestApp;
 
 beforeAll(() => {
-  vi.stubEnv('GIFT_CARD_API_KEY', KEY);
-  app = startApp();
+  app = startApp({ env: { GIFT_CARD_API_KEY: KEY } });
 });
 
 afterAll(async () => {
   await app.dispose();
-  vi.unstubAllEnvs();
 });
 
 beforeEach(async () => {
@@ -45,6 +43,38 @@ test('gift cards are numbered per payment day, in UTC', async () => {
   await expect((await paid('17:00:00 Dec 03, 2025 PST')).json()).resolves.toEqual({
     giftId: 'D04122025-1',
   });
+});
+
+const isGiftCardAnswer = (value: unknown): value is { readonly giftId: string } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'giftId' in value &&
+  typeof value.giftId === 'string';
+
+test('concurrent same-day gift-card purchases serialize via advisory lock without unique-constraint 500s', async () => {
+  const responses = await Promise.all(
+    Array.from({ length: 5 }, (_, index) => paid(`0${index + 1}:15:00 Jun 12, 2026 PST`))
+  );
+
+  expect(responses.map((response) => response.status)).toEqual([201, 201, 201, 201, 201]);
+
+  const issuedIds = (
+    await Promise.all(
+      responses.map(async (response) => {
+        const body: unknown = await response.json();
+
+        return isGiftCardAnswer(body) ? body.giftId : '';
+      })
+    )
+  ).toSorted();
+
+  expect(issuedIds).toEqual([
+    'D12062026-1',
+    'D12062026-2',
+    'D12062026-3',
+    'D12062026-4',
+    'D12062026-5',
+  ]);
 });
 
 test("Make's whole IPN is accepted in place of the date", async () => {
@@ -120,6 +150,21 @@ test('known sites get credentialed CORS; others are refused', async () => {
   const read = await app.request('/menu/public', { headers: { origin: admin } });
 
   expect(read.headers.get('access-control-allow-origin')).toBe(admin);
+
+  for (const localAdmin of ['http://localhost:3001', 'http://127.0.0.1:3001']) {
+    const devPreflight = await app.request('/auth/get-session', {
+      headers: {
+        'access-control-request-headers': 'content-type',
+        'access-control-request-method': 'GET',
+        origin: localAdmin,
+      },
+      method: 'OPTIONS',
+    });
+
+    expect(devPreflight.status).toBe(204);
+    expect(devPreflight.headers.get('access-control-allow-origin')).toBe(localAdmin);
+    expect(devPreflight.headers.get('access-control-allow-credentials')).toBe('true');
+  }
 
   const foreign = await app.request('/menu/public', {
     headers: { origin: 'https://evil.example' },

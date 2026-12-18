@@ -36,14 +36,14 @@ const fixture = (t, marker = '1999994600\n') => {
     writeFileSync(join(root, 'state/last-backup-success'), marker);
   }
 
-  executable(join(root, 'bin/date'), 'printf "2000000000\\n"');
+  executable(join(root, 'bin/date'), String.raw`printf "2000000000\n"`);
   executable(
     join(root, 'bin/df'),
     'printf "Use%%\\n%s%%\\n" "${DISK_USAGE:-84}"'
   );
   executable(
     join(root, 'bin/free'),
-    'printf "Mem: available fixture\\nSwap: fixture\\n"'
+    String.raw`printf "Mem: available fixture\nSwap: fixture\n"`
   );
   executable(
     join(root, 'bin/curl'),
@@ -80,7 +80,7 @@ test('healthy host accepts a backup exactly 90 minutes old and reports memory an
   assert.match(result.stdout, /Swap:/u);
   assert.deepEqual(
     readFileSync(join(f.root, 'checks'), 'utf-8').trim().split('\n').toSorted(),
-    ['admin', 'backend', 'housing', 'restaurant']
+    ['backend']
   );
 });
 
@@ -109,14 +109,14 @@ test('unreadable filesystem measurement fails closed', (t) => {
   assert.notEqual(result.status, 0);
 });
 
-test('an unavailable service fails monitoring while the other services are still checked', (t) => {
+test('an unavailable backend service fails monitoring', (t) => {
   const f = fixture(t);
-  const result = f.run({ FAILED_SERVICE: 'admin' });
+  const result = f.run({ FAILED_SERVICE: 'backend' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /admin/iu);
+  assert.match(result.stderr, /backend/iu);
   assert.deepEqual(
     readFileSync(join(f.root, 'checks'), 'utf-8').trim().split('\n').toSorted(),
-    ['admin', 'backend', 'housing', 'restaurant']
+    ['backend']
   );
 });
 
@@ -131,7 +131,7 @@ test('fresh backup and healthy liveness cannot conceal a database failure', (t) 
         .trim()
         .split('\n')
         .toSorted(),
-      ['admin', 'backend', 'housing', 'restaurant']
+      ['backend']
     );
   }
 });

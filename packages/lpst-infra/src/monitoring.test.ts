@@ -5,6 +5,13 @@ import { parse } from 'yaml';
 
 import { baseConfig, publicKey, runStack } from '../test-support/stack.js';
 
+const isCloudInit = (value: unknown): value is { packages: string[]; ssh_pwauth: boolean } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'packages' in value &&
+  Array.isArray(value.packages) &&
+  'ssh_pwauth' in value;
+
 const enabled = {
   ...baseConfig,
   monitoring: { enabled: true, sshPublicKey: publicKey(2) },
@@ -49,7 +56,9 @@ test('protected CX23 preserves every adopted production input', () => {
   assert.equal(b.resources.filter((r) => r.type.includes('command:')).length, 0);
   const { userData } = server.inputs;
   assert.doesNotMatch(userData, /PRIVATE KEY|PASSWORD_SENTINEL|BOT_TOKEN_SENTINEL/u);
-  const cloud = parse(userData);
+  const parsed: unknown = parse(userData);
+  assert.ok(isCloudInit(parsed), 'monitoring cloud-init must include packages and ssh_pwauth');
+  const cloud = parsed;
   assert.equal(cloud.ssh_pwauth, false);
   assert.ok(cloud.packages.includes('sqlite3'));
   assert.ok(cloud.packages.includes('age'));

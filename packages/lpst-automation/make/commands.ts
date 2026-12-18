@@ -1,12 +1,12 @@
 // What make:pull, make:check and make:push decide, apart from the command
 // line and the terminal: each reads Make through MakeClient and the
 // committed fixture through Fixtures, and answers what it found.
-import { Data, Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 
 import { MakeClient } from './client.ts';
 import { compile } from './compile.ts';
 import type { Scenario } from './compile.ts';
-import { diff } from './diff.ts';
+import { ChangeSchema, diff } from './diff.ts';
 import type { Change } from './diff.ts';
 import { Fixtures, toFixture } from './fixture.ts';
 import type { Fixture } from './fixture.ts';
@@ -14,22 +14,24 @@ import { stripSamples } from './live.ts';
 import type { LiveScenario } from './live.ts';
 
 /** make:check: Make no longer matches the TypeScript. */
-export class LiveDiffersFromSource extends Data.TaggedError(
-  'LiveDiffersFromSource'
-)<{
-  readonly scenarioId: number;
+export class LiveDiffersFromSource extends Schema.TaggedError<
+  LiveDiffersFromSource,
+  { readonly brand: unique symbol }
+>()('LiveDiffersFromSource', {
   /** From Make to the TypeScript. */
-  readonly changes: readonly Change[];
-}> {}
+  changes: Schema.Array(ChangeSchema),
+  scenarioId: Schema.Finite,
+}) {}
 
 /** make:push --apply: Make was edited since the fixture was last written. */
-export class LiveEditedSinceFixture extends Data.TaggedError(
-  'LiveEditedSinceFixture'
-)<{
-  readonly scenarioId: number;
+export class LiveEditedSinceFixture extends Schema.TaggedError<
+  LiveEditedSinceFixture,
+  { readonly brand: unique symbol }
+>()('LiveEditedSinceFixture', {
   /** From the fixture to Make. */
-  readonly changes: readonly Change[];
-}> {}
+  changes: Schema.Array(ChangeSchema),
+  scenarioId: Schema.Finite,
+}) {}
 
 const readLive = Effect.fn('readLive')(function* readLive(scenario: Scenario) {
   const make = yield* MakeClient;

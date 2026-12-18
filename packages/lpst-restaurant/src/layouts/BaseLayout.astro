@@ -1,0 +1,219 @@
+---
+import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
+import { toMarkdownUrl } from 'lpst-web-server/markdown';
+import { serializeJsonLd } from 'lpst-web-server/seo';
+import type { JsonLdData, JsonLdGraph } from 'lpst-web-server/seo';
+
+import { AnnouncementModal } from '@/components/announcement-modal';
+import SiteFooter from '@/components/astro/SiteFooter.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { CookieConsentBanner } from '@/components/cookie-consent';
+import type { RestaurantSeoMetadata } from '@/config/seo';
+import { GOOGLE_SITE_VERIFICATION, SITE_NAME } from '@/config/site';
+import type { Locale } from '@/i18n/routing';
+import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
+import { resolveRestaurantRuntimeConfig } from '@/server/runtime';
+
+import '@/styles/globals.css';
+
+interface Props {
+  readonly chrome?: boolean;
+  readonly jsonLd?: JsonLdData | JsonLdGraph;
+  readonly locale: Locale;
+  readonly preloadImage?: {
+    readonly rawUrl?: boolean;
+    readonly sizes?: string;
+    readonly src: string;
+  };
+  readonly seo: RestaurantSeoMetadata;
+}
+
+const { chrome = true, jsonLd, locale, preloadImage, seo } = Astro.props;
+const runtimeConfig = await resolveRestaurantRuntimeConfig(Astro.locals);
+const isNoIndex = seo.noIndex === true;
+
+const allJsonLd: readonly (JsonLdData | JsonLdGraph)[] =
+  isNoIndex || jsonLd === undefined
+    ? []
+    : Array.isArray(jsonLd)
+      ? jsonLd
+      : [jsonLd];
+
+const preloadMeta =
+  preloadImage && !preloadImage.rawUrl
+    ? getImageMeta(preloadImage.src)
+    : undefined;
+const preloadAvifSrcSet =
+  preloadMeta?.avif && preloadMeta.avif.length > 0
+    ? formatSrcSet(preloadMeta.avif)
+    : undefined;
+
+const publicRuntimeConfig = {
+  apiUrl: runtimeConfig.apiUrl,
+  ...(runtimeConfig.analyticsId ? { gaId: runtimeConfig.analyticsId } : {}),
+  ...(runtimeConfig.turnstileSiteKey
+    ? { turnstileSiteKey: runtimeConfig.turnstileSiteKey }
+    : {}),
+};
+
+const serializedPublicConfig = serializeJsonLd(publicRuntimeConfig);
+const currentPathname = Astro.url.pathname;
+const markdownAlternateUrl = isNoIndex ? undefined : toMarkdownUrl(seo.canonical);
+const robotsContent = isNoIndex
+  ? 'noindex, nofollow'
+  : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#c25e1c" />
+    <meta name="application-name" content={SITE_NAME} />
+    <meta name="robots" content={robotsContent} />
+    <meta
+      name="google-site-verification"
+      content={GOOGLE_SITE_VERIFICATION}
+    />
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    {
+      !isNoIndex ? (
+        <>
+          <link rel="canonical" href={seo.canonical} />
+          {Object.entries(seo.hreflang).map(([hreflang, href]) => (
+            <link rel="alternate" hreflang={hreflang} href={href} />
+          ))}
+          {markdownAlternateUrl ? (
+            <link
+              rel="alternate"
+              type="text/markdown"
+              href={markdownAlternateUrl}
+              title={seo.title}
+            />
+          ) : null}
+        </>
+      ) : null
+    }
+
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={seo.description} />
+    <meta property="og:type" content="website" />
+    {!isNoIndex ? <meta property="og:url" content={seo.canonical} /> : null}
+    <meta property="og:site_name" content={seo.siteName} />
+    <meta property="og:locale" content={seo.ogLocale} />
+    <meta property="og:locale:alternate" content={seo.alternateOgLocale} />
+    <meta property="og:image" content={seo.image} />
+    <meta property="og:image:type" content={seo.imageType} />
+    <meta property="og:image:width" content={String(seo.imageWidth)} />
+    <meta property="og:image:height" content={String(seo.imageHeight)} />
+    <meta property="og:image:alt" content={seo.imageAlt} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={seo.title} />
+    <meta name="twitter:description" content={seo.description} />
+    <meta name="twitter:image" content={seo.image} />
+    <meta name="twitter:image:alt" content={seo.imageAlt} />
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    {
+      preloadImage ? (
+        preloadAvifSrcSet ? (
+          <link
+            rel="preload"
+            as="image"
+            type="image/avif"
+            imagesrcset={preloadAvifSrcSet}
+            imagesizes={preloadImage.sizes ?? '100vw'}
+            fetchpriority="high"
+          />
+        ) : (
+          <link
+            rel="preload"
+            as="image"
+            href={preloadImage.src}
+            fetchpriority="high"
+          />
+        )
+      ) : null
+    }
+
+    <Font
+      cssVariable="--font-goudy-loaded"
+      preload={[{ style: 'italic', subset: 'latin', weight: 400 }]}
+    />
+    <Font
+      cssVariable="--font-barlow-loaded"
+      preload={[{ style: 'normal', subset: 'latin', weight: 400 }]}
+    />
+
+    <ClientRouter />
+
+    <noscript>
+      <style>
+        [data-reveal],
+        [data-reveal] [data-blur-word],
+        [data-reveal] [data-stagger-item] {
+          opacity: 1 !important;
+          filter: none !important;
+          transform: none !important;
+          transition: none !important;
+        }
+      </style>
+    </noscript>
+
+    <script
+      is:inline
+      set:html={`window.__LPST_PUBLIC_CONFIG__=${serializedPublicConfig};`}
+    />
+
+    {
+      allJsonLd.map((entry) => (
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={serializeJsonLd(entry)}
+        />
+      ))
+    }
+  </head>
+  <body
+    class="app-shell"
+    style="-webkit-tap-highlight-color: transparent;"
+  >
+    {
+      chrome ? (
+        <>
+          <SiteNav locale={locale} pathname={currentPathname} />
+          <main>
+            <slot />
+          </main>
+          <SiteFooter locale={locale} />
+          <CookieConsentBanner
+            client:idle
+            locale={locale}
+            measurementId={runtimeConfig.analyticsId}
+          />
+          <AnnouncementModal client:idle locale={locale} />
+        </>
+      ) : (
+        <slot />
+      )
+    }
+
+    <script>
+      import { installRestaurantMotionRuntime } from '@/lib/motion-runtime';
+
+      installRestaurantMotionRuntime();
+    </script>
+  </body>
+</html>

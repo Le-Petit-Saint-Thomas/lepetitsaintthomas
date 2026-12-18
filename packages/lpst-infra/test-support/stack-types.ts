@@ -104,7 +104,7 @@ interface ResourceInputs {
     phase: string;
     rules: {
       action: string;
-      actionParameters?: { cache?: boolean; edgeTtl?: { mode: string } };
+      actionParameters?: { cache?: boolean; edgeTtl?: { mode: string }; phases?: string[] };
       expression: string;
       ratelimit?: { requestsPerPeriod: number };
     }[];

@@ -56,7 +56,7 @@ describe('rejects incomplete, malformed and unsafe stack input before registerin
   ];
 
   for (const [name, config, expected] of cases) {
-    test(`${name}`, () => {
+    test(name, () => {
       const result = run(config);
       assert.notEqual(result.status, 0, `${name} must fail before provider registration`);
       assert.match(result.stderr, expected);

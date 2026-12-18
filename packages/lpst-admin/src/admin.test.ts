@@ -1,0 +1,1534 @@
+import { describe, expect, test } from 'bun:test';
+
+import * as Cause from 'effect/Cause';
+import * as Deferred from 'effect/Deferred';
+import * as Duration from 'effect/Duration';
+import * as Effect from 'effect/Effect';
+import * as Exit from 'effect/Exit';
+import { HttpClient, HttpClientResponse } from 'effect/http';
+import * as Layer from 'effect/Layer';
+import * as Option from 'effect/Option';
+import * as Schema from 'effect/Schema';
+import { Router } from 'effect/ui';
+import type { MessageLog } from 'effect/ui';
+import { HtmlServer } from 'effect/ui/html';
+import { HtmlLocator, HtmlPlay, TestHtmlHost } from 'effect/ui/html/testing';
+import { Locator, TestHost } from 'effect/ui/testing';
+
+import {
+  AdminApiError,
+  AdminBackend,
+  makeLiveAdminBackend,
+} from './api/AdminBackend.ts';
+import type { AdminBackendService } from './api/AdminBackend.ts';
+import { AdminApp } from './App.ts';
+import { AdminCommandsLive, SignOutCommand } from './app/AdminCommands.ts';
+import {
+  epochMillisToIsoDay,
+  formatFrenchDateTime,
+  formatFrenchLongDay,
+  groupIntoPeriods,
+  isNextDay,
+  isoDayOf,
+} from './domain/models.ts';
+import type {
+  AdminUser,
+  Announcement,
+  BlockedDate,
+  Booking,
+  Menu,
+} from './domain/models.ts';
+import { AdminRoute } from './routes.ts';
+import { parsePreviewBlocks } from './views/AnnouncementView.ts';
+import { handleAdminWorkerRequest } from './worker.ts';
+
+const SAMPLE_USER: AdminUser = {
+  displayName: 'David Bourmaud',
+  email: 'david@lepetitsaintthomas.com',
+  firstName: 'David',
+  id: 'user_1',
+  lastName: 'Bourmaud',
+  picture: null,
+};
+
+interface SampleBackendOptions {
+  readonly authenticated?: boolean;
+  readonly overrides?: Partial<AdminBackendService>;
+}
+
+const makeSampleBackend = (
+  options?: SampleBackendOptions
+): AdminBackendService => {
+  const authenticated = options?.authenticated ?? true;
+  let menus: Menu[] = [
+    {
+      createdAt: '2026-06-01T10:00:00.000Z',
+      id: 'm1',
+      isActive: true,
+      name: 'Menu de saison',
+      pdfUrl: 'https://assets.lepetitsaintthomas.com/menus/menu.pdf',
+      type: 'menu',
+      updatedAt: '2026-06-02T10:00:00.000Z',
+    },
+    {
+      createdAt: null,
+      id: null,
+      isActive: false,
+      name: 'Noël',
+      pdfUrl: null,
+      type: 'christmas',
+      updatedAt: null,
+    },
+  ];
+  let announcement: Announcement = {
+    content: '<p>Ouvert tout le week-end.</p>',
+    id: 'a1',
+    isActive: true,
+    title: 'Menu de printemps',
+    updatedAt: '2026-06-02T10:00:00.000Z',
+  };
+  let blockedDates: BlockedDate[] = [
+    { date: '2026-08-15', reason: 'Congés annuels' },
+    { date: '2026-08-16', reason: 'Congés annuels' },
+  ];
+  const bookings: Booking[] = [
+    {
+      arrivalDate: '2026-07-10T12:15:00.000Z',
+      category: 'RESTAURANT',
+      comment: 'Terrasse si possible',
+      createdAt: '2026-06-01T09:00:00.000Z',
+      email: 'alice@example.com',
+      firstName: 'Alice',
+      id: 'b1',
+      lastName: 'Dupont',
+      phone: '0612345678',
+      seats: 4,
+      updatedAt: '2026-06-01T09:00:00.000Z',
+    },
+    {
+      arrivalDate: '2026-09-20T18:00:00.000Z',
+      category: 'CATERING',
+      createdAt: '2026-06-02T11:30:00.000Z',
+      email: 'marc@example.com',
+      firstName: 'Marc',
+      id: 'b2',
+      lastName: 'Leroy',
+      phone: '0698765432',
+      seats: 80,
+      updatedAt: '2026-06-02T11:30:00.000Z',
+    },
+    {
+      arrivalDate: '2026-07-10T17:30:00.000Z',
+      category: 'WINEBAR',
+      comment: 'Dégustation au comptoir',
+      createdAt: '2026-07-10T22:30:00.000Z',
+      email: 'claire@example.com',
+      firstName: 'Claire',
+      id: 'b3',
+      lastName: 'Moreau',
+      phone: '0611223344',
+      seats: 2,
+      updatedAt: '2026-07-10T22:30:00.000Z',
+    },
+  ];
+
+  return {
+    blockDates: (input) => {
+      if (input.date !== undefined) {
+        blockedDates = [
+          ...blockedDates,
+          { date: input.date, reason: input.reason ?? null },
+        ];
+
+        return Effect.succeed({ count: 1 });
+      }
+
+      if (input.from !== undefined && input.to !== undefined) {
+        blockedDates = [
+          ...blockedDates,
+          { date: input.from, reason: input.reason ?? null },
+          { date: input.to, reason: input.reason ?? null },
+        ];
+
+        return Effect.succeed({ count: 2 });
+      }
+
+      return Effect.succeed({ count: 0 });
+    },
+    deleteMenu: (type) => {
+      menus = menus.map((item) =>
+        item.type === type ? { ...item, isActive: false, pdfUrl: null } : item
+      );
+
+      return Effect.void;
+    },
+    exportBookingEmailsCsv: Effect.void,
+    fetchAnnouncement: Effect.sync(() => announcement),
+    fetchBlockedDates: () => Effect.sync(() => ({ blockedDates })),
+    fetchBookings: (pageNumber, pageSize) =>
+      Effect.succeed({
+        bookings,
+        count: bookings.length,
+        pageNumber,
+        pageSize,
+      }),
+    fetchMenus: Effect.sync(() => menus),
+    getSession: Effect.sync(() => (authenticated ? SAMPLE_USER : null)),
+    loginWithGoogle: Effect.void,
+    loginWithPasskey: Effect.succeed(authenticated),
+    logout: Effect.void,
+    registerPasskey: Effect.succeed(true),
+    toggleAnnouncement: Effect.sync(() => {
+      announcement = { ...announcement, isActive: !announcement.isActive };
+
+      return announcement;
+    }),
+    toggleMenuActive: (type) => {
+      let updated: Menu = {
+        createdAt: '2026-04-01T10:00:00.000Z',
+        id: 'menu-fallback',
+        isActive: false,
+        name: 'Menu',
+        pdfUrl: null,
+        type,
+        updatedAt: '2026-04-01T10:00:00.000Z',
+      };
+      menus = menus.map((item) => {
+        if (item.type === type) {
+          updated = { ...item, isActive: !item.isActive };
+
+          return updated;
+        }
+
+        return item;
+      });
+
+      return Effect.succeed(updated);
+    },
+    unblockDates: (dates) => {
+      const toRemove = new Set(dates);
+      blockedDates = blockedDates.filter((entry) => !toRemove.has(entry.date));
+
+      return Effect.void;
+    },
+    updateAnnouncement: (title, content, isActive) => {
+      announcement = { ...announcement, content, isActive, title };
+
+      return Effect.succeed(announcement);
+    },
+    uploadMenuPdf: (type, _file, isActive) => {
+      let updated: Menu = {
+        createdAt: '2026-04-01T10:00:00.000Z',
+        id: 'menu-fallback',
+        isActive,
+        name: 'Menu',
+        pdfUrl: `https://assets.lepetitsaintthomas.com/menus/${type}.pdf`,
+        type,
+        updatedAt: '2026-04-01T10:00:00.000Z',
+      };
+      menus = menus.map((item) => {
+        if (item.type === type) {
+          updated = {
+            ...item,
+            isActive,
+            pdfUrl: `https://assets.lepetitsaintthomas.com/menus/${type}.pdf`,
+          };
+
+          return updated;
+        }
+
+        return item;
+      });
+
+      return Effect.succeed(updated);
+    },
+    ...options?.overrides,
+  };
+};
+
+const requireModel = <T>(model: T | undefined): T => {
+  expect(model).toBeDefined();
+
+  if (model === undefined) {
+    throw new Error('Expected mounted admin model');
+  }
+
+  return model;
+};
+
+const TaggedMessageSchema = Schema.Struct({
+  _tag: Schema.String,
+});
+
+const hasHandledMessage = (
+  entries: readonly MessageLog.Entry[],
+  tag: string
+): boolean =>
+  entries.some((entry) => {
+    if (entry._tag !== 'Update') {
+      return false;
+    }
+
+    const parsed = Schema.decodeUnknownOption(TaggedMessageSchema)(
+      entry.message
+    );
+
+    return Option.isSome(parsed) && parsed.value._tag === tag;
+  });
+
+const makeTestLayer = (url: string, options?: SampleBackendOptions) =>
+  Layer.mergeAll(
+    TestHost.layer(),
+    TestHtmlHost.layer(),
+    Router.memory({ routes: AdminRoute, url }),
+    AdminCommandsLive.pipe(
+      Layer.provide(Layer.succeed(AdminBackend, makeSampleBackend(options)))
+    )
+  );
+
+describe('lpst-admin Effect UI application', () => {
+  test('renders unauthenticated login screen with Google + Passkey and auth_failed notice', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testLogin() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Home({ search: { error: 'auth_failed' } }),
+          });
+
+          yield* play.expect(Locator.text('Administration')).toExist();
+          yield* play
+            .expect(
+              Locator.text(
+                'Authentification échouée. Seules les adresses email @lepetitsaintthomas.com sont autorisées.'
+              )
+            )
+            .toExist();
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+            )
+            .toExist();
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: "Utiliser une clé d'accès" })
+            )
+            .toExist();
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/?error=auth_failed', { authenticated: false })
+        )
+      )
+    );
+  });
+
+  test('renders authenticated dashboard, navigates to menus, and deletes a menu via confirm dialog', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testMenus() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* play.expect(Locator.text('Gestion des Menus')).toExist();
+          yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+
+          yield* play.click(HtmlLocator.role('button', { name: 'Supprimer' }));
+          yield* play.expect(Locator.text('Supprimer le menu')).toExist();
+
+          yield* play.click(
+            Locator.make('confirm delete button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Supprimer' })
+              ).slice(1, 2)
+            )
+          );
+          yield* play.expect(Locator.text('Menu supprimé')).toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/menus')))
+    );
+  });
+
+  test('announcement view edits title/content, inserts toolbar snippet, and saves', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testAnnouncement() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Announcement(),
+          });
+
+          yield* play.expect(Locator.text('Annonce Popup')).toExist();
+          yield* play.expect(Locator.text('Menu de printemps')).toExist();
+          yield* play
+            .expect(Locator.text('Ouvert tout le week-end.'))
+            .toExist();
+
+          yield* play.click(HtmlLocator.role('button', { name: 'Titre 2' }));
+          yield* play.click(HtmlLocator.role('button', { name: 'Gras' }));
+          yield* play.click(HtmlLocator.role('button', { name: 'Italique' }));
+          yield* play.click(HtmlLocator.role('button', { name: 'Lien' }));
+
+          yield* play.expect(Locator.text('Sous-titre')).toExist();
+          yield* play.expect(Locator.text('texte en gras')).toExist();
+          yield* play.expect(Locator.text('texte en italique')).toExist();
+          yield* play
+            .expect(HtmlLocator.role('link', { name: 'En savoir plus' }))
+            .toExist();
+
+          yield* play.click(
+            HtmlLocator.role('button', { name: 'Enregistrer' })
+          );
+          yield* play.expect(Locator.text('Annonce mise à jour')).toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/announcement')))
+    );
+  });
+
+  test('parsePreviewBlocks preserves loose inline snippets around blocks and strips unsafe link protocols', () => {
+    const blocks = parsePreviewBlocks(
+      [
+        '<strong>Intro</strong>',
+        '<p>Ouvert tout le week-end.</p>',
+        '<em>Note intermédiaire</em>',
+        '<h2>Horaires</h2>',
+        '<strong>texte en gras</strong>',
+        '<a href="https://lepetitsaintthomas.com">En savoir plus</a>',
+        '<a href="javascript:alert(1)">Lien ignoré</a>',
+      ].join('\n')
+    );
+
+    expect(blocks).toEqual([
+      {
+        kind: 'p',
+        nodes: [{ kind: 'strong', text: 'Intro' }],
+      },
+      {
+        kind: 'p',
+        nodes: [{ kind: 'text', text: 'Ouvert tout le week-end.' }],
+      },
+      {
+        kind: 'p',
+        nodes: [{ kind: 'em', text: 'Note intermédiaire' }],
+      },
+      {
+        kind: 'h2',
+        nodes: [{ kind: 'text', text: 'Horaires' }],
+      },
+      {
+        kind: 'p',
+        nodes: [
+          { kind: 'strong', text: 'texte en gras' },
+          { kind: 'text', text: ' ' },
+          {
+            href: 'https://lepetitsaintthomas.com',
+            kind: 'link',
+            text: 'En savoir plus',
+          },
+          { kind: 'text', text: ' Lien ignoré' },
+        ],
+      },
+    ]);
+  });
+
+  test('bookings view renders rows in Europe/Paris time and filters all categories including WINEBAR', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testBookings() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Bookings(),
+          });
+
+          yield* play.expect(Locator.text('Alice Dupont')).toExist();
+          yield* play.expect(Locator.text('Marc Leroy')).toExist();
+          yield* play.expect(Locator.text('Claire Moreau')).toExist();
+          // 17:30 UTC in July is 19:30 Europe/Paris (CEST, UTC+2).
+          yield* play.expect(Locator.text('10 juillet 2026 à 19:30')).toExist();
+
+          yield* play.change(
+            HtmlLocator.role('combobox', { name: 'Catégorie' }),
+            'WINEBAR'
+          );
+          yield* play.expect(Locator.text('Claire Moreau')).toExist();
+          yield* play.expect(Locator.text('Alice Dupont')).toBeAbsent();
+          yield* play.expect(Locator.text('Marc Leroy')).toBeAbsent();
+
+          yield* play.change(
+            HtmlLocator.role('combobox', { name: 'Catégorie' }),
+            'CATERING'
+          );
+          yield* play.expect(Locator.text('Marc Leroy')).toExist();
+          yield* play.expect(Locator.text('Alice Dupont')).toBeAbsent();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/bookings')))
+    );
+  });
+
+  test('Escape closes confirmation modals cleanly', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testEscapeModal() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* play.click(HtmlLocator.role('button', { name: 'Supprimer' }));
+          yield* play.expect(Locator.text('Supprimer le menu')).toExist();
+
+          yield* play.press('Escape');
+          yield* play.expect(Locator.text('Supprimer le menu')).toBeAbsent();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/menus')))
+    );
+  });
+
+  test('availability view groups consecutive blocked days into periods and unblocks them', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testAvailability() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Availability(),
+          });
+
+          yield* play.expect(Locator.text('Disponibilités')).toExist();
+          yield* play
+            .expect(Locator.text('2 jours · Congés annuels'))
+            .toExist();
+
+          yield* play.click(
+            HtmlLocator.role('button', { name: 'Débloquer la période' })
+          );
+          yield* play.expect(Locator.text('Débloquer la période ?')).toExist();
+          yield* play.click(
+            Locator.make('confirm unblock period button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Débloquer la période' })
+              ).slice(1, 2)
+            )
+          );
+          yield* play.expect(Locator.text('Période débloquée')).toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/availability')))
+    );
+  });
+
+  test('property switcher displays coming soon for Le Clos and sign out returns to login', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testShellActions() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Home({ search: {} }),
+          });
+
+          yield* play.expect(Locator.text('Le Petit Saint Thomas')).toExist();
+
+          yield* play.change(
+            Locator.make('desktop property selector', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('combobox', { name: 'Établissement' })
+              ).slice(0, 1)
+            ),
+            'leclos'
+          );
+          yield* play.expect(Locator.text('Bientôt disponible')).toExist();
+          yield* play
+            .expect(Locator.text('Le Clos du Petit Saint Thomas'))
+            .toExist();
+
+          yield* play.click(
+            Locator.make('desktop sign out button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Déconnexion' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+            )
+            .toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/')))
+    );
+  });
+
+  test('failed sign out keeps user authenticated and shows an error toast', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testSignOutFailure() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* play.expect(Locator.text('Gestion des Menus')).toExist();
+          yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop sign out button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Déconnexion' })
+              ).slice(0, 1)
+            )
+          );
+
+          yield* play.expect(Locator.text('Déconnexion impossible')).toExist();
+          yield* play.expect(Locator.text('Gestion des Menus')).toExist();
+          yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+            )
+            .toBeAbsent();
+          const model = requireModel(play.root.model());
+
+          expect(model.authStatus).toBe('authenticated');
+          expect(model.user?.email).toBe(SAMPLE_USER.email);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/menus', {
+            overrides: {
+              logout: Effect.fail(
+                new AdminApiError({
+                  message: 'Déconnexion impossible',
+                  status: 503,
+                })
+              ),
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('failed sign out without an error detail uses the default French error toast', async () => {
+    const nullErrorSignOutLayer = Layer.mergeAll(
+      TestHost.layer(),
+      TestHtmlHost.layer(),
+      Router.memory({ routes: AdminRoute, url: '/menus' }),
+      AdminCommandsLive.pipe(
+        Layer.provide(Layer.succeed(AdminBackend, makeSampleBackend()))
+      ),
+      SignOutCommand.toLayer(
+        Effect.succeed(() => Effect.succeed({ error: null, ok: false }))
+      )
+    );
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testSignOutDefaultError() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* play.expect(Locator.text('Gestion des Menus')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop sign out button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Déconnexion' })
+              ).slice(0, 1)
+            )
+          );
+
+          yield* play
+            .expect(Locator.text('Erreur lors de la déconnexion'))
+            .toExist();
+          const model = requireModel(play.root.model());
+
+          expect(model.authStatus).toBe('authenticated');
+          expect(model.user?.email).toBe(SAMPLE_USER.email);
+        })
+      ).pipe(Effect.provide(nullErrorSignOutLayer))
+    );
+  });
+
+  test('successful sign out clears cached private admin state, drafts, and confirm modals', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testSignOutClearsPrivateState() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Announcement(),
+          });
+
+          yield* play.expect(Locator.text('Annonce Popup')).toExist();
+          yield* play.type(
+            Locator.attr('id', 'announcement-title'),
+            'Brouillon confidentiel'
+          );
+          yield* play.type(
+            Locator.attr('id', 'announcement-content'),
+            '<p>Contenu privé</p>'
+          );
+
+          yield* play.click(
+            Locator.make('desktop bookings nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Réservations' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play.expect(Locator.text('Alice Dupont')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop availability nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Disponibilités' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play
+            .expect(Locator.text('2 jours · Congés annuels'))
+            .toExist();
+
+          yield* play.click(
+            Locator.make('desktop menus nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Menus' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+          yield* play.click(HtmlLocator.role('button', { name: 'Supprimer' }));
+          yield* play.expect(Locator.text('Supprimer le menu')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop sign out button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Déconnexion' })
+              ).slice(0, 1)
+            )
+          );
+
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+            )
+            .toExist();
+          yield* play.expect(Locator.text('Supprimer le menu')).toBeAbsent();
+
+          const model = requireModel(play.root.model());
+
+          expect(model.authStatus).toBe('unauthenticated');
+          expect(model.user).toBeNull();
+          expect(model.route._tag).toBe('Home');
+          expect(model.menus).toEqual([]);
+          expect(model.bookings).toEqual([]);
+          expect(model.bookingsTotal).toBe(0);
+          expect(model.announcement).toBeNull();
+          expect(model.announcementTitleDraft).toBe('');
+          expect(model.announcementContentDraft).toBe('');
+          expect(model.announcementIsActiveDraft).toBe(false);
+          expect(model.blockedDates).toEqual([]);
+          expect(model.confirmDeleteMenuType).toBeNull();
+          expect(model.confirmUnblockPeriod).toBeNull();
+          expect(model.toasts).toEqual([]);
+          expect(model.mobileDrawerOpen).toBe(false);
+        })
+      ).pipe(Effect.provide(makeTestLayer('/announcement')))
+    );
+  });
+
+  test('in-flight route loads that resolve after sign out do not repopulate private state', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testLateLoadIgnoredAfterSignOut() {
+        const gate = yield* Deferred.make<void>();
+        const base = makeSampleBackend();
+        const layer = makeTestLayer('/menus', {
+          overrides: {
+            fetchMenus: Deferred.await(gate).pipe(
+              Effect.andThen(base.fetchMenus)
+            ),
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveSignOutDuringLoad() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.Menus(),
+            });
+
+            yield* play
+              .expect(Locator.attr('aria-label', 'Chargement'))
+              .toExist();
+
+            yield* play.click(
+              Locator.make('desktop sign out button', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Déconnexion' })
+                ).slice(0, 1)
+              )
+            );
+            yield* play
+              .expect(
+                HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+              )
+              .toExist();
+
+            yield* Deferred.succeed(gate, undefined);
+            yield* TestHost.settle;
+            yield* play
+              .expect(
+                HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+              )
+              .toExist();
+
+            expect(hasHandledMessage(play.root.log(), 'MenusLoaded')).toBe(
+              true
+            );
+            const model = requireModel(play.root.model());
+
+            expect(model.authStatus).toBe('unauthenticated');
+            expect(model.menus).toEqual([]);
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('in-flight mutations and passkey registration resolving after sign out do not leak private data or UI notices', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testLateMutationsIgnoredAfterSignOut() {
+        const saveGate = yield* Deferred.make<void>();
+        const deleteGate = yield* Deferred.make<void>();
+        const passkeyGate = yield* Deferred.make<void>();
+        const base = makeSampleBackend();
+        const layer = makeTestLayer('/announcement', {
+          overrides: {
+            deleteMenu: (type) =>
+              Deferred.await(deleteGate).pipe(
+                Effect.andThen(base.deleteMenu(type))
+              ),
+            registerPasskey: Deferred.await(passkeyGate).pipe(Effect.as(false)),
+            updateAnnouncement: (title, content, isActive) =>
+              Deferred.await(saveGate).pipe(
+                Effect.andThen(
+                  base.updateAnnouncement(title, content, isActive)
+                )
+              ),
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveMutationsDuringSignOut() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.Announcement(),
+            });
+
+            yield* play.expect(Locator.text('Menu de printemps')).toExist();
+            yield* play.click(
+              HtmlLocator.role('button', { name: 'Enregistrer' })
+            );
+
+            yield* play.click(
+              Locator.make('desktop menus nav', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Menus' })
+                ).slice(0, 1)
+              )
+            );
+            yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+            yield* play.click(
+              HtmlLocator.role('button', { name: 'Supprimer' })
+            );
+            yield* play.click(
+              Locator.make('confirm delete button', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Supprimer' })
+                ).slice(1, 2)
+              )
+            );
+
+            yield* play.click(
+              Locator.make('desktop home nav', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Accueil administration' })
+                ).slice(0, 1)
+              )
+            );
+            yield* play.click(
+              HtmlLocator.role('button', { name: "Ajouter une clé d'accès" })
+            );
+
+            yield* play.click(
+              Locator.make('desktop sign out button', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Déconnexion' })
+                ).slice(0, 1)
+              )
+            );
+            yield* play
+              .expect(
+                HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+              )
+              .toExist();
+
+            yield* Deferred.succeed(saveGate, undefined);
+            yield* Deferred.succeed(deleteGate, undefined);
+            yield* Deferred.succeed(passkeyGate, undefined);
+            yield* TestHost.settle;
+
+            expect(
+              hasHandledMessage(play.root.log(), 'AnnouncementSaved')
+            ).toBe(true);
+            expect(hasHandledMessage(play.root.log(), 'MenuDeleted')).toBe(
+              true
+            );
+            expect(
+              hasHandledMessage(play.root.log(), 'PasskeyRegistered')
+            ).toBe(true);
+
+            yield* play
+              .expect(Locator.text('Annonce mise à jour'))
+              .toBeAbsent();
+            yield* play.expect(Locator.text('Menu supprimé')).toBeAbsent();
+            yield* play
+              .expect(
+                Locator.text(
+                  "La connexion par clé d'accès a échoué. Connectez-vous avec Google, puis enregistrez une clé sur cet appareil."
+                )
+              )
+              .toBeAbsent();
+
+            const model = requireModel(play.root.model());
+
+            expect(model.authStatus).toBe('unauthenticated');
+            expect(model.announcement).toBeNull();
+            expect(model.announcementTitleDraft).toBe('');
+            expect(model.announcementContentDraft).toBe('');
+            expect(model.menus).toEqual([]);
+            expect(model.toasts).toEqual([]);
+            expect(model.passkeyState).toBe('idle');
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('a late failing sign-out response after already signing out does not show a toast on the login screen', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testDoubleSignOutRace() {
+        const firstLogoutGate = yield* Deferred.make<void>();
+        const secondLogoutGate = yield* Deferred.make<void>();
+        let logoutCalls = 0;
+
+        const layer = makeTestLayer('/menus', {
+          overrides: {
+            logout: Effect.suspend(() => {
+              logoutCalls += 1;
+
+              if (logoutCalls === 1) {
+                return Deferred.await(firstLogoutGate);
+              }
+
+              return Deferred.await(secondLogoutGate).pipe(
+                Effect.andThen(
+                  Effect.fail(
+                    new AdminApiError({
+                      message: 'Session déjà fermée',
+                      status: 401,
+                    })
+                  )
+                )
+              );
+            }),
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveDoubleSignOut() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.Menus(),
+            });
+
+            yield* play.expect(Locator.text('Gestion des Menus')).toExist();
+
+            const signOutButton = Locator.make(
+              'desktop sign out button',
+              (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Déconnexion' })
+                ).slice(0, 1)
+            );
+
+            // Click sign out twice while the first logout request is still in flight.
+            yield* play.click(signOutButton);
+            yield* play.click(signOutButton);
+
+            yield* Deferred.succeed(firstLogoutGate, undefined);
+            yield* play
+              .expect(
+                HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+              )
+              .toExist();
+
+            yield* Deferred.succeed(secondLogoutGate, undefined);
+            yield* TestHost.settle;
+
+            expect(logoutCalls).toBe(2);
+            yield* play
+              .expect(Locator.text('Session déjà fermée'))
+              .toBeAbsent();
+            const model = requireModel(play.root.model());
+
+            expect(model.authStatus).toBe('unauthenticated');
+            expect(model.toasts).toEqual([]);
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('failed passkey sign in keeps user unauthenticated and renders the login passkey error', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testPasskeyFailure() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* play.click(
+            HtmlLocator.role('button', { name: "Utiliser une clé d'accès" })
+          );
+
+          yield* play
+            .expect(
+              Locator.text(
+                "La connexion par clé d'accès a échoué. Connectez-vous avec Google, puis enregistrez une clé sur cet appareil."
+              )
+            )
+            .toExist();
+
+          const model = requireModel(play.root.model());
+
+          expect(model.authStatus).toBe('unauthenticated');
+          expect(model.user).toBeNull();
+          expect(model.passkeyState).toBe('failed');
+          expect(model.menusLoading).toBe(false);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/menus', {
+            authenticated: false,
+            overrides: {
+              loginWithPasskey: Effect.succeed(false),
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('navigating back to a route after a fetch error clears the stale error and shows the loading spinner', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testStaleErrorClearedOnRouteReload() {
+        const retryGate = yield* Deferred.make<void>();
+        const base = makeSampleBackend();
+        let menuAttempts = 0;
+
+        const layer = makeTestLayer('/menus', {
+          overrides: {
+            fetchMenus: Effect.suspend(() => {
+              menuAttempts += 1;
+
+              if (menuAttempts === 1) {
+                return Effect.fail(
+                  new AdminApiError({
+                    message: 'Service temporairement indisponible',
+                    status: 503,
+                  })
+                );
+              }
+
+              return Deferred.await(retryGate).pipe(
+                Effect.andThen(base.fetchMenus)
+              );
+            }),
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveReload() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.Menus(),
+            });
+
+            yield* play
+              .expect(Locator.text('Service temporairement indisponible'))
+              .toExist();
+
+            yield* play.click(
+              Locator.make('desktop home nav', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Accueil administration' })
+                ).slice(0, 1)
+              )
+            );
+            yield* play.expect(Locator.text('Bonjour David')).toExist();
+
+            yield* play.click(
+              Locator.make('desktop menus nav', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Menus' })
+                ).slice(0, 1)
+              )
+            );
+
+            yield* play
+              .expect(Locator.text('Service temporairement indisponible'))
+              .toBeAbsent();
+            yield* play
+              .expect(Locator.attr('aria-label', 'Chargement'))
+              .toExist();
+
+            yield* Deferred.succeed(retryGate, undefined);
+            yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('passkey sign in sets the active route loading flag until route data resolves', async () => {
+    const routeCases = [
+      {
+        loadedText: 'PDF téléchargé',
+        loadingKey: 'menusLoading',
+        route: AdminRoute.Menus(),
+        url: '/menus',
+      },
+      {
+        loadedText: 'Menu de printemps',
+        loadingKey: 'announcementLoading',
+        route: AdminRoute.Announcement(),
+        url: '/announcement',
+      },
+      {
+        loadedText: 'Alice Dupont',
+        loadingKey: 'bookingsLoading',
+        route: AdminRoute.Bookings(),
+        url: '/bookings',
+      },
+      {
+        loadedText: '2 jours · Congés annuels',
+        loadingKey: 'blockedDatesLoading',
+        route: AdminRoute.Availability(),
+        url: '/availability',
+      },
+    ] as const;
+
+    for (const testCase of routeCases) {
+      await Effect.runPromise(
+        Effect.gen(function* testPasskeyRouteLoading() {
+          const gate = yield* Deferred.make<void>();
+          let signedIn = false;
+          const base = makeSampleBackend({ authenticated: false });
+
+          const layer = makeTestLayer(testCase.url, {
+            authenticated: false,
+            overrides: {
+              fetchAnnouncement: Deferred.await(gate).pipe(
+                Effect.andThen(base.fetchAnnouncement)
+              ),
+              fetchBlockedDates: (from, to) =>
+                Deferred.await(gate).pipe(
+                  Effect.andThen(base.fetchBlockedDates(from, to))
+                ),
+              fetchBookings: (pageNumber, pageSize) =>
+                Deferred.await(gate).pipe(
+                  Effect.andThen(base.fetchBookings(pageNumber, pageSize))
+                ),
+              fetchMenus: Deferred.await(gate).pipe(
+                Effect.andThen(base.fetchMenus)
+              ),
+              getSession: Effect.sync(() => (signedIn ? SAMPLE_USER : null)),
+              loginWithPasskey: Effect.sync(() => {
+                signedIn = true;
+
+                return true;
+              }),
+            },
+          });
+
+          yield* Effect.scoped(
+            Effect.gen(function* drivePasskey() {
+              const play = yield* HtmlPlay.make(AdminApp, {
+                route: testCase.route,
+              });
+
+              yield* play
+                .expect(
+                  HtmlLocator.role('button', {
+                    name: "Utiliser une clé d'accès",
+                  })
+                )
+                .toExist();
+
+              yield* play.click(
+                HtmlLocator.role('button', {
+                  name: "Utiliser une clé d'accès",
+                })
+              );
+
+              yield* play
+                .expect(Locator.attr('aria-label', 'Chargement'))
+                .toExist();
+
+              const loadingModel = requireModel(play.root.model());
+
+              expect(loadingModel.authStatus).toBe('authenticated');
+              expect(loadingModel[testCase.loadingKey]).toBe(true);
+              expect(loadingModel.menusLoading).toBe(
+                testCase.loadingKey === 'menusLoading'
+              );
+              expect(loadingModel.announcementLoading).toBe(
+                testCase.loadingKey === 'announcementLoading'
+              );
+              expect(loadingModel.bookingsLoading).toBe(
+                testCase.loadingKey === 'bookingsLoading'
+              );
+              expect(loadingModel.blockedDatesLoading).toBe(
+                testCase.loadingKey === 'blockedDatesLoading'
+              );
+
+              yield* Deferred.succeed(gate, undefined);
+
+              yield* play.expect(Locator.text(testCase.loadedText)).toExist();
+              expect(requireModel(play.root.model())[testCase.loadingKey]).toBe(
+                false
+              );
+            })
+          ).pipe(Effect.provide(layer));
+        })
+      );
+    }
+  });
+
+  test('SSR renders admin shell HTML cleanly', async () => {
+    const rendered = await Effect.runPromise(
+      HtmlServer.renderToHtml(AdminApp, {
+        route: AdminRoute.Home({ search: {} }),
+      }).pipe(Effect.provide(makeTestLayer('/')))
+    );
+
+    expect(rendered.html).toContain('Chargement');
+  });
+
+  test('date formatting and day bucketing respect Europe/Paris CEST and CET offsets', () => {
+    expect(formatFrenchDateTime('2026-07-10T17:30:00.000Z')).toBe(
+      '10 juillet 2026 à 19:30'
+    );
+    expect(formatFrenchDateTime('2026-01-15T17:30:00.000Z')).toBe(
+      '15 janvier 2026 à 18:30'
+    );
+    expect(formatFrenchDateTime('2026-07-10')).toBe('10 juillet 2026');
+    // 22:30 UTC in July is 00:30 next day in Europe/Paris.
+    expect(isoDayOf('2026-07-10T22:30:00.000Z')).toBe('2026-07-11');
+    // Plain calendar dates stay untouched.
+    expect(isoDayOf('2026-07-10')).toBe('2026-07-10');
+    // 2026-07-10T22:30:00.000Z epoch millis -> 2026-07-11 in Paris.
+    expect(epochMillisToIsoDay(1_783_722_600_000)).toBe('2026-07-11');
+  });
+
+  test('groupIntoPeriods merges adjacent dates with matching reason and splits distinct reasons', () => {
+    expect(isNextDay('2026-08-31', '2026-09-01')).toBe(true);
+    expect(isNextDay('2026-02-28', '2026-03-01')).toBe(true);
+    expect(formatFrenchLongDay('2026-08-15')).toBe('samedi 15 août 2026');
+
+    const periods = groupIntoPeriods([
+      { date: '2026-08-17', reason: 'Férié' },
+      { date: '2026-08-15', reason: 'Congés' },
+      { date: '2026-08-16', reason: 'Congés' },
+    ]);
+
+    expect(periods).toEqual([
+      {
+        dates: ['2026-08-15', '2026-08-16'],
+        from: '2026-08-15',
+        reason: 'Congés',
+        to: '2026-08-16',
+      },
+      {
+        dates: ['2026-08-17'],
+        from: '2026-08-17',
+        reason: 'Férié',
+        to: '2026-08-17',
+      },
+    ]);
+  });
+
+  test('Cloudflare Worker entry serves /api/health and /api/config with security and noindex headers', async () => {
+    const healthRes = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/api/health'),
+      { API_URL: 'https://api.lepetitsaintthomas.com' }
+    );
+
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(healthRes.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(await healthRes.json()).toEqual({
+      app: 'lpst-admin',
+      ok: true,
+      siteUrl: 'https://admin.lepetitsaintthomas.com',
+    });
+
+    const configRes = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/api/config'),
+      { API_URL: 'https://api.example.com' }
+    );
+
+    expect(configRes.status).toBe(200);
+    expect(await configRes.json()).toEqual({
+      apiUrl: 'https://api.example.com',
+      appName: 'lpst-admin',
+      siteUrl: 'https://admin.lepetitsaintthomas.com',
+    });
+  });
+
+  test('Cloudflare Worker entry canonicalizes host/protocol/trailing slash with 301 and marks 404 no-store + noindex', async () => {
+    const httpTrailing = await handleAdminWorkerRequest(
+      new Request('http://admin.lepetitsaintthomas.com/bookings/'),
+      {}
+    );
+
+    expect(httpTrailing.status).toBe(301);
+    expect(httpTrailing.headers.get('location')).toBe(
+      'https://admin.lepetitsaintthomas.com/bookings'
+    );
+    expect(httpTrailing.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    const wwwDupSlash = await handleAdminWorkerRequest(
+      new Request('https://www.admin.lepetitsaintthomas.com/menus//'),
+      {}
+    );
+
+    expect(wwwDupSlash.status).toBe(301);
+    expect(wwwDupSlash.headers.get('location')).toBe(
+      'https://admin.lepetitsaintthomas.com/menus'
+    );
+
+    const notFound = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/nonexistent'),
+      {}
+    );
+
+    expect(notFound.status).toBe(404);
+    expect(notFound.headers.get('cache-control')).toBe('no-store');
+    expect(notFound.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    const assetsNotFound = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/missing-asset'),
+      {
+        ASSETS: {
+          fetch: () =>
+            Promise.resolve(new Response('Not found', { status: 404 })),
+        },
+        SITE_URL: 'not-a-valid-url',
+      }
+    );
+
+    expect(assetsNotFound.status).toBe(404);
+    expect(assetsNotFound.headers.get('cache-control')).toBe('no-store');
+    expect(assetsNotFound.headers.get('x-robots-tag')).toBe(
+      'noindex, nofollow'
+    );
+  });
+
+  test('Cloudflare Worker entry prevents proto cache poisoning, enforces GET/HEAD on /api/*, returns 404 JSON on unknown /api/*, disables HTML caching, and handles ASSETS errors cleanly', async () => {
+    // Spoofed X-Forwarded-Proto: http on https:// URL must NOT cache a 24h 301 self-redirect.
+    const spoofedProto = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/menus', {
+        headers: { 'x-forwarded-proto': 'http' },
+      }),
+      {}
+    );
+    expect(spoofedProto.status).toBe(301);
+    expect(spoofedProto.headers.get('cache-control')).toBe('no-store');
+
+    // Non-GET/HEAD on /api/health and /api/config must fail with 405 Method Not Allowed.
+    const postHealth = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/api/health', {
+        method: 'POST',
+      }),
+      {}
+    );
+    expect(postHealth.status).toBe(405);
+    expect(postHealth.headers.get('allow')).toBe('GET, HEAD');
+
+    const postConfig = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/api/config', {
+        method: 'DELETE',
+      }),
+      {}
+    );
+    expect(postConfig.status).toBe(405);
+
+    // Unknown /api/* routes must return 404 JSON instead of falling through to SPA 200 index.html.
+    let assetsCalled = false;
+    const unknownApi = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/api/unknown-route'),
+      {
+        ASSETS: {
+          fetch: () => {
+            assetsCalled = true;
+
+            return Promise.resolve(
+              new Response('<!doctype html><html></html>', {
+                headers: { 'content-type': 'text/html' },
+                status: 200,
+              })
+            );
+          },
+        },
+      }
+    );
+    expect(unknownApi.status).toBe(404);
+    expect(assetsCalled).toBe(false);
+    expect(unknownApi.headers.get('cache-control')).toBe('no-store');
+    expect(await unknownApi.json()).toMatchObject({
+      status: 404,
+      tag: 'NotFoundError',
+    });
+
+    // SPA HTML shell from ASSETS must carry private, no-cache, no-store to prevent stale chunk 404s.
+    const spaHtml = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/bookings'),
+      {
+        ASSETS: {
+          fetch: () =>
+            Promise.resolve(
+              new Response('<!doctype html><html></html>', {
+                headers: {
+                  'cache-control': 'public, max-age=3600',
+                  'content-type': 'text/html; charset=utf-8',
+                },
+                status: 200,
+              })
+            ),
+        },
+      }
+    );
+    expect(spaHtml.status).toBe(200);
+    expect(spaHtml.headers.get('cache-control')).toBe(
+      'private, no-cache, no-store'
+    );
+    expect(spaHtml.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    // ASSETS.fetch failure returns a clean 502 no-store instead of crashing with Error 1101.
+    const assetsCrash = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/bookings'),
+      {
+        ASSETS: {
+          fetch: () => Promise.reject(new Error('ASSETS binding unavailable')),
+        },
+      }
+    );
+    expect(assetsCrash.status).toBe(502);
+    expect(assetsCrash.headers.get('cache-control')).toBe('no-store');
+    expect(assetsCrash.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    // Non-404 4xx responses from ASSETS (e.g. 405 Method Not Allowed on POST /bookings) also receive no-store.
+    const assets405 = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/bookings', {
+        method: 'POST',
+      }),
+      {
+        ASSETS: {
+          fetch: () =>
+            Promise.resolve(
+              new Response('Method Not Allowed', { status: 405 })
+            ),
+        },
+      }
+    );
+    expect(assets405.status).toBe(405);
+    expect(assets405.headers.get('cache-control')).toBe('no-store');
+  });
+
+  test('makeLiveAdminBackend aborts stalled HttpClient headers and stalled CSV body streams with 504 AdminApiError', async () => {
+    const stalledHeaderClient = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make(() => Effect.never)
+    );
+
+    const headerTimeoutExit = await Effect.runPromiseExit(
+      Effect.gen(function* runStalledMenus() {
+        const backend = yield* makeLiveAdminBackend(
+          'https://api.example.test',
+          { requestTimeout: Duration.millis(30) }
+        );
+
+        return yield* backend.fetchMenus;
+      }).pipe(Effect.provide(stalledHeaderClient))
+    );
+
+    expect(Exit.isFailure(headerTimeoutExit)).toBe(true);
+    if (Exit.isFailure(headerTimeoutExit)) {
+      const error = Option.getOrUndefined(
+        Cause.findErrorOption(headerTimeoutExit.cause)
+      );
+      expect(error).toBeInstanceOf(AdminApiError);
+      expect(error?.status).toBe(504);
+      expect(error?.message).toContain('délai dépassé');
+    }
+
+    const stalledBodyClient = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response(
+              new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(
+                    new TextEncoder().encode('email,firstName,lastName\n')
+                  );
+                },
+              }),
+              { headers: { 'content-type': 'text/csv' }, status: 200 }
+            )
+          )
+        )
+      )
+    );
+
+    const csvBodyTimeoutExit = await Effect.runPromiseExit(
+      Effect.gen(function* runStalledCsv() {
+        const backend = yield* makeLiveAdminBackend(
+          'https://api.example.test',
+          { requestTimeout: Duration.millis(30) }
+        );
+
+        return yield* backend.exportBookingEmailsCsv;
+      }).pipe(Effect.provide(stalledBodyClient))
+    );
+
+    expect(Exit.isFailure(csvBodyTimeoutExit)).toBe(true);
+    if (Exit.isFailure(csvBodyTimeoutExit)) {
+      const error = Option.getOrUndefined(
+        Cause.findErrorOption(csvBodyTimeoutExit.cause)
+      );
+      expect(error).toBeInstanceOf(AdminApiError);
+      expect(error?.status).toBe(504);
+      expect(error?.message).toContain('délai dépassé');
+    }
+  });
+});

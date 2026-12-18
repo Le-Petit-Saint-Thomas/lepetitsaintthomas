@@ -1,0 +1,194 @@
+{
+  "/": {
+    "length": 3162,
+    "sha256": "9a38d2442e7f76222206263dc922083be5e21e6513c51b9aba680eaee4f350e4"
+  },
+  "/about": {
+    "length": 2124,
+    "sha256": "bd7ad6bc29f0d993a2343885400ee3aaf0eb3ef755f07c350c68afad47be9a2e"
+  },
+  "/activities": {
+    "length": 4539,
+    "sha256": "0f14061391f112520c7abaf6325a4430ebd2f0c9ae37cc75e6fd2865bbd9ea21"
+  },
+  "/activities/marais-breton-nantes": {
+    "length": 5183,
+    "sha256": "5605d301c7afbcbf358dc16590aa3ef291141d8616ba44e3920fab49c103c772"
+  },
+  "/activities/noirmoutier-passage-du-gois": {
+    "length": 5106,
+    "sha256": "dc272dd226f79e9f5e1112581a9d6b4968fac648c94f21b7d948817d3ee0f7bb"
+  },
+  "/activities/plages-saint-jean-de-monts": {
+    "length": 4989,
+    "sha256": "a0784b422b029d8b3ee83f4baa484897b8cd1955d949b71e5fb9cb34f513c686"
+  },
+  "/activities/puy-du-fou-cote-vendeenne": {
+    "length": 5119,
+    "sha256": "9be48e4784a8fdca59dd1d55373be1f2af726a4669e16bc93daaf9bb6dfa5ced"
+  },
+  "/actualites": {
+    "length": 4854,
+    "sha256": "b059cd0c3b7a508b254409b99518dee39c20237beb8f5676a9769fdbff2fa71c"
+  },
+  "/book": {
+    "length": 2984,
+    "preEditCollapsedSha256": "462a8498bb4d672a8e01d892b02a01401b4a345064855e5b6d5dddd55e816062",
+    "sha256": "30e3341f498723ae4537eca06149d9ef8eba7c93d0fa428bc5d3be1e41e1da31",
+    "preEditCollapsedLength": 1458
+  },
+  "/contact": {
+    "length": 3130,
+    "preEditCollapsedSha256": "d2fe71bedc2086a3ae4c1912d93e92d282907d91c627b2ab50335a3b67909e5f",
+    "sha256": "562ed879c85fc94b8c6d9b51ab4cecd276dc4916ca87eeff26b5b3041b2369ad"
+  },
+  "/contrat": {
+    "length": 12983,
+    "sha256": "ef2e8de833a4f90d882e928139a56e2f97f6ce22dc24334bbe3f642052e4023f"
+  },
+  "/en": {
+    "length": 2921,
+    "sha256": "199de04d32ba93285224544b3f80b6614f29df89dd8b08d66c724083273520d2"
+  },
+  "/en/about": {
+    "length": 1896,
+    "sha256": "45a1253abbc77ae37a99c6326d14200e09325444ac89aa884427e924e751e1a6"
+  },
+  "/en/activities": {
+    "length": 4410,
+    "sha256": "11de4f3a6afab84e9e4361e5e4d7b0a0b285d507d5242ad66e2ed45488302cf7"
+  },
+  "/en/activities/marais-breton-nantes": {
+    "length": 4007,
+    "sha256": "7cc8df3c30ced5710a4a481e02eebb29d45886b0a5ddaf00aa11a88bae1a602e"
+  },
+  "/en/activities/noirmoutier-passage-du-gois": {
+    "length": 4166,
+    "sha256": "985d94c98f60b1505d9dcd6264d683d582ae4f8f2b7c03cd79bd6f452bddecda"
+  },
+  "/en/activities/plages-saint-jean-de-monts": {
+    "length": 4023,
+    "sha256": "ace71474eb828ee287b89409eeb2bef9e37a99e18f7cbec1dce221d4b4149eb0"
+  },
+  "/en/activities/puy-du-fou-cote-vendeenne": {
+    "length": 4172,
+    "sha256": "fa7a24041052deadd2b742305d71ef4706abe2bf1da8c4b06ff6ae9df9706002"
+  },
+  "/en/actualites": {
+    "length": 4637,
+    "sha256": "d9ff53e0f35b7280856188574515ff61c9179b9207e3a82dfa162363614a8146"
+  },
+  "/en/book": {
+    "length": 2685,
+    "preEditCollapsedSha256": "76cf52e028d9637f9d82eb9a028031ea66c84863c70b1a4ec32900b2eb2101b2",
+    "sha256": "e456b87d40462fea64871e5439a34876fb7c76c02aaf75e850ed6c9e47fe1c76",
+    "preEditCollapsedLength": 1343
+  },
+  "/en/contact": {
+    "length": 2786,
+    "preEditCollapsedSha256": "c5f513f9ec1b1f959c0f066dac0ca8be2a47f242fdc79a1a468798779522e070",
+    "sha256": "f465ecc9e3b49b92c8e9f5fd4eadaaa0e1fbd1af7724073483acd935f1fe584c"
+  },
+  "/en/contrat": {
+    "length": 12255,
+    "sha256": "14e5de99067a0a3f6bec5a72dea6f64a35d633dfc06d1369a695069c3d4d2de4"
+  },
+  "/en/gallery": {
+    "length": 1172,
+    "sha256": "ba012ba8a3f971909c07d5d3293b8fc9134330071fb0823b2f544ccf33b9b9b9"
+  },
+  "/en/gite-proche-noirmoutier-plages": {
+    "length": 6084,
+    "sha256": "230a3e88c2492e1482fd950afb8a26be9782ac33b5c937a0d72ec3e39a0dbcd0"
+  },
+  "/en/gite-sauna-bain-nordique-vendee": {
+    "length": 5672,
+    "sha256": "817ee98d644f254c79efdf7dca5c53a9cb40c20630e5ed25037129a07ca8dd24"
+  },
+  "/en/grand-gite-groupe-vendee": {
+    "length": 6067,
+    "sha256": "4de3466bca3d63cbabed5df01f9ee86f796888791137c2c1ea5c9dd4c5a938d0"
+  },
+  "/en/hebergements/l-atelier-d-artistes": {
+    "length": 2758,
+    "sha256": "fd5606141095ce3533ed97af8dd59dd7555f0710c246ed4c785aced3626665ae"
+  },
+  "/en/hebergements/la-villa-arty": {
+    "length": 2838,
+    "sha256": "c8064a56b3cd71a1e0960c66db5fec80cf0f371b1fcaa445d350793f1125b8cb"
+  },
+  "/en/hebergements/le-clos-du-petit-saint-thomas": {
+    "length": 3097,
+    "sha256": "cf9182544f0d1498b182cec69487fba77114d16c4e5d02f8f81b1ea365996d2a"
+  },
+  "/en/privacy-policy": {
+    "length": 3256,
+    "sha256": "31b5dcf37bb862d11f3a4bc9b4807eee0b0376d4097e17e32178b85ffed5f51a"
+  },
+  "/en/sejour-gastronomique-vendee": {
+    "length": 9233,
+    "sha256": "84040172bdc325fe4d2beec2d1fab3589a3f160a487ff34f5be009dfc766567d"
+  },
+  "/en/seminaire-privatisation-vendee": {
+    "length": 5452,
+    "sha256": "21c429e2d711a06056663a834220aaf586a203434a1a13eefabe4ec92c10c891"
+  },
+  "/en/services": {
+    "length": 11040,
+    "preEditCollapsedSha256": "75333fa8bb4614f941e5fede681a6c1537f721c556d1686a67efa07abd045a0f",
+    "sha256": "ae613e10fdefb26103c7d20861790b9ffd9516b97befa1ddc2ec28b55097f644"
+  },
+  "/en/terms-conditions": {
+    "length": 3835,
+    "sha256": "05872f8f92baf33253dfaa43fb1df00ba15308aa325b8f3e0b58d69d16d09db9"
+  },
+  "/gallery": {
+    "length": 1194,
+    "sha256": "087413ab48a916eaa2ed61776796c0fc372129f691e37bec860551fe21cca204"
+  },
+  "/gite-proche-noirmoutier-plages": {
+    "length": 6916,
+    "sha256": "f41a38b9aaf576502e5da6fb38f494280301cfef5ebe0b976b3f49ae1e922724"
+  },
+  "/gite-sauna-bain-nordique-vendee": {
+    "length": 6971,
+    "sha256": "5a32df18207bb8722fba0c3da1297537a1469b82cac7ba9148dca7a515400a5f"
+  },
+  "/grand-gite-groupe-vendee": {
+    "length": 7790,
+    "sha256": "02cd24d21ca4c975af03dd36ece5914d14843961799c7d1f77a26c2639f9e299"
+  },
+  "/hebergements/l-atelier-d-artistes": {
+    "length": 2996,
+    "sha256": "94060aabb706b93b930b24981f966685468cee79c138ed054b21f70bf6b2dc8e"
+  },
+  "/hebergements/la-villa-arty": {
+    "length": 3149,
+    "sha256": "82ff9e66edff6cb124f54d948e4bc7f2aa034c068047db6d9ad335c7f3b8461a"
+  },
+  "/hebergements/le-clos-du-petit-saint-thomas": {
+    "length": 3282,
+    "sha256": "9e455676f92acf03e81976fa4e80e1cb7a3d835dd768fb6a7c20bdd33219b56b"
+  },
+  "/privacy-policy": {
+    "length": 3633,
+    "sha256": "d049842b519bf05bf32864e8393325e8d3c49c5ad4e069d5c43def670bdb9e28"
+  },
+  "/sejour-gastronomique-vendee": {
+    "length": 10095,
+    "sha256": "5f180298c6ee4a90cbcd2e72f5e96f4f0f4c7b02af06e946f90c71510620921c"
+  },
+  "/seminaire-privatisation-vendee": {
+    "length": 7067,
+    "sha256": "c3efc836a6b7c105042663760819a415c045ad1aa151a34507d9f55fe711b927"
+  },
+  "/services": {
+    "length": 12029,
+    "preEditCollapsedSha256": "f06a78fefe721ae9f206dce07450cff4d62e5713d457beb54b57b4e967370768",
+    "sha256": "f36945262098673c3041a287f02b43b1b878affa7aa2b9ae0ff5abbaf7ee5011"
+  },
+  "/terms-conditions": {
+    "length": 4295,
+    "sha256": "063aeb28afe10a72c129407e8a40c67fc7cd8296660824d808e39b7702997963"
+  }
+}

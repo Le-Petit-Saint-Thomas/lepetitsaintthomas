@@ -1,0 +1,44 @@
+---
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+
+interface Props {
+  readonly alt: string;
+  readonly eyebrow?: string;
+  readonly image: string;
+  readonly title: string;
+}
+
+const { alt, eyebrow, image, title } = Astro.props;
+---
+
+<section class="relative flex min-h-dvh min-h-svh w-full items-end overflow-hidden">
+  <div class="animate-ken-burns absolute inset-0" style="--kb-scale:1.2;--kb-delay:0s;">
+    <ResponsivePicture
+      src={image}
+      alt={alt}
+      priority
+      sizes="100vw"
+      class="absolute inset-0 h-full w-full object-cover"
+    />
+  </div>
+  <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30"></div>
+  <div class="absolute inset-0 bg-gradient-to-t from-[#c25e1c]/25 via-transparent to-transparent"></div>
+  <div class="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-14 md:px-10 md:pb-20">
+    {
+      eyebrow ? (
+        <p
+          class="text-label animate-fade-up text-white/85"
+          style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.1s;"
+        >
+          {eyebrow}
+        </p>
+      ) : null
+    }
+    <h1
+      class="animate-fade-up mt-3 font-serif text-[44px] leading-[1.02] text-white italic md:text-[72px]"
+      style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.2s;"
+    >
+      {title}
+    </h1>
+  </div>
+</section>

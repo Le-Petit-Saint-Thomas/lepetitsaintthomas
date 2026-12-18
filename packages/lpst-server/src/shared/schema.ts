@@ -14,11 +14,13 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
+import { DateTime } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 
 const id = () =>
   text()
     .primaryKey()
-    .$defaultFn(() => crypto.randomUUID());
+    .$defaultFn(() => SecureRandom.uuidV4Unsafe());
 
 const moment = () => timestamp({ precision: 3, withTimezone: true });
 
@@ -26,8 +28,8 @@ const stamps = {
   createdAt: moment().notNull().defaultNow(),
   updatedAt: moment()
     .notNull()
-    .$defaultFn(() => new Date())
-    .$onUpdateFn(() => new Date()),
+    .$defaultFn(() => DateTime.toDate(DateTime.nowUnsafe()))
+    .$onUpdateFn(() => DateTime.toDate(DateTime.nowUnsafe())),
 };
 
 export const category = pgEnum('Category', ['RESTAURANT', 'WINEBAR', 'CATERING']);

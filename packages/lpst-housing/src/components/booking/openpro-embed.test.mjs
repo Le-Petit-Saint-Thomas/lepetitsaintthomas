@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,10 +13,52 @@ const require = createRequire(import.meta.url);
 const componentPath = fileURLToPath(
   new URL('openpro-embed.tsx', import.meta.url)
 );
+const bookingWidgetPath = fileURLToPath(
+  new URL('booking-widget.tsx', import.meta.url)
+);
+const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+const resolveLocalTsPath = (baseDir, specifier) => {
+  const basePath = path.resolve(baseDir, specifier);
+
+  for (const candidate of [`${basePath}.ts`, `${basePath}.tsx`, basePath]) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return `${basePath}.ts`;
+};
+
+const findElementByType = (node, targetType) => {
+  if (!node || typeof node !== 'object') {
+    return null;
+  }
+
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const match = findElementByType(child, targetType);
+
+      if (match) {
+        return match;
+      }
+    }
+
+    return null;
+  }
+
+  if (node.type === targetType) {
+    return node;
+  }
+
+  return node.props && 'children' in node.props
+    ? findElementByType(node.props.children, targetType)
+    : null;
+};
 
 // Execute the production component and its effects. Only React's hook plumbing
 // and the external vendor DOM/timer boundaries are controlled by the harness.
-const loadPollingEffect = (element, vendorApi) => {
+const createHarness = (element, vendorApi) => {
   const states = [];
   const effects = [];
   const intervals = new Map();
@@ -46,18 +88,18 @@ const loadPollingEffect = (element, vendorApi) => {
         if (name === 'react') {
           return {
             useEffect: (effect) => effects.push(effect),
-            useState: () => ['loading', (status) => states.push(status)],
+            useId: () => ':booking-test:',
+            useRef: (initial) => ({ current: initial }),
+            useState: (initial) => [initial, (next) => states.push(next)],
           };
         }
 
-        if (name === 'next-intl') {
-          return { useTranslations: () => () => '' };
+        if (name.startsWith('./')) {
+          return loadModule(resolveLocalTsPath(path.dirname(modulePath), name));
         }
 
-        if (name.startsWith('./')) {
-          return loadModule(
-            path.resolve(path.dirname(modulePath), `${name}.ts`)
-          );
+        if (name.startsWith('@/')) {
+          return require(resolveLocalTsPath(srcRoot, name.slice(2)));
         }
 
         return require(name);
@@ -76,9 +118,22 @@ const loadPollingEffect = (element, vendorApi) => {
     return loaded.exports;
   };
 
-  loadModule(componentPath).OpenProEmbed({ ui: 'OSMB-131925-1' });
+  return { effects, intervals, loadModule, states };
+};
 
-  return { effects, intervals, states };
+const loadPollingEffect = (element, vendorApi, props = {}) => {
+  const harness = createHarness(element, vendorApi);
+
+  harness.loadModule(componentPath).OpenProEmbed({
+    ui: 'OSMB-131925-1',
+    ...props,
+  });
+
+  return {
+    effects: harness.effects,
+    intervals: harness.intervals,
+    states: harness.states,
+  };
 };
 
 test('an already populated OpenPro widget stays ready after initialization microtasks', async () => {
@@ -148,4 +203,51 @@ test('OpenPro polling stops when the vendor renders after initialization', async
   assert.equal(states.at(-1), 'ready');
   assert.equal(intervals.size, 0);
   cleanup();
+});
+
+const assertBookingWidgetLangue = async (locale, expectedLangue) => {
+  const element = { childNodes: [], dataset: {} };
+  const instanceCalls = [];
+  const vendorApi = {
+    Widget: {
+      Instance: (kind, opts) => {
+        instanceCalls.push({ kind, opts });
+
+        return {
+          Initialise: () => {
+            element.childNodes.push({});
+          },
+          PreApp: () => {
+            // Target popup config is unrelated to locale selection.
+          },
+        };
+      },
+    },
+  };
+
+  const harness = createHarness(element, vendorApi);
+  const { OpenProEmbed } = harness.loadModule(componentPath);
+  const { BookingWidget } = harness.loadModule(bookingWidgetPath);
+  const tree = BookingWidget({ locale });
+  const embedEl = findElementByType(tree, OpenProEmbed);
+
+  assert.ok(embedEl, `BookingWidget(${locale}) should render OpenProEmbed`);
+  assert.equal(embedEl.props.langue, expectedLangue);
+
+  harness.effects.length = 0;
+  OpenProEmbed(embedEl.props);
+
+  const cleanup = harness.effects[0]();
+  await Promise.resolve();
+
+  assert.equal(instanceCalls.length, 1);
+  assert.equal(instanceCalls[0].kind, 'Produit');
+  assert.equal(instanceCalls[0].opts.langue, expectedLangue);
+  assert.equal(instanceCalls[0].opts.ui, 'OSMB-131925-1');
+  cleanup();
+};
+
+test('BookingWidget initializes OpenPro with langue "uk" for EN and "fr" for FR', async () => {
+  await assertBookingWidgetLangue('en', 'uk');
+  await assertBookingWidgetLangue('fr', 'fr');
 });

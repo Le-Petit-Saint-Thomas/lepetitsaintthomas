@@ -1,0 +1,16 @@
+---
+import PageHeader from '@/components/astro/PageHeader.astro';
+
+interface Props {
+  readonly title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<PageHeader title={title} />
+<section class="mx-auto w-full max-w-3xl px-5 py-16 md:px-8 md:py-20">
+  <div class="flex flex-col gap-12">
+    <slot />
+  </div>
+</section>

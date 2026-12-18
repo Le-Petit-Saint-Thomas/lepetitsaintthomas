@@ -1,0 +1,72 @@
+---
+interface Props {
+  readonly eyebrow?: string;
+  readonly href?: string;
+  readonly linkLabel?: string;
+  readonly mp4Src?: string;
+  readonly poster: string;
+  readonly title: string;
+  readonly webmSrc: string;
+}
+
+const {
+  eyebrow,
+  href,
+  linkLabel = 'Voir la vidéo',
+  mp4Src,
+  poster,
+  title,
+  webmSrc,
+} = Astro.props;
+---
+
+<section class="relative flex min-h-dvh min-h-svh w-full items-end overflow-hidden bg-black">
+  <video
+    class="absolute inset-0 h-full w-full object-cover object-center"
+    autoplay
+    loop
+    muted
+    playsinline
+    preload="metadata"
+    poster={poster}
+    aria-hidden="true"
+  >
+    <source src={webmSrc} type="video/webm" />
+    {mp4Src ? <source src={mp4Src} type="video/mp4" /> : null}
+  </video>
+
+  <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30"></div>
+
+  <div class="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-14 md:px-10 md:pb-20">
+    {
+      eyebrow ? (
+        <p
+          class="text-label animate-fade-up text-white/85"
+          style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.1s;"
+        >
+          {eyebrow}
+        </p>
+      ) : null
+    }
+    <h1
+      class="animate-fade-up mt-3 font-serif text-[44px] leading-[1.02] text-white italic md:text-[72px]"
+      style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.2s;"
+    >
+      {title}
+    </h1>
+  </div>
+
+  {
+    href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.35s;"
+        class="animate-fade-up font-barlow hover:text-foreground absolute right-5 bottom-14 z-20 inline-flex items-center justify-center border border-white/80 bg-black/20 px-5 py-3 text-[11px] font-semibold tracking-[0.18em] text-white uppercase backdrop-blur-sm transition-colors duration-300 hover:bg-white md:right-10 md:bottom-20 md:px-6 md:text-xs"
+      >
+        {linkLabel}
+      </a>
+    ) : null
+  }
+</section>

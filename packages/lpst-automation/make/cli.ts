@@ -1,7 +1,7 @@
 // What the three scripts share: their flags, their report of a failure, and
 // the runtime they run on.
 import { BunRuntime } from '@effect/platform-bun';
-import { Cause, Config, Console, Data, Effect, Layer } from 'effect';
+import { Cause, Config, Console, Effect, Schema } from 'effect';
 
 import type { MakeClient } from './client.ts';
 import { MakeClientLive, MakeRequestFailed } from './client.ts';
@@ -10,9 +10,12 @@ import { formatChanges } from './diff.ts';
 import type { Fixtures } from './fixture.ts';
 import { FixtureInvalid, FixturesLive, FixtureUnavailable } from './fixture.ts';
 
-export class UsageError extends Data.TaggedError('UsageError')<{
-  readonly message: string;
-}> {}
+export class UsageError extends Schema.TaggedError<
+  UsageError,
+  { readonly brand: unique symbol }
+>()('UsageError', {
+  message: Schema.String,
+}) {}
 
 /** The flags given, each one of `known`; anything else is a usage error. */
 export const parseFlags = <const Flag extends string>(
@@ -40,11 +43,11 @@ export const parseFlags = <const Flag extends string>(
 export const describeFailure = (cause: Cause.Cause<unknown>): string => {
   const error = Cause.squash(cause);
 
-  if (error instanceof LiveDiffersFromSource) {
+  if (Schema.is(LiveDiffersFromSource)(error)) {
     return `Make differs from the TypeScript (from Make to the TypeScript):\n${formatChanges(error.changes)}`;
   }
 
-  if (error instanceof LiveEditedSinceFixture) {
+  if (Schema.is(LiveEditedSinceFixture)(error)) {
     return [
       'Refused: Make was edited since the fixture was written (from the fixture to Make):',
       formatChanges(error.changes),
@@ -52,22 +55,22 @@ export const describeFailure = (cause: Cause.Cause<unknown>): string => {
     ].join('\n');
   }
 
-  if (error instanceof MakeRequestFailed) {
+  if (Schema.is(MakeRequestFailed)(error)) {
     const status =
       error.status === undefined ? 'nothing' : String(error.status);
 
     return `Make answered ${status} to the ${error.operation} of scenario ${error.scenarioId}: ${error.message}`;
   }
 
-  if (error instanceof FixtureInvalid) {
+  if (Schema.is(FixtureInvalid)(error)) {
     return `The fixture ${error.fixture} cannot be used: ${error.reason}`;
   }
 
-  if (error instanceof FixtureUnavailable) {
+  if (Schema.is(FixtureUnavailable)(error)) {
     return `The fixture ${error.fixture} could not be ${error.operation === 'read' ? 'read' : 'written'}`;
   }
 
-  if (error instanceof UsageError) {
+  if (Schema.is(UsageError)(error)) {
     return error.message;
   }
 
@@ -100,9 +103,7 @@ export const runScript = <const Flag extends string, A, E>(
           : Effect.fail(new UsageError({ message: problems.join('; ') }));
       }),
       Effect.flatMap((flags) =>
-        main(flags).pipe(
-          Effect.provide(Layer.mergeAll(MakeClientLive, FixturesLive))
-        )
+        main(flags).pipe(Effect.provide([MakeClientLive, FixturesLive]))
       ),
       Effect.tapCause((cause) => Console.error(describeFailure(cause)))
     ),

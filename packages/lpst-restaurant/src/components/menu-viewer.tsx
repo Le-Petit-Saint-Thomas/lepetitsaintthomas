@@ -1,34 +1,83 @@
-'use client';
-
-import { usePublicMenus } from 'lpst-api-hooks/menu';
-import type { MenuType } from 'lpst-api-hooks/types';
-import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 
 import { PdfDocument } from '@/components/pdf-document';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import type {
+  PublicMenu as Menu,
+  PublicMenuType as MenuType,
+} from '@/server/public-api';
 
-// Special menus first, then the regular menu. Takeaway has its own page.
-const MENU_DISPLAY_ORDER: MenuType[] = [
+const MENU_DISPLAY_ORDER: readonly MenuType[] = [
   'valentine_day',
   'christmas',
   'new_year_eve',
   'menu',
 ];
 
-const StatusBand = ({ children }: { children: React.ReactNode }) => (
-  <div className="bg-primary font-barlow px-6 py-16 text-center text-white">
+const isMenuRecord = (value: unknown): value is Menu =>
+  typeof value === 'object' &&
+  value !== null &&
+  'type' in value &&
+  typeof value.type === 'string' &&
+  'pdfUrl' in value &&
+  (value.pdfUrl === null || typeof value.pdfUrl === 'string');
+
+const StatusBand = ({ children }: { readonly children: React.ReactNode }) => (
+  <div className="bg-primary font-barlow flex min-h-[68svh] items-center justify-center px-6 py-16 text-center text-white">
     {children}
   </div>
 );
 
-export const MenuViewer = () => {
-  const t = useTranslations('menu');
-  const { menus, isLoading, isError } = usePublicMenus();
+export const MenuViewer = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'menu');
+  const [menus, setMenus] = useState<readonly Menu[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  if (isLoading) {
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const res = await fetch('/api/menus');
+
+        if (!res.ok) {
+          if (!cancelled) {
+            setState('error');
+          }
+
+          return;
+        }
+
+        const data: unknown = await res.json();
+
+        if (!cancelled) {
+          if (Array.isArray(data)) {
+            setMenus(data.filter(isMenuRecord));
+            setState('ready');
+          } else {
+            setState('error');
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setState('error');
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (state === 'loading') {
     return <StatusBand>{t('viewer.loading')}</StatusBand>;
   }
 
-  if (isError) {
+  if (state === 'error') {
     return <StatusBand>{t('viewer.error')}</StatusBand>;
   }
 
@@ -43,10 +92,15 @@ export const MenuViewer = () => {
   }
 
   return (
-    <>
+    <div className="min-h-[68svh]">
       {sortedMenus.map((menu) => (
-        <PdfDocument key={menu.type} pdf={menu.pdfUrl} />
+        <PdfDocument
+          key={menu.type}
+          pdf={menu.pdfUrl}
+          errorMessage={t('viewer.error')}
+          loadingLabel={t('viewer.loading')}
+        />
       ))}
-    </>
+    </div>
   );
 };

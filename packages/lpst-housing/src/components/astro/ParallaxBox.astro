@@ -1,0 +1,53 @@
+---
+interface Props {
+  readonly align?: 'top' | 'center';
+  readonly class?: string;
+  readonly fromY?: number;
+  readonly layerClass?: string;
+  readonly mobileFactor?: number;
+  readonly overflow?: number;
+  readonly position?: 'relative' | 'absolute';
+  readonly slope?: number;
+  readonly style?: string;
+  readonly tabletFactor?: number;
+  readonly toY?: number;
+}
+
+const {
+  align,
+  class: className = '',
+  fromY,
+  layerClass = '',
+  mobileFactor,
+  overflow,
+  position = 'relative',
+  slope,
+  style,
+  tabletFactor,
+  toY,
+} = Astro.props;
+---
+
+<div
+  data-parallax
+  data-parallax-align={align}
+  data-parallax-slope={slope !== undefined ? String(slope) : undefined}
+  data-parallax-tablet={tabletFactor !== undefined
+    ? String(tabletFactor)
+    : undefined}
+  data-parallax-mobile={mobileFactor !== undefined
+    ? String(mobileFactor)
+    : undefined}
+  data-parallax-overflow={overflow !== undefined ? String(overflow) : undefined}
+  data-parallax-from-y={fromY !== undefined ? String(fromY) : undefined}
+  data-parallax-to-y={toY !== undefined ? String(toY) : undefined}
+  class={`${position === 'absolute' ? 'absolute' : 'relative'} overflow-hidden ${className}`.trim()}
+  style={style}
+>
+  <div
+    data-parallax-layer
+    class={`absolute inset-x-0 top-0 bottom-0 will-change-transform ${layerClass}`.trim()}
+  >
+    <slot />
+  </div>
+</div>

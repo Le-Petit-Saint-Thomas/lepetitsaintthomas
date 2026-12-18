@@ -19,7 +19,7 @@ caddy_config=${LPST_CADDY_CONFIG:-/etc/caddy/Caddyfile}
 history=${LPST_CONFIG_HISTORY:-/var/lib/lpst/config-history}
 [[ $caddy_config == /* && $history == /* && ! -L $caddy_config && ! -L $history ]] || fail 'Unsafe configuration destinations'
 [[ $(realpath -e -- "$(dirname -- "$caddy_config")") == "$(dirname -- "$caddy_config")" ]] || fail 'Caddy directory must be canonical'
-unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE
+unset BACKEND_IMAGE
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 if (( lock_held )); then
@@ -106,18 +106,15 @@ while IFS= read -r line || [[ -n $line ]]; do
   key=${line%%=*}; value=${line#*=}
   case "$key" in
     BACKEND_IMAGE) expected=lepetitsaintthomas/backend ;;
-    RESTAURANT_IMAGE) expected=lepetitsaintthomas/web-restaurant ;;
-    ADMIN_IMAGE) expected=lepetitsaintthomas/web-admin ;;
-    HOUSING_IMAGE) expected=lepetitsaintthomas/web-housing ;;
     *) fail 'Unknown image state key' ;;
   esac
   [[ ! -v refs[$key] && $value == "$expected"@sha256:* && ${value#*@sha256:} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid or duplicate image state'
   refs[$key]=$value
 done < "$refs_file"
-for key in BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE; do
-  [[ -v refs[$key] ]] || fail 'All four image references are required'
+for key in BACKEND_IMAGE; do
+  [[ -v refs[$key] ]] || fail 'BACKEND_IMAGE reference is required'
 done
-[[ ${#refs[@]} == 4 ]] || fail 'Expected four image references'
+[[ ${#refs[@]} == 1 ]] || fail 'Expected one image reference'
 for name in deploy-service.sh apply-config.sh check-service.sh backup-db.sh restore-db.sh; do bash -n "$transaction/candidate/scripts/$name"; done
 docker compose -p lpst -f "$transaction/candidate/compose.yaml" --project-directory "$root" --env-file "$refs_file" config --quiet
 

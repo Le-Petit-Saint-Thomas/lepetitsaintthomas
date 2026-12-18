@@ -1,0 +1,163 @@
+---
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ProgressiveBlur from '@/components/astro/ProgressiveBlur.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+  readonly imageSrc: string;
+  readonly imageAlt: string;
+  readonly bigWords: readonly string[];
+  readonly italicWord?: number;
+  readonly spacedHeading: string;
+  readonly subtitleWidth?: number;
+  readonly ctaLabel?: string;
+  readonly ctaHref?: string;
+}
+
+const {
+  locale,
+  imageSrc,
+  imageAlt,
+  bigWords,
+  italicWord = 1,
+  spacedHeading,
+  subtitleWidth = 600,
+  ctaLabel,
+  ctaHref,
+} = Astro.props;
+
+const nonItalic = bigWords.slice(0, italicWord);
+const italics = bigWords.slice(italicWord);
+const useTwoCol = nonItalic.length === 1 && italics.length >= 2;
+
+const subMd = subtitleWidth >= 600 ? 500 : subtitleWidth;
+const subPhone = subtitleWidth >= 600 ? 390 : subtitleWidth;
+
+const wordClass =
+  'inline-block font-serif text-[clamp(44px,17vw,64px)] font-normal leading-[0.9] text-cream md:text-[90px] md:leading-[81px] lg:text-[120px] lg:leading-[108px]';
+
+const wordAlignment = (index: number, count: number): string => {
+  if (index === 0) {
+    return 'text-left';
+  }
+
+  if (index === count - 1) {
+    return 'text-right';
+  }
+
+  return 'text-center';
+};
+
+const BANNER_MASK =
+  'linear-gradient(to top, rgba(0,0,0,0.5) 0%, rgba(0,0,0,1) 100%)';
+---
+
+<section
+  data-framer-name="Section - Banner"
+  class="relative z-[2] flex aspect-[1.6/1] min-h-[450px] w-full items-center justify-center overflow-hidden bg-[#170f0b]"
+>
+  <ParallaxBox
+    position="absolute"
+    class="inset-0"
+    style={`-webkit-mask-image:${BANNER_MASK};mask-image:${BANNER_MASK};filter:brightness(0.9);`}
+  >
+    <ResponsivePicture
+      src={imageSrc}
+      alt={imageAlt}
+      sizes="100vw"
+      class="absolute inset-0 h-full w-full object-cover"
+    />
+  </ParallaxBox>
+
+  <ProgressiveBlur />
+
+  <div
+    class="absolute inset-x-0 top-1/2 z-[2] flex -translate-y-1/2 justify-center px-[14px] md:px-[50px] lg:px-0"
+  >
+    <div
+      class:list={[
+        'flex w-full max-w-[1340px] flex-col items-center md:flex-row',
+        useTwoCol ? 'md:justify-between' : '',
+      ]}
+    >
+      {
+        useTwoCol ? (
+          <>
+            <div class="w-full text-left md:flex-1">
+              <span
+                data-reveal="blur"
+                data-reveal-amount="0.4"
+                style="--reveal-delay:0s;"
+                class={wordClass}
+              >
+                {nonItalic[0]}
+              </span>
+            </div>
+            <div class="w-full text-right md:flex-1">
+              {italics.map((w, i) => (
+                <span
+                  data-reveal="blur"
+                  data-reveal-amount="0.4"
+                  style={`--reveal-delay:${Number((0.2 + i * 0.08).toFixed(3))}s;`}
+                  class:list={[wordClass, 'italic', i > 0 ? 'ml-[20px]' : '']}
+                >
+                  {w}
+                </span>
+              ))}
+            </div>
+          </>
+        ) : (
+          bigWords.map((w, i) => (
+            <div
+              class:list={['w-full md:flex-1', wordAlignment(i, bigWords.length)]}
+            >
+              <span
+                data-reveal="blur"
+                data-reveal-amount="0.4"
+                style={`--reveal-delay:${Number((i * 0.2).toFixed(2))}s;`}
+                class:list={[wordClass, i >= italicWord ? 'italic' : '']}
+              >
+                {w}
+              </span>
+            </div>
+          ))
+        )
+      }
+    </div>
+  </div>
+
+  <div
+    class="absolute inset-x-0 bottom-[20px] z-[1] flex flex-col items-center gap-[20px] px-[14px] md:bottom-[50px] md:gap-[30px] md:px-0"
+  >
+    <p
+      data-reveal="fade"
+      data-reveal-amount="0.4"
+      class="text-cream w-full max-w-[var(--sub-w-phone)] text-center font-serif text-[24px] leading-[26px] font-normal md:w-[var(--sub-w-md)] md:max-w-none md:text-[32px] md:leading-[32px] lg:w-[var(--sub-w)] lg:text-[40px] lg:leading-[40px]"
+      style={`--reveal-delay:0.2s;--sub-w:${subtitleWidth}px;--sub-w-md:${subMd}px;--sub-w-phone:${subPhone}px;`}
+    >
+      {spacedHeading}
+    </p>
+
+    {
+      ctaLabel && ctaHref ? (
+        <div
+          data-reveal="fade"
+          data-reveal-amount="0.4"
+          style="--reveal-delay:0.6s;"
+          class="flex leading-none"
+        >
+          <a
+            href={localizedPath(locale, ctaHref)}
+            class="text-cream inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px] lg:tracking-[-0.16px]"
+          >
+            <MxpSlideUnderline>{ctaLabel}</MxpSlideUnderline>
+          </a>
+        </div>
+      ) : null
+    }
+  </div>
+</section>

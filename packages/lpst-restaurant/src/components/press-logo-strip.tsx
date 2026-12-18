@@ -1,34 +1,28 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 
+import { ResponsivePicture } from '@/components/responsive-picture';
+
 export interface PressLogo {
-  src: string;
-  alt: string;
-  /** Single article. Use this OR `links`. */
-  href?: string;
-  /** Multiple articles — rendered as a popover menu on the logo. */
-  links?: { label: string; href: string }[];
-  /** Per-logo height for optical balancing (Tailwind classes, e.g. "h-6 md:h-7").
-   * Logos differ in aspect ratio / internal padding, so a single height reads
-   * unbalanced; tune each here. Defaults to `h-8 md:h-10`. */
-  h?: string;
+  readonly alt: string;
+  readonly h?: string;
+  readonly href?: string;
+  readonly links?: readonly { readonly href: string; readonly label: string }[];
+  readonly src: string;
 }
 
 const baseImgClass =
   'w-auto opacity-60 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0';
 
-const LogoImg = ({ logo }: { logo: PressLogo }) => (
-  // oxlint-disable-next-line nextjs/no-img-element
-  <img
+const LogoImg = ({ logo }: { readonly logo: PressLogo }) => (
+  <ResponsivePicture
     src={logo.src}
     alt={logo.alt}
-    loading="lazy"
+    sizes="160px"
     className={`${logo.h ?? 'h-8 md:h-10'} ${baseImgClass}`}
   />
 );
 
-const PressLogoMenu = ({ logo }: { logo: PressLogo }) => {
+const PressLogoMenu = ({ logo }: { readonly logo: PressLogo }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -74,7 +68,7 @@ const PressLogoMenu = ({ logo }: { logo: PressLogo }) => {
       >
         <LogoImg logo={logo} />
       </button>
-      {open && (
+      {open ? (
         <div className="border-foreground/10 absolute top-[calc(100%+14px)] left-1/2 z-20 w-[min(20rem,80vw)] -translate-x-1/2 border bg-white p-1.5 shadow-xl">
           <span
             aria-hidden
@@ -95,14 +89,16 @@ const PressLogoMenu = ({ logo }: { logo: PressLogo }) => {
             ))}
           </ul>
         </div>
-      )}
+      ) : null}
     </div>
   );
 };
 
-/** Press "À la une" strip. Logos with a single `href` are plain links; logos
- * carrying several `links` open a small popover listing each article. */
-export const PressLogoStrip = ({ logos }: { logos: PressLogo[] }) => (
+export const PressLogoStrip = ({
+  logos,
+}: {
+  readonly logos: readonly PressLogo[];
+}) => (
   <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-center gap-x-12 gap-y-8">
     {logos.map((logo) =>
       logo.links && logo.links.length > 0 ? (

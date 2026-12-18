@@ -75,14 +75,14 @@ test(
       });
 
     try {
-      for (const [age, extra, status] of [
-        [10, {}, 'up'],
-        [5401, {}, 'down'],
-        [-60, {}, 'down'],
-        [10, { DISK_USAGE: '85' }, 'down'],
-        [10, { DATABASE_STATUS: '500' }, 'down'],
-        [10, { APP_STATUS: '503' }, 'down'],
-        [10, { SLOW_CHECK: '1' }, 'down'],
+      for (const { age, extra, status } of [
+        { age: 10, extra: {}, status: 'up' },
+        { age: 5401, extra: {}, status: 'down' },
+        { age: -60, extra: {}, status: 'down' },
+        { age: 10, extra: { DISK_USAGE: '85' }, status: 'down' },
+        { age: 10, extra: { DATABASE_STATUS: '500' }, status: 'down' },
+        { age: 10, extra: { APP_STATUS: '503' }, status: 'down' },
+        { age: 10, extra: { SLOW_CHECK: '1' }, status: 'down' },
       ]) {
         writeFileSync(marker, String(Math.floor(Date.now() / 1000) - age));
         const result = run(extra);

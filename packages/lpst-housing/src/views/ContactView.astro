@@ -1,0 +1,188 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import FaqSection from '@/components/astro/FaqSection.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { ContactForm } from '@/components/contact-form';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { heroPictureProps, pageMetadata } from '@/lib/seo';
+import { faqJsonLd, localeUrl } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const content = getContent(locale);
+const t = getTranslations(locale, 'contactPage');
+
+const heroImage = '/photos/gallery/optimized/contact-hero-2.webp';
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: heroImage,
+  imageAlt: t('metaTitle'),
+  locale,
+  path: '/contact',
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: locale === 'en' ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, '/contact') },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': `${seo.canonical}#faq` }}
+  pageType="ContactPage"
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+  extraJsonLd={[
+    faqJsonLd(locale, `${seo.canonical}#faq`, `${seo.canonical}#webpage`),
+  ]}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      titleLine1={t('line1')}
+      titleLine2={t('line2')}
+      italicLine={2}
+      titleVariant="inline-center"
+      taglineWidth={450}
+      imageBrightness={0.8}
+      tagline={t('tagline')}
+      imageSrc={heroImage}
+      imageObjectPosition="center 72%"
+      imageAlt="Le Clos du Petit Saint Thomas"
+      {...heroPictureProps(heroImage)}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] pb-[70px] md:gap-[120px] md:pt-[120px] md:pb-[120px] lg:gap-[200px] lg:pt-[200px] lg:pb-[200px]"
+    >
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
+      >
+        <h2
+          class="mx-auto flex w-full max-w-[300px] flex-col items-center md:max-w-[450px] lg:max-w-[650px]"
+        >
+          <BlurWords
+            text={t('eyebrow1')}
+            delay={0}
+            class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          />{' '}
+          <BlurWords
+            text={t('eyebrow2')}
+            delay={0.2}
+            class="text-ink block w-full text-right font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          />
+        </h2>
+
+        <div
+          class="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[40px] md:grid-cols-[1fr_1.54fr] md:gap-[60px] lg:grid-cols-[1fr_1fr]"
+        >
+          <div
+            data-reveal="fade"
+            class="order-2 flex flex-col gap-[30px] md:order-none md:gap-[50px]"
+          >
+            <div class="flex flex-col gap-[10px]">
+              <h3
+                class="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
+              >
+                {t('heading')}
+              </h3>
+              <p
+                class="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+              >
+                {t('blurb')}
+              </p>
+            </div>
+            <address class="flex flex-col gap-[30px] not-italic md:gap-[50px]">
+              <dl class="flex flex-col gap-[14px]">
+                <div class="flex flex-row items-baseline gap-3">
+                  <dt
+                    class="text-cream-4 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+                  >
+                    {t('emailLabel')}:
+                  </dt>
+                  <dd>
+                    <a
+                      href={content.contact.emailHref}
+                      class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+                    >
+                      <MxpSlideUnderline>{content.contact.email}</MxpSlideUnderline>
+                    </a>
+                  </dd>
+                </div>
+                <div class="flex flex-row items-baseline gap-3">
+                  <dt
+                    class="text-cream-4 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+                  >
+                    {t('phoneLabel')}:
+                  </dt>
+                  <dd>
+                    <a
+                      href={content.contact.phoneHref}
+                      class="text-ink font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+                    >
+                      <MxpSlideUnderline>{content.contact.phone}</MxpSlideUnderline>
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+              <dl class="flex flex-col gap-1">
+                <dt
+                  class="text-cream-4 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+                >
+                  {t('addressLabel')}:
+                </dt>
+                <dd
+                  class="text-ink max-w-[220px] font-serif text-[18px] leading-[19.8px] font-normal tracking-[-0.01em] not-italic md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
+                >
+                  {content.contact.address}
+                </dd>
+              </dl>
+            </address>
+            <div
+              data-lenis-prevent
+              class="border-ink/15 w-full overflow-hidden border"
+            >
+              <iframe
+                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                title={t('mapTitle')}
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d129398.49721758532!2d-1.9376673707800434!3d46.94388794122046!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x4805afaa9a806a89%3A0x290566c26fa80eb6!2sLe%20Clos%20du%20Petit%20Saint%20Thomas!5e0!3m2!1sfr!2sfr!4v1780414366511!5m2!1sfr!2sfr"
+                class="block h-[280px] w-full md:h-[320px]"
+                style="border: 0; pointer-events: auto;"
+                loading="lazy"
+                allowfullscreen
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+            </div>
+          </div>
+
+          <div
+            data-reveal="fade"
+            style="--reveal-delay:0.15s;"
+            class="order-1 md:order-none"
+          >
+            <ContactForm client:visible locale={locale} />
+          </div>
+        </div>
+      </section>
+
+      <ReserveSection locale={locale} />
+
+      <FaqSection locale={locale} />
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

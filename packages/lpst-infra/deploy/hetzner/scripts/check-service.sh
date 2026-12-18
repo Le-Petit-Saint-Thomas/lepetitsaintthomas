@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $# == 1 ]] || { echo 'Usage: check-service.sh <backend|restaurant|admin|housing>' >&2; exit 2; }
+[[ $# == 1 ]] || { echo 'Usage: check-service.sh <backend>' >&2; exit 2; }
 case "$1" in
   backend) url=http://127.0.0.1:4000/health ;;
-  restaurant) url=http://127.0.0.1:3000/ ;;
-  admin) url=http://127.0.0.1:3001/ ;;
-  housing) url=http://127.0.0.1:3002/ ;;
   *) echo 'Unknown service' >&2; exit 2 ;;
 esac
 

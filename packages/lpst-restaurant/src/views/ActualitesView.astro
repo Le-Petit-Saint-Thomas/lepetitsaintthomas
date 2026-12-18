@@ -1,0 +1,248 @@
+---
+import ContactBanner from '@/components/astro/ContactBanner.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MotionH2 from '@/components/astro/MotionH2.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import Section from '@/components/astro/Section.astro';
+import { localizedPath, localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getActualitesMeta } from '@/content/editorial';
+import { getRestaurantIntentPage } from '@/content/intent-pages';
+import type { RestaurantIntentSlug } from '@/content/intent-pages';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isEn = locale === 'en';
+
+const FEATURED_SLUG: RestaurantIntentSlug = 'sejour-gastronomique-vendee';
+
+const EDITORIAL_SLUGS: readonly RestaurantIntentSlug[] = [
+  'restaurant-gastronomique-challans',
+  'traiteur-mariage-vendee',
+  'bon-cadeau-restaurant-vendee',
+  'restaurant-gastronomique-noirmoutier-nantes',
+];
+
+const ALL_SLUGS: readonly RestaurantIntentSlug[] = [
+  FEATURED_SLUG,
+  ...EDITORIAL_SLUGS,
+];
+
+const featured = getRestaurantIntentPage(locale, FEATURED_SLUG);
+const editorialGuides = EDITORIAL_SLUGS.map((slug) =>
+  getRestaurantIntentPage(locale, slug)
+);
+const allGuides = ALL_SLUGS.map((slug) =>
+  getRestaurantIntentPage(locale, slug)
+);
+
+const meta = getActualitesMeta(locale);
+const heroImage = meta.heroImage;
+const heroAlt = meta.heroAlt;
+
+const seo = pageSeo({
+  description: meta.description,
+  image: heroImage,
+  imageAlt: heroAlt,
+  locale,
+  path: '/actualites',
+  title: meta.seoTitle,
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    {
+      name: meta.breadcrumbName,
+      url: localizedUrl(locale, '/actualites'),
+    },
+  ],
+  locale,
+  pageMainEntity: {
+    '@type': 'ItemList',
+    itemListElement: allGuides.map((guide, index) => ({
+      '@type': 'ListItem',
+      description: guide.metaDescription,
+      name: guide.title,
+      position: index + 1,
+      url: localizedUrl(locale, guide.path),
+    })),
+  },
+  pageType: 'CollectionPage',
+  seo,
+});
+
+const sisterActualitesUrl = isEn
+  ? 'https://leclosdupetitsaintthomas.com/en/actualites'
+  : 'https://leclosdupetitsaintthomas.com/actualites';
+
+const primaryBtn =
+  'inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary';
+
+const outlineBtn =
+  'inline-flex items-center justify-center border border-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-primary transition-colors duration-300 hover:bg-primary hover:text-white';
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+>
+  <InnerPageHero
+    eyebrow="La Garnache · Vendée"
+    title={meta.heading}
+    image={heroImage}
+    alt={heroAlt}
+  />
+
+  <Section>
+    <article class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="mx-auto w-full">
+        <ParallaxBox class="aspect-[4/3] w-full">
+          <ResponsivePicture
+            src={featured.heroImage}
+            alt={featured.heroAlt}
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            class="h-full w-full object-cover"
+          />
+        </ParallaxBox>
+      </div>
+
+      <div class="flex flex-col items-start gap-5">
+        <p class="text-label text-primary">{featured.eyebrow}</p>
+        <MotionH2 align="left" text={featured.title} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {featured.directAnswer}
+        </p>
+        <div data-reveal="fade-up" class="pt-2">
+          <a href={localizedPath(locale, featured.path)} class={primaryBtn}>
+            {isEn ? 'Read the guide' : 'Lire le guide'}
+          </a>
+        </div>
+      </div>
+    </article>
+  </Section>
+
+  <Section tinted>
+    <div class="mx-auto max-w-5xl">
+      <div class="flex flex-col items-center gap-3 text-center">
+        <p class="text-label text-primary">Carnet de la maison</p>
+        <MotionH2
+          align="center"
+          text={isEn
+            ? 'Dining, catering & Vendée essentials'
+            : 'Autour de la table & en Vendée'}
+        />
+      </div>
+
+      <div class="mt-12 grid gap-x-12 gap-y-16 md:grid-cols-2">
+        {
+          editorialGuides.map((guide) => (
+            <article
+              data-reveal="fade-up"
+              class="flex h-full flex-col items-start gap-4"
+            >
+              <a
+                href={localizedPath(locale, guide.path)}
+                class="group block w-full overflow-hidden"
+              >
+                <ParallaxBox class="aspect-[4/3] w-full">
+                  <ResponsivePicture
+                    src={guide.heroImage}
+                    alt={guide.heroAlt}
+                    sizes="(min-width: 768px) 50vw, 100vw"
+                    class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </ParallaxBox>
+              </a>
+              <p class="text-label text-primary">{guide.eyebrow}</p>
+              <h3 class="text-foreground font-serif text-2xl leading-snug italic md:text-3xl">
+                <a
+                  href={localizedPath(locale, guide.path)}
+                  class="hover:text-primary transition-colors"
+                >
+                  {guide.title}
+                </a>
+              </h3>
+              <p class="font-barlow text-foreground/75 text-[15px] leading-relaxed font-light">
+                {guide.metaDescription}
+              </p>
+              <a
+                href={localizedPath(locale, guide.path)}
+                class="font-barlow text-primary border-primary/40 hover:border-primary mt-auto border-b pb-1 text-xs font-semibold tracking-[0.18em] uppercase transition-colors"
+              >
+                {isEn ? 'Read the guide' : 'Lire le guide'}
+              </a>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </Section>
+
+  <Section>
+    <div class="border-border/80 mx-auto flex max-w-4xl flex-col items-start justify-between gap-6 border-t border-b py-10 md:flex-row md:items-center">
+      <div class="flex max-w-xl flex-col gap-2">
+        <p class="text-label text-primary">
+          {
+            isEn
+              ? 'Le Clos du Petit Saint Thomas · 4★ Heritage Stays'
+              : 'Le Clos du Petit Saint Thomas · Gîtes 4★'
+          }
+        </p>
+        <h2 class="text-foreground font-serif text-2xl leading-snug italic md:text-3xl">
+          {
+            isEn
+              ? 'Weekend itineraries, Noirmoutier & group stays in Vendée'
+              : 'Itinéraires week-end, Noirmoutier & séjours en groupe'
+          }
+        </h2>
+        <p class="font-barlow text-foreground/75 text-[15px] leading-relaxed font-light">
+          {
+            isEn
+              ? 'Explore our sister house guides for 7 to 19 guests, Nordic bath & sauna retreats, and Vendée coast itineraries from La Garnache.'
+              : 'Retrouvez sur le site du Clos nos guides de séjours de 7 à 19 personnes, détente au bain nordique et itinéraires vers Noirmoutier, les plages et le Puy du Fou.'
+          }
+        </p>
+      </div>
+      <a
+        href={sisterActualitesUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class={`${outlineBtn} shrink-0`}
+      >
+        {isEn ? 'Explore Le Clos guides' : 'Découvrir les guides du Clos'}
+      </a>
+    </div>
+  </Section>
+
+  <ContactBanner
+    locale={locale}
+    image="/photos/restaurant/footer.jpg"
+    alt={
+      isEn
+        ? 'Le Petit Saint Thomas dining room in La Garnache, Vendée'
+        : 'Salle du restaurant Le Petit Saint Thomas à La Garnache en Vendée'
+    }
+    heading={
+      isEn
+        ? 'Reserve your table at Le Petit Saint Thomas'
+        : 'Réserver votre table au Petit Saint Thomas'
+    }
+    cta={{
+      href: '/booking',
+      label: isEn ? 'Book a table' : 'Réserver une table',
+    }}
+  />
+</BaseLayout>

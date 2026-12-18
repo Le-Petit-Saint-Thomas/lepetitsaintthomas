@@ -4,7 +4,7 @@ description: >-
 
 inputs:
   node:
-    description: Install Node 26.13.1 (needed for Next.js builds).
+    description: Install Node 26.13.1 (needed for Astro/Vite web builds and Pulumi).
     default: 'true'
   nx-cache:
     description: >-

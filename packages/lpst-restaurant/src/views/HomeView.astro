@@ -1,0 +1,98 @@
+---
+import FeatureCards from '@/components/astro/FeatureCards.astro';
+import FeatureRow from '@/components/astro/FeatureRow.astro';
+import type { FeatureRowProps } from '@/components/astro/FeatureRow.astro';
+import HomeHero from '@/components/astro/HomeHero.astro';
+import { ReservationForm } from '@/components/reservation-form';
+import { pageSeo } from '@/config/seo';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { RESTAURANT_ID, buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const metaT = getTranslations(locale, 'meta');
+const t = getTranslations(locale, 'home');
+const tc = getTranslations(locale, 'common');
+
+const seo = pageSeo({
+  absoluteTitle: metaT('title'),
+  description: metaT('description'),
+  image: '/photos/restaurant/banner.jpg',
+  imageAlt: metaT('title'),
+  locale,
+  path: '/',
+});
+
+const jsonLd = buildRestaurantGraph({
+  locale,
+  pageMainEntity: { '@id': RESTAURANT_ID },
+  seo,
+});
+
+const ROWS: readonly Omit<FeatureRowProps, 'locale'>[] = [
+  {
+    ctas: [
+      {
+        context: tc('learnMoreContext', {
+          subject: t('rows.restaurant.title'),
+        }),
+        href: '/about',
+        label: tc('learnMore'),
+      },
+      {
+        href: '/booking?type=restaurant',
+        label: t('rows.restaurant.book'),
+        primary: true,
+      },
+    ],
+    image: {
+      alt: t('rows.restaurant.alt'),
+      height: 467,
+      src: '/photos/home/david-magali.jpg',
+      width: 496,
+    },
+    paragraphs: [t('rows.restaurant.p1'), t('rows.restaurant.p2')],
+    reverse: false,
+    tinted: true,
+    title: t('rows.restaurant.title'),
+  },
+  {
+    ctas: [
+      {
+        context: tc('learnMoreContext', {
+          subject: t('rows.catering.title'),
+        }),
+        href: '/catering',
+        label: tc('learnMore'),
+      },
+    ],
+    image: {
+      alt: t('rows.catering.alt'),
+      height: 466,
+      src: '/photos/home/catering.jpg',
+      width: 491,
+    },
+    paragraphs: [t('rows.catering.p1')],
+    reverse: true,
+    tinted: false,
+    title: t('rows.catering.title'),
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{ rawUrl: true, src: '/videos/pst-home-poster.jpg' }}
+>
+  <HomeHero locale={locale} />
+  <FeatureCards locale={locale} />
+  {ROWS.map((row) => <FeatureRow locale={locale} {...row} />)}
+  <ReservationForm client:visible locale={locale} variant="restaurant" />
+</BaseLayout>

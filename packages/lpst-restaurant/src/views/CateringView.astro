@@ -1,0 +1,212 @@
+---
+import ContactBanner from '@/components/astro/ContactBanner.astro';
+import FeatureRow from '@/components/astro/FeatureRow.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MotionH2 from '@/components/astro/MotionH2.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import PhotoGallery from '@/components/astro/PhotoGallery.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import Reviews from '@/components/astro/Reviews.astro';
+import type { Review } from '@/components/astro/Reviews.astro';
+import Section from '@/components/astro/Section.astro';
+import { localizedPath, localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import {
+  buildRestaurantGraph,
+  cateringOfferCatalogSchema,
+} from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'catering');
+const tc = getTranslations(locale, 'common');
+
+const seo = pageSeo({
+  description: t('meta.description'),
+  image: '/photos/catering/mariage-bougeard-471.jpg',
+  imageAlt: t('hero.alt'),
+  locale,
+  path: '/catering',
+  title: t('meta.title'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('meta.title'), url: localizedUrl(locale, '/catering') },
+  ],
+  extraNodes: [cateringOfferCatalogSchema(locale)],
+  locale,
+  pageMainEntity: { '@id': `${seo.canonical}#catering-offers` },
+  seo,
+});
+
+const primaryBtn =
+  'inline-flex items-center justify-center border border-primary bg-primary px-6 py-3 text-center font-barlow text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors duration-300 hover:bg-transparent hover:text-primary';
+
+const galleryImages = [
+  { alt: t('gallery.alt1'), src: '/photos/catering/gallery-1.jpg' },
+  { alt: t('gallery.alt2'), src: '/photos/catering/gallery-2.jpg' },
+  { alt: t('gallery.alt3'), src: '/photos/catering/gallery-3.jpg' },
+  { alt: t('gallery.alt4'), src: '/photos/catering/gallery-4.jpg' },
+  { alt: t('gallery.alt5'), src: '/photos/catering/gallery-5.jpg' },
+  { alt: t('gallery.alt6'), src: '/photos/catering/gallery-6.jpg' },
+];
+
+const reviews: readonly Review[] = [
+  { content: t('reviews.r1'), user: 'Clothilde & Denis' },
+  {
+    content: t('reviews.r2'),
+    user: 'Gwendoline Rondeau, wedding planneur agence So’Happy Events',
+  },
+  { content: t('reviews.r3'), user: 'Aurore & Yohann' },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  jsonLd={jsonLd}
+  preloadImage={{
+    sizes: '100vw',
+    src: '/photos/catering/mariage-bougeard-471.jpg',
+  }}
+>
+  <InnerPageHero
+    eyebrow={t('hero.eyebrow')}
+    title={t('hero.title')}
+    image="/photos/catering/mariage-bougeard-471.jpg"
+    alt={t('hero.alt')}
+  />
+
+  <FeatureRow
+    locale={locale}
+    tinted
+    title={t('wedding.title')}
+    image={{
+      alt: t('wedding.alt'),
+      height: 466,
+      src: '/photos/catering/champagne.jpg',
+      width: 491,
+    }}
+    paragraphs={[t('wedding.p1')]}
+    ctas={[
+      {
+        href: '/booking?type=catering',
+        label: t('wedding.cta'),
+        primary: true,
+      },
+    ]}
+  />
+
+  <FeatureRow
+    locale={locale}
+    reverse
+    title={t('private.title')}
+    image={{
+      alt: t('private.alt'),
+      height: 466,
+      src: '/photos/catering/wedding-table.jpg',
+      width: 491,
+    }}
+    paragraphs={[t('private.p1')]}
+    ctas={[
+      {
+        href: '/booking?type=catering',
+        label: t('private.cta'),
+        primary: true,
+      },
+    ]}
+  />
+
+  <FeatureRow
+    locale={locale}
+    tinted
+    title={t('business.title')}
+    image={{
+      alt: t('business.alt'),
+      height: 466,
+      src: '/photos/catering/appetizer.png',
+      width: 491,
+    }}
+    paragraphs={[t('business.p1')]}
+    ctas={[
+      {
+        href: '/booking?type=catering',
+        label: t('business.cta'),
+        primary: true,
+      },
+    ]}
+  />
+
+  <Section>
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div data-reveal="fade-up" class="mx-auto w-full max-w-md lg:order-2">
+        <ParallaxBox class="aspect-square w-full">
+          <ResponsivePicture
+            src="/photos/catering/dish.jpg"
+            alt={t('takeaway.alt')}
+            sizes="(min-width: 1024px) 448px, 100vw"
+            class="h-full w-full object-cover object-[43%_center]"
+          />
+        </ParallaxBox>
+      </div>
+      <div class="flex flex-col items-start gap-6 lg:order-1">
+        <MotionH2 align="left" text={t('takeaway.title')} />
+        <p
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 max-w-prose text-[15px] leading-relaxed font-light"
+        >
+          {t('takeaway.p1')}
+        </p>
+        <address
+          data-reveal="fade-up"
+          class="font-barlow text-foreground/80 text-[15px] leading-relaxed font-light not-italic"
+        >
+          <span class="text-primary font-medium">
+            {t('takeaway.onlyBooking')}
+          </span>
+          <br />
+          {t('takeaway.byPhone')}{' '}
+          <a
+            href="tel:+33251490599"
+            class="text-foreground hover:text-primary font-medium"
+          >
+            02 51 49 05 99
+          </a>{' '}
+          {t('takeaway.byMail')}{' '}
+          <a
+            href="mailto:reservationssaintthomas@gmail.com"
+            class="text-foreground hover:text-primary font-medium"
+          >
+            reservationssaintthomas@gmail.com
+          </a>
+        </address>
+        <div data-reveal="fade-up">
+          <a href={localizedPath(locale, '/takeaway')} class={primaryBtn}>
+            {t('takeaway.cta')}
+          </a>
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Reviews reviews={reviews} />
+  <PhotoGallery images={galleryImages} />
+
+  <ContactBanner
+    locale={locale}
+    image="/photos/catering/footer.jpg"
+    alt={t('contact.alt')}
+    cta={{
+      href: 'mailto:contact@lepetitsaintthomas.com',
+      label: tc('contactUs'),
+    }}
+  />
+</BaseLayout>

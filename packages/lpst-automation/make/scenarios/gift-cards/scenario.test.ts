@@ -6,7 +6,7 @@
 // brought here.
 import { readFileSync } from 'node:fs';
 
-import { Effect, Layer } from 'effect';
+import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { push } from '../../commands.ts';
@@ -19,7 +19,7 @@ import { giftCards } from './scenario.ts';
 import { unpushed } from './unpushed.ts';
 
 const fixture = await Effect.runPromise(
-  parseFixture(giftCards, readFileSync(giftCards.fixture, 'utf-8'))
+  parseFixture(giftCards, readFileSync(giftCards.fixture, 'utf8'))
 );
 
 const compiled = compile(giftCards);
@@ -67,7 +67,7 @@ it.skipIf(unpushed.length > 0)(
 
     const result = await Effect.runPromise(
       push(giftCards, { apply: false, force: false }).pipe(
-        Effect.provide(Layer.mergeAll(make.layer, fixturesStub(fixture).layer))
+        Effect.provide([make.layer, fixturesStub(fixture).layer])
       )
     );
 

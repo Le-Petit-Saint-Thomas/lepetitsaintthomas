@@ -8,13 +8,35 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Config, Context, Data, Effect, Layer, Redacted } from 'effect';
+import { Config, Context, Duration, Effect, Layer, Redacted, Schema } from 'effect';
 
-export class StorageFailed extends Data.TaggedError('StorageFailed')<{
-  readonly cause: unknown;
+export const DEFAULT_STORAGE_READ_TIMEOUT = Duration.seconds(10);
+export const DEFAULT_STORAGE_UPLOAD_TIMEOUT = Duration.seconds(30);
+
+export class StorageFailed extends Schema.TaggedError<
+  StorageFailed,
+  { readonly brand: unique symbol }
+>()('StorageFailed', {
+  cause: Schema.Unknown,
   /** The store's own status, when it answered: 404 and 416 pass through. */
-  readonly status: number | undefined;
-}> {}
+  status: Schema.UndefinedOr(Schema.Finite),
+}) {}
+
+/** Bounds any object-storage operation so a stalled R2 call never wedges a handler. */
+export const withStorageTimeout = <A>(
+  effect: Effect.Effect<A, StorageFailed>,
+  timeout: Duration.Input = DEFAULT_STORAGE_READ_TIMEOUT
+): Effect.Effect<A, StorageFailed> =>
+  effect.pipe(
+    Effect.timeoutOrElse({
+      duration: timeout,
+      orElse: () =>
+        Effect.fail(new StorageFailed({ cause: 'Storage request timed out', status: 504 })),
+    })
+  );
+
+const combineAbortSignals = (effectSignal: AbortSignal, callerSignal?: AbortSignal): AbortSignal =>
+  callerSignal === undefined ? effectSignal : AbortSignal.any([effectSignal, callerSignal]);
 
 export interface StoredFile {
   readonly body: ReadableStream<Uint8Array> | undefined;
@@ -68,12 +90,19 @@ const httpsUrl = Effect.fn(function* httpsUrl(name: string) {
   return url.href.replace(/\/+$/u, '');
 });
 
-const statusOf = (cause: unknown): number | undefined => {
-  const status = (cause as { $metadata?: { httpStatusCode?: unknown } } | null)?.$metadata
-    ?.httpStatusCode;
+const hasHttpStatusCode = (
+  value: unknown
+): value is { readonly $metadata: { readonly httpStatusCode: number } } =>
+  typeof value === 'object' &&
+  value !== null &&
+  '$metadata' in value &&
+  typeof value.$metadata === 'object' &&
+  value.$metadata !== null &&
+  'httpStatusCode' in value.$metadata &&
+  typeof value.$metadata.httpStatusCode === 'number';
 
-  return typeof status === 'number' ? status : undefined;
-};
+const statusOf = (cause: unknown): number | undefined =>
+  hasHttpStatusCode(cause) ? cause.$metadata.httpStatusCode : undefined;
 
 const failed = (cause: unknown) => new StorageFailed({ cause, status: statusOf(cause) });
 
@@ -82,79 +111,108 @@ export const StorageLive = Layer.effect(
   Effect.gen(function* StorageLive() {
     const bucket = yield* Config.NonEmptyString('STORAGE_BUCKET');
     const publicBaseUrl = yield* httpsUrl('STORAGE_PUBLIC_BASE_URL');
+    const accessKeyId = yield* Config.NonEmptyString('STORAGE_ACCESS_KEY_ID');
+    const secretAccessKey = yield* Config.Redacted('STORAGE_SECRET_ACCESS_KEY');
+    const endpoint = yield* httpsUrl('STORAGE_ENDPOINT');
 
-    const client = new S3Client({
-      credentials: {
-        accessKeyId: yield* Config.NonEmptyString('STORAGE_ACCESS_KEY_ID'),
-        secretAccessKey: Redacted.value(yield* Config.Redacted('STORAGE_SECRET_ACCESS_KEY')),
-      },
-      endpoint: yield* httpsUrl('STORAGE_ENDPOINT'),
-      forcePathStyle: yield* Config.Boolean('STORAGE_FORCE_PATH_STYLE').pipe(
-        Config.withDefault(true)
+    const forcePathStyle = yield* Config.Boolean('STORAGE_FORCE_PATH_STYLE').pipe(
+      Config.withDefault(true)
+    );
+
+    const region = yield* Config.NonEmptyString('STORAGE_REGION');
+
+    const client = yield* Effect.acquireRelease(
+      Effect.sync(
+        () =>
+          new S3Client({
+            credentials: {
+              accessKeyId,
+              secretAccessKey: Redacted.value(secretAccessKey),
+            },
+            endpoint,
+            forcePathStyle,
+            region,
+          })
       ),
-      region: yield* Config.NonEmptyString('STORAGE_REGION'),
-    });
+      (opened) =>
+        Effect.sync(() => {
+          opened.destroy();
+        })
+    );
 
     return {
       delete: (key) =>
-        Effect.tryPromise({
-          catch: failed,
-          try: () => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
-        }).pipe(Effect.asVoid),
+        withStorageTimeout(
+          Effect.tryPromise({
+            catch: failed,
+            try: (abortSignal) =>
+              client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal }),
+          }).pipe(Effect.asVoid),
+          DEFAULT_STORAGE_READ_TIMEOUT
+        ),
 
       get: (key, { head, range, signal }) =>
-        Effect.tryPromise({
-          catch: failed,
-          try: async () => {
-            const input = { Bucket: bucket, Key: key };
-            const sending = signal === undefined ? {} : { abortSignal: signal };
+        withStorageTimeout(
+          Effect.tryPromise({
+            catch: failed,
+            try: async (effectSignal) => {
+              const input = { Bucket: bucket, Key: key };
+              const sending = { abortSignal: combineAbortSignals(effectSignal, signal) };
 
-            if (head) {
-              const found = await client.send(new HeadObjectCommand(input), sending);
+              if (head) {
+                const found = await client.send(new HeadObjectCommand(input), sending);
+
+                return {
+                  body: undefined,
+                  contentLength: found.ContentLength,
+                  contentRange: undefined,
+                  etag: found.ETag,
+                  lastModified: found.LastModified,
+                };
+              }
+
+              const found = await client.send(
+                new GetObjectCommand({ ...input, Range: range }),
+                sending
+              );
+
+              if (found.Body === undefined) {
+                throw new Error('Storage did not return a readable file');
+              }
 
               return {
-                body: undefined,
+                body: found.Body.transformToWebStream(),
                 contentLength: found.ContentLength,
-                contentRange: undefined,
+                contentRange: found.ContentRange,
                 etag: found.ETag,
                 lastModified: found.LastModified,
               };
-            }
-
-            const found = await client.send(
-              new GetObjectCommand({ ...input, Range: range }),
-              sending
-            );
-
-            if (found.Body === undefined) {
-              throw new Error('Storage did not return a readable file');
-            }
-
-            return {
-              body: found.Body.transformToWebStream(),
-              contentLength: found.ContentLength,
-              contentRange: found.ContentRange,
-              etag: found.ETag,
-              lastModified: found.LastModified,
-            };
-          },
-        }),
+            },
+          }),
+          DEFAULT_STORAGE_READ_TIMEOUT
+        ),
 
       publicBaseUrl,
 
       upload: (key, body, contentType) =>
-        Effect.tryPromise({
-          catch: failed,
-          try: () =>
-            client.send(
-              new PutObjectCommand({
-                Body: body,
-                Bucket: bucket,
-                ContentType: contentType,
-                Key: key,
-              })
-            ),
-        }).pipe(Effect.as(`${publicBaseUrl}/${key.split('/').map(encodeURIComponent).join('/')}`)),
+        withStorageTimeout(
+          Effect.tryPromise({
+            catch: failed,
+            try: (abortSignal) =>
+              client.send(
+                new PutObjectCommand({
+                  Body: body,
+                  Bucket: bucket,
+                  ContentType: contentType,
+                  Key: key,
+                }),
+                { abortSignal }
+              ),
+          }).pipe(
+            Effect.as(`${publicBaseUrl}/${key.split('/').map(encodeURIComponent).join('/')}`)
+          ),
+          DEFAULT_STORAGE_UPLOAD_TIMEOUT
+        ),
     };
   })
 );

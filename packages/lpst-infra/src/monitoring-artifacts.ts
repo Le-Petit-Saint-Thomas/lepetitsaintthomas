@@ -30,6 +30,12 @@ interface MonitoringArtifacts {
   payloadSha256: string;
 }
 
+const hasImage = (value: unknown): value is { readonly image: string } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'image' in value &&
+  typeof value.image === 'string';
+
 export const readMonitoringArtifacts = (): MonitoringArtifacts => {
   const root = fileURLToPath(new URL('../deploy/monitoring/', import.meta.url));
   const files: Record<string, string> = {};
@@ -50,11 +56,12 @@ export const readMonitoringArtifacts = (): MonitoringArtifacts => {
     rows += `${name}\0${createHash('sha256').update(value).digest('hex')}\n`;
   }
 
-  const release = JSON.parse(files['release-lock.json']);
+  const release: unknown = JSON.parse(files['release-lock.json']);
 
   if (
+    !hasImage(release) ||
     release.image !==
-    'louislam/uptime-kuma@sha256:22f93b4ee7d963be1222cbe198e024cf3eb8898b397bd0339e2ff4988797329e'
+      'louislam/uptime-kuma@sha256:22f93b4ee7d963be1222cbe198e024cf3eb8898b397bd0339e2ff4988797329e'
   ) {
     throw new Error('Unreviewed monitoring image');
   }

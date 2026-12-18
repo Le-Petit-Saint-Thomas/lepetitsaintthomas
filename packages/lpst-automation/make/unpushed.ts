@@ -9,6 +9,7 @@
 import type { JSONValue } from '@makehq/sdk';
 
 import type { ScenarioBlueprint } from './compile.ts';
+import { diff } from './diff.ts';
 import { isNumber, isObject } from './json.ts';
 import type { JSONObject } from './json.ts';
 
@@ -125,9 +126,7 @@ export const applyUnpushed = (
       }
     } else if (node === undefined || !isObject(node)) {
       problems.push(`#${change.module} is not in Make`);
-    } else if (
-      JSON.stringify(at(node, change.path)) === JSON.stringify(change.live)
-    ) {
+    } else if (diff(at(node, change.path), change.live).length === 0) {
       flow = flow.with(
         index,
         setAt(node, change.path, at(wanted, change.path) ?? null)

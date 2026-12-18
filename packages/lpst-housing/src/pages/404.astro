@@ -1,0 +1,12 @@
+---
+import NotFoundView from '@/views/NotFoundView.astro';
+
+Astro.response.status = 404;
+
+const locale =
+  Astro.url.pathname === '/en' || Astro.url.pathname.startsWith('/en/')
+    ? 'en'
+    : 'fr';
+---
+
+<NotFoundView locale={locale} />

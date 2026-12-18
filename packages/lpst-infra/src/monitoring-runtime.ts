@@ -29,6 +29,22 @@ const entrypoint = (
   return `set -eu\numask 077\nwork=$(mktemp -d ${base}/state/pulumi.XXXXXX)\ntrap 'rm -rf "$work"' EXIT\ncat > "$work/bundle.json"\npython3 - "$work/bundle.json" "$work" <<'LPST_STAGE'\nimport json,sys,hashlib,os\nfrom pathlib import Path\nbundle=json.loads(Path(sys.argv[1]).read_text()); files=bundle['files']; root=Path(sys.argv[2])/'payload'\nif sorted(files)!=${JSON.stringify(names)}: raise RuntimeError('unexpected artifact names')\nrows=''.join(name+'\\0'+hashlib.sha256(files[name].encode()).hexdigest()+'\\n' for name in sorted(files))\nif hashlib.sha256(rows.encode()).hexdigest()!='${sha}': raise RuntimeError('artifact digest mismatch')\nfor name,value in files.items():\n p=root/name; p.parent.mkdir(parents=True,exist_ok=True,mode=0o700);p.write_text(value);os.chmod(p,0o600)\nLPST_STAGE\n${execute}\n`;
 };
 
+const hasPushUrl = (value: unknown): value is { readonly pushUrl: string } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'pushUrl' in value &&
+  typeof value.pushUrl === 'string';
+
+const parsePushUrl = (stdout: string): string => {
+  const parsed: unknown = JSON.parse(stdout);
+
+  if (hasPushUrl(parsed)) {
+    return parsed.pushUrl;
+  }
+
+  throw new Error('Monitoring runtime stdout did not include a pushUrl');
+};
+
 export const createMonitoringRuntime = (
   config: MonitoringConfig,
   host: MonitoringHost,
@@ -141,9 +157,7 @@ export const createMonitoringRuntime = (
       create: pulseOperation,
       logging: 'none',
       stdin: pulumi.secret(
-        result.stdout.apply((stdout) =>
-          JSON.stringify({ files, pushUrl: JSON.parse(stdout).pushUrl })
-        )
+        result.stdout.apply((stdout) => JSON.stringify({ files, pushUrl: parsePushUrl(stdout) }))
       ),
       triggers: [productionSha, runtime.reconcileGeneration, runtime.published],
       update: pulseOperation,

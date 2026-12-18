@@ -1,0 +1,59 @@
+---
+interface Props {
+  readonly class?: string;
+}
+
+const LAYERS = [
+  {
+    blur: 0.078125,
+    mask: 'linear-gradient(rgba(0,0,0,0) 0%, rgb(0,0,0) 12.5%, rgb(0,0,0) 25%, rgba(0,0,0,0) 37.5%)',
+  },
+  {
+    blur: 0.15625,
+    mask: 'linear-gradient(rgba(0,0,0,0) 12.5%, rgb(0,0,0) 25%, rgb(0,0,0) 37.5%, rgba(0,0,0,0) 50%)',
+  },
+  {
+    blur: 0.3125,
+    mask: 'linear-gradient(rgba(0,0,0,0) 25%, rgb(0,0,0) 37.5%, rgb(0,0,0) 50%, rgba(0,0,0,0) 62.5%)',
+  },
+  {
+    blur: 0.625,
+    mask: 'linear-gradient(rgba(0,0,0,0) 37.5%, rgb(0,0,0) 50%, rgb(0,0,0) 62.5%, rgba(0,0,0,0) 75%)',
+  },
+  {
+    blur: 1.25,
+    mask: 'linear-gradient(rgba(0,0,0,0) 50%, rgb(0,0,0) 62.5%, rgb(0,0,0) 75%, rgba(0,0,0,0) 87.5%)',
+  },
+  {
+    blur: 2.5,
+    mask: 'linear-gradient(rgba(0,0,0,0) 62.5%, rgb(0,0,0) 75%, rgb(0,0,0) 87.5%, rgba(0,0,0,0) 100%)',
+  },
+  {
+    blur: 5,
+    mask: 'linear-gradient(rgba(0,0,0,0) 75%, rgb(0,0,0) 87.5%, rgb(0,0,0) 100%)',
+  },
+  {
+    blur: 10,
+    mask: 'linear-gradient(rgba(0,0,0,0) 87.5%, rgb(0,0,0) 100%)',
+  },
+];
+
+const { class: className = '' } = Astro.props;
+---
+
+<div
+  class:list={[
+    'pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-1/4',
+    className,
+  ]}
+  aria-hidden="true"
+>
+  {
+    LAYERS.map((l) => (
+      <div
+        class="absolute inset-0"
+        style={`-webkit-backdrop-filter:blur(${l.blur}px);backdrop-filter:blur(${l.blur}px);-webkit-mask-image:${l.mask};mask-image:${l.mask};`}
+      />
+    ))
+  }
+</div>

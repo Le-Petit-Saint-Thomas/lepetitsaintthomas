@@ -1,26 +1,65 @@
-'use client';
-
 import {
   useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { ReactElement, Ref } from 'react';
 
 // Cloudflare Turnstile for the public forms. The widget is in invisible
 // mode (set on Cloudflare's side): it never shows anything, and Cloudflare
-// checks the browser in the background. Without
-// NEXT_PUBLIC_TURNSTILE_SITE_KEY there is no widget, no script and no token,
+// checks the browser in the background. Without a configured Turnstile site key
+// (passed via `siteKey`, runtime `window.__LPST_PUBLIC_CONFIG__`, or
+// `PUBLIC_TURNSTILE_SITE_KEY`), there is no widget, no script and no token,
 // and the forms behave as they did before.
-//
-// The variable is read by its full name so Next inlines it at build time.
-const configured = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+interface LpstPublicRuntimeConfig {
+  readonly apiUrl?: string;
+  readonly gaId?: string;
+  readonly turnstileSiteKey?: string;
+}
+
+declare global {
+  var __LPST_PUBLIC_CONFIG__: LpstPublicRuntimeConfig | undefined;
+  interface ImportMetaEnv {
+    readonly PUBLIC_TURNSTILE_SITE_KEY?: string;
+  }
+  interface ImportMeta {
+    readonly env: ImportMetaEnv;
+  }
+}
+
+const readBridgeSiteKey = (): string | undefined => {
+  const fromBridge =
+    globalThis.__LPST_PUBLIC_CONFIG__?.turnstileSiteKey?.trim();
+
+  return fromBridge === undefined || fromBridge === '' ? undefined : fromBridge;
+};
+
+const readStaticSiteKey = (): string | undefined => {
+  // Keep literal `import.meta.env.PUBLIC_TURNSTILE_SITE_KEY` so Vite/Astro inlines it.
+  const fromVite = import.meta.env?.PUBLIC_TURNSTILE_SITE_KEY?.trim();
+
+  if (fromVite !== undefined && fromVite.length > 0) {
+    return fromVite;
+  }
+
+  const fromProcess =
+    typeof process === 'undefined'
+      ? undefined
+      : process.env.PUBLIC_TURNSTILE_SITE_KEY?.trim();
+
+  return fromProcess === undefined || fromProcess === ''
+    ? undefined
+    : fromProcess;
+};
+
+const STATIC_TURNSTILE_SITE_KEY: string | undefined = readStaticSiteKey();
 
 /** The site key, or `undefined` when Turnstile is off. */
-export const TURNSTILE_SITE_KEY =
-  configured === undefined || configured === '' ? undefined : configured;
+export const TURNSTILE_SITE_KEY: string | undefined =
+  readBridgeSiteKey() ?? STATIC_TURNSTILE_SITE_KEY;
 
 const SCRIPT_URL =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -192,28 +231,52 @@ export interface Turnstile {
   readonly widget: ReactElement | null;
 }
 
+const subscribeSiteKey = (): (() => void) => () => {
+  // `window.__LPST_PUBLIC_CONFIG__` is populated once by the SSR bootstrap script.
+};
+
+const getServerTurnstileSiteKey = (): string | undefined =>
+  STATIC_TURNSTILE_SITE_KEY;
+
+const getClientTurnstileSiteKey = (): string | undefined =>
+  readBridgeSiteKey() ?? STATIC_TURNSTILE_SITE_KEY;
+
 /** A form's Turnstile: its widget, its current token and its reset. */
 export const useTurnstile = ({
   className,
-}: { readonly className?: string } = {}): Turnstile => {
+  siteKey,
+}: {
+  readonly className?: string;
+  readonly siteKey?: string;
+} = {}): Turnstile => {
   const [token, setToken] = useState<string | undefined>(undefined);
   const handle = useRef<TurnstileHandle>(null);
+  // Uses `useSyncExternalStore` with an explicit server snapshot so SSR and
+  // initial client hydration match even when `PUBLIC_TURNSTILE_SITE_KEY` is
+  // supplied at runtime via Cloudflare Worker bindings (`__LPST_PUBLIC_CONFIG__`).
+  const configuredSiteKey = useSyncExternalStore(
+    subscribeSiteKey,
+    getClientTurnstileSiteKey,
+    getServerTurnstileSiteKey
+  );
 
   const reset = useCallback(() => {
     setToken(undefined);
     handle.current?.reset();
   }, []);
 
+  const activeSiteKey = siteKey?.trim() || configuredSiteKey;
+
   return {
     reset,
     token,
     widget:
-      TURNSTILE_SITE_KEY === undefined ? null : (
+      activeSiteKey === undefined || activeSiteKey === '' ? null : (
         <TurnstileWidget
           ref={handle}
           className={className}
           onToken={setToken}
-          siteKey={TURNSTILE_SITE_KEY}
+          siteKey={activeSiteKey}
         />
       ),
   };
