@@ -1,44 +1,96 @@
-'use client';
-
 import { AnimatePresence, motion } from 'framer-motion';
-import { usePublicAnnouncement } from 'lpst-api-hooks/announcement';
 import { X } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-/**
- * Site-wide announcement modal (App Router). Modern, Ant-free replacement for
- * the legacy LPSTModal — reuses the same `usePublicAnnouncement` hook and renders
- * the rich-text content. Shown once per load when an announcement is active.
- */
-export const AnnouncementModal = () => {
-  const t = useTranslations('common');
-  const { announcement, isLoading } = usePublicAnnouncement();
-  // Derive visibility from the (async) announcement + a local dismiss flag —
-  // no setState-in-effect needed for opening.
-  const [dismissed, setDismissed] = useState(false);
-  const open = !!announcement?.active && !dismissed;
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+
+interface PublicAnnouncementData {
+  readonly active: boolean;
+  readonly content?: string;
+  readonly title?: string;
+}
+
+const isAnnouncementPayload = (
+  value: unknown
+): value is PublicAnnouncementData => {
+  if (typeof value !== 'object' || value === null || !('active' in value)) {
+    return false;
+  }
+
+  return typeof value.active === 'boolean';
+};
+
+let dismissedInSession = false;
+
+export const AnnouncementModal = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'common');
+  const [announcement, setAnnouncement] =
+    useState<PublicAnnouncementData | null>(null);
+  const [dismissed, setDismissed] = useState(dismissedInSession);
+
+  const dismiss = useCallback(() => {
+    dismissedInSession = true;
+    setDismissed(true);
+  }, []);
+
+  useEffect(() => {
+    if (dismissedInSession) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const res = await fetch('/api/announcement');
+
+        if (!res.ok) {
+          return;
+        }
+
+        const data: unknown = await res.json();
+
+        if (!cancelled && isAnnouncementPayload(data) && data.active) {
+          setAnnouncement(data);
+        }
+      } catch {
+        // Announcement banner is non-critical; silently omit when API is unreachable.
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const open = announcement?.active === true && !dismissed;
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
-    const onKey = (e: KeyboardEvent) =>
-      e.key === 'Escape' && setDismissed(true);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        dismiss();
+      }
+    };
 
     window.addEventListener('keydown', onKey);
 
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [dismiss, open]);
 
-  if (isLoading || !announcement?.active) {
+  if (!announcement?.active) {
     return null;
   }
 
   return (
     <AnimatePresence>
-      {open && (
+      {open ? (
         <motion.div
           className="fixed inset-0 z-[60] flex items-center justify-center p-5"
           initial={{ opacity: 0 }}
@@ -48,7 +100,7 @@ export const AnnouncementModal = () => {
         >
           <div
             className="absolute inset-0 bg-black/50"
-            onClick={() => setDismissed(true)}
+            onClick={dismiss}
             aria-hidden
           />
           <motion.dialog
@@ -64,23 +116,23 @@ export const AnnouncementModal = () => {
             <button
               type="button"
               aria-label={t('close')}
-              onClick={() => setDismissed(true)}
+              onClick={dismiss}
               className="text-foreground/60 hover:text-foreground absolute top-4 right-4 flex size-8 items-center justify-center transition-colors"
             >
               <X className="size-5" />
             </button>
-            {announcement.title && (
+            {announcement.title ? (
               <h2 className="text-primary mb-4 pr-8 font-serif text-2xl italic md:text-3xl">
                 {announcement.title}
               </h2>
-            )}
+            ) : null}
             <div
               className="font-barlow text-foreground/80 [&_a]:text-primary text-[15px] leading-relaxed font-light [&_a]:underline [&_h1]:font-serif [&_h2]:font-serif [&_li]:mb-1 [&_p]:mb-3 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
-              dangerouslySetInnerHTML={{ __html: announcement.content || '' }}
+              dangerouslySetInnerHTML={{ __html: announcement.content ?? '' }}
             />
           </motion.dialog>
         </motion.div>
-      )}
+      ) : null}
     </AnimatePresence>
   );
 };

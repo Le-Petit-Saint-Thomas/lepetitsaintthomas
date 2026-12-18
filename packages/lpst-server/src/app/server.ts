@@ -21,14 +21,14 @@ import { TurnstileLive } from '#submissions/turnstile.ts';
 
 // What every answer carries. The API serves JSON and PDFs, never a page:
 // nothing may load from it, frame it or sniff its type.
-const SECURITY_HEADERS: Record<string, string> = {
+const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
   'cross-origin-resource-policy': 'same-site',
   'referrer-policy': 'no-referrer',
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
-};
+} as const;
 
 const isPdfPath = (url: string): boolean => url.startsWith('/menu/files/');
 
@@ -81,7 +81,9 @@ export const edge = <E, R>(
       );
     }
 
-    return finish(yield* app);
+    const response = yield* app;
+
+    return finish(response);
   });
 
 /** The edge, around every route and every unknown path. */
@@ -109,11 +111,27 @@ export const AppLive = Layer.mergeAll(RoutesLive, EdgeLive).pipe(
   Layer.provide(TurnstileLive)
 );
 
+/**
+ * Server-level socket and body caps on the 512 MiB Hetzner container:
+ * - `idleTimeout: 60` (seconds) exceeds the 35s max upload budget while
+ *   reclaiming stalled keep-alive/slow-read sockets (`BunHttpServer` defaults
+ *   to `0`, which disables idle timeouts completely).
+ * - `maxRequestBodySize: 12 MiB` allows 10 MiB PDF uploads plus multipart
+ *   framing while preventing chunked requests without `Content-Length` from
+ *   buffering up to Bun's 128 MiB default.
+ */
+export const SERVER_IDLE_TIMEOUT_SECONDS = 60;
+export const SERVER_MAX_REQUEST_BODY_BYTES = 12 * 1024 * 1024;
+
 const HttpServerLive = Layer.unwrap(
   Effect.gen(function* HttpServerLive() {
     const port = yield* Config.Port('PORT').pipe(Config.withDefault(4000));
 
-    return BunHttpServer.layer({ port });
+    return BunHttpServer.layer({
+      idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
+      maxRequestBodySize: SERVER_MAX_REQUEST_BODY_BYTES,
+      port,
+    });
   })
 );
 

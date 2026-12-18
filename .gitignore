@@ -1,12 +1,14 @@
 node_modules/
-.nx/
-.bun-test-timings.jsoncache
-.nx/
-.bun-test-timings.jsonworkspace-data
+.nx/cache
+.nx/workspace-data
+.bun-test-timings.json
 .env
 .env.local
 dist/
-.next/
+.astro/
+.cloudflare/
+.wrangler/
+.alchemy/
 coverage/
 .vitest/
 .DS_Store
@@ -31,7 +33,6 @@ coverage/
 .vercel/
 .superpowers/
 *.tsbuildinfo
-**/next-env.d.ts
 __pycache__/
 *.pyc
 .venv/

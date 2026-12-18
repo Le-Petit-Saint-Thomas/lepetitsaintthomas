@@ -1,25 +1,40 @@
-'use client';
+import type { CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { useLocale, useTranslations } from 'next-intl';
-import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
-
-import { MotionH2 } from '@/components/motion/motion-h-2';
+import { ResponsivePicture } from '@/components/responsive-picture';
 import { MxpSlideUnderline } from '@/components/slide-underline';
 import { getContent } from '@/content';
-import { Link } from '@/i18n/navigation';
+import { getTranslations } from '@/i18n/catalog';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
 
-// Bundle behaviour (measured): a list heading is ink (#170f0b) while its TOP is
-// above ~47.8% of the viewport height, else gray (#c7c7c7) — position-based, it
-// reverts to gray when scrolled back down. The sticky image shows the deepest
-// activity currently past that line (images stack with opacity, latest on top);
-// before any heading reaches the line, the first image (Swimming) is shown.
 const TRIGGER_RATIO = 430 / 900;
 
-export const ActivitiesSection = () => {
-  const content = getContent(useLocale());
-  const t = useTranslations('activitiesSection');
-  const tc = useTranslations('common');
+type BlurWordStyle = CSSProperties & { readonly '--blur-delay'?: string };
+
+const renderBlurLine = (text: string, baseDelay: number) => {
+  const words = text.split(/\s+/u).filter(Boolean);
+
+  return words.map((word, index) => {
+    const style: BlurWordStyle = {
+      '--blur-delay': `${Number((baseDelay + index * 0.08).toFixed(3))}s`,
+    };
+
+    return (
+      <Fragment key={`${word}-${index}`}>
+        <span data-blur-word className="inline-block" style={style}>
+          {word}
+        </span>
+        {index < words.length - 1 ? ' ' : ''}
+      </Fragment>
+    );
+  });
+};
+
+export const ActivitiesSection = ({ locale }: { readonly locale: Locale }) => {
+  const content = getContent(locale);
+  const t = getTranslations(locale, 'activitiesSection');
+  const tc = getTranslations(locale, 'common');
   const [revealed, setRevealed] = useState(-1);
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
 
@@ -55,37 +70,46 @@ export const ActivitiesSection = () => {
       className="bg-cream relative z-[2] flex w-full flex-col gap-[40px] px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
     >
       <header className="mx-auto flex w-full flex-col md:w-[600px]">
-        <MotionH2>{t('line1')}</MotionH2>
-        <MotionH2 italic delay={0.2}>
-          {t('line2')}
-        </MotionH2>
+        <h2 className="flex w-full flex-col">
+          <span
+            data-reveal="blur-words"
+            data-reveal-amount="0.4"
+            className="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          >
+            {renderBlurLine(t('line1'), 0)}
+          </span>{' '}
+          <span
+            data-reveal="blur-words"
+            data-reveal-amount="0.4"
+            className="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          >
+            {renderBlurLine(t('line2'), 0.2)}
+          </span>
+        </h2>
       </header>
 
       <div className="flex w-full flex-col gap-[40px] md:flex-row md:gap-[30px] lg:gap-[50px]">
-        {/* Left: sticky image stack (516×630 desktop, 348×464 tablet — bundle .75 ratio, live-measured) */}
         <div className="hidden w-full md:block md:w-[348px] md:shrink-0 lg:w-[516px]">
           <div className="md:sticky md:top-[100px]">
             <div className="relative h-[280px] w-full overflow-hidden md:h-[464px] md:w-[348px] lg:h-[630px] lg:w-[516px]">
               {content.activities.map((a, i) => (
-                <Image
+                <ResponsivePicture
                   key={a.slug}
                   src={a.image}
                   alt={a.title}
-                  fill
-                  sizes="(min-width: 1200px) 516px, (min-width: 810px) 348px, 100vw"
-                  className="object-cover transition-opacity duration-500 ease-out"
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  sizes="(min-width: 1024px) 516px, 348px"
+                  className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-out"
                   style={{
                     objectPosition: a.imagePosition,
                     opacity: i <= shown ? 1 : 0,
                   }}
-                  priority={i === 0}
                 />
               ))}
             </div>
           </div>
         </div>
 
-        {/* Right: list + paragraph + CTA */}
         <div className="flex-1">
           <ul className="flex w-full flex-col">
             {content.activities.map((a, i) => (
@@ -113,12 +137,12 @@ export const ActivitiesSection = () => {
             <p className="text-ink w-full max-w-[300px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:w-[350px] md:max-w-none lg:text-[16px] lg:leading-[22.4px]">
               {t('paragraph')}
             </p>
-            <Link
-              href="/activities"
+            <a
+              href={localizedPath(locale, '/activities')}
               className="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
             >
               <MxpSlideUnderline>{tc('viewAllActivities')}</MxpSlideUnderline>
-            </Link>
+            </a>
           </div>
         </div>
       </div>

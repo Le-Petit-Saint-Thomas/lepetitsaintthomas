@@ -1,0 +1,281 @@
+---
+import { localizedPath } from '@/config/seo';
+import { getTranslations } from '@/i18n/catalog';
+import { routing, switchLocalePath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+
+interface Props {
+  readonly locale: Locale;
+  readonly pathname: string;
+}
+
+const { locale, pathname } = Astro.props;
+const t = getTranslations(locale, 'nav');
+
+const sisterHousingUrl =
+  locale === 'en'
+    ? 'https://leclosdupetitsaintthomas.com/en'
+    : 'https://leclosdupetitsaintthomas.com/';
+
+interface NavLink {
+  readonly external?: boolean;
+  readonly href: string;
+  readonly key: string;
+}
+
+const LINKS: readonly NavLink[] = [
+  { href: '/about', key: 'about' },
+  { href: '/restaurant', key: 'restaurant' },
+  { href: '/catering', key: 'catering' },
+  {
+    external: true,
+    href: sisterHousingUrl,
+    key: 'housing',
+  },
+  { href: '/menu', key: 'menu' },
+];
+
+const linkBase =
+  'relative font-barlow text-[13px] font-medium uppercase tracking-[0.16em] after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100';
+
+const panelLink =
+  'relative inline-block w-fit font-barlow text-3xl font-light leading-tight transition-colors duration-300 hover:text-primary after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-right after:scale-x-0 after:bg-primary after:transition-transform after:duration-300 hover:after:origin-left hover:after:scale-x-100';
+
+const panelLabel =
+  'font-barlow text-[13px] font-normal tracking-[-0.01em] text-foreground/45';
+---
+
+<div
+  data-site-nav
+  data-open="false"
+  data-open-label={t('openMenu')}
+  data-close-label={t('closeMenu')}
+>
+  <div
+    data-nav-scrim
+    aria-hidden="true"
+    transition:name="restaurant-nav-scrim"
+    transition:animate="none"
+    class="pointer-events-none fixed inset-x-0 top-0 z-30 h-[120px] bg-gradient-to-b from-black/45 to-transparent transition-[opacity,transform] duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
+  >
+  </div>
+
+  <header
+    data-nav-header
+    transition:name="restaurant-nav-bar"
+    transition:animate="none"
+    class="fixed inset-x-0 top-0 z-50 bg-transparent text-white"
+  >
+    <nav
+      aria-label={t('primaryAria')}
+      class="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between px-5 md:h-[88px] md:px-10"
+    >
+      <a
+        href={localizedPath(locale, '/')}
+        aria-label={t('homeAria')}
+        data-nav-close-trigger
+      >
+        <span class="relative block h-8 w-[150px] md:h-10 md:w-[190px]">
+          <img
+            data-logo-light
+            src="/logos/logo-blanc.svg"
+            alt="Le Petit Saint Thomas"
+            width="190"
+            height="40"
+            decoding="async"
+            class="absolute inset-0 h-full w-full object-contain object-left opacity-100 transition-opacity duration-500"
+          />
+          <img
+            data-logo-dark
+            src="/logos/logo-orange.svg"
+            alt=""
+            aria-hidden="true"
+            width="190"
+            height="40"
+            decoding="async"
+            class="absolute inset-0 h-full w-full object-contain object-left opacity-0 transition-opacity duration-500"
+          />
+        </span>
+      </a>
+
+      <div class="hidden items-center gap-7 lg:flex">
+        {
+          LINKS.map((l) =>
+            l.external ? (
+              <a
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={linkBase}
+              >
+                {t(l.key)}
+              </a>
+            ) : (
+              <a href={localizedPath(locale, l.href)} class={linkBase}>
+                {t(l.key)}
+              </a>
+            )
+          )
+        }
+        <a
+          href={localizedPath(locale, '/offer')}
+          data-nav-offer-btn
+          class="font-barlow hover:text-foreground border border-white px-4 py-2 text-[12px] font-semibold tracking-[0.16em] text-white uppercase transition-colors duration-300 hover:bg-white"
+        >
+          {t('offer')}
+        </a>
+        <a
+          href={localizedPath(locale, '/booking')}
+          class="border-primary bg-primary font-barlow hover:text-primary border px-4 py-2 text-[12px] font-semibold tracking-[0.16em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
+        >
+          {t('book')}
+        </a>
+        <div class="flex items-center gap-1.5">
+          {
+            routing.locales.map((loc, i) => (
+              <span class="flex items-center gap-1.5">
+                {i > 0 ? (
+                  <span aria-hidden="true" class="opacity-40">
+                    /
+                  </span>
+                ) : null}
+                <a
+                  href={switchLocalePath(pathname, loc)}
+                  hreflang={loc}
+                  aria-label={loc === 'fr' ? 'Français' : 'English'}
+                  aria-current={loc === locale ? 'true' : undefined}
+                  class={`font-barlow cursor-pointer text-[12px] font-semibold tracking-[0.1em] uppercase transition-opacity ${
+                    loc === locale
+                      ? 'opacity-100'
+                      : 'opacity-50 hover:opacity-100'
+                  }`}
+                >
+                  {loc}
+                </a>
+              </span>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="ml-auto flex items-center gap-4 lg:hidden">
+        <div class="flex items-center gap-1.5">
+          {
+            routing.locales.map((loc, i) => (
+              <span class="flex items-center gap-1.5">
+                {i > 0 ? (
+                  <span aria-hidden="true" class="opacity-40">
+                    /
+                  </span>
+                ) : null}
+                <a
+                  href={switchLocalePath(pathname, loc)}
+                  hreflang={loc}
+                  aria-label={loc === 'fr' ? 'Français' : 'English'}
+                  aria-current={loc === locale ? 'true' : undefined}
+                  class={`font-barlow cursor-pointer text-[12px] font-semibold tracking-[0.1em] uppercase transition-opacity ${
+                    loc === locale
+                      ? 'opacity-100'
+                      : 'opacity-50 hover:opacity-100'
+                  }`}
+                >
+                  {loc}
+                </a>
+              </span>
+            ))
+          }
+        </div>
+        <button
+          type="button"
+          data-nav-toggle
+          aria-label={t('openMenu')}
+          aria-expanded="false"
+          aria-controls="primary-menu"
+          class="group relative h-[30px] w-10 cursor-pointer"
+        >
+          <span
+            data-bar-top
+            aria-hidden="true"
+            class="absolute block h-px origin-center bg-current"
+            style="left:9px;top:14.5px;width:22px;"
+          ></span>
+          <span
+            data-bar-bottom
+            aria-hidden="true"
+            class="absolute block h-px origin-center bg-current"
+            style="left:9px;top:14.5px;width:22px;"
+          ></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <button
+    type="button"
+    data-nav-backdrop
+    aria-label={t('closeMenu')}
+    tabindex="-1"
+    aria-hidden="true"
+    class="pointer-events-none fixed inset-0 z-30 border-0 bg-black/30 p-0 opacity-0 transition-opacity duration-500 lg:hidden"
+  >
+  </button>
+
+  <aside
+    id="primary-menu"
+    data-nav-drawer
+    data-lenis-prevent
+    aria-label={t('siteNavAria')}
+    inert
+    class="bg-cream text-foreground fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] translate-x-full flex-col justify-between px-7 pt-24 pb-12 transition-transform duration-500 md:px-10 md:pt-28 lg:hidden"
+  >
+    <nav class="flex flex-col gap-5">
+      <p class={panelLabel}>{t('panelLabel')}</p>
+      <ul class="flex flex-col gap-1.5">
+        {
+          LINKS.map((l) => (
+            <li>
+              {l.external ? (
+                <a
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-nav-close-trigger
+                  class={panelLink}
+                >
+                  {t(l.key)}
+                </a>
+              ) : (
+                <a
+                  href={localizedPath(locale, l.href)}
+                  data-nav-close-trigger
+                  class={panelLink}
+                >
+                  {t(l.key)}
+                </a>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class="flex flex-col gap-8">
+      <div class="flex flex-col gap-3">
+        <a
+          href={localizedPath(locale, '/booking')}
+          data-nav-close-trigger
+          class="border-primary bg-primary font-barlow border px-5 py-3 text-center text-xs font-semibold tracking-[0.18em] text-white uppercase"
+        >
+          {t('bookTable')}
+        </a>
+        <a
+          href={localizedPath(locale, '/offer')}
+          data-nav-close-trigger
+          class="border-primary font-barlow text-primary border px-5 py-3 text-center text-xs font-semibold tracking-[0.18em] uppercase"
+        >
+          {t('offerExperience')}
+        </a>
+      </div>
+    </div>
+  </aside>
+</div>

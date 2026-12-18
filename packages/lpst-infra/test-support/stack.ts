@@ -58,6 +58,15 @@ export const run = (config: FixtureConfiguration = baseConfig, fixture: Provider
   });
 };
 
+const isStackResult = (value: unknown): value is StackResult =>
+  typeof value === 'object' &&
+  value !== null &&
+  'options' in value &&
+  'outputs' in value &&
+  'providerIds' in value &&
+  'resources' in value &&
+  Array.isArray(value.resources);
+
 export const runStack = (
   config: FixtureConfiguration = baseConfig,
   fixture: ProviderFixture = {}
@@ -71,5 +80,8 @@ export const runStack = (
 
   assert.ok(line, 'mocked entrypoint must return its registered resources and outputs');
 
-  return JSON.parse(line.slice('LPST_MOCK_RESULT='.length));
+  const parsed: unknown = JSON.parse(line.slice('LPST_MOCK_RESULT='.length));
+  assert.ok(isStackResult(parsed), 'mocked entrypoint must emit a valid StackResult');
+
+  return parsed;
 };

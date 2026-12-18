@@ -7,9 +7,6 @@ fail() { echo "$1" >&2; exit 2; }
 service=$1
 case "$service" in
   backend) repository=lepetitsaintthomas/backend; image_key=BACKEND_IMAGE ;;
-  restaurant) repository=lepetitsaintthomas/web-restaurant; image_key=RESTAURANT_IMAGE ;;
-  admin) repository=lepetitsaintthomas/web-admin; image_key=ADMIN_IMAGE ;;
-  housing) repository=lepetitsaintthomas/web-housing; image_key=HOUSING_IMAGE ;;
   *) fail 'Unknown service' ;;
 esac
 [[ $2 == "$repository"@sha256:* && ${2#*@sha256:} =~ ^[0-9a-f]{64}$ ]] || fail 'Image must be the service repository and a sha256 digest'
@@ -18,7 +15,7 @@ root=$(realpath -e -- "${LPST_ROOT:-/opt/lpst}")
 export LPST_ROOT=$root
 [[ -d $root/state && -f $root/compose.yaml && ! -L $root/deploy.lock ]] || fail 'Runtime is not installed safely'
 # Compose shell variables take precedence over --env-file. Saved refs are authoritative.
-unset BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE
+unset BACKEND_IMAGE
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 exec 9>"$root/deploy.lock"
@@ -30,18 +27,15 @@ while IFS= read -r line || [[ -n $line ]]; do
   key=${line%%=*}; value=${line#*=}
   case "$key" in
     BACKEND_IMAGE) expected=lepetitsaintthomas/backend ;;
-    RESTAURANT_IMAGE) expected=lepetitsaintthomas/web-restaurant ;;
-    ADMIN_IMAGE) expected=lepetitsaintthomas/web-admin ;;
-    HOUSING_IMAGE) expected=lepetitsaintthomas/web-housing ;;
     *) fail 'Unknown image state key' ;;
   esac
   [[ ! -v refs[$key] && $value == "$expected"@sha256:* && ${value#*@sha256:} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid or duplicate image state'
   refs[$key]=$value
 done < "$root/image-refs.env"
-for key in BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE; do
-  [[ -v refs[$key] ]] || fail 'All four image references are required'
+for key in BACKEND_IMAGE; do
+  [[ -v refs[$key] ]] || fail 'BACKEND_IMAGE reference is required'
 done
-[[ ${#refs[@]} == 4 ]] || fail 'Expected four image references'
+[[ ${#refs[@]} == 1 ]] || fail 'Expected one image reference'
 previous_image=${refs[$image_key]:-}
 
 ref_metadata() {
@@ -170,7 +164,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 refs[$image_key]=$candidate
-for key in BACKEND_IMAGE RESTAURANT_IMAGE ADMIN_IMAGE HOUSING_IMAGE; do
+for key in BACKEND_IMAGE; do
   [[ -v refs[$key] ]] || continue
   printf '%s=%s\n' "$key" "${refs[$key]}"
 done > "$transaction/candidate.env"

@@ -1,0 +1,167 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import FaqSection from '@/components/astro/FaqSection.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import ServicesMenuCatalog from '@/components/astro/ServicesMenuCatalog.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import { ServicesHorizontalScroller } from '@/components/services-horizontal-scroller';
+import { getContent } from '@/content';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { heroPictureProps, pageMetadata } from '@/lib/seo';
+import {
+  faqJsonLd,
+  localeUrl,
+  servicesCatalogJsonLd,
+} from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'servicesPage');
+const content = getContent(locale);
+
+const heroImage =
+  '/photos/gallery/optimized/services-banner-sarah-moinard.webp';
+
+const seo = pageMetadata({
+  description: t('metaDescription'),
+  image: heroImage,
+  imageAlt: t('metaTitle'),
+  locale,
+  path: '/services',
+  title: t('metaTitle'),
+});
+
+const breadcrumbs = [
+  { name: locale === 'en' ? 'Home' : 'Accueil', url: localeUrl(locale) },
+  { name: t('metaTitle'), url: localeUrl(locale, '/services') },
+];
+
+const scrollerServices = content.allServices.map((s) => ({
+  ...s,
+  resolvedImage: s.image,
+}));
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': `${seo.canonical}#catalog` }}
+  preloadImage={{ sizes: '100vw', src: heroImage }}
+  extraJsonLd={[
+    servicesCatalogJsonLd(locale),
+    faqJsonLd(locale, `${seo.canonical}#faq`, `${seo.canonical}#webpage`),
+  ]}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      titleLine1={t('line1')}
+      titleLine2={t('line2')}
+      italicLine={2}
+      titleVariant="stacked-center"
+      taglineWidth={470}
+      taglineWidthTablet={350}
+      tagline={t('tagline')}
+      imageSrc={heroImage}
+      imageAlt="Le Clos du Petit Saint Thomas"
+      {...heroPictureProps(heroImage)}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[200px] lg:pt-[200px]"
+    >
+      <section
+        class="bg-cream relative z-[2] flex w-full flex-col gap-[40px] px-[14px] md:gap-[60px] md:px-[50px] lg:gap-[100px]"
+      >
+        <div
+          class="flex w-full flex-col items-center gap-[14px] text-center md:gap-[20px]"
+        >
+          <h2 class="flex flex-col items-center">
+            <BlurWords
+              text={t('sectionLine1')}
+              delay={0}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />{' '}
+            <BlurWords
+              text={t('sectionLine2')}
+              delay={0.2}
+              class="text-ink block w-full text-center font-serif text-[40px] leading-[36px] font-normal italic md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+            />
+          </h2>
+          <p
+            data-reveal="fade"
+            style="--reveal-delay:0.24s;"
+            class="text-ink w-[300px] max-w-full text-center font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] md:w-[350px] lg:text-[16px] lg:leading-[22.4px]"
+          >
+            {t('sectionTagline')}
+          </p>
+        </div>
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col items-start gap-[10px] md:flex-row"
+        >
+          <div
+            data-reveal="image"
+            style="--reveal-delay:0s;"
+            class="w-full md:flex-1 md:basis-0 lg:w-[665px] lg:flex-none"
+          >
+            <ParallaxBox
+              class="h-[266px] w-full md:aspect-[665/488] md:h-auto lg:aspect-auto lg:h-[488px] lg:w-[665px]"
+            >
+              <ResponsivePicture
+                src="/photos/gallery/optimized/galerie7.webp"
+                alt="Le Clos du Petit Saint Thomas"
+                sizes="(min-width: 1024px) 665px, (min-width: 768px) 50vw, 100vw"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+            </ParallaxBox>
+          </div>
+          <div
+            data-reveal="image"
+            style="--reveal-delay:0.15s;"
+            class="w-full md:flex-1 md:basis-0 lg:w-[665px] lg:flex-none"
+          >
+            <ParallaxBox
+              class="h-[399px] w-full md:aspect-[665/732] md:h-auto lg:aspect-auto lg:h-[732px] lg:w-[665px]"
+            >
+              <ResponsivePicture
+                src="/photos/gallery/optimized/galerie12.webp"
+                alt="Le Clos du Petit Saint Thomas"
+                sizes="(min-width: 1024px) 665px, (min-width: 768px) 50vw, 100vw"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+            </ParallaxBox>
+          </div>
+        </div>
+      </section>
+
+      <ServicesHorizontalScroller
+        client:idle
+        locale={locale}
+        services={scrollerServices}
+        headingLine1={t('scrollerLine1')}
+        headingLine2={t('scrollerLine2')}
+      />
+
+      <ServicesMenuCatalog locale={locale} />
+    </div>
+
+    <ReserveSection locale={locale} />
+
+    <div
+      class="bg-cream pt-[70px] pb-[70px] md:pt-[120px] md:pb-[120px] lg:pt-[200px] lg:pb-[200px]"
+    >
+      <FaqSection locale={locale} />
+    </div>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

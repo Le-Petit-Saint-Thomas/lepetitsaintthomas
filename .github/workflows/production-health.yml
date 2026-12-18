@@ -38,16 +38,57 @@ jobs:
         if: '!cancelled()'
         run: |
           failed=0
+          body_file=$(mktemp)
+          headers_file=$(mktemp)
+          trap 'rm -f -- "$body_file" "$headers_file"' EXIT
+
           for url in \
             https://api.lepetitsaintthomas.com/health \
             https://lepetitsaintthomas.com/ \
-            https://admin.lepetitsaintthomas.com/ \
-            https://leclosdupetitsaintthomas.com/; do
-            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            https://lepetitsaintthomas.com/api/health \
+            https://leclosdupetitsaintthomas.com/ \
+            https://leclosdupetitsaintthomas.com/api/health; do
+            : > "$body_file"
+            code=$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
               --connect-timeout 10 --max-time 15 "$url") || code=000
             echo "$url: HTTP $code"
-            [[ $code =~ ^[23][0-9]{2}$ ]] || failed=1
+            if [[ $code != 200 ]]; then
+              failed=1
+            elif [[ $url == */api/health ]] && ! grep -q '"ok":true' "$body_file"; then
+              echo "$url: missing ok:true JSON payload" >&2
+              failed=1
+            elif [[ $url == https://api.lepetitsaintthomas.com/health ]] && ! grep -qx 'OK' "$body_file"; then
+              echo "$url: unexpected backend health body" >&2
+              failed=1
+            fi
           done
+
+          admin_url=https://admin.lepetitsaintthomas.com/
+          : > "$body_file"
+          : > "$headers_file"
+          admin_code=$(curl --silent --show-error --dump-header "$headers_file" --output "$body_file" \
+            --write-out '%{http_code}' --connect-timeout 10 --max-time 15 "$admin_url") || admin_code=000
+          echo "$admin_url: HTTP $admin_code"
+          if [[ $admin_code == 200 ]]; then
+            : > "$body_file"
+            admin_health=$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
+              --connect-timeout 10 --max-time 15 https://admin.lepetitsaintthomas.com/api/health) || admin_health=000
+            echo "https://admin.lepetitsaintthomas.com/api/health: HTTP $admin_health"
+            if [[ $admin_health != 200 ]] || ! grep -q '"ok":true' "$body_file"; then
+              failed=1
+            fi
+          elif [[ $admin_code == 302 ]]; then
+            location=$(grep -i '^location:' "$headers_file" | tail -n 1 | tr -d '\r' || true)
+            target=${location#*:}
+            target=${target#"${target%%[![:space:]]*}"}
+            if [[ ! $target =~ ^https://[A-Za-z0-9-]+\.cloudflareaccess\.com/ ]]; then
+              echo "$admin_url: unexpected redirect target ($location)" >&2
+              failed=1
+            fi
+          else
+            failed=1
+          fi
+
           exit "$failed"
       - name: Check host and target services
         if: '!cancelled()'
@@ -60,7 +101,7 @@ jobs:
         run: |
           elapsed=$(( $(date -u +%s) - STARTED ))
           {
-            echo "Target: Hetzner. Host checks include backup, disk, memory/swap, OOM, all four loopback services and an application database read."
+            echo "Target: Hetzner (backend) + Cloudflare Workers (web apps). Host checks include backup, disk, memory/swap, OOM, backend loopback health and an application database read."
             echo "Check latency: $elapsed seconds; approximately $(( (elapsed + 59) / 60 )) rounded Linux runner minutes."
             echo 'Four scheduled checks/day; include measured per-run minutes in the cost review.'
           } >> "$GITHUB_STEP_SUMMARY"

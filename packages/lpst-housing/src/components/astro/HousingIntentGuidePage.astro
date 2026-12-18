@@ -1,0 +1,396 @@
+---
+import BlurWords from '@/components/astro/BlurWords.astro';
+import Footer from '@/components/astro/Footer.astro';
+import InnerPageHero from '@/components/astro/InnerPageHero.astro';
+import MxpSlideUnderline from '@/components/astro/MxpSlideUnderline.astro';
+import ParallaxBox from '@/components/astro/ParallaxBox.astro';
+import ReserveSection from '@/components/astro/ReserveSection.astro';
+import ResponsivePicture from '@/components/astro/ResponsivePicture.astro';
+import SiteNav from '@/components/astro/SiteNav.astro';
+import type { HousingIntentPageData } from '@/content/intent-pages';
+import { localizedPath } from '@/i18n/routing';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
+import { pageMetadata } from '@/lib/seo';
+import {
+  customFaqJsonLd,
+  guideArticleJsonLd,
+  localeUrl,
+} from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+  readonly page: HousingIntentPageData;
+}
+
+const { locale, page } = Astro.props;
+const isEn = locale === 'en';
+const [leadPhoto] = page.gallery;
+const isActivityGuide = page.path.startsWith('/activities/');
+
+const breadcrumbs = isActivityGuide
+  ? [
+      { name: isEn ? 'Home' : 'Accueil', url: localeUrl(locale) },
+      {
+        name: isEn ? 'Activities' : 'Activités',
+        url: localeUrl(locale, '/activities'),
+      },
+      { name: page.breadcrumbName, url: localeUrl(locale, page.path) },
+    ]
+  : [
+      { name: isEn ? 'Home' : 'Accueil', url: localeUrl(locale) },
+      {
+        name: isEn ? 'News & Guides' : 'Actualités',
+        url: localeUrl(locale, '/actualites'),
+      },
+      { name: page.breadcrumbName, url: localeUrl(locale, page.path) },
+    ];
+
+const seo = pageMetadata({
+  description: page.metaDescription,
+  image: page.heroImage,
+  imageAlt: page.heroAlt,
+  locale,
+  path: page.path,
+  title: page.metaTitle,
+});
+
+const heroMeta = getImageMeta(page.heroImage);
+const heroAvifSrcSet =
+  heroMeta?.avif && heroMeta.avif.length > 0
+    ? formatSrcSet(heroMeta.avif)
+    : undefined;
+const heroWebpSrcSet =
+  heroMeta?.webp && heroMeta.webp.length > 0
+    ? formatSrcSet(heroMeta.webp)
+    : undefined;
+
+const galleryAspects = [
+  'aspect-[440/424]',
+  'aspect-[440/520]',
+  'aspect-[440/340]',
+] as const;
+---
+
+<BaseLayout
+  locale={locale}
+  seo={seo}
+  breadcrumbs={breadcrumbs}
+  pageMainEntity={{ '@id': `${seo.canonical}#article` }}
+  preloadImage={{ sizes: '100vw', src: page.heroImage }}
+  extraJsonLd={[
+    guideArticleJsonLd({
+      canonicalUrl: seo.canonical,
+      description: page.metaDescription,
+      headline: `${page.heroLine1} ${page.heroLine2}`,
+      locale,
+    }),
+    customFaqJsonLd(page.faqs, `${seo.canonical}#faq`, `${seo.canonical}#webpage`),
+  ]}
+>
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <main class="relative w-full">
+    <InnerPageHero
+      eyebrow={page.eyebrow}
+      titleLine1={page.heroLine1}
+      titleLine2={page.heroLine2}
+      italicLine={2}
+      titleVariant="stacked-center"
+      taglineWidth={540}
+      taglineWidthTablet={420}
+      tagline={page.heroTagline}
+      imageSrc={page.heroImage}
+      imageAlt={page.heroAlt}
+      imageWidth={heroMeta?.width}
+      imageHeight={heroMeta?.height}
+      imageAvifSrcSet={heroAvifSrcSet}
+      imageWebpSrcSet={heroWebpSrcSet}
+      imageBrightness={0.78}
+    />
+
+    <div
+      class="bg-cream relative z-[2] flex w-full flex-col gap-[70px] pt-[70px] md:gap-[120px] md:pt-[120px] lg:gap-[160px] lg:pt-[160px]"
+    >
+      <section class="bg-cream relative z-[2] w-full px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-center gap-[36px] md:grid-cols-[1fr_1.15fr] md:gap-[50px] lg:gap-[80px]"
+        >
+          {
+            leadPhoto ? (
+              <div data-reveal="image" class="w-full">
+                <ParallaxBox class="aspect-[4/3] w-full md:aspect-[5/6]">
+                  <ResponsivePicture
+                    src={leadPhoto.src}
+                    alt={leadPhoto.alt}
+                    sizes="(min-width: 768px) 50vw, 100vw"
+                    class="absolute inset-0 h-full w-full object-cover"
+                  />
+                </ParallaxBox>
+              </div>
+            ) : null
+          }
+
+          <div
+            data-reveal="fade"
+            style="--reveal-delay:0.1s;"
+            class="flex flex-col items-start gap-[24px] md:gap-[30px]"
+          >
+            <p
+              class="text-cream-4 font-sans text-[12px] leading-[16px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {page.directAnswerLabel}
+            </p>
+            <p
+              class="text-ink font-serif text-[22px] leading-[1.2] font-normal tracking-[-0.01em] md:text-[26px] lg:text-[32px] lg:leading-[1.18]"
+            >
+              {page.directAnswer}
+            </p>
+            <div class="flex flex-wrap gap-x-[36px] gap-y-[14px] pt-[6px]">
+              <a
+                href={localizedPath(locale, '/book')}
+                class="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+              >
+                <MxpSlideUnderline>
+                  {
+                    isEn
+                      ? 'Check live availability'
+                      : 'Disponibilités & réservation'
+                  }
+                </MxpSlideUnderline>
+              </a>
+              <a
+                href={localizedPath(locale, '/contact')}
+                class="text-cream-4 hover:text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-colors lg:text-[16px] lg:leading-[16px]"
+              >
+                <MxpSlideUnderline>
+                  {
+                    isEn
+                      ? 'Request a bespoke quote'
+                      : 'Demander un devis sur mesure'
+                  }
+                </MxpSlideUnderline>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col gap-[32px] md:gap-[50px]"
+        >
+          <BlurWords
+            as="h2"
+            text={page.table.caption}
+            class="text-ink block w-full max-w-[900px] text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          />
+
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead>
+                <tr class="border-ink/20 border-b">
+                  {
+                    page.table.headers.map((header) => (
+                      <th
+                        scope="col"
+                        class="text-cream-4 px-[16px] py-[14px] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase first:pl-0 last:pr-0 lg:text-[12px]"
+                      >
+                        {header}
+                      </th>
+                    ))
+                  }
+                </tr>
+              </thead>
+              <tbody class="divide-ink/15 divide-y">
+                {
+                  page.table.rows.map((row) => (
+                    <tr>
+                      {row.map((cell, idx) =>
+                        idx === 0 ? (
+                          <th
+                            scope="row"
+                            class="text-ink py-[20px] pr-[24px] pl-0 font-serif text-[20px] leading-[1.15] font-normal md:w-[26%] lg:text-[24px]"
+                          >
+                            {cell}
+                          </th>
+                        ) : (
+                          <td class="text-ink/80 px-[16px] py-[20px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] last:pr-0 lg:text-[16px] lg:leading-[22.4px]">
+                            {cell}
+                          </td>
+                        )
+                      )}
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col gap-[56px] md:gap-[80px]"
+        >
+          {
+            page.sections.map((section) => (
+              <article class="border-ink/15 grid grid-cols-1 gap-[20px] border-t pt-[36px] md:grid-cols-[5fr_7fr] md:gap-[50px] md:pt-[50px]">
+                <h2 class="text-ink font-serif text-[28px] leading-[1.08] font-normal md:text-[36px] lg:text-[44px]">
+                  {section.heading}
+                </h2>
+                <div class="flex flex-col gap-[16px]">
+                  {section.paragraphs.map((paragraph) => (
+                    <p class="text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+                      {paragraph}
+                    </p>
+                  ))}
+                  {section.bullets ? (
+                    <ul class="border-ink/15 mt-[8px] flex flex-col divide-y border-t border-b">
+                      {section.bullets.map((bullet) => (
+                        <li class="text-ink/85 py-[12px] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] lg:text-[15px] lg:leading-[22px]">
+                          {bullet}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </article>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="px-[14px] md:px-[50px]">
+        <div
+          class="mx-auto grid w-full max-w-[1340px] grid-cols-1 items-start gap-[10px] md:grid-cols-3"
+        >
+          {
+            page.gallery.map((photo, idx) => (
+              <figure class="flex flex-col gap-[10px]">
+                <div
+                  data-reveal="image"
+                  style={`--reveal-delay:${Number((idx * 0.1).toFixed(2))}s;`}
+                  class="w-full"
+                >
+                  <ParallaxBox
+                    class={`w-full ${galleryAspects[idx] ?? 'aspect-[440/424]'}`}
+                  >
+                    <ResponsivePicture
+                      src={photo.src}
+                      alt={photo.alt}
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      class="absolute inset-0 h-full w-full object-cover"
+                    />
+                  </ParallaxBox>
+                </div>
+                <figcaption class="text-cream-4 font-sans text-[12px] leading-[16.8px] tracking-[-0.03em] lg:text-[14px]">
+                  {photo.caption}
+                </figcaption>
+              </figure>
+            ))
+          }
+        </div>
+      </section>
+
+      <section
+        class="bg-cream-2 w-full px-[14px] py-[56px] md:px-[50px] md:py-[84px]"
+      >
+        <div
+          class="mx-auto flex w-full max-w-[1340px] flex-col justify-between gap-[28px] md:flex-row md:items-end md:gap-[50px]"
+        >
+          <div class="flex max-w-[720px] flex-col gap-[14px]">
+            <p
+              class="text-cream-4 font-sans text-[12px] font-semibold tracking-[0.06em] uppercase"
+            >
+              {
+                isEn
+                  ? 'Sister MICHELIN Guide Restaurant · Steps Away'
+                  : 'Restaurant partenaire Guide Michelin · À quelques pas'
+              }
+            </p>
+            <h2
+              class="text-ink font-serif text-[32px] leading-[1.04] font-normal md:text-[44px] lg:text-[56px]"
+            >
+              {page.sisterCallout.heading}
+            </h2>
+            <p
+              class="text-ink/80 font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]"
+            >
+              {page.sisterCallout.body}
+            </p>
+          </div>
+          <a
+            href={page.sisterCallout.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink shrink-0 font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
+          >
+            <MxpSlideUnderline>{page.sisterCallout.ctaLabel}</MxpSlideUnderline>
+          </a>
+        </div>
+      </section>
+
+      <section
+        class="bg-cream flex w-full flex-col items-center px-[14px] md:px-[50px]"
+      >
+        <header
+          class="flex w-full max-w-[1340px] flex-col items-start gap-[14px]"
+        >
+          <BlurWords
+            as="h2"
+            text={page.faqHeading}
+            class="text-ink block w-full text-left font-serif text-[40px] leading-[36px] font-normal md:text-[60px] md:leading-[54px] lg:text-[80px] lg:leading-[72px]"
+          />
+        </header>
+
+        <div class="mt-10 flex w-full max-w-[1340px] flex-col md:mt-[60px]">
+          {
+            page.faqs.map((faq) => (
+              <details class="border-ink/15 group border-b py-[22px] first:border-t md:py-[26px]">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-6 text-left [&::-webkit-details-marker]:hidden">
+                  <span class="text-ink font-serif text-[24px] leading-[26px] font-normal md:text-[32px] md:leading-[34px] lg:text-[38px] lg:leading-[40px]">
+                    {faq.q}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    class="text-ink relative grid h-5 w-5 shrink-0 place-items-center"
+                  >
+                    <span class="h-px w-[18px] bg-current"></span>
+                    <span class="absolute h-[18px] w-px bg-current transition-transform duration-300 group-open:scale-y-0"></span>
+                  </span>
+                </summary>
+                <p class="text-ink/75 mt-[16px] max-w-[68ch] font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] lg:text-[16px] lg:leading-[22.4px]">
+                  {faq.a}
+                </p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="px-[14px] pb-[40px] md:px-[50px] md:pb-[70px]">
+        <div class="mx-auto flex w-full max-w-[1340px] flex-col">
+          {
+            page.relatedLinks.map((item) => (
+              <a
+                href={localizedPath(locale, item.href)}
+                class="border-ink/15 hover:bg-cream-2/35 group grid grid-cols-1 items-baseline gap-[8px] border-t py-[22px] transition-colors last:border-b md:grid-cols-[5fr_7fr] md:gap-[40px]"
+              >
+                <span class="text-ink font-serif text-[22px] leading-[1.15] font-normal md:text-[28px]">
+                  {item.title}
+                </span>
+                <span class="text-cream-4 group-hover:text-ink font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.03em] transition-colors lg:text-[16px]">
+                  {item.description}
+                </span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+
+    <ReserveSection locale={locale} />
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>

@@ -1,32 +1,36 @@
-// SEO helpers shared by page metadata and the dynamic sitemap. Centralises the
-// canonical / hreflang logic so every public page advertises its FR ↔ EN pair
-// consistently with the `as-needed` locale prefix (fr at "/", en at "/en").
-import type { Metadata } from 'next';
-
 import { routing } from '@/i18n/routing';
+import { getImageMeta } from '@/lib/image-manifest';
 
-import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from './site';
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_OG_IMAGE,
+  SITE_NAME,
+  SITE_URL,
+  toAbsoluteUrl,
+} from './site';
 
-interface HreflangUrls {
+export interface HreflangUrls {
   [hreflang: string]: string;
 }
 
-// next-intl app locale -> BCP-47 hreflang code emitted in <link rel="alternate">.
 export const HREFLANG = {
-  en: 'en-GB',
-  fr: 'fr-FR',
-};
+  en: 'en',
+  fr: 'fr',
+} as const;
 
-/**
- * Path for a route in a given locale, honouring the `as-needed` prefix: the
- * default locale (fr) lives at the bare path, others under `/<locale>`.
- * `path` is the un-prefixed route ("/" for home, "/about", …).
- */
 export const localizedPath = (locale: string, path: string): string => {
+  if (
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('mailto:') ||
+    path.startsWith('tel:') ||
+    path.startsWith('#')
+  ) {
+    return path;
+  }
+
   const clean = path === '/' ? '' : path;
 
-  // Default locale lives at the bare path; "" for home resolves to the slash-free
-  // root so the canonical and the sitemap <loc> agree exactly.
   if (locale === routing.defaultLocale) {
     return clean === '' ? '/' : clean;
   }
@@ -34,26 +38,20 @@ export const localizedPath = (locale: string, path: string): string => {
   return `/${locale}${clean}`;
 };
 
-/** Like localizedPath but with no trailing slash on the root (for absolute URLs). */
 const localizedPathForUrl = (locale: string, path: string): string => {
   const p = localizedPath(locale, path);
 
   return p === '/' ? '' : p;
 };
 
-/** Absolute URL for a route in a given locale (no trailing slash on the root). */
 export const localizedUrl = (locale: string, path: string): string =>
   `${SITE_URL}${localizedPathForUrl(locale, path)}`;
 
-/**
- * hreflang -> absolute URL map for one route, including an x-default pointing at
- * the default locale. Used by the sitemap so its alternates match the <head>.
- */
 export const hreflangUrls = (path: string): HreflangUrls => {
   const languages: HreflangUrls = {};
 
   for (const loc of routing.locales) {
-    languages[HREFLANG[loc] ?? loc] = localizedUrl(loc, path);
+    languages[HREFLANG[loc]] = localizedUrl(loc, path);
   }
 
   languages['x-default'] = localizedUrl(routing.defaultLocale, path);
@@ -61,34 +59,68 @@ export const hreflangUrls = (path: string): HreflangUrls => {
   return languages;
 };
 
-/**
- * Canonical + hreflang alternates for one route. Self-referencing canonical per
- * locale, one <link rel="alternate" hreflang> per locale, plus an x-default
- * pointing at the default (fr) locale. Paths are relative and resolve against
- * the `metadataBase` set in the layouts.
- */
-export const buildAlternates = (
-  locale: string,
-  path: string
-): Metadata['alternates'] => {
-  const languages: HreflangUrls = {};
-
-  for (const loc of routing.locales) {
-    languages[HREFLANG[loc] ?? loc] = localizedPath(loc, path);
-  }
-
-  languages['x-default'] = localizedPath(routing.defaultLocale, path);
-
-  return {
-    canonical: localizedPath(locale, path),
-    languages,
-  };
-};
-
-/** Default social-share image with explicit dimensions so crawlers render it. */
 export const DEFAULT_OG_IMAGE_META = {
   alt: SITE_NAME,
-  height: 720,
+  height: 906,
+  type: 'image/jpeg',
   url: DEFAULT_OG_IMAGE,
-  width: 1271,
+  width: 1600,
+} as const;
+
+export interface RestaurantSeoMetadata {
+  readonly alternateOgLocale: 'fr_FR' | 'en_GB';
+  readonly canonical: string;
+  readonly description: string;
+  readonly hreflang: HreflangUrls;
+  readonly image: string;
+  readonly imageAlt: string;
+  readonly imageHeight: number;
+  readonly imagePath: string;
+  readonly imageType: string;
+  readonly imageWidth: number;
+  readonly noIndex?: boolean;
+  readonly ogLocale: 'fr_FR' | 'en_GB';
+  readonly siteName: string;
+  readonly title: string;
+}
+
+export const pageSeo = ({
+  locale,
+  path,
+  title,
+  absoluteTitle,
+  description = DEFAULT_DESCRIPTION,
+  image = DEFAULT_OG_IMAGE,
+  imageAlt,
+  noIndex = false,
+}: {
+  readonly absoluteTitle?: string;
+  readonly description?: string;
+  readonly image?: string;
+  readonly imageAlt?: string;
+  readonly locale: string;
+  readonly noIndex?: boolean;
+  readonly path: string;
+  readonly title?: string;
+}): RestaurantSeoMetadata => {
+  const resolvedTitle =
+    absoluteTitle ?? (title ? `${title} — ${SITE_NAME}` : SITE_NAME);
+  const imageMeta = getImageMeta(image);
+
+  return {
+    alternateOgLocale: locale === 'fr' ? 'en_GB' : 'fr_FR',
+    canonical: localizedUrl(locale, path),
+    description,
+    hreflang: hreflangUrls(path),
+    image: toAbsoluteUrl(image),
+    imageAlt: imageAlt ?? resolvedTitle,
+    imageHeight: imageMeta?.height ?? DEFAULT_OG_IMAGE_META.height,
+    imagePath: image,
+    imageType: imageMeta?.mimeType ?? DEFAULT_OG_IMAGE_META.type,
+    imageWidth: imageMeta?.width ?? DEFAULT_OG_IMAGE_META.width,
+    noIndex,
+    ogLocale: locale === 'fr' ? 'fr_FR' : 'en_GB',
+    siteName: SITE_NAME,
+    title: resolvedTitle,
+  };
 };

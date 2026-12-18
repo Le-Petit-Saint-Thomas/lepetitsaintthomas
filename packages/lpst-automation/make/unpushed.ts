@@ -9,6 +9,7 @@
 import type { JSONValue } from '@makehq/sdk';
 
 import type { ScenarioBlueprint } from './compile.ts';
+import { diff } from './diff.ts';
 import { isNumber, isObject } from './json.ts';
 import type { JSONObject } from './json.ts';
 
@@ -33,26 +34,6 @@ export type UnpushedChange =
       /** Module ids in the order the fixture currently holds. */
       readonly live: readonly number[];
     };
-
-const canonicalJson = (value: JSONValue | undefined): string => {
-  if (value === undefined) {
-    return 'undefined';
-  }
-
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
-  }
-
-  if (isObject(value)) {
-    const entries = Object.keys(value)
-      .toSorted()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
-
-    return `{${entries.join(',')}}`;
-  }
-
-  return JSON.stringify(value);
-};
 
 const at = (
   value: JSONValue,
@@ -133,7 +114,10 @@ export const applyUnpushed = (
     if (change.kind === 'order') {
       const currentOrder = flow.map(idOf);
 
-      if (JSON.stringify(currentOrder) === JSON.stringify(change.live)) {
+      if (
+        currentOrder.length === change.live.length &&
+        currentOrder.every((id, index) => id === change.live[index])
+      ) {
         const byId = new Map(flow.map((item) => [idOf(item), item]));
 
         flow = order
@@ -169,9 +153,7 @@ export const applyUnpushed = (
       }
     } else if (node === undefined || !isObject(node)) {
       problems.push(`#${change.module} is not in Make`);
-    } else if (
-      canonicalJson(at(node, change.path)) === canonicalJson(change.live)
-    ) {
+    } else if (diff(at(node, change.path), change.live).length === 0) {
       flow = flow.with(
         index,
         setAt(node, change.path, at(wanted, change.path) ?? null)

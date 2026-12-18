@@ -1,42 +1,74 @@
 // What every route shares: the errors a use case may fail with, the JSON
 // answers they become, and reading a bounded JSON body.
-import { ByteSize, Data, Effect } from 'effect';
+import { ByteSize, Effect, Schema } from 'effect';
 import type { HttpServerRequest } from 'effect/http';
 import { HttpIncomingMessage, HttpServerResponse } from 'effect/http';
 
-export interface Issue {
-  readonly message: string;
-  readonly path: readonly (string | number)[];
+export type JsonValue = Schema.Json;
+
+export type JsonResponseBody =
+  | JsonValue
+  | Date
+  | undefined
+  | readonly JsonResponseBody[]
+  | { readonly [key: string]: JsonResponseBody };
+
+export interface JsonObject {
+  readonly [key: string]: JsonValue | undefined;
 }
 
+export const isJsonObject = (value: JsonValue | JsonObject | undefined): value is JsonObject =>
+  value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value);
+
+export const isJsonArray = (value: JsonValue | undefined): value is readonly JsonValue[] =>
+  Array.isArray(value);
+
+export const isJsonString = (value: JsonValue | undefined): value is string =>
+  typeof value === 'string';
+
+export const isJsonNumber = (value: JsonValue | undefined): value is number =>
+  typeof value === 'number';
+
+export const isJsonBoolean = (value: JsonValue | undefined): value is boolean =>
+  typeof value === 'boolean';
+
+const IssueSchema = Schema.Struct({
+  message: Schema.String,
+  path: Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
+});
+
+export type Issue = typeof IssueSchema.Type;
+
 /** The request was understood and refused: its fields do not validate. */
-export class ValidationFailed extends Data.TaggedError('ValidationFailed')<{
-  readonly issues: readonly Issue[];
-}> {}
+export class ValidationFailed extends Schema.TaggedError<
+  ValidationFailed,
+  { readonly brand: unique symbol }
+>()('ValidationFailed', {
+  issues: Schema.Array(IssueSchema),
+}) {}
 
 /** A plain refusal with its status and a one-line reason. */
-export class Refused extends Data.TaggedError('Refused')<{
-  readonly body: Record<string, unknown>;
-  readonly headers?: Record<string, string> | undefined;
-  readonly status: number;
-}> {}
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
+  'Refused',
+  {
+    body: Schema.Json,
+    headers: Schema.UndefinedOr(Schema.Record(Schema.String, Schema.String)),
+    status: Schema.Finite,
+  }
+) {}
 
-export const refuse = (
-  status: number,
-  body: Record<string, unknown>,
-  headers?: Record<string, string>
-) => new Refused({ body, headers, status });
+export const refuse = (status: number, body: JsonValue, headers?: Record<string, string>) =>
+  new Refused({ body, headers, status });
 
 export const invalid = (message: string, path: readonly (string | number)[] = []) =>
   new ValidationFailed({ issues: [{ message, path }] });
 
 export type RouteError = ValidationFailed | Refused;
 
-export const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
-  HttpServerResponse.jsonUnsafe(body, {
-    status,
-    ...(headers === undefined ? {} : { headers }),
-  });
+export const json = (body: JsonResponseBody, status = 200, headers?: Record<string, string>) =>
+  headers === undefined
+    ? HttpServerResponse.jsonUnsafe(body, { status })
+    : HttpServerResponse.jsonUnsafe(body, { headers, status });
 
 const internalError = json(
   {
@@ -77,6 +109,7 @@ export const answered = <R>(
   );
 
 const DEFAULT_BODY_LIMIT = 100 * 1024;
+const decodeJsonString = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
 
 /**
  * The request's JSON body, or a refusal: 413 past the limit, 400 when it is
@@ -85,7 +118,7 @@ const DEFAULT_BODY_LIMIT = 100 * 1024;
 export const readJson = (
   request: HttpServerRequest.HttpServerRequest,
   limit = DEFAULT_BODY_LIMIT
-): Effect.Effect<unknown, Refused> =>
+): Effect.Effect<JsonValue, Refused> =>
   Effect.gen(function* readJson() {
     const declared = Number(request.headers['content-length'] ?? 0);
 
@@ -108,14 +141,11 @@ export const readJson = (
       return {};
     }
 
-    return yield* Effect.try({
-      catch: () => refuse(400, { status: 400, title: 'Malformed JSON body' }),
-      try: () => JSON.parse(text) as unknown,
-    });
+    return yield* decodeJsonString(text).pipe(
+      Effect.mapError(() => refuse(400, { status: 400, title: 'Malformed JSON body' }))
+    );
   });
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /** The body as an object; anything else reads as an empty one. */
-export const asRecord = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+export const asRecord = (value: JsonValue | undefined): JsonObject =>
+  isJsonObject(value) ? value : {};

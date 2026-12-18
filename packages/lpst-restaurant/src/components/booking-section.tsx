@@ -1,13 +1,11 @@
-'use client';
-
 import { cn } from 'lpst-ui/lib/utils';
-import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { ReservationForm } from '@/components/reservation-form';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
 
-type FormType = 'restaurant' | 'catering';
+export type FormType = 'restaurant' | 'catering';
 
 const toggle = (active: boolean) =>
   cn(
@@ -17,18 +15,15 @@ const toggle = (active: boolean) =>
       : 'hover:text-primary border-white text-white hover:bg-white'
   );
 
-/**
- * Booking page: terracotta header + form toggle, then the modern (Ant-free)
- * reservation forms. The initial form is read from the `?type=` query param.
- */
-export const BookingSection = () => {
-  const t = useTranslations('booking');
-  const params = useSearchParams();
-
-  const initial =
-    params?.get('type') === 'catering' ? 'catering' : 'restaurant';
-
-  const [formType, setFormType] = useState<FormType>(initial);
+export const BookingSection = ({
+  initialType = 'restaurant',
+  locale,
+}: {
+  readonly initialType?: FormType;
+  readonly locale: Locale;
+}) => {
+  const t = getTranslations(locale, 'booking');
+  const [formType, setFormType] = useState<FormType>(initialType);
 
   return (
     <>
@@ -77,7 +72,7 @@ export const BookingSection = () => {
         </div>
       </section>
 
-      <ReservationForm variant={formType} />
+      <ReservationForm locale={locale} priority variant={formType} />
     </>
   );
 };

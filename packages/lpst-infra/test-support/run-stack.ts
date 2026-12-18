@@ -3,9 +3,26 @@ import * as pulumi from '@pulumi/pulumi';
 import { isString } from '../src/config.js';
 import type { FixtureConfiguration } from './stack-types.js';
 
+const isPlainObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const hasPublicKey = (value: unknown): value is { readonly publicKey: string } =>
+  isPlainObject(value) && 'publicKey' in value && isString(value.publicKey);
+
+const isFixtureConfiguration = (value: unknown): value is FixtureConfiguration =>
+  isPlainObject(value);
+
+const isFixtureState = (value: unknown): value is FixtureState => isPlainObject(value);
+
 // Execute the real entrypoint in a fresh runtime; only the engine/provider
 // boundary is mocked. No cloud CLI, provider plugin or credentials are needed.
-const config: FixtureConfiguration = JSON.parse(process.env.LPST_TEST_CONFIG ?? '{}');
+const rawConfig: unknown = JSON.parse(process.env.LPST_TEST_CONFIG ?? '{}');
+
+if (!isFixtureConfiguration(rawConfig)) {
+  throw new Error('LPST_TEST_CONFIG must be a JSON object');
+}
+
+const config: FixtureConfiguration = rawConfig;
 
 interface FixtureState {
   previous?: {
@@ -16,7 +33,13 @@ interface FixtureState {
   existingSshKeys?: Record<string, string>;
 }
 
-const fixture: FixtureState = JSON.parse(process.env.LPST_PROVIDER_FIXTURE ?? '{}');
+const rawFixture: unknown = JSON.parse(process.env.LPST_PROVIDER_FIXTURE ?? '{}');
+
+if (!isFixtureState(rawFixture)) {
+  throw new Error('LPST_PROVIDER_FIXTURE must be a JSON object');
+}
+
+const fixture: FixtureState = rawFixture;
 const resources: pulumi.runtime.MockResourceArgs[] = [];
 const providerIds: Record<string, string> = {};
 const options: Record<string, pulumi.CustomResourceOptions> = {};
@@ -53,8 +76,12 @@ await pulumi.runtime.setMocks(
         throw new Error('DNS import not found: resource was deleted');
       }
 
+      const inputs: object = isPlainObject(args.inputs) ? args.inputs : {};
+
       if (!previous && args.type === 'hcloud:index/sshKey:SshKey') {
-        const existingId = fixture.existingSshKeys?.[args.inputs.publicKey];
+        const existingId = hasPublicKey(args.inputs)
+          ? fixture.existingSshKeys?.[args.inputs.publicKey]
+          : undefined;
 
         if (existingId && args.id !== existingId) {
           throw new Error('ssh_key_fingerprint_already_exists');
@@ -75,7 +102,7 @@ await pulumi.runtime.setMocks(
       return {
         id,
         state: {
-          ...args.inputs,
+          ...inputs,
           ipAddress: '203.0.113.10',
           ipv4Address: '203.0.113.10',
           // What Cloudflare computes for a Turnstile widget.
@@ -127,6 +154,8 @@ const outputs = await pulumi.runtime.runInPulumiStack(async () => {
 
 await pulumi.runtime.disconnect();
 
-console.log(`LPST_MOCK_RESULT=${JSON.stringify({ options, outputs, providerIds, resources })}`);
+process.stdout.write(
+  `LPST_MOCK_RESULT=${JSON.stringify({ options, outputs, providerIds, resources })}\n`
+);
 
 process.exit(0);

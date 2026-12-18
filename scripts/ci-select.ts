@@ -35,17 +35,20 @@ export const GLOBAL_INPUTS: readonly string[] = [
   '.bun-version',
   'tsconfig.base.json',
   'nx.json',
-  '.oxlintrc.json',
+  'oxlint.config.ts',
+  'oxlint/',
   '.oxfmtrc.json',
   'types/',
   '.github/workflows/ci.yml',
   '.github/actions/',
   'scripts/ci-select.ts',
+  'scripts/check-no-suppressions.ts',
   'scripts/run-unit-shards.ts',
   'scripts/run-checks.ts',
   'scripts/verify-shards.ts',
   'scripts/check-budget.ts',
   'scripts/release-plan.ts',
+  'scripts/tsconfig.json',
 ];
 
 export const ALL_BUILD_APPS = [
@@ -54,15 +57,10 @@ export const ALL_BUILD_APPS = [
   'lpst-housing',
 ] as const;
 
+// Only the API backend builds a Docker image; all three web applications
+// (`lpst-restaurant`, `lpst-admin`, `lpst-housing`) deploy to Cloudflare Workers via Alchemy.
 export const ALL_IMAGE_TARGETS: readonly ImageTarget[] = [
   { app: '', dockerfile: 'server.Dockerfile', name: 'lpst-server' },
-  {
-    app: 'lpst-restaurant',
-    dockerfile: 'web.Dockerfile',
-    name: 'lpst-restaurant',
-  },
-  { app: 'lpst-admin', dockerfile: 'web.Dockerfile', name: 'lpst-admin' },
-  { app: 'lpst-housing', dockerfile: 'web.Dockerfile', name: 'lpst-housing' },
 ];
 
 export const ALL_UNIT_ROOTS = {
@@ -71,6 +69,7 @@ export const ALL_UNIT_ROOTS = {
   'lpst-emails': 'packages/lpst-emails/src',
   'lpst-housing': 'packages/lpst-housing/src',
   'lpst-restaurant': 'packages/lpst-restaurant/src',
+  'lpst-web-server': 'packages/lpst-web-server/src',
   scripts: 'scripts',
 } as const satisfies Record<string, string>;
 
@@ -79,6 +78,37 @@ interface PackageManifest {
   readonly devDependencies?: Record<string, string>;
   readonly name?: string;
 }
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+const isStringMap = (value: unknown): value is Record<string, string> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(isString);
+
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const parsePackageManifest = (raw: string): PackageManifest => {
+  const parsed: unknown = JSON.parse(raw);
+
+  if (!isObject(parsed)) {
+    return {};
+  }
+
+  return {
+    dependencies:
+      'dependencies' in parsed && isStringMap(parsed.dependencies)
+        ? parsed.dependencies
+        : undefined,
+    devDependencies:
+      'devDependencies' in parsed && isStringMap(parsed.devDependencies)
+        ? parsed.devDependencies
+        : undefined,
+    name: 'name' in parsed && isString(parsed.name) ? parsed.name : undefined,
+  };
+};
 
 /** Reads workspace:* reverse dependencies from packages/<name>/package.json. */
 export const loadReverseWorkspaceDeps = (
@@ -98,10 +128,7 @@ export const loadReverseWorkspaceDeps = (
       continue;
     }
 
-    // SAFETY: workspace package.json files are valid JSON manifests with optional dependency maps.
-    const manifest = JSON.parse(
-      readFileSync(manifestPath, 'utf-8')
-    ) as PackageManifest;
+    const manifest = parsePackageManifest(readFileSync(manifestPath, 'utf-8'));
 
     const pkgName = manifest.name ?? entry.name;
 
@@ -171,7 +198,6 @@ interface DiffSignals {
   readonly touchedDockerignore: boolean;
   readonly touchedScripts: boolean;
   readonly touchedServerDockerfile: boolean;
-  readonly touchedWebDockerfile: boolean;
   readonly touchedWorkflowsOrScripts: boolean;
 }
 
@@ -193,7 +219,6 @@ const scanDiffSignals = (files: readonly string[]): DiffSignals => {
   const directPackages = new Set<string>();
   let touchedScripts = false;
   let touchedServerDockerfile = false;
-  let touchedWebDockerfile = false;
   let touchedDockerignore = false;
   let touchedDevCompose = false;
   let touchedWorkflowsOrScripts = false;
@@ -224,10 +249,6 @@ const scanDiffSignals = (files: readonly string[]): DiffSignals => {
       touchedServerDockerfile = true;
     }
 
-    if (file === 'packages/lpst-infra/docker/web.Dockerfile') {
-      touchedWebDockerfile = true;
-    }
-
     if (file === '.dockerignore') {
       touchedDockerignore = true;
     }
@@ -250,7 +271,6 @@ const scanDiffSignals = (files: readonly string[]): DiffSignals => {
     touchedDockerignore,
     touchedScripts,
     touchedServerDockerfile,
-    touchedWebDockerfile,
     touchedWorkflowsOrScripts,
   };
 };
@@ -282,17 +302,12 @@ export const selectTargets = (
   const affected = expandDependents(signals.directPackages, reverseDeps);
   const buildApps = ALL_BUILD_APPS.filter((app) => affected.has(app));
 
-  const imageTargets = ALL_IMAGE_TARGETS.filter((target) => {
-    if (signals.touchedDockerignore) {
-      return true;
-    }
-
-    if (target.app === '') {
-      return affected.has(target.name) || signals.touchedServerDockerfile;
-    }
-
-    return affected.has(target.name) || signals.touchedWebDockerfile;
-  });
+  const imageTargets = ALL_IMAGE_TARGETS.filter(
+    (target) =>
+      signals.touchedDockerignore ||
+      affected.has(target.name) ||
+      signals.touchedServerDockerfile
+  );
 
   const runServer = affected.has('lpst-server') || signals.touchedDevCompose;
 

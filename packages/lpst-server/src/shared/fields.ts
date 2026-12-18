@@ -1,9 +1,9 @@
 // Reading a form's fields one at a time, collecting every problem before
 // refusing, so the answer lists all of them at once.
-import { Effect } from 'effect';
+import { DateTime, Effect, Option } from 'effect';
 
-import { ValidationFailed } from '#app/http.ts';
-import type { Issue } from '#app/http.ts';
+import { isJsonNumber, isJsonString, ValidationFailed } from '#app/http.ts';
+import type { Issue, JsonObject } from '#app/http.ts';
 
 // A bare address: no display name, brackets, quotes or separators.
 const EMAIL = /^[^\s@<>()[\],;:"\\]+@[^\s@.<>()[\],;:"\\]+(?:\.[^\s@.<>()[\],;:"\\]+)+$/u;
@@ -16,9 +16,9 @@ export const isCalendarDate = (value: string): boolean => {
     return false;
   }
 
-  const parsed = new Date(`${value}T00:00:00.000Z`);
+  const parsed = DateTime.make(`${value}T00:00:00.000Z`);
 
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return Option.isSome(parsed) && DateTime.formatIsoDateUtc(parsed.value) === value;
 };
 
 /** An ISO 8601 instant in UTC, as `Date.prototype.toISOString` writes it. */
@@ -27,11 +27,11 @@ export const isInstant = (value: string): boolean =>
   !Number.isNaN(Date.parse(value));
 
 export class Fields {
-  readonly #body: Record<string, unknown>;
+  readonly #body: JsonObject;
 
   readonly #issues: Issue[] = [];
 
-  constructor(body: Record<string, unknown>) {
+  constructor(body: JsonObject) {
     this.#body = body;
   }
 
@@ -55,7 +55,7 @@ export class Fields {
       return undefined;
     }
 
-    if (typeof raw !== 'string') {
+    if (!isJsonString(raw)) {
       return this.issue(name, 'Expected a string');
     }
 
@@ -89,16 +89,25 @@ export class Fields {
   }
 
   /** A whole number above zero. */
-  positiveInteger(name: string, rules: { readonly optional?: boolean } = {}): number | undefined {
+  positiveInteger(
+    name: string,
+    rules: { readonly max?: number; readonly optional?: boolean } = {}
+  ): number | undefined {
     const raw = this.#body[name];
 
     if (raw === undefined && rules.optional === true) {
       return undefined;
     }
 
-    return typeof raw === 'number' && Number.isInteger(raw) && raw > 0
-      ? raw
-      : this.issue(name, 'Expected a positive whole number');
+    if (!isJsonNumber(raw) || !Number.isInteger(raw) || raw <= 0) {
+      return this.issue(name, 'Expected a positive whole number');
+    }
+
+    if (rules.max !== undefined && raw > rules.max) {
+      return this.issue(name, `Must be at most ${rules.max}`);
+    }
+
+    return raw;
   }
 
   /** Fails with every issue recorded so far, when there is one. */

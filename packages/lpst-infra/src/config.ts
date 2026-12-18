@@ -17,6 +17,8 @@ export const isString = <Value>(value: Value): value is Value & string => typeof
 export const isBoolean = <Value>(value: Value): value is Value & boolean =>
   typeof value === 'boolean';
 
+const isNumber = <Value>(value: Value): value is Value & number => typeof value === 'number';
+
 export const isConfigurationObject = <Value extends ConfigurationValue | undefined>(
   value: Value
 ): value is Value & ConfigurationObject =>
@@ -92,9 +94,10 @@ export const assertSshPublicKeys: <Value>(value: Value) => asserts value is Valu
     invalid('sshPublicKeys');
   }
 
+  const entries: readonly unknown[] = value;
   const seen = new Set<string>();
 
-  for (const key of value) {
+  for (const key of entries) {
     if (!isString(key)) {
       invalid('sshPublicKeys');
     }
@@ -177,6 +180,19 @@ export const validateSshPublicKeys = (value: string[]): string[] => {
 const RECORD_TYPES = new Set(['MX', 'TXT', 'CNAME', 'A', 'AAAA', 'CAA', 'SRV']);
 const RECORD_ZONES = new Set(['restaurant', 'housing', 'legacy']);
 
+const isRecordType = <Value>(value: Value): value is Value & EdgeRecord['type'] =>
+  isString(value) && RECORD_TYPES.has(value);
+
+const isRecordZone = <Value>(value: Value): value is Value & EdgeRecord['zone'] =>
+  isString(value) && RECORD_ZONES.has(value);
+
+const isValidPriority = (value: ConfigurationValue | undefined): value is number | undefined =>
+  value === undefined ||
+  (isNumber(value) && Number.isInteger(value) && value >= 0 && value <= 65_535);
+
+const isValidRecordContent = (value: ConfigurationValue | undefined): value is string =>
+  isString(value) && value.length > 0 && value.length <= 2048 && !/[\r\n]/u.test(value);
+
 const readEdgeRecord = (value: ConfigurationValue | undefined, index: number): EdgeRecord => {
   const field = `edge.records[${index}]`;
 
@@ -189,34 +205,29 @@ const readEdgeRecord = (value: ConfigurationValue | undefined, index: number): E
 
   if (
     Object.keys(unknown).length > 0 ||
-    !isString(zone) ||
-    !RECORD_ZONES.has(zone) ||
-    !isString(type) ||
-    !RECORD_TYPES.has(type) ||
+    !isRecordZone(zone) ||
+    !isRecordType(type) ||
     !isString(name) ||
     !hostname(name.replace(/^(?:\*\.|_)/u, '').replaceAll('._', '.')) ||
-    !isString(content) ||
-    content.length === 0 ||
-    content.length > 2048 ||
-    /[\r\n]/u.test(content) ||
-    (priority !== undefined &&
-      (typeof priority !== 'number' ||
-        !Number.isInteger(priority) ||
-        priority < 0 ||
-        priority > 65_535)) ||
+    !isValidRecordContent(content) ||
+    !isValidPriority(priority) ||
     (type === 'MX' && priority === undefined)
   ) {
     return invalid(field);
   }
 
-  return {
+  const parsed: EdgeRecord = {
     content,
     name,
-    ...(typeof priority === 'number' ? { priority } : {}),
-    // SAFETY: both were just checked against the allowed sets above.
-    type: type as EdgeRecord['type'],
-    zone: zone as EdgeRecord['zone'],
+    type,
+    zone,
   };
+
+  if (priority !== undefined) {
+    parsed.priority = priority;
+  }
+
+  return parsed;
 };
 
 const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | undefined => {
@@ -246,11 +257,20 @@ const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | und
     !isBoolean(closePublicWeb) ||
     !Array.isArray(records) ||
     !Array.isArray(directZones) ||
-    !directZones.every((zone) => isString(zone) && RECORD_ZONES.has(zone)) ||
     // The web ports cannot close while a site is still served from them.
     (closePublicWeb === true && directZones.length > 0)
   ) {
     return invalid('edge');
+  }
+
+  const parsedDirectZones: EdgeRecord['zone'][] = [];
+
+  for (const zone of directZones) {
+    if (!isRecordZone(zone)) {
+      return invalid('edge');
+    }
+
+    parsedDirectZones.push(zone);
   }
 
   if (!enabled) {
@@ -261,7 +281,7 @@ const readEdgeConfig = (value: ConfigurationValue | undefined): EdgeConfig | und
   return {
     access,
     closePublicWeb,
-    directZones: directZones as EdgeRecord['zone'][],
+    directZones: parsedDirectZones,
     records: records.map((record, index) => readEdgeRecord(record, index)),
   };
 };
@@ -311,17 +331,20 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
   const sshPublicKeys = config.getObject<unknown>('sshPublicKeys');
   assertSshPublicKeys(sshPublicKeys);
 
-  const sshKeyImportIds =
+  const rawImportIds =
     config.getObject<unknown>('sshKeyImportIds') ?? sshPublicKeys.map(() => null);
 
-  if (!Array.isArray(sshKeyImportIds) || sshKeyImportIds.length !== sshPublicKeys.length) {
+  if (!Array.isArray(rawImportIds) || rawImportIds.length !== sshPublicKeys.length) {
     invalid('sshKeyImportIds');
   }
 
+  const rawImportEntries: readonly unknown[] = rawImportIds;
+  const sshKeyImportIds: (string | null)[] = [];
   const importedKeys = new Set<string>();
 
-  for (const id of sshKeyImportIds) {
+  for (const id of rawImportEntries) {
     if (id === null) {
+      sshKeyImportIds.push(null);
       continue;
     }
 
@@ -330,6 +353,7 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
     }
 
     importedKeys.add(id);
+    sshKeyImportIds.push(id);
   }
 
   const edge = readEdgeConfig(config.getObject<ConfigurationValue>('edge'));
@@ -347,9 +371,8 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
     }
   }
 
-  return {
+  const infrastructure: InfrastructureConfig = {
     cloudflareAccountId,
-    ...(edge ? { edge } : {}),
     image: fixed('image', 'ubuntu-24.04'),
     location: fixed('location', 'nbg1'),
     primaryIpImportId,
@@ -360,4 +383,10 @@ export const readInfrastructureConfig = (): InfrastructureConfig => {
     sshKeyImportIds,
     sshPublicKeys,
   };
+
+  if (edge !== undefined) {
+    infrastructure.edge = edge;
+  }
+
+  return infrastructure;
 };

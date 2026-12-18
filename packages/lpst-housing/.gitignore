@@ -4,8 +4,9 @@ node_modules/
 .pnp.js
 
 # Build
-.next/
-out/
+.astro/
+.cloudflare/
+.wrangler/
 build/
 dist/
 
@@ -33,7 +34,6 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
-next-env.d.ts
 
 # Vercel
 .vercel

@@ -1,0 +1,24 @@
+---
+import HousingIntentGuidePage from '@/components/astro/HousingIntentGuidePage.astro';
+import { ITINERARY_SLUGS, getItineraryPage } from '@/content/itinerary-guides';
+import type { ItinerarySlug } from '@/content/itinerary-guides';
+import NotFoundView from '@/views/NotFoundView.astro';
+
+const slug = Astro.params['slug'] ?? '';
+const isValid = (value: string): value is ItinerarySlug =>
+  ITINERARY_SLUGS.some((item) => item === value);
+
+const page = isValid(slug) ? getItineraryPage('fr', slug) : null;
+
+if (!page) {
+  Astro.response.status = 404;
+}
+---
+
+{
+  page ? (
+    <HousingIntentGuidePage locale="fr" page={page} />
+  ) : (
+    <NotFoundView locale="fr" />
+  )
+}

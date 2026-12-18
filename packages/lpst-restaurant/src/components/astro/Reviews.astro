@@ -1,0 +1,50 @@
+---
+export interface Review {
+  readonly content: string;
+  readonly user: string;
+}
+
+interface Props {
+  readonly reviews: readonly Review[];
+}
+
+const { reviews } = Astro.props;
+---
+
+<section class="bg-primary">
+  <div class="mx-auto w-full max-w-screen-2xl px-5 py-20 md:px-10 md:py-28">
+    <div class="grid gap-10 md:grid-cols-3 md:gap-8">
+      {
+        reviews.map((review, i) => (
+          <article
+            data-reveal="fade-up"
+            style={`--reveal-delay:${Number((i * 0.1).toFixed(2))}s;`}
+            class="flex flex-col items-start gap-5 text-white"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              class="size-8 shrink-0 text-white/50"
+            >
+              <path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+              <path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+            </svg>
+            <blockquote class="m-0">
+              <p class="font-barlow text-[15px] leading-relaxed font-light">
+                {review.content}
+              </p>
+            </blockquote>
+            <p class="font-serif text-xl text-white/90 italic">
+              <cite class="not-italic">{review.user}</cite>
+            </p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

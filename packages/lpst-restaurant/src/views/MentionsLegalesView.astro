@@ -1,0 +1,134 @@
+---
+import LegalLayout from '@/components/astro/LegalLayout.astro';
+import LegalSection from '@/components/astro/LegalSection.astro';
+import { localizedUrl, pageSeo } from '@/config/seo';
+import { SITE_NAME } from '@/config/site';
+import { getMessages, getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ORGANIZATION_ID, buildRestaurantGraph } from '@/lib/structured-data';
+
+interface Props {
+  readonly locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslations(locale, 'legalNotice');
+
+const seo = pageSeo({
+  description: t('metaDescription'),
+  imageAlt: t('metaTitle'),
+  locale,
+  path: '/mentions-legales',
+  title: t('metaTitle'),
+});
+
+const jsonLd = buildRestaurantGraph({
+  breadcrumbs: [
+    { name: SITE_NAME, url: localizedUrl(locale, '/') },
+    { name: t('metaTitle'), url: localizedUrl(locale, '/mentions-legales') },
+  ],
+  locale,
+  pageMainEntity: { '@id': ORGANIZATION_ID },
+  seo,
+});
+
+const { credits, data } = getMessages(locale).legalNotice;
+const collectedItems = data.collectedItems;
+const erasureItems = data.erasureItems;
+const creditsItems = credits.items;
+---
+
+<BaseLayout locale={locale} seo={seo} jsonLd={jsonLd}>
+  <LegalLayout title={t('title')}>
+    <LegalSection title={t('publisher.title')}>
+      <p>
+        {t('publisher.p1Before')}
+        <a href="tel:+33251490599">{t('publisher.phone')}</a>
+        {t('publisher.p1Mid')}
+        <a href="mailto:restolesaintthomas@gmail.com">
+          restolesaintthomas@gmail.com
+        </a>
+        {t('publisher.p1After')}
+      </p>
+    </LegalSection>
+
+    <LegalSection title={t('hosting.title')}>
+      <p>
+        {t('hosting.p1Line1')}
+        <br />
+        {t('hosting.p1Line2')}
+        <br />
+        {t('hosting.p1Line3')}
+        <br />
+        {t('hosting.p1Line4')}
+      </p>
+      <p>
+        {t('hosting.p2Line1')}
+        <br />
+        {t('hosting.p2Line2')}
+        <br />
+        {t('hosting.p2Line3')}
+        <br />
+        {t('hosting.p2Line4')}
+      </p>
+    </LegalSection>
+
+    <LegalSection title={t('license.title')}>
+      <p>{t('license.p1')}</p>
+    </LegalSection>
+
+    <LegalSection title={t('data.title')}>
+      <p>
+        <strong>{t('data.controllerLabel')}</strong>
+        {t('data.controllerBefore')}
+        <a href="mailto:restolesaintthomas@gmail.com">
+          {t('data.controllerEmail')}
+        </a>
+        {t('data.controllerAfter')}
+      </p>
+      <p>{t('data.purpose')}</p>
+      <p>{t('data.legalBasis')}</p>
+      <p>{t('data.collectedIntro')}</p>
+      <ul>
+        {collectedItems.map((item) => <li>{item}</li>)}
+      </ul>
+      <p>
+        {t('data.consentBefore')}
+        <strong>{t('data.consentBold')}</strong>
+        {t('data.consentMid')}
+        <strong>{t('data.consentBoldEnd')}</strong>
+      </p>
+      <p>
+        {t('data.legalObligationBefore')}
+        <strong>{t('data.legalObligationBold')}</strong>
+      </p>
+      <p>{t('data.mandatory')}</p>
+      <p>{t('data.access')}</p>
+      <p>{t('data.rights')}</p>
+      <p>{t('data.portability')}</p>
+      <p>{t('data.erasureIntro')}</p>
+      <ul>
+        {erasureItems.map((item) => <li>{item}</li>)}
+      </ul>
+      <p>{t('data.limitation')}</p>
+      <p>{t('data.retention')}</p>
+      <p>
+        {t('data.cnilBefore')}
+        <a href="tel:+33153732222">{t('data.cnilPhone')}</a>
+        {t('data.cnilMid')}
+        <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer">
+          {t('data.cnilLink')}
+        </a>
+        {t('data.cnilAfter')}
+      </p>
+    </LegalSection>
+
+    <LegalSection title={t('credits.title')}>
+      <p>{t('credits.intro')}</p>
+      <ul>
+        {creditsItems.map((item) => <li>{item}</li>)}
+      </ul>
+    </LegalSection>
+  </LegalLayout>
+</BaseLayout>

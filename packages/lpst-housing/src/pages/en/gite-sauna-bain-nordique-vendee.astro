@@ -1,0 +1,8 @@
+---
+import HousingIntentGuidePage from '@/components/astro/HousingIntentGuidePage.astro';
+import { getHousingIntentPage } from '@/content/intent-pages';
+
+const page = getHousingIntentPage('en', 'gite-sauna-bain-nordique-vendee');
+---
+
+<HousingIntentGuidePage locale="en" page={page} />

@@ -1,8 +1,8 @@
 import { desc, eq } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 
-import { refuse } from '#app/http.ts';
-import type { Refused } from '#app/http.ts';
+import { isJsonString, refuse } from '#app/http.ts';
+import type { JsonObject, Refused } from '#app/http.ts';
 import { Drizzle } from '#shared/database.ts';
 import { announcement } from '#shared/schema.ts';
 
@@ -13,7 +13,7 @@ export interface AnnouncementsService {
   readonly current: Effect.Effect<Announcement | undefined>;
   /** What visitors see: the active announcement, if any. */
   readonly published: Effect.Effect<Announcement | undefined>;
-  readonly save: (body: Record<string, unknown>) => Effect.Effect<Announcement, Refused>;
+  readonly save: (body: JsonObject) => Effect.Effect<Announcement, Refused>;
   readonly toggle: Effect.Effect<Announcement, Refused>;
 }
 
@@ -21,6 +21,14 @@ export interface AnnouncementsService {
 export class Announcements extends Context.Service<Announcements, AnnouncementsService>()(
   'lpst-server/announcement/Announcements'
 ) {}
+
+const saved = (rows: readonly Announcement[]) =>
+  rows[0] === undefined
+    ? Effect.die(new Error('The announcement was not saved'))
+    : Effect.logInfo('Announcement saved', {
+        id: rows[0].id,
+        isActive: rows[0].isActive,
+      }).pipe(Effect.as(rows[0]));
 
 export const AnnouncementsLive = Layer.effect(
   Announcements,
@@ -36,14 +44,6 @@ export const AnnouncementsLive = Layer.effect(
         Effect.orDie,
         Effect.map((rows) => rows[0])
       );
-
-    const saved = (rows: readonly Announcement[]) =>
-      rows[0] === undefined
-        ? Effect.die(new Error('The announcement was not saved'))
-        : Effect.logInfo('Announcement saved', {
-            id: rows[0].id,
-            isActive: rows[0].isActive,
-          }).pipe(Effect.as(rows[0]));
 
     return {
       current,
@@ -61,12 +61,7 @@ export const AnnouncementsLive = Layer.effect(
 
       save: ({ content, isActive, title }) =>
         Effect.gen(function* save() {
-          if (
-            typeof title !== 'string' ||
-            typeof content !== 'string' ||
-            title === '' ||
-            content === ''
-          ) {
+          if (!isJsonString(title) || !isJsonString(content) || title === '' || content === '') {
             return yield* refuse(400, {
               error: 'Title and content are required',
             });

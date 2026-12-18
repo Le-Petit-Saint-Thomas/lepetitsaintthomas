@@ -50,18 +50,18 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
-      next:
+      astro:
         patterns:
-          - next
-          - '@next/*'
-          - next-intl
+          - astro
+          - '@astrojs/*'
+      alchemy:
+        patterns:
+          - alchemy
+          - '@alchemy.run/*'
       react-email:
         patterns:
           - react-email
           - '@react-email/*'
-      tiptap:
-        patterns:
-          - '@tiptap/*'
       tailwind:
         patterns:
           - tailwindcss
@@ -75,6 +75,9 @@ updates:
       lint-tooling:
         patterns:
           - ultracite
+          - oxlint
+          - oxlint-tsgolint
+          - '@cloudflare/oxlint-config'
       dev-tooling:
         patterns:
           - nx

@@ -1,9 +1,53 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
+import type { JsonObject } from '#app/http.ts';
+import type { GiftCardAnalyticsResponse } from '#gift-card/analytics.ts';
 import { ADMIN, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
 
 const GIFT_KEY = 'c'.repeat(64);
+
+interface MenuPlaceholderItem {
+  readonly id: string | null;
+  readonly type: string;
+}
+
+interface SavedMenuPayload {
+  readonly isActive: boolean;
+  readonly pdfUrl: string;
+}
+
+const isMenuPlaceholderItem = (value: unknown): value is MenuPlaceholderItem =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  'type' in value &&
+  typeof value.type === 'string';
+
+const isMenuPlaceholderList = (value: unknown): value is readonly MenuPlaceholderItem[] =>
+  Array.isArray(value) && value.every(isMenuPlaceholderItem);
+
+const isSavedMenuPayload = (value: unknown): value is SavedMenuPayload =>
+  typeof value === 'object' &&
+  value !== null &&
+  'isActive' in value &&
+  typeof value.isActive === 'boolean' &&
+  'pdfUrl' in value &&
+  typeof value.pdfUrl === 'string';
+
+const hasId = (value: unknown): value is { readonly id: string } =>
+  typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
+
+const isGiftCardAnalyticsBody = (value: unknown): value is GiftCardAnalyticsResponse =>
+  typeof value === 'object' &&
+  value !== null &&
+  'byCoffret' in value &&
+  'comparison' in value &&
+  'current' in value &&
+  'daily' in value &&
+  'delta' in value &&
+  'meta' in value &&
+  'period' in value;
 
 let app: TestApp;
 let previousGiftKey: string | undefined;
@@ -66,11 +110,11 @@ test('every backoffice route refuses a visitor', async () => {
 
 test('a menu is uploaded, published, read publicly, replaced and deleted', async () => {
   const listed = await app.request('/menu', { headers: ADMIN });
+  const placeholders: unknown = await listed.json();
 
-  const placeholders = (await listed.json()) as readonly {
-    id: string | null;
-    type: string;
-  }[];
+  if (!isMenuPlaceholderList(placeholders)) {
+    throw new Error('Expected menu placeholder list');
+  }
 
   expect(placeholders.map((menu) => menu.type)).toEqual([
     'menu',
@@ -86,7 +130,11 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
     upload('true', new File([pdf], 'carte.pdf', { type: 'application/pdf' }))
   );
 
-  const menu = (await created.json()) as { isActive: boolean; pdfUrl: string };
+  const menu: unknown = await created.json();
+
+  if (!isSavedMenuPayload(menu)) {
+    throw new Error('Expected saved menu payload');
+  }
 
   expect(created.status).toBe(200);
   expect(menu.isActive).toBe(true);
@@ -96,7 +144,10 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
   const publicMenu = await app.request('/menu/public/menu');
 
   await expect(publicMenu.json()).resolves.toMatchObject({ pdfUrl: menu.pdfUrl });
-  expect((await (await app.request('/menu/public')).json()) as unknown[]).toHaveLength(1);
+
+  const publicList: unknown = await (await app.request('/menu/public')).json();
+
+  expect(Array.isArray(publicList) ? publicList : []).toHaveLength(1);
 
   // Replacing the PDF deletes the one it replaces.
   await new Promise((resolve) => {
@@ -108,7 +159,13 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
     upload('true', new File([pdf], 'carte.pdf', { type: 'application/pdf' }))
   );
 
-  expect(((await replaced.json()) as { pdfUrl: string }).pdfUrl).not.toBe(menu.pdfUrl);
+  const replacedMenu: unknown = await replaced.json();
+
+  if (!isSavedMenuPayload(replacedMenu)) {
+    throw new Error('Expected replaced menu payload');
+  }
+
+  expect(replacedMenu.pdfUrl).not.toBe(menu.pdfUrl);
   expect(app.bucket.size).toBe(1);
 
   const toggled = await app.request('/menu/menu/toggle', {
@@ -215,7 +272,7 @@ test('the announcement is edited by the backoffice and shown when active', async
 
   expect(missing.status).toBe(400);
 
-  const put = (body: unknown) =>
+  const put = (body: JsonObject) =>
     app.request('/announcement', {
       body: JSON.stringify(body),
       headers: { ...ADMIN, 'content-type': 'application/json' },
@@ -228,7 +285,11 @@ test('the announcement is edited by the backoffice and shown when active', async
     title: 'Fêtes',
   });
 
-  const first = (await saved.json()) as { id: string };
+  const first: unknown = await saved.json();
+
+  if (!hasId(first)) {
+    throw new Error('Expected announcement id');
+  }
 
   await expect((await app.request('/announcement/public')).json()).resolves.toEqual({
     active: true,
@@ -238,8 +299,13 @@ test('the announcement is edited by the backoffice and shown when active', async
 
   // Saving again edits the same announcement.
   const edited = await put({ content: 'x', isActive: true, title: 'Noël' });
+  const editedBody: unknown = await edited.json();
 
-  expect(((await edited.json()) as { id: string }).id).toBe(first.id);
+  if (!hasId(editedBody)) {
+    throw new Error('Expected edited announcement id');
+  }
+
+  expect(editedBody.id).toBe(first.id);
 
   await app.request('/announcement/toggle', { headers: ADMIN, method: 'PATCH' });
 
@@ -249,7 +315,7 @@ test('the announcement is edited by the backoffice and shown when active', async
 });
 
 test('days are blocked one by one, by list or by range, once each', async () => {
-  const block = (body: unknown) => app.request('/blocked-dates', post(body, ADMIN));
+  const block = (body: JsonObject) => app.request('/blocked-dates', post(body, ADMIN));
 
   const range = await block({
     from: '2026-12-24',
@@ -317,8 +383,7 @@ test('gift card analytics validates query parameters and aggregates YoY sales', 
 
   const issueHeaders = { authorization: `Bearer ${GIFT_KEY}` };
 
-  const issue = (body: Record<string, unknown>) =>
-    app.request('/gift-card', post(body, issueHeaders));
+  const issue = (body: JsonObject) => app.request('/gift-card', post(body, issueHeaders));
 
   // Invalid optional fields on POST /gift-card are rejected with 400.
   expect(
@@ -435,15 +500,13 @@ test('gift card analytics validates query parameters and aggregates YoY sales', 
 
   expect(response.status).toBe(200);
 
-  const body = (await response.json()) as {
-    byCoffret: readonly Record<string, unknown>[];
-    comparison: Record<string, number>;
-    current: Record<string, number>;
-    daily: readonly Record<string, unknown>[];
-    delta: Record<string, number | null>;
-    meta: Record<string, unknown>;
-    period: Record<string, unknown>;
-  };
+  const rawBody: unknown = await response.json();
+
+  if (!isGiftCardAnalyticsBody(rawBody)) {
+    throw new Error('Expected gift card analytics body');
+  }
+
+  const body = rawBody;
 
   expect(body.period).toEqual({
     compareFrom: '2025-12-03',
@@ -471,9 +534,7 @@ test('gift card analytics validates query parameters and aggregates YoY sales', 
     volumeDeltaPct: 58.4,
   });
   // Verify Paris day bucketing: Lucas (23:30 UTC Dec 3) lands on 2026-12-04!
-  expect(
-    body.daily.map((d) => [d['currentDate'], d['currentCount'], d['currentVolumeCents']])
-  ).toEqual([
+  expect(body.daily.map((d) => [d.currentDate, d.currentCount, d.currentVolumeCents])).toEqual([
     ['2026-12-03', 1, 14_700],
     ['2026-12-04', 1, 16_700],
     ['2026-12-05', 1, 12_000],

@@ -10,7 +10,6 @@ graft
 docs
 tools
 **/node_modules
-**/.next
 **/dist
 **/out
 **/coverage

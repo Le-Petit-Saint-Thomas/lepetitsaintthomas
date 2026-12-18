@@ -9,20 +9,20 @@ Everything lives in `packages/`, one folder per package:
 | Package | What it is |
 | --- | --- |
 | [`lpst-server`](packages/lpst-server) | The API: reservations, menus, announcements, gift cards, backoffice sign-in. Effect on Bun, Drizzle, Better Auth |
-| [`lpst-restaurant`](packages/lpst-restaurant) | lepetitsaintthomas.com (Next.js) |
-| [`lpst-housing`](packages/lpst-housing) | leclosdupetitsaintthomas.com (Next.js) |
-| [`lpst-admin`](packages/lpst-admin) | admin.lepetitsaintthomas.com, the backoffice (Next.js) |
-| [`lpst-ui`](packages/lpst-ui) | The components the three sites share (shadcn/ui on Base UI, Tailwind CSS) |
+| [`lpst-restaurant`](packages/lpst-restaurant) | lepetitsaintthomas.com (Astro 7 + Effect v4 on Cloudflare Workers) |
+| [`lpst-housing`](packages/lpst-housing) | leclosdupetitsaintthomas.com (Astro 7 + Effect v4 on Cloudflare Workers) |
+| [`lpst-admin`](packages/lpst-admin) | admin.lepetitsaintthomas.com, the backoffice (Effect UI on Cloudflare Workers) |
+| [`lpst-web-server`](packages/lpst-web-server) | Shared Effect v4 server layer for all web Workers (config, HTTP client, tagged errors, structured logging, middleware, SEO, i18n) |
+| [`lpst-ui`](packages/lpst-ui) | Shared form & interactive primitives for the public Astro sites (Tailwind CSS, React Day Picker, Turnstile) |
 | [`lpst-emails`](packages/lpst-emails) | Every email the server and the gift-card scenario send, as React Email templates |
-| [`lpst-api-hooks`](packages/lpst-api-hooks) | The sites' client for the API: SWR hooks, types, the sign-in client |
 | [`lpst-automation`](packages/lpst-automation) | The Make (make.com) gift-card scenario as TypeScript, checked against Make and pushed to it with Make's SDK |
-| [`lpst-infra`](packages/lpst-infra) | Everything that runs it: Pulumi (Hetzner, Cloudflare), the images, the server's runtime, monitoring |
+| [`lpst-infra`](packages/lpst-infra) | Everything that runs it: Alchemy (`@alchemy.run/cloudflare` Workers stacks), Pulumi (Hetzner, Cloudflare), the API Docker image, the server's runtime, monitoring |
 
 [`packages/lpst-infra/README.md`](packages/lpst-infra/README.md) says what runs where.
 
 ## Development
 
-Bun (the version in [`.bun-version`](.bun-version)) installs and runs the workspace; Node 26 runs Next.js and the tests. From the repository root:
+Bun (the version in [`.bun-version`](.bun-version)) installs, lints, typechecks, and runs the workspace; Node 26 supports Vite/Astro builds. From the repository root:
 
 ```sh
 bun install
@@ -30,9 +30,9 @@ docker compose -f packages/lpst-infra/docker/compose.dev.yaml up --detach --wait
 cp packages/lpst-server/.env.example packages/lpst-server/.env.localhost           # then fill it in
 
 bun nx run lpst-server:dev        # http://localhost:4000
-bun nx run lpst-restaurant:dev    # http://localhost:3000
+bun nx run lpst-restaurant:dev    # http://localhost:4321
 bun nx run lpst-admin:dev         # http://localhost:3001
-bun nx run lpst-housing:dev       # http://localhost:3000
+bun nx run lpst-housing:dev       # http://localhost:4322
 bun nx run lpst-emails:dev        # previews the emails, http://localhost:3002
 ```
 
@@ -54,8 +54,8 @@ One project: `bun nx run lpst-server:test`. Tests are Vitest, beside what they e
 
 One workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-- **Every pull request** runs lint, typecheck, build, the tests (the server's against a real Postgres and mail catcher, the infrastructure's in Linux fixtures), a build of the four production images, a dependency audit, a secret scan and a lint of the workflows themselves.
-- **Every merge to `main`** runs them again on the merged commit, then releases what the commit affects ([`scripts/release-plan.ts`](scripts/release-plan.ts)): each application's image is built and pushed, the server swaps to that exact digest (and rolls back by itself if the new container is not healthy), its public address is checked, and a GitHub Release records what was deployed. The API is released before the sites.
+- **Every pull request** runs lint (`effect-tsgo` + Oxlint), typecheck, build, the tests (the server's against a real Postgres and mail catcher, the infrastructure's in Linux fixtures), a build of the backend Docker image, a dependency audit, a secret scan and a lint of the workflows themselves.
+- **Every merge to `main`** runs them again on the merged commit, then releases what the commit affects ([`scripts/release-plan.ts`](scripts/release-plan.ts)): the API image is built, pushed, and deployed on Hetzner by exact digest (with automatic rollback if unhealthy), and the three web apps deploy to Cloudflare Workers via Alchemy (`packages/lpst-infra/src/*.stack.ts`). Each public address is verified before a GitHub Release records what was deployed. The API is released before the sites.
 
 Nothing is released from a commit whose checks did not all pass. Dependabot proposes dependency updates weekly ([`.github/dependabot.yml`](.github/dependabot.yml)); they merge like any other pull request.
 

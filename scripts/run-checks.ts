@@ -16,6 +16,7 @@ interface CheckOutcome {
   readonly exceeded: boolean;
   readonly exitCode: number;
   readonly name: string;
+  readonly output: string;
 }
 
 const repoRoot = path.join(import.meta.dirname, '..');
@@ -43,9 +44,14 @@ const checks: CheckSpec[] = [
     name: 'format (bun fmt)',
   },
   {
+    budgetSeconds: 1,
+    command: [process.execPath, 'scripts/check-no-suppressions.ts'],
+    name: 'no-suppressions',
+  },
+  {
     budgetSeconds: 5,
-    command: [process.execPath, 'lint', '--no-script', '--type-aware'],
-    name: 'lint (bun lint --type-aware)',
+    command: [process.execPath, 'run', 'lint'],
+    name: 'lint (effect-tsgo oxlint)',
   },
   {
     budgetSeconds: 5,
@@ -91,35 +97,80 @@ if (includeWorkflowTools) {
   );
 }
 
-const outcomes: CheckOutcome[] = [];
-
-for (const check of checks) {
-  process.stdout.write(
-    `\n── ${check.name} (budget: ${check.budgetSeconds}s) ──\n`
-  );
+const runCheck = async (check: CheckSpec): Promise<CheckOutcome> => {
   const start = performance.now();
 
-  const child = Bun.spawnSync([...check.command], {
+  const child = Bun.spawn([...check.command], {
     cwd: check.cwd ?? repoRoot,
     env:
       check.env === undefined
         ? childBaseEnv
         : { ...childBaseEnv, ...check.env },
-    stderr: 'inherit',
-    stdout: 'inherit',
+    stderr: 'pipe',
+    stdout: 'pipe',
   });
 
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+
   const elapsedSeconds = (performance.now() - start) / 1000;
-  const exitCode = child.exitCode ?? 1;
   const exceeded = enforceBudgets && elapsedSeconds > check.budgetSeconds;
 
-  outcomes.push({
+  return {
     budgetSeconds: check.budgetSeconds,
     elapsedSeconds,
     exceeded,
     exitCode,
     name: check.name,
-  });
+    output: `${stdout}${stderr}`,
+  };
+};
+
+// Run checks in two balanced waves so heavy CPU steps (`lint` and `typecheck`)
+// do not starve each other while keeping total wall-clock time under 9s.
+const wave1Names = new Set([
+  'format (bun fmt)',
+  'no-suppressions',
+  'lint (effect-tsgo oxlint)',
+  'audit (bun audit)',
+  'actionlint',
+  'zizmor',
+]);
+
+const wave1 = checks.filter((check) => wave1Names.has(check.name));
+const wave2 = checks.filter((check) => !wave1Names.has(check.name));
+
+const outcomeByName = new Map<string, CheckOutcome>();
+
+for (const outcome of await Promise.all(wave1.map(runCheck))) {
+  outcomeByName.set(outcome.name, outcome);
+}
+
+for (const outcome of await Promise.all(wave2.map(runCheck))) {
+  outcomeByName.set(outcome.name, outcome);
+}
+
+const outcomes: CheckOutcome[] = [];
+
+for (const check of checks) {
+  const outcome = outcomeByName.get(check.name);
+
+  if (outcome === undefined) {
+    continue;
+  }
+
+  process.stdout.write(
+    `\n── ${outcome.name} (budget: ${outcome.budgetSeconds}s) ──\n`
+  );
+
+  if (outcome.output.length > 0) {
+    process.stdout.write(outcome.output);
+  }
+
+  outcomes.push(outcome);
 }
 
 process.stdout.write('\n=== Checks Summary ===\n');

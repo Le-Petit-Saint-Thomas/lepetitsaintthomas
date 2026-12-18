@@ -1,11 +1,10 @@
-'use client';
-
 import { cn } from 'lpst-ui/lib/utils';
-import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { MenuViewer } from '@/components/menu-viewer';
 import { TakeawayViewer } from '@/components/takeaway-viewer';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
 
 type MenuTab = 'menu' | 'takeaway';
 
@@ -17,14 +16,8 @@ const toggle = (active: boolean) =>
       : 'hover:text-primary border-white text-white hover:bg-white'
   );
 
-/**
- * Menu page: terracotta header with a toggle between the regular/seasonal menus
- * and the takeaway menu, mirroring BookingSection's segmented control. The
- * selected viewer renders below; the inactive one is unmounted (each fetches
- * its own PDFs via SWR on mount).
- */
-export const MenuSection = () => {
-  const t = useTranslations('menu');
+export const MenuSection = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'menu');
   const [tab, setTab] = useState<MenuTab>('menu');
 
   return (
@@ -66,7 +59,11 @@ export const MenuSection = () => {
         </div>
       </section>
 
-      {tab === 'menu' ? <MenuViewer /> : <TakeawayViewer />}
+      {tab === 'menu' ? (
+        <MenuViewer locale={locale} />
+      ) : (
+        <TakeawayViewer locale={locale} />
+      )}
     </>
   );
 };

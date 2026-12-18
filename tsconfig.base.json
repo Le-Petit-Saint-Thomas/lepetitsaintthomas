@@ -12,6 +12,19 @@
     "skipLibCheck": true,
     "strict": true,
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": ["node"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "allowedUnstableApis": [
+          "@effect/platform-bun",
+          "@effect/sql-pg",
+          "@effect/ui-devtools",
+          "effect"
+        ],
+        "allowedExperimentalApis": ["@effect/ui-devtools", "effect/ui"]
+      }
+    ]
   }
 }

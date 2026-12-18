@@ -17,9 +17,12 @@ afterAll(async () => {
   await runtime.dispose();
 });
 
+const hasUrl = (value: unknown): value is { readonly url: string } =>
+  typeof value === 'object' && value !== null && 'url' in value && typeof value.url === 'string';
+
 const call = (path: string, init?: RequestInit) =>
   runtime.runPromise(
-    Effect.gen(function* call() {
+    Effect.gen(function* callAuth() {
       const auth = yield* Auth;
 
       return yield* Effect.promise(() =>
@@ -62,8 +65,13 @@ test('sign-in sends the browser to Google, narrowed to the staff domain', async 
 
   expect(answer.status).toBe(200);
 
-  const { url } = (await answer.json()) as { url: string };
-  const google = new URL(url);
+  const payload: unknown = await answer.json();
+
+  if (!hasUrl(payload)) {
+    throw new Error('Expected redirect url in sign-in response');
+  }
+
+  const google = new URL(payload.url);
 
   expect(google.hostname).toBe('accounts.google.com');
   expect(google.searchParams.get('hd')).toBe('lepetitsaintthomas.com');

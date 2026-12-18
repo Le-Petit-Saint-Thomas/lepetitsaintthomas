@@ -1,0 +1,20 @@
+---
+import { getContent } from '@/content';
+import HousingDetailView from '@/views/HousingDetailView.astro';
+import NotFoundView from '@/views/NotFoundView.astro';
+
+const slug = Astro.params['slug'] ?? '';
+const exists = Object.hasOwn(getContent('fr').housingDetails, slug);
+
+if (!exists) {
+  Astro.response.status = 404;
+}
+---
+
+{
+  exists ? (
+    <HousingDetailView locale="fr" slug={slug} />
+  ) : (
+    <NotFoundView locale="fr" />
+  )
+}

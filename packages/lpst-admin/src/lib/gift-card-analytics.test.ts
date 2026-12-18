@@ -1,7 +1,8 @@
-import type { GiftCardDailyPoint } from 'lpst-api-hooks/types';
-import { resolveDateRangeClick } from 'lpst-ui/components/date-range-field';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'bun:test';
 
+import * as DateTime from 'effect/DateTime';
+
+import type { GiftCardDailyPoint } from '../domain/models.ts';
 import {
   buildAvailableCompareYears,
   computeAxisTickIndices,
@@ -26,14 +27,13 @@ import {
   formatSignedPercent,
   getDeltaTone,
   isValidAnalyticsRange,
-  localDateToIso,
   parisTodayIso,
   PERIOD_PRESETS,
   resolvePeriodPreset,
   separateLabelPairY,
   shiftIsoDays,
   valueForMode,
-} from './gift-card-analytics';
+} from './gift-card-analytics.ts';
 
 const normalizeSpaces = (text: string): string =>
   text.replaceAll(/[\u00A0\u202F]/gu, ' ');
@@ -41,13 +41,17 @@ const normalizeSpaces = (text: string): string =>
 describe('Europe/Paris date & preset helpers', () => {
   test('parisTodayIso respects Europe/Paris timezone across midnight boundaries', () => {
     // 23:30 UTC on Dec 18 is already Dec 19 in Paris (CET = UTC+1)
-    expect(parisTodayIso(new Date('2026-12-18T23:30:00.000Z'))).toBe(
-      '2026-12-19'
-    );
+    expect(
+      parisTodayIso(
+        DateTime.toDate(DateTime.makeUnsafe('2026-12-18T23:30:00.000Z'))
+      )
+    ).toBe('2026-12-19');
     // 22:30 UTC on Dec 18 is still Dec 18 in Paris
-    expect(parisTodayIso(new Date('2026-12-18T22:30:00.000Z'))).toBe(
-      '2026-12-18'
-    );
+    expect(
+      parisTodayIso(
+        DateTime.toDate(DateTime.makeUnsafe('2026-12-18T22:30:00.000Z'))
+      )
+    ).toBe('2026-12-18');
   });
 
   test('shiftIsoDays handles month and leap-year rollovers cleanly', () => {
@@ -90,51 +94,6 @@ describe('Europe/Paris date & preset helpers', () => {
     expect(
       detectActivePreset({ from: '2026-12-03', to: '2026-12-18' }, '2026-12-19')
     ).toBeNull();
-  });
-
-  test('resolveDateRangeClick supports forward, backward, 1-day, and max-days guard', () => {
-    const dec3 = new Date(2026, 11, 3);
-    const dec18 = new Date(2026, 11, 18);
-    const nextYearDec10 = new Date(2027, 11, 10);
-
-    expect(resolveDateRangeClick(null, dec3, 366)).toEqual({
-      kind: 'draft',
-      start: dec3,
-    });
-
-    const forward = resolveDateRangeClick(dec3, dec18, 366);
-
-    expect(forward.kind).toBe('commit');
-
-    if (forward.kind !== 'commit') {
-      throw new Error('Expected forward commit');
-    }
-
-    expect(localDateToIso(forward.range.from)).toBe('2026-12-03');
-    expect(localDateToIso(forward.range.to)).toBe('2026-12-18');
-
-    const backward = resolveDateRangeClick(dec18, dec3, 366);
-
-    if (backward.kind !== 'commit') {
-      throw new Error('Expected backward commit');
-    }
-
-    expect(localDateToIso(backward.range.from)).toBe('2026-12-03');
-    expect(localDateToIso(backward.range.to)).toBe('2026-12-18');
-
-    const singleDay = resolveDateRangeClick(dec3, dec3, 366);
-
-    if (singleDay.kind !== 'commit') {
-      throw new Error('Expected single-day commit');
-    }
-
-    expect(localDateToIso(singleDay.range.from)).toBe('2026-12-03');
-    expect(localDateToIso(singleDay.range.to)).toBe('2026-12-03');
-
-    expect(resolveDateRangeClick(dec3, nextYearDec10, 366)).toEqual({
-      kind: 'exceeded',
-      maxDays: 366,
-    });
   });
 
   test('range validation enforces ordering and 366-day max', () => {

@@ -1,6 +1,7 @@
 // Walking Make's blueprints, which are JSON trees: telling a value's kind,
 // and rewriting every text in a tree.
 import type { JSONValue } from '@makehq/sdk';
+import { Record } from 'effect';
 
 export type JSONObject = Partial<Readonly<Record<string, JSONValue>>>;
 
@@ -27,9 +28,7 @@ export const mapStrings = (
   }
 
   if (isObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, mapStrings(item, map)])
-    );
+    return Record.map(value, (item) => mapStrings(item, map));
   }
 
   return value;

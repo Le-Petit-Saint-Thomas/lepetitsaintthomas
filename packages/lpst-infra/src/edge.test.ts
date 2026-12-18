@@ -14,15 +14,18 @@ const ofType = <Type extends ResourceType>(result: StackResult, type: Type) =>
   result.resources.filter((resource): resource is ResourceOfType<Type> => resource.type === type);
 
 const HOSTS = [
-  'admin.lepetitsaintthomas.com',
   'api.lepetitsaintthomas.com',
   'assets.lepetitsaintthomas.com',
-  'leclosdupetitsaintthomas.com',
-  'lepetitsaintthomas.com',
   'restaurant-petit-st-thomas.com',
   'www.leclosdupetitsaintthomas.com',
   'www.lepetitsaintthomas.com',
   'www.restaurant-petit-st-thomas.com',
+];
+
+const WORKER_DOMAINS = [
+  'admin.lepetitsaintthomas.com',
+  'leclosdupetitsaintthomas.com',
+  'lepetitsaintthomas.com',
 ];
 
 const edge = (settings: FixtureConfiguration = {}) =>
@@ -68,6 +71,15 @@ test('every host Caddy answers has a proxied record and a tunnel route to the lo
   const records = ofType(result, 'cloudflare:index/dnsRecord:DnsRecord');
 
   assert.deepEqual(records.map((record) => record.inputs.name).toSorted(), HOSTS);
+
+  // Worker custom domains are managed by Alchemy Cloudflare Workers stacks and
+  // must not have conflicting Hetzner Tunnel CNAME records.
+  for (const workerDomain of WORKER_DOMAINS) {
+    assert.ok(
+      !records.some((record) => record.inputs.name === workerDomain),
+      `${workerDomain} must be routed by Alchemy Workers, not Hetzner tunnel CNAME`
+    );
+  }
 
   for (const record of records) {
     assert.equal(record.inputs.type, 'CNAME');
@@ -184,16 +196,57 @@ test('the edge keeps menu files, and neither pages nor optimised images', () => 
 test('the public forms are rate-limited at the edge', () => {
   const result = edge();
   const rulesets = ofType(result, 'cloudflare:index/ruleset:Ruleset');
-  const limit = rulesets.find((ruleset) => ruleset.inputs.phase === 'http_ratelimit');
+  const rateLimits = rulesets.filter((ruleset) => ruleset.inputs.phase === 'http_ratelimit');
+  const restaurantRule = rateLimits.find((ruleset) => ruleset.name === 'lpst-form-rate-limit')
+    ?.inputs.rules[0];
+  const housingRule = rateLimits.find((ruleset) => ruleset.name === 'lpst-housing-form-rate-limit')
+    ?.inputs.rules[0];
 
-  assert.equal(limit?.inputs.rules[0]?.action, 'block');
-  assert.equal(limit?.inputs.rules[0]?.ratelimit?.requestsPerPeriod, 5);
+  assert.equal(rateLimits.length, 2);
+  assert.ok(restaurantRule);
+  assert.ok(housingRule);
 
-  for (const path of ['/booking', '/contact', '/newsletterSubscription']) {
-    assert.ok(limit?.inputs.rules[0]?.expression.includes(`"${path}"`));
+  assert.equal(restaurantRule.action, 'block');
+  assert.equal(restaurantRule.ratelimit?.requestsPerPeriod, 5);
+
+  for (const path of [
+    '/booking',
+    '/booking/',
+    '/contact',
+    '/contact/',
+    '/newsletterSubscription',
+    '/newsletterSubscription/',
+    '/api/booking',
+    '/api/booking/',
+    '/api/newsletter',
+    '/api/newsletter/',
+  ]) {
+    assert.ok(restaurantRule.expression.includes(`"${path}"`), path);
   }
 
-  assert.ok(limit?.inputs.rules[0]?.expression.includes('api.lepetitsaintthomas.com'));
+  assert.ok(restaurantRule.expression.includes('api.lepetitsaintthomas.com'));
+  assert.ok(restaurantRule.expression.includes('lepetitsaintthomas.com'));
+
+  assert.equal(housingRule.action, 'block');
+  assert.equal(housingRule.ratelimit?.requestsPerPeriod, 5);
+  assert.ok(housingRule.expression.includes('leclosdupetitsaintthomas.com'));
+  assert.ok(housingRule.expression.includes('"/api/contact"'));
+  assert.ok(housingRule.expression.includes('"/api/contact/"'));
+
+  // First-party Worker subrequests on `api.*` skip `http_ratelimit` via a
+  // WAF custom rule keyed on Cloudflare's trusted `cf.worker.upstream_zone`
+  // so 6+ concurrent visitors never self-DDoS on the shared Worker egress IP.
+  const firewall = rulesets.find((ruleset) => ruleset.name === 'lpst-firewall');
+  assert.equal(firewall?.inputs.phase, 'http_request_firewall_custom');
+  assert.equal(firewall?.inputs.rules.length, 2);
+  assert.equal(firewall?.inputs.rules[0]?.action, 'block');
+  const workerSkipRule = firewall?.inputs.rules[1];
+  assert.equal(workerSkipRule?.action, 'skip');
+  assert.deepEqual(workerSkipRule?.actionParameters?.phases, ['http_ratelimit']);
+  assert.ok(workerSkipRule?.expression.includes('http.host eq "api.lepetitsaintthomas.com"'));
+  assert.ok(workerSkipRule?.expression.includes('cf.worker.upstream_zone in'));
+  assert.ok(workerSkipRule?.expression.includes('"lepetitsaintthomas.com"'));
+  assert.ok(workerSkipRule?.expression.includes('"leclosdupetitsaintthomas.com"'));
 });
 
 test('Access guards the backoffice only, for the staff domain, unless turned off', () => {
@@ -269,7 +322,7 @@ test('a direct zone answers with the server itself, unproxied, the others throug
 
   const restaurant = records.find((record) => record.inputs.name === 'api.lepetitsaintthomas.com');
 
-  assert.equal(housing.length, 2);
+  assert.equal(housing.length, 1);
 
   for (const record of housing) {
     assert.equal(record.inputs.type, 'A');
@@ -289,12 +342,12 @@ test('a direct zone answers with the server itself, unproxied, the others throug
   assert.notEqual(refused.status, 0);
 });
 
-test('the web ports stay open until the stack says the tunnel serves the sites', () => {
-  const ports = (result: StackResult) =>
-    ofType(result, 'hcloud:index/firewall:Firewall')[0]
-      ?.inputs.rules.map((rule) => rule.port)
-      .toSorted();
+const firewallPorts = (result: StackResult) =>
+  ofType(result, 'hcloud:index/firewall:Firewall')[0]
+    ?.inputs.rules.map((rule) => rule.port)
+    .toSorted();
 
-  assert.deepEqual(ports(edge()), ['22', '443', '80']);
-  assert.deepEqual(ports(edge({ closePublicWeb: true })), ['22']);
+test('the web ports stay open until the stack says the tunnel serves the sites', () => {
+  assert.deepEqual(firewallPorts(edge()), ['22', '443', '80']);
+  assert.deepEqual(firewallPorts(edge({ closePublicWeb: true })), ['22']);
 });

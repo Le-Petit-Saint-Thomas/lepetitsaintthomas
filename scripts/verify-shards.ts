@@ -51,6 +51,16 @@ export const verifyShardCoverage = (
   };
 };
 
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+const isTimingsMap = (value: unknown): value is TimingsMap =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(isNumber);
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const expectedIndex = args.indexOf('--expected');
@@ -73,12 +83,16 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  // SAFETY: The expected manifest is a JSON string array of repository-relative test paths.
-  const expectedFiles = (await Bun.file(expectedPath).json()) as string[];
+  const rawExpected: unknown = await Bun.file(expectedPath).json();
+  const expectedFiles = Array.isArray(rawExpected)
+    ? rawExpected.filter(isString)
+    : [];
 
-  // SAFETY: Each shard file is a JSON map of test file paths to durations in ms.
-  const readShard = async (shardPath: string): Promise<TimingsMap> =>
-    (await Bun.file(shardPath).json()) as TimingsMap;
+  const readShard = async (shardPath: string): Promise<TimingsMap> => {
+    const parsed: unknown = await Bun.file(shardPath).json();
+
+    return isTimingsMap(parsed) ? parsed : {};
+  };
 
   const shardMaps = await Promise.all(shardPaths.map(readShard));
 

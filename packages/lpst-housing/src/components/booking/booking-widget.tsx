@@ -1,17 +1,19 @@
-'use client';
-
-import { useTranslations } from 'next-intl';
-import Script from 'next/script';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
 
 import { OpenProEmbed } from './openpro-embed';
 import type { OpenProUi } from './openpro-embed';
 
+const OPENPRO_SCRIPT_SRC =
+  'https://gadget.open-system.fr/widgets-libs/rel/noyau-1.0.min.js';
+
 interface BookingTab {
-  key: string;
-  ui: OpenProUi;
-  labelKey: string;
+  readonly key: string;
+  readonly ui: OpenProUi;
+  readonly labelKey: string;
 }
 
 const TABS: readonly BookingTab[] = [
@@ -20,21 +22,32 @@ const TABS: readonly BookingTab[] = [
   { key: 'atelier', labelKey: 'booking.tabAtelier', ui: 'OSMB-131925-3' },
 ];
 
-/**
- * Booking panel for the /book page: an accessible 3-housing tab switcher whose
- * active tab mounts the matching OpenPro availability widget. The vendor loader
- * script is rendered once; only the active widget is mounted (one API init).
- */
-export const BookingWidget = () => {
-  const t = useTranslations('bookPage');
+export const BookingWidget = ({ locale }: { readonly locale: Locale }) => {
+  const t = getTranslations(locale, 'bookPage');
   const [active, setActive] = useState(0);
   const [scriptFailed, setScriptFailed] = useState(false);
   const base = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  useEffect(() => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${OPENPRO_SCRIPT_SRC}"]`
+    );
+
+    if (existing || window.AllianceReseaux !== undefined) {
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = OPENPRO_SCRIPT_SRC;
+    script.async = true;
+    script.addEventListener('error', () => setScriptFailed(true));
+    document.head.append(script);
+  }, []);
+
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const last = TABS.length - 1;
-    let next = active;
+    let next: number;
 
     switch (e.key) {
       case 'ArrowRight':
@@ -69,14 +82,15 @@ export const BookingWidget = () => {
     tabRefs.current[next]?.focus();
   };
 
+  const openProLangue = locale === 'en' ? 'uk' : 'fr';
+  const embedLabels = {
+    errorBody: t('booking.errorBody'),
+    errorTitle: t('booking.errorTitle'),
+    loading: t('booking.loading'),
+  };
+
   return (
     <div className="flex w-full flex-col gap-[24px] md:gap-[30px]">
-      <Script
-        src="https://gadget.open-system.fr/widgets-libs/rel/noyau-1.0.min.js"
-        strategy="afterInteractive"
-        onError={() => setScriptFailed(true)}
-      />
-
       <p className="text-label text-ink/50">{t('booking.selectProperty')}</p>
 
       <div
@@ -121,12 +135,14 @@ export const BookingWidget = () => {
           aria-labelledby={`${base}-tab-${i}`}
           hidden={active !== i}
         >
-          {/* langue is pinned to OpenPro's default 'fr': this account's
-              availability/pricing + i18n feeds are only configured in French
-              (the `_en` vendor endpoints are blocked/empty), so an English
-              visitor still gets a working, French-labelled calendar. */}
           {active === i ? (
-            <OpenProEmbed ui={tab.ui} scriptFailed={scriptFailed} />
+            <OpenProEmbed
+              key={openProLangue}
+              ui={tab.ui}
+              langue={openProLangue}
+              scriptFailed={scriptFailed}
+              labels={embedLabels}
+            />
           ) : null}
         </div>
       ))}

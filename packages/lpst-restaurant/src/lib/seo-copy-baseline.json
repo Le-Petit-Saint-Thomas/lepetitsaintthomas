@@ -1,0 +1,130 @@
+{
+  "/": {
+    "length": 1897,
+    "sha256": "71c6cf8c23bf6cd6585ea9f34eb3f2dea036f3cf8aecf92c51f1d4b7ce937109"
+  },
+  "/about": {
+    "length": 1817,
+    "sha256": "368deae58fef179c766e6b1fd6aa6400c96019fdb0170ca671ae0e712c6f59c0"
+  },
+  "/actualites": {
+    "length": 2940,
+    "sha256": "cc7a716c51d4fe908e29bd3b1dfaaff32506f3790f1fcad21b5c87cd01d8cee2"
+  },
+  "/bon-cadeau-restaurant-vendee": {
+    "length": 7700,
+    "sha256": "da074d91d3c16656097bd53845374c8294a886ba396158fe17e7ff82651d03d0"
+  },
+  "/booking": {
+    "length": 1307,
+    "sha256": "e116b9148ccc0b2b8cf6a10bc904fac4324865d21fa2f1382bfa0205381d8aaa"
+  },
+  "/catering": {
+    "length": 2897,
+    "sha256": "625b8bcf812f274bebcc280c58a3a91935b177436e2072ed6f6497dea1bc0f6d"
+  },
+  "/cgv": {
+    "length": 1349,
+    "sha256": "5e3ddbc2974113ece9b47c1a075dcec5045de49eb8cf94a29db0c5bcc6b4ef5d"
+  },
+  "/en": {
+    "length": 1782,
+    "sha256": "50af6c4de6ed98fffc9847f00b7c616f26e5c75f1208f4a025713d6272bec27c"
+  },
+  "/en/about": {
+    "length": 1697,
+    "sha256": "772d16594be5e15092015551bbf86c92046643733c9da8c122f0fc9f44094222"
+  },
+  "/en/actualites": {
+    "length": 2787,
+    "sha256": "cafea30293bceba9d06b3a9798b8aad9a9ba48e8673e540e915aa059e129c57c"
+  },
+  "/en/bon-cadeau-restaurant-vendee": {
+    "length": 6323,
+    "sha256": "850a4bb316b9970c83e1e0f95f57e5ee25395d27272b7eca2f298db57256cb66"
+  },
+  "/en/booking": {
+    "length": 1181,
+    "sha256": "a3900dba0bb234039e69cc3e00f41069d6f3bb39e9f65c879fd724efddc53550"
+  },
+  "/en/catering": {
+    "length": 2617,
+    "sha256": "530017879b1573b138ca14a1d89dd60dd9d9999c51212ed02aca2ce2b95ac768"
+  },
+  "/en/cgv": {
+    "length": 1247,
+    "sha256": "06cbfbf6033651510ff6f30394744609e695307ca17161b71b5a2e9502b6df29"
+  },
+  "/en/mentions-legales": {
+    "length": 4955,
+    "sha256": "799a955c86ced66f5005dbcebcee8cb754f0e230dca86da4235f0ad2a952117f"
+  },
+  "/en/menu": {
+    "length": 684,
+    "sha256": "28284355aa7a19aa1712b618f64b3a43d1f217a026287f2231a0f75076e70035"
+  },
+  "/en/offer": {
+    "length": 1753,
+    "sha256": "ac2ebcf84b05393fc72a7d2f02b779e2c442bf5a53dfdc7764aa5f581650a209"
+  },
+  "/en/restaurant": {
+    "length": 2155,
+    "sha256": "c89cec07fc6cbc158c2142f2c52b8cb1e2794af248a2dd0fb9a0295f2fef9044"
+  },
+  "/en/restaurant-gastronomique-challans": {
+    "length": 5641,
+    "sha256": "219d0516535f8a404ac84e6ae1ff2db4a742e1f99846798fc0648e9ec72eeecc"
+  },
+  "/en/restaurant-gastronomique-noirmoutier-nantes": {
+    "length": 5953,
+    "sha256": "70ec1232208c1ef1c45b7b7e44e922266d80cd5cffffe0f91e33642efb451a11"
+  },
+  "/en/sejour-gastronomique-vendee": {
+    "length": 9383,
+    "sha256": "21042f4f5b6ed6233fb7775188667f01028e728c38463153d086acb328f1a3f0"
+  },
+  "/en/takeaway": {
+    "length": 675,
+    "sha256": "a1ff1b93ca77cf2dc79c1a253fa604bd9e91bc91906efac57dba025442257fac"
+  },
+  "/en/traiteur-mariage-vendee": {
+    "length": 5901,
+    "sha256": "11a22c7b930a29fa6bd0e5160131a1a6fd039a4916917842c2064b9961b8d231"
+  },
+  "/mentions-legales": {
+    "length": 5433,
+    "sha256": "683aa2432603390f4eafa48548a31a2547d70ac0f94452e5fd4acd16d0b9d240"
+  },
+  "/menu": {
+    "length": 729,
+    "sha256": "2e444bdac177d90a5c8a6098732d3fa2cb7dda9bf26c2f2f59a6decbba8db1e3"
+  },
+  "/offer": {
+    "length": 1886,
+    "sha256": "0212ff0a1e8a50b834978b2687579dd84d9ddff7bef446ff9ca15ec8acc01d13"
+  },
+  "/restaurant": {
+    "length": 2336,
+    "sha256": "2eea0d3287b2989b11efb4e339ab3eb5551995fd45dd578302fe38d12998986d"
+  },
+  "/restaurant-gastronomique-challans": {
+    "length": 7023,
+    "sha256": "bfabe387f2579995cd7b86fa2ac2a2b9494a9cc8694b8f4d48923f2a4cd5d073"
+  },
+  "/restaurant-gastronomique-noirmoutier-nantes": {
+    "length": 6508,
+    "sha256": "eaab26a47ef9e70d6a725163369b1eb6b94077f25fe8e18813d3c15b495c219e"
+  },
+  "/sejour-gastronomique-vendee": {
+    "length": 10494,
+    "sha256": "05838d98b80fdb3f191a7c4b534d81cd7efbe466c17e0b82dd7ac745f60aa380"
+  },
+  "/takeaway": {
+    "length": 719,
+    "sha256": "dc3b3db3763a6af2e9c555a87b39d34c311913e89f9b066bfe5f506bdf4324ac"
+  },
+  "/traiteur-mariage-vendee": {
+    "length": 7153,
+    "sha256": "a7ea1c71dae97ad1909c84a3c48eb1c974d175905300c025a3c267c75b74eefd"
+  }
+}
