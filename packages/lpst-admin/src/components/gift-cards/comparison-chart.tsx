@@ -492,6 +492,7 @@ export const ComparisonChart = ({
 }: ComparisonChartProps) => {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const gradientId = useId();
+  const titleId = useId();
 
   const currentLabel = formatSeriesYearLabel(period.from, period.to);
 
@@ -599,10 +600,12 @@ export const ComparisonChart = ({
         >
           <svg
             viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-            role="img"
-            aria-label={`${MODE_TITLES[mode]} : comparaison ${compareLabel} contre ${currentLabel}`}
+            aria-labelledby={titleId}
             className="font-barlow block h-auto w-full select-none"
           >
+            <title id={titleId}>
+              {`${MODE_TITLES[mode]} : comparaison ${compareLabel} contre ${currentLabel}`}
+            </title>
             {scale.ticks.map((tick) => {
               const y = yPosOf(tick, scale.max);
 
