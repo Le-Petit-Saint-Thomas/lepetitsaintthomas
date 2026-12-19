@@ -542,6 +542,45 @@
         }
       },
       {
+        "id": 9,
+        "mapper": {
+          "json": "{{6.raw}}"
+        },
+        "module": "json:ParseJSON",
+        "version": 1,
+        "metadata": {
+          "expect": [
+            {
+              "name": "json",
+              "type": "text",
+              "label": "JSON string",
+              "required": true
+            }
+          ],
+          "restore": {
+            "parameters": {
+              "type": {
+                "label": "Choose a data structure"
+              }
+            }
+          },
+          "designer": {
+            "x": 1462,
+            "y": 13
+          },
+          "parameters": [
+            {
+              "name": "type",
+              "type": "udt",
+              "label": "Data structure"
+            }
+          ]
+        },
+        "parameters": {
+          "type": ""
+        }
+      },
+      {
         "id": 16,
         "mapper": {
           "url": "https://api.lepetitsaintthomas.com/gift-card",
@@ -555,8 +594,10 @@
           "stopOnHttpError": true,
           "bodyDataStructure": 258827,
           "dataStructureBodyContent": {
+            "amount": "{{6.gross}}",
             "lastName": "{{6.payer.lastName}}",
             "firstName": "{{6.payer.firstName}}",
+            "coffretType": "{{9.item_name1}}",
             "paymentDate": "{{replace(replace(6.raw; \"~.*payment_date.{4}\"; emptystring); \"~.{3}payment_status.*\"; emptystring)}}"
           },
           "requestCompressedContent": true
@@ -963,45 +1004,6 @@
           ]
         },
         "parameters": {}
-      },
-      {
-        "id": 9,
-        "mapper": {
-          "json": "{{6.raw}}"
-        },
-        "module": "json:ParseJSON",
-        "version": 1,
-        "metadata": {
-          "expect": [
-            {
-              "name": "json",
-              "type": "text",
-              "label": "JSON string",
-              "required": true
-            }
-          ],
-          "restore": {
-            "parameters": {
-              "type": {
-                "label": "Choose a data structure"
-              }
-            }
-          },
-          "designer": {
-            "x": 1462,
-            "y": 13
-          },
-          "parameters": [
-            {
-              "name": "type",
-              "type": "udt",
-              "label": "Data structure"
-            }
-          ]
-        },
-        "parameters": {
-          "type": ""
-        }
       },
       {
         "id": 14,
@@ -2255,5 +2257,5 @@
     "type": "immediately",
     "maximum_runs_per_minute": 10
   },
-  "version": 34
+  "version": 35
 }

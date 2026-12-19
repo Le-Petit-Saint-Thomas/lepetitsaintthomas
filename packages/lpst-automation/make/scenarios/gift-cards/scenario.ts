@@ -41,10 +41,7 @@ const GIFT_CARD_KEYCHAIN = 258_933;
 /** Data structure "Decoding Name DS": `{ firstName, lastName }`. */
 const DECODE_NAME_BODY = 255_291;
 
-/**
- * Data structure "Gift Card DS": `{ firstName, lastName, paymentDate, amount, coffretType }`.
- * Add optional `amount` and `coffretType` text fields to this data structure in Make before pushing.
- */
+/** Data structure "Gift Card DS": `{ firstName, lastName, paymentDate, amount, coffretType }`. */
 const GIFT_CARD_BODY = 258_827;
 
 /** Spreadsheet "Inventaire commande bon cadeau". */
