@@ -3,14 +3,25 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { ADMIN, post, startApp } from '#test/app.ts';
 import type { TestApp } from '#test/app.ts';
 
+const GIFT_KEY = 'c'.repeat(64);
+
 let app: TestApp;
+let previousGiftKey: string | undefined;
 
 beforeAll(() => {
+  previousGiftKey = process.env['GIFT_CARD_API_KEY'];
+  process.env['GIFT_CARD_API_KEY'] = GIFT_KEY;
   app = startApp();
 });
 
 afterAll(async () => {
   await app.dispose();
+
+  if (previousGiftKey === undefined) {
+    delete process.env['GIFT_CARD_API_KEY'];
+  } else {
+    process.env['GIFT_CARD_API_KEY'] = previousGiftKey;
+  }
 });
 
 beforeEach(async () => {
@@ -42,6 +53,7 @@ test('every backoffice route refuses a visitor', async () => {
     ['PATCH', '/announcement/toggle'],
     ['POST', '/blocked-dates'],
     ['DELETE', '/blocked-dates/2026-12-25'],
+    ['GET', '/gift-card/analytics?from=2026-12-03&to=2026-12-18'],
   ];
 
   for (const [method, path] of routes) {
@@ -285,4 +297,239 @@ test('days are blocked one by one, by list or by range, once each', async () => 
   }
 
   expect((await app.request('/blocked-dates?from=nope')).status).toBe(400);
+});
+
+test('gift card analytics validates query parameters and aggregates YoY sales', async () => {
+  for (const query of [
+    '',
+    '?from=2026-12-03',
+    '?to=2026-12-18',
+    '?from=2026-02-30&to=2026-03-01',
+    '?from=2026-12-18&to=2026-12-03',
+    '?from=2025-01-01&to=2026-06-01',
+    '?from=2026-12-03&to=2026-12-18&compareYear=1999',
+    '?from=2026-12-03&to=2026-12-18&compareYear=abc',
+  ]) {
+    const answer = await app.request(`/gift-card/analytics${query}`, { headers: ADMIN });
+
+    expect([query, answer.status]).toEqual([query, 400]);
+  }
+
+  const issueHeaders = { authorization: `Bearer ${GIFT_KEY}` };
+
+  const issue = (body: Record<string, unknown>) =>
+    app.request('/gift-card', post(body, issueHeaders));
+
+  // Invalid optional fields on POST /gift-card are rejected with 400.
+  expect(
+    (
+      await issue({
+        amount: 'not-a-number',
+        firstName: 'Camille',
+        lastName: 'Martin',
+        paymentDate: '06:00:00 Dec 03, 2026 PST',
+      })
+    ).status
+  ).toBe(400);
+  expect(
+    (
+      await issue({
+        firstName: 'Camille',
+        lastName: 'Martin',
+        paymentDate: '06:00:00 Dec 03, 2026 PST',
+        status: 'unknown',
+      })
+    ).status
+  ).toBe(400);
+
+  // 2025 comparison window (Dec 3–5, 2025)
+  expect(
+    (
+      await issue({
+        amount: '167.00',
+        coffretType: 'Coffret Decouverte',
+        firstName: 'Alice',
+        lastName: 'Durand',
+        paymentDate: '06:00:00 Dec 03, 2025 PST',
+      })
+    ).status
+  ).toBe(201);
+  expect(
+    (
+      await issue({
+        amount: 107,
+        coffretType: 'Coffret Saint Thomas',
+        firstName: 'Paul',
+        lastName: 'Moreau',
+        paymentDate: '08:00:00 Dec 05, 2025 PST',
+      })
+    ).status
+  ).toBe(201);
+
+  // 2026 current window (Dec 3–5, 2026)
+  // 1) Explicit amount + unaccented coffret name
+  expect(
+    (
+      await issue({
+        amount: '147.00',
+        coffretType: 'Coffret Maraichin',
+        firstName: 'Claire',
+        lastName: 'Petit',
+        paymentDate: '05:00:00 Dec 03, 2026 PST',
+      })
+    ).status
+  ).toBe(201);
+  // 2) PayPal IPN JSON fallback (15:30 PST = 23:30 UTC Dec 3 = 00:30 CET Dec 4 in Europe/Paris!)
+  expect(
+    (
+      await issue({
+        firstName: 'Lucas',
+        lastName: 'Bernard',
+        paymentDate: JSON.stringify({
+          item_name1: 'Coffret Decouverte',
+          mc_gross: '167.00',
+          payment_date: '15:30:00 Dec 03, 2026 PST',
+        }),
+      })
+    ).status
+  ).toBe(201);
+  // 3) Sur mesure
+  expect(
+    (
+      await issue({
+        amount: '120,00',
+        coffretType: 'Coffret Sur Mesure',
+        firstName: 'Julie',
+        lastName: 'Roux',
+        paymentDate: '07:00:00 Dec 05, 2026 PST',
+      })
+    ).status
+  ).toBe(201);
+  // 4) Excluded refunded card in range
+  expect(
+    (
+      await issue({
+        amount: '-167.00',
+        coffretType: 'Coffret Decouverte',
+        firstName: 'Marc',
+        lastName: 'Lefevre',
+        notes: 'remboursement',
+        paymentDate: '06:00:00 Dec 04, 2026 PST',
+      })
+    ).status
+  ).toBe(201);
+  // 5) Legacy unpriced card (no amount) in range
+  expect(
+    (
+      await issue({
+        firstName: 'Sophie',
+        lastName: 'Garnier',
+        paymentDate: '06:00:00 Dec 05, 2026 PST',
+      })
+    ).status
+  ).toBe(201);
+
+  const response = await app.request('/gift-card/analytics?from=2026-12-03&to=2026-12-05', {
+    headers: ADMIN,
+  });
+
+  expect(response.status).toBe(200);
+
+  const body = (await response.json()) as {
+    byCoffret: readonly Record<string, unknown>[];
+    comparison: Record<string, number>;
+    current: Record<string, number>;
+    daily: readonly Record<string, unknown>[];
+    delta: Record<string, number | null>;
+    meta: Record<string, unknown>;
+    period: Record<string, unknown>;
+  };
+
+  expect(body.period).toEqual({
+    compareFrom: '2025-12-03',
+    compareTo: '2025-12-05',
+    daysCount: 3,
+    from: '2026-12-03',
+    to: '2026-12-05',
+  });
+  expect(body.current).toEqual({
+    averageCents: 14_467,
+    count: 3,
+    volumeCents: 43_400,
+  });
+  expect(body.comparison).toEqual({
+    averageCents: 13_700,
+    count: 2,
+    volumeCents: 27_400,
+  });
+  expect(body.delta).toEqual({
+    averageDeltaCents: 767,
+    averageDeltaPct: 5.6,
+    countDelta: 1,
+    countDeltaPct: 50,
+    volumeDeltaCents: 16_000,
+    volumeDeltaPct: 58.4,
+  });
+  // Verify Paris day bucketing: Lucas (23:30 UTC Dec 3) lands on 2026-12-04!
+  expect(
+    body.daily.map((d) => [d['currentDate'], d['currentCount'], d['currentVolumeCents']])
+  ).toEqual([
+    ['2026-12-03', 1, 14_700],
+    ['2026-12-04', 1, 16_700],
+    ['2026-12-05', 1, 12_000],
+  ]);
+  expect(body.daily.at(-1)).toMatchObject({
+    compareCumulativeCents: 27_400,
+    currentCumulativeCents: 43_400,
+  });
+  expect(body.byCoffret).toEqual([
+    {
+      coffretType: 'Coffret Découverte',
+      compareCount: 1,
+      compareVolumeCents: 16_700,
+      countDelta: 0,
+      currentCount: 1,
+      currentVolumeCents: 16_700,
+      volumeDeltaCents: 0,
+      volumeDeltaPct: 0,
+    },
+    {
+      coffretType: 'Coffret Maraîchin',
+      compareCount: 0,
+      compareVolumeCents: 0,
+      countDelta: 1,
+      currentCount: 1,
+      currentVolumeCents: 14_700,
+      volumeDeltaCents: 14_700,
+      volumeDeltaPct: null,
+    },
+    {
+      coffretType: 'Coffret Sur Mesure',
+      compareCount: 0,
+      compareVolumeCents: 0,
+      countDelta: 1,
+      currentCount: 1,
+      currentVolumeCents: 12_000,
+      volumeDeltaCents: 12_000,
+      volumeDeltaPct: null,
+    },
+    {
+      coffretType: 'Coffret Saint Thomas',
+      compareCount: 1,
+      compareVolumeCents: 10_700,
+      countDelta: -1,
+      currentCount: 0,
+      currentVolumeCents: 0,
+      volumeDeltaCents: -10_700,
+      volumeDeltaPct: -100,
+    },
+  ]);
+  expect(body.meta).toEqual({
+    availableYears: [2025, 2026],
+    excludedInRange: 1,
+    maxDate: '2026-12-05',
+    minDate: '2025-12-03',
+    totalValidCards: 5,
+    unpricedInRange: 1,
+  });
 });

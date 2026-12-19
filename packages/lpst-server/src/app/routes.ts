@@ -456,6 +456,14 @@ export const RoutesLive = HttpRouter.use(
       })
     );
 
+    yield* route('GET', '/gift-card/analytics', (request) =>
+      Effect.gen(function* giftCardAnalytics() {
+        yield* auth.admin(request);
+
+        return json(yield* giftCards.analytics(Object.fromEntries(queryOf(request))));
+      })
+    );
+
     // Make's fulfilment call, authenticated by a dedicated key before its
     // body is read. Without a valid key configured, it is off (503).
     yield* route('POST', '/gift-card', (request) =>

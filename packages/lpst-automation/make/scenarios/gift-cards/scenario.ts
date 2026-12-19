@@ -41,7 +41,10 @@ const GIFT_CARD_KEYCHAIN = 258_933;
 /** Data structure "Decoding Name DS": `{ firstName, lastName }`. */
 const DECODE_NAME_BODY = 255_291;
 
-/** Data structure "Gift Card DS": `{ firstName, lastName, paymentDate }`. */
+/**
+ * Data structure "Gift Card DS": `{ firstName, lastName, paymentDate, amount, coffretType }`.
+ * Add optional `amount` and `coffretType` text fields to this data structure in Make before pushing.
+ */
 const GIFT_CARD_BODY = 258_827;
 
 /** Spreadsheet "Inventaire commande bon cadeau". */
@@ -119,11 +122,17 @@ export const giftCards: Scenario = {
       url: `${API}/make/decode-name`,
     }),
 
+    // The IPN's raw JSON, for the item bought (`item_name1`: the box's name).
+    // Runs before #16 so `{{9.item_name1}}` is available when issuing the card.
+    parseJson(9, { json: '{{6.raw}}' }),
+
     // Issues the card. Not idempotent: a replayed run issues another card.
     httpRequest(16, {
       allowRedirects: false,
       authentication: { keychain: GIFT_CARD_KEYCHAIN, type: 'apiKey' },
       body: {
+        amount: '{{6.gross}}',
+        coffretType: '{{9.item_name1}}',
         firstName: '{{6.payer.firstName}}',
         lastName: '{{6.payer.lastName}}',
         // The IPN's raw text, trimmed around its payment date; the API reads
@@ -142,9 +151,6 @@ export const giftCards: Scenario = {
       scope: 'roundtrip',
       value: validityInFrench,
     }),
-
-    // The IPN's raw JSON, for the item bought (`item_name1`: the box's name).
-    parseJson(9, { json: '{{6.raw}}' }),
 
     sheetsAddRow(14, {
       connection: GOOGLE_CONNECTION,
