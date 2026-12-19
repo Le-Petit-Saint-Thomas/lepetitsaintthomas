@@ -6,6 +6,7 @@ import {
   Megaphone,
   ClipboardList,
   CalendarOff,
+  Gift,
   LogOut,
   ExternalLink,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ const NAV: NavEntry[] = [
   { href: '/announcement', icon: Megaphone, label: 'Popup' },
   { href: '/bookings', icon: ClipboardList, label: 'Réservations' },
   { href: '/availability', icon: CalendarOff, label: 'Disponibilités' },
+  { href: '/gift-cards', icon: Gift, label: 'Bons cadeaux' },
 ];
 
 const NavItem = ({

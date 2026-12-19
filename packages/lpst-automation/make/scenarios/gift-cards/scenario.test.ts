@@ -142,3 +142,44 @@ it('has editor metadata for each module of the flow, and only for those', () => 
   ).toStrictEqual(ids.toSorted(ascending));
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+it('sends amount and coffretType to POST /gift-card after parsing the PayPal IPN', () => {
+  const order = compiled.flow.map((node) => node.id);
+  const issue = moduleOf(compiled, 16);
+
+  expect(order.indexOf(9)).toBeLessThan(order.indexOf(16));
+  expect(issue?.mapper?.['dataStructureBodyContent']).toMatchObject({
+    amount: '{{6.gross}}',
+    coffretType: '{{9.item_name1}}',
+  });
+});
+
+it('makes dry-run make:push report only the pending gift-card payload and order changes', async () => {
+  const live = await Effect.runPromise(resolveFixture(giftCards, fixture));
+
+  const make = makeStub({
+    blueprint: live.blueprint,
+    scheduling: live.scheduling,
+    version: live.version ?? undefined,
+  });
+
+  const result = await Effect.runPromise(
+    push(giftCards, { apply: false, force: false }).pipe(
+      Effect.provide(Layer.mergeAll(make.layer, fixturesStub(fixture).layer))
+    )
+  );
+
+  expect(result.kind).toBe('dry-run');
+
+  if (result.kind !== 'dry-run') {
+    throw new Error(`Expected dry-run, got ${result.kind}`);
+  }
+
+  expect(result.changes.map((change) => change.path)).toStrictEqual([
+    'blueprint.flow[#16 http:MakeRequest].mapper.dataStructureBodyContent.amount',
+    'blueprint.flow[#16 http:MakeRequest].mapper.dataStructureBodyContent.coffretType',
+    'blueprint.flow (order)',
+  ]);
+
+  expect(make.state.updates).toHaveLength(0);
+});

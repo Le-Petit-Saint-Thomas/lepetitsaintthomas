@@ -75,7 +75,7 @@ const AdminHome = () => {
         <p className="font-barlow text-foreground/60 mt-5 max-w-xl text-sm leading-relaxed font-light">
           Bienvenue sur le panneau d&apos;administration du Petit Saint Thomas.
           Utilisez le menu de navigation pour gérer les menus, la popup, les
-          réservations et les disponibilités.
+          réservations, les disponibilités et suivre les ventes de bons cadeaux.
         </p>
         <div className="border-border mt-10 max-w-xl border bg-white p-6">
           <h2 className="font-barlow text-foreground text-xs font-semibold tracking-[0.14em] uppercase">

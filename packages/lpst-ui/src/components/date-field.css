@@ -15,6 +15,10 @@
   --rdp-today-color: #c25e1c;
   --rdp-weekday-opacity: 1;
   --rdp-nav-height: 32px;
+  --rdp-range_middle-background-color: rgba(194, 94, 28, 0.14);
+  --rdp-range_middle-color: #2b2622;
+  --rdp-range_start-background: none;
+  --rdp-range_end-background: none;
   font-family: var(--font-barlow);
   color: #2b2622;
   margin: 0;
@@ -85,10 +89,35 @@
   font-weight: 700;
   color: #c25e1c;
 }
-.lpst-rdp .rdp-selected .rdp-day_button {
+.lpst-rdp .rdp-selected:not(.rdp-range_middle) .rdp-day_button {
   background-color: #c25e1c;
   color: #fff;
   font-weight: 600;
+}
+.lpst-rdp .rdp-range_start,
+.lpst-rdp .rdp-range_end {
+  background: none;
+}
+.lpst-rdp .rdp-range_start .rdp-day_button,
+.lpst-rdp .rdp-range_end .rdp-day_button {
+  background-color: #c25e1c;
+  color: #fff;
+  font-weight: 600;
+}
+.lpst-rdp .rdp-range_middle {
+  background-color: rgba(194, 94, 28, 0.14);
+}
+.lpst-rdp .rdp-range_middle .rdp-day_button {
+  background-color: transparent;
+  color: #2b2622;
+  font-weight: 400;
+}
+.lpst-rdp .rdp-range_middle .rdp-day_button:hover {
+  background-color: rgba(194, 94, 28, 0.22);
+}
+.lpst-rdp .rdp-today.rdp-range_middle .rdp-day_button {
+  color: #c25e1c;
+  font-weight: 700;
 }
 .lpst-rdp .rdp-disabled .rdp-day_button {
   color: #b9b0a9;

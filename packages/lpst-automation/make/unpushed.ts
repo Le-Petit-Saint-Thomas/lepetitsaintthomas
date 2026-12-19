@@ -26,7 +26,33 @@ export type UnpushedChange =
       /** A module Make does not have, inserted where the compiled flow has it. */
       readonly kind: 'module';
       readonly module: number;
+    }
+  | {
+      /** Existing modules reordered to match the compiled flow's order. */
+      readonly kind: 'order';
+      /** Module ids in the order the fixture currently holds. */
+      readonly live: readonly number[];
     };
+
+const canonicalJson = (value: JSONValue | undefined): string => {
+  if (value === undefined) {
+    return 'undefined';
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  }
+
+  if (isObject(value)) {
+    const entries = Object.keys(value)
+      .toSorted()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+
+    return `{${entries.join(',')}}`;
+  }
+
+  return JSON.stringify(value);
+};
 
 const at = (
   value: JSONValue,
@@ -104,6 +130,24 @@ export const applyUnpushed = (
   let flow = live;
 
   for (const change of changes) {
+    if (change.kind === 'order') {
+      const currentOrder = flow.map(idOf);
+
+      if (JSON.stringify(currentOrder) === JSON.stringify(change.live)) {
+        const byId = new Map(flow.map((item) => [idOf(item), item]));
+
+        flow = order
+          .map((id) => byId.get(id))
+          .filter((item): item is JSONValue => item !== undefined);
+      } else {
+        problems.push(
+          `flow order no longer matches what the change expects: ${REMOVE}`
+        );
+      }
+
+      continue;
+    }
+
     const wanted = source.find((node) => idOf(node) === change.module);
     const index = flow.findIndex((node) => idOf(node) === change.module);
     const node = flow[index];
@@ -126,7 +170,7 @@ export const applyUnpushed = (
     } else if (node === undefined || !isObject(node)) {
       problems.push(`#${change.module} is not in Make`);
     } else if (
-      JSON.stringify(at(node, change.path)) === JSON.stringify(change.live)
+      canonicalJson(at(node, change.path)) === canonicalJson(change.live)
     ) {
       flow = flow.with(
         index,
