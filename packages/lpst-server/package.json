@@ -31,10 +31,10 @@
     "validator": "13.15.35"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/pg": "8.23.1",
     "@types/validator": "13.15.11",
     "drizzle-kit": "1.0.0-rc.5",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
