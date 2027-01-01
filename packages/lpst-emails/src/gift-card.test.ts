@@ -100,3 +100,38 @@ test('the restaurant’s notice names the card and the box in its subject', asyn
     'href="https://docs.google.com/spreadsheets/d/{{1.sheet}}/edit"'
   );
 });
+
+test('the restaurant’s notice drops unsafe action URLs and sanitizes subject newlines', async () => {
+  const unsafeUrls = [
+    ['javascript', 'alert(1)'].join(':'),
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'https://example.com/foo bar',
+  ];
+
+  const emails = await Promise.all(
+    unsafeUrls.map((ordersUrl) =>
+      giftCardNoticeEmail({
+        amount: '0,00',
+        boxName: 'Coffret\r\nBcc: evil@example.com',
+        giftId: 'D01012026-1',
+        ordersUrl,
+        payerEmail: 'camille@example.com?cc=evil@example.com',
+        payerName: 'Élodie L’Écuyer',
+        paymentDate: '01/01/2026 à 12:00',
+        transactionId: 'TX123',
+        validUntil: '01 janvier 2027',
+      })
+    )
+  );
+
+  for (const email of emails) {
+    expect(email.subject).not.toMatch(/\p{Cc}/u);
+    expect(email.html).not.toContain('Ouvrir le tableau des commandes');
+    expect(email.html).toContain(
+      'href="mailto:camille@example.com%3Fcc=evil@example.com"'
+    );
+    expect(email.text).toContain('0,00 €');
+    expect(email.text).toContain('Élodie L’Écuyer');
+  }
+});

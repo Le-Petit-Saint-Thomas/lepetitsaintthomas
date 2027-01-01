@@ -138,3 +138,136 @@ test('emails only reference images this project serves', async () => {
     );
   }
 });
+
+test('a catering quote notice without an event location still uses the quote heading', async () => {
+  const email = await bookingNoticeEmail('quote', {
+    ...guest,
+    email: 'camille@example.com',
+    phone: '06 12 34 56 78',
+  });
+
+  expect(email.subject).toBe(
+    'Le Petit Saint Thomas - Demande de devis traiteur'
+  );
+  expect(email.html).toContain('Nouvelle demande de devis');
+  expect(email.html).not.toContain('Nouvelle demande de réservation');
+  expect(email.text).toContain('NOUVELLE DEMANDE DE DEVIS');
+  expect(email.text).not.toContain('Lieu de l’évènement');
+});
+
+test('subject lines collapse CR/LF and strip control characters to prevent header injection', async () => {
+  const email = await contactNoticeEmail({
+    email: 'camille@example.com',
+    firstName: 'Camille\r\nBcc: evil@example.com',
+    lastName: 'Martin\nX-Injected: yes\u0000',
+    message: 'Bonjour',
+  });
+
+  expect(email.subject).not.toMatch(/\p{Cc}/u);
+  expect(email.subject).toBe(
+    'Le Clos du Petit Saint Thomas - Nouveau message de Camille Bcc: evil@example.com Martin X-Injected: yes'
+  );
+});
+
+test('mailto links encode query and fragment delimiters without altering normal addresses', async () => {
+  const injected = await newsletterNoticeEmail({
+    email: 'victim@example.com?cc=evil@example.com&subject=phish#frag',
+  });
+
+  expect(injected.html).toContain(
+    'href="mailto:victim@example.com%3Fcc=evil@example.com%26subject=phish%23frag"'
+  );
+  expect(injected.html).not.toContain('href="mailto:victim@example.com?');
+
+  const normal = await newsletterNoticeEmail({
+    email: 'camille+tag@example.com',
+  });
+
+  expect(normal.html).toContain('href="mailto:camille+tag@example.com"');
+});
+
+test('phone links strip whitespace and URI parameters, and omit broken tel links', async () => {
+  const withSpaces = await contactNoticeEmail({
+    ...guest,
+    email: 'camille@example.com',
+    message: 'Bonjour',
+    phone: '+33\u00A06 12.34-56 78;phone-context=evil.test',
+  });
+
+  expect(withSpaces.html).toContain('href="tel:+33612345678"');
+  expect(withSpaces.html).not.toContain('phone-context=evil.test"');
+
+  const whitespaceOnly = await contactNoticeEmail({
+    ...guest,
+    email: 'camille@example.com',
+    message: 'Bonjour',
+    phone: '   ',
+  });
+
+  expect(whitespaceOnly.text).not.toContain('Téléphone');
+  expect(whitespaceOnly.html).not.toContain('href="tel:   "');
+
+  const noDigits = await bookingNoticeEmail('reservation', {
+    ...guest,
+    email: 'camille@example.com',
+    phone: 'non renseigné',
+  });
+
+  expect(noDigits.html).not.toContain('href="tel:"');
+  expect(noDigits.text).toContain('non renseigné');
+});
+
+test('multi-line contact messages and booking comments preserve line breaks in HTML and plain text', async () => {
+  const contact = await contactNoticeEmail({
+    ...guest,
+    email: 'camille@example.com',
+    message: 'Première ligne\nDeuxième ligne\r\n\r\nQuatrième ligne',
+  });
+
+  expect(contact.html).toContain('<br/>');
+  expect(contact.text).toContain(
+    'Première ligne\nDeuxième ligne\n\nQuatrième ligne'
+  );
+
+  const booking = await bookingNoticeEmail('reservation', {
+    ...guest,
+    comment: 'Allergie aux noix\nTable calme SVP',
+    email: 'camille@example.com',
+    phone: '0600000000',
+  });
+
+  expect(booking.html).toContain('<br/>');
+  expect(booking.text).toContain('Allergie aux noix\nTable calme SVP');
+});
+
+test('empty or whitespace optional fields fall back cleanly without empty detail cells', async () => {
+  const quote = await bookingReceivedEmail('quote', {
+    ...guest,
+    date: '   ',
+  });
+
+  expect(quote.text).not.toMatch(/^Date$/mu);
+  expect(quote.text).not.toContain('Nombre de personnes');
+
+  const reservation = await bookingReceivedEmail('reservation', {
+    ...guest,
+    date: '  ',
+    seats: 0,
+  });
+
+  expect(reservation.text).toMatch(/Date\s+-/u);
+  expect(reservation.text).toMatch(/Nombre de personnes\s+0/u);
+
+  const notice = await bookingNoticeEmail('quote', {
+    ...guest,
+    comment: '   ',
+    date: '',
+    email: 'camille@example.com',
+    eventLocation: '   ',
+    phone: '0600000000',
+  });
+
+  expect(notice.text).not.toContain('Lieu de l’évènement');
+  expect(notice.text).toMatch(/Date\s+-/u);
+  expect(notice.text).toMatch(/COMMENTAIRE\s+-/u);
+});
