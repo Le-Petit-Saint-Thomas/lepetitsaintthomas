@@ -14,7 +14,7 @@
 # listed in bun.lock whose manifests are not copied here. Optional peers
 # (Better Auth's framework adapters, Drizzle's tooling) are left out: every
 # package the server imports is a declared dependency.
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS dependencies
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS dependencies
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # Runtime: Node's image, for its unprivileged `node` user and because the
 # host's compose file probes each service with `node`, plus the Bun binary
 # that runs the server.
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 
 COPY --from=dependencies /usr/local/bin/bun /usr/local/bin/bun
 
