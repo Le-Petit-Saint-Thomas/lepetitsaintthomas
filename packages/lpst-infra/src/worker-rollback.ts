@@ -11,6 +11,7 @@ import {
   Effect,
   Option,
   Redacted,
+  Schedule,
   Schema,
   Stream,
 } from 'effect';
@@ -18,6 +19,8 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
 
 const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const DEFAULT_REQUEST_TIMEOUT = Duration.seconds(15);
+const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_RETRY_DELAY = Duration.millis(500);
 const MAX_API_RESPONSE_BYTES = 256 * 1024;
 
 const ACCOUNT_ID_RE = /^[a-f0-9]{32}$/u;
@@ -37,6 +40,7 @@ export class WorkerRollbackApiError extends Schema.TaggedError<
 >()('WorkerRollbackApiError', {
   message: Schema.String,
   operation: Schema.Literals(['capture', 'rollback']),
+  retryable: Schema.optional(Schema.Boolean),
   status: Schema.UndefinedOr(Schema.Finite),
 }) {}
 
@@ -77,9 +81,43 @@ export interface CaptureWorkerVersionInput {
   readonly accountId: string;
   readonly apiBaseUrl?: string | undefined;
   readonly apiToken: Redacted.Redacted<string>;
+  readonly maxAttempts?: number | undefined;
+  readonly retryDelay?: Duration.Input | undefined;
   readonly scriptName: string;
   readonly timeout?: Duration.Input | undefined;
 }
+
+const isTransientHttpStatus = (status: number): boolean => status === 429 || status >= 500;
+
+const isRetryableError = (error: WorkerRollbackError): boolean =>
+  error._tag === 'WorkerRollbackApiError' && error.retryable === true;
+
+const resolveMaxAttempts = (
+  maxAttempts: number | undefined
+): Effect.Effect<number, WorkerRollbackInputError> => {
+  const attempts = maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10) {
+    return Effect.fail(
+      new WorkerRollbackInputError({
+        message: `Invalid maxAttempts "${String(attempts)}": expected an integer between 1 and 10`,
+      })
+    );
+  }
+
+  return Effect.succeed(attempts);
+};
+
+const resolveRetryDelay = (
+  retryDelay: Duration.Input | undefined,
+  timeout: Duration.Duration
+): Duration.Duration => {
+  if (retryDelay !== undefined) {
+    return Duration.fromInputUnsafe(retryDelay);
+  }
+
+  return Duration.min(DEFAULT_RETRY_DELAY, timeout);
+};
 
 export interface RollbackWorkerVersionInput extends CaptureWorkerVersionInput {
   readonly reason?: string | undefined;
@@ -175,9 +213,13 @@ export const selectDominantVersionId = (
     return undefined;
   }
 
-  let best = latest.versions[0];
+  let best: typeof DeploymentVersionSchema.Type | undefined;
 
   for (const candidate of latest.versions) {
+    if (candidate.percentage <= 0) {
+      continue;
+    }
+
     if (best === undefined || candidate.percentage > best.percentage) {
       best = candidate;
     }
@@ -283,12 +325,15 @@ const readBoundedApiResponse = (
 export const captureLiveWorkerVersion = (
   input: CaptureWorkerVersionInput
 ): Effect.Effect<string | undefined, WorkerRollbackError, HttpClient.HttpClient> =>
-  Effect.gen(function* capture() {
+  Effect.gen(function* captureSetup() {
     const validated = yield* validateAccountAndScript(
       input.accountId,
       input.scriptName,
       input.apiToken
     );
+    const maxAttempts = yield* resolveMaxAttempts(input.maxAttempts);
+    const attemptTimeout = Duration.fromInputUnsafe(input.timeout ?? DEFAULT_REQUEST_TIMEOUT);
+    const retryDelay = resolveRetryDelay(input.retryDelay, attemptTimeout);
     const client = yield* HttpClient.HttpClient;
     const base = (input.apiBaseUrl ?? CLOUDFLARE_API_BASE).replace(/\/+$/u, '');
     const url = `${base}/accounts/${validated.accountId}/workers/scripts/${validated.scriptName}/deployments`;
@@ -300,68 +345,104 @@ export const captureLiveWorkerVersion = (
       })
     );
 
-    const response = yield* client.execute(request).pipe(
-      Effect.mapError(
-        (cause) =>
-          new WorkerRollbackApiError({
-            message: `Failed to query live deployments: ${String(cause)}`,
-            operation: 'capture',
-            status: undefined,
-          })
-      )
+    const attempt = Effect.gen(function* captureAttempt() {
+      const response = yield* client.execute(request).pipe(
+        Effect.mapError(
+          (cause) =>
+            new WorkerRollbackApiError({
+              message: `Failed to query live deployments: ${String(cause)}`,
+              operation: 'capture',
+              retryable: true,
+              status: undefined,
+            })
+        )
+      );
+
+      if (response.status === 404) {
+        yield* cancelApiResponseBody(response);
+
+        return undefined;
+      }
+
+      if (response.status < 200 || response.status >= 300) {
+        yield* cancelApiResponseBody(response);
+
+        return yield* new WorkerRollbackApiError({
+          message: `Cloudflare deployments query failed with HTTP ${response.status}`,
+          operation: 'capture',
+          retryable: isTransientHttpStatus(response.status),
+          status: response.status,
+        });
+      }
+
+      const bodyText = yield* readBoundedApiResponse(response, 'capture');
+
+      const parsed = yield* decodeListDeployments(bodyText).pipe(
+        Effect.mapError(
+          () =>
+            new WorkerRollbackApiError({
+              message: 'Cloudflare returned an unexpected deployments payload',
+              operation: 'capture',
+              retryable: false,
+              status: response.status,
+            })
+        )
+      );
+
+      if (!parsed.success) {
+        return yield* new WorkerRollbackApiError({
+          message: 'Cloudflare deployments response reported success=false',
+          operation: 'capture',
+          retryable: false,
+          status: response.status,
+        });
+      }
+
+      const dominant = selectDominantVersionId(parsed.result.deployments);
+
+      if (dominant === undefined) {
+        return undefined;
+      }
+
+      const normalizedVersionId = dominant.trim().toLowerCase();
+
+      if (!VERSION_ID_RE.test(normalizedVersionId)) {
+        return yield* new WorkerRollbackApiError({
+          message: `Cloudflare deployments response returned an invalid version ID "${dominant}"`,
+          operation: 'capture',
+          retryable: false,
+          status: response.status,
+        });
+      }
+
+      return normalizedVersionId;
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: attemptTimeout,
+        orElse: () =>
+          Effect.fail(
+            new WorkerRollbackApiError({
+              message: 'Timed out querying live Worker deployments',
+              operation: 'capture',
+              retryable: true,
+              status: undefined,
+            })
+          ),
+      })
     );
 
-    if (response.status === 404) {
-      yield* cancelApiResponseBody(response);
-
-      return undefined;
+    if (maxAttempts === 1) {
+      return yield* attempt;
     }
 
-    if (response.status < 200 || response.status >= 300) {
-      yield* cancelApiResponseBody(response);
-
-      return yield* new WorkerRollbackApiError({
-        message: `Cloudflare deployments query failed with HTTP ${response.status}`,
-        operation: 'capture',
-        status: response.status,
-      });
-    }
-
-    const bodyText = yield* readBoundedApiResponse(response, 'capture');
-
-    const parsed = yield* decodeListDeployments(bodyText).pipe(
-      Effect.mapError(
-        () =>
-          new WorkerRollbackApiError({
-            message: 'Cloudflare returned an unexpected deployments payload',
-            operation: 'capture',
-            status: response.status,
-          })
-      )
+    return yield* attempt.pipe(
+      Effect.retry({
+        schedule: Schedule.exponential(retryDelay),
+        times: maxAttempts - 1,
+        while: isRetryableError,
+      })
     );
-
-    if (!parsed.success) {
-      return yield* new WorkerRollbackApiError({
-        message: 'Cloudflare deployments response reported success=false',
-        operation: 'capture',
-        status: response.status,
-      });
-    }
-
-    return selectDominantVersionId(parsed.result.deployments);
-  }).pipe(
-    Effect.timeoutOrElse({
-      duration: input.timeout ?? DEFAULT_REQUEST_TIMEOUT,
-      orElse: () =>
-        Effect.fail(
-          new WorkerRollbackApiError({
-            message: 'Timed out querying live Worker deployments',
-            operation: 'capture',
-            status: undefined,
-          })
-        ),
-    })
-  );
+  });
 
 /**
  * Atomically shifts 100% of production traffic for `scriptName` back to
@@ -374,18 +455,24 @@ export const rollbackWorkerVersion = (
   WorkerRollbackError,
   HttpClient.HttpClient
 > =>
-  Effect.gen(function* rollback() {
+  Effect.gen(function* rollbackSetup() {
     const validated = yield* validateAccountAndScript(
       input.accountId,
       input.scriptName,
       input.apiToken
     );
     const versionId = yield* validateVersionId(input.versionId);
+    const maxAttempts = yield* resolveMaxAttempts(input.maxAttempts);
+    const attemptTimeout = Duration.fromInputUnsafe(input.timeout ?? DEFAULT_REQUEST_TIMEOUT);
+    const retryDelay = resolveRetryDelay(input.retryDelay, attemptTimeout);
     const client = yield* HttpClient.HttpClient;
     const base = (input.apiBaseUrl ?? CLOUDFLARE_API_BASE).replace(/\/+$/u, '');
     const url = `${base}/accounts/${validated.accountId}/workers/scripts/${validated.scriptName}/deployments?force=true`;
+    const trimmedReason = input.reason?.trim() ?? '';
     const reason = (
-      input.reason ?? 'Automated CI rollback after failed release verification'
+      trimmedReason.length > 0
+        ? trimmedReason
+        : 'Automated CI rollback after failed release verification'
     ).slice(0, 500);
 
     const request = HttpClientRequest.post(url).pipe(
@@ -408,68 +495,102 @@ export const rollbackWorkerVersion = (
       })
     );
 
-    const response = yield* client.execute(request).pipe(
-      Effect.mapError(
-        (cause) =>
-          new WorkerRollbackApiError({
-            message: `Failed to execute Worker rollback: ${String(cause)}`,
-            operation: 'rollback',
-            status: undefined,
-          })
-      )
+    const attempt = Effect.gen(function* rollbackAttempt() {
+      const response = yield* client.execute(request).pipe(
+        Effect.mapError(
+          (cause) =>
+            new WorkerRollbackApiError({
+              message: `Failed to execute Worker rollback: ${String(cause)}`,
+              operation: 'rollback',
+              retryable: true,
+              status: undefined,
+            })
+        )
+      );
+
+      if (response.status < 200 || response.status >= 300) {
+        yield* cancelApiResponseBody(response);
+
+        return yield* new WorkerRollbackApiError({
+          message: `Cloudflare rollback failed with HTTP ${response.status}`,
+          operation: 'rollback',
+          retryable: isTransientHttpStatus(response.status),
+          status: response.status,
+        });
+      }
+
+      const bodyText = yield* readBoundedApiResponse(response, 'rollback');
+
+      const parsed = yield* decodeCreateDeployment(bodyText).pipe(
+        Effect.mapError(
+          () =>
+            new WorkerRollbackApiError({
+              message: 'Cloudflare returned an unexpected rollback response payload',
+              operation: 'rollback',
+              retryable: false,
+              status: response.status,
+            })
+        )
+      );
+
+      if (!parsed.success) {
+        return yield* new WorkerRollbackApiError({
+          message: 'Cloudflare rollback response reported success=false',
+          operation: 'rollback',
+          retryable: false,
+          status: response.status,
+        });
+      }
+
+      const confirmed = parsed.result.versions.some(
+        (entry) => entry.version_id.trim().toLowerCase() === versionId && entry.percentage === 100
+      );
+
+      if (!confirmed) {
+        return yield* new WorkerRollbackApiError({
+          message: `Cloudflare rollback response did not confirm 100% traffic on version ${versionId}`,
+          operation: 'rollback',
+          retryable: false,
+          status: response.status,
+        });
+      }
+
+      return {
+        deploymentId: parsed.result.id,
+        versionId,
+      };
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: attemptTimeout,
+        orElse: () =>
+          Effect.fail(
+            new WorkerRollbackApiError({
+              message: 'Timed out executing Worker rollback',
+              operation: 'rollback',
+              retryable: true,
+              status: undefined,
+            })
+          ),
+      })
     );
 
-    if (response.status < 200 || response.status >= 300) {
-      yield* cancelApiResponseBody(response);
-
-      return yield* new WorkerRollbackApiError({
-        message: `Cloudflare rollback failed with HTTP ${response.status}`,
-        operation: 'rollback',
-        status: response.status,
-      });
+    if (maxAttempts === 1) {
+      return yield* attempt;
     }
 
-    const bodyText = yield* readBoundedApiResponse(response, 'rollback');
-
-    const parsed = yield* decodeCreateDeployment(bodyText).pipe(
-      Effect.mapError(
-        () =>
-          new WorkerRollbackApiError({
-            message: 'Cloudflare returned an unexpected rollback response payload',
-            operation: 'rollback',
-            status: response.status,
-          })
-      )
+    return yield* attempt.pipe(
+      Effect.retry({
+        schedule: Schedule.exponential(retryDelay),
+        times: maxAttempts - 1,
+        while: isRetryableError,
+      })
     );
-
-    if (!parsed.success) {
-      return yield* new WorkerRollbackApiError({
-        message: 'Cloudflare rollback response reported success=false',
-        operation: 'rollback',
-        status: response.status,
-      });
-    }
-
-    return {
-      deploymentId: parsed.result.id,
-      versionId,
-    };
-  }).pipe(
-    Effect.timeoutOrElse({
-      duration: input.timeout ?? DEFAULT_REQUEST_TIMEOUT,
-      orElse: () =>
-        Effect.fail(
-          new WorkerRollbackApiError({
-            message: 'Timed out executing Worker rollback',
-            operation: 'rollback',
-            status: undefined,
-          })
-        ),
-    })
-  );
+  });
 
 export interface RunCliOptions {
   readonly apiBaseUrl?: string | undefined;
+  readonly maxAttempts?: number | undefined;
+  readonly retryDelay?: Duration.Input | undefined;
   readonly timeout?: Duration.Input | undefined;
 }
 
@@ -511,6 +632,8 @@ export const runCli = (command: string | undefined, options: RunCliOptions = {})
         accountId,
         apiBaseUrl: options.apiBaseUrl,
         apiToken,
+        maxAttempts: options.maxAttempts,
+        retryDelay: options.retryDelay,
         scriptName,
         timeout: options.timeout,
       });
@@ -537,7 +660,9 @@ export const runCli = (command: string | undefined, options: RunCliOptions = {})
       accountId,
       apiBaseUrl: options.apiBaseUrl,
       apiToken,
+      maxAttempts: options.maxAttempts,
       reason,
+      retryDelay: options.retryDelay,
       scriptName,
       timeout: options.timeout,
       versionId,

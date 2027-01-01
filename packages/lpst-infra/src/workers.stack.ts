@@ -447,12 +447,13 @@ export const resolveApiUrlForStage = (
   if (
     parsed.username !== '' ||
     parsed.password !== '' ||
+    (parsed.pathname !== '' && parsed.pathname !== '/') ||
     parsed.search !== '' ||
     parsed.hash !== ''
   ) {
     return Effect.fail(
       configFailure(
-        `Invalid API_URL "${candidate}": credentials, query strings, and fragments are not allowed`
+        `Invalid API_URL "${candidate}": credentials, paths, query strings, and fragments are not allowed`
       )
     );
   }
@@ -663,6 +664,7 @@ const makeAstroWorkerProgram = (options: {
       limits,
       name: scriptName,
       observability: resolveWorkerObservability(stage),
+      prerenderEnvironment: 'node',
       rootDir: WORKER_ROOT_DIRS[options.app],
       sessionKVBindingName: false,
       version,

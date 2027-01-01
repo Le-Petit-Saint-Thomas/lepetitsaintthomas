@@ -43,11 +43,11 @@ const SOURCE_EXTENSIONS = new Set([
 ]);
 
 const normalizePath = (filePath: string, repoRoot: string): string => {
-  const relative = path.isAbsolute(filePath)
-    ? path.relative(repoRoot, filePath)
-    : filePath;
+  const absolute = path.isAbsolute(filePath)
+    ? filePath
+    : path.resolve(repoRoot, filePath);
 
-  return relative.replaceAll('\\', '/');
+  return path.relative(repoRoot, absolute).replaceAll('\\', '/');
 };
 
 export const shouldScanFile = (relativePath: string): boolean => {

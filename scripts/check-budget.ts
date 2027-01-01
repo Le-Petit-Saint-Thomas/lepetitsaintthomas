@@ -25,6 +25,31 @@ export const evaluateBudget = (
   name,
 });
 
+export const readFlagValue = (
+  flagArgs: readonly string[],
+  flagName: string
+): string | undefined => {
+  const prefix = `${flagName}=`;
+
+  for (let index = 0; index < flagArgs.length; index += 1) {
+    const arg = flagArgs[index];
+
+    if (arg === undefined) {
+      continue;
+    }
+
+    if (arg.startsWith(prefix)) {
+      return arg.slice(prefix.length);
+    }
+
+    if (arg === flagName) {
+      return flagArgs[index + 1];
+    }
+  }
+
+  return undefined;
+};
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const sep = args.indexOf('--');
@@ -38,15 +63,9 @@ if (import.meta.main) {
 
   const flagArgs = args.slice(0, sep);
   const command = args.slice(sep + 1);
-  const nameIdx = flagArgs.indexOf('--name');
-  const maxIdx = flagArgs.indexOf('--max-seconds');
-
-  const name =
-    nameIdx === -1
-      ? (command[0] ?? 'command')
-      : (flagArgs[nameIdx + 1] ?? 'command');
-
-  const maxSeconds = maxIdx === -1 ? Number.NaN : Number(flagArgs[maxIdx + 1]);
+  const name = readFlagValue(flagArgs, '--name') ?? command[0] ?? 'command';
+  const rawMax = readFlagValue(flagArgs, '--max-seconds');
+  const maxSeconds = rawMax === undefined ? Number.NaN : Number(rawMax);
 
   if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) {
     process.stderr.write('Invalid --max-seconds value.\n');

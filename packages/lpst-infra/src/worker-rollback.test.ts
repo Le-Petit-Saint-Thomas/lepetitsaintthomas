@@ -34,6 +34,11 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
     expect(selectDominantVersionId([{ id: 'dep-0', versions: [] }])).toBeUndefined();
     expect(
       selectDominantVersionId([
+        { id: 'dep-zero', versions: [{ percentage: 0, version_id: VERSION_OLD }] },
+      ])
+    ).toBeUndefined();
+    expect(
+      selectDominantVersionId([
         {
           id: 'dep-1',
           versions: [
@@ -112,6 +117,8 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
       captureLiveWorkerVersion({
         accountId: ACCOUNT_ID,
         apiToken: TOKEN,
+        maxAttempts: 2,
+        retryDelay: Duration.millis(1),
         scriptName: 'lpst-housing-prod',
       }).pipe(Effect.provide(mockHttpLayer(() => new Response('boom', { status: 503 }))))
     );
@@ -121,6 +128,7 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
       captureLiveWorkerVersion({
         accountId: ACCOUNT_ID,
         apiToken: TOKEN,
+        maxAttempts: 1,
         scriptName: 'lpst-housing-prod',
         timeout: Duration.millis(30),
       }).pipe(
@@ -133,6 +141,173 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
       )
     );
     expect(Exit.isFailure(stalledExit)).toBe(true);
+  });
+
+  test('retries transient 429/5xx failures on capture and rollback without retrying 4xx or malformed responses', async () => {
+    let captureAttempts = 0;
+    const recoveredCapture = await Effect.runPromise(
+      captureLiveWorkerVersion({
+        accountId: ACCOUNT_ID,
+        apiToken: TOKEN,
+        maxAttempts: 3,
+        retryDelay: Duration.millis(1),
+        scriptName: 'lpst-api-prod',
+      }).pipe(
+        Effect.provide(
+          mockHttpLayer(() => {
+            captureAttempts += 1;
+
+            if (captureAttempts === 1) {
+              return new Response('rate limited', { status: 429 });
+            }
+
+            if (captureAttempts === 2) {
+              return new Response('upstream error', { status: 502 });
+            }
+
+            return Response.json({
+              result: {
+                deployments: [
+                  {
+                    id: 'dep-recovered',
+                    versions: [{ percentage: 100, version_id: VERSION_CANARY.toUpperCase() }],
+                  },
+                ],
+              },
+              success: true,
+            });
+          })
+        )
+      )
+    );
+    expect(recoveredCapture).toBe(VERSION_CANARY);
+    expect(captureAttempts).toBe(3);
+
+    // Non-UUID version ID from API fails loudly and is never retried.
+    let badUuidAttempts = 0;
+    const badUuidExit = await Effect.runPromiseExit(
+      captureLiveWorkerVersion({
+        accountId: ACCOUNT_ID,
+        apiToken: TOKEN,
+        maxAttempts: 3,
+        retryDelay: Duration.millis(1),
+        scriptName: 'lpst-api-prod',
+      }).pipe(
+        Effect.provide(
+          mockHttpLayer(() => {
+            badUuidAttempts += 1;
+
+            return Response.json({
+              result: {
+                deployments: [
+                  {
+                    id: 'dep-corrupt',
+                    versions: [{ percentage: 100, version_id: 'not-a-uuid\nevil=1' }],
+                  },
+                ],
+              },
+              success: true,
+            });
+          })
+        )
+      )
+    );
+    expect(Exit.isFailure(badUuidExit)).toBe(true);
+    expect(badUuidAttempts).toBe(1);
+
+    // 403 Forbidden fails immediately without retrying.
+    let forbiddenAttempts = 0;
+    const forbiddenExit = await Effect.runPromiseExit(
+      rollbackWorkerVersion({
+        accountId: ACCOUNT_ID,
+        apiToken: TOKEN,
+        maxAttempts: 3,
+        retryDelay: Duration.millis(1),
+        scriptName: 'lpst-api-prod',
+        versionId: VERSION_OLD,
+      }).pipe(
+        Effect.provide(
+          mockHttpLayer(() => {
+            forbiddenAttempts += 1;
+
+            return new Response('forbidden', { status: 403 });
+          })
+        )
+      )
+    );
+    expect(Exit.isFailure(forbiddenExit)).toBe(true);
+    expect(forbiddenAttempts).toBe(1);
+
+    // Transient 503 during rollback retries and succeeds; blank reason falls back to default message.
+    let rollbackAttempts = 0;
+    let lastRollbackBody = '';
+    const recoveredRollback = await Effect.runPromise(
+      rollbackWorkerVersion({
+        accountId: ACCOUNT_ID,
+        apiToken: TOKEN,
+        maxAttempts: 3,
+        reason: '   ',
+        retryDelay: Duration.millis(1),
+        scriptName: 'lpst-api-prod',
+        versionId: VERSION_OLD,
+      }).pipe(
+        Effect.provide(
+          mockHttpLayer((req) => {
+            rollbackAttempts += 1;
+            lastRollbackBody =
+              req.body._tag === 'Uint8Array' ? new TextDecoder().decode(req.body.body) : '';
+
+            if (rollbackAttempts === 1) {
+              return new Response('service unavailable', { status: 503 });
+            }
+
+            return Response.json({
+              result: {
+                id: 'dep-rollback-retry',
+                versions: [{ percentage: 100, version_id: VERSION_OLD }],
+              },
+              success: true,
+            });
+          })
+        )
+      )
+    );
+    expect(recoveredRollback).toEqual({
+      deploymentId: 'dep-rollback-retry',
+      versionId: VERSION_OLD,
+    });
+    expect(rollbackAttempts).toBe(2);
+    expect(JSON.parse(lastRollbackBody).annotations['workers/message']).toBe(
+      'Automated CI rollback after failed release verification'
+    );
+
+    // Partial rollback response (wrong percentage or wrong version) fails loudly.
+    const partialRollbackExit = await Effect.runPromiseExit(
+      rollbackWorkerVersion({
+        accountId: ACCOUNT_ID,
+        apiToken: TOKEN,
+        maxAttempts: 2,
+        retryDelay: Duration.millis(1),
+        scriptName: 'lpst-api-prod',
+        versionId: VERSION_OLD,
+      }).pipe(
+        Effect.provide(
+          mockHttpLayer(() =>
+            Response.json({
+              result: {
+                id: 'dep-partial',
+                versions: [
+                  { percentage: 50, version_id: VERSION_OLD },
+                  { percentage: 50, version_id: VERSION_CANARY },
+                ],
+              },
+              success: true,
+            })
+          )
+        )
+      )
+    );
+    expect(Exit.isFailure(partialRollbackExit)).toBe(true);
   });
 
   test('rollbackWorkerVersion shifts 100% traffic back with force=true and validates inputs strictly', async () => {
@@ -264,6 +439,7 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
         captureLiveWorkerVersion({
           accountId: ACCOUNT_ID,
           apiToken: TOKEN,
+          maxAttempts: 1,
           scriptName: 'lpst-restaurant-prod',
         }).pipe(Effect.provide(layer))
       );
@@ -387,7 +563,7 @@ describe('Cloudflare Worker version snapshot & atomic rollback', () => {
 
       mode = 'stall';
       const stallExit = await Effect.runPromiseExit(
-        runCli('capture', { apiBaseUrl, timeout: Duration.millis(80) }).pipe(
+        runCli('capture', { apiBaseUrl, maxAttempts: 1, timeout: Duration.millis(80) }).pipe(
           Effect.provide(baseLayer)
         )
       );

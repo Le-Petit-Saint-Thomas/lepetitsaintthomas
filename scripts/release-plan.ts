@@ -38,7 +38,7 @@ export const RELEASES: readonly Release[] = [
   {
     app: 'lpst-server',
     environment: 'backend',
-    healthUrl: 'https://api.lepetitsaintthomas.com/health',
+    healthUrl: 'https://api.lepetitsaintthomas.com/menu/public',
     project: 'lpst-server',
     stack: 'src/api.stack.ts',
     target: 'cloudflare-workers',
@@ -130,7 +130,18 @@ if (import.meta.main) {
             '--json',
           ])
         ),
-        run(['git', 'diff', '--name-only', base, head]).split('\n')
+        run([
+          'git',
+          '-c',
+          'core.quotePath=false',
+          'diff',
+          '--name-only',
+          '-z',
+          base,
+          head,
+        ])
+          .split('\0')
+          .filter(Boolean)
       )
     : RELEASES;
 
@@ -145,9 +156,10 @@ if (import.meta.main) {
   if (output === undefined || output === '') {
     process.stdout.write(`${lines.join('\n')}\n`);
   } else {
-    await Bun.write(
-      output,
-      `${await Bun.file(output).text()}${lines.join('\n')}\n`
-    );
+    const existing = (await Bun.file(output).exists())
+      ? await Bun.file(output).text()
+      : '';
+
+    await Bun.write(output, `${existing}${lines.join('\n')}\n`);
   }
 }

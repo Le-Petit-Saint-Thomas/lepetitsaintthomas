@@ -198,6 +198,19 @@ const normalizeFiles = (changedFiles: readonly string[]): string[] => {
   return normalized;
 };
 
+const INFRA_CONTRACT_FILES = new Set([
+  'packages/lpst-admin/public/_headers',
+  'packages/lpst-admin/src/worker.ts',
+  'packages/lpst-housing/astro.config.ts',
+  'packages/lpst-restaurant/astro.config.ts',
+  'packages/lpst-server/src/worker.ts',
+]);
+
+const isInfraContractFile = (file: string): boolean =>
+  INFRA_CONTRACT_FILES.has(file) ||
+  file.startsWith('packages/lpst-server/drizzle/') ||
+  /^packages\/[^/]+\/package\.json$/u.test(file);
+
 const scanDiffSignals = (files: readonly string[]): DiffSignals => {
   const directPackages = new Set<string>();
   let touchedScripts = false;
@@ -221,7 +234,15 @@ const scanDiffSignals = (files: readonly string[]): DiffSignals => {
       directPackages.add('lpst-emails');
     }
 
-    if (file.startsWith('scripts/')) {
+    // lpst-infra/src/workers.stack.test.ts and package.test.ts validate Worker
+    // entrypoints, Astro configs, admin _headers, D1 migrations, and Nx package
+    // targets directly on disk.
+    if (isInfraContractFile(file)) {
+      directPackages.add('lpst-infra');
+    }
+
+    // scripts/check-no-suppressions.test.ts validates hk.pkl hook guardrails.
+    if (file.startsWith('scripts/') || file === 'hk.pkl') {
       touchedScripts = true;
     }
 
@@ -285,13 +306,28 @@ export const selectTargets = (
   };
 };
 
+const isValidGitRef = (ref: string): boolean =>
+  ref === 'HEAD' || (/^[0-9a-f]{40}$/u.test(ref) && !/^0+$/u.test(ref));
+
 const gitChangedFiles = (base: string, head: string): string[] | undefined => {
-  if (!/^[0-9a-f]{40}$/u.test(base) || /^0+$/u.test(base)) {
+  if (
+    !/^[0-9a-f]{40}$/u.test(base) ||
+    /^0+$/u.test(base) ||
+    !isValidGitRef(head)
+  ) {
     return undefined;
   }
 
   const diff = Bun.spawnSync(
-    ['git', 'diff', '--name-only', `${base}...${head}`],
+    [
+      'git',
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--name-only',
+      '-z',
+      `${base}...${head}`,
+    ],
     {
       stderr: 'pipe',
       stdout: 'pipe',
@@ -299,16 +335,28 @@ const gitChangedFiles = (base: string, head: string): string[] | undefined => {
   );
 
   if (diff.exitCode === 0) {
-    return diff.stdout.toString().split('\n').filter(Boolean);
+    return diff.stdout.toString().split('\0').filter(Boolean);
   }
 
-  const fallback = Bun.spawnSync(['git', 'diff', '--name-only', base, head], {
-    stderr: 'pipe',
-    stdout: 'pipe',
-  });
+  const fallback = Bun.spawnSync(
+    [
+      'git',
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--name-only',
+      '-z',
+      base,
+      head,
+    ],
+    {
+      stderr: 'pipe',
+      stdout: 'pipe',
+    }
+  );
 
   if (fallback.exitCode === 0) {
-    return fallback.stdout.toString().split('\n').filter(Boolean);
+    return fallback.stdout.toString().split('\0').filter(Boolean);
   }
 
   return undefined;

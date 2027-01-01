@@ -37,6 +37,7 @@ jobs:
     name: Wait for CI success
     if: github.event_name == 'push' && vars.PULUMI_STACK != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       actions: read
     steps:

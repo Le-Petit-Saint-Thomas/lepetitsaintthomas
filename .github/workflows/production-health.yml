@@ -89,7 +89,8 @@ jobs:
         env:
           STARTED: ${{ steps.timing.outputs.started }}
         run: |
-          elapsed=$(( $(date -u +%s) - STARTED ))
+          now=$(date -u +%s)
+          elapsed=$(( now - ${STARTED:-$now} ))
           {
             echo "Target: 100% Cloudflare Workers + Cloudflare D1 + Cloudflare R2."
             echo "Checks include API health, live D1 read (/menu/public), restaurant & housing SSR + /api/health, and admin Access/health."

@@ -4,12 +4,7 @@
 #
 # Left to hand updates:
 # - Drizzle, whose 1.0 is a prerelease published under tags Dependabot does
-#   not read;
-# - the Pulumi providers that manage adopted, protected resources: an
-#   upgrade changes how imports and triggers behave on the live server
-#   (packages/lpst-infra/README.md);
-# - majors of Postgres and Node: a Postgres major needs its data upgraded,
-#   and Node moves with the images and CI together.
+#   not read.
 version: 2
 
 updates:
@@ -28,8 +23,6 @@ updates:
     ignore:
       - dependency-name: drizzle-orm
       - dependency-name: drizzle-kit
-      - dependency-name: '@pulumi/hcloud'
-      - dependency-name: '@pulumi/command'
       # better-auth pins better-call to a minor: it moves with better-auth.
       - dependency-name: better-call
         update-types:
@@ -66,9 +59,6 @@ updates:
         patterns:
           - tailwindcss
           - '@tailwindcss/*'
-      aws-sdk:
-        patterns:
-          - '@aws-sdk/*'
       pulumi:
         patterns:
           - '@pulumi/*'
@@ -100,24 +90,3 @@ updates:
       actions:
         patterns:
           - '*'
-
-  # The images the Dockerfiles build on, pinned by tag and digest.
-  - package-ecosystem: docker
-    directory: /packages/lpst-infra/docker
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 3
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: chore
-      include: scope
-    ignore:
-      - dependency-name: node
-        update-types: ['version-update:semver-major']
-    groups:
-      base-images:
-        patterns:
-          - '*'
-        update-types: [minor, patch]

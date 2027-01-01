@@ -1,8 +1,17 @@
 import { describe, expect, test } from 'vitest';
 
-import { evaluateBudget } from './check-budget.ts';
+import { evaluateBudget, readFlagValue } from './check-budget.ts';
 
 describe('evaluateBudget', () => {
+  test('parses both space-separated and equals-separated CLI flags', () => {
+    expect(
+      readFlagValue(['--name', 'checks', '--max-seconds', '5'], '--name')
+    ).toBe('checks');
+    expect(
+      readFlagValue(['--name=checks', '--max-seconds=5'], '--max-seconds')
+    ).toBe('5');
+    expect(readFlagValue(['--other', '1'], '--max-seconds')).toBeUndefined();
+  });
   test('passes when command exits 0 within budget', () => {
     const result = evaluateBudget('typecheck', 2.4, 5, 0);
 

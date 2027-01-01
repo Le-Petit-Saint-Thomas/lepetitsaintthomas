@@ -1,8 +1,26 @@
 import { describe, expect, test } from 'vitest';
 
-import { verifyShardCoverage } from './verify-shards.ts';
+import { parseShardTimingsJson, verifyShardCoverage } from './verify-shards.ts';
 
 describe('verifyShardCoverage', () => {
+  test('extracts timings from both Bun versioned documents and flat maps', () => {
+    expect(
+      parseShardTimingsJson(
+        JSON.stringify({
+          files: { 'packages/a/one.test.ts': 42 },
+          version: 1,
+        })
+      )
+    ).toEqual({ 'packages/a/one.test.ts': 42 });
+    expect(
+      parseShardTimingsJson(JSON.stringify({ 'packages/a/one.test.ts': 12 }))
+    ).toEqual({
+      'packages/a/one.test.ts': 12,
+    });
+    expect(parseShardTimingsJson(JSON.stringify({ invalid: 'nope' }))).toEqual(
+      {}
+    );
+  });
   test('passes when shards partition every expected file exactly once', () => {
     const result = verifyShardCoverage(
       [

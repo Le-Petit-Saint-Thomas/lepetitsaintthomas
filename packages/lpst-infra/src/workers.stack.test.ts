@@ -106,10 +106,16 @@ describe('Alchemy Cloudflare Workers stacks', () => {
     const restaurantConfigSource = readFileSync(restaurantAstroConfig, 'utf8');
     const housingConfigSource = readFileSync(housingAstroConfig, 'utf8');
 
+    const workersStackSource = readFileSync(
+      path.join(import.meta.dirname, 'workers.stack.ts'),
+      'utf8'
+    );
+
     expect(restaurantConfigSource).toContain('ALCHEMY_ASTRO_BUILD');
     expect(housingConfigSource).toContain('ALCHEMY_ASTRO_BUILD');
     expect(restaurantConfigSource).toContain('session: false');
     expect(housingConfigSource).toContain('session: false');
+    expect(workersStackSource).toContain("prerenderEnvironment: 'node'");
     expect(readFileSync(adminHeaders, 'utf8')).toContain('X-Robots-Tag: noindex, nofollow');
   });
 
@@ -310,6 +316,7 @@ describe('Alchemy Cloudflare Workers stacks', () => {
     ).toBe(true);
     for (const badApiUrl of [
       'https://user:pass@api.lepetitsaintthomas.com',
+      'https://api.lepetitsaintthomas.com/v1',
       'https://api.lepetitsaintthomas.com?token=secret',
       'https://api.lepetitsaintthomas.com#frag',
     ]) {

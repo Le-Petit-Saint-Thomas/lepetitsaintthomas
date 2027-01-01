@@ -61,4 +61,8 @@ test('every release targets Cloudflare Workers via Alchemy with an HTTPS health 
       /^lpst-(?:api|restaurant|admin|housing)-prod$/u
     );
   }
+
+  expect(RELEASES[0]?.healthUrl).toBe(
+    'https://api.lepetitsaintthomas.com/menu/public'
+  );
 });
