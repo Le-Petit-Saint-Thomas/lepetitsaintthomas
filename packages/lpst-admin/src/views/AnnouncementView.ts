@@ -411,6 +411,7 @@ export const AnnouncementView = <M>(
               h.input
                 .attrs({
                   id: 'announcement-title',
+                  maxlength: '255',
                   placeholder: 'Ex : Célébrez les fêtes avec nous !',
                   type: 'text',
                 })
@@ -437,7 +438,7 @@ export const AnnouncementView = <M>(
                       .key(item.id)
                       .attr('type', 'button')
                       .class(
-                        'border-border font-barlow text-foreground/80 hover:border-primary hover:text-primary cursor-pointer border bg-white px-2.5 py-1 text-xs font-medium transition-colors'
+                        'border-border font-barlow text-foreground/80 hover:border-primary-solid hover:text-primary-solid focus-visible:ring-ring cursor-pointer border bg-white px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none'
                       )
                       .on('click', options.onInsertSnippet(item.id))
                       .children(item.label)

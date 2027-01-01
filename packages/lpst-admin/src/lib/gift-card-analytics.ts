@@ -1,5 +1,6 @@
 import * as DateTime from 'effect/DateTime';
 
+import { parseIsoDay } from '../domain/models.ts';
 import type {
   GiftCardChartMode,
   GiftCardDailyPoint,
@@ -50,6 +51,10 @@ export interface SeparatedLabelPairY {
 }
 
 export const MAX_ANALYTICS_RANGE_DAYS = 366;
+
+export const MIN_ANALYTICS_YEAR = 2000;
+
+export const MAX_ANALYTICS_YEAR = 2100;
 
 export const MIN_COMPARE_YEAR = 2025;
 
@@ -163,6 +168,27 @@ export const countIsoDays = (from: string, to: string): number => {
 };
 
 export const isValidAnalyticsRange = (from: string, to: string): boolean => {
+  const start = parseIsoDay(from);
+  const end = parseIsoDay(to);
+
+  if (
+    start === undefined ||
+    end === undefined ||
+    !/^\d{4}-\d{2}-\d{2}$/u.test(from) ||
+    !/^\d{4}-\d{2}-\d{2}$/u.test(to)
+  ) {
+    return false;
+  }
+
+  if (
+    start.year < MIN_ANALYTICS_YEAR ||
+    start.year > MAX_ANALYTICS_YEAR ||
+    end.year < MIN_ANALYTICS_YEAR ||
+    end.year > MAX_ANALYTICS_YEAR
+  ) {
+    return false;
+  }
+
   if (from > to) {
     return false;
   }
@@ -171,7 +197,10 @@ export const isValidAnalyticsRange = (from: string, to: string): boolean => {
 };
 
 export const defaultCompareYear = (fromIso: string): number =>
-  yearOfIso(fromIso) - 1;
+  Math.max(
+    MIN_ANALYTICS_YEAR,
+    Math.min(MAX_ANALYTICS_YEAR, yearOfIso(fromIso) - 1)
+  );
 
 /**
  * Continuous descending list of comparison years starting from `MIN_COMPARE_YEAR`

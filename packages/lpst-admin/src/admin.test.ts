@@ -22,7 +22,11 @@ import {
 } from './api/AdminBackend.ts';
 import type { AdminBackendService } from './api/AdminBackend.ts';
 import { AdminApp } from './App.ts';
-import { AdminCommandsLive, SignOutCommand } from './app/AdminCommands.ts';
+import {
+  AdminCommandsLive,
+  SignOutCommand,
+  validateAndNormalizeMenuPdf,
+} from './app/AdminCommands.ts';
 import {
   epochMillisToIsoDay,
   formatFrenchDateTime,
@@ -708,7 +712,9 @@ describe('lpst-admin Effect UI application', () => {
         Layer.provide(Layer.succeed(AdminBackend, makeSampleBackend()))
       ),
       SignOutCommand.toLayer(
-        Effect.succeed(() => Effect.succeed({ error: null, ok: false }))
+        Effect.succeed(() =>
+          Effect.succeed({ error: null, ok: false, unauthorized: false })
+        )
       )
     );
 
@@ -1715,5 +1721,623 @@ describe('lpst-admin Effect UI application', () => {
       'https://api.example.test/gift-card/analytics?from=2026-12-01&to=2026-12-02&compareYear=2025'
     );
     expect(result.current.volumeCents).toBe(48_100);
+  });
+
+  test('unauthenticated routes always expose neutral Administration title without leaking route names', async () => {
+    const menusSsr = await Effect.runPromise(
+      HtmlServer.renderToHtml(AdminApp, {
+        route: AdminRoute.Menus(),
+      }).pipe(Effect.provide(makeTestLayer('/menus', { authenticated: false })))
+    );
+
+    expect(menusSsr.head).toContain('Administration — Le Petit Saint Thomas');
+    expect(menusSsr.head).not.toContain('Menus —');
+
+    const notFoundSsr = await Effect.runPromise(
+      HtmlServer.renderToHtml(AdminApp, {
+        route: AdminRoute.NotFound({ params: { '*': 'missing' } }),
+      }).pipe(
+        Effect.provide(makeTestLayer('/missing', { authenticated: false }))
+      )
+    );
+
+    expect(notFoundSsr.head).toContain(
+      'Administration — Le Petit Saint Thomas'
+    );
+    expect(notFoundSsr.head).not.toContain('Page introuvable');
+  });
+
+  test('HTTP 401 session expiry clears private data, returns to login, and notifies user in French', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testSessionExpiry() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Bookings(),
+          });
+
+          yield* play.expect(Locator.text('Alice Dupont')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop menus nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Menus' })
+              ).slice(0, 1)
+            )
+          );
+
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: 'Se connecter avec Google' })
+            )
+            .toExist();
+          yield* play
+            .expect(
+              Locator.text('Votre session a expiré. Veuillez vous reconnecter.')
+            )
+            .toExist();
+
+          const model = requireModel(play.root.model());
+
+          expect(model.authStatus).toBe('unauthenticated');
+          expect(model.user).toBeNull();
+          expect(model.bookings).toEqual([]);
+          expect(model.menus).toEqual([]);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/bookings', {
+            overrides: {
+              fetchMenus: Effect.fail(
+                new AdminApiError({
+                  message: 'Not authenticated',
+                  status: 401,
+                })
+              ),
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('signing out and re-authenticating with a passkey loads /gift-cards cleanly without stalling', async () => {
+    let signedIn = true;
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testSignOutPasskeyGiftCards() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Home({ search: {} }),
+          });
+
+          yield* play.expect(Locator.text('Bonjour David')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop sign out button', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Déconnexion' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play
+            .expect(
+              HtmlLocator.role('button', { name: "Utiliser une clé d'accès" })
+            )
+            .toExist();
+
+          yield* play.click(
+            HtmlLocator.role('button', { name: "Utiliser une clé d'accès" })
+          );
+          yield* play.expect(Locator.text('Bonjour David')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop gift cards nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Bons cadeaux' })
+              ).slice(0, 1)
+            )
+          );
+
+          yield* play.expect(Locator.text('Coffret Découverte')).toExist();
+          const model = requireModel(play.root.model());
+
+          expect(model.giftCardLoading).toBe(false);
+          expect(model.giftCardFrom.length).toBeGreaterThan(0);
+          expect(model.giftCardTo.length).toBeGreaterThan(0);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/', {
+            overrides: {
+              getSession: Effect.sync(() => (signedIn ? SAMPLE_USER : null)),
+              loginWithPasskey: Effect.sync(() => {
+                signedIn = true;
+
+                return true;
+              }),
+              logout: Effect.sync(() => {
+                signedIn = false;
+              }),
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('gift cards shows exact range/API errors without invalid-range infinite spinner on route return', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testGiftCardErrors() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.GiftCards(),
+          });
+
+          yield* play
+            .expect(Locator.text('Service analytics indisponible'))
+            .toExist();
+
+          yield* play.change(
+            Locator.attr('id', 'gift-card-from'),
+            '2026-12-20'
+          );
+          yield* play.change(Locator.attr('id', 'gift-card-to'), '2026-12-10');
+
+          yield* play
+            .expect(
+              Locator.text(
+                'La date de début doit précéder ou égaler la date de fin.'
+              )
+            )
+            .toExist();
+          yield* play.expect(Locator.text('maximum 366 jours')).toBeAbsent();
+
+          yield* play.click(
+            Locator.make('desktop home nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Accueil administration' })
+              ).slice(0, 1)
+            )
+          );
+          yield* play.expect(Locator.text('Bonjour David')).toExist();
+
+          yield* play.click(
+            Locator.make('desktop gift cards nav', (root) =>
+              Locator.all(
+                root,
+                HtmlLocator.role('button', { name: 'Bons cadeaux' })
+              ).slice(0, 1)
+            )
+          );
+
+          const model = requireModel(play.root.model());
+
+          expect(model.giftCardLoading).toBe(false);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/gift-cards', {
+            overrides: {
+              fetchGiftCardAnalytics: () =>
+                Effect.fail(
+                  new AdminApiError({
+                    message: 'Service analytics indisponible',
+                    status: 503,
+                  })
+                ),
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('out-of-order gift card analytics responses discard stale results', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testGiftCardRace() {
+        const slowGate = yield* Deferred.make<void>();
+        let callIndex = 0;
+
+        const firstCoffret = SAMPLE_GIFT_CARD_ANALYTICS.byCoffret[0];
+
+        if (firstCoffret === undefined) {
+          throw new Error('Expected sample coffret');
+        }
+
+        const layer = makeTestLayer('/gift-cards', {
+          overrides: {
+            fetchGiftCardAnalytics: (params) => {
+              callIndex += 1;
+              const currentCall = callIndex;
+
+              if (currentCall === 2) {
+                return Deferred.await(slowGate).pipe(
+                  Effect.as({
+                    ...SAMPLE_GIFT_CARD_ANALYTICS,
+                    byCoffret: [
+                      {
+                        ...firstCoffret,
+                        coffretType: 'Stale 30J Coffret',
+                      },
+                    ],
+                    period: {
+                      ...SAMPLE_GIFT_CARD_ANALYTICS.period,
+                      from: params.from,
+                      to: params.to,
+                    },
+                  })
+                );
+              }
+
+              if (currentCall === 3) {
+                return Effect.succeed({
+                  ...SAMPLE_GIFT_CARD_ANALYTICS,
+                  byCoffret: [
+                    {
+                      ...firstCoffret,
+                      coffretType: 'Fresh YTD Coffret',
+                    },
+                  ],
+                  period: {
+                    ...SAMPLE_GIFT_CARD_ANALYTICS.period,
+                    from: params.from,
+                    to: params.to,
+                  },
+                });
+              }
+
+              return Effect.succeed({
+                ...SAMPLE_GIFT_CARD_ANALYTICS,
+                period: {
+                  ...SAMPLE_GIFT_CARD_ANALYTICS.period,
+                  from: params.from,
+                  to: params.to,
+                },
+              });
+            },
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveRace() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.GiftCards(),
+            });
+
+            yield* play.expect(Locator.text('Coffret Découverte')).toExist();
+
+            yield* play.click(HtmlLocator.role('button', { name: '30 jours' }));
+            yield* play.click(HtmlLocator.role('button', { name: 'Année' }));
+            yield* play.expect(Locator.text('Fresh YTD Coffret')).toExist();
+
+            yield* Deferred.succeed(slowGate, undefined);
+            yield* TestHost.settle;
+
+            yield* play.expect(Locator.text('Fresh YTD Coffret')).toExist();
+            yield* play.expect(Locator.text('Stale 30J Coffret')).toBeAbsent();
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('availability validates filter order and >366-day ranges client-side and tolerates refresh errors after blocking', async () => {
+    let fetchCalls = 0;
+    let blockCalls = 0;
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testAvailabilityValidation() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Availability(),
+          });
+
+          yield* play.expect(Locator.text('Disponibilités')).toExist();
+          const initialFetches = fetchCalls;
+
+          yield* play.type(Locator.attr('id', 'filter-from'), '2026-09-20');
+          yield* play.type(Locator.attr('id', 'filter-to'), '2026-09-10');
+
+          yield* play
+            .expect(
+              Locator.text(
+                'La date de début doit précéder ou égaler la date de fin.'
+              )
+            )
+            .toExist();
+          expect(fetchCalls).toBe(initialFetches + 1);
+
+          yield* play.type(Locator.attr('id', 'range-from'), '2026-01-01');
+          yield* play.type(Locator.attr('id', 'range-to'), '2027-06-01');
+          yield* play.click(
+            HtmlLocator.role('button', { name: 'Bloquer la période' })
+          );
+          yield* play
+            .expect(Locator.text('La période ne doit pas dépasser 366 jours'))
+            .toExist();
+          expect(blockCalls).toBe(0);
+
+          yield* play.type(Locator.attr('id', 'single-date'), '2026-10-01');
+          yield* play.click(HtmlLocator.role('button', { name: 'Bloquer' }));
+          yield* play.expect(Locator.text('Date bloquée')).toExist();
+          expect(blockCalls).toBe(1);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/availability', {
+            overrides: {
+              blockDates: () => {
+                blockCalls += 1;
+
+                return Effect.succeed({ count: 1 });
+              },
+              fetchBlockedDates: () => {
+                fetchCalls += 1;
+
+                if (fetchCalls > 2) {
+                  return Effect.fail(
+                    new AdminApiError({
+                      message: 'Refresh indisponible',
+                      status: 503,
+                    })
+                  );
+                }
+
+                return Effect.succeed({ blockedDates: [] });
+              },
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('validateAndNormalizeMenuPdf rejects empty or fake PDFs and normalizes valid PDFs missing MIME type', async () => {
+    const emptyFile = new File([], 'empty.pdf', { type: 'application/pdf' });
+    const emptyRes = await Effect.runPromise(
+      validateAndNormalizeMenuPdf(emptyFile)
+    );
+
+    expect(emptyRes.file).toBeNull();
+    expect(emptyRes.error).toBe('Le fichier PDF est vide');
+
+    const fakePdf = new File(['not a pdf'], 'fake.pdf', { type: '' });
+    const fakeRes = await Effect.runPromise(
+      validateAndNormalizeMenuPdf(fakePdf)
+    );
+
+    expect(fakeRes.file).toBeNull();
+    expect(fakeRes.error).toBe('Seuls les fichiers PDF sont acceptés');
+
+    const realPdfNoMime = new File(['%PDF-1.7\nbody'], 'carte.pdf', {
+      type: '',
+    });
+    const normalized = await Effect.runPromise(
+      validateAndNormalizeMenuPdf(realPdfNoMime)
+    );
+
+    expect(normalized.error).toBeNull();
+    expect(normalized.file?.type).toBe('application/pdf');
+    expect(normalized.file?.name).toBe('carte.pdf');
+  });
+
+  test('Escape does not dismiss a delete confirm modal while deletion is in flight, and menu mutation survives refresh error', async () => {
+    await Effect.runPromise(
+      Effect.gen(function* testMenuDeleteResilience() {
+        const deleteGate = yield* Deferred.make<void>();
+        const base = makeSampleBackend();
+        let fetchCount = 0;
+
+        const layer = makeTestLayer('/menus', {
+          overrides: {
+            deleteMenu: (type) =>
+              Deferred.await(deleteGate).pipe(
+                Effect.andThen(base.deleteMenu(type))
+              ),
+            fetchMenus: Effect.suspend(() => {
+              fetchCount += 1;
+
+              if (fetchCount > 1) {
+                return Effect.fail(
+                  new AdminApiError({
+                    message: 'Refresh indisponible',
+                    status: 503,
+                  })
+                );
+              }
+
+              return base.fetchMenus;
+            }),
+          },
+        });
+
+        yield* Effect.scoped(
+          Effect.gen(function* driveDelete() {
+            const play = yield* HtmlPlay.make(AdminApp, {
+              route: AdminRoute.Menus(),
+            });
+
+            yield* play.expect(Locator.text('PDF téléchargé')).toExist();
+            yield* play.click(
+              HtmlLocator.role('button', { name: 'Supprimer' })
+            );
+            yield* play.click(
+              Locator.make('confirm delete button', (root) =>
+                Locator.all(
+                  root,
+                  HtmlLocator.role('button', { name: 'Supprimer' })
+                ).slice(1, 2)
+              )
+            );
+
+            yield* play.press('Escape');
+            yield* play.expect(Locator.text('Supprimer le menu')).toExist();
+
+            yield* Deferred.succeed(deleteGate, undefined);
+            yield* play.expect(Locator.text('Menu supprimé')).toExist();
+            yield* play.expect(Locator.text('PDF téléchargé')).toBeAbsent();
+          })
+        ).pipe(Effect.provide(layer));
+      })
+    );
+  });
+
+  test('announcement enforces 255-char title limit and rejects whitespace-only HTML paragraphs', async () => {
+    let saveCalls = 0;
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testAnnouncementValidation() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Announcement(),
+          });
+
+          yield* play.expect(Locator.text('Annonce Popup')).toExist();
+
+          yield* play.type(
+            Locator.attr('id', 'announcement-title'),
+            'a'.repeat(256)
+          );
+          yield* play.click(
+            HtmlLocator.role('button', { name: 'Enregistrer' })
+          );
+          yield* play
+            .expect(
+              Locator.text('Le titre ne doit pas dépasser 255 caractères')
+            )
+            .toExist();
+          expect(saveCalls).toBe(0);
+
+          yield* play.type(Locator.attr('id', 'announcement-title'), 'Valide');
+          yield* play.type(
+            Locator.attr('id', 'announcement-content'),
+            '<p>   </p>'
+          );
+          yield* play.click(
+            HtmlLocator.role('button', { name: 'Enregistrer' })
+          );
+          yield* play.expect(Locator.text('Le contenu est requis')).toExist();
+          expect(saveCalls).toBe(0);
+        })
+      ).pipe(
+        Effect.provide(
+          makeTestLayer('/announcement', {
+            overrides: {
+              updateAnnouncement: (title, content, isActive) => {
+                saveCalls += 1;
+
+                return Effect.succeed({
+                  content,
+                  id: 'a1',
+                  isActive,
+                  title,
+                });
+              },
+            },
+          })
+        )
+      )
+    );
+  });
+
+  test('makeLiveAdminBackend surfaces ValidationFailed issue messages from lpst-server', async () => {
+    const mockClient = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response(
+              JSON.stringify({
+                errors: [
+                  { message: 'from must be on or before to', path: ['from'] },
+                ],
+                status: 400,
+                title: 'The request was invalid',
+              }),
+              { headers: { 'content-type': 'application/json' }, status: 400 }
+            )
+          )
+        )
+      )
+    );
+
+    const exit = await Effect.runPromiseExit(
+      Effect.gen(function* runInvalidBlocked() {
+        const backend = yield* makeLiveAdminBackend('https://api.example.test');
+
+        return yield* backend.fetchBlockedDates('2026-09-20', '2026-09-10');
+      }).pipe(Effect.provide(mockClient))
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+
+      expect(error?.status).toBe(400);
+      expect(error?.message).toBe('from must be on or before to');
+    }
+  });
+
+  test('bookings cells expose keyboard-accessible copy buttons and report clipboard errors honestly', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testBookingsCopyA11y() {
+          const play = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Bookings(),
+          });
+
+          const copyEmailButton = HtmlLocator.role('button', {
+            name: 'Copier alice@example.com',
+          });
+
+          yield* play.expect(copyEmailButton).toExist();
+          yield* play.click(copyEmailButton);
+          yield* play
+            .expect(Locator.text('Impossible de copier dans le presse-papiers'))
+            .toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/bookings')))
+    );
+  });
+
+  test('menus use h2 headings, gift-card chart exposes img/tabpanel roles, and mobile drawer exposes dialog role', async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testA11yStructure() {
+          const menusPlay = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.Menus(),
+          });
+
+          yield* menusPlay
+            .expect(HtmlLocator.role('heading', { level: 2, name: 'Menu' }))
+            .toExist();
+
+          yield* menusPlay.click(
+            HtmlLocator.role('button', { name: 'Ouvrir le menu' })
+          );
+          yield* menusPlay
+            .expect(HtmlLocator.role('dialog', { name: 'Menu de navigation' }))
+            .toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/menus')))
+    );
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* testChartA11y() {
+          const chartPlay = yield* HtmlPlay.make(AdminApp, {
+            route: AdminRoute.GiftCards(),
+          });
+
+          yield* chartPlay.expect(HtmlLocator.role('tabpanel')).toExist();
+          yield* chartPlay.expect(HtmlLocator.role('img')).toExist();
+        })
+      ).pipe(Effect.provide(makeTestLayer('/gift-cards')))
+    );
   });
 });

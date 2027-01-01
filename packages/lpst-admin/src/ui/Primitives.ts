@@ -186,9 +186,9 @@ const BUTTON_VARIANTS: Readonly<Record<AdminButtonVariant, string>> = {
   ghost:
     'border-transparent bg-transparent text-foreground/70 hover:bg-cream hover:text-foreground',
   outline:
-    'border-border bg-white text-foreground/80 hover:border-primary hover:text-primary',
+    'border-border bg-white text-foreground/80 hover:border-primary-solid hover:text-primary-solid',
   primary:
-    'border-primary bg-primary text-white hover:bg-transparent hover:text-primary',
+    'border-primary-solid bg-primary-solid text-white hover:bg-transparent hover:text-primary-solid',
 };
 
 const BUTTON_SIZES: Readonly<Record<AdminButtonSize, string>> = {
@@ -225,7 +225,7 @@ export const AdminButton = <M, C extends View.Children<M> = []>(
     },
   }).class(
     cx(
-      'font-barlow inline-flex shrink-0 items-center justify-center border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+      'font-barlow inline-flex shrink-0 items-center justify-center border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white',
       disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
       BUTTON_VARIANTS[variant],
       BUTTON_SIZES[size],
@@ -263,8 +263,8 @@ export const AdminSwitch = <M>(h: Html.H<M>, options: AdminSwitchOptions<M>) =>
             .attr('aria-label', options.ariaLabel)
             .class(
               cx(
-                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-0 p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                parts.checked ? 'bg-primary' : 'bg-cream-3',
+                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-0 p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+                parts.checked ? 'bg-primary-solid' : 'bg-cream-3',
                 options.disabled === true
                   ? 'cursor-not-allowed opacity-50'
                   : 'cursor-pointer'
@@ -354,10 +354,11 @@ export const AdminConfirmDialog = <M>(
       h.div
         .attr('aria-hidden', 'true')
         .class('absolute inset-0 bg-black/45')
-        .on('click', options.onCancel),
+        .on('click', () => (options.loading ? undefined : options.onCancel)),
       h.dialog
         .attrs({
-          'aria-label': options.title,
+          'aria-describedby': 'admin-confirm-dialog-description',
+          'aria-labelledby': 'admin-confirm-dialog-title',
           'aria-modal': 'true',
           open: 'true',
         })
@@ -366,9 +367,11 @@ export const AdminConfirmDialog = <M>(
         )
         .children(
           h.h2
+            .attr('id', 'admin-confirm-dialog-title')
             .class('text-foreground font-serif text-2xl italic')
             .children(options.title),
           h.p
+            .attr('id', 'admin-confirm-dialog-description')
             .class(
               'font-barlow text-foreground/75 mt-3 text-sm leading-relaxed font-light'
             )
@@ -434,7 +437,7 @@ export const AdminToastStack = <M>(
             h.button
               .attrs({ 'aria-label': 'Fermer', type: 'button' })
               .class(
-                'text-foreground/50 hover:text-foreground cursor-pointer p-1 transition-colors'
+                'text-foreground/50 hover:text-foreground focus-visible:ring-ring cursor-pointer p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none'
               )
               .on('click', onDismiss(toast.id))
               .children(AdminIcon(h, 'x', 'size-3.5'))

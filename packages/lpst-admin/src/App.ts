@@ -43,16 +43,28 @@ import {
   PropertyIdSchema,
   ToastItemSchema,
 } from './domain/models.ts';
-import type { PropertyId, ToastItem, ToastTone } from './domain/models.ts';
+import type {
+  Menu,
+  MenuType,
+  PropertyId,
+  ToastItem,
+  ToastTone,
+} from './domain/models.ts';
 import {
+  countIsoDays,
   defaultCompareYear,
   isValidAnalyticsRange,
+  MAX_ANALYTICS_RANGE_DAYS,
   resolvePeriodPreset,
   yearOfIso,
 } from './lib/gift-card-analytics.ts';
 import { AdminRoute } from './routes.ts';
 import { AdminToastStack } from './ui/Primitives.ts';
-import { AnnouncementView, FORMAT_SNIPPETS } from './views/AnnouncementView.ts';
+import {
+  AnnouncementView,
+  FORMAT_SNIPPETS,
+  parsePreviewBlocks,
+} from './views/AnnouncementView.ts';
 import { AvailabilityView } from './views/AvailabilityView.ts';
 import { BOOKINGS_PAGE_SIZE, BookingsView } from './views/BookingsView.ts';
 import { GiftCardsView } from './views/GiftCardsView.ts';
@@ -93,30 +105,38 @@ export const AdminMessage = UiSchema.TaggedEnum({
     announcement: Schema.NullOr(AnnouncementSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   AnnouncementSaved: {
     announcement: Schema.NullOr(AnnouncementSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   AnnouncementToggled: {
     announcement: Schema.NullOr(AnnouncementSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   BlockedDatesLoaded: {
     blockedDates: Schema.Array(BlockedDateSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    requestId: Schema.Finite,
+    unauthorized: Schema.Boolean,
   },
   BookingsCsvExported: {
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   BookingsLoaded: {
     data: Schema.NullOr(BookingListResponseSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    requestId: Schema.Finite,
+    unauthorized: Schema.Boolean,
   },
   CancelledDeleteMenu: {},
   CancelledUnblockPeriod: {},
@@ -147,6 +167,8 @@ export const AdminMessage = UiSchema.TaggedEnum({
     data: Schema.NullOr(GiftCardAnalyticsResponseSchema),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    requestId: Schema.Finite,
+    unauthorized: Schema.Boolean,
   },
   GoogleSignInResult: {
     error: Schema.NullOr(Schema.String),
@@ -158,22 +180,31 @@ export const AdminMessage = UiSchema.TaggedEnum({
     error: Schema.NullOr(Schema.String),
     menus: Schema.NullOr(Schema.Array(MenuSchema)),
     ok: Schema.Boolean,
+    type: MenuTypeSchema,
+    unauthorized: Schema.Boolean,
   },
   MenuToggled: {
     error: Schema.NullOr(Schema.String),
     menus: Schema.NullOr(Schema.Array(MenuSchema)),
     ok: Schema.Boolean,
+    type: MenuTypeSchema,
+    unauthorized: Schema.Boolean,
+    updatedMenu: Schema.NullOr(MenuSchema),
   },
   MenuUploaded: {
     cancelled: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
     menus: Schema.NullOr(Schema.Array(MenuSchema)),
     ok: Schema.Boolean,
+    type: MenuTypeSchema,
+    unauthorized: Schema.Boolean,
+    updatedMenu: Schema.NullOr(MenuSchema),
   },
   MenusLoaded: {
     error: Schema.NullOr(Schema.String),
     menus: Schema.Array(MenuSchema),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   NavigatedHome: {},
   NavigatedNextBookingsPage: {},
@@ -190,12 +221,14 @@ export const AdminMessage = UiSchema.TaggedEnum({
     error: Schema.NullOr(Schema.String),
     isPeriod: Schema.Boolean,
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   RangeBlocked: {
     blockedDates: Schema.NullOr(Schema.Array(BlockedDateSchema)),
     count: Schema.Finite,
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   RequestedBlockRange: {},
   RequestedBlockSingle: {},
@@ -226,11 +259,13 @@ export const AdminMessage = UiSchema.TaggedEnum({
   SignedOut: {
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
   SingleDateBlocked: {
     blockedDates: Schema.NullOr(Schema.Array(BlockedDateSchema)),
     error: Schema.NullOr(Schema.String),
     ok: Schema.Boolean,
+    unauthorized: Schema.Boolean,
   },
 });
 
@@ -250,6 +285,8 @@ const AdminModelSchema = Schema.Struct({
   blockedDates: Schema.Array(BlockedDateSchema),
   blockedDatesError: Schema.NullOr(Schema.String),
   blockedDatesLoading: Schema.Boolean,
+  blockedDatesRequestSeq: Schema.Finite,
+  blockedFilterError: Schema.NullOr(Schema.String),
   blockedFilterFrom: Schema.String,
   blockedFilterTo: Schema.String,
   blockingRange: Schema.Boolean,
@@ -262,7 +299,9 @@ const AdminModelSchema = Schema.Struct({
   bookingsExporting: Schema.Boolean,
   bookingsLoading: Schema.Boolean,
   bookingsPage: Schema.Finite,
+  bookingsRequestSeq: Schema.Finite,
   bookingsTotal: Schema.Finite,
+  busyMenuTypes: Schema.Array(MenuTypeSchema),
   confirmDeleteMenuType: Schema.NullOr(MenuTypeSchema),
   confirmUnblockPeriod: Schema.NullOr(BlockedPeriodSchema),
   giftCardAnalytics: Schema.NullOr(GiftCardAnalyticsResponseSchema),
@@ -273,17 +312,20 @@ const AdminModelSchema = Schema.Struct({
   giftCardHoverIndex: Schema.NullOr(Schema.Finite),
   giftCardLoading: Schema.Boolean,
   giftCardRangeError: Schema.NullOr(Schema.String),
+  giftCardRequestSeq: Schema.Finite,
   giftCardTo: Schema.String,
-  menuBusyType: Schema.NullOr(MenuTypeSchema),
+  googleSigningIn: Schema.Boolean,
   menus: Schema.Array(MenuSchema),
   menusError: Schema.NullOr(Schema.String),
   menusLoading: Schema.Boolean,
   mobileDrawerOpen: Schema.Boolean,
   nextToastSeq: Schema.Finite,
+  passkeySigningIn: Schema.Boolean,
   passkeyState: Schema.Literals(['idle', 'added', 'failed']),
   rangeFrom: Schema.String,
   rangeReason: Schema.String,
   rangeTo: Schema.String,
+  registeringPasskey: Schema.Boolean,
   route: AdminRoute,
   singleDate: Schema.String,
   singleReason: Schema.String,
@@ -338,6 +380,7 @@ const makeLoadMenusCommand = () =>
         error: res.error,
         menus: [...res.menus],
         ok: res.ok,
+        unauthorized: res.unauthorized,
       })
     )
   );
@@ -349,11 +392,12 @@ const makeLoadAnnouncementCommand = () =>
         announcement: res.announcement,
         error: res.error,
         ok: res.ok,
+        unauthorized: res.unauthorized,
       })
     )
   );
 
-const makeLoadBookingsCommand = (pageNumber: number) =>
+const makeLoadBookingsCommand = (pageNumber: number, requestId: number) =>
   LoadBookingsCommand.make({
     pageNumber,
     pageSize: BOOKINGS_PAGE_SIZE,
@@ -363,17 +407,25 @@ const makeLoadBookingsCommand = (pageNumber: number) =>
         data: res.data,
         error: res.error,
         ok: res.ok,
+        requestId,
+        unauthorized: res.unauthorized,
       })
     )
   );
 
-const makeLoadBlockedDatesCommand = (from: string, to: string) =>
+const makeLoadBlockedDatesCommand = (
+  from: string,
+  to: string,
+  requestId: number
+) =>
   LoadBlockedDatesCommand.make({ from, to }).pipe(
     Command.map((res) =>
       AdminMessage.BlockedDatesLoaded({
         blockedDates: [...res.blockedDates],
         error: res.error,
         ok: res.ok,
+        requestId,
+        unauthorized: res.unauthorized,
       })
     )
   );
@@ -381,7 +433,8 @@ const makeLoadBlockedDatesCommand = (from: string, to: string) =>
 const makeLoadGiftCardAnalyticsCommand = (
   from: string,
   to: string,
-  compareYear: number
+  compareYear: number,
+  requestId: number
 ) =>
   LoadGiftCardAnalyticsCommand.make({ compareYear, from, to }).pipe(
     Command.map((res) =>
@@ -389,6 +442,8 @@ const makeLoadGiftCardAnalyticsCommand = (
         data: res.data,
         error: res.error,
         ok: res.ok,
+        requestId,
+        unauthorized: res.unauthorized,
       })
     )
   );
@@ -399,13 +454,79 @@ interface GiftCardLoadState {
   readonly to: string;
 }
 
+const hasValidBlockedFilter = (from: string, to: string): boolean =>
+  from.length === 0 || to.length === 0 || from <= to;
+
+interface GiftCardDefaultDates {
+  readonly giftCardCompareYear: number;
+  readonly giftCardFrom: string;
+  readonly giftCardTo: string;
+}
+
+const defaultGiftCardDates = (todayIso: string): GiftCardDefaultDates => {
+  if (todayIso.length === 0) {
+    return {
+      giftCardCompareYear: 2025,
+      giftCardFrom: '',
+      giftCardTo: '',
+    };
+  }
+
+  const defaultRange = resolvePeriodPreset('mtd', todayIso);
+
+  return {
+    giftCardCompareYear: defaultCompareYear(defaultRange.from),
+    giftCardFrom: defaultRange.from,
+    giftCardTo: defaultRange.to,
+  };
+};
+
+const addBusyMenu = (
+  busyTypes: readonly MenuType[],
+  type: MenuType
+): readonly MenuType[] =>
+  busyTypes.includes(type) ? busyTypes : [...busyTypes, type];
+
+const removeBusyMenu = (
+  busyTypes: readonly MenuType[],
+  type: MenuType
+): readonly MenuType[] => busyTypes.filter((entry) => entry !== type);
+
+const applyUpdatedMenu = (
+  menus: readonly Menu[],
+  updated: Menu
+): readonly Menu[] =>
+  menus.map((entry) => (entry.type === updated.type ? updated : entry));
+
+const clearDeletedMenu = (
+  menus: readonly Menu[],
+  type: MenuType
+): readonly Menu[] =>
+  menus.map((entry) =>
+    entry.type === type
+      ? {
+          ...entry,
+          createdAt: null,
+          id: null,
+          isActive: false,
+          pdfUrl: null,
+          updatedAt: null,
+        }
+      : entry
+  );
+
 const makeRouteLoadCommand = (
   route: AdminRoute,
   propertyId: PropertyId,
   bookingsPage: number,
   blockedFilterFrom: string,
   blockedFilterTo: string,
-  giftCards: GiftCardLoadState
+  giftCards: GiftCardLoadState,
+  seq: {
+    readonly blockedDatesRequestId: number;
+    readonly bookingsRequestId: number;
+    readonly giftCardRequestId: number;
+  }
 ) => {
   if (propertyId !== 'lpst') {
     return null;
@@ -414,8 +535,15 @@ const makeRouteLoadCommand = (
   return AdminRoute.match(route, {
     Announcement: () => makeLoadAnnouncementCommand(),
     Availability: () =>
-      makeLoadBlockedDatesCommand(blockedFilterFrom, blockedFilterTo),
-    Bookings: () => makeLoadBookingsCommand(bookingsPage),
+      hasValidBlockedFilter(blockedFilterFrom, blockedFilterTo)
+        ? makeLoadBlockedDatesCommand(
+            blockedFilterFrom,
+            blockedFilterTo,
+            seq.blockedDatesRequestId
+          )
+        : null,
+    Bookings: () =>
+      makeLoadBookingsCommand(bookingsPage, seq.bookingsRequestId),
     GiftCards: () =>
       giftCards.from.length > 0 &&
       giftCards.to.length > 0 &&
@@ -423,7 +551,8 @@ const makeRouteLoadCommand = (
         ? makeLoadGiftCardAnalyticsCommand(
             giftCards.from,
             giftCards.to,
-            giftCards.compareYear
+            giftCards.compareYear,
+            seq.giftCardRequestId
           )
         : null,
     Home: () => null,
@@ -435,24 +564,36 @@ const makeRouteLoadCommand = (
 const makeRouteLoadingPatch = (
   model: AdminModel,
   route: AdminRoute,
-  propertyId: PropertyId
+  propertyId: PropertyId,
+  willLoad: boolean
 ) => {
   const isLpst = propertyId === 'lpst';
-  const announcementLoading = route._tag === 'Announcement' && isLpst;
-  const blockedDatesLoading = route._tag === 'Availability' && isLpst;
-  const bookingsLoading = route._tag === 'Bookings' && isLpst;
-  const giftCardLoading = route._tag === 'GiftCards' && isLpst;
-  const menusLoading = route._tag === 'Menus' && isLpst;
+  const announcementLoading =
+    route._tag === 'Announcement' && isLpst && willLoad;
+  const blockedDatesLoading =
+    route._tag === 'Availability' && isLpst && willLoad;
+  const bookingsLoading = route._tag === 'Bookings' && isLpst && willLoad;
+  const giftCardLoading = route._tag === 'GiftCards' && isLpst && willLoad;
+  const menusLoading = route._tag === 'Menus' && isLpst && willLoad;
 
   return {
     announcementError: announcementLoading ? null : model.announcementError,
     announcementLoading,
     blockedDatesError: blockedDatesLoading ? null : model.blockedDatesError,
     blockedDatesLoading,
+    blockedDatesRequestSeq: blockedDatesLoading
+      ? model.blockedDatesRequestSeq + 1
+      : model.blockedDatesRequestSeq,
     bookingsError: bookingsLoading ? null : model.bookingsError,
     bookingsLoading,
+    bookingsRequestSeq: bookingsLoading
+      ? model.bookingsRequestSeq + 1
+      : model.bookingsRequestSeq,
     giftCardError: giftCardLoading ? null : model.giftCardError,
     giftCardLoading,
+    giftCardRequestSeq: giftCardLoading
+      ? model.giftCardRequestSeq + 1
+      : model.giftCardRequestSeq,
     menusError: menusLoading ? null : model.menusError,
     menusLoading,
   };
@@ -472,6 +613,8 @@ const makeInitialModel = (route: AdminRoute): AdminModel => ({
   blockedDates: [],
   blockedDatesError: null,
   blockedDatesLoading: false,
+  blockedDatesRequestSeq: 0,
+  blockedFilterError: null,
   blockedFilterFrom: '',
   blockedFilterTo: '',
   blockingRange: false,
@@ -484,7 +627,9 @@ const makeInitialModel = (route: AdminRoute): AdminModel => ({
   bookingsExporting: false,
   bookingsLoading: false,
   bookingsPage: 1,
+  bookingsRequestSeq: 0,
   bookingsTotal: 0,
+  busyMenuTypes: [],
   confirmDeleteMenuType: null,
   confirmUnblockPeriod: null,
   giftCardAnalytics: null,
@@ -495,17 +640,20 @@ const makeInitialModel = (route: AdminRoute): AdminModel => ({
   giftCardHoverIndex: null,
   giftCardLoading: false,
   giftCardRangeError: null,
+  giftCardRequestSeq: 0,
   giftCardTo: '',
-  menuBusyType: null,
+  googleSigningIn: false,
   menus: [],
   menusError: null,
   menusLoading: false,
   mobileDrawerOpen: false,
   nextToastSeq: 1,
+  passkeySigningIn: false,
   passkeyState: 'idle',
   rangeFrom: '',
   rangeReason: '',
   rangeTo: '',
+  registeringPasskey: false,
   route,
   singleDate: '',
   singleReason: '',
@@ -515,16 +663,48 @@ const makeInitialModel = (route: AdminRoute): AdminModel => ({
   user: null,
 });
 
+const resetForExpiredSession = (model: AdminModel): AdminModel => ({
+  ...makeInitialModel(model.route),
+  ...defaultGiftCardDates(model.todayIso),
+  ...appendToast(
+    [],
+    model.nextToastSeq,
+    'Votre session a expiré. Veuillez vous reconnecter.',
+    'error'
+  ),
+  authStatus: 'unauthenticated',
+  blockedFilterFrom: model.todayIso,
+  todayIso: model.todayIso,
+});
+
+const GIFT_CARD_RANGE_ORDER_ERROR =
+  'La date de début doit précéder ou égaler la date de fin.';
+
+const GIFT_CARD_RANGE_TOO_LONG_ERROR = `La période sélectionnée est trop longue (maximum ${String(MAX_ANALYTICS_RANGE_DAYS)} jours).`;
+
+const GIFT_CARD_RANGE_INVALID_ERROR = 'La période sélectionnée est invalide.';
+
+const BLOCKED_FILTER_ORDER_ERROR =
+  'La date de début doit précéder ou égaler la date de fin.';
+
 export const AdminApp = Html.component({
   message: AdminMessage,
   model: AdminModelSchema,
   name: 'LpstAdminApp',
   props: Schema.Struct({ route: AdminRoute }),
 }).make({
-  head: ({ model }) => [
-    Head.title(`${pageTitleOfRoute(model.route)} — Le Petit Saint Thomas`),
-    HtmlHead.lang('fr'),
-  ],
+  head: ({ model }) => {
+    const isAuthenticated =
+      model.authStatus === 'authenticated' && model.user !== null;
+    const titlePrefix = isAuthenticated
+      ? pageTitleOfRoute(model.route)
+      : 'Administration';
+
+    return [
+      Head.title(`${titlePrefix} — Le Petit Saint Thomas`),
+      HtmlHead.lang('fr'),
+    ];
+  },
 
   init: ($) => {
     const initialModel = makeInitialModel($.props.route);
@@ -585,9 +765,13 @@ export const AdminApp = Html.component({
   ],
 
   update: {
-    AnnouncementLoaded: ($, { announcement, error, ok }) => {
+    AnnouncementLoaded: ($, { announcement, error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       return ok && announcement !== null
@@ -605,9 +789,13 @@ export const AdminApp = Html.component({
           });
     },
 
-    AnnouncementSaved: ($, { announcement, error, ok }) => {
+    AnnouncementSaved: ($, { announcement, error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       if (ok && announcement !== null) {
@@ -637,9 +825,13 @@ export const AdminApp = Html.component({
       });
     },
 
-    AnnouncementToggled: ($, { announcement, error, ok }) => {
+    AnnouncementToggled: ($, { announcement, error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       if (ok && announcement !== null) {
@@ -667,8 +859,19 @@ export const AdminApp = Html.component({
       });
     },
 
-    BlockedDatesLoaded: ($, { blockedDates, error, ok }) => {
+    BlockedDatesLoaded: (
+      $,
+      { blockedDates, error, ok, requestId, unauthorized }
+    ) => {
       if ($.model.authStatus !== 'authenticated') {
+        return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      if (requestId !== $.model.blockedDatesRequestSeq) {
         return $.model;
       }
 
@@ -685,9 +888,13 @@ export const AdminApp = Html.component({
           });
     },
 
-    BookingsCsvExported: ($, { error, ok }) => {
+    BookingsCsvExported: ($, { error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       return $.evolve({
@@ -701,8 +908,16 @@ export const AdminApp = Html.component({
       });
     },
 
-    BookingsLoaded: ($, { data, error, ok }) => {
+    BookingsLoaded: ($, { data, error, ok, requestId, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
+        return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      if (requestId !== $.model.bookingsRequestSeq) {
         return $.model;
       }
 
@@ -720,9 +935,18 @@ export const AdminApp = Html.component({
           });
     },
 
-    CancelledDeleteMenu: ($) => $.evolve({ confirmDeleteMenuType: null }),
+    CancelledDeleteMenu: ($) => {
+      const target = $.model.confirmDeleteMenuType;
 
-    CancelledUnblockPeriod: ($) => $.evolve({ confirmUnblockPeriod: null }),
+      if (target !== null && $.model.busyMenuTypes.includes(target)) {
+        return $.model;
+      }
+
+      return $.evolve({ confirmDeleteMenuType: null });
+    },
+
+    CancelledUnblockPeriod: ($) =>
+      $.model.unblocking ? $.model : $.evolve({ confirmUnblockPeriod: null }),
 
     ChangedAnnouncementContent: ($, { value }) =>
       $.evolve({ announcementContentDraft: value }),
@@ -730,19 +954,61 @@ export const AdminApp = Html.component({
     ChangedAnnouncementTitle: ($, { value }) =>
       $.evolve({ announcementTitleDraft: value }),
 
-    ChangedBlockedFilterFrom: ($, { value }) =>
-      $.evolve({
-        blockedDatesError: null,
-        blockedDatesLoading: true,
-        blockedFilterFrom: value,
-      }).run(makeLoadBlockedDatesCommand(value, $.model.blockedFilterTo)),
+    ChangedBlockedFilterFrom: ($, { value }) => {
+      const nextRequestId = $.model.blockedDatesRequestSeq + 1;
 
-    ChangedBlockedFilterTo: ($, { value }) =>
-      $.evolve({
+      if (!hasValidBlockedFilter(value, $.model.blockedFilterTo)) {
+        return $.evolve({
+          blockedDatesError: null,
+          blockedDatesLoading: false,
+          blockedDatesRequestSeq: nextRequestId,
+          blockedFilterError: BLOCKED_FILTER_ORDER_ERROR,
+          blockedFilterFrom: value,
+        });
+      }
+
+      return $.evolve({
         blockedDatesError: null,
         blockedDatesLoading: true,
+        blockedDatesRequestSeq: nextRequestId,
+        blockedFilterError: null,
+        blockedFilterFrom: value,
+      }).run(
+        makeLoadBlockedDatesCommand(
+          value,
+          $.model.blockedFilterTo,
+          nextRequestId
+        )
+      );
+    },
+
+    ChangedBlockedFilterTo: ($, { value }) => {
+      const nextRequestId = $.model.blockedDatesRequestSeq + 1;
+
+      if (!hasValidBlockedFilter($.model.blockedFilterFrom, value)) {
+        return $.evolve({
+          blockedDatesError: null,
+          blockedDatesLoading: false,
+          blockedDatesRequestSeq: nextRequestId,
+          blockedFilterError: BLOCKED_FILTER_ORDER_ERROR,
+          blockedFilterTo: value,
+        });
+      }
+
+      return $.evolve({
+        blockedDatesError: null,
+        blockedDatesLoading: true,
+        blockedDatesRequestSeq: nextRequestId,
+        blockedFilterError: null,
         blockedFilterTo: value,
-      }).run(makeLoadBlockedDatesCommand($.model.blockedFilterFrom, value)),
+      }).run(
+        makeLoadBlockedDatesCommand(
+          $.model.blockedFilterFrom,
+          value,
+          nextRequestId
+        )
+      );
+    },
 
     ChangedBookingArrivalFilter: ($, { value }) =>
       $.evolve({ bookingArrivalFilter: value }),
@@ -765,25 +1031,35 @@ export const AdminApp = Html.component({
         return $.evolve({ giftCardCompareYear: year });
       }
 
+      const nextRequestId = $.model.giftCardRequestSeq + 1;
+
       return $.evolve({
         giftCardCompareYear: year,
         giftCardError: null,
         giftCardHoverIndex: null,
         giftCardLoading: true,
+        giftCardRequestSeq: nextRequestId,
       }).run(
         makeLoadGiftCardAnalyticsCommand(
           $.model.giftCardFrom,
           $.model.giftCardTo,
-          year
+          year,
+          nextRequestId
         )
       );
     },
 
     ChangedGiftCardFrom: ($, { value }) => {
       const nextTo = $.model.giftCardTo;
+      const nextRequestId = $.model.giftCardRequestSeq + 1;
 
       if (value.length === 0 || nextTo.length === 0) {
-        return $.evolve({ giftCardFrom: value, giftCardRangeError: null });
+        return $.evolve({
+          giftCardFrom: value,
+          giftCardLoading: false,
+          giftCardRangeError: null,
+          giftCardRequestSeq: nextRequestId,
+        });
       }
 
       const nextCompareYear =
@@ -796,16 +1072,24 @@ export const AdminApp = Html.component({
         return $.evolve({
           giftCardCompareYear: nextCompareYear,
           giftCardFrom: value,
-          giftCardRangeError:
-            'La date de début doit précéder ou égaler la date de fin',
+          giftCardLoading: false,
+          giftCardRangeError: GIFT_CARD_RANGE_ORDER_ERROR,
+          giftCardRequestSeq: nextRequestId,
         });
       }
 
       if (!isValidAnalyticsRange(value, nextTo)) {
+        const rangeError =
+          countIsoDays(value, nextTo) > MAX_ANALYTICS_RANGE_DAYS
+            ? GIFT_CARD_RANGE_TOO_LONG_ERROR
+            : GIFT_CARD_RANGE_INVALID_ERROR;
+
         return $.evolve({
           giftCardCompareYear: nextCompareYear,
           giftCardFrom: value,
-          giftCardRangeError: 'La période sélectionnée est trop longue',
+          giftCardLoading: false,
+          giftCardRangeError: rangeError,
+          giftCardRequestSeq: nextRequestId,
         });
       }
 
@@ -816,27 +1100,49 @@ export const AdminApp = Html.component({
         giftCardHoverIndex: null,
         giftCardLoading: true,
         giftCardRangeError: null,
-      }).run(makeLoadGiftCardAnalyticsCommand(value, nextTo, nextCompareYear));
+        giftCardRequestSeq: nextRequestId,
+      }).run(
+        makeLoadGiftCardAnalyticsCommand(
+          value,
+          nextTo,
+          nextCompareYear,
+          nextRequestId
+        )
+      );
     },
 
     ChangedGiftCardTo: ($, { value }) => {
       const nextFrom = $.model.giftCardFrom;
+      const nextRequestId = $.model.giftCardRequestSeq + 1;
 
       if (nextFrom.length === 0 || value.length === 0) {
-        return $.evolve({ giftCardRangeError: null, giftCardTo: value });
+        return $.evolve({
+          giftCardLoading: false,
+          giftCardRangeError: null,
+          giftCardRequestSeq: nextRequestId,
+          giftCardTo: value,
+        });
       }
 
       if (nextFrom > value) {
         return $.evolve({
-          giftCardRangeError:
-            'La date de début doit précéder ou égaler la date de fin',
+          giftCardLoading: false,
+          giftCardRangeError: GIFT_CARD_RANGE_ORDER_ERROR,
+          giftCardRequestSeq: nextRequestId,
           giftCardTo: value,
         });
       }
 
       if (!isValidAnalyticsRange(nextFrom, value)) {
+        const rangeError =
+          countIsoDays(nextFrom, value) > MAX_ANALYTICS_RANGE_DAYS
+            ? GIFT_CARD_RANGE_TOO_LONG_ERROR
+            : GIFT_CARD_RANGE_INVALID_ERROR;
+
         return $.evolve({
-          giftCardRangeError: 'La période sélectionnée est trop longue',
+          giftCardLoading: false,
+          giftCardRangeError: rangeError,
+          giftCardRequestSeq: nextRequestId,
           giftCardTo: value,
         });
       }
@@ -846,12 +1152,14 @@ export const AdminApp = Html.component({
         giftCardHoverIndex: null,
         giftCardLoading: true,
         giftCardRangeError: null,
+        giftCardRequestSeq: nextRequestId,
         giftCardTo: value,
       }).run(
         makeLoadGiftCardAnalyticsCommand(
           nextFrom,
           value,
-          $.model.giftCardCompareYear
+          $.model.giftCardCompareYear,
+          nextRequestId
         )
       );
     },
@@ -877,11 +1185,21 @@ export const AdminApp = Html.component({
           compareYear: $.model.giftCardCompareYear,
           from: $.model.giftCardFrom,
           to: $.model.giftCardTo,
+        },
+        {
+          blockedDatesRequestId: $.model.blockedDatesRequestSeq + 1,
+          bookingsRequestId: $.model.bookingsRequestSeq + 1,
+          giftCardRequestId: $.model.giftCardRequestSeq + 1,
         }
       );
 
       const loadingPatch = {
-        ...makeRouteLoadingPatch($.model, route, $.model.activePropertyId),
+        ...makeRouteLoadingPatch(
+          $.model,
+          route,
+          $.model.activePropertyId,
+          loadCommand !== null
+        ),
         mobileDrawerOpen: false,
         route,
       };
@@ -900,17 +1218,21 @@ export const AdminApp = Html.component({
     ConfirmedDeleteMenu: ($) => {
       const target = $.model.confirmDeleteMenuType;
 
-      if (target === null) {
+      if (target === null || $.model.busyMenuTypes.includes(target)) {
         return $.model;
       }
 
-      return $.evolve({ menuBusyType: target }).run(
+      return $.evolve({
+        busyMenuTypes: addBusyMenu($.model.busyMenuTypes, target),
+      }).run(
         DeleteMenuCommand.make({ type: target }).pipe(
           Command.map((res) =>
             AdminMessage.MenuDeleted({
               error: res.error,
               menus: res.menus === null ? null : [...res.menus],
               ok: res.ok,
+              type: target,
+              unauthorized: res.unauthorized,
             })
           )
         )
@@ -920,7 +1242,7 @@ export const AdminApp = Html.component({
     ConfirmedUnblockPeriod: ($) => {
       const period = $.model.confirmUnblockPeriod;
 
-      if (period === null) {
+      if (period === null || $.model.unblocking) {
         return $.model;
       }
 
@@ -937,6 +1259,7 @@ export const AdminApp = Html.component({
               error: res.error,
               isPeriod: res.isPeriod,
               ok: res.ok,
+              unauthorized: res.unauthorized,
             })
           )
         )
@@ -951,12 +1274,17 @@ export const AdminApp = Html.component({
       ),
 
     CopyCompleted: ($, { ok }) => {
-      if ($.model.authStatus !== 'authenticated' || !ok) {
+      if ($.model.authStatus !== 'authenticated') {
         return $.model;
       }
 
       return $.evolve(
-        appendToast($.model.toasts, $.model.nextToastSeq, 'Copié', 'success')
+        appendToast(
+          $.model.toasts,
+          $.model.nextToastSeq,
+          ok ? 'Copié' : 'Impossible de copier dans le presse-papiers',
+          ok ? 'success' : 'error'
+        )
       );
     },
 
@@ -965,8 +1293,19 @@ export const AdminApp = Html.component({
         toasts: $.model.toasts.filter((toast) => toast.id !== id),
       }),
 
-    GiftCardAnalyticsLoaded: ($, { data, error, ok }) => {
+    GiftCardAnalyticsLoaded: (
+      $,
+      { data, error, ok, requestId, unauthorized }
+    ) => {
       if ($.model.authStatus !== 'authenticated') {
+        return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      if (requestId !== $.model.giftCardRequestSeq) {
         return $.model;
       }
 
@@ -986,18 +1325,23 @@ export const AdminApp = Html.component({
     },
 
     GoogleSignInResult: ($, { error, ok }) => {
-      if ($.model.authStatus === 'authenticated' || ok) {
+      if ($.model.authStatus === 'authenticated') {
         return $.model;
       }
 
-      return $.evolve(
-        appendToast(
+      if (ok) {
+        return $.evolve({ googleSigningIn: false });
+      }
+
+      return $.evolve({
+        googleSigningIn: false,
+        ...appendToast(
           $.model.toasts,
           $.model.nextToastSeq,
           error ?? 'Connexion Google indisponible',
           'error'
-        )
-      );
+        ),
+      });
     },
 
     HoveredGiftCardChartIndex: ($, { index }) =>
@@ -1012,15 +1356,30 @@ export const AdminApp = Html.component({
       return $.evolve({ announcementContentDraft: next });
     },
 
-    MenuDeleted: ($, { error, menus, ok }) => {
+    MenuDeleted: ($, { error, menus, ok, type, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
       }
 
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      let nextMenus = $.model.menus;
+
+      if (menus !== null) {
+        nextMenus = [...menus];
+      } else if (ok) {
+        nextMenus = clearDeletedMenu($.model.menus, type);
+      }
+
       return $.evolve({
-        confirmDeleteMenuType: null,
-        menuBusyType: null,
-        menus: menus === null ? $.model.menus : [...menus],
+        busyMenuTypes: removeBusyMenu($.model.busyMenuTypes, type),
+        confirmDeleteMenuType:
+          $.model.confirmDeleteMenuType === type
+            ? null
+            : $.model.confirmDeleteMenuType,
+        menus: nextMenus,
         ...appendToast(
           $.model.toasts,
           $.model.nextToastSeq,
@@ -1030,14 +1389,26 @@ export const AdminApp = Html.component({
       });
     },
 
-    MenuToggled: ($, { error, menus, ok }) => {
+    MenuToggled: ($, { error, menus, ok, type, unauthorized, updatedMenu }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
       }
 
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      let nextMenus = $.model.menus;
+
+      if (menus !== null) {
+        nextMenus = [...menus];
+      } else if (ok && updatedMenu !== null) {
+        nextMenus = applyUpdatedMenu($.model.menus, updatedMenu);
+      }
+
       return $.evolve({
-        menuBusyType: null,
-        menus: menus === null ? $.model.menus : [...menus],
+        busyMenuTypes: removeBusyMenu($.model.busyMenuTypes, type),
+        menus: nextMenus,
         ...appendToast(
           $.model.toasts,
           $.model.nextToastSeq,
@@ -1049,18 +1420,35 @@ export const AdminApp = Html.component({
       });
     },
 
-    MenuUploaded: ($, { cancelled, error, menus, ok }) => {
+    MenuUploaded: (
+      $,
+      { cancelled, error, menus, ok, type, unauthorized, updatedMenu }
+    ) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
       }
 
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
+      }
+
+      const nextBusyTypes = removeBusyMenu($.model.busyMenuTypes, type);
+
       if (cancelled) {
-        return $.evolve({ menuBusyType: null });
+        return $.evolve({ busyMenuTypes: nextBusyTypes });
+      }
+
+      let nextMenus = $.model.menus;
+
+      if (menus !== null) {
+        nextMenus = [...menus];
+      } else if (ok && updatedMenu !== null) {
+        nextMenus = applyUpdatedMenu($.model.menus, updatedMenu);
       }
 
       return $.evolve({
-        menuBusyType: null,
-        menus: menus === null ? $.model.menus : [...menus],
+        busyMenuTypes: nextBusyTypes,
+        menus: nextMenus,
         ...appendToast(
           $.model.toasts,
           $.model.nextToastSeq,
@@ -1072,9 +1460,13 @@ export const AdminApp = Html.component({
       });
     },
 
-    MenusLoaded: ($, { error, menus, ok }) => {
+    MenusLoaded: ($, { error, menus, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       return ok
@@ -1105,11 +1497,14 @@ export const AdminApp = Html.component({
         return $.model;
       }
 
+      const nextRequestId = $.model.bookingsRequestSeq + 1;
+
       return $.evolve({
         bookingsError: null,
         bookingsLoading: true,
         bookingsPage: nextPage,
-      }).run(makeLoadBookingsCommand(nextPage));
+        bookingsRequestSeq: nextRequestId,
+      }).run(makeLoadBookingsCommand(nextPage, nextRequestId));
     },
 
     NavigatedPrevBookingsPage: ($) => {
@@ -1119,11 +1514,14 @@ export const AdminApp = Html.component({
         return $.model;
       }
 
+      const nextRequestId = $.model.bookingsRequestSeq + 1;
+
       return $.evolve({
         bookingsError: null,
         bookingsLoading: true,
         bookingsPage: prevPage,
-      }).run(makeLoadBookingsCommand(prevPage));
+        bookingsRequestSeq: nextRequestId,
+      }).run(makeLoadBookingsCommand(prevPage, nextRequestId));
     },
 
     NavigatedSection: ($, { section }) =>
@@ -1140,6 +1538,7 @@ export const AdminApp = Html.component({
 
       return $.evolve({
         passkeyState: ok ? 'added' : 'failed',
+        registeringPasskey: false,
       });
     },
 
@@ -1149,19 +1548,45 @@ export const AdminApp = Html.component({
       }
 
       if (!ok || user === null) {
-        return $.evolve({ passkeyState: 'failed' });
+        return $.evolve({
+          passkeySigningIn: false,
+          passkeyState: 'failed',
+        });
       }
+
+      const fallbackGiftCards = defaultGiftCardDates($.model.todayIso);
+      const giftCardFrom =
+        $.model.giftCardFrom.length > 0
+          ? $.model.giftCardFrom
+          : fallbackGiftCards.giftCardFrom;
+      const giftCardTo =
+        $.model.giftCardTo.length > 0
+          ? $.model.giftCardTo
+          : fallbackGiftCards.giftCardTo;
+      const giftCardCompareYear =
+        $.model.giftCardFrom.length > 0
+          ? $.model.giftCardCompareYear
+          : fallbackGiftCards.giftCardCompareYear;
+      const blockedFilterFrom =
+        $.model.blockedFilterFrom.length > 0
+          ? $.model.blockedFilterFrom
+          : $.model.todayIso;
 
       const loadCommand = makeRouteLoadCommand(
         $.model.route,
         $.model.activePropertyId,
         $.model.bookingsPage,
-        $.model.blockedFilterFrom,
+        blockedFilterFrom,
         $.model.blockedFilterTo,
         {
-          compareYear: $.model.giftCardCompareYear,
-          from: $.model.giftCardFrom,
-          to: $.model.giftCardTo,
+          compareYear: giftCardCompareYear,
+          from: giftCardFrom,
+          to: giftCardTo,
+        },
+        {
+          blockedDatesRequestId: $.model.blockedDatesRequestSeq + 1,
+          bookingsRequestId: $.model.bookingsRequestSeq + 1,
+          giftCardRequestId: $.model.giftCardRequestSeq + 1,
         }
       );
 
@@ -1169,9 +1594,15 @@ export const AdminApp = Html.component({
         ...makeRouteLoadingPatch(
           $.model,
           $.model.route,
-          $.model.activePropertyId
+          $.model.activePropertyId,
+          loadCommand !== null
         ),
         authStatus: 'authenticated' as const,
+        blockedFilterFrom,
+        giftCardCompareYear,
+        giftCardFrom,
+        giftCardTo,
+        passkeySigningIn: false,
         passkeyState: 'idle' as const,
         user,
       };
@@ -1181,9 +1612,16 @@ export const AdminApp = Html.component({
         : $.evolve(patch);
     },
 
-    PeriodUnblocked: ($, { blockedDates, error, isPeriod, ok }) => {
+    PeriodUnblocked: (
+      $,
+      { blockedDates, error, isPeriod, ok, unauthorized }
+    ) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       let toastMessage = error ?? 'Erreur lors du déblocage';
@@ -1206,9 +1644,13 @@ export const AdminApp = Html.component({
       });
     },
 
-    RangeBlocked: ($, { blockedDates, count, error, ok }) => {
+    RangeBlocked: ($, { blockedDates, count, error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       if (ok) {
@@ -1270,6 +1712,20 @@ export const AdminApp = Html.component({
         );
       }
 
+      if (
+        countIsoDays($.model.rangeFrom, $.model.rangeTo) >
+        MAX_ANALYTICS_RANGE_DAYS
+      ) {
+        return $.evolve(
+          appendToast(
+            $.model.toasts,
+            $.model.nextToastSeq,
+            `La période ne doit pas dépasser ${String(MAX_ANALYTICS_RANGE_DAYS)} jours`,
+            'error'
+          )
+        );
+      }
+
       return $.evolve({ blockingRange: true }).run(
         BlockDateRangeCommand.make({
           filterFrom: $.model.blockedFilterFrom,
@@ -1285,6 +1741,7 @@ export const AdminApp = Html.component({
               count: res.count,
               error: res.error,
               ok: res.ok,
+              unauthorized: res.unauthorized,
             })
           )
         )
@@ -1316,6 +1773,7 @@ export const AdminApp = Html.component({
                 res.blockedDates === null ? null : [...res.blockedDates],
               error: res.error,
               ok: res.ok,
+              unauthorized: res.unauthorized,
             })
           )
         )
@@ -1329,53 +1787,95 @@ export const AdminApp = Html.component({
       $.evolve({ bookingsExporting: true }).run(
         ExportBookingsCsvCommand.make({}).pipe(
           Command.map((res) =>
-            AdminMessage.BookingsCsvExported({ error: res.error, ok: res.ok })
+            AdminMessage.BookingsCsvExported({
+              error: res.error,
+              ok: res.ok,
+              unauthorized: res.unauthorized,
+            })
           )
         )
       ),
 
-    RequestedGoogleSignIn: ($) =>
-      $.run(
+    RequestedGoogleSignIn: ($) => {
+      if ($.model.googleSigningIn || $.model.passkeySigningIn) {
+        return $.model;
+      }
+
+      return $.evolve({ googleSigningIn: true, passkeyState: 'idle' }).run(
         SignInWithGoogleCommand.make({}).pipe(
           Command.map((res) =>
             AdminMessage.GoogleSignInResult({ error: res.error, ok: res.ok })
           )
         )
-      ),
+      );
+    },
 
-    RequestedPasskeySignIn: ($) =>
-      $.run(
+    RequestedPasskeySignIn: ($) => {
+      if ($.model.googleSigningIn || $.model.passkeySigningIn) {
+        return $.model;
+      }
+
+      return $.evolve({ passkeySigningIn: true, passkeyState: 'idle' }).run(
         SignInWithPasskeyCommand.make({}).pipe(
           Command.map((res) =>
             AdminMessage.PasskeySignInCompleted({ ok: res.ok, user: res.user })
           )
         )
-      ),
+      );
+    },
 
-    RequestedRegisterPasskey: ($) =>
-      $.run(
+    RequestedRegisterPasskey: ($) => {
+      if ($.model.registeringPasskey) {
+        return $.model;
+      }
+
+      return $.evolve({ passkeyState: 'idle', registeringPasskey: true }).run(
         RegisterPasskeyCommand.make({}).pipe(
           Command.map((res) => AdminMessage.PasskeyRegistered({ ok: res.ok }))
         )
-      ),
+      );
+    },
 
     RequestedRetryAnnouncement: ($) =>
       $.evolve({ announcementError: null, announcementLoading: true }).run(
         makeLoadAnnouncementCommand()
       ),
 
-    RequestedRetryBlockedDates: ($) =>
-      $.evolve({ blockedDatesError: null, blockedDatesLoading: true }).run(
-        makeLoadBlockedDatesCommand(
+    RequestedRetryBlockedDates: ($) => {
+      if (
+        !hasValidBlockedFilter(
           $.model.blockedFilterFrom,
           $.model.blockedFilterTo
         )
-      ),
+      ) {
+        return $.evolve({ blockedFilterError: BLOCKED_FILTER_ORDER_ERROR });
+      }
 
-    RequestedRetryBookings: ($) =>
-      $.evolve({ bookingsError: null, bookingsLoading: true }).run(
-        makeLoadBookingsCommand($.model.bookingsPage)
-      ),
+      const nextRequestId = $.model.blockedDatesRequestSeq + 1;
+
+      return $.evolve({
+        blockedDatesError: null,
+        blockedDatesLoading: true,
+        blockedDatesRequestSeq: nextRequestId,
+        blockedFilterError: null,
+      }).run(
+        makeLoadBlockedDatesCommand(
+          $.model.blockedFilterFrom,
+          $.model.blockedFilterTo,
+          nextRequestId
+        )
+      );
+    },
+
+    RequestedRetryBookings: ($) => {
+      const nextRequestId = $.model.bookingsRequestSeq + 1;
+
+      return $.evolve({
+        bookingsError: null,
+        bookingsLoading: true,
+        bookingsRequestSeq: nextRequestId,
+      }).run(makeLoadBookingsCommand($.model.bookingsPage, nextRequestId));
+    },
 
     RequestedRetryGiftCards: ($) => {
       if (
@@ -1386,11 +1886,18 @@ export const AdminApp = Html.component({
         return $.model;
       }
 
-      return $.evolve({ giftCardError: null, giftCardLoading: true }).run(
+      const nextRequestId = $.model.giftCardRequestSeq + 1;
+
+      return $.evolve({
+        giftCardError: null,
+        giftCardLoading: true,
+        giftCardRequestSeq: nextRequestId,
+      }).run(
         makeLoadGiftCardAnalyticsCommand(
           $.model.giftCardFrom,
           $.model.giftCardTo,
-          $.model.giftCardCompareYear
+          $.model.giftCardCompareYear,
+          nextRequestId
         )
       );
     },
@@ -1401,7 +1908,9 @@ export const AdminApp = Html.component({
       ),
 
     RequestedSaveAnnouncement: ($) => {
-      if ($.model.announcementTitleDraft.trim().length === 0) {
+      const trimmedTitle = $.model.announcementTitleDraft.trim();
+
+      if (trimmedTitle.length === 0) {
         return $.evolve(
           appendToast(
             $.model.toasts,
@@ -1412,9 +1921,23 @@ export const AdminApp = Html.component({
         );
       }
 
+      if (trimmedTitle.length > 255) {
+        return $.evolve(
+          appendToast(
+            $.model.toasts,
+            $.model.nextToastSeq,
+            'Le titre ne doit pas dépasser 255 caractères',
+            'error'
+          )
+        );
+      }
+
       const trimmedContent = $.model.announcementContentDraft.trim();
 
-      if (trimmedContent.length === 0 || trimmedContent === '<p></p>') {
+      if (
+        trimmedContent.length === 0 ||
+        parsePreviewBlocks(trimmedContent).length === 0
+      ) {
         return $.evolve(
           appendToast(
             $.model.toasts,
@@ -1429,13 +1952,14 @@ export const AdminApp = Html.component({
         SaveAnnouncementCommand.make({
           content: trimmedContent,
           isActive: $.model.announcementIsActiveDraft,
-          title: $.model.announcementTitleDraft.trim(),
+          title: trimmedTitle,
         }).pipe(
           Command.map((res) =>
             AdminMessage.AnnouncementSaved({
               announcement: res.announcement,
               error: res.error,
               ok: res.ok,
+              unauthorized: res.unauthorized,
             })
           )
         )
@@ -1446,7 +1970,11 @@ export const AdminApp = Html.component({
       $.run(
         SignOutCommand.make({}).pipe(
           Command.map((res) =>
-            AdminMessage.SignedOut({ error: res.error, ok: res.ok })
+            AdminMessage.SignedOut({
+              error: res.error,
+              ok: res.ok,
+              unauthorized: res.unauthorized,
+            })
           )
         )
       ),
@@ -1470,30 +1998,47 @@ export const AdminApp = Html.component({
               announcement: res.announcement,
               error: res.error,
               ok: res.ok,
+              unauthorized: res.unauthorized,
             })
           )
         )
       );
     },
 
-    RequestedToggleMenu: ($, { type }) =>
-      $.evolve({ menuBusyType: type }).run(
+    RequestedToggleMenu: ($, { type }) => {
+      if ($.model.busyMenuTypes.includes(type)) {
+        return $.model;
+      }
+
+      return $.evolve({
+        busyMenuTypes: addBusyMenu($.model.busyMenuTypes, type),
+      }).run(
         ToggleMenuCommand.make({ type }).pipe(
           Command.map((res) =>
             AdminMessage.MenuToggled({
               error: res.error,
               menus: res.menus === null ? null : [...res.menus],
               ok: res.ok,
+              type,
+              unauthorized: res.unauthorized,
+              updatedMenu: res.updatedMenu,
             })
           )
         )
-      ),
+      );
+    },
 
     RequestedUnblockPeriod: ($, { period }) =>
       $.evolve({ confirmUnblockPeriod: period }),
 
-    RequestedUploadMenu: ($, { isActive, type }) =>
-      $.evolve({ menuBusyType: type }).run(
+    RequestedUploadMenu: ($, { isActive, type }) => {
+      if ($.model.busyMenuTypes.includes(type)) {
+        return $.model;
+      }
+
+      return $.evolve({
+        busyMenuTypes: addBusyMenu($.model.busyMenuTypes, type),
+      }).run(
         PickAndUploadMenuPdfCommand.make({ isActive, type }).pipe(
           Command.map((res) =>
             AdminMessage.MenuUploaded({
@@ -1501,10 +2046,14 @@ export const AdminApp = Html.component({
               error: res.error,
               menus: res.menus === null ? null : [...res.menus],
               ok: res.ok,
+              type,
+              unauthorized: res.unauthorized,
+              updatedMenu: res.updatedMenu,
             })
           )
         )
-      ),
+      );
+    },
 
     SelectedGiftCardPreset: ($, { preset }) => {
       if ($.model.todayIso.length === 0) {
@@ -1517,6 +2066,7 @@ export const AdminApp = Html.component({
         yearOfIso(nextRange.from) !== yearOfIso($.model.giftCardFrom)
           ? defaultCompareYear(nextRange.from)
           : $.model.giftCardCompareYear;
+      const nextRequestId = $.model.giftCardRequestSeq + 1;
 
       return $.evolve({
         giftCardCompareYear: nextCompareYear,
@@ -1525,12 +2075,14 @@ export const AdminApp = Html.component({
         giftCardHoverIndex: null,
         giftCardLoading: true,
         giftCardRangeError: null,
+        giftCardRequestSeq: nextRequestId,
         giftCardTo: nextRange.to,
       }).run(
         makeLoadGiftCardAnalyticsCommand(
           nextRange.from,
           nextRange.to,
-          nextCompareYear
+          nextCompareYear,
+          nextRequestId
         )
       );
     },
@@ -1546,11 +2098,21 @@ export const AdminApp = Html.component({
           compareYear: $.model.giftCardCompareYear,
           from: $.model.giftCardFrom,
           to: $.model.giftCardTo,
+        },
+        {
+          blockedDatesRequestId: $.model.blockedDatesRequestSeq + 1,
+          bookingsRequestId: $.model.bookingsRequestSeq + 1,
+          giftCardRequestId: $.model.giftCardRequestSeq + 1,
         }
       );
 
       const patch = {
-        ...makeRouteLoadingPatch($.model, $.model.route, propertyId),
+        ...makeRouteLoadingPatch(
+          $.model,
+          $.model.route,
+          propertyId,
+          loadCommand !== null
+        ),
         activePropertyId: propertyId,
         mobileDrawerOpen: false,
       };
@@ -1560,26 +2122,34 @@ export const AdminApp = Html.component({
         : $.evolve(patch);
     },
 
-    SessionLoaded: ($, { todayIso, user }) => {
+    SessionLoaded: ($, { error, ok, todayIso, user }) => {
       const filterFrom =
         $.model.blockedFilterFrom.length > 0
           ? $.model.blockedFilterFrom
           : todayIso;
 
-      const defaultRange = resolvePeriodPreset('mtd', todayIso);
+      const defaultDates = defaultGiftCardDates(todayIso);
       const giftCardFrom =
         $.model.giftCardFrom.length > 0
           ? $.model.giftCardFrom
-          : defaultRange.from;
+          : defaultDates.giftCardFrom;
       const giftCardTo =
-        $.model.giftCardTo.length > 0 ? $.model.giftCardTo : defaultRange.to;
+        $.model.giftCardTo.length > 0
+          ? $.model.giftCardTo
+          : defaultDates.giftCardTo;
       const giftCardCompareYear =
         $.model.giftCardFrom.length > 0
           ? $.model.giftCardCompareYear
-          : defaultCompareYear(defaultRange.from);
+          : defaultDates.giftCardCompareYear;
 
       if (user === null) {
+        const errorToast =
+          !ok && error !== null
+            ? appendToast($.model.toasts, $.model.nextToastSeq, error, 'error')
+            : {};
+
         return $.evolve({
+          ...errorToast,
           authStatus: 'unauthenticated',
           blockedFilterFrom: filterFrom,
           giftCardCompareYear,
@@ -1600,6 +2170,11 @@ export const AdminApp = Html.component({
           compareYear: giftCardCompareYear,
           from: giftCardFrom,
           to: giftCardTo,
+        },
+        {
+          blockedDatesRequestId: $.model.blockedDatesRequestSeq + 1,
+          bookingsRequestId: $.model.bookingsRequestSeq + 1,
+          giftCardRequestId: $.model.giftCardRequestSeq + 1,
         }
       );
 
@@ -1607,7 +2182,8 @@ export const AdminApp = Html.component({
         ...makeRouteLoadingPatch(
           $.model,
           $.model.route,
-          $.model.activePropertyId
+          $.model.activePropertyId,
+          loadCommand !== null
         ),
         authStatus: 'authenticated' as const,
         blockedFilterFrom: filterFrom,
@@ -1623,12 +2199,12 @@ export const AdminApp = Html.component({
         : $.evolve(patch);
     },
 
-    SignedOut: ($, { error, ok }) => {
+    SignedOut: ($, { error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
       }
 
-      if (!ok) {
+      if (!ok && !unauthorized) {
         return $.evolve(
           appendToast(
             $.model.toasts,
@@ -1639,8 +2215,11 @@ export const AdminApp = Html.component({
         );
       }
 
+      const homeRoute = AdminRoute.Home({ search: {} });
+
       return $.set({
-        ...makeInitialModel($.model.route),
+        ...makeInitialModel(homeRoute),
+        ...defaultGiftCardDates($.model.todayIso),
         authStatus: 'unauthenticated',
         blockedFilterFrom: $.model.todayIso,
         nextToastSeq: $.model.nextToastSeq,
@@ -1648,9 +2227,13 @@ export const AdminApp = Html.component({
       }).run(AdminNavigation.Home.push().pipe(Command.asNoop));
     },
 
-    SingleDateBlocked: ($, { blockedDates, error, ok }) => {
+    SingleDateBlocked: ($, { blockedDates, error, ok, unauthorized }) => {
       if ($.model.authStatus !== 'authenticated') {
         return $.model;
+      }
+
+      if (unauthorized) {
+        return $.set(resetForExpiredSession($.model));
       }
 
       return $.evolve({
@@ -1681,9 +2264,11 @@ export const AdminApp = Html.component({
       return h.div.children(
         LoginView(h, {
           authFailed,
+          googleSigningIn: model.googleSigningIn,
           isLoading: model.authStatus === 'checking',
           onSignInWithGoogle: AdminMessage.RequestedGoogleSignIn(),
           onSignInWithPasskey: AdminMessage.RequestedPasskeySignIn(),
+          passkeySigningIn: model.passkeySigningIn,
           passkeyState: model.passkeyState,
         }),
         toasts
@@ -1720,6 +2305,7 @@ export const AdminApp = Html.component({
           blockingSingle: model.blockingSingle,
           confirmUnblock: model.confirmUnblockPeriod,
           error: model.blockedDatesError,
+          filterError: model.blockedFilterError,
           filterFrom: model.blockedFilterFrom,
           filterTo: model.blockedFilterTo,
           loading: model.blockedDatesLoading,
@@ -1804,11 +2390,12 @@ export const AdminApp = Html.component({
             AdminMessage.NavigatedSection({ section }),
           onRegisterPasskey: AdminMessage.RequestedRegisterPasskey(),
           passkeyState: model.passkeyState,
+          registeringPasskey: model.registeringPasskey,
           user: activeUser,
         }),
       Menus: () =>
         MenusView(h, {
-          busyType: model.menuBusyType,
+          busyTypes: model.busyMenuTypes,
           confirmDeleteType: model.confirmDeleteMenuType,
           error: model.menusError,
           loading: model.menusLoading,
@@ -1827,6 +2414,7 @@ export const AdminApp = Html.component({
             AdminMessage.NavigatedSection({ section }),
           onRegisterPasskey: AdminMessage.RequestedRegisterPasskey(),
           passkeyState: model.passkeyState,
+          registeringPasskey: model.registeringPasskey,
           user: activeUser,
         }),
     });

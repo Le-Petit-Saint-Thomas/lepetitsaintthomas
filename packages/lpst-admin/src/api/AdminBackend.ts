@@ -111,8 +111,13 @@ const resolveBrowserApiUrl = (): string => {
   return DEFAULT_API_URL;
 };
 
+const ApiErrorIssueSchema = Schema.Struct({
+  message: Schema.optional(Schema.String),
+});
+
 const ApiErrorBodySchema = Schema.Struct({
   error: Schema.optional(Schema.String),
+  errors: Schema.optional(Schema.Array(ApiErrorIssueSchema)),
   message: Schema.optional(Schema.String),
   title: Schema.optional(Schema.String),
 });
@@ -127,9 +132,15 @@ const extractApiErrorMessage = (
   fallback: string
 ): Effect.Effect<string> =>
   Schema.decodeEffect(Schema.fromJsonString(ApiErrorBodySchema))(bodyText).pipe(
-    Effect.map(
-      (parsed) => parsed.error ?? parsed.title ?? parsed.message ?? fallback
-    ),
+    Effect.map((parsed) => {
+      const firstIssue = parsed.errors?.[0]?.message;
+
+      if (firstIssue !== undefined && firstIssue.trim().length > 0) {
+        return firstIssue;
+      }
+
+      return parsed.error ?? parsed.title ?? parsed.message ?? fallback;
+    }),
     Effect.orElseSucceed(() => fallback)
   );
 
@@ -163,6 +174,24 @@ const credentialedFetchLayer = FetchHttpClient.layer.pipe(
     })
   )
 );
+
+const resolveOAuthCallbackPath = (): string => {
+  if (globalThis.window === undefined) {
+    return '/';
+  }
+
+  const { pathname } = globalThis.window.location;
+
+  if (
+    pathname.startsWith('/') &&
+    !pathname.startsWith('//') &&
+    pathname.length > 0
+  ) {
+    return pathname;
+  }
+
+  return '/';
+};
 
 const triggerCsvDownload = (csvBlob: Blob): void => {
   if (globalThis.document === undefined || globalThis.URL === undefined) {
@@ -226,9 +255,9 @@ export const makeLiveAdminBackend = (
       Effect.gen(function* runChecked() {
         const response = yield* client.execute(request).pipe(
           Effect.mapError(
-            (cause) =>
+            () =>
               new AdminApiError({
-                message: String(cause),
+                message: fallbackError,
               })
           )
         );
@@ -446,9 +475,10 @@ export const makeLiveAdminBackend = (
               globalThis.window === undefined
                 ? 'https://admin.lepetitsaintthomas.com'
                 : globalThis.window.location.origin;
+            const callbackPath = resolveOAuthCallbackPath();
 
             return await authClient.signIn.social({
-              callbackURL: `${origin}/`,
+              callbackURL: `${origin}${callbackPath}`,
               errorCallbackURL: `${origin}/?error=auth_failed`,
               provider: 'google',
             });
@@ -461,6 +491,7 @@ export const makeLiveAdminBackend = (
                     message:
                       result.error.message ??
                       'Erreur lors de la connexion Google',
+                    status: result.error.status,
                   })
                 )
               : Effect.void
@@ -489,6 +520,7 @@ export const makeLiveAdminBackend = (
                   new AdminApiError({
                     message:
                       result.error.message ?? 'Erreur lors de la déconnexion',
+                    status: result.error.status,
                   })
                 )
               : Effect.void
