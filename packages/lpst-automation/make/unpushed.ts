@@ -42,10 +42,25 @@ const at = (
   let node: JSONValue | undefined = value;
 
   for (const key of path) {
-    node = node !== undefined && isObject(node) ? node[key] : undefined;
+    node =
+      node !== undefined && isObject(node) && Object.hasOwn(node, key)
+        ? node[key]
+        : undefined;
   }
 
   return node;
+};
+
+const withoutKey = (value: JSONObject, key: string): JSONObject => {
+  const result: Record<string, JSONValue> = {};
+
+  for (const [entryKey, entryValue] of Object.entries(value)) {
+    if (entryKey !== key) {
+      result[entryKey] = entryValue;
+    }
+  }
+
+  return result;
 };
 
 const setAt = (
@@ -59,14 +74,23 @@ const setAt = (
     return value;
   }
 
-  const inner = value[key];
+  if (rest.length === 0) {
+    if (replacement === undefined) {
+      return withoutKey(value, key);
+    }
+
+    return { ...value, [key]: replacement };
+  }
+
+  const inner = Object.hasOwn(value, key) ? value[key] : undefined;
 
   return {
     ...value,
-    [key]:
-      rest.length > 0 && inner !== undefined && isObject(inner)
-        ? setAt(inner, rest, replacement)
-        : replacement,
+    [key]: setAt(
+      inner !== undefined && isObject(inner) ? inner : {},
+      rest,
+      replacement
+    ),
   };
 };
 
@@ -119,10 +143,15 @@ export const applyUnpushed = (
         currentOrder.every((id, index) => id === change.live[index])
       ) {
         const byId = new Map(flow.map((item) => [idOf(item), item]));
+        const inOrder = new Set(order);
 
-        flow = order
+        const reordered = order
           .map((id) => byId.get(id))
           .filter((item): item is JSONValue => item !== undefined);
+
+        const extras = flow.filter((item) => !inOrder.has(idOf(item)));
+
+        flow = [...reordered, ...extras];
       } else {
         problems.push(
           `flow order no longer matches what the change expects: ${REMOVE}`
@@ -139,24 +168,35 @@ export const applyUnpushed = (
     if (wanted === undefined) {
       problems.push(`#${change.module} is not in the compiled flow`);
     } else if (change.kind === 'module') {
-      const previous = order[order.indexOf(change.module) - 1];
-      const after = flow.findIndex((item) => idOf(item) === previous);
+      const position = order.indexOf(change.module);
 
       if (node !== undefined) {
         problems.push(`#${change.module} is in Make already: ${REMOVE}`);
-      } else if (after === -1) {
-        problems.push(
-          `#${change.module} follows #${String(previous)}, which Make lacks`
-        );
+      } else if (position === 0) {
+        flow = flow.toSpliced(0, 0, wanted);
       } else {
-        flow = flow.toSpliced(after + 1, 0, wanted);
+        const previous = order[position - 1];
+        const after =
+          previous === undefined
+            ? -1
+            : flow.findIndex((item) => idOf(item) === previous);
+
+        if (after === -1) {
+          problems.push(
+            `#${change.module} follows #${String(previous)}, which Make lacks`
+          );
+        } else {
+          flow = flow.toSpliced(after + 1, 0, wanted);
+        }
       }
+    } else if (change.path.length === 0) {
+      problems.push(`#${change.module} field change has an empty path`);
     } else if (node === undefined || !isObject(node)) {
       problems.push(`#${change.module} is not in Make`);
     } else if (diff(at(node, change.path), change.live).length === 0) {
       flow = flow.with(
         index,
-        setAt(node, change.path, at(wanted, change.path) ?? null)
+        setAt(node, change.path, at(wanted, change.path))
       );
     } else {
       problems.push(

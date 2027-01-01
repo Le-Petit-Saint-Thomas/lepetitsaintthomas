@@ -13,6 +13,8 @@
 //   not pushed yet, which the test is there to say, unless the scenario
 //   lists the change as unpushed: make/unpushed.ts).
 // A text Make answers that matches no file is written out in full.
+import { fileURLToPath } from 'node:url';
+
 import { BunFileSystem } from '@effect/platform-bun';
 import type { JSONValue } from '@makehq/sdk';
 import { Context, Effect, FileSystem, Layer, Option, Schema } from 'effect';
@@ -138,12 +140,16 @@ const decodeJsonValue = Schema.decodeEffect(
   Schema.fromJsonString(Schema.declare(isJsonValue))
 );
 
+/** Local filesystem path for a scenario's fixture URL (handling spaces and unicode). */
+export const fixturePath = (url: URL): string =>
+  url.protocol === 'file:' ? fileURLToPath(url) : url.pathname;
+
 export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
   scenario: Scenario,
   text: string
 ) {
   const invalid = (reason: string) =>
-    new FixtureInvalid({ fixture: scenario.fixture.pathname, reason });
+    new FixtureInvalid({ fixture: fixturePath(scenario.fixture), reason });
 
   const parsed: JSONValue = yield* decodeJsonValue(text).pipe(
     Effect.mapError(() => invalid('not JSON'))
@@ -152,11 +158,10 @@ export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
   if (
     !isObject(parsed) ||
     !isScenarioScheduling(parsed['scheduling']) ||
-    !isObject(parsed['blueprint']) ||
-    !Array.isArray(parsed['blueprint']['flow'])
+    !isScenarioBlueprint(parsed['blueprint'])
   ) {
     return yield* invalid(
-      'expected { scenarioId, version, scheduling, blueprint: { flow } }'
+      'expected { scenarioId, version, scheduling, blueprint: { name, flow, metadata } }'
     );
   }
 
@@ -166,6 +171,10 @@ export const parseFixture = Effect.fn('parseFixture')(function* parseFixture(
     return yield* invalid(
       `holds scenario ${String(scenarioId)}, not ${scenario.id}`
     );
+  }
+
+  if (version !== undefined && version !== null && !isNumber(version)) {
+    return yield* invalid('expected version to be a number or null');
   }
 
   return {
@@ -189,7 +198,9 @@ export const resolveFixture = Effect.fn('resolveFixture')(
       }
 
       const { hash = '', name = '' } = groups;
-      const content = scenario.files[name];
+      const content = Object.hasOwn(scenario.files, name)
+        ? scenario.files[name]
+        : undefined;
 
       if (content === undefined) {
         problems.push(
@@ -206,14 +217,14 @@ export const resolveFixture = Effect.fn('resolveFixture')(
 
     if (problems.length > 0) {
       return yield* new FixtureInvalid({
-        fixture: scenario.fixture.pathname,
+        fixture: fixturePath(scenario.fixture),
         reason: problems.join('; '),
       });
     }
 
     if (!isScenarioBlueprint(blueprint)) {
       return yield* new FixtureInvalid({
-        fixture: scenario.fixture.pathname,
+        fixture: fixturePath(scenario.fixture),
         reason: 'resolved blueprint is missing name, flow, or metadata',
       });
     }
@@ -248,7 +259,7 @@ export const FixturesLive = Layer.effect(
 
     return Fixtures.of({
       read: (scenario) => {
-        const filePath = decodeURIComponent(scenario.fixture.pathname);
+        const filePath = fixturePath(scenario.fixture);
 
         return fs.readFileString(filePath).pipe(
           Effect.mapError(
@@ -263,7 +274,7 @@ export const FixturesLive = Layer.effect(
         );
       },
       write: (scenario, fixture) => {
-        const filePath = decodeURIComponent(scenario.fixture.pathname);
+        const filePath = fixturePath(scenario.fixture);
 
         return fs.writeFileString(filePath, fixtureText(fixture)).pipe(
           Effect.mapError(

@@ -61,6 +61,31 @@ describe('diff', () => {
       { after: 'b', kind: 'added', path: 'to[1]' },
     ]);
   });
+
+  it('treats explicit undefined object properties the same as omitted keys', () => {
+    expect(diff({ a: 1, b: undefined }, { a: 1 })).toStrictEqual([]);
+    expect(diff({ a: 1 }, { a: 1, b: undefined })).toStrictEqual([]);
+  });
+
+  it('falls back to positional diff when an identified array has duplicate ids', () => {
+    const before = [
+      { id: 1, label: 'first' },
+      { id: 1, label: 'second' },
+    ];
+    const after = [
+      { id: 1, label: 'changed' },
+      { id: 1, label: 'second' },
+    ];
+
+    expect(diff({ items: before }, { items: after })).toStrictEqual([
+      {
+        after: 'changed',
+        before: 'first',
+        kind: 'changed',
+        path: 'items[0].label',
+      },
+    ]);
+  });
 });
 
 describe('formatChanges', () => {

@@ -41,6 +41,9 @@ const labelOf = (node: Identified): string =>
 const join = (path: string, key: string): string =>
   path === '' ? key : `${path}.${key}`;
 
+const hasUniqueIds = (nodes: readonly Identified[]): boolean =>
+  new Set(nodes.map((node) => node.id)).size === nodes.length;
+
 const diffInto = (
   changes: Change[],
   path: string,
@@ -48,7 +51,12 @@ const diffInto = (
   after: JSONValue
 ): void => {
   if (Array.isArray(before) && Array.isArray(after)) {
-    if (before.every(isIdentified) && after.every(isIdentified)) {
+    if (
+      before.every(isIdentified) &&
+      after.every(isIdentified) &&
+      hasUniqueIds(before) &&
+      hasUniqueIds(after)
+    ) {
       diffModules(changes, path, before, after);
     } else {
       diffItems(changes, path, before, after);
@@ -64,10 +72,16 @@ const diffInto = (
 
     for (const key of keys) {
       const at = join(path, key);
+      const hasBefore = Object.hasOwn(before, key) && before[key] !== undefined;
+      const hasAfter = Object.hasOwn(after, key) && after[key] !== undefined;
 
-      if (!Object.hasOwn(before, key)) {
+      if (!hasBefore && !hasAfter) {
+        continue;
+      }
+
+      if (!hasBefore) {
         changes.push({ after: after[key], kind: 'added', path: at });
-      } else if (Object.hasOwn(after, key)) {
+      } else if (hasAfter) {
         diffInto(changes, at, before[key], after[key]);
       } else {
         changes.push({ before: before[key], kind: 'removed', path: at });
