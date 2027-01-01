@@ -29,13 +29,13 @@
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
-    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-bun": "4.2.2",
     "@pulumi/cloudflare": "6.24.0",
     "@pulumi/command": "1.2.1",
     "@pulumi/hcloud": "1.42.0",
     "@pulumi/pulumi": "3.279.0",
     "alchemy": "2.0.0-beta.88",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "socket.io-client": "4.8.4",
     "yaml": "2.9.1"
   },
