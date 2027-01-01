@@ -3,6 +3,7 @@ import * as React from 'react';
 import { cn } from '../lib/utils';
 
 const Label = ({
+  children,
   className,
   required,
   ...props
@@ -15,8 +16,12 @@ const Label = ({
     )}
     {...props}
   >
-    {props.children}
-    {required && <span className="text-primary ml-0.5">*</span>}
+    {children}
+    {required && (
+      <span aria-hidden="true" className="text-primary ml-0.5">
+        *
+      </span>
+    )}
   </label>
 );
 

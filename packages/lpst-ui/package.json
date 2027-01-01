@@ -7,6 +7,7 @@
     "./lib/*": "./src/lib/*.ts"
   },
   "scripts": {
+    "test": "bun test --isolate --randomize src",
     "typecheck": "bun check --no-script"
   },
   "dependencies": {

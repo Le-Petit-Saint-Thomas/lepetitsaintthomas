@@ -103,6 +103,7 @@ export const DateRangeField = ({
   const [displayMonth, setDisplayMonth] = useState<Date>(() => value.to);
   const [warning, setWarning] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const strings = locale.toLowerCase().startsWith('en')
     ? STRINGS.en
@@ -140,7 +141,7 @@ export const DateRangeField = ({
       return;
     }
 
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       if (
         ref.current !== null &&
         event.target instanceof Node &&
@@ -153,14 +154,15 @@ export const DateRangeField = ({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         closePopover();
+        triggerRef.current?.focus();
       }
     };
 
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
 
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [closePopover, open]);
@@ -203,6 +205,7 @@ export const DateRangeField = ({
       case 'commit': {
         onChange(result.range);
         closePopover();
+        triggerRef.current?.focus();
 
         break;
       }
@@ -234,6 +237,7 @@ export const DateRangeField = ({
   return (
     <div className={cn('relative inline-block', className)} ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         id={id}
         aria-expanded={open}
@@ -262,7 +266,7 @@ export const DateRangeField = ({
         <dialog
           open
           aria-label={strings.dialogLabel}
-          className="border-border bg-popover text-popover-foreground absolute top-[calc(100%+6px)] left-0 z-50 m-0 w-max max-w-[calc(100vw-2.5rem)] border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]"
+          className="border-border bg-popover text-popover-foreground absolute top-[calc(100%+6px)] right-auto left-0 z-50 m-0 w-max max-w-[calc(100vw-2.5rem)] overflow-x-auto border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]"
         >
           <p className="font-barlow text-muted-foreground border-border/60 mb-2 border-b pb-2 text-xs">
             {draftStart === null
