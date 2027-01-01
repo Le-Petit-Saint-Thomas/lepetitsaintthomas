@@ -33,6 +33,8 @@ export interface PrefixRedirectRule {
 export type RedirectRule = ExactRedirectRule | PrefixRedirectRule;
 
 export interface SecurityHeadersOptions {
+  /** Optional per-app Content-Security-Policy header value (not clobbering existing CSP). */
+  readonly contentSecurityPolicy?: string;
   readonly noIndex?: boolean;
 }
 
@@ -229,6 +231,24 @@ export const matchCanonicalRedirect = (
   };
 };
 
+const appendRedirectQuery = (
+  destination: string,
+  search: string,
+  preserveQuery?: boolean
+): string => {
+  if (preserveQuery === false || search.length === 0) {
+    return destination;
+  }
+
+  if (destination.includes('?')) {
+    const stripped = search.startsWith('?') ? search.slice(1) : search;
+
+    return stripped.length === 0 ? destination : `${destination}&${stripped}`;
+  }
+
+  return `${destination}${search}`;
+};
+
 /** Matches a URL against declarative redirect rules, preserving query strings when configured. */
 export const matchRedirect = (
   url: URL,
@@ -242,10 +262,12 @@ export const matchRedirect = (
   for (const rule of rules) {
     if (rule.kind === 'exact') {
       if (pathname === canonicalizePathname(rule.source)) {
-        const suffix = rule.preserveQuery === false ? '' : url.search;
-
         return {
-          location: `${rule.destination}${suffix}`,
+          location: appendRedirectQuery(
+            rule.destination,
+            url.search,
+            rule.preserveQuery
+          ),
           status: rule.status,
         };
       }
@@ -263,10 +285,13 @@ export const matchRedirect = (
         const destBase = rule.destinationPrefix.endsWith('/')
           ? rule.destinationPrefix
           : `${rule.destinationPrefix}/`;
-        const suffix = rule.preserveQuery === false ? '' : url.search;
 
         return {
-          location: `${destBase}${rest}${suffix}`,
+          location: appendRedirectQuery(
+            `${destBase}${rest}`,
+            url.search,
+            rule.preserveQuery
+          ),
           status: rule.status,
         };
       }
@@ -291,6 +316,17 @@ export const applySecurityHeaders = (
 
   if (options.noIndex === true && !headers.has('x-robots-tag')) {
     headers.set('x-robots-tag', 'noindex, nofollow');
+  }
+
+  if (
+    options.contentSecurityPolicy !== undefined &&
+    options.contentSecurityPolicy.trim().length > 0 &&
+    !headers.has('content-security-policy')
+  ) {
+    headers.set(
+      'content-security-policy',
+      options.contentSecurityPolicy.trim()
+    );
   }
 
   return new Response(response.body, {
@@ -554,7 +590,7 @@ export const runWebMiddleware = (options: {
       const effectiveSecurity: SecurityHeadersOptions =
         options.security?.noIndex === true ||
         isNonCanonicalPreviewHost(url, options.canonical)
-          ? { noIndex: true }
+          ? { ...options.security, noIndex: true }
           : (options.security ?? {});
       const mismatchedProto = hasMismatchedForwardedProto(options.request, url);
       const canonicalRedirect =

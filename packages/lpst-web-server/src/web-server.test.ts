@@ -13,6 +13,7 @@ import {
   CLIENT_IP_SIG_HEADER,
   CLIENT_IP_TS_HEADER,
   collectEnvRecord,
+  createTranslator,
   decodeJsonBody,
   decodeSearchParams,
   DEFAULT_HTML_CACHE_CONTROL,
@@ -26,6 +27,7 @@ import {
   formatMarkdownTable,
   formatRobotsTxt,
   formatSitemapIndexXml,
+  formatSitemapXml,
   forwardVisitorHeaders,
   fromMarkdownPath,
   InvalidJsonError,
@@ -526,14 +528,29 @@ describe('lpst-web-server middleware', () => {
     expect(adminResponse.headers.get('x-frame-options')).toBe('SAMEORIGIN');
   });
 
-  test('applySecurityHeaders preserves existing custom headers', () => {
+  test('applySecurityHeaders preserves existing custom headers and supports optional contentSecurityPolicy', () => {
     const response = applySecurityHeaders(
-      new Response('ok', { headers: { 'x-frame-options': 'DENY' } })
+      new Response('ok', { headers: { 'x-frame-options': 'DENY' } }),
+      { contentSecurityPolicy: "default-src 'self'" }
     );
 
     expect(response.headers.get('x-frame-options')).toBe('DENY');
     expect(response.headers.get('referrer-policy')).toBe(
       'strict-origin-when-cross-origin'
+    );
+    expect(response.headers.get('content-security-policy')).toBe(
+      "default-src 'self'"
+    );
+
+    const preservedCsp = applySecurityHeaders(
+      new Response('ok', {
+        headers: { 'content-security-policy': "default-src 'none'" },
+      }),
+      { contentSecurityPolicy: "default-src 'self'" }
+    );
+
+    expect(preservedCsp.headers.get('content-security-policy')).toBe(
+      "default-src 'none'"
     );
   });
 
@@ -1863,5 +1880,241 @@ describe('lpst-web-server SRE hardening regressions', () => {
         })
       )
     ).toBe('2001:db8::abcd');
+  });
+
+  test('loadRuntimeConfig strips repeated trailing slashes from API_URL and SITE_URL', async () => {
+    const config = await Effect.runPromise(
+      loadRuntimeConfig(DEFAULTS, {
+        API_URL: 'https://staging-api.example.com///',
+        SITE_URL: 'https://staging.example.com//',
+      })
+    );
+
+    expect(config.apiUrl).toBe('https://staging-api.example.com');
+    expect(config.siteUrl).toBe('https://staging.example.com');
+  });
+
+  test('upstreamGetJson and upstreamPostJson map upstream schema mismatches to 502 UpstreamRequestError instead of 400 ValidationError', async () => {
+    const driftedUpstreamLayer = mockHttpClientLayer(
+      () =>
+        new Response(JSON.stringify({ unexpected: 123 }), {
+          headers: { 'content-type': 'application/json' },
+          status: 200,
+        })
+    );
+
+    const getRes = await runApiHandler(
+      {
+        defaults: DEFAULTS,
+        fallbackEnv: {},
+        httpClientLayer: driftedUpstreamLayer,
+        request: new Request('https://lepetitsaintthomas.com/api/menus'),
+      },
+      upstreamGetJson({
+        path: '/menu/public',
+        responseSchema: Schema.Struct({ items: Schema.Array(Schema.String) }),
+      }).pipe(Effect.map((data) => jsonResponse(data)))
+    );
+
+    expect(getRes.status).toBe(502);
+    expect(await getRes.json()).toEqual({
+      error: 'Upstream service unavailable',
+      status: 502,
+      tag: 'UpstreamRequestError',
+    });
+
+    const postRes = await runApiHandler(
+      {
+        defaults: DEFAULTS,
+        fallbackEnv: {},
+        httpClientLayer: driftedUpstreamLayer,
+        request: new Request('https://lepetitsaintthomas.com/api/booking', {
+          method: 'POST',
+        }),
+      },
+      upstreamPostJson({
+        body: { ok: true },
+        path: '/booking',
+        responseSchema: Schema.Struct({ id: Schema.String }),
+      }).pipe(Effect.map((data) => jsonResponse(data)))
+    );
+
+    expect(postRes.status).toBe(502);
+    expect(await postRes.json()).toEqual({
+      error: 'Upstream service unavailable',
+      status: 502,
+      tag: 'UpstreamRequestError',
+    });
+  });
+
+  test('extractClientIp, forwardVisitorHeaders, and resolveForwardedVisitorHeaders reject spoofed non-IP literals and deduplicate/cap chains', async () => {
+    const bogusInputs = [
+      'deadbeef',
+      '....',
+      ':::',
+      '999.999.999.999',
+      '01.2.3.4',
+      '1.2.3.4:8080',
+      '2001::db8::1',
+      '1:2:3:4:5:6:7::8',
+    ];
+
+    for (const bogus of bogusInputs) {
+      expect(
+        extractClientIp(
+          new Request('https://lepetitsaintthomas.com/api/booking', {
+            headers: { 'x-forwarded-for': bogus },
+          })
+        )
+      ).toBeUndefined();
+    }
+
+    // Valid IPv4, IPv6, IPv4-mapped IPv6, and trailing comma XFF are accepted.
+    expect(
+      extractClientIp(
+        new Request('https://lepetitsaintthomas.com/api/booking', {
+          headers: { 'x-forwarded-for': '198.51.100.1, ' },
+        })
+      )
+    ).toBe('198.51.100.1');
+    expect(
+      extractClientIp(
+        new Request('https://lepetitsaintthomas.com/api/booking', {
+          headers: { 'cf-connecting-ip': '::ffff:192.0.2.128' },
+        })
+      )
+    ).toBe('::ffff:192.0.2.128');
+
+    // Spoofed garbage in x-forwarded-for is never signed with PROXY_TRUST_SECRET.
+    const unsignedBogus = await Effect.runPromise(
+      resolveForwardedVisitorHeaders(
+        new Request('https://lepetitsaintthomas.com/api/booking', {
+          headers: { 'x-forwarded-for': 'deadbeef' },
+          method: 'POST',
+        })
+      ).pipe(
+        Effect.provideService(RuntimeConfig, {
+          ...DEFAULTS,
+          proxyTrustSecret: 'test-secret',
+        })
+      )
+    );
+    expect(unsignedBogus).toEqual({});
+
+    // forwardVisitorHeaders strips invalid IPs, avoids duplicating cf-connecting-ip, and caps XFF length.
+    expect(
+      forwardVisitorHeaders(
+        new Request('https://lepetitsaintthomas.com/api/booking', {
+          headers: {
+            'cf-connecting-ip': '203.0.113.42',
+            'x-forwarded-for': 'bad-hop, 198.51.100.1, 203.0.113.42',
+          },
+        })
+      )
+    ).toEqual({
+      'cf-connecting-ip': '203.0.113.42',
+      'x-forwarded-for': '198.51.100.1, 203.0.113.42',
+    });
+
+    const longChain = Array.from(
+      { length: 12 },
+      (_, i) => `198.51.100.${i + 1}`
+    ).join(', ');
+    const capped = forwardVisitorHeaders(
+      new Request('https://lepetitsaintthomas.com/api/booking', {
+        headers: { 'x-forwarded-for': longChain },
+      })
+    );
+    expect(capped['x-forwarded-for']?.split(', ')).toHaveLength(8);
+  });
+
+  test('assertAllowedOrigin rejects empty Origin headers and cross-site Sec-Fetch-Site without Origin', async () => {
+    const emptyOrigin = await checkOriginWithDefaults(
+      new Request('https://lepetitsaintthomas.com/api/booking', {
+        headers: { origin: '   ' },
+        method: 'POST',
+      })
+    );
+    expect(emptyOrigin.status).toBe(403);
+
+    const crossSiteFetch = await checkOriginWithDefaults(
+      new Request('https://lepetitsaintthomas.com/api/booking', {
+        headers: { 'sec-fetch-site': 'cross-site' },
+        method: 'POST',
+      })
+    );
+    expect(crossSiteFetch.status).toBe(403);
+
+    const sameOriginFetch = await checkOriginWithDefaults(
+      new Request('https://lepetitsaintthomas.com/api/booking', {
+        headers: { 'sec-fetch-site': 'same-origin' },
+        method: 'POST',
+      })
+    );
+    expect(sameOriginFetch.status).toBe(200);
+  });
+
+  test('createTranslator does not leak Object.prototype properties during lookup or interpolation', () => {
+    const t = createTranslator(
+      { greeting: 'Bonjour {name} {toString} {constructor}' },
+      'common',
+      'fr'
+    );
+
+    expect(t('greeting', { name: 'Alice' })).toBe(
+      'Bonjour Alice {toString} {constructor}'
+    );
+    expect(() => t('toString')).toThrow(
+      'Missing translation key "common.toString" for locale "fr"'
+    );
+  });
+
+  test('matchRedirect joins preserved query parameters with & when destination already has a query string', () => {
+    const rulesWithQuery: readonly RedirectRule[] = [
+      {
+        destination: '/booking?type=catering',
+        kind: 'exact',
+        preserveQuery: true,
+        source: '/catering-request',
+        status: 301,
+      },
+    ];
+
+    expect(
+      matchRedirect(
+        new URL('https://lepetitsaintthomas.com/catering-request?utm=spring'),
+        rulesWithQuery
+      )
+    ).toEqual({
+      location: '/booking?type=catering&utm=spring',
+      status: 301,
+    });
+  });
+
+  test('serializeJsonLd escapes >, &, U+2028, U+2029 and formatSitemapXml escapes changeFrequency without blank link lines', () => {
+    const data = {
+      '@context': 'https://schema.org',
+      name: 'A & B --> </script>\u2028\u2029',
+    };
+    const serialized = serializeJsonLd(data);
+
+    expect(serialized).not.toContain('<');
+    expect(serialized).not.toContain('>');
+    expect(serialized).not.toContain('&');
+    expect(serialized).not.toContain('\u2028');
+    expect(serialized).not.toContain('\u2029');
+    expect(JSON.parse(serialized)).toEqual(data);
+
+    const xml = formatSitemapXml([
+      {
+        alternates: { languages: {} },
+        changeFrequency: 'weekly<&>',
+        priority: 0.8,
+        url: 'https://lepetitsaintthomas.com/',
+      },
+    ]);
+
+    expect(xml).toContain('<changefreq>weekly&lt;&amp;&gt;</changefreq>');
+    expect(xml).not.toContain('</loc>\n\n');
   });
 });

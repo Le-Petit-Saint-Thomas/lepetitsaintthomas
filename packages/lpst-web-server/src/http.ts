@@ -381,13 +381,27 @@ export const assertAllowedOrigin = (
   request: Request
 ): Effect.Effect<void, ForbiddenOriginError, RuntimeConfig> =>
   Effect.gen(function* checkOrigin() {
-    const rawOrigin = request.headers.get('origin')?.trim();
+    const originHeader = request.headers.get('origin');
 
-    if (rawOrigin === undefined || rawOrigin.length === 0) {
+    if (originHeader === null) {
+      const fetchSite = request.headers
+        .get('sec-fetch-site')
+        ?.trim()
+        .toLowerCase();
+
+      if (fetchSite === 'cross-site') {
+        return yield* new ForbiddenOriginError({
+          message: 'Origin not allowed',
+          origin: 'cross-site',
+        });
+      }
+
       return;
     }
 
-    if (!URL.canParse(rawOrigin)) {
+    const rawOrigin = originHeader.trim();
+
+    if (rawOrigin.length === 0 || !URL.canParse(rawOrigin)) {
       return yield* new ForbiddenOriginError({
         message: 'Origin not allowed',
         origin: rawOrigin,
@@ -410,12 +424,112 @@ export const assertAllowedOrigin = (
     }
   });
 
+const MAX_FORWARDED_FOR_IPS = 8;
+const IPV4_OCTET_RE = /^(?:0|[1-9]\d{0,2})$/u;
+const IPV6_HEXTET_RE = /^[0-9a-fA-F]{1,4}$/u;
+
+const isValidIpv4 = (value: string): boolean => {
+  const parts = value.split('.');
+
+  if (parts.length !== 4) {
+    return false;
+  }
+
+  for (const part of parts) {
+    if (!IPV4_OCTET_RE.test(part) || Number(part) > 255) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+const countIpv6Groups = (segments: readonly string[]): number | undefined => {
+  let count = 0;
+
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+
+    if (segment === undefined || segment.length === 0) {
+      return undefined;
+    }
+
+    if (segment.includes('.')) {
+      if (index !== segments.length - 1 || !isValidIpv4(segment)) {
+        return undefined;
+      }
+
+      count += 2;
+    } else if (IPV6_HEXTET_RE.test(segment)) {
+      count += 1;
+    } else {
+      return undefined;
+    }
+  }
+
+  return count;
+};
+
+const isValidIpv6 = (value: string): boolean => {
+  if (!value.includes(':') || value.length > 45) {
+    return false;
+  }
+
+  const halves = value.split('::');
+
+  if (halves.length > 2) {
+    return false;
+  }
+
+  if (halves.length === 1) {
+    return countIpv6Groups(value.split(':')) === 8;
+  }
+
+  const leftRaw = halves[0] ?? '';
+  const rightRaw = halves[1] ?? '';
+
+  if (leftRaw.includes('.')) {
+    return false;
+  }
+
+  const leftCount =
+    leftRaw.length === 0 ? 0 : countIpv6Groups(leftRaw.split(':'));
+  const rightCount =
+    rightRaw.length === 0 ? 0 : countIpv6Groups(rightRaw.split(':'));
+
+  if (leftCount === undefined || rightCount === undefined) {
+    return false;
+  }
+
+  return leftCount + rightCount < 8;
+};
+
 const isValidClientIp = (value: string): boolean =>
-  value.length > 0 && value.length <= 45 && /^[0-9a-fA-F.:]+$/u.test(value);
+  value.length > 0 &&
+  value.length <= 45 &&
+  (isValidIpv4(value) || isValidIpv6(value));
+
+const parseForwardedForIps = (header: string | null): readonly string[] => {
+  if (header === null) {
+    return [];
+  }
+
+  const valid: string[] = [];
+
+  for (const part of header.split(',')) {
+    const candidate = part.trim();
+
+    if (isValidClientIp(candidate)) {
+      valid.push(candidate);
+    }
+  }
+
+  return valid.slice(-MAX_FORWARDED_FOR_IPS);
+};
 
 /**
  * Extracts the best single visitor IP literal from an incoming Cloudflare
- * Worker request (`cf-connecting-ip` first, then rightmost `x-forwarded-for`).
+ * Worker request (`cf-connecting-ip` first, then rightmost valid `x-forwarded-for`).
  */
 export const extractClientIp = (request: Request): string | undefined => {
   const cfIp = request.headers.get('cf-connecting-ip')?.trim();
@@ -424,14 +538,11 @@ export const extractClientIp = (request: Request): string | undefined => {
     return cfIp.toLowerCase();
   }
 
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  const candidate = forwardedFor?.split(',').at(-1)?.trim();
+  const candidate = parseForwardedForIps(
+    request.headers.get('x-forwarded-for')
+  ).at(-1);
 
-  if (candidate !== undefined && isValidClientIp(candidate)) {
-    return candidate.toLowerCase();
-  }
-
-  return undefined;
+  return candidate?.toLowerCase();
 };
 
 const toHex = (bytes: Uint8Array): string =>
@@ -475,24 +586,33 @@ export const signForwardedClientIp = (
     )
   );
 
-/** Extracts client IP headers to forward to the upstream API. */
+/** Extracts validated client IP headers to forward to the upstream API. */
 export const forwardVisitorHeaders = (request: Request): VisitorHeaders => {
-  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-  const forwardedFor = request.headers.get('x-forwarded-for')?.trim();
+  const rawCfIp = request.headers.get('cf-connecting-ip')?.trim();
+  const cfIp =
+    rawCfIp !== undefined && isValidClientIp(rawCfIp) ? rawCfIp : undefined;
+  const forwardedIps = parseForwardedForIps(
+    request.headers.get('x-forwarded-for')
+  );
 
-  if (cfIp !== undefined && cfIp.length > 0) {
+  if (cfIp !== undefined) {
+    const lastForwarded = forwardedIps.at(-1);
+    const alreadyAppended =
+      lastForwarded !== undefined &&
+      lastForwarded.toLowerCase() === cfIp.toLowerCase();
+    const chain = alreadyAppended
+      ? forwardedIps
+      : [...forwardedIps.slice(-(MAX_FORWARDED_FOR_IPS - 1)), cfIp];
+
     return {
       'cf-connecting-ip': cfIp,
-      'x-forwarded-for':
-        forwardedFor !== undefined && forwardedFor.length > 0
-          ? `${forwardedFor}, ${cfIp}`
-          : cfIp,
+      'x-forwarded-for': chain.join(', '),
     };
   }
 
-  if (forwardedFor !== undefined && forwardedFor.length > 0) {
+  if (forwardedIps.length > 0) {
     return {
-      'x-forwarded-for': forwardedFor,
+      'x-forwarded-for': forwardedIps.join(', '),
     };
   }
 
@@ -548,7 +668,7 @@ export const upstreamGetJson = <A, I>(options: {
   readonly timeout?: Duration.Input;
 }): Effect.Effect<
   A,
-  UpstreamHttpError | UpstreamRequestError | ValidationError,
+  UpstreamHttpError | UpstreamRequestError,
   RuntimeConfig | HttpClient.HttpClient
 > =>
   Effect.gen(function* fetchUpstream() {
@@ -595,9 +715,10 @@ export const upstreamGetJson = <A, I>(options: {
     ).pipe(
       Effect.mapError(
         (cause) =>
-          new ValidationError({
-            issues: formatSchemaIssues(cause),
-            message: 'Upstream response failed schema validation',
+          new UpstreamRequestError({
+            message: `Upstream response failed schema validation: ${formatSchemaIssues(cause).join('; ')}`,
+            method: 'GET',
+            url: targetUrl,
           })
       )
     );
@@ -613,7 +734,7 @@ export const upstreamPostJson = <A = JsonValue, I = A>(options: {
   readonly timeout?: Duration.Input;
 }): Effect.Effect<
   A | JsonValue,
-  UpstreamHttpError | UpstreamRequestError | ValidationError,
+  UpstreamHttpError | UpstreamRequestError,
   RuntimeConfig | HttpClient.HttpClient
 > =>
   Effect.gen(function* postUpstream() {
@@ -647,9 +768,10 @@ export const upstreamPostJson = <A = JsonValue, I = A>(options: {
       return yield* Schema.decodeUnknownEffect(options.responseSchema)({}).pipe(
         Effect.mapError(
           (cause) =>
-            new ValidationError({
-              issues: formatSchemaIssues(cause),
-              message: 'Upstream response failed schema validation',
+            new UpstreamRequestError({
+              message: `Upstream response failed schema validation: ${formatSchemaIssues(cause).join('; ')}`,
+              method: 'POST',
+              url: targetUrl,
             })
         )
       );
@@ -675,9 +797,10 @@ export const upstreamPostJson = <A = JsonValue, I = A>(options: {
     ).pipe(
       Effect.mapError(
         (cause) =>
-          new ValidationError({
-            issues: formatSchemaIssues(cause),
-            message: 'Upstream response failed schema validation',
+          new UpstreamRequestError({
+            message: `Upstream response failed schema validation: ${formatSchemaIssues(cause).join('; ')}`,
+            method: 'POST',
+            url: targetUrl,
           })
       )
     );

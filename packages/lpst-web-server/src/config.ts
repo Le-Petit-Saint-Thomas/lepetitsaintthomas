@@ -61,8 +61,7 @@ const normalizeOptional = (
   return trimmed.length === 0 ? undefined : trimmed;
 };
 
-const stripTrailingSlash = (url: string): string =>
-  url.endsWith('/') ? url.slice(0, -1) : url;
+const stripTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
 
 const isValidHttpUrl = (value: string): boolean => {
   try {

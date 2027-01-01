@@ -21,7 +21,7 @@ const lookupKey = (
   let current: MessageNode | undefined = root;
 
   for (const segment of keyPath.split('.')) {
-    if (!isMessageMap(current) || !(segment in current)) {
+    if (!isMessageMap(current) || !Object.hasOwn(current, segment)) {
       return undefined;
     }
 
@@ -40,6 +40,10 @@ const interpolate = (
   }
 
   return template.replaceAll(/\{(?<key>\w+)\}/gu, (match, key: string) => {
+    if (!Object.hasOwn(values, key)) {
+      return match;
+    }
+
     const replacement = values[key];
 
     return replacement === undefined ? match : String(replacement);
