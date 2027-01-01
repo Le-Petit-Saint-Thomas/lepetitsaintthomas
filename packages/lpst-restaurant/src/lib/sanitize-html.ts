@@ -65,30 +65,34 @@ const escapeAttr = (value: string): string =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
 
-const sanitizeHref = (raw: string): string | undefined => {
-  const decoded = decodeBasicEntities(raw).trim();
+const escapeText = (value: string): string =>
+  value.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-  // Strip ASCII control characters and whitespace when checking the scheme
-  // (browsers ignore tabs/newlines inside `java\tscript:` URLs).
-  const normalized = decoded.replaceAll(/[\p{Cc}\s]+/gu, '');
+const sanitizeHref = (raw: string): string | undefined => {
+  const cleaned = decodeBasicEntities(raw)
+    .replaceAll(/\p{Cc}+/gu, '')
+    .trim();
+
+  // Strip all whitespace when checking the scheme so obfuscated schemes cannot bypass.
+  const normalized = cleaned.replaceAll(/\s+/gu, '');
 
   if (normalized.length === 0) {
     return undefined;
   }
 
-  if (normalized.startsWith('/') && !normalized.startsWith('//')) {
-    return decoded;
+  if (normalized.startsWith('/') && !/^\/[/\\]/u.test(normalized)) {
+    return cleaned;
   }
 
   if (normalized.startsWith('#')) {
-    return decoded;
+    return cleaned;
   }
 
   try {
     const parsed = new URL(normalized);
 
     if (SAFE_HREF_PROTOCOLS.has(parsed.protocol.toLowerCase())) {
-      return decoded;
+      return cleaned;
     }
   } catch {
     return undefined;
@@ -236,7 +240,9 @@ export const sanitizeAnnouncementHtml = (input: string): string => {
     return '';
   }
 
-  const withoutComments = input.replaceAll(/<!--[\s\S]*?-->/gu, '');
+  const withoutComments = input
+    .replaceAll(/<!--[\s\S]*?-->/gu, '')
+    .replace(/<!--[\s\S]*$/u, '');
   const state: SanitizeState = {
     dropDepth: 0,
     dropTag: undefined,
@@ -252,7 +258,7 @@ export const sanitizeAnnouncementHtml = (input: string): string => {
     const index = match.index ?? 0;
 
     if (index > cursor && state.dropDepth === 0) {
-      state.out.push(withoutComments.slice(cursor, index));
+      state.out.push(escapeText(withoutComments.slice(cursor, index)));
     }
 
     cursor = index + match[0].length;
@@ -265,7 +271,7 @@ export const sanitizeAnnouncementHtml = (input: string): string => {
   }
 
   if (cursor < withoutComments.length && state.dropDepth === 0) {
-    state.out.push(withoutComments.slice(cursor));
+    state.out.push(escapeText(withoutComments.slice(cursor)));
   }
 
   while (state.openStack.length > 0) {
