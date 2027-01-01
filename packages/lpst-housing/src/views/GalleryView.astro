@@ -63,7 +63,7 @@ const firstGalleryImage = content.galleryByHousing[0]?.images[0]?.src;
     ? { sizes: '(min-width: 768px) 50vw, 100vw', src: firstGalleryImage }
     : undefined}
 >
-  <SiteNav locale={locale} currentPath={Astro.url.pathname} />
+  <SiteNav locale={locale} currentPath={Astro.url.pathname} tone="on-light" />
   <main class="bg-cream relative w-full pt-[120px] md:pt-[200px]">
     <section
       class="bg-cream relative z-[2] flex w-full flex-col gap-[36px] overflow-hidden px-[14px] pb-[70px] md:gap-[48px] md:px-[50px] md:pb-0"
@@ -91,7 +91,7 @@ const firstGalleryImage = content.galleryByHousing[0]?.images[0]?.src;
     <div
       class="bg-cream relative z-[2] pb-[60px] md:mt-[120px] md:flex md:gap-x-[50px] md:px-[50px] md:pb-[120px] lg:mt-[200px] lg:gap-x-[100px] lg:pb-[206px]"
     >
-      <GalleryNav client:idle groups={navGroups} />
+      <GalleryNav client:idle groups={navGroups} locale={locale} />
       <div
         class="flex min-w-0 flex-1 flex-col gap-[14px] px-[14px] md:gap-[20px] md:px-0 lg:gap-[50px]"
       >

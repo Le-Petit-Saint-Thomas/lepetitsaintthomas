@@ -28,6 +28,7 @@ const ServiceMenuPopup = ({
 
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const beginClose = useCallback(() => {
     if (reduce) {
@@ -52,11 +53,24 @@ const ServiceMenuPopup = ({
       return;
     }
 
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
     lockPageScroll();
+    closeButtonRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         beginClose();
+
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        closeButtonRef.current?.focus();
       }
     };
 
@@ -70,6 +84,7 @@ const ServiceMenuPopup = ({
       }
 
       unlockPageScroll();
+      previousFocus?.focus();
     };
   }, [open, beginClose]);
 
@@ -89,7 +104,8 @@ const ServiceMenuPopup = ({
     >
       <button
         type="button"
-        aria-label={closeLabel}
+        tabIndex={-1}
+        aria-hidden="true"
         onClick={beginClose}
         className="bg-ink/75 absolute inset-0 cursor-default"
         style={{ touchAction: 'none' }}
@@ -104,11 +120,12 @@ const ServiceMenuPopup = ({
         }}
         transition={{ duration: 0.42, ease: EASE }}
       >
-        <div className="border-ink/15 bg-cream sticky top-0 z-[2] flex items-center justify-between gap-[20px] border-b px-[20px] py-[16px] md:px-[28px] md:py-[18px]">
+        <div className="border-ink/15 bg-cream sticky top-0 z-[2] flex items-center justify-between gap-[20px] border-b px-[20px] py-[12px] md:px-[28px] md:py-[14px]">
           <h3 className="text-ink font-serif text-[22px] leading-[24px] font-normal tracking-[-0.02em] md:text-[28px] md:leading-[30px]">
             {title}
           </h3>
           <motion.button
+            ref={closeButtonRef}
             type="button"
             onClick={beginClose}
             aria-label={closeLabel}
@@ -116,7 +133,7 @@ const ServiceMenuPopup = ({
             animate="rest"
             whileHover="hover"
             whileTap={{ scale: 0.9 }}
-            className="text-ink flex h-[28px] w-[28px] shrink-0 items-center justify-center"
+            className="text-ink -mr-[8px] flex h-[44px] w-[44px] shrink-0 items-center justify-center"
           >
             <motion.svg
               viewBox="0 0 24 24"

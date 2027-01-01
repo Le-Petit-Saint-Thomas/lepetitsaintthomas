@@ -4,6 +4,7 @@ import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
 
 export interface ResponsivePictureProps {
   readonly alt: string;
+  readonly ariaHidden?: boolean;
   readonly className?: string;
   readonly decoding?: 'async' | 'auto' | 'sync';
   readonly draggable?: boolean;
@@ -31,6 +32,7 @@ const resolveSources = (src: string) => {
 
 export const ResponsivePicture = ({
   alt,
+  ariaHidden,
   className,
   decoding = 'async',
   draggable,
@@ -47,6 +49,7 @@ export const ResponsivePicture = ({
     <img
       src={src}
       alt={alt}
+      aria-hidden={ariaHidden ? true : undefined}
       width={width ?? resolved.width}
       height={height ?? resolved.height}
       loading={loading ?? (priority ? 'eager' : 'lazy')}

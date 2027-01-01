@@ -1254,7 +1254,14 @@ describe('lpst-housing built Worker SEO & copy-invariance audit', () => {
     }
 
     expect(manifestRes.status).toBe(200);
-    expect(isJsonObject(parseJsonValue(await manifestRes.text()))).toBe(true);
+    const manifestJson = parseJsonValue(await manifestRes.text());
+
+    expect(isJsonObject(manifestJson)).toBe(true);
+
+    if (isJsonObject(manifestJson)) {
+      expect(manifestJson['theme_color']).toBe('#ede9e4');
+      expect(manifestJson['background_color']).toBe('#ede9e4');
+    }
   });
 
   test('build-generated /llms.txt, /llms-full.txt, Accept: text/markdown, .md routes, semantic landmarks, and no-JS FR/EN content work end-to-end', async () => {
@@ -1550,6 +1557,85 @@ describe('lpst-housing built Worker SEO & copy-invariance audit', () => {
     expect(headersContent).toContain('immutable');
   });
 
+  test('every route has accessible nav landmarks, light-top nav contrast, non-contents <h1>, distinct FR/EN titles, and localized embeds', () => {
+    const lightTopRoutes = new Set([
+      '/gallery',
+      '/en/gallery',
+      '/book',
+      '/en/book',
+      '/privacy-policy',
+      '/en/privacy-policy',
+      '/terms-conditions',
+      '/en/terms-conditions',
+      '/contrat',
+      '/en/contrat',
+    ]);
+
+    const routeViolations = (route: RouteRender): string[] => {
+      const issues: string[] = [];
+
+      for (const match of route.html.matchAll(/<nav\b[^>]*>/giu)) {
+        if (!parseAttr(match[0], 'aria-label')?.trim()) {
+          issues.push(`${route.path}: <nav> missing aria-label`);
+        }
+      }
+
+      if (extractMetaContent(route.html, 'name', 'theme-color') !== '#ede9e4') {
+        issues.push(`${route.path}: theme-color meta mismatch`);
+      }
+
+      if (
+        lightTopRoutes.has(route.path) &&
+        !route.html.includes('data-tone="on-light"')
+      ) {
+        issues.push(`${route.path}: light-top page missing on-light nav tone`);
+      }
+
+      if (/<h1\b[^>]*\bclass="[^"]*\bcontents\b/iu.test(route.html)) {
+        issues.push(`${route.path}: <h1> uses display:contents`);
+      }
+
+      return issues;
+    };
+
+    const violations = renderedRoutes.flatMap(routeViolations);
+
+    for (const route of renderedRoutes) {
+      if (route.path.startsWith('/en')) {
+        continue;
+      }
+
+      const enPath = route.path === '/' ? '/en' : `/en${route.path}`;
+      const enRoute = renderedByUrl.get(`${ORIGIN}${enPath}`);
+      const frTitle = /<title>(?<t>[^<]+)<\/title>/iu.exec(route.html)
+        ?.groups?.['t'];
+      const enTitle = enRoute
+        ? /<title>(?<t>[^<]+)<\/title>/iu.exec(enRoute.html)?.groups?.['t']
+        : undefined;
+
+      if (frTitle && enTitle && frTitle === enTitle) {
+        violations.push(
+          `${route.path} & ${enPath}: duplicate FR/EN <title> (${frTitle})`
+        );
+      }
+    }
+
+    const enClosHtml =
+      renderedByUrl.get(
+        `${ORIGIN}/en/hebergements/le-clos-du-petit-saint-thomas`
+      )?.html ?? '';
+
+    expect(enClosHtml).not.toContain('alt="Le salon"');
+    expect(enClosHtml).not.toContain('alt="L&#39;entrée"');
+    expect(enClosHtml).not.toContain(`alt="L'entrée"`);
+
+    const enContactHtml = renderedByUrl.get(`${ORIGIN}/en/contact`)?.html ?? '';
+
+    expect(enContactHtml).toContain('!3m2!1sen!2sfr');
+    expect(enContactHtml).toContain('!5m2!1sen!2sfr');
+    expect(violations).toEqual([]);
+  });
+
   test('zero broken internal links, zero www sister links, clean 301 canonicalization, and noindex 404 handling', async () => {
     const { internalPaths, violations } =
       collectInternalLinksAndViolations(renderedRoutes);
@@ -1651,6 +1737,9 @@ describe('lpst-housing built Worker SEO & copy-invariance audit', () => {
       expect(extractCanonicals(notFoundHtml)).toEqual([]);
       expect(extractHreflangs(notFoundHtml).size).toBe(0);
       expect(extractJsonLdScripts(notFoundHtml)).toEqual([]);
+      expect(notFoundHtml).toContain('data-tone="on-light"');
+      expect(notFoundHtml).toContain('href="/" hreflang="fr"');
+      expect(notFoundHtml).toContain('href="/en" hreflang="en"');
     }
   });
 

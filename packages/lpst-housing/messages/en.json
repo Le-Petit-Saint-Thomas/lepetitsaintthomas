@@ -6,6 +6,7 @@
   "nav": {
     "primaryAria": "Primary navigation",
     "siteNavAria": "Site navigation",
+    "galleryAria": "Gallery navigation",
     "homeAria": "Home — Le Clos du Petit Saint Thomas",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
@@ -125,6 +126,7 @@
     "successSynergyCta": "Explore our gastronomic stay",
     "successRestaurantCta": "Book a table at Le Petit Saint Thomas",
     "errorBody": "Something went wrong. Please try again or email us directly.",
+    "invalidEmail": "Please enter a valid email address.",
     "requiredError": "Please fill in all required fields."
   }
 }

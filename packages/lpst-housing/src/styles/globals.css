@@ -131,7 +131,7 @@
   --color-cream: #ede9e4;
   --color-cream-2: #e1d8cc;
   --color-cream-3: #bdb4af;
-  --color-cream-4: #7a6f6a;
+  --color-cream-4: #615753;
   --color-ink: #170f0b;
   --color-ink-pure: #000000;
 
@@ -213,6 +213,19 @@
   ::selection {
     background-color: var(--color-ink);
     color: var(--color-cream);
+  }
+
+  :where(
+    a,
+    button,
+    summary,
+    input,
+    textarea,
+    select,
+    [tabindex]
+  ):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
 }
 

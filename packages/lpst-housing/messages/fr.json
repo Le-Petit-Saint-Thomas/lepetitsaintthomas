@@ -6,6 +6,7 @@
   "nav": {
     "primaryAria": "Navigation principale",
     "siteNavAria": "Navigation du site",
+    "galleryAria": "Navigation de la galerie",
     "homeAria": "Accueil — Le Clos du Petit Saint Thomas",
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
@@ -125,6 +126,7 @@
     "successSynergyCta": "Découvrir le séjour gastronomique",
     "successRestaurantCta": "Réserver une table au Petit Saint Thomas",
     "errorBody": "Une erreur est survenue. Réessayez ou écrivez-nous directement par e-mail.",
+    "invalidEmail": "Merci de saisir une adresse e-mail valide.",
     "requiredError": "Merci de remplir tous les champs requis."
   }
 }

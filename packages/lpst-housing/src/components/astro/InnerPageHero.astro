@@ -95,7 +95,7 @@ const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
               height={imageHeight}
               loading="eager"
               fetchpriority="high"
-              decoding="async"
+              decoding="sync"
               class="absolute inset-0 h-full w-full object-cover"
               style={
                 imageObjectPosition
@@ -112,7 +112,7 @@ const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
             height={imageHeight}
             loading="eager"
             fetchpriority="high"
-            decoding="async"
+            decoding="sync"
             class="absolute inset-0 h-full w-full object-cover"
             style={
               imageObjectPosition
@@ -128,48 +128,46 @@ const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
   <div
     class="absolute top-1/2 right-0 left-0 z-[1] flex w-full -translate-y-1/2 justify-center px-[14px] md:px-[50px]"
   >
-    <div
+    {/* Keep literal spaces between word spans and lines so crawlers and SSR HTML read "Nos services". */}
+    <h1
       class={stacked
         ? 'flex w-full max-w-[1340px] flex-col items-center'
         : 'flex w-full max-w-[1340px] flex-row flex-wrap items-end justify-center gap-x-[20px]'}
     >
-      {/* Keep literal spaces between word spans and lines so crawlers and SSR HTML read "Nos services". */}
-      <h1 class="contents">
-        <span
-          class:list={[
-            'block text-center',
-            stacked ? 'w-full' : '',
-            titleClass,
-            italicLine === 1 ? 'italic' : '',
-          ]}
-        >{
-          line1Words.map((word, index) => (
-            <><span
-              class="animate-blur-word inline-block whitespace-nowrap"
-              style={`--blur-delay:${Number((0.2 + index * 0.08).toFixed(3))}s;`}
-            >{word}</span>{index < line1Words.length - 1 ? ' ' : ''}</>
-          ))
-        }</span>{line2Words.length > 0 ? ' ' : ''}{
-          line2Words.length > 0 ? (
-            <span
-              class:list={[
-                'block text-center',
-                stacked ? 'w-full' : '',
-                titleClass,
-                italicLine === 2 ? 'italic' : '',
-              ]}
-            >{
-              line2Words.map((word, index) => (
-                <><span
-                  class="animate-blur-word inline-block whitespace-nowrap"
-                  style={`--blur-delay:${Number((0.3 + index * 0.08).toFixed(3))}s;`}
-                >{word}</span>{index < line2Words.length - 1 ? ' ' : ''}</>
-              ))
-            }</span>
-          ) : null
-        }
-      </h1>
-    </div>
+      <span
+        class:list={[
+          'block text-center',
+          stacked ? 'w-full' : '',
+          titleClass,
+          italicLine === 1 ? 'italic' : '',
+        ]}
+      >{
+        line1Words.map((word, index) => (
+          <><span
+            class="animate-blur-word inline-block whitespace-nowrap"
+            style={`--blur-delay:${Number((0.2 + index * 0.08).toFixed(3))}s;`}
+          >{word}</span>{index < line1Words.length - 1 ? ' ' : ''}</>
+        ))
+      }</span>{line2Words.length > 0 ? ' ' : ''}{
+        line2Words.length > 0 ? (
+          <span
+            class:list={[
+              'block text-center',
+              stacked ? 'w-full' : '',
+              titleClass,
+              italicLine === 2 ? 'italic' : '',
+            ]}
+          >{
+            line2Words.map((word, index) => (
+              <><span
+                class="animate-blur-word inline-block whitespace-nowrap"
+                style={`--blur-delay:${Number((0.3 + index * 0.08).toFixed(3))}s;`}
+              >{word}</span>{index < line2Words.length - 1 ? ' ' : ''}</>
+            ))
+          }</span>
+        ) : null
+      }
+    </h1>
   </div>
 
   {
@@ -178,7 +176,7 @@ const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
         {eyebrow ? (
           <p
             class="animate-hero-fade text-cream font-sans text-[12px] leading-[16px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px]"
-            style="--fade-dur:1.5s;--fade-delay:0.5s;"
+            style="--fade-dur:1.2s;--fade-delay:0.1s;"
           >
             {eyebrow}
           </p>
@@ -186,7 +184,7 @@ const line2Words = titleLine2.split(/\s+/u).filter(Boolean);
         {tagline ? (
           <p
             class="animate-hero-fade text-cream w-[var(--tag-w-phone)] max-w-full font-serif text-[24px] leading-[24px] font-normal md:w-[var(--tag-w-md)] md:text-[32px] md:leading-[32px] lg:w-[var(--tag-w)] lg:text-[40px] lg:leading-[40px]"
-            style={`--fade-dur:1.5s;--fade-delay:0.7s;--tag-w:${taglineWidth}px;--tag-w-md:${tagTablet}px;--tag-w-phone:${taglineWidthPhone}px;`}
+            style={`--fade-dur:1.2s;--fade-delay:0.15s;--tag-w:${taglineWidth}px;--tag-w-md:${tagTablet}px;--tag-w-phone:${taglineWidthPhone}px;`}
           >
             {tagline}
           </p>

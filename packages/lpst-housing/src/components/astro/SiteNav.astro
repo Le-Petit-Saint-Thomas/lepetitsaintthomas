@@ -8,11 +8,13 @@ import type { Locale } from '@/i18n/routing';
 interface Props {
   readonly currentPath: string;
   readonly locale: Locale;
+  readonly tone?: 'on-dark' | 'on-light';
 }
 
-const { currentPath, locale } = Astro.props;
+const { currentPath, locale, tone = 'on-dark' } = Astro.props;
 const content = getContent(locale);
 const tn = getTranslations(locale, 'nav');
+const isLight = tone === 'on-light';
 
 const restaurantUrl =
   locale === 'en'
@@ -22,6 +24,7 @@ const restaurantUrl =
 
 <div
   data-housing-nav
+  data-tone={tone}
   data-open="false"
   data-open-label={tn('openMenu')}
   data-close-label={tn('closeMenu')}
@@ -31,7 +34,10 @@ const restaurantUrl =
     aria-hidden="true"
     transition:name="housing-nav-scrim"
     transition:animate="none"
-    class="pointer-events-none fixed inset-x-0 top-0 z-20 h-[120px] bg-gradient-to-b from-black/40 to-transparent transition-[opacity,transform] duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[160px]"
+    class:list={[
+      'pointer-events-none fixed inset-x-0 top-0 z-20 h-[120px] bg-gradient-to-b to-transparent transition-[opacity,transform] duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[160px]',
+      isLight ? 'from-cream/95 via-cream/70' : 'from-black/40',
+    ]}
   >
   </div>
 
@@ -40,12 +46,15 @@ const restaurantUrl =
     aria-label={tn('primaryAria')}
     transition:name="housing-nav-bar"
     transition:animate="none"
-    class="text-cream fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] transition-transform duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[100px] md:px-[50px] md:py-[30px]"
+    class:list={[
+      'fixed inset-x-0 top-0 z-30 flex h-[70px] items-center justify-between px-[14px] py-[20px] transition-transform duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:h-[100px] md:px-[50px] md:py-[30px]',
+      isLight ? 'text-ink' : 'text-cream',
+    ]}
   >
     <a
       href={localizedPath(locale, '/')}
       aria-label={tn('homeAria')}
-      class="flex h-[26px] items-center gap-[5px] md:h-[40px] md:gap-[10px]"
+      class="flex min-h-[44px] items-center gap-[5px] md:min-h-0 md:h-[40px] md:gap-[10px]"
       data-nav-close-trigger
     >
       <span class="relative block h-[26px] md:h-[40px]">
@@ -56,7 +65,10 @@ const restaurantUrl =
           width="317"
           height="107"
           decoding="async"
-          class="block h-full w-auto opacity-100 transition-opacity duration-500"
+          class:list={[
+            'block h-full w-auto transition-opacity duration-500',
+            isLight ? 'opacity-0' : 'opacity-100',
+          ]}
         />
         <img
           data-logo-dark
@@ -66,14 +78,17 @@ const restaurantUrl =
           width="317"
           height="107"
           decoding="async"
-          class="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500"
+          class:list={[
+            'pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500',
+            isLight ? 'opacity-100' : 'opacity-0',
+          ]}
         />
       </span>
     </a>
 
     <div
       data-nav-controls
-      class="flex items-center gap-[12px] md:gap-[20px]"
+      class="flex items-center gap-[8px] md:gap-[20px]"
     >
       <a
         href={restaurantUrl}
@@ -89,12 +104,12 @@ const restaurantUrl =
         class="hidden h-[14px] w-px bg-current opacity-30 md:block md:h-[16px]"
       ></span>
 
-      <div class="flex items-center gap-[6px]">
+      <div class="flex items-center gap-[2px]">
         {
           routing.locales.map((loc, i) => (
-            <span class="flex items-center gap-[6px]">
+            <span class="flex items-center gap-[2px]">
               {i > 0 ? (
-                <span aria-hidden="true" class="opacity-40">
+                <span aria-hidden="true" class="opacity-50">
                   /
                 </span>
               ) : null}
@@ -103,10 +118,10 @@ const restaurantUrl =
                 hreflang={loc}
                 aria-label={loc === 'fr' ? 'Français' : 'English'}
                 aria-current={loc === locale ? 'true' : undefined}
-                class={`cursor-pointer font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity lg:text-[14px] ${
+                class={`inline-flex min-h-[44px] min-w-[32px] cursor-pointer items-center justify-center px-[4px] font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity md:min-h-0 md:min-w-0 md:px-[2px] lg:text-[14px] ${
                   loc === locale
                     ? 'opacity-100'
-                    : 'opacity-50 hover:opacity-100'
+                    : 'opacity-80 hover:opacity-100'
                 }`}
               >
                 {loc}
@@ -124,7 +139,7 @@ const restaurantUrl =
       <a
         href={localizedPath(locale, '/book')}
         data-nav-close-trigger
-        class="flex items-center border border-current px-[11px] py-[7px] transition-colors duration-300 hover:bg-current/10 md:px-[16px] md:py-[9px]"
+        class="flex min-h-[44px] items-center border border-current px-[11px] py-[7px] transition-colors duration-300 hover:bg-current/10 md:min-h-0 md:px-[16px] md:py-[9px]"
       >
         <span
           class="font-sans text-[12px] leading-[12px] font-semibold tracking-[0.02em] uppercase lg:text-[14px]"
@@ -139,19 +154,19 @@ const restaurantUrl =
         aria-label={tn('openMenu')}
         aria-expanded="false"
         aria-controls="primary-menu"
-        class="relative h-[30px] w-[40px] cursor-pointer"
+        class="relative h-[44px] w-[44px] cursor-pointer"
       >
         <span
           data-bar-top
           aria-hidden="true"
           class="absolute block h-px origin-center bg-current"
-          style="left:9px;top:14.5px;width:22px;"
+          style="left:11px;top:21.5px;width:22px;"
         ></span>
         <span
           data-bar-bottom
           aria-hidden="true"
           class="absolute block h-px origin-center bg-current"
-          style="left:9px;top:14.5px;width:22px;"
+          style="left:11px;top:21.5px;width:22px;"
         ></span>
       </button>
     </div>
@@ -174,7 +189,7 @@ const restaurantUrl =
     aria-label={tn('siteNavAria')}
     aria-hidden="true"
     inert
-    class="bg-cream text-ink fixed inset-y-0 right-0 z-20 flex w-full max-w-[600px] translate-x-full flex-col items-center justify-center px-[30px] pt-[100px] pb-[50px] transition-transform duration-500 md:px-[50px] md:py-[50px]"
+    class="bg-cream text-ink fixed inset-y-0 right-0 z-20 flex w-full max-w-[600px] translate-x-full flex-col items-center justify-center overflow-y-auto px-[30px] pt-[100px] pb-[50px] transition-transform duration-500 md:px-[50px] md:py-[50px]"
   >
     <div
       class="flex h-full w-full max-w-[500px] flex-col items-center justify-between gap-[10px] md:gap-[10px]"

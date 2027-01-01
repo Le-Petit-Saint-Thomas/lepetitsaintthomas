@@ -10,11 +10,12 @@ import {
 const trimmedNonEmpty = Schema.String.pipe(
   Schema.check(Schema.isTrimmed()),
   Schema.check(Schema.isMinLength(1)),
-  Schema.check(Schema.isMaxLength(200))
+  Schema.check(Schema.isMaxLength(100))
 );
 
 const trimmedEmail = Schema.String.pipe(
   Schema.check(Schema.isTrimmed()),
+  Schema.check(Schema.isMaxLength(254)),
   Schema.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u))
 );
 
@@ -24,7 +25,14 @@ const trimmedMessage = Schema.String.pipe(
   Schema.check(Schema.isMaxLength(5000))
 );
 
-const optionalShortString = Schema.optional(
+const optionalPhone = Schema.optional(
+  Schema.String.pipe(
+    Schema.check(Schema.isTrimmed()),
+    Schema.check(Schema.isMaxLength(40))
+  )
+);
+
+const optionalTurnstileToken = Schema.optional(
   Schema.String.pipe(Schema.check(Schema.isMaxLength(2048)))
 );
 
@@ -33,8 +41,8 @@ export const ContactRequestSchema = Schema.Struct({
   firstName: trimmedNonEmpty,
   lastName: trimmedNonEmpty,
   message: trimmedMessage,
-  phone: optionalShortString,
-  turnstileToken: optionalShortString,
+  phone: optionalPhone,
+  turnstileToken: optionalTurnstileToken,
 });
 
 export type ContactRequest = typeof ContactRequestSchema.Type;

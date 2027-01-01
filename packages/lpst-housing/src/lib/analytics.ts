@@ -38,6 +38,8 @@ const resolveGaId = (): string | undefined => {
 
 export const GA_ID = resolveGaId();
 
+let analyticsGranted = false;
+
 const updateConsent = (analyticsStorage: 'granted' | 'denied') => {
   window.gtag?.('consent', 'update', { analytics_storage: analyticsStorage });
 };
@@ -65,9 +67,23 @@ export const enableAnalytics = () => {
     return;
   }
 
+  analyticsGranted = true;
   updateConsent('granted');
   loadGtag(measurementId);
   reportWebVitalsToGA4();
+};
+
+/** Record a soft-navigation page view during Astro View Transitions when consented. */
+export const trackPageView = () => {
+  if (!analyticsGranted || !window.__gaLoaded) {
+    return;
+  }
+
+  window.gtag?.('event', 'page_view', {
+    page_location: window.location.href,
+    page_path: `${window.location.pathname}${window.location.search}`,
+    page_title: document.title,
+  });
 };
 
 const clearGaCookies = () => {
@@ -82,6 +98,7 @@ const clearGaCookies = () => {
 
 /** Revoke analytics consent: tell Consent Mode to stop, then drop GA cookies. */
 export const disableAnalytics = () => {
+  analyticsGranted = false;
   const measurementId = resolveGaId();
 
   if (!measurementId) {
