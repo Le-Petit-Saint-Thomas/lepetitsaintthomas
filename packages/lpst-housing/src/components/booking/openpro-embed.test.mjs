@@ -251,3 +251,19 @@ test('BookingWidget initializes OpenPro with langue "uk" for EN and "fr" for FR'
   await assertBookingWidgetLangue('en', 'uk');
   await assertBookingWidgetLangue('fr', 'fr');
 });
+
+test('openpro.css collapses OpenPro 600px preload pop-in out of mobile layout', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.PopInAvant15\.Prechargement\s*\{[^}]*display:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.PopInAvant15:not\(\.os-overlay\)\s*\{[^}]*max-width:\s*100vw\s*!important/u
+  );
+});

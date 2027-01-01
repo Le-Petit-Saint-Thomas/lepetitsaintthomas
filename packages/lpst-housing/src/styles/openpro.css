@@ -953,6 +953,23 @@
   --os-btn-radius: 0px;
 }
 
+/* OpenPro mounts a hidden 600px preload container (.Prechargement) directly on
+   <body> with visibility:hidden + position:absolute; top:-2000px. Because it
+   remains in layout at 600px wide, mobile viewports (e.g. 390px) expand their
+   layout viewport to 600px and shove position:fixed chrome (nav bar, cookie
+   banner) off-screen. Remove it from layout while preloading and clamp any
+   non-overlay popup instance to 100vw. */
+.OsPanierPopIn.PopInAvant15.Prechargement {
+  display: none !important;
+  width: 0 !important;
+  max-width: 100vw !important;
+  overflow: hidden !important;
+}
+
+.OsPanierPopIn.PopInAvant15:not(.os-overlay) {
+  max-width: 100vw !important;
+}
+
 /* The suppléments modal: a full-screen cream sheet at EVERY viewport. */
 /* :not(.OverlayPlusInfo) — the "?" info popover shares .OsPanierPopIn.os-overlay
    but is a small contextual card, not the full supplements modal (styled below). */
