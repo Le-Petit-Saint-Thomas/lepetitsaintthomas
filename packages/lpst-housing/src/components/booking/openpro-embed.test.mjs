@@ -267,3 +267,149 @@ test('openpro.css collapses OpenPro 600px preload pop-in out of mobile layout', 
     /\.OsPanierPopIn\.PopInAvant15:not\(\.os-overlay\)\s*\{[^}]*max-width:\s*100vw\s*!important/u
   );
 });
+
+test('openpro.css covers modern supplements DOM, hides .Masque nodes, and avoids duplicate empty-day operators', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  assert.match(openproCss, /\.LigneSupplement\s*\{/u);
+  assert.match(
+    openproCss,
+    /\.BlocSupplement\s+\.Masque[\s\S]*?display:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OperateurJours:has\(\+\s*\.NbJours:empty\)[\s\S]*?display:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /body\s+\.OsPanierPopIn\.PopInAvant15\.Lock\s+\.close\s*\{/u
+  );
+});
+
+test('openpro.css localizes generated supplement labels for both FR and EN', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  for (const label of [
+    "'Obligatoire'",
+    "'En option'",
+    "'Sous-total suppléments'",
+    "'Total du séjour'",
+    "'Mandatory'",
+    "'Optional'",
+    "'Supplements subtotal'",
+    "'Stay total'",
+  ]) {
+    assert.ok(
+      openproCss.includes(label),
+      `openpro.css should define localized label ${label}`
+    );
+  }
+
+  assert.match(openproCss, /html\[lang='en'\]\s+\.OsPanierPopIn/u);
+  assert.match(openproCss, /\.OsPanierPopIn\.oslangue-uk/u);
+});
+
+test('openpro.css neutralizes .Attente select GIF leaks, disables both prev/next etat0 arrows, and aligns mobile breakpoint with globals.css', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+  const globalsCss = readFileSync(
+    path.join(srcRoot, 'styles/globals.css'),
+    'utf-8'
+  );
+
+  assert.match(globalsCss, /--breakpoint-md:\s*810px;/u);
+  assert.match(openproCss, /@media\s*\(max-width:\s*809px\)/u);
+  assert.doesNotMatch(openproCss, /@media\s*\(max-width:\s*767px\)/u);
+
+  assert.match(
+    openproCss,
+    /\.OsWrapSelect\.attente[\s\S]*?background-image:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsWrapSelect\.attente\s+select[\s\S]*?visibility:\s*visible\s*!important/u
+  );
+  assert.match(openproCss, /\.PlanningMoisPrec\.etat0/u);
+  assert.match(openproCss, /\.PlanningMoisSuiv\.etat0/u);
+  assert.match(
+    openproCss,
+    /\.BtnReserver\.BtnReserverExemple\s*\{[^}]*pointer-events:\s*none\s*!important/u
+  );
+});
+
+const createFakeLinkNode = (href) => ({
+  getAttribute: (name) => (name === 'href' ? href : null),
+  nodeType: 1,
+  tagName: 'LINK',
+});
+
+const createFakeDomNodeCtor = (appended, inserted) => ({
+  prototype: {
+    appendChild(node) {
+      appended.push(node);
+
+      return node;
+    },
+    insertBefore(node) {
+      inserted.push(node);
+
+      return node;
+    },
+  },
+});
+
+test('BaseLayout vendor CSS guard blocks OpenPro theme links while allowing app stylesheets', () => {
+  const layoutSource = readFileSync(
+    path.join(srcRoot, 'layouts/BaseLayout.astro'),
+    'utf-8'
+  );
+  const guardPattern =
+    /const openProVendorCssGuardScript = `(?<script>[\s\S]*?)`;/u;
+  const match = guardPattern.exec(layoutSource);
+  assert.ok(
+    match?.groups?.script,
+    'BaseLayout.astro should define openProVendorCssGuardScript'
+  );
+
+  const appended = [];
+  const inserted = [];
+  const fakeDomNode = createFakeDomNodeCtor(appended, inserted);
+
+  const sandbox = {
+    Node: fakeDomNode,
+    URL,
+    window: { location: { href: 'https://leclosdupetitsaintthomas.com/book' } },
+  };
+  const guardCode = match.groups.script.replaceAll(String.raw`\\`, '\\');
+  runInNewContext(guardCode, sandbox);
+
+  const target = {};
+  const vendorThemeLink = createFakeLinkNode(
+    'https://gadget.open-system.fr/widgets/themes/mbp-v2/api.min.css'
+  );
+  const loopbackWidgetLink = createFakeLinkNode(
+    'http://127.0.0.1:8080/widgets/custom.css'
+  );
+  const appLink = createFakeLinkNode('/_astro/BaseLayout.ByTc9cbB.css');
+
+  const callAppend = fakeDomNode.prototype['appendChild'];
+  const callInsert = fakeDomNode.prototype['insertBefore'];
+
+  callAppend.call(target, vendorThemeLink);
+  callInsert.call(target, loopbackWidgetLink, null);
+  callAppend.call(target, appLink);
+  callInsert.call(target, appLink, null);
+
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0], appLink);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0], appLink);
+});

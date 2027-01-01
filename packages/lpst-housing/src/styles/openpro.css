@@ -4,10 +4,12 @@
  *
  * OpenPro ships high-specificity selectors with !important everywhere, e.g.
  *   .api .OsDatePicker.OsDatePickerInline.ui-datepicker td.etat1 a   → (0,5,2)
- * To win we prepend `.lcst-booking-panel` (our React wrapper) and match the
- * full selector chain so we reach equal-or-higher specificity, also with
- * !important. Their JS rebuilds the DOM on month/date changes, so everything
- * is keyed off stable class names rather than transient nodes.
+ *   body .OsPanierPopIn.PopInAvant15 .BlocSupplement .Operation > * → (0,4,1)
+ * To win we prepend `.lcst-booking-panel` (our React wrapper) for inline widget
+ * rules and match or exceed OpenPro's full selector chain on body-mounted
+ * overlays, also with !important. Their JS rebuilds the DOM on month/date
+ * changes, so everything is keyed off stable class names rather than transient
+ * nodes.
  *
  * Imported from globals.css so it runs through the Tailwind v4 / lightningcss
  * pipeline (native CSS nesting is lowered for older browsers).
@@ -16,14 +18,26 @@
 .lcst-booking-panel {
   --lcst-ink: var(--color-ink, #170f0b);
   --lcst-ink-85: rgba(23, 15, 11, 0.85);
+  --lcst-ink-62: rgba(23, 15, 11, 0.62);
   --lcst-cream: var(--color-cream, #ede9e4);
   --lcst-cream-2: var(--color-cream-2, #e1d8cc);
-  --lcst-line: rgba(23, 15, 11, 0.15);
+  --lcst-line: rgba(23, 15, 11, 0.16);
+  --lcst-line-strong: rgba(23, 15, 11, 0.32);
   --lcst-font-body: var(--font-sans);
   --lcst-font-serif: var(--font-serif);
 
   font-family: var(--lcst-font-body);
   color: var(--lcst-ink);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Collapse jQuery UI's empty body-mounted floating datepicker stub so it never
+   adds stray width or white chrome below the footer. */
+#ui-datepicker-div.OsDatePicker:empty {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* ======================================================================
@@ -78,8 +92,9 @@
   flex: none !important;
   width: 100% !important;
   display: block !important;
-  padding: 24px 0 0 !important;
+  padding: 20px 0 0 !important;
   margin: 0 !important;
+  transition: opacity 0.2s ease !important;
 }
 
 .lcst-booking-panel
@@ -88,6 +103,7 @@
   .OsPlanning
   .OsPlanningForm {
   flex: none !important;
+  transition: opacity 0.2s ease !important;
 }
 
 .lcst-booking-panel .OsPlanning {
@@ -140,18 +156,14 @@
   justify-content: space-between !important;
   width: 100% !important;
   max-width: 100% !important;
-  padding: 0 0 16px !important;
+  padding: 0 0 18px !important;
   margin: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
 }
 
-/* The vendor mbp-v2 theme stylesheet (gadget CDN api.min.css) DOES load — it's
-   cross-origin so its rules can't be read from JS, but the browser still applies
-   them — and it paints the calendar header an opaque white at high specificity.
-   It arrives async, so on iOS Safari the header settles to white once it lands
-   (Chrome hadn't applied it during earlier inspection, hence "WebKit-only").
-   Re-assert transparency at the full vendor-chain specificity so we always win. */
+/* Re-assert transparency at full vendor-chain specificity so no async theme
+   sheet can ever paint the calendar header opaque white. */
 .lcst-booking-panel
   .OsProduit.api
   .OsProduitPlanning
@@ -174,13 +186,14 @@
   .OsPlanningDatePicker
   .PlanningEntete
   .PlanningMoisSuiv {
-  width: 28px !important;
-  height: 28px !important;
-  min-width: 28px !important;
-  max-width: 28px !important;
-  min-height: 28px !important;
-  max-height: 28px !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
   background: transparent !important;
+  background-image: none !important;
   border: 1px solid var(--lcst-line) !important;
   border-radius: 0 !important;
   cursor: pointer !important;
@@ -190,13 +203,28 @@
   padding: 0 !important;
   margin: 0 !important;
   text-decoration: none !important;
-  transition: border-color 0.2s !important;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease !important;
   box-sizing: border-box !important;
   flex-shrink: 0 !important;
   font-size: 0 !important;
   color: transparent !important;
 
   &:hover {
+    background-color: var(--lcst-ink) !important;
+    border-color: var(--lcst-ink) !important;
+  }
+
+  &:active {
+    background-color: var(--lcst-ink-85) !important;
+    border-color: var(--lcst-ink-85) !important;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lcst-ink) !important;
+    outline-offset: 2px !important;
     border-color: var(--lcst-ink) !important;
   }
 
@@ -211,29 +239,37 @@
     display: none !important;
   }
 
-  /* Our arrow glyph via ::after */
+  /* Our arrow glyph via ::after — flex-centered inside the square button */
   &::after {
-    font-size: 12px !important;
+    font-family: var(--lcst-font-body) !important;
+    font-size: 13px !important;
     color: var(--lcst-ink) !important;
-    line-height: 28px !important;
-    display: block !important;
-    text-align: center !important;
+    line-height: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     width: 100% !important;
     height: 100% !important;
+    transition: color 0.2s ease !important;
+  }
+
+  &:hover::after,
+  &:active::after {
+    color: var(--lcst-cream) !important;
   }
 }
 
 .lcst-booking-panel .PlanningEntete .PlanningMoisPrec {
   order: 1 !important;
   &::after {
-    content: '←' !important;
+    content: '\2190' !important;
   }
 }
 
 .lcst-booking-panel .PlanningEntete .PlanningMoisSuiv {
   order: 3 !important;
   &::after {
-    content: '→' !important;
+    content: '\2192' !important;
   }
 }
 
@@ -256,9 +292,22 @@
   height: 0 !important;
 }
 
-/* Disabled prev arrow (can't go before current month) */
-.lcst-booking-panel .PlanningEntete .PlanningMoisPrec.etat0 {
+/* Disabled prev/next arrows (can't go before first or past last open month).
+   Keep flex slot intact so the month heading stays centered. */
+.lcst-booking-panel .PlanningEntete .PlanningMoisPrec.etat0,
+.lcst-booking-panel .PlanningEntete .PlanningMoisSuiv.etat0,
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisPrec.etat0,
+.lcst-booking-panel
+  .api
+  .OsPlanningDatePicker
+  .PlanningEntete
+  .PlanningMoisSuiv.etat0 {
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
@@ -285,8 +334,10 @@
     background: none !important;
     background-image: none !important;
     border: none !important;
+    border-radius: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
+    width: auto !important;
 
     &::after,
     &::before {
@@ -326,10 +377,8 @@
   table-layout: fixed !important;
 }
 
-/* WebKit renders the table sections + rows with an opaque white background
-   (Chrome computes them transparent), producing a white band behind the
-   weekday header / month nav on iOS Safari. Force them transparent so the
-   cream page shows through. The `th` cells are already transparent below. */
+/* Force table sections + rows transparent so WebKit never paints a white band
+   behind the weekday header or month rows. */
 .lcst-booking-panel
   .OsDatePicker.OsDatePickerInline
   .ui-datepicker-calendar
@@ -346,18 +395,18 @@
   background-color: transparent !important;
 }
 
-/* Day-of-week headers */
+/* Day-of-week headers — WCAG AA secondary ink on cream */
 .lcst-booking-panel
   .OsDatePicker.OsDatePickerInline
   .ui-datepicker-calendar
   th {
   font-size: 10px !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.12em !important;
-  color: rgba(23, 15, 11, 0.3) !important;
+  letter-spacing: 0.14em !important;
+  color: var(--lcst-ink-62) !important;
   font-weight: 500 !important;
   font-family: var(--lcst-font-body) !important;
-  padding: 6px 0 10px !important;
+  padding: 6px 0 12px !important;
   background: transparent !important;
   border: none !important;
   text-align: center !important;
@@ -365,7 +414,7 @@
 
 /* All cells — transparent */
 .lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td {
-  padding: 1px !important;
+  padding: 2px 1px !important;
   border: none !important;
   text-align: center !important;
   background: transparent !important;
@@ -376,25 +425,27 @@
   }
 }
 
-/* Base style for every date link + disabled span (square cells) */
+/* Base style for every date link + disabled span (sharp square cells) */
 .lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a,
 .lcst-booking-panel
   .api
   .OsDatePicker.OsDatePickerInline.ui-datepicker
   td
   span {
+  position: relative !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 36px !important;
-  height: 36px !important;
+  width: 40px !important;
+  height: 40px !important;
   margin: 0 auto !important;
   border-radius: 0 !important;
   border: 1px solid transparent !important;
   background: transparent !important;
   background-image: none !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-family: var(--lcst-font-body) !important;
+  font-variant-numeric: tabular-nums !important;
   color: var(--lcst-ink) !important;
   text-decoration: none !important;
   padding: 0 !important;
@@ -402,8 +453,17 @@
 }
 
 .lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a {
-  transition: all 0.15s !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease !important;
   opacity: 1 !important;
+
+  &:focus-visible {
+    outline: 2px solid var(--lcst-ink) !important;
+    outline-offset: 2px !important;
+    z-index: 1 !important;
+  }
 }
 
 .lcst-booking-panel
@@ -411,10 +471,10 @@
   .OsDatePicker.OsDatePickerInline.ui-datepicker
   td
   span {
-  opacity: 0.2 !important;
+  opacity: 0.28 !important;
 }
 
-/* Hover on any available date — show border */
+/* Hover on any interactive date */
 .lcst-booking-panel
   .api
   .OsDatePicker.OsDatePickerInline.ui-datepicker
@@ -425,7 +485,7 @@
   color: var(--lcst-ink) !important;
 }
 
-/* etat0: unavailable → very faded + strikethrough */
+/* etat0: unavailable → muted + strikethrough */
 .lcst-booking-panel
   .api
   .OsDatePicker.OsDatePickerInline.ui-datepicker
@@ -443,12 +503,12 @@
   span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
-  opacity: 0.18 !important;
+  opacity: 0.28 !important;
   border-color: transparent !important;
   text-decoration: line-through !important;
 }
 
-/* etat1 / dispo: available → full opacity, semibold */
+/* etat1 / dispo: available → crisp full opacity */
 .lcst-booking-panel
   .api
   .OsDatePicker.OsDatePickerInline.ui-datepicker
@@ -462,7 +522,7 @@
   background: transparent !important;
   color: var(--lcst-ink) !important;
   opacity: 1 !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
 }
 
 .lcst-booking-panel
@@ -475,10 +535,46 @@
   .OsDatePicker.OsDatePickerInline.ui-datepicker
   td.DatepickerDateDispo
   a:hover {
-  background: rgba(225, 216, 204, 0.5) !important;
+  background: rgba(225, 216, 204, 0.7) !important;
   border-color: var(--lcst-ink) !important;
   color: var(--lcst-ink) !important;
   opacity: 1 !important;
+}
+
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.etat1
+  a:active,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.DatepickerDateDispo
+  a:active {
+  background: var(--lcst-ink-85) !important;
+  border-color: var(--lcst-ink-85) !important;
+  color: var(--lcst-cream) !important;
+}
+
+/* Today marker — quiet hairline tick at the bottom of today's square */
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-datepicker-today
+  a::after,
+.lcst-booking-panel
+  .api
+  .OsDatePicker.OsDatePickerInline.ui-datepicker
+  td.ui-datepicker-today
+  span::after {
+  content: '' !important;
+  position: absolute !important;
+  bottom: 5px !important;
+  left: 50% !important;
+  width: 10px !important;
+  height: 1px !important;
+  transform: translateX(-50%) !important;
+  background-color: currentColor !important;
 }
 
 /* Selected day (current-day / en-cours) — filled ink square, cream text */
@@ -543,8 +639,7 @@
   border: 1px solid var(--lcst-ink) !important;
   border-radius: 0 !important;
   opacity: 1 !important;
-  width: 36px !important;
-  height: 36px !important;
+  font-weight: 500 !important;
 }
 
 /* etat1 available-but-not-an-arrival-day (disabled span) — medium opacity */
@@ -555,11 +650,11 @@
   span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
-  opacity: 0.4 !important;
-  font-weight: 500 !important;
+  opacity: 0.48 !important;
+  font-weight: 400 !important;
 }
 
-/* etat2 / past / generic-disabled / closed / full → faded, no vendor red */
+/* etat2 / past / generic-disabled / closed / full → muted, no vendor red */
 .lcst-booking-panel
   .api
   .OsDatePicker.OsDatePickerInline.ui-datepicker
@@ -587,11 +682,11 @@
   span {
   background: transparent !important;
   color: var(--lcst-ink) !important;
-  opacity: 0.16 !important;
+  opacity: 0.24 !important;
 }
 
 /* ======================================================================
-   Form — arrival/duration/capacity selects, price, reserve button
+   Form — arrival summary, duration/capacity selects, price, reserve button
    ====================================================================== */
 .lcst-booking-panel
   .OsProduit.api
@@ -599,24 +694,22 @@
   .OsPlanning
   .OsPlanningForm {
   display: flex !important;
-  /* Declare direction explicitly: the vendor mbp-v2 theme's mobile media query
-     flips this form to `flex-direction: column`, and because we never set it
-     ourselves it used to win unopposed on WebKit — turning our row-oriented
-     `align-items: flex-end` into a right-align and the children's `flex: 1 1 140px`
-     basis into a 140px-tall row each (→ a 800px+ right-shoved stack). Lock row
-     here; the mobile @media block below re-declares a clean column on purpose. */
+  /* Lock row direction explicitly so no vendor media query can flip the form
+     behind our back; the mobile @media block below re-declares column cleanly. */
   flex-direction: row !important;
   flex-wrap: wrap !important;
-  align-items: flex-end !important;
+  align-items: center !important;
   gap: 16px !important;
   width: 100% !important;
   margin: 0 !important;
-  padding: 24px 0 0 !important;
+  padding: 20px 0 0 !important;
   border: none !important;
 }
 
-/* Loading state: OpenPro adds .Attente while re-fetching after a date change.
-   Its ::after overlay (absolute, z-index) blocks all clicks — neutralise it. */
+/* Loading state: OpenPro adds .Attente while re-fetching after a date change,
+   and .OsWrapSelect.attente on selects (vendor inline <style> swaps in a legacy
+   GIF spinner and sets `select { visibility: hidden }`). Keep controls visible
+   and calmly dimmed with zero layout jump and zero vendor GIFs. */
 .lcst-booking-panel
   .OsProduit.api
   .OsProduitPlanning
@@ -627,9 +720,10 @@
   .OsProduitPlanning
   .OsPlanning
   .OsPlanningForm.Attente {
-  opacity: 0.5 !important;
+  opacity: 0.52 !important;
   background: transparent !important;
   min-height: 0 !important;
+  pointer-events: none !important;
 }
 
 .lcst-booking-panel
@@ -648,6 +742,50 @@
   pointer-events: none !important;
 }
 
+.lcst-booking-panel .OsWrapSelect.attente,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .OsWrapSelect.attente {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+.lcst-booking-panel .OsWrapSelect.attente select,
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  .OsWrapSelect.attente
+  select {
+  visibility: visible !important;
+  opacity: 0.45 !important;
+  pointer-events: none !important;
+}
+
+/* Arrival date readout (.FormBox without .Prix) — dedicated full-width header
+   row separated from the calendar by a crisp hairline so the duration/capacity
+   selects and price get generous breathing room below without truncating. */
+.lcst-booking-panel
+  .OsProduit.api
+  .OsProduitPlanning
+  .OsPlanningForm
+  > .FormBox:not(.Prix) {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 20px 0 2px !important;
+  border-top: 1px solid var(--lcst-line) !important;
+  font-family: var(--lcst-font-serif) !important;
+  font-size: 22px !important;
+  line-height: 1.2 !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  color: var(--lcst-ink) !important;
+  text-align: left !important;
+}
+
 /* Each labelled control block */
 .lcst-booking-panel
   .OsProduit.api
@@ -664,7 +802,7 @@
   .OsProduitPlanning
   .OsPlanningForm
   .ChoixArrivee {
-  flex: 1 1 140px !important;
+  flex: 1 1 180px !important;
   min-width: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -680,7 +818,7 @@
   font-weight: 500 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.14em !important;
-  color: rgba(23, 15, 11, 0.5) !important;
+  color: var(--lcst-ink-62) !important;
   margin: 0 0 8px !important;
 }
 
@@ -700,6 +838,7 @@
   background: none !important;
   background-image: none !important;
   border: none !important;
+  border-radius: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
   position: static !important;
@@ -712,39 +851,50 @@
   }
 }
 
-/* All selects */
+/* All selects — 44px touch height, sharp editorial hairline border & chevron */
 .lcst-booking-panel .OsProduit.api .OsPlanningForm select {
   width: 100% !important;
-  height: 42px !important;
+  height: 44px !important;
   background-color: var(--lcst-cream) !important;
-  border: 1px solid var(--lcst-line) !important;
+  border: 1px solid rgba(23, 15, 11, 0.22) !important;
   border-radius: 0 !important;
   color: var(--lcst-ink) !important;
   font-family: var(--lcst-font-body) !important;
-  font-size: 12px !important;
-  line-height: 1 !important;
-  padding: 0 32px 0 12px !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.2 !important;
+  padding: 0 36px 0 14px !important;
   appearance: none !important;
   -webkit-appearance: none !important;
   cursor: pointer !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath fill='%23170f0b' d='M4 5L0 0h8z'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23170f0b' stroke-width='1.2' stroke-linecap='square'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
-  background-position: right 12px center !important;
+  background-position: right 14px center !important;
   outline: none !important;
   text-overflow: ellipsis !important;
   vertical-align: middle !important;
+  transition: border-color 0.2s ease !important;
 
-  &:focus {
+  &:hover {
+    border-color: rgba(23, 15, 11, 0.55) !important;
+  }
+
+  &:focus-visible {
     border-color: var(--lcst-ink) !important;
+    outline: 2px solid var(--lcst-ink) !important;
+    outline-offset: 2px !important;
   }
 }
 
-/* Price — serif, right-aligned, fills remaining row width */
+/* Price — serif, right-aligned, crisp tabular numerals */
 .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix {
   margin-left: auto !important;
+  padding: 0 0 0 12px !important;
   text-align: right !important;
   width: auto !important;
   flex: 0 0 auto !important;
+  white-space: nowrap !important;
 
   & .PrixLabel,
   & .InfoSupp,
@@ -752,10 +902,12 @@
     display: block !important;
     font-family: var(--lcst-font-body) !important;
     font-size: 10px !important;
+    font-weight: 500 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.14em !important;
-    color: rgba(23, 15, 11, 0.45) !important;
+    color: var(--lcst-ink-62) !important;
     float: none !important;
+    line-height: 1.3 !important;
   }
 
   & .PrixValeur {
@@ -778,12 +930,15 @@
   & .Entiere,
   & .osw-montant-partie-entiere {
     font-family: var(--lcst-font-serif) !important;
-    font-size: 1.6rem !important;
+    font-size: 28px !important;
+    line-height: 1.05 !important;
+    font-variant-numeric: tabular-nums !important;
     color: var(--lcst-ink) !important;
   }
 
   & .Decimale {
-    font-size: 0.9rem !important;
+    font-family: var(--lcst-font-serif) !important;
+    font-size: 16px !important;
   }
 
   & .Decimale00 {
@@ -793,7 +948,7 @@
   & .SymboleMonnaie,
   & .osw-montant-symbole-monnaie {
     font-family: var(--lcst-font-serif) !important;
-    font-size: 1.1rem !important;
+    font-size: 20px !important;
   }
 }
 
@@ -823,26 +978,71 @@
   cursor: pointer !important;
   text-align: center !important;
   text-decoration: none !important;
-  transition: background-color 0.2s ease !important;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease !important;
 
   &:hover {
     background-color: var(--lcst-ink-85) !important;
     color: var(--lcst-cream) !important;
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--lcst-ink) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+/* Pre-selection placeholder CTA: before a date is picked, clicking
+   .BtnReserverExemple does nothing. Render a quiet disabled hairline outline
+   so it only activates into solid ink once an arrival date is selected. */
+.lcst-booking-panel
+  .OsProduit.api
+  .OsPlanningForm
+  .BtnReserver.BtnReserverExemple {
+  background-color: transparent !important;
+  color: rgba(23, 15, 11, 0.38) !important;
+  border-color: rgba(23, 15, 11, 0.18) !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
 }
 
 /* ======================================================================
-   Mobile (≤ md): single-column form stack
-   ----------------------------------------------------------------------
-   On phones the booking panel is ~370px wide — too narrow for the desktop
-   horizontal field row. The vendor theme already switches to a column here,
-   but our desktop overrides (align-items:flex-end, flex:1 1 140px, price
-   margin-left:auto) were written for a ROW and break in a column (everything
-   right-aligned, each field 140px tall, ~800px form). Re-declare the column
-   ourselves with the correct cross-axis behaviour: full-width, left-aligned,
-   content-height fields. Matches the site's Tailwind `md` (768px) breakpoint.
+   Mobile (≤ 809px, matching Tailwind --breakpoint-md: 810px):
+   single-column form stack + larger calendar tap targets
    ====================================================================== */
-@media (max-width: 767px) {
+@media (max-width: 809px) {
+  .lcst-booking-panel .PlanningEntete .PlanningMoisPrec,
+  .lcst-booking-panel .PlanningEntete .PlanningMoisSuiv,
+  .lcst-booking-panel
+    .api
+    .OsPlanningDatePicker
+    .PlanningEntete
+    .PlanningMoisPrec,
+  .lcst-booking-panel
+    .api
+    .OsPlanningDatePicker
+    .PlanningEntete
+    .PlanningMoisSuiv {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+  }
+
+  .lcst-booking-panel .api .OsDatePicker.OsDatePickerInline.ui-datepicker td a,
+  .lcst-booking-panel
+    .api
+    .OsDatePicker.OsDatePickerInline.ui-datepicker
+    td
+    span {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
   .lcst-booking-panel
     .OsProduit.api
     .OsProduitPlanning
@@ -852,11 +1052,21 @@
     flex-direction: column !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 18px !important;
+    gap: 14px !important;
+  }
+
+  .lcst-booking-panel
+    .OsProduit.api
+    .OsProduitPlanning
+    .OsPlanningForm
+    > .FormBox:not(.Prix) {
+    flex: 0 0 auto !important;
+    font-size: 20px !important;
+    padding: 18px 0 4px !important;
   }
 
   /* Each labelled field → a full-width, content-height block (kills the
-     140px flex-basis that became a tall row in column mode). */
+     180px flex-basis that became a tall row in column mode). */
   .lcst-booking-panel
     .OsProduit.api
     .OsProduitPlanning
@@ -883,12 +1093,20 @@
     text-align: left !important;
   }
 
-  /* Price → full-width left-aligned block (drop the auto left-margin that
-     shoved it to the cross-end / right in column mode). */
+  /* Price → clean horizontal summary row (label left, serif price right) */
   .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix {
     flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
     width: 100% !important;
     margin-left: 0 !important;
+    padding: 10px 0 2px !important;
+    border-top: 1px solid var(--lcst-line) !important;
+    text-align: right !important;
+  }
+
+  .lcst-booking-panel .OsProduit.api .OsPlanningForm .FormBox.Prix .PrixLabel {
     text-align: left !important;
   }
 
@@ -905,32 +1123,19 @@
     .OsPlanningForm
     .FormBox.Prix
     .osw-prix-std {
-    text-align: left !important;
+    text-align: right !important;
   }
 }
 
 /* ======================================================================
-   Popup overlays (supplements modal + cart/panier).
+   Popup overlays (supplements modal + "?" info popover).
    OpenPro mounts these at <body> level — OUTSIDE .lcst-booking-panel — so they
-   can't be scoped to it. We therefore scope to OpenPro's OWN vendor-namespaced
-   roots only (the Os and osw- prefixes), never bare substrings like "panier", so
-   nothing leaks onto unrelated app elements; the descendant Bloc-/Table- rules
-   below are always nested under .OsPanierPopIn. Colours/fonts use the GLOBAL
-   design tokens (--color-dash and --font-dash), since the panel-scoped --lcst-
-   vars don't reach out here.
+   can't be scoped to it. We scope strictly to OpenPro's vendor-namespaced roots
+   (.OsPanierPopIn, .osw-popup, .OsPopup, .os-overlay-mask), never bare words.
+   Colours/fonts use the global design tokens (--color-*, --font-*).
    ====================================================================== */
 
-/* Backdrop — soften the vendor's solid black to a warm ink veil, and PIN it:
-   the vendor sizes the mask via runtime inline styles (a bare .os-overlay-mask
-   computes position:static; height:0), so if that JS sizing lags, the backdrop
-   vanishes and the page shows through behind the popup. */
-/* touch-action:none swallows drags that START on the mask itself: it's a
-   position:fixed, non-scrollable element, so overscroll-behavior can't contain a
-   gesture it has no scroll of its own to absorb. The mask is deliberately EXCLUDED
-   from Lenis's `prevent` predicate (see SmoothScrollProvider), so while a popup is
-   open lenis.stop() also preventDefaults a backdrop drag at the engine level
-   (Lenis binds touch with {passive:false}); touch-action:none is the browser-level
-   belt that stops the pan before it can ever become a page scroll. */
+/* Backdrop — warm ink veil, pinned fixed to prevent JS sizing lag */
 .os-overlay-mask {
   position: fixed !important;
   inset: 0 !important;
@@ -942,23 +1147,27 @@
 
 /* Baseline for any OpenPro popup type. */
 .OsPanierPopIn,
+.OsPanierPopIn.PopInAvant15,
 .osw-popup,
 .OsPopup,
 [class*='OsPopup'],
 [class*='osw-popup'] {
   font-family: var(--font-sans) !important;
   color: var(--color-ink, #170f0b) !important;
+  box-sizing: border-box !important;
   --os-btn-primary: var(--color-ink, #170f0b);
   --os-btn-primary-hover: rgba(23, 15, 11, 0.85);
   --os-btn-radius: 0px;
 }
 
-/* OpenPro mounts a hidden 600px preload container (.Prechargement) directly on
-   <body> with visibility:hidden + position:absolute; top:-2000px. Because it
-   remains in layout at 600px wide, mobile viewports (e.g. 390px) expand their
-   layout viewport to 600px and shove position:fixed chrome (nav bar, cookie
-   banner) off-screen. Remove it from layout while preloading and clamp any
-   non-overlay popup instance to 100vw. */
+.OsPanierPopIn *,
+.OsPanierPopIn *::before,
+.OsPanierPopIn *::after {
+  box-sizing: border-box !important;
+}
+
+/* Collapse OpenPro's hidden 600px preload container (.Prechargement) out of
+   layout so mobile viewports never expand to 600px. */
 .OsPanierPopIn.PopInAvant15.Prechargement {
   display: none !important;
   width: 0 !important;
@@ -971,18 +1180,8 @@
 }
 
 /* The suppléments modal: a full-screen cream sheet at EVERY viewport. */
-/* :not(.OverlayPlusInfo) — the "?" info popover shares .OsPanierPopIn.os-overlay
-   but is a small contextual card, not the full supplements modal (styled below). */
-/* Full-screen (inset:0) rather than a centred card, on purpose:
-   - no centring math → immune to the device-emulation innerWidth artifact
-     (left:50% resolves against innerWidth, which emulation misreports; the
-     vw-based width math doesn't — the two used to disagree → off-centre);
-   - the readable content lives in a centred ≤600px column (.BlocPage below),
-     so a 4-row list never sprawls across a 1440px screen;
-   - flex-region layout: the panel itself NEVER scrolls. Only .BlocSupplement
-     scrolls (its scrollbar runs mid-screen, never beside the corner ×); the
-     title and the totals+Continuer footer stay pinned and always visible. */
-.OsPanierPopIn.os-overlay:not(.OverlayPlusInfo) {
+.OsPanierPopIn.os-overlay:not(.OverlayPlusInfo),
+.OsPanierPopIn.PopInAvant15.os-overlay:not(.OverlayPlusInfo) {
   position: fixed !important;
   inset: 0 !important;
   left: 0 !important;
@@ -991,102 +1190,97 @@
   width: 100vw !important;
   max-width: none !important;
   height: 100vh !important;
-  height: 100dvh !important; /* iOS: dvh excludes the Safari toolbar so the
-                                pinned footer (Continuer) stays reachable */
+  height: 100dvh !important;
   max-height: none !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
-  overflow: hidden !important; /* the regions manage their own scroll */
+  overflow: hidden !important;
   padding: 0 !important;
   background-color: var(--color-cream, #ede9e4) !important;
   border: none !important;
   border-radius: 0 !important;
-  box-shadow: none !important; /* brand has no ambient shadows; the ink veil separates */
+  box-shadow: none !important;
 }
 
-/* "?" info popover — a small centred card (pinned title header + scrolling body). */
-/* Centre on vw/dvh, NOT left:50%/top:50%: for a position:fixed element the
-   %-offsets resolve against window.innerWidth/Height, which Chrome's device
-   emulation misreports (e.g. 600 while 100vw correctly reads 390) — % and vw
-   disagree and the card lands off-centre. On real devices vw == %, so no-op. */
-/* Flex-region like the modal: the card itself NEVER scrolls (overflow:hidden);
-   .OverlayLibelle is a pinned header that holds the close ×, and
-   .OverlayDescription is the ONLY scroller — a LONG description must scroll
-   inside the body, never carry the corner close away with it. */
-.OsPanierPopIn.OverlayPlusInfo {
+/* "?" info popover — a centred editorial card (pinned title + scrolling body). */
+.OsPanierPopIn.OverlayPlusInfo,
+.OsPanierPopIn.PopInAvant15.OverlayPlusInfo {
   position: fixed !important;
   left: 50vw !important;
   top: 50vh !important;
   top: 50dvh !important;
   transform: translate(-50%, -50%) !important;
-  width: min(400px, calc(100vw - 32px)) !important;
-  max-width: min(400px, calc(100vw - 32px)) !important;
+  width: min(420px, calc(100vw - 32px)) !important;
+  max-width: min(420px, calc(100vw - 32px)) !important;
   height: auto !important;
   max-height: 82vh !important;
-  max-height: 82dvh !important; /* iOS toolbar-safe height */
+  max-height: 82dvh !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
   padding: 0 !important;
   background-color: var(--color-cream, #ede9e4) !important;
-  border: 1px solid rgba(23, 15, 11, 0.15) !important;
+  border: 1px solid rgba(23, 15, 11, 0.18) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
-.OsPanierPopIn.OverlayPlusInfo .OverlayLibelle {
+
+.OsPanierPopIn.OverlayPlusInfo .OverlayLibelle,
+.OsPanierPopIn.PopInAvant15.OverlayPlusInfo .OverlayLibelle {
   flex: 0 0 auto !important;
   font-family: var(--font-serif) !important;
-  font-size: 21px !important;
+  font-size: 22px !important;
   font-weight: 400 !important;
   line-height: 1.15 !important;
   color: var(--color-ink, #170f0b) !important;
   margin: 0 !important;
-  padding: 22px 56px 14px 26px !important; /* right padding clears the corner × */
+  padding: 20px 60px 14px 24px !important;
   border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
   overflow-wrap: anywhere !important;
 }
-.OsPanierPopIn.OverlayPlusInfo .OverlayDescription {
+
+.OsPanierPopIn.OverlayPlusInfo .OverlayDescription,
+.OsPanierPopIn.PopInAvant15.OverlayPlusInfo .OverlayDescription {
   flex: 1 1 auto !important;
-  min-height: 0 !important; /* load-bearing: lets this flex child shrink below its
-                               content height so IT scrolls instead of growing */
+  min-height: 0 !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch !important;
-  padding: 16px 26px 24px !important;
+  margin: 0 !important;
+  padding: 16px 24px 24px !important;
   font-family: var(--font-sans) !important;
   font-size: 13px !important;
   line-height: 1.65 !important;
   letter-spacing: -0.01em !important;
-  color: rgba(23, 15, 11, 0.78) !important;
-  white-space: pre-line !important; /* keep the vendor's line breaks (item lists) */
+  color: rgba(23, 15, 11, 0.8) !important;
+  white-space: pre-line !important;
   overflow-wrap: anywhere !important;
 }
-/* The popover close: pinned in its own card corner at every viewport. This
-   (0,3,0) selector beats the modal close's mobile env-floor rule at (0,2,0),
-   so the popover never inherits the full-screen sheet's 54px offset. */
-.OsPanierPopIn.OverlayPlusInfo .close {
+
+/* Popover close button — pinned inside card corner, beats modal mobile floor
+   and beats vendor .PopInAvant15.Lock .close. */
+.OsPanierPopIn.OverlayPlusInfo .close,
+.OsPanierPopIn.PopInAvant15.Lock.OverlayPlusInfo .close {
   position: absolute !important;
   top: 14px !important;
   right: 14px !important;
-  width: 32px !important;
-  height: 32px !important;
+  width: 34px !important;
+  height: 34px !important;
 }
 
-/* Supplements modal internals (always under .OsPanierPopIn → safely scoped). */
+/* ======================================================================
+   Supplements modal internals (always under .OsPanierPopIn)
+   ====================================================================== */
 .OsPanierPopIn {
-  /* The readable column inside the full-screen sheet: centred, ≤600px.
-     flex:0 1 auto + margin:auto centres a SHORT list in the viewport;
-     max-height:100% makes a LONG list fill the screen and hand the overflow
-     down to .BlocSupplement. (Only the modal has a .BlocPage — the popover
-     doesn't, so this can live on the shared root.) */
+  /* Centred readable column (≤640px) inside the full-screen cream sheet. */
   & .BlocPage {
     display: flex !important;
     flex-direction: column !important;
     flex: 0 1 auto !important;
     width: 100% !important;
-    max-width: 600px !important;
+    max-width: 640px !important;
     margin: auto !important;
     max-height: 100% !important;
     min-height: 0 !important;
@@ -1094,9 +1288,7 @@
     background: transparent !important;
   }
 
-  /* Propagate the height constraint down the vendor chain — EVERY level needs
-     flex + min-height:0, or it never reaches the scroller and .BlocSupplement
-     just grows past the screen instead of scrolling. */
+  /* Propagate height constraint down every wrapper so only .BlocSupplement scrolls. */
   & .BlocContenu,
   & .BlocProduits,
   & .BlocProduit {
@@ -1104,19 +1296,16 @@
     flex-direction: column !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
+    width: 100% !important;
   }
 
-  /* Close button (modal: <a class="close"><span>Fermer</span></a>; popover:
-     <a class="close">X</a> with a literal "X" text node): drop the vendor icon,
-     render a SHARP SQUARE ink chip — the site is 0-radius everywhere, a circle
-     reads off-brand. Cream-filled (not transparent) so the × stays legible
-     whatever scrolls underneath; inverts to ink on hover. */
+  /* Close button — sharp square chip, inverts to ink on hover. */
   & .close {
     position: absolute !important;
-    top: 18px !important;
-    right: 18px !important;
-    width: 34px !important;
-    height: 34px !important;
+    top: 20px !important;
+    right: 20px !important;
+    width: 36px !important;
+    height: 36px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1124,16 +1313,12 @@
     background-image: none !important;
     border: 1px solid rgba(23, 15, 11, 0.3) !important;
     border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
     text-decoration: none !important;
-    font-size: 0 !important; /* hide any literal close text ("Fermer"/"X"); the ::before "×" shows */
+    font-size: 0 !important;
     cursor: pointer !important;
     z-index: 5 !important;
-    /* The four properties the vendor mbp-v2 theme sets that we'd otherwise
-       leave unopposed (its all-!important rule turns the close into a
-       full-width bar pulled above the panel via translate(0,-100%) with the
-       label yanked off-screen by text-indent). The theme links are dropped by
-       the layout's vendor-css guard; these keep the chip intact even if a
-       theme sheet ever slips through. */
     transform: none !important;
     text-indent: 0 !important;
     opacity: 1 !important;
@@ -1162,6 +1347,7 @@
     content: '\00d7' !important;
     font-family: var(--font-sans) !important;
     font-size: 20px !important;
+    font-weight: 400 !important;
     line-height: 1 !important;
     color: var(--color-ink, #170f0b) !important;
     transition: color 0.2s ease !important;
@@ -1170,43 +1356,135 @@
     color: var(--color-cream, #ede9e4) !important;
   }
 
-  /* Pinned header region — holds its ground while the list scrolls below. */
+  /* Pinned modal header */
   & .BlocTitre {
     flex: 0 0 auto !important;
     font-family: var(--font-serif) !important;
+    font-weight: 400 !important;
     color: var(--color-ink, #170f0b) !important;
-    font-size: 26px !important;
+    font-size: 32px !important;
     line-height: 1.05 !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    padding: 0 48px 16px 0 !important; /* right padding clears the corner × */
-    margin: 0 0 4px !important;
-    border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
+    padding: 0 48px 18px 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.16) !important;
     overflow-wrap: anywhere !important;
   }
 
-  /* THE one and only scroller in the modal. Its scrollbar runs mid-screen —
-     never beside the corner × (the old WebKit close-clip) — and the totals +
-     Continuer below stay pinned and always visible. */
+  /* Single internal scroller for the supplements list */
   & .BlocSupplement {
     flex: 1 1 auto !important;
-    min-height: 0 !important; /* load-bearing: allows shrinking below content height */
+    min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    overscroll-behavior: contain !important; /* iOS honors this on a genuinely
-                                                scrollable element — no chaining
-                                                to the page at the list's edges */
+    overscroll-behavior: contain !important;
     -webkit-overflow-scrolling: touch !important;
+    padding: 4px 0 !important;
   }
 
-  /* Each supplement is a one-row <table>: [Libelle] ........ [Operation].
-     Flatten the table to flex so the breakdown stays on one line, and reverse
-     the Operation row (vendor floats its children right → DOM order is reversed)
-     so it reads "unit € × jours × qty = total" left-to-right. */
+  /* Hide vendor-masked elements cleanly across both modern and legacy popups */
+  & .BlocSupplement .Masque,
+  & .BlocSupplement.SansNbJours .OperateurJours,
+  & .BlocSupplement.SansNbJours .NbJours {
+    display: none !important;
+  }
+  & .BlocSupplement .Invisible {
+    visibility: hidden !important;
+  }
+
+  /* Modern OpenPro DOM: .GroupeSupplement > .LigneSupplement > .Libelle + .Operation */
+  & .GroupeSupplement {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  & .GroupeSupplementOptionnel {
+    margin-top: 24px !important;
+  }
+
+  /* "En option" / "Optional" section label before optional supplements */
+  & .GroupeSupplementOptionnel::before,
+  & .SupplementObligatoire + .SupplementOptionnel::before {
+    content: 'En option' !important;
+    display: block !important;
+    padding: 0 0 8px !important;
+    font-family: var(--font-sans) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.14em !important;
+    color: rgba(23, 15, 11, 0.62) !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.16) !important;
+  }
+
+  & .LigneSupplement {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 14px 0 !important;
+    margin: 0 !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.14) !important;
+  }
+
+  & .LigneSupplement .Libelle {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-family: var(--font-sans) !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+    letter-spacing: -0.02em !important;
+    color: var(--color-ink, #170f0b) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  /* Modern .Operation children are in natural left-to-right order:
+     [Prix] [×] [NbJours] [×] [Quantite] [NbPers] [Total] */
+  & .LigneSupplement .Operation {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: 1.2 !important;
+  }
+
+  & .LigneSupplement .Operation > .Operateur:empty,
+  & .LigneSupplement .Operation > .OperateurJours:has(+ .NbJours:empty),
+  & .LigneSupplement .Operation > .NbJours:empty,
+  & .LigneSupplement .Operation > .NbPers:empty {
+    display: none !important;
+  }
+
+  & .GroupeSupplement:last-child .LigneSupplement:last-child,
+  & .TableSupplement:last-child {
+    border-bottom: none !important;
+  }
+
+  & .LigneSupplement .Operation > .NbJours:empty::after {
+    content: none !important;
+    display: none !important;
+  }
+
+  /* Legacy OpenPro table fallback (.TableSupplement > tr > td.Libelle / td.Operation) */
   & .TableSupplement {
     display: block !important;
     width: 100% !important;
-    border-bottom: 1px solid rgba(23, 15, 11, 0.15) !important;
+    border-bottom: 1px solid rgba(23, 15, 11, 0.14) !important;
   }
   & .TableSupplement tbody {
     display: block !important;
@@ -1219,48 +1497,38 @@
     gap: 16px !important;
     width: 100% !important;
   }
-
   & td.Libelle {
     flex: 1 1 auto !important;
     font-family: var(--font-sans) !important;
     font-size: 14px !important;
     line-height: 1.4 !important;
-    letter-spacing: -0.04em !important; /* the site's body-copy recipe */
+    letter-spacing: -0.02em !important;
     color: var(--color-ink, #170f0b) !important;
     padding: 14px 0 !important;
-    text-align: left !important; /* vendor centres short labels */
+    text-align: left !important;
     overflow-wrap: anywhere !important;
   }
-
   & td.Operation {
     flex: 0 0 auto !important;
-    min-width: clamp(
-      200px,
-      38%,
-      260px
-    ) !important; /* steady price column —
-                                       totals stop jittering as quantities change */
+    min-width: clamp(200px, 38%, 260px) !important;
     display: flex !important;
     flex-direction: row-reverse !important;
-    flex-wrap: nowrap !important; /* NEVER wrap: wrapping a row-reverse flexbox
-                                     scrambles the unit × jours × qty = total order */
-    justify-content: flex-start !important; /* row-reverse → packs the group at the right */
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
     align-items: center !important;
     gap: 7px !important;
     padding: 14px 0 !important;
   }
-
-  /* Only drop the clearfix inside the Operation flex — keep the others, they
-     contain the vendor's section floats (totals / buttons) from collapsing. */
   & td.Operation > .Clear {
     display: none !important;
   }
+  & .SupplementObligatoire + .SupplementOptionnel {
+    margin-top: 22px !important;
+  }
 
-  /* Mandatory supplements: tag the label — they ARE charged, so "Obligatoire",
-     not "Inclus" — and hide their per-unit math (qty is fixed; the breakdown is
-     noise), leaving just the line total. display:none keeps the row-reverse
-     order intact where flex-wrap would scramble it. */
-  & .SupplementObligatoire td.Libelle::after {
+  /* Mandatory supplements: tag the label ("Obligatoire" / "Mandatory") and hide
+     fixed-quantity math so only the clean line total shows flush right. */
+  & .SupplementObligatoire .Libelle::after {
     content: 'Obligatoire' !important;
     display: inline-block !important;
     margin-left: 8px !important;
@@ -1270,120 +1538,125 @@
     font-weight: 500 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.12em !important;
-    color: rgba(23, 15, 11, 0.55) !important;
+    color: rgba(23, 15, 11, 0.62) !important;
     border: 1px solid rgba(23, 15, 11, 0.25) !important;
-    vertical-align: 0.1em !important;
+    vertical-align: 0.08em !important;
+    line-height: 1.3 !important;
   }
-  & .SupplementObligatoire td.Operation .Prix,
-  & .SupplementObligatoire td.Operation .Operateur,
-  & .SupplementObligatoire td.Operation .NbJours,
-  & .SupplementObligatoire td.Operation .NbPers {
+  & .SupplementObligatoire .Operation .Prix,
+  & .SupplementObligatoire .Operation .Operateur,
+  & .SupplementObligatoire .Operation .NbJours,
+  & .SupplementObligatoire .Operation .NbPers,
+  & .SupplementObligatoire .Operation .Quantite {
     display: none !important;
   }
 
-  /* "En option" section break before the FIRST optional row. Each row is its
-     own <table>, so :first-of-type would match the obligatory table — only the
-     adjacent sibling finds the boundary. (.TableSupplement is display:block,
-     so the ::before renders as a normal block label.) */
-  & .SupplementObligatoire + .SupplementOptionnel {
-    margin-top: 22px !important;
-  }
-  & .SupplementObligatoire + .SupplementOptionnel::before {
-    content: 'En option' !important;
-    display: block !important;
-    padding: 0 0 8px !important;
-    font-family: var(--font-sans) !important;
-    font-size: 11px !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.14em !important;
-    color: rgba(23, 15, 11, 0.5) !important;
-  }
-
-  /* Money amounts → Instrument Serif (keep the vendor float layout intact). */
+  /* Money amounts → Instrument Serif + tabular numerals */
   & .BlocMontant,
   & .Entiere,
   & .Decimale,
   & .SymboleMonnaie {
     font-family: var(--font-serif) !important;
+    font-variant-numeric: tabular-nums !important;
     color: var(--color-ink, #170f0b) !important;
   }
-  & .Total .BlocMontant {
-    font-size: 17px !important;
+  & .Total {
+    min-width: 68px !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+    margin-left: 4px !important;
   }
-  /* De-emphasise the per-unit price — unsized it inherits ~16px UA serif and
-     fights the line total for attention. */
+  & .Total .BlocMontant {
+    font-size: 18px !important;
+    line-height: 1.1 !important;
+    font-weight: 400 !important;
+  }
   & .Prix .BlocMontant {
-    font-size: 11px !important;
-    color: rgba(23, 15, 11, 0.42) !important;
+    font-family: var(--font-sans) !important;
+    font-size: 12px !important;
+    color: rgba(23, 15, 11, 0.62) !important;
+    white-space: nowrap !important;
+  }
+  & .Prix .Entiere,
+  & .Prix .Decimale,
+  & .Prix .SymboleMonnaie {
+    font-family: var(--font-sans) !important;
+    color: rgba(23, 15, 11, 0.62) !important;
   }
   & .Decimale00 {
     display: none !important;
   }
 
-  /* Operators (= x) and unit counts (jours / pers.) → quiet uppercase labels. */
+  /* Operators (×) and unit counts (jours / pers.) → legible quiet labels */
   & .Operateur,
   & .NbJours,
   & .NbPers {
     font-family: var(--font-sans) !important;
     font-size: 11px !important;
-    color: rgba(23, 15, 11, 0.45) !important;
+    font-weight: 400 !important;
+    color: rgba(23, 15, 11, 0.62) !important;
     text-transform: uppercase !important;
     letter-spacing: 0.04em !important;
-    margin: 0 2px !important;
+    margin: 0 !important;
     white-space: nowrap !important;
   }
+  & .Operateur {
+    text-transform: lowercase !important;
+    letter-spacing: 0 !important;
+    color: rgba(23, 15, 11, 0.62) !important;
+  }
 
-  /* Quantity selects → same treatment as the booking widget's selects.
-     NB: don't touch `display` — the vendor hides the mandatory-supplement
-     selects (qty fixed) via inline display:none; only style the visible ones. */
-  /* Reserve EXACTLY the select's footprint at every level of the vendor stack
-     (.Quantite flex item → span.OsWrapSelect → select), all 64px. Otherwise the
-     flex row shrinks .Quantite and the vendor wrapper either clips the select's
-     right border (overflow:hidden) or, if forced visible, the wider select
-     spills past its slot and overlaps the "=" operator beside it. */
+  /* Quantity selects → same editorial treatment as booking widget selects */
   & .Quantite {
     flex: 0 0 64px !important;
     width: 64px !important;
     vertical-align: middle !important;
-    margin: 0 4px !important;
+    margin: 0 2px !important;
   }
   & .Quantite .OsWrapSelect {
     display: block !important;
     width: 100% !important;
     overflow: visible !important;
     background: none !important;
+    background-image: none !important;
     border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   & .Quantite select {
     height: 36px !important;
     width: 100% !important;
     min-width: 0 !important;
     background-color: var(--color-cream, #ede9e4) !important;
-    border: 1px solid rgba(23, 15, 11, 0.2) !important;
+    border: 1px solid rgba(23, 15, 11, 0.22) !important;
     border-radius: 0 !important;
     color: var(--color-ink, #170f0b) !important;
     font-family: var(--font-sans) !important;
     font-size: 13px !important;
+    font-variant-numeric: tabular-nums !important;
     padding: 0 26px 0 10px !important;
     appearance: none !important;
     -webkit-appearance: none !important;
     cursor: pointer !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath fill='%23170f0b' d='M4 5L0 0h8z'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23170f0b' stroke-width='1.2' stroke-linecap='square'/%3E%3C/svg%3E") !important;
     background-repeat: no-repeat !important;
-    background-position: right 10px center !important;
+    background-position: right 9px center !important;
     outline: none !important;
+    transition: border-color 0.2s ease !important;
   }
   & .Quantite select:hover {
-    border-color: rgba(23, 15, 11, 0.45) !important;
+    border-color: rgba(23, 15, 11, 0.55) !important;
   }
-  & .Quantite select:focus {
+  & .Quantite select:focus-visible {
     border-color: var(--color-ink, #170f0b) !important;
+    outline: 2px solid var(--color-ink, #170f0b) !important;
+    outline-offset: 2px !important;
   }
 
-  /* "?" info badge → a sharp outlined square that fills with ink on hover
-     (squared like the close: the site is 0-radius everywhere). */
+  /* "?" info badge → sharp outlined square with 40px invisible touch target */
   & .Info {
-    position: relative !important; /* anchors the ::after tap target */
+    position: relative !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1391,11 +1664,15 @@
     width: 18px !important;
     height: 18px !important;
     margin-left: 8px !important;
-    vertical-align: -0.18em !important; /* seat the square on the text baseline */
+    margin-right: 0 !important;
+    padding: 0 !important;
+    vertical-align: -0.18em !important;
     background: transparent !important;
-    border: 1px solid rgba(23, 15, 11, 0.3) !important;
-    color: rgba(23, 15, 11, 0.62) !important;
+    background-color: transparent !important;
+    border: 1px solid rgba(23, 15, 11, 0.32) !important;
+    color: rgba(23, 15, 11, 0.68) !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
     font-family: var(--font-sans) !important;
     font-size: 10px !important;
     font-weight: 500 !important;
@@ -1408,81 +1685,87 @@
       background-color 0.2s ease,
       border-color 0.2s ease !important;
   }
-  & .Info:hover {
+  & .Info:hover,
+  & .Info.Over {
     background: var(--color-ink, #170f0b) !important;
+    background-color: var(--color-ink, #170f0b) !important;
     border-color: var(--color-ink, #170f0b) !important;
     color: var(--color-cream, #ede9e4) !important;
   }
-  /* Invisible 40px touch target (WCAG 2.5.8) around the 18px chip. */
+  & .Info:focus-visible {
+    outline: 2px solid var(--color-ink, #170f0b) !important;
+    outline-offset: 2px !important;
+  }
   & .Info::after {
     content: '' !important;
     position: absolute !important;
     inset: -11px !important;
   }
 
-  /* Totals block — pinned above the CTA, never scrolls away. */
-  /* float:none/width:100% neutralises the vendor's inline <style>
-     `.BlocPrix{float:right;width:110px}` — left in place it crams the totals
-     into a 110px stub: amounts stranded mid-row, a stunted border hairline. */
+  /* Totals block — pinned above the CTA, never scrolls away */
   & .BlocPrix {
     flex: 0 0 auto !important;
     float: none !important;
     width: 100% !important;
     clear: both !important;
-    padding-top: 14px !important;
+    padding-top: 16px !important;
+    border-top: 1px solid rgba(23, 15, 11, 0.16) !important;
   }
   & .BlocPrixOption,
   & .BlocPrixTotal {
     display: flex !important;
-    justify-content: space-between !important; /* label left, serif amount flush right */
+    justify-content: space-between !important;
     align-items: baseline !important;
     gap: 16px !important;
     padding: 4px 0 !important;
   }
-  /* The vendor's .Clear clearfix is a THIRD flex item here — under
-     space-between it strands the amount in the middle of the row. Hide it
-     SCOPED to these two rows only (blanket-hiding .Clear collapses
-     .BlocBoutons up over the totals). */
   & .BlocPrixOption > .Clear,
   & .BlocPrixTotal > .Clear {
     display: none !important;
   }
-  /* Both rows ship as a bare "Total :" — genuinely confusing twice in a row.
-     Relabel via ::before; the amounts live in the SIBLING .PrixOption/.PrixTotal
-     so they stay visible. FR-only is correct: the widget always runs langue=fr. */
   & .LibellePrixOption,
   & .LibellePrixTotal {
-    font-size: 0 !important; /* mute the vendor text; the ::before label shows */
+    float: none !important;
+    font-size: 0 !important;
+    line-height: 1.3 !important;
     white-space: nowrap !important;
   }
   & .LibellePrixOption::before,
   & .LibellePrixTotal::before {
     font-family: var(--font-sans) !important;
     font-size: 11px !important;
+    font-weight: 500 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.14em !important;
     white-space: nowrap !important;
   }
   & .LibellePrixOption::before {
     content: 'Sous-total suppléments' !important;
-    color: rgba(23, 15, 11, 0.5) !important;
+    color: rgba(23, 15, 11, 0.62) !important;
   }
   & .LibellePrixTotal::before {
     content: 'Total du séjour' !important;
     color: var(--color-ink, #170f0b) !important;
   }
+  & .PrixOption,
+  & .PrixTotal {
+    float: none !important;
+    line-height: 1.1 !important;
+  }
+  & .PrixOption .BlocMontant {
+    font-size: 18px !important;
+  }
   & .BlocPrixTotal {
-    border-top: 1px solid rgba(23, 15, 11, 0.15) !important;
+    border-top: 1px solid rgba(23, 15, 11, 0.14) !important;
     margin-top: 8px !important;
     padding-top: 14px !important;
   }
   & .PrixTotal .BlocMontant {
-    font-size: 24px !important;
+    font-size: 26px !important;
+    font-weight: 400 !important;
   }
 
-  /* "Continuer" → full-width ink CTA, pinned at the bottom (the <a> itself
-     carries no class). Desktop bottom padding balances the column's 40px top
-     so the CTA doesn't kiss the screen edge; mobile swaps in safe-area. */
+  /* "Continuer" / "Next" → full-width ink CTA pinned at the bottom */
   & .BlocBoutons {
     flex: 0 0 auto !important;
     padding: 18px 0 40px !important;
@@ -1507,6 +1790,10 @@
   & .BlocBoutons .BoutonAjouter a:hover {
     background-color: rgba(23, 15, 11, 0.85) !important;
   }
+  & .BlocBoutons .BoutonAjouter a:focus-visible {
+    outline: 2px solid var(--color-ink, #170f0b) !important;
+    outline-offset: 2px !important;
+  }
   & .BlocBoutons .BoutonAjouter a span,
   & .js-ajout-panier {
     color: var(--color-cream, #ede9e4) !important;
@@ -1514,63 +1801,155 @@
     letter-spacing: 0.2em !important;
   }
 
-  /* In-modal loading veil. */
+  /* In-modal loading veil — calm cream surface, no legacy spinner GIF */
   & .BlocAttente {
-    background: rgba(237, 233, 228, 0.6) !important;
+    background: rgba(237, 233, 228, 0.85) !important;
+    background-image: none !important;
   }
 }
 
 /* ======================================================================
-   Mobile (≤ md): supplements modal + "?" popover
-   ----------------------------------------------------------------------
-   At ~370px the desktop row `[Libelle] …… [unit € × jours × qty = total]` can't
-   sit side-by-side. WebKit's vendor theme stacks it, but only via the race-prone
-   async CDN sheet (Blink renders it side-by-side and overflows). Declare the
-   stack ourselves so every engine gets it: label on its own line (left), price
-   breakdown on the line below, kept to ONE line (nowrap) so the row-reverse
-   order isn't scrambled. Plus tighter padding and wrap-don't-overflow on long
-   names/descriptions (the panel also clips h-overflow via overflow-x:hidden).
+   High-specificity defeats for OpenPro's inline <style> (.PopInAvant15)
+   in case OpenPro attaches PopInAvant15 to an active overlay.
    ====================================================================== */
-@media (max-width: 767px) {
-  /* Edge-to-edge sheet: the centred column becomes the whole screen, top-aligned.
-     Safe-area padding with HARD FLOORS — env() reads 0 on the iOS Simulator AND
-     in real-device minimal-UI (the state the modal usually opens in, post-scroll),
-     which is exactly when the 100dvh sheet slides under the Dynamic Island.
-     62px = the close's 54px floor + 8px, so the title clears the chip; an honest
-     env() (~73px on device) still wins through max(). */
+body .OsPanierPopIn.PopInAvant15.Lock .close {
+  position: absolute !important;
+  top: 20px !important;
+  right: 20px !important;
+  width: 36px !important;
+  height: 36px !important;
+  background-color: var(--color-cream, #ede9e4) !important;
+  background-image: none !important;
+  border: 1px solid rgba(23, 15, 11, 0.3) !important;
+}
+
+body .OsPanierPopIn.PopInAvant15 .BlocSupplement .Info,
+body .OsPanierPopIn.PopInAvant15 .BlocSupplement .Info.Over {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+body .OsPanierPopIn.PopInAvant15 .BlocSupplement .Operation {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+}
+
+body
+  .OsPanierPopIn.PopInAvant15
+  .BlocSupplement
+  .Operation
+  > .NbJours:empty::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* ======================================================================
+   EN localisation for CSS-generated labels inside the supplements modal.
+   Matches both <html lang="en"> and OpenPro's own .oslangue-uk root class.
+   ====================================================================== */
+html[lang='en'] .OsPanierPopIn .SupplementObligatoire .Libelle::after,
+.OsPanierPopIn.oslangue-uk .SupplementObligatoire .Libelle::after {
+  content: 'Mandatory' !important;
+}
+
+html[lang='en'] .OsPanierPopIn .GroupeSupplementOptionnel::before,
+html[lang='en']
+  .OsPanierPopIn
+  .SupplementObligatoire
+  + .SupplementOptionnel::before,
+.OsPanierPopIn.oslangue-uk .GroupeSupplementOptionnel::before,
+.OsPanierPopIn.oslangue-uk
+  .SupplementObligatoire
+  + .SupplementOptionnel::before {
+  content: 'Optional' !important;
+}
+
+html[lang='en'] .OsPanierPopIn .LibellePrixOption::before,
+.OsPanierPopIn.oslangue-uk .LibellePrixOption::before {
+  content: 'Supplements subtotal' !important;
+}
+
+html[lang='en'] .OsPanierPopIn .LibellePrixTotal::before,
+.OsPanierPopIn.oslangue-uk .LibellePrixTotal::before {
+  content: 'Stay total' !important;
+}
+
+/* ======================================================================
+   Mobile (≤ 809px): supplements modal + "?" popover
+   ====================================================================== */
+@media (max-width: 809px) {
+  /* Edge-to-edge sheet with Dynamic Island safe-area floor */
   .OsPanierPopIn.os-overlay:not(.OverlayPlusInfo) .BlocPage {
     max-width: none !important;
     margin: 0 !important;
     flex: 1 1 auto !important;
-    padding: max(calc(env(safe-area-inset-top, 0px) + 22px), 62px)
+    padding: max(calc(env(safe-area-inset-top, 0px) + 22px), 58px)
       calc(env(safe-area-inset-right, 0px) + 20px) 0
       calc(env(safe-area-inset-left, 0px) + 20px) !important;
   }
 
-  /* The sheet's close ×: bigger touch chip, floored clear of the Dynamic Island.
-     (The "?" popover's own (0,3,0) close rule beats this — it stays a 32px chip
-     pinned at its card corner.) */
-  .OsPanierPopIn .close {
-    top: max(calc(env(safe-area-inset-top, 0px) + 14px), 54px) !important;
-    right: max(calc(env(safe-area-inset-right, 0px) + 14px), 14px) !important;
+  .OsPanierPopIn .BlocTitre {
+    font-size: 28px !important;
+    padding: 0 52px 14px 0 !important;
+  }
+
+  /* Sheet close chip: 40×40px touch target floored clear of Dynamic Island */
+  .OsPanierPopIn .close,
+  body .OsPanierPopIn.PopInAvant15.Lock .close {
+    top: max(calc(env(safe-area-inset-top, 0px) + 12px), 52px) !important;
+    right: max(calc(env(safe-area-inset-right, 0px) + 16px), 16px) !important;
     width: 40px !important;
     height: 40px !important;
   }
 
-  /* Pinned CTA: clear the home indicator. */
-  .OsPanierPopIn .BlocBoutons {
-    padding: 16px 0 calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
+  /* Re-pin the "?" popover's close chip to its own card corner on mobile */
+  .OsPanierPopIn.OverlayPlusInfo .close,
+  body .OsPanierPopIn.PopInAvant15.Lock.OverlayPlusInfo .close {
+    top: 14px !important;
+    right: 14px !important;
+    width: 34px !important;
+    height: 34px !important;
   }
 
-  /* Deterministic supplement-row stack: label on its own line (left), price
-     breakdown on the line below. WebKit's vendor theme already stacks these, but
-     only via the race-prone async CDN sheet — declare it ourselves so it's never
-     the side-by-side overflow variant. Keep the breakdown on ONE line (nowrap):
-     wrapping a row-reverse flexbox scrambles the unit × jours × qty = total order. */
+  /* Pinned CTA: clear the home indicator */
+  .OsPanierPopIn .BlocBoutons {
+    padding: 16px 0 calc(env(safe-area-inset-bottom, 0px) + 18px) !important;
+  }
+
+  /* Optional supplement rows stack cleanly on 390px: title on line 1,
+     compact horizontal price/qty math on line 2 (zero overflow). */
+  .OsPanierPopIn .LigneSupplement.SupplementOptionnel {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 14px 0 !important;
+  }
+  .OsPanierPopIn .LigneSupplement.SupplementOptionnel .Operation {
+    width: 100% !important;
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+
+  /* Mandatory rows only show the right-aligned total, so they stay a crisp
+     single row even on 390px screens. */
+  .OsPanierPopIn .LigneSupplement.SupplementObligatoire {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+  }
+
+  /* Legacy table mobile stack */
   .OsPanierPopIn .TableSupplement tr {
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 2px !important;
+    gap: 4px !important;
   }
   .OsPanierPopIn td.Libelle {
     width: 100% !important;
@@ -1579,9 +1958,9 @@
   }
   .OsPanierPopIn td.Operation {
     width: 100% !important;
-    min-width: 0 !important; /* release the desktop fixed price column */
+    min-width: 0 !important;
     padding: 0 0 12px !important;
     flex-wrap: nowrap !important;
-    justify-content: flex-start !important; /* row-reverse → packs the group at the right */
+    justify-content: flex-start !important;
   }
 }

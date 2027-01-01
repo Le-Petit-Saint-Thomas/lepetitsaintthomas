@@ -71,9 +71,12 @@ const getReadyApi = (): AllianceReseauxApi | undefined => {
 type Status = 'loading' | 'ready' | 'error';
 
 const LoadingNote = ({ text }: { readonly text: string }) => (
-  <p className="text-ink/50 py-[40px] text-center font-sans text-[13px] tracking-[-0.02em]">
+  <output
+    aria-live="polite"
+    className="text-ink/65 block py-[40px] text-center font-sans text-[13px] tracking-[-0.02em]"
+  >
     {text}
-  </p>
+  </output>
 );
 
 const BookingFallback = ({
@@ -83,21 +86,24 @@ const BookingFallback = ({
   readonly title: string;
   readonly body: string;
 }) => (
-  <div className="border-ink/15 flex flex-col gap-[12px] border px-[24px] py-[28px]">
+  <div
+    role="alert"
+    className="border-ink/15 flex flex-col gap-[12px] border px-[24px] py-[28px]"
+  >
     <p className="text-ink font-serif text-[20px] leading-[1.1] md:text-[24px]">
       {title}
     </p>
-    <p className="text-ink/60 font-sans text-[13px] leading-[1.5]">{body}</p>
+    <p className="text-ink/65 font-sans text-[13px] leading-[1.5]">{body}</p>
     <div className="flex flex-col gap-[4px] pt-[4px]">
       <a
         href="tel:+33251490599"
-        className="text-ink font-sans text-[15px] underline underline-offset-2"
+        className="text-ink focus-visible:outline-ink w-fit font-sans text-[15px] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         02 51 49 05 99
       </a>
       <a
         href="mailto:contact@leclosdupetitsaintthomas.com"
-        className="text-ink/70 font-sans text-[13px] underline underline-offset-2"
+        className="text-ink/75 focus-visible:outline-ink w-fit font-sans text-[13px] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         contact@leclosdupetitsaintthomas.com
       </a>
@@ -224,7 +230,7 @@ export const OpenProEmbed = ({
   const displayStatus = scriptFailed ? 'error' : status;
 
   return (
-    <div className="lcst-booking-panel">
+    <div className="lcst-booking-panel" data-openpro-lang={langue}>
       <div id={`widget-produit-${ui}`} hidden={displayStatus === 'error'} />
       {displayStatus === 'loading' ? (
         <LoadingNote text={labels.loading} />
