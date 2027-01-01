@@ -76,5 +76,9 @@ export const isByteRange = (range: string): boolean => {
     return false;
   }
 
-  return from === '' || to === '' || Number(from) <= Number(to);
+  if (from === '') {
+    return Number(to) > 0;
+  }
+
+  return to === '' || Number(from) <= Number(to);
 };

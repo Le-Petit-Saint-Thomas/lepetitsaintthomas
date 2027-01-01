@@ -119,7 +119,7 @@ export class Turnstile extends Context.Service<Turnstile, TurnstileService>()(
           onNone: () => Effect.void,
           onSome: (key) =>
             Effect.gen(function* check() {
-              if (!isJsonString(token) || token === '' || token.length > MAX_TOKEN_LENGTH) {
+              if (!isJsonString(token) || token.trim() === '' || token.length > MAX_TOKEN_LENGTH) {
                 return yield* rejected;
               }
 
@@ -149,6 +149,12 @@ export const TurnstileLive = Layer.unwrap(
   Effect.gen(function* TurnstileLive() {
     const secret = yield* Config.option(Config.Redacted('TURNSTILE_SECRET_KEY'));
 
-    return Turnstile.layer(Option.filter(secret, (key) => Redacted.value(key).trim() !== ''));
+    return Turnstile.layer(
+      Option.flatMap(secret, (key) => {
+        const trimmed = Redacted.value(key).trim();
+
+        return trimmed === '' ? Option.none() : Option.some(Redacted.make(trimmed));
+      })
+    );
   })
 );

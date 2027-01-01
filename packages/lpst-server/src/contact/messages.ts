@@ -43,12 +43,14 @@ export const MessagesLive = Layer.effect(
           const firstName = fields.text('firstName', {
             max: 100,
             min: 1,
+            singleLine: true,
             trim: true,
           });
 
           const lastName = fields.text('lastName', {
             max: 100,
             min: 1,
+            singleLine: true,
             trim: true,
           });
 
@@ -61,6 +63,7 @@ export const MessagesLive = Layer.effect(
           const phone = fields.text('phone', {
             max: 40,
             optional: true,
+            singleLine: true,
             trim: true,
           });
 

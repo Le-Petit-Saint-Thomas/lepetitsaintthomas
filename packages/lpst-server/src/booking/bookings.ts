@@ -1,4 +1,4 @@
-import { count, desc } from 'drizzle-orm';
+import { count, desc, eq } from 'drizzle-orm';
 import { Context, DateTime, Effect, Layer, Schema } from 'effect';
 import { SqlClient, SqlSchema } from 'effect/sql';
 import { bookingNoticeEmail, bookingReceivedEmail } from 'lpst-emails';
@@ -7,10 +7,11 @@ import validator from 'validator';
 import { invalid } from '#app/http.ts';
 import type { JsonObject, ValidationFailed } from '#app/http.ts';
 import { formatArrival, isWithinServiceHours } from '#booking/service-hours.ts';
+import { toParisDay } from '#gift-card/analytics.ts';
 import { Mailer, reservationInbox } from '#mail/mailer.ts';
 import { Drizzle } from '#shared/database.ts';
 import { Fields, isEmail, isInstant } from '#shared/fields.ts';
-import { booking } from '#shared/schema.ts';
+import { blockedDate, booking } from '#shared/schema.ts';
 
 const capitalized = (name: string): string =>
   name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
@@ -39,8 +40,8 @@ const read = (body: JsonObject): Effect.Effect<Request, ValidationFailed> =>
 
     const table = category === 'RESTAURANT';
     const fields = new Fields(body);
-    const firstName = fields.text('firstName', { max: 255, min: 1 });
-    const lastName = fields.text('lastName', { max: 255, min: 1 });
+    const firstName = fields.text('firstName', { max: 255, min: 1, singleLine: true });
+    const lastName = fields.text('lastName', { max: 255, min: 1, singleLine: true });
     const email = fields.matching('email', isEmail, 'Invalid email');
 
     const phone = fields.matching(
@@ -54,7 +55,7 @@ const read = (body: JsonObject): Effect.Effect<Request, ValidationFailed> =>
 
     const eventLocation = table
       ? undefined
-      : fields.text('eventLocation', { max: 2048, optional: true });
+      : fields.text('eventLocation', { max: 2048, optional: true, singleLine: true });
 
     const arrival = fields.matching(
       'arrivalDate',
@@ -218,6 +219,21 @@ export const BookingsLive = Layer.effect(
       request: (body) =>
         Effect.gen(function* request() {
           const asked = yield* read(body);
+
+          if (asked.category === 'RESTAURANT' && asked.arrivalDate !== undefined) {
+            const parisDay = toParisDay(asked.arrivalDate);
+            const [blocked] = yield* db
+              .select({ id: blockedDate.id })
+              .from(blockedDate)
+              .where(eq(blockedDate.date, parisDay))
+              .limit(1)
+              .pipe(Effect.orDie);
+
+            if (blocked !== undefined) {
+              return yield* invalid('arrivalDate is on a blocked date', ['arrivalDate']);
+            }
+          }
+
           const kind = asked.category === 'RESTAURANT' ? 'reservation' : 'quote';
 
           const guest = {

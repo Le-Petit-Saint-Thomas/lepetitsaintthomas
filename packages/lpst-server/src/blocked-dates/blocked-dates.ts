@@ -114,6 +114,11 @@ export const BlockedDatesLive = Layer.effect(
                 message: 'Expected at least one date',
                 path: ['dates'],
               });
+            } else if (listed.length > MAX_RANGE_DAYS) {
+              issues.push({
+                message: `Too many dates (max ${MAX_RANGE_DAYS})`,
+                path: ['dates'],
+              });
             } else {
               for (const [position, value] of listed.entries()) {
                 if (isJsonString(value) && isCalendarDate(value)) {
@@ -171,6 +176,10 @@ export const BlockedDatesLive = Layer.effect(
             for (const day of range) {
               requested.add(day);
             }
+          }
+
+          if (requested.size > MAX_RANGE_DAYS) {
+            return yield* invalid(`Too many dates (max ${MAX_RANGE_DAYS})`, ['dates']);
           }
 
           const days = [...requested].toSorted();

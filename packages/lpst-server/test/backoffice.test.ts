@@ -140,11 +140,7 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
 
   expect(Array.isArray(publicList) ? publicList : []).toHaveLength(1);
 
-  // Replacing the PDF deletes the one it replaces.
-  await new Promise((resolve) => {
-    setTimeout(resolve, 5);
-  });
-
+  // Replacing the PDF even within the same millisecond produces a fresh URL and deletes only the old PDF.
   const replaced = await app.request(
     '/menu/menu',
     upload('true', new File([pdf], 'carte.pdf', { type: 'application/pdf' }))
@@ -158,6 +154,8 @@ test('a menu is uploaded, published, read publicly, replaced and deleted', async
 
   expect(replacedMenu.pdfUrl).not.toBe(menu.pdfUrl);
   expect(app.bucket.size).toBe(1);
+  const replacedKey = new URL(replacedMenu.pdfUrl).pathname.slice(1);
+  expect(app.bucket.has(replacedKey)).toBe(true);
 
   const toggled = await app.request('/menu/menu/toggle', {
     headers: ADMIN,
@@ -185,6 +183,21 @@ test('a menu upload must be a PDF of a known type', async () => {
   expect(text.status).toBe(400);
   await expect(text.json()).resolves.toEqual({ error: 'Only PDF files are allowed' });
 
+  const spoofedPdf = await app.request(
+    '/menu/menu',
+    upload('true', new File(['<html>not a pdf</html>'], 'fake.pdf', { type: 'application/pdf' }))
+  );
+
+  expect(spoofedPdf.status).toBe(400);
+  await expect(spoofedPdf.json()).resolves.toEqual({ error: 'Only PDF files are allowed' });
+
+  const emptyPdf = await app.request(
+    '/menu/menu',
+    upload('true', new File([], 'empty.pdf', { type: 'application/pdf' }))
+  );
+
+  expect(emptyPdf.status).toBe(400);
+
   const unknown = await app.request('/menu/brunch', upload('true'));
 
   expect(unknown.status).toBe(400);
@@ -210,9 +223,17 @@ test('menu PDFs are served publicly, with ranges, validators and their own CORS'
 
   expect(whole.status).toBe(200);
   expect(whole.headers.get('content-type')).toBe('application/pdf');
+  expect(whole.headers.get('cache-control')).toBe('public, max-age=60');
   expect(whole.headers.get('access-control-allow-origin')).toBe(origin.origin);
   expect(whole.headers.get('access-control-allow-credentials')).toBeNull();
   expect(new Uint8Array(await whole.arrayBuffer())).toEqual(pdf);
+
+  // Versioned timestamped menu PDFs are never overwritten in place and get immutable caching.
+  app.bucket.set('menus/menu/1796375340938.pdf', pdf);
+  const immutablePdf = await app.request('/menu/files/menus/menu/1796375340938.pdf');
+
+  expect(immutablePdf.status).toBe(200);
+  expect(immutablePdf.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
 
   const part = await app.request('/menu/files/menus/menu/1.pdf', {
     headers: { range: 'bytes=0-3' },
@@ -229,11 +250,33 @@ test('menu PDFs are served publicly, with ranges, validators and their own CORS'
   expect(head.status).toBe(200);
   expect(head.headers.get('content-length')).toBe(String(pdf.byteLength));
 
+  const etag = whole.headers.get('etag') ?? '';
+
   const fresh = await app.request('/menu/files/menus/menu/1.pdf', {
-    headers: { 'if-none-match': whole.headers.get('etag') ?? '' },
+    headers: { 'if-none-match': etag },
   });
 
   expect(fresh.status).toBe(304);
+  expect(fresh.headers.get('content-range')).toBeNull();
+  expect(fresh.headers.get('content-length')).toBeNull();
+
+  // Weak ETag comparison (`W/"..."`) and conditional validator precedence over Range (RFC 9110).
+  const weakFreshWithRange = await app.request('/menu/files/menus/menu/1.pdf', {
+    headers: {
+      'if-none-match': `W/${etag}`,
+      range: 'bytes=9999-10000',
+    },
+  });
+
+  expect(weakFreshWithRange.status).toBe(304);
+  expect(weakFreshWithRange.headers.get('content-range')).toBeNull();
+
+  const outOfBoundsRange = await app.request('/menu/files/menus/menu/1.pdf', {
+    headers: { range: 'bytes=999-' },
+  });
+
+  expect(outOfBoundsRange.status).toBe(416);
+  expect(outOfBoundsRange.headers.get('content-range')).toBe(`bytes */${pdf.byteLength}`);
 
   for (const [path, init, status] of [
     ['/menu/files/menus/menu/missing.pdf', {}, 404],
@@ -242,6 +285,7 @@ test('menu PDFs are served publicly, with ranges, validators and their own CORS'
     ['/menu/files/menus/%2e%2e/1.pdf', {}, 404],
     ['/menu/files/menus/%E0%A4%A.pdf', {}, 404],
     ['/menu/files/menus/menu/1.pdf', { headers: { range: 'bytes=9-2' } }, 416],
+    ['/menu/files/menus/menu/1.pdf', { headers: { range: 'bytes=-0' } }, 416],
     ['/menu/files/menus/menu/1.pdf', { method: 'DELETE' }, 405],
   ] as const) {
     const answer = await app.request(path, init);
@@ -287,6 +331,15 @@ test('the announcement is edited by the backoffice and shown when active', async
     content: '<p>Menu de Noël</p>',
     title: 'Fêtes',
   });
+
+  const blankTitle = await put({ content: 'x', isActive: true, title: '   ' });
+
+  expect(blankTitle.status).toBe(400);
+
+  // Non-boolean `isActive: "false"` must not coerce to true.
+  const stringFalse = await put({ content: 'x', isActive: 'false', title: 'Noël' });
+
+  await expect(stringFalse.json()).resolves.toMatchObject({ isActive: false });
 
   // Saving again edits the same announcement.
   const edited = await put({ content: 'x', isActive: true, title: 'Noël' });
@@ -354,6 +407,16 @@ test('days are blocked one by one, by list or by range, once each', async () => 
   }
 
   expect((await app.request('/blocked-dates?from=nope')).status).toBe(400);
+
+  const tooManyListed = await block({
+    dates: Array.from({ length: 367 }, (_, index) => {
+      const date = new Date(Date.UTC(2028, 0, 1 + index));
+
+      return date.toISOString().slice(0, 10);
+    }),
+  });
+
+  expect(tooManyListed.status).toBe(400);
 
   // Multi-month ranges exceed D1's 100-parameter per-statement limit unless chunked.
   const longRange = await block({

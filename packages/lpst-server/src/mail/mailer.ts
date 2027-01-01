@@ -19,9 +19,24 @@ export const DEFAULT_MAIL_TIMEOUT = Duration.seconds(10);
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 
 const textEncoder = new TextEncoder();
-const HEADER_CR_LF_RE = /[\r\n]/u;
 const NON_ASCII_RE = /[^\u0020-\u007E]/u;
+const SAFE_BOUNDARY_RE = /^[A-Za-z0-9'()+_,\-./:=?]{1,70}$/u;
 const BASE64_LINE_LENGTH = 76;
+// RFC 2047 §2 caps each encoded-word at 75 chars:
+// `=?UTF-8?B?` (10) + 60 base64 chars (45 UTF-8 bytes) + `?=` (2) = 72 <= 75.
+const MAX_RFC2047_CHUNK_BYTES = 45;
+
+const hasForbiddenHeaderChar = (value: string): boolean => {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+
+    if (code === 0 || code === 10 || code === 13) {
+      return true;
+    }
+  }
+
+  return false;
+};
 
 export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand: unique symbol }>()(
   'MailFailed',
@@ -104,12 +119,49 @@ const encodeHeaderWord = (value: string): string => {
     return value;
   }
 
-  return `=?UTF-8?B?${encodeBase64Bytes(textEncoder.encode(value))}?=`;
+  const encodedWords: string[] = [];
+  let chunkBytes: number[] = [];
+
+  for (const character of value) {
+    const bytes = textEncoder.encode(character);
+
+    if (chunkBytes.length > 0 && chunkBytes.length + bytes.length > MAX_RFC2047_CHUNK_BYTES) {
+      encodedWords.push(`=?UTF-8?B?${encodeBase64Bytes(new Uint8Array(chunkBytes))}?=`);
+      chunkBytes = [];
+    }
+
+    for (const byte of bytes) {
+      chunkBytes.push(byte);
+    }
+  }
+
+  if (chunkBytes.length > 0) {
+    encodedWords.push(`=?UTF-8?B?${encodeBase64Bytes(new Uint8Array(chunkBytes))}?=`);
+  }
+
+  return encodedWords.join('\r\n ');
+};
+
+const encodeMailboxHeader = (value: string): string => {
+  if (!NON_ASCII_RE.test(value)) {
+    return value;
+  }
+
+  const mailbox = /^(?<display>.+?)\s*<(?<address>[^<>]+)>$/u.exec(value)?.groups;
+
+  if (mailbox === undefined) {
+    return encodeHeaderWord(value);
+  }
+
+  const display = (mailbox['display'] ?? '').trim();
+  const address = (mailbox['address'] ?? '').trim();
+
+  return `${encodeHeaderWord(display)} <${address}>`;
 };
 
 const assertCleanHeader = (name: string, value: string): Effect.Effect<string, MailFailed> =>
-  HEADER_CR_LF_RE.test(value)
-    ? Effect.fail(new MailFailed({ cause: `Rejected CR/LF in email header ${name}` }))
+  hasForbiddenHeaderChar(value)
+    ? Effect.fail(new MailFailed({ cause: `Rejected CR/LF or NUL in email header ${name}` }))
     : Effect.succeed(value);
 
 /** Normalizes PEM private keys stored with escaped `\n` sequences in single-line secrets. */
@@ -143,8 +195,12 @@ export const buildRawMimeMessage = (input: MimeMessageInput): Effect.Effect<stri
 
     const boundary = input.boundary ?? `lpst-${SecureRandom.uuidV4Unsafe().replaceAll('-', '')}`;
 
+    if (!SAFE_BOUNDARY_RE.test(boundary)) {
+      return yield* new MailFailed({ cause: 'Invalid MIME boundary' });
+    }
+
     const headers: string[] = [
-      `From: ${from}`,
+      `From: ${encodeMailboxHeader(from)}`,
       `To: ${to}`,
       ...(replyTo === undefined ? [] : [`Reply-To: ${replyTo}`]),
       `Subject: ${encodeHeaderWord(subject)}`,

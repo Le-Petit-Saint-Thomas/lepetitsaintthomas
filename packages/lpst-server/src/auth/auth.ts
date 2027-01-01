@@ -80,9 +80,10 @@ export const AuthLive = Layer.effect(
           },
         }).pipe(
           Effect.flatMap((found) =>
-            // The domain is checked on every request too, so an account
-            // moved out of the Workspace stops working at once.
-            found === null || !isStaffEmail(found.user.email)
+            // The domain and verification state are checked on every request
+            // too, so an account moved out of the Workspace or unverified stops
+            // working at once.
+            found === null || !found.user.emailVerified || !isStaffEmail(found.user.email)
               ? Effect.fail(unauthenticated)
               : Effect.succeed({
                   email: found.user.email,

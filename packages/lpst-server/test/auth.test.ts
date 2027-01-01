@@ -142,4 +142,87 @@ test('only the restaurant’s own addresses count as staff', () => {
   expect(isStaffEmail('chef@gmail.com')).toBe(false);
   expect(isStaffEmail('chef@lepetitsaintthomas.com.evil.example')).toBe(false);
   expect(isStaffEmail('chef@notlepetitsaintthomas.com')).toBe(false);
+  expect(isStaffEmail('@lepetitsaintthomas.com')).toBe(false);
+  expect(isStaffEmail('attacker@evil.example@lepetitsaintthomas.com')).toBe(false);
+  expect(isStaffEmail(' @lepetitsaintthomas.com')).toBe(false);
+});
+
+const signBetterAuthCookie = async (token: string, secret: string): Promise<string> => {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { hash: 'SHA-256', name: 'HMAC' },
+    false,
+    ['sign']
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(token)));
+  let binary = '';
+
+  for (const byte of sig) {
+    binary += String.fromCodePoint(byte);
+  }
+
+  return encodeURIComponent(`${token}.${btoa(binary)}`);
+};
+
+test('a valid signed session succeeds only when the staff user is verified', async () => {
+  const now = Date.now();
+  const secret = 'test-better-auth-secret-0123456789abcdef';
+
+  await d1
+    .prepare(
+      'INSERT INTO "user" ("id", "name", "email", "email_verified", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?)'
+    )
+    .bind('verified-user', 'Chef', 'chef@lepetitsaintthomas.com', 1, now, now)
+    .run();
+
+  await d1
+    .prepare(
+      'INSERT INTO "session" ("id", "expires_at", "token", "created_at", "updated_at", "user_id") VALUES (?, ?, ?, ?, ?, ?)'
+    )
+    .bind('verified-session', now + 3_600_000, 'verified-token-value', now, now, 'verified-user')
+    .run();
+
+  const verifiedCookie = await signBetterAuthCookie('verified-token-value', secret);
+
+  const admin = await runtime.runPromise(
+    Effect.gen(function* checkVerified() {
+      const auth = yield* Auth;
+
+      return yield* auth.admin(
+        HttpServerRequest.fromWeb(
+          new Request('http://localhost:4000/menu', {
+            headers: { cookie: `better-auth.session_token=${verifiedCookie}` },
+          })
+        )
+      );
+    })
+  );
+
+  expect(admin.email).toBe('chef@lepetitsaintthomas.com');
+
+  // Flip email_verified to 0: the exact same valid signed session must now be refused with 401.
+  await d1
+    .prepare('UPDATE "user" SET "email_verified" = 0 WHERE "id" = ?')
+    .bind('verified-user')
+    .run();
+
+  const refusal = await runtime.runPromise(
+    Effect.gen(function* checkUnverified() {
+      const auth = yield* Auth;
+
+      return yield* Effect.flip(
+        auth.admin(
+          HttpServerRequest.fromWeb(
+            new Request('http://localhost:4000/menu', {
+              headers: { cookie: `better-auth.session_token=${verifiedCookie}` },
+            })
+          )
+        )
+      );
+    })
+  );
+
+  expect(refusal.status).toBe(401);
 });

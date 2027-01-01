@@ -112,6 +112,71 @@ describe('Gmail REST API mailer (@distilled.cloud/gcp + Domain-Wide Delegation)'
     );
 
     expect(Exit.isFailure(injected)).toBe(true);
+
+    const nulHeader = await Effect.runPromiseExit(
+      buildRawMimeMessage({
+        from: 'contact@lepetitsaintthomas.com',
+        html: '<p>x</p>',
+        subject: 'Hello\u0000World',
+        text: 'x',
+        to: 'guest@example.com',
+      })
+    );
+
+    expect(Exit.isFailure(nulHeader)).toBe(true);
+
+    const badBoundary = await Effect.runPromiseExit(
+      buildRawMimeMessage({
+        boundary: 'bad"boundary\r\n',
+        from: 'contact@lepetitsaintthomas.com',
+        html: '<p>x</p>',
+        subject: 'Hello',
+        text: 'x',
+        to: 'guest@example.com',
+      })
+    );
+
+    expect(Exit.isFailure(badBoundary)).toBe(true);
+  });
+
+  test('folds long UTF-8 subjects into RFC 2047 encoded-words (<= 75 chars each) and encodes non-ASCII From display names', async () => {
+    const longSubject =
+      'Le Clos du Petit Saint Thomas - Nouveau message de Gaëtan Édouard-Montmorency (réservation été)';
+
+    const mime = await Effect.runPromise(
+      buildRawMimeMessage({
+        boundary: 'fold-boundary',
+        from: 'Équipe Le Petit Saint Thomas <contact@lepetitsaintthomas.com>',
+        html: '<p>Bonjour</p>',
+        subject: longSubject,
+        text: 'Bonjour',
+        to: 'guest@example.com',
+      })
+    );
+
+    const [headerBlock = ''] = mime.split('\r\n\r\n');
+    const subjectMatch = /(?:^|\r\n)Subject: (?<value>[\s\S]*?)(?:\r\n(?=\S)|$)/u.exec(headerBlock);
+    const subjectValue = subjectMatch?.groups?.['value'] ?? '';
+    const words = subjectValue.split('\r\n ');
+
+    expect(words.length).toBeGreaterThan(1);
+
+    for (const word of words) {
+      expect(word.length).toBeLessThanOrEqual(75);
+      expect(word).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/u);
+    }
+
+    const decodedSubject = words
+      .map((word) => {
+        const b64 = word.slice('=?UTF-8?B?'.length, -'?='.length);
+        const binary = atob(b64);
+
+        return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0));
+      })
+      .join('');
+
+    expect(decodedSubject).toBe(longSubject);
+    expect(headerBlock).toMatch(/^From: =\?UTF-8\?B\?[\s\S]*? <contact@lepetitsaintthomas\.com>/mu);
   });
 
   test('normalizes single-line escaped PEM secrets cleanly', () => {

@@ -45,13 +45,17 @@ const decodeXmlEntities = (value: string): string =>
       if (token.startsWith('#x') || token.startsWith('#X')) {
         const code = Number.parseInt(token.slice(2), 16);
 
-        return Number.isNaN(code) ? match : String.fromCodePoint(code);
+        return Number.isInteger(code) && code >= 0 && code <= 0x10_ff_ff
+          ? String.fromCodePoint(code)
+          : match;
       }
 
       if (token.startsWith('#')) {
         const code = Number(token.slice(1));
 
-        return Number.isNaN(code) ? match : String.fromCodePoint(code);
+        return Number.isInteger(code) && code >= 0 && code <= 0x10_ff_ff
+          ? String.fromCodePoint(code)
+          : match;
       }
 
       return XML_ENTITIES.get(token) ?? match;
@@ -81,12 +85,17 @@ export const extractZipEntries = (data: Uint8Array): Map<string, Uint8Array> => 
   const centralDirSize = view.getUint32(eocdOffset + 12, true);
   const centralDirOffset = view.getUint32(eocdOffset + 16, true);
   const centralDirEnd = centralDirOffset + centralDirSize;
+
+  if (centralDirEnd > data.byteLength) {
+    throw new Error('Invalid ZIP archive: central directory exceeds archive bounds');
+  }
+
   const entries = new Map<string, Uint8Array>();
 
   let cursor = centralDirOffset;
 
   while (cursor < centralDirEnd) {
-    if (view.getUint32(cursor, true) !== 0x02_01_4b_50) {
+    if (cursor + 46 > centralDirEnd || view.getUint32(cursor, true) !== 0x02_01_4b_50) {
       throw new Error('Invalid ZIP archive: corrupt central directory header');
     }
 
@@ -96,6 +105,11 @@ export const extractZipEntries = (data: Uint8Array): Map<string, Uint8Array> => 
     const extraLength = view.getUint16(cursor + 30, true);
     const commentLength = view.getUint16(cursor + 32, true);
     const localHeaderOffset = view.getUint32(cursor + 42, true);
+
+    if (cursor + 46 + nameLength + extraLength + commentLength > centralDirEnd) {
+      throw new Error('Invalid ZIP archive: truncated central directory entry');
+    }
+
     const name = textDecoder.decode(data.subarray(cursor + 46, cursor + 46 + nameLength));
 
     cursor += 46 + nameLength + extraLength + commentLength;
@@ -104,13 +118,21 @@ export const extractZipEntries = (data: Uint8Array): Map<string, Uint8Array> => 
       continue;
     }
 
-    if (view.getUint32(localHeaderOffset, true) !== 0x04_03_4b_50) {
+    if (
+      localHeaderOffset + 30 > data.byteLength ||
+      view.getUint32(localHeaderOffset, true) !== 0x04_03_4b_50
+    ) {
       throw new Error(`Invalid ZIP archive: missing local header for ${name}`);
     }
 
     const localNameLen = view.getUint16(localHeaderOffset + 26, true);
     const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
     const payloadStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+
+    if (payloadStart + compressedSize > data.byteLength) {
+      throw new Error(`Invalid ZIP archive: truncated entry payload for ${name}`);
+    }
+
     const payload = data.subarray(payloadStart, payloadStart + compressedSize);
 
     if (compressionMethod === 0) {

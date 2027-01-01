@@ -144,11 +144,13 @@ export const parsePayPalDate = (value: string): Date | undefined => {
   return DateTime.toDate(DateTime.makeUnsafe(civil.getTime() + offset * 60 * 60 * 1000));
 };
 
-/** PayPal's Latin-1 `%XX` name, decoded, with only its first letter capital. */
+/** PayPal's Latin-1 `%XX` name, decoded, trimmed, with only its first letter capital. */
 export const decodeName = (name: string): string => {
-  const decoded = name.replaceAll(/%(?<hex>[0-9A-Fa-f]{2})/gu, (_match, hex: string) =>
-    String.fromCodePoint(Number.parseInt(hex, 16))
-  );
+  const decoded = name
+    .replaceAll(/%(?<hex>[0-9A-Fa-f]{2})/gu, (_match, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16))
+    )
+    .trim();
 
   return decoded.charAt(0).toUpperCase() + decoded.slice(1).toLowerCase();
 };

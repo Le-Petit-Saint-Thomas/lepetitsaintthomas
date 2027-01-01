@@ -12,7 +12,7 @@ import { GiftCardsLive } from '#gift-card/gift-cards.ts';
 import { MailerLive } from '#mail/mailer.ts';
 import { MenusLive } from '#menu/menus.ts';
 import { DatabaseLive } from '#shared/database.ts';
-import { allowedOrigins } from '#shared/settings.ts';
+import { allowedOriginsFor, production } from '#shared/settings.ts';
 import { StorageLive } from '#storage/storage.ts';
 import { SubmissionLimit } from '#submissions/limit.ts';
 import { TurnstileLive } from '#submissions/turnstile.ts';
@@ -36,62 +36,85 @@ export const SERVER_MAX_REQUEST_BODY_BYTES = 12 * 1024 * 1024;
 
 const isPdfPath = (url: string): boolean => url.startsWith('/menu/files/');
 
+const corsHeadersFor = (pdf: boolean, origin: string | undefined) => {
+  if (pdf) {
+    return {};
+  }
+
+  if (origin === undefined) {
+    return { vary: 'Origin' };
+  }
+
+  return {
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-origin': origin,
+    vary: 'Origin',
+  };
+};
+
 /**
  * The edge of every request: credentialed CORS for the known sites (menu
  * PDFs answer their own, public one) and the security headers.
  */
-export const edge = <E, R>(
-  app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
-): Effect.Effect<
-  HttpServerResponse.HttpServerResponse,
-  E,
-  R | HttpServerRequest.HttpServerRequest
-> =>
-  Effect.gen(function* edge() {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const { origin } = request.headers;
-    const pdf = isPdfPath(request.url);
+export const makeEdge =
+  (origins: ReadonlySet<string>) =>
+  <E, R>(
+    app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
+  ): Effect.Effect<
+    HttpServerResponse.HttpServerResponse,
+    E,
+    R | HttpServerRequest.HttpServerRequest
+  > =>
+    Effect.gen(function* edge() {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const { origin } = request.headers;
+      const pdf = isPdfPath(request.url);
+      const cors = corsHeadersFor(pdf, origin);
 
-    const cors: Record<string, string> =
-      pdf || origin === undefined
-        ? {}
-        : {
-            'access-control-allow-credentials': 'true',
-            'access-control-allow-origin': origin,
-            vary: 'Origin',
-          };
+      const finish = (response: HttpServerResponse.HttpServerResponse) =>
+        HttpServerResponse.setHeaders(response, { ...SECURITY_HEADERS, ...cors });
 
-    const finish = (response: HttpServerResponse.HttpServerResponse) =>
-      HttpServerResponse.setHeaders(response, { ...SECURITY_HEADERS, ...cors });
+      if (!pdf && origin !== undefined && !origins.has(origin)) {
+        return HttpServerResponse.setHeaders(
+          json({ status: 403, title: 'Origin not allowed' }, 403),
+          { ...SECURITY_HEADERS, vary: 'Origin' }
+        );
+      }
 
-    if (!pdf && origin !== undefined && !allowedOrigins.has(origin)) {
-      return HttpServerResponse.setHeaders(
-        json({ status: 403, title: 'Origin not allowed' }, 403),
-        SECURITY_HEADERS
-      );
-    }
+      if (!pdf && request.method === 'OPTIONS' && origin !== undefined) {
+        const requestedHeaders = request.headers['access-control-request-headers']?.trim();
 
-    if (!pdf && request.method === 'OPTIONS' && origin !== undefined) {
-      return finish(
-        HttpServerResponse.empty({
-          headers: {
-            'access-control-allow-headers':
-              request.headers['access-control-request-headers'] ?? 'content-type',
-            'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
-            'access-control-max-age': '600',
-          },
-          status: 204,
-        })
-      );
-    }
+        return finish(
+          HttpServerResponse.empty({
+            headers: {
+              'access-control-allow-headers':
+                requestedHeaders !== undefined && requestedHeaders !== ''
+                  ? requestedHeaders
+                  : 'content-type',
+              'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
+              'access-control-max-age': '600',
+            },
+            status: 204,
+          })
+        );
+      }
 
-    const response = yield* app;
+      const response = yield* app;
 
-    return finish(response);
-  });
+      return finish(response);
+    });
+
+/** Default edge middleware using the full development+production origin set. */
+export const edge = makeEdge(allowedOriginsFor(false));
 
 /** The edge, around every route and every unknown path. */
-export const EdgeLive = HttpRouter.middleware(edge, { global: true });
+export const EdgeLive = Layer.unwrap(
+  Effect.gen(function* EdgeLive() {
+    const isProduction = yield* production;
+
+    return HttpRouter.middleware(makeEdge(allowedOriginsFor(isProduction)), { global: true });
+  })
+);
 
 /** The use cases, backed by D1, R2, Gmail REST API, and Better Auth. */
 export const ServicesLive = Layer.mergeAll(
