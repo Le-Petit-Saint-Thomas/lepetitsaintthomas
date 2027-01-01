@@ -14,39 +14,22 @@ export type {
 
 const infrastructureRoot = fileURLToPath(new URL('../', import.meta.url));
 
-export const publicKey = (index = 0): string => {
-  const type = Buffer.from('ssh-ed25519');
-  const key = Buffer.alloc(32, 1);
-  key.writeUInt32BE(index);
-  const wire = Buffer.alloc(4 + type.length + 4 + key.length);
-  wire.writeUInt32BE(type.length);
-  type.copy(wire, 4);
-  wire.writeUInt32BE(key.length, 4 + type.length);
-  key.copy(wire, 8 + type.length);
-
-  return `ssh-ed25519 ${wire.toString('base64')} fixture-${index}`;
-};
-
 export const baseConfig = {
   cloudflareAccountId: 'a'.repeat(32),
-  sshPublicKeys: [publicKey()],
 };
 
 export const run = (config: FixtureConfiguration = baseConfig, fixture: ProviderFixture = {}) => {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !/^(?:PULUMI_|HCLOUD_|CLOUDFLARE_|AWS_)/u.test(key)
-    )
+    Object.entries(process.env).filter(([key]) => !/^(?:PULUMI_|CLOUDFLARE_|AWS_)/u.test(key))
   );
 
   Object.assign(env, {
     LPST_PROVIDER_FIXTURE: JSON.stringify(fixture),
     LPST_TEST_CONFIG: JSON.stringify(config),
   });
-  // Sentinels detect accidental credential interpolation into user data/outputs.
+  // Sentinel detects accidental credential interpolation into outputs.
   Object.assign(env, {
     CLOUDFLARE_API_TOKEN: 'test-cloudflare-secret',
-    HCLOUD_TOKEN: 'test-hcloud-secret',
   });
 
   return spawnSync('bun', ['test-support/run-stack.ts'], {

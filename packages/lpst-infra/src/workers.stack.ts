@@ -1,5 +1,6 @@
 import * as Cloudflare from '@alchemy.run/cloudflare';
 import * as Alchemy from 'alchemy';
+import * as RemovalPolicy from 'alchemy/RemovalPolicy';
 import { Stage } from 'alchemy/Stage';
 import * as Config from 'effect/Config';
 import * as ConfigProvider from 'effect/ConfigProvider';
@@ -9,9 +10,11 @@ import * as Record from 'effect/Record';
 import * as Redacted from 'effect/Redacted';
 
 export const DEFAULT_API_URL = 'https://api.lepetitsaintthomas.com';
+export const PROD_MENUS_BUCKET_NAME = 'lpst-menus';
 
 export interface StageApps {
   readonly admin: string;
+  readonly api: string;
   readonly housing: string;
   readonly restaurant: string;
 }
@@ -35,20 +38,34 @@ const packageDir = (name: string): string =>
 
 export const WORKER_ROOT_DIRS = {
   admin: packageDir('lpst-admin'),
+  api: packageDir('lpst-server'),
   housing: packageDir('lpst-housing'),
   restaurant: packageDir('lpst-restaurant'),
 } as const;
 
 export const PRODUCTION_HOSTNAMES: StageApps = {
   admin: 'admin.lepetitsaintthomas.com',
+  api: 'api.lepetitsaintthomas.com',
   housing: 'leclosdupetitsaintthomas.com',
   restaurant: 'lepetitsaintthomas.com',
 };
 
+export const PRODUCTION_ASSETS_HOST = 'assets.lepetitsaintthomas.com';
+
+export const PRODUCTION_REDIRECT_HOSTNAMES = {
+  housing: ['www.leclosdupetitsaintthomas.com'],
+  restaurant: [
+    'www.lepetitsaintthomas.com',
+    'restaurant-petit-st-thomas.com',
+    'www.restaurant-petit-st-thomas.com',
+  ],
+} as const;
+
 /**
- * Immutable deployment identity invariants for production Workers. Changing a
- * stack name, logical ID, or physical script name forces an Alchemy replace,
- * which risks Cloudflare Error 100116 hostname collisions or live downtime.
+ * Immutable deployment identity invariants for production Workers and D1.
+ * Changing a stack name, logical ID, database name, or physical script name
+ * forces an Alchemy replace, which risks Cloudflare Error 100116 hostname
+ * collisions or live downtime.
  */
 export const WORKER_STACK_INVARIANTS = {
   admin: {
@@ -57,15 +74,26 @@ export const WORKER_STACK_INVARIANTS = {
     prodScriptName: 'lpst-admin-prod',
     stackName: 'LpstAdmin',
   },
+  api: {
+    databaseLogicalId: 'ApiDb',
+    logicalId: 'Api',
+    prodAliases: [PRODUCTION_ASSETS_HOST],
+    prodDatabaseName: 'lpst-db-prod',
+    prodDomain: PRODUCTION_HOSTNAMES.api,
+    prodScriptName: 'lpst-api-prod',
+    stackName: 'LpstApi',
+  },
   housing: {
     logicalId: 'Housing',
     prodDomain: PRODUCTION_HOSTNAMES.housing,
+    prodRedirects: PRODUCTION_REDIRECT_HOSTNAMES.housing,
     prodScriptName: 'lpst-housing-prod',
     stackName: 'LpstHousing',
   },
   restaurant: {
     logicalId: 'Restaurant',
     prodDomain: PRODUCTION_HOSTNAMES.restaurant,
+    prodRedirects: PRODUCTION_REDIRECT_HOSTNAMES.restaurant,
     prodScriptName: 'lpst-restaurant-prod',
     stackName: 'LpstRestaurant',
   },
@@ -123,6 +151,20 @@ export const resolveWorkerScriptName = (app: WorkerAppKey, stage: string): strin
   return `lpst-${app}-${stage}`;
 };
 
+/** Deterministic Cloudflare D1 database name pinned per stage. */
+export const resolveD1DatabaseName = (stage: string): string => {
+  assertValidStageSync(stage);
+
+  return `lpst-db-${stage}`;
+};
+
+/** Deterministic assets hostname pinned per stage (`assets.*` in prod). */
+export const resolveAssetsHostname = (stage: string): string => {
+  assertValidStageSync(stage);
+
+  return stage === 'prod' ? PRODUCTION_ASSETS_HOST : `${stage}-assets.lepetitsaintthomas.com`;
+};
+
 /**
  * Resolves custom domains per Alchemy stage (`prod` uses canonical production
  * domains; preview stages use deterministic stage-prefixed hostnames).
@@ -136,6 +178,7 @@ export const resolveStageHostnames = (stage: string): StageApps => {
 
   return {
     admin: `${stage}-admin.lepetitsaintthomas.com`,
+    api: `${stage}-api.lepetitsaintthomas.com`,
     housing: `${stage}.leclosdupetitsaintthomas.com`,
     restaurant: `${stage}.lepetitsaintthomas.com`,
   };
@@ -146,15 +189,57 @@ export const resolveStageUrls = (stage: string): StageApps => {
 
   return {
     admin: `https://${hosts.admin}`,
+    api: `https://${hosts.api}`,
     housing: `https://${hosts.housing}`,
     restaurant: `https://${hosts.restaurant}`,
   };
 };
 
 /**
+ * Resolves Cloudflare Worker domain binding configuration, attaching zero-JS
+ * Cloudflare edge 301 redirects for `www.*` and the legacy domain in `prod`,
+ * and attaching the `assets.*` alias on the API Worker.
+ */
+export const resolveWorkerDomainConfig = (
+  app: WorkerAppKey,
+  stage: string
+): string | Cloudflare.WorkerDomainConfig => {
+  assertValidStageSync(stage);
+
+  const canonical = resolveStageHostnames(stage)[app];
+
+  if (stage !== 'prod') {
+    return canonical;
+  }
+
+  if (app === 'api') {
+    return {
+      aliases: [PRODUCTION_ASSETS_HOST],
+      name: canonical,
+    };
+  }
+
+  if (app === 'restaurant') {
+    return {
+      name: canonical,
+      redirects: [...PRODUCTION_REDIRECT_HOSTNAMES.restaurant],
+    };
+  }
+
+  if (app === 'housing') {
+    return {
+      name: canonical,
+      redirects: [...PRODUCTION_REDIRECT_HOSTNAMES.housing],
+    };
+  }
+
+  return canonical;
+};
+
+/**
  * Disables `*.workers.dev` and version preview URLs in production so
- * `lpst-admin` can never bypass Cloudflare Access and public sites can never
- * bypass zone WAF/rate limits or leak duplicate indexable origins.
+ * `lpst-admin` can never bypass Cloudflare Access and public sites/API can
+ * never bypass zone WAF/rate limits or leak duplicate indexable origins.
  */
 export const resolveWorkersDevConfig = (stage: string): false | Cloudflare.WorkersDevConfig => {
   assertValidStageSync(stage);
@@ -307,6 +392,34 @@ const optionalSecret = (name: string): Effect.Effect<Redacted.Redacted<string> |
     Effect.orElseSucceed(() => undefined)
   );
 
+const requiredEnvForProd = (
+  stage: string,
+  name: string
+): Effect.Effect<string | undefined, Config.ConfigError> =>
+  Effect.gen(function* readRequiredEnv() {
+    const value = yield* optionalEnv(name);
+
+    if (value === undefined && isProductionStage(stage)) {
+      return yield* Effect.fail(configFailure(`Missing required production env var: ${name}`));
+    }
+
+    return value;
+  });
+
+const requiredSecretForProd = (
+  stage: string,
+  name: string
+): Effect.Effect<Redacted.Redacted<string> | undefined, Config.ConfigError> =>
+  Effect.gen(function* readRequiredSecret() {
+    const value = yield* optionalSecret(name);
+
+    if (value === undefined && isProductionStage(stage)) {
+      return yield* Effect.fail(configFailure(`Missing required production secret: ${name}`));
+    }
+
+    return value;
+  });
+
 export const resolveApiUrlForStage = (
   stage: string,
   configured: string | undefined
@@ -364,7 +477,140 @@ const readConfiguredLimits = Effect.gen(function* readLimits() {
   return yield* resolveWorkerLimits({ cpuMs, subrequests });
 });
 
-type AstroEnvValue = string | Redacted.Redacted<string>;
+type WorkerEnvValue = string | Redacted.Redacted<string>;
+
+/**
+ * Reads and validates the runtime secrets and addresses required by the API
+ * Worker (`LpstApi`). Production stages fail fast if any required Auth or
+ * Gmail Domain-Wide Delegation secret is absent.
+ */
+export const readApiWorkerEnvVars = (
+  stage: string
+): Effect.Effect<readonly (readonly [string, WorkerEnvValue])[], Config.ConfigError> =>
+  Effect.gen(function* readApiEnv() {
+    const betterAuthSecret = yield* requiredSecretForProd(stage, 'BETTER_AUTH_SECRET');
+    const googleClientId = yield* requiredEnvForProd(stage, 'GOOGLE_CLIENT_ID');
+    const googleClientSecret = yield* requiredSecretForProd(stage, 'GOOGLE_CLIENT_SECRET');
+    const gmailServiceAccountEmail = yield* requiredEnvForProd(
+      stage,
+      'GMAIL_SERVICE_ACCOUNT_EMAIL'
+    );
+    const gmailServiceAccountPrivateKey = yield* requiredSecretForProd(
+      stage,
+      'GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY'
+    );
+    const gmailServiceAccountPrivateKeyId = yield* optionalEnv(
+      'GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY_ID'
+    );
+    const gmailSenderEmail = yield* requiredEnvForProd(stage, 'GMAIL_SENDER_EMAIL');
+    const mailFrom = yield* optionalEnv('MAIL_FROM');
+    const reservationEmail = yield* requiredEnvForProd(stage, 'LPST_RESERVATION_EMAIL');
+    const housingContactEmail = yield* optionalEnv('LCST_CONTACT_EMAIL');
+    const giftCardApiKey = yield* optionalSecret('GIFT_CARD_API_KEY');
+    const turnstileSecretKey = yield* optionalSecret('TURNSTILE_SECRET_KEY');
+    const proxyTrustSecret = yield* optionalSecret('PROXY_TRUST_SECRET');
+
+    const entries: [string, WorkerEnvValue][] = [];
+
+    const pushIfPresent = (key: string, value: WorkerEnvValue | undefined) => {
+      if (value !== undefined) {
+        entries.push([key, value]);
+      }
+    };
+
+    pushIfPresent('BETTER_AUTH_SECRET', betterAuthSecret);
+    pushIfPresent('GOOGLE_CLIENT_ID', googleClientId);
+    pushIfPresent('GOOGLE_CLIENT_SECRET', googleClientSecret);
+    pushIfPresent('GMAIL_SERVICE_ACCOUNT_EMAIL', gmailServiceAccountEmail);
+    pushIfPresent('GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY', gmailServiceAccountPrivateKey);
+    pushIfPresent('GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY_ID', gmailServiceAccountPrivateKeyId);
+    pushIfPresent('GMAIL_SENDER_EMAIL', gmailSenderEmail);
+    pushIfPresent('MAIL_FROM', mailFrom);
+    pushIfPresent('LPST_RESERVATION_EMAIL', reservationEmail);
+    pushIfPresent('LCST_CONTACT_EMAIL', housingContactEmail);
+    pushIfPresent('GIFT_CARD_API_KEY', giftCardApiKey);
+    pushIfPresent('TURNSTILE_SECRET_KEY', turnstileSecretKey);
+    pushIfPresent('PROXY_TRUST_SECRET', proxyTrustSecret);
+
+    return entries;
+  });
+
+/**
+ * `lpst-server` Effect v4 API Worker (`api.lepetitsaintthomas.com` +
+ * `assets.lepetitsaintthomas.com`), backed by an EU Cloudflare D1 database
+ * (with automatic Drizzle SQL migrations and `RemovalPolicy.protect` in prod)
+ * and native R2 binding for the `lpst-menus` bucket.
+ */
+export const apiWorkerProgram = Effect.gen(function* deployApi() {
+  const rawStage = yield* Stage;
+  const stage = yield* validateDeployStage(rawStage);
+  const invariant = WORKER_STACK_INVARIANTS.api;
+  const scriptName = resolveWorkerScriptName('api', stage);
+  const databaseName = resolveD1DatabaseName(stage);
+  const urls = resolveStageUrls(stage);
+  const assetsHost = resolveAssetsHostname(stage);
+  const domain = resolveWorkerDomainConfig('api', stage);
+  const releaseSha = yield* readReleaseSha;
+  const version = resolveWorkerVersionMetadata(stage, releaseSha);
+  const limits = yield* readConfiguredLimits;
+  const secretEntries = yield* readApiWorkerEnvVars(stage);
+
+  const database = yield* Cloudflare.D1.Database(invariant.databaseLogicalId, {
+    jurisdiction: 'eu',
+    migrations: `${WORKER_ROOT_DIRS.api}/drizzle`,
+    name: databaseName,
+    primaryLocationHint: 'weur',
+  }).pipe(RemovalPolicy.protect(stage === 'prod'));
+
+  const menusBucket =
+    stage === 'prod'
+      ? Cloudflare.R2.Bucket.lookup({
+          jurisdiction: 'eu',
+          name: PROD_MENUS_BUCKET_NAME,
+        })
+      : yield* Cloudflare.R2.Bucket('PreviewMenus', {
+          jurisdiction: 'eu',
+          name: `${PROD_MENUS_BUCKET_NAME}-${stage}`,
+        });
+
+  const envEntries: readonly (readonly [string, WorkerEnvValue])[] = [
+    ['ADMIN_CLIENT_URL', urls.admin],
+    ['ASSETS_HOST', assetsHost],
+    ['NODE_ENV', isProductionStage(stage) ? 'production' : 'development'],
+    ['SERVER_URL', urls.api],
+    ['STORAGE_PUBLIC_BASE_URL', `https://${assetsHost}`],
+    ...secretEntries,
+  ];
+
+  const worker = yield* Cloudflare.Worker(invariant.logicalId, {
+    compatibility: {
+      date: '2026-08-25',
+      flags: ['nodejs_compat'],
+    },
+    domain,
+    env: {
+      ...Record.fromEntries(envEntries),
+      DB: database,
+      MENUS_BUCKET: menusBucket,
+    },
+    limits,
+    main: `${WORKER_ROOT_DIRS.api}/src/worker.ts`,
+    name: scriptName,
+    observability: resolveWorkerObservability(stage),
+    version,
+    workersDev: resolveWorkersDevConfig(stage),
+  });
+
+  return {
+    assetsHost,
+    databaseName,
+    domain: resolveStageHostnames(stage).api,
+    scriptName,
+    siteUrl: urls.api,
+    stage,
+    workerUrl: worker.url,
+  };
+});
 
 const makeAstroWorkerProgram = (options: {
   readonly analyticsEnvKey: 'PUBLIC_GA_ID' | 'PUBLIC_MEASUREMENT_ID';
@@ -375,8 +621,9 @@ const makeAstroWorkerProgram = (options: {
     const stage = yield* validateDeployStage(rawStage);
     const invariant = WORKER_STACK_INVARIANTS[options.app];
     const scriptName = resolveWorkerScriptName(options.app, stage);
-    const domain = resolveStageHostnames(stage)[options.app];
-    const siteUrl = `https://${domain}`;
+    const canonicalDomain = resolveStageHostnames(stage)[options.app];
+    const domain = resolveWorkerDomainConfig(options.app, stage);
+    const siteUrl = `https://${canonicalDomain}`;
     const configuredApiUrl = yield* optionalEnv('API_URL');
     const apiUrl = yield* resolveApiUrlForStage(stage, configuredApiUrl);
     const turnstileSiteKey = yield* optionalEnv('PUBLIC_TURNSTILE_SITE_KEY');
@@ -386,7 +633,7 @@ const makeAstroWorkerProgram = (options: {
     const version = resolveWorkerVersionMetadata(stage, releaseSha);
     const limits = yield* readConfiguredLimits;
 
-    const envEntries: [string, AstroEnvValue][] = [
+    const envEntries: [string, WorkerEnvValue][] = [
       ['ALCHEMY_ASTRO_BUILD', '1'],
       ['API_URL', apiUrl],
       ['PUBLIC_API_URL', apiUrl],
@@ -423,7 +670,7 @@ const makeAstroWorkerProgram = (options: {
     });
 
     return {
-      domain,
+      domain: canonicalDomain,
       scriptName,
       siteUrl,
       stage,
@@ -472,9 +719,9 @@ export const adminWorkerProgram = Effect.gen(function* deployAdmin() {
       VITE_API_URL: apiUrl,
     },
     limits,
+    main: 'src/worker.ts',
     name: scriptName,
     observability: resolveWorkerObservability(stage),
-    main: 'src/worker.ts',
     rootDir: WORKER_ROOT_DIRS.admin,
     version,
     workersDev: resolveWorkersDevConfig(stage),
@@ -502,7 +749,7 @@ export const assertUnifiedStackStage = (stage: string): Effect.Effect<string, Co
     if (isProductionStage(validStage)) {
       return yield* Effect.fail(
         configFailure(
-          'Refusing to deploy unified LpstWorkers stack to production; deploy LpstRestaurant (src/restaurant.stack.ts), LpstHousing (src/housing.stack.ts), and LpstAdmin (src/admin.stack.ts) individually to avoid custom-domain split-brain.'
+          'Refusing to deploy unified LpstWorkers stack to production; deploy LpstApi (src/api.stack.ts), LpstRestaurant (src/restaurant.stack.ts), LpstHousing (src/housing.stack.ts), and LpstAdmin (src/admin.stack.ts) individually to avoid custom-domain split-brain.'
         )
       );
     }
@@ -511,22 +758,24 @@ export const assertUnifiedStackStage = (stage: string): Effect.Effect<string, Co
   });
 
 /**
- * Unified stack deploying all three LPST web applications on preview/dev
- * stages. Explicitly refuses production stages (`prod` / `production`) so a
- * multi-app deploy can never create split-brain state or fight the dedicated
- * single-owner production stacks (`LpstRestaurant`, `LpstHousing`, `LpstAdmin`).
+ * Unified stack deploying all four LPST Workers (API + D1 + 3 web apps) on
+ * preview/dev stages. Explicitly refuses production stages (`prod` /
+ * `production`) so a multi-app deploy can never create split-brain state or
+ * fight the dedicated single-owner production stacks.
  */
 export const allWorkersProgram = Effect.gen(function* deployAllWorkers() {
   const rawStage = yield* Stage;
 
   yield* assertUnifiedStackStage(rawStage);
 
+  const api = yield* apiWorkerProgram;
   const restaurant = yield* restaurantWorkerProgram;
   const housing = yield* housingWorkerProgram;
   const admin = yield* adminWorkerProgram;
 
   return {
     admin,
+    api,
     housing,
     restaurant,
   };

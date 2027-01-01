@@ -3,7 +3,7 @@ name: CI
 # One pipeline. On a pull request, fast checks always run in one folded job
 # while selection narrows heavy builds/tests to what the diff can reach.
 # On merge_group and push to main, the FULL suite always runs (zero skipped
-# jobs allowed) before anything merges or releases to production.
+# jobs allowed) before anything merges or releases to Cloudflare Workers.
 on:
   pull_request:
   merge_group:
@@ -38,8 +38,6 @@ jobs:
       reason: ${{ steps.select.outputs.reason }}
       has_build: ${{ steps.select.outputs.has_build }}
       build_apps: ${{ steps.select.outputs.build_apps }}
-      has_images: ${{ steps.select.outputs.has_images }}
-      image_targets: ${{ steps.select.outputs.image_targets }}
       run_server: ${{ steps.select.outputs.run_server }}
       run_infra: ${{ steps.select.outputs.run_infra }}
       has_unit: ${{ steps.select.outputs.has_unit }}
@@ -69,8 +67,6 @@ jobs:
 
   # Folded fast checks: format, type-aware lint, TS 7 typecheck, prod audit,
   # Better Auth schema drift, workflow contract tests, actionlint, and zizmor.
-  # Runs every check without stopping early, lists every failure, and enforces
-  # per-check speed budgets.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -126,8 +122,6 @@ jobs:
             "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$archive"
           echo "$BETTERLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
           tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" betterleaks
-      # Only what this change adds is scanned on a pull request; main and
-      # merge_group scan everything. --redact keeps findings out of the log.
       - run: >-
           "$RUNNER_TEMP/betterleaks" git . --config .betterleaks.toml --baseline-path .github/betterleaks-baseline.json --confidence medium --redact --no-banner ${LOG_OPTS:+--log-opts="$LOG_OPTS"}
         env:
@@ -202,33 +196,13 @@ jobs:
             .nx/workspace-data
           key: nx-${{ runner.os }}-build-${{ matrix.app }}-${{ github.sha }}
 
-  # The server's integration tests, against a real throwaway database per run/shard
-  # and Mailpit.
+  # API Worker integration tests (Drizzle D1 SQLite, R2 shim, Better Auth,
+  # Gmail REST API via @distilled.cloud/gcp) and Worker bundle verification.
   server:
     needs: select
     if: ${{ needs.select.outputs.run_server == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:18.7-alpine
-        env:
-          POSTGRES_DB: lpst
-          POSTGRES_PASSWORD: lpst
-          POSTGRES_USER: lpst
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready --username lpst --dbname lpst" --health-interval 2s --health-timeout 5s --health-retries 15
-      mailpit:
-        image: axllent/mailpit:v1.34.0
-        env:
-          MP_SMTP_DISABLE_RDNS: 'true'
-        ports:
-          - 1025:1025
-          - 8025:8025
-        options: >-
-          --health-cmd "/mailpit readyz" --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -241,30 +215,19 @@ jobs:
           seed-cache: 'true'
           budget-seconds: '30'
       - run: bun scripts/check-budget.ts --name "server tests" --max-seconds 30 -- bun run --cwd packages/lpst-server test
-        env:
-          DATABASE_URL: postgres://lpst:lpst@localhost:5432/lpst
-          MAILPIT_URL: http://localhost:8025
-          MAIL_HOST: localhost
-          MAIL_PORT: '1025'
+      - name: Verify API Worker bundle
+        run: |
+          out=$(mktemp -d)
+          trap 'rm -rf -- "$out"' EXIT
+          bun build packages/lpst-server/src/worker.ts --target=browser --conditions=worker --minify --external="node:*" --outdir="$out"
+          ! grep -q 'bun:sqlite' "$out/worker.js"
 
-  # The Pulumi program on offline mocks, the deployment scripts and the
-  # monitoring stack in their Linux fixtures, sharded into parallel suites
-  # with a cached Linux fixture image.
+  # Pure Cloudflare Pulumi + Alchemy stack & rollback tests (zero Docker).
   infra:
-    name: infra (${{ matrix.suite }})
     needs: select
     if: ${{ needs.select.outputs.run_infra == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { suite: unit, needs_fixture: false }
-          - { suite: deploy, needs_fixture: true }
-          - { suite: monitoring-linux, needs_fixture: true }
-          - { suite: monitoring-integration, needs_fixture: true }
-          - { suite: monitoring-alerts, needs_fixture: false }
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -273,71 +236,15 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node: 'false'
-          filter: ${{ matrix.suite != 'unit' && 'lpst-infra' || '' }}
-          seed-cache: ${{ matrix.suite == 'deploy' && 'true' || 'false' }}
-          budget-seconds: ${{ matrix.suite != 'unit' && '30' || '60' }}
-      - if: matrix.needs_fixture
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: matrix.needs_fixture
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: packages/lpst-infra/deploy/hetzner/test-support/Dockerfile
-          platforms: linux/amd64
-          load: true
-          tags: lpst-infra-test:ci
-          cache-from: type=gha,scope=lpst-infra-test
-          cache-to: ${{ matrix.suite == 'deploy' && github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=lpst-infra-test' || '' }}
-      - run: |
-          case "$SUITE" in
-            unit) bun run test:unit ;;
-            deploy) bun run test:deploy ;;
-            monitoring-linux) bun run test:monitoring:linux ;;
-            monitoring-integration) bun run test:monitoring:integration ;;
-            monitoring-alerts) bun run test:monitoring:alerts ;;
-            *) echo "Unknown infra suite: $SUITE" >&2; exit 2 ;;
-          esac
-        working-directory: packages/lpst-infra
-        env:
-          LPST_INFRA_TEST_IMAGE: ${{ matrix.needs_fixture && 'lpst-infra-test:ci' || '' }}
-          SUITE: ${{ matrix.suite }}
-
-  # Production backend Docker image build (lpst-server only; web applications
-  # deploy to Cloudflare Workers via Alchemy). Nothing is pushed here: release pushes.
-  images:
-    name: image (${{ matrix.target.name }})
-    needs: select
-    if: ${{ needs.select.outputs.has_images == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ${{ fromJSON(needs.select.outputs.image_targets) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: packages/lpst-infra/docker/${{ matrix.target.dockerfile }}
-          build-args: APP=${{ matrix.target.app }}
-          # The server is amd64: no emulated build.
-          platforms: linux/amd64
-          push: false
-          # Only main writes the cache; a pull request reads it.
-          cache-from: type=gha,scope=${{ matrix.target.name }}
-          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}', matrix.target.name) || '' }}
+          budget-seconds: '60'
+      - run: bun scripts/check-budget.ts --name "infra tests" --max-seconds 30 -- bun run --cwd packages/lpst-infra test:unit
 
   # The single gate check: on main and merge_group, ZERO skipped jobs are
   # allowed (every single job must succeed). On PRs, every selected job must
   # succeed and only jobs explicitly unselected by `select` may be skipped.
   ci:
     if: ${{ always() }}
-    needs: [select, checks, secrets, test, build, server, infra, images]
+    needs: [select, checks, secrets, test, build, server, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -348,8 +255,7 @@ jobs:
             --arg has_unit "$HAS_UNIT" \
             --arg has_build "$HAS_BUILD" \
             --arg run_server "$RUN_SERVER" \
-            --arg run_infra "$RUN_INFRA" \
-            --arg has_images "$HAS_IMAGES" '
+            --arg run_infra "$RUN_INFRA" '
             def expected($job):
               if $require_full == "true" or $full == "true" then true
               elif $job == "select" or $job == "checks" or $job == "secrets" then true
@@ -357,7 +263,6 @@ jobs:
               elif $job == "build" then ($has_build == "true")
               elif $job == "server" then ($run_server == "true")
               elif $job == "infra" then ($run_infra == "true")
-              elif $job == "images" then ($has_images == "true")
               else true end;
             [to_entries[]
               | select(
@@ -371,7 +276,6 @@ jobs:
           ' <<< "$NEEDS"
         env:
           HAS_BUILD: ${{ needs.select.outputs.has_build }}
-          HAS_IMAGES: ${{ needs.select.outputs.has_images }}
           HAS_UNIT: ${{ needs.select.outputs.has_unit }}
           NEEDS: ${{ toJSON(needs) }}
           REQUIRE_FULL: ${{ github.event_name != 'pull_request' }}
@@ -379,8 +283,8 @@ jobs:
           RUN_SERVER: ${{ needs.select.outputs.run_server }}
           SELECT_FULL: ${{ needs.select.outputs.full }}
 
-  # What this run releases (scripts/release-plan.ts): the applications
-  # affected since the last release.
+  # What this run releases (scripts/release-plan.ts): the Cloudflare Workers
+  # affected since the last release, API + D1 first.
   plan:
     needs: ci
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.result == 'success' }}
@@ -391,8 +295,6 @@ jobs:
       names: ${{ steps.plan.outputs.names }}
       releases: ${{ steps.plan.outputs.releases }}
     steps:
-      # Every commit and every file, for the comparison: without credentials,
-      # a partial clone could not fetch what `git diff` then asks for.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -401,15 +303,10 @@ jobs:
         with:
           node: 'false'
           budget-seconds: '60'
-      # Compared with the last commit that was released, not the last one
-      # pushed: a commit whose run was superseded or whose release failed is
-      # still released by the next run. Before the first release, everything is.
       - id: plan
         run: |
           last=$(git tag --list 'release-*' --sort=-creatordate | head -n 1)
-          # Without a release yet, everything is released: an empty base.
           if [[ -n $last ]]; then base=$(git rev-list -n 1 "$last"); else base=; fi
-          # A re-run of an older run must not put old code over newer.
           if [[ $(git rev-parse origin/main) != "$HEAD" ]]; then
             echo "main has moved on: the newer run releases." >&2
             printf 'any=false\nnames=\nreleases=[]\n' >> "$GITHUB_OUTPUT"
@@ -419,12 +316,10 @@ jobs:
         env:
           HEAD: ${{ github.sha }}
 
-  # One application at a time, the API backend first:
-  # - `docker` (`lpst-server`): image is built and pushed, Hetzner swaps to
-  #   that exact digest (rolling back automatically if unhealthy).
-  # - `cloudflare-workers` (`lpst-restaurant`, `lpst-admin`, `lpst-housing`):
-  #   deployed directly to Cloudflare Workers via Alchemy (`@alchemy.run/cloudflare`).
-  # Then the public HTTPS address is checked. A failure stops releases after it.
+  # One Cloudflare Worker at a time, API + D1 first (`lpst-server`), then the
+  # three web apps (`lpst-restaurant`, `lpst-admin`, `lpst-housing`), each with
+  # live version capture, Alchemy deploy, strict HTTPS verification, and atomic
+  # Cloudflare Worker version rollback on failure.
   release:
     name: release (${{ matrix.release.project }})
     needs: plan
@@ -442,62 +337,19 @@ jobs:
         with:
           filter: blob:none
           persist-credentials: false
-      - if: ${{ matrix.release.target == 'docker' }}
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: ${{ matrix.release.target == 'docker' }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-      - id: image
-        if: ${{ matrix.release.target == 'docker' }}
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ matrix.release.dockerfile }}
-          build-args: APP=${{ matrix.release.app }}
-          platforms: linux/amd64
-          push: true
-          tags: |
-            ${{ matrix.release.image }}:latest
-            ${{ matrix.release.image }}:sha-${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.release.project }}
-      - name: Prepare verified SSH
-        if: ${{ matrix.release.target == 'docker' }}
-        env:
-          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
-          HETZNER_USERNAME: ${{ secrets.HETZNER_USERNAME }}
-          HETZNER_PRIVATE_KEY: ${{ secrets.HETZNER_PRIVATE_KEY }}
-          HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
-        run: bash .github/scripts/hetzner-ssh.sh
-      # The host is given the digest that was just pushed, never a tag.
-      - name: Deploy the digest
-        if: ${{ matrix.release.target == 'docker' }}
-        env:
-          IMAGE_REPOSITORY: ${{ matrix.release.image }}
-          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-          SERVICE: ${{ matrix.release.service }}
-        run: |
-          [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Not an image digest' >&2; exit 2; }
-          [[ $SERVICE == backend ]] || { echo 'Not a known Docker service' >&2; exit 2; }
-          ssh -F "$LPST_SSH_CONFIG" lpst /opt/lpst/scripts/deploy-service.sh "$SERVICE" "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
-      - if: ${{ matrix.release.target == 'cloudflare-workers' }}
-        uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup
         with:
           node: 'false'
           budget-seconds: '60'
-      # Record the currently serving Worker version before mutating production
-      # so a failed verification step can shift 100% traffic back atomically.
       - name: Record live Cloudflare Worker version
         id: worker_snapshot
-        if: ${{ matrix.release.target == 'cloudflare-workers' }}
         working-directory: packages/lpst-infra
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WORKER_NAME: ${{ matrix.release.workerName }}
         run: |
-          [[ $WORKER_NAME =~ ^lpst-(restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
+          [[ $WORKER_NAME =~ ^lpst-(api|restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
           version_id=$(bun src/worker-rollback.ts capture)
           printf 'version_id=%s\n' "$version_id" >> "$GITHUB_OUTPUT"
           if [[ -n $version_id ]]; then
@@ -506,22 +358,33 @@ jobs:
             echo "No prior live deployment found for $WORKER_NAME (first deploy)"
           fi
       - name: Deploy Cloudflare Worker via Alchemy
-        if: ${{ matrix.release.target == 'cloudflare-workers' }}
         working-directory: packages/lpst-infra
         env:
           API_URL: https://api.lepetitsaintthomas.com
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIFT_CARD_API_KEY: ${{ secrets.GIFT_CARD_API_KEY }}
+          GMAIL_SENDER_EMAIL: ${{ vars.GMAIL_SENDER_EMAIL }}
+          GMAIL_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GMAIL_SERVICE_ACCOUNT_EMAIL }}
+          GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY_ID: ${{ secrets.GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          LCST_CONTACT_EMAIL: ${{ vars.LCST_CONTACT_EMAIL }}
+          LPST_RESERVATION_EMAIL: ${{ vars.LPST_RESERVATION_EMAIL }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
           PROXY_TRUST_SECRET: ${{ secrets.PROXY_TRUST_SECRET }}
           PUBLIC_GA_ID: ${{ vars.PUBLIC_GA_ID }}
           PUBLIC_MEASUREMENT_ID: ${{ vars.PUBLIC_MEASUREMENT_ID }}
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
           RELEASE_SHA: ${{ github.sha }}
           STACK: ${{ matrix.release.stack }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
           WORKER_SUBREQUESTS: ${{ vars.WORKER_SUBREQUESTS }}
         run: |
-          [[ $STACK =~ ^src/(restaurant|admin|housing)\.stack\.ts$ ]] || { echo 'Not a known Alchemy stack' >&2; exit 2; }
+          [[ $STACK =~ ^src/(api|restaurant|admin|housing)\.stack\.ts$ ]] || { echo 'Not a known Alchemy stack' >&2; exit 2; }
           bunx --bun alchemy deploy --yes --no-input --stage prod --config "$STACK"
       # Verify public HTTPS and application health endpoints strictly so
       # redirect loops (3xx) or broken Worker runtime configs trigger rollback.
@@ -582,7 +445,7 @@ jobs:
           echo "$URL failed strict health verification." >&2
           exit 1
       - name: Rollback Cloudflare Worker on failed verification
-        if: ${{ failure() && matrix.release.target == 'cloudflare-workers' && steps.worker_snapshot.outputs.version_id != '' }}
+        if: ${{ failure() && steps.worker_snapshot.outputs.version_id != '' }}
         working-directory: packages/lpst-infra
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -591,12 +454,8 @@ jobs:
           ROLLBACK_VERSION_ID: ${{ steps.worker_snapshot.outputs.version_id }}
           WORKER_NAME: ${{ matrix.release.workerName }}
         run: |
-          [[ $WORKER_NAME =~ ^lpst-(restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
+          [[ $WORKER_NAME =~ ^lpst-(api|restaurant|admin|housing)-prod$ ]] || { echo 'Not a known Worker script' >&2; exit 2; }
           bun src/worker-rollback.ts rollback
-      - name: Remove the SSH credentials
-        if: ${{ always() }}
-        run: |
-          if [[ -n ${LPST_SSH_DIR:-} ]]; then rm -rf -- "$LPST_SSH_DIR"; fi
 
   # The release, written down: a tag on the commit and GitHub's notes of
   # what merged since the last one, naming the applications deployed.

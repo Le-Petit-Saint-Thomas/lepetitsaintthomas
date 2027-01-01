@@ -7,8 +7,8 @@ const KEY = 'a'.repeat(64);
 
 let app: TestApp;
 
-beforeAll(() => {
-  app = startApp({ env: { GIFT_CARD_API_KEY: KEY } });
+beforeAll(async () => {
+  app = await startApp({ env: { GIFT_CARD_API_KEY: KEY } });
 });
 
 afterAll(async () => {
@@ -51,7 +51,7 @@ const isGiftCardAnswer = (value: unknown): value is { readonly giftId: string } 
   'giftId' in value &&
   typeof value.giftId === 'string';
 
-test('concurrent same-day gift-card purchases serialize via advisory lock without unique-constraint 500s', async () => {
+test('concurrent same-day gift-card purchases serialize via atomic D1 sequence counter without unique-constraint 500s', async () => {
   const responses = await Promise.all(
     Array.from({ length: 5 }, (_, index) => paid(`0${index + 1}:15:00 Jun 12, 2026 PST`))
   );

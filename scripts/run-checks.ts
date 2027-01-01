@@ -129,27 +129,26 @@ const runCheck = async (check: CheckSpec): Promise<CheckOutcome> => {
   };
 };
 
-// Run checks in two balanced waves so heavy CPU steps (`lint` and `typecheck`)
-// do not starve each other while keeping total wall-clock time under 9s.
-const wave1Names = new Set([
-  'format (bun fmt)',
-  'no-suppressions',
-  'lint (effect-tsgo oxlint)',
-  'audit (bun audit)',
-  'actionlint',
-  'zizmor',
-]);
+// Run in three contention-free waves:
+// 1. Sub-second 1s-budget checks (`format`, `no-suppressions`) alone (~0.2s)
+// 2. `lint` (`effect-tsgo` + `oxlint`) alone so its thread pool never stalls (~1.5s)
+// 3. Remaining independent 5s-budget checks concurrently (~3s)
+const fastWaveNames = new Set(['format (bun fmt)', 'no-suppressions']);
+const lintWaveNames = new Set(['lint (effect-tsgo oxlint)']);
 
-const wave1 = checks.filter((check) => wave1Names.has(check.name));
-const wave2 = checks.filter((check) => !wave1Names.has(check.name));
+const fastWave = checks.filter((check) => fastWaveNames.has(check.name));
+const lintWave = checks.filter((check) => lintWaveNames.has(check.name));
+const restWave = checks.filter(
+  (check) => !fastWaveNames.has(check.name) && !lintWaveNames.has(check.name)
+);
+
+const fastOutcomes = await Promise.all(fastWave.map(runCheck));
+const lintOutcomes = await Promise.all(lintWave.map(runCheck));
+const restOutcomes = await Promise.all(restWave.map(runCheck));
 
 const outcomeByName = new Map<string, CheckOutcome>();
 
-for (const outcome of await Promise.all(wave1.map(runCheck))) {
-  outcomeByName.set(outcome.name, outcome);
-}
-
-for (const outcome of await Promise.all(wave2.map(runCheck))) {
+for (const outcome of [...fastOutcomes, ...lintOutcomes, ...restOutcomes]) {
   outcomeByName.set(outcome.name, outcome);
 }
 
