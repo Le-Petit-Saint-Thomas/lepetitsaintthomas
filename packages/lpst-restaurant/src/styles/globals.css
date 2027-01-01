@@ -18,10 +18,10 @@
 @source "../../../lpst-ui/src";
 
 @theme {
-  /* Brand palette (charte graphique — Pantone references) */
-  --color-primary: #c25e1c;
+  /* Brand palette (charte graphique — WCAG AA 4.5:1 tuned for web text/buttons) */
+  --color-primary: #a94c14;
   --color-gold: #c89407;
-  --color-sage: #778d6c;
+  --color-sage: #4e6045;
   --color-cream: #f4efe9;
   --color-neutral-grey: #f4efe9;
   --color-ink: #2b2622;
@@ -43,7 +43,7 @@
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-border: #e6ddd3;
   --color-input: #e6ddd3;
-  --color-ring: #c25e1c;
+  --color-ring: #a94c14;
 
   /* Typography — self-hosted via Astro 7 Fonts API (--font-*-loaded). */
   --font-goudy: var(--font-goudy-loaded), serif;
@@ -194,6 +194,15 @@
   }
 }
 
+@keyframes rise-in {
+  from {
+    transform: translateY(var(--rise-y, 16px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes lpst-ken-burns {
   from {
     transform: scale(var(--kb-scale, 1.2));
@@ -215,6 +224,10 @@
 @layer utilities {
   .animate-fade-up {
     animation: fade-up var(--rise-dur, 0.9s) cubic-bezier(0.16, 1, 0.3, 1)
+      var(--rise-delay, 0s) both;
+  }
+  .animate-rise-in {
+    animation: rise-in var(--rise-dur, 0.9s) cubic-bezier(0.16, 1, 0.3, 1)
       var(--rise-delay, 0s) both;
   }
   .animate-ken-burns {
@@ -311,6 +324,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
+  .animate-rise-in,
   .animate-ken-burns,
   .animate-marquee {
     animation: none !important;

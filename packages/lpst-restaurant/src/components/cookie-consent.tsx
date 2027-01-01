@@ -40,12 +40,12 @@ const loadGoogleAnalytics = (measurementId?: string) => {
   const lib = document.createElement('script');
   lib.id = 'ga-gtag';
   lib.async = true;
-  lib.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+  lib.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
   document.head.append(lib);
 
   const init = document.createElement('script');
   init.id = 'ga-init';
-  init.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}',{anonymize_ip:true});`;
+  init.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(id)},{anonymize_ip:true});`;
   document.head.append(init);
 
   reportWebVitalsToGA4();

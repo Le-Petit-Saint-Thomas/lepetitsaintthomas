@@ -52,7 +52,7 @@ const jsonLd = buildRestaurantGraph({
       <p>
         {t('disputes.p1Before')}
         <a
-          href="https://ec.europa.eu/consumers/odr/main/index.cfm?event=main.home2.show&lng=FR"
+          href={`https://ec.europa.eu/consumers/odr/main/index.cfm?event=main.home2.show&lng=${locale === 'en' ? 'EN' : 'FR'}`}
           target="_blank"
           rel="noopener noreferrer"
         >

@@ -61,6 +61,29 @@ const preserveCookieConsent = (newDocument: Document) => {
   }
 };
 
+const syncDrawerPanel = (
+  drawer: HTMLElement | null,
+  toggle: HTMLButtonElement | null,
+  next: boolean
+): void => {
+  if (!drawer) {
+    return;
+  }
+
+  const hadFocusInside =
+    !next &&
+    document.activeElement instanceof Node &&
+    drawer.contains(document.activeElement);
+
+  drawer.classList.toggle('translate-x-0', next);
+  drawer.classList.toggle('translate-x-full', !next);
+  drawer.inert = !next;
+
+  if (hadFocusInside) {
+    toggle?.focus();
+  }
+};
+
 const mountRestaurantNav = (signal: AbortSignal): (() => void) => {
   const root = document.querySelector<HTMLElement>('[data-site-nav]');
 
@@ -150,11 +173,7 @@ const mountRestaurantNav = (signal: AbortSignal): (() => void) => {
       backdrop.setAttribute('aria-hidden', String(!next));
     }
 
-    if (drawer) {
-      drawer.classList.toggle('translate-x-0', next);
-      drawer.classList.toggle('translate-x-full', !next);
-      drawer.inert = !next;
-    }
+    syncDrawerPanel(drawer, toggle, next);
 
     document.body.style.overflow = next ? 'hidden' : '';
 

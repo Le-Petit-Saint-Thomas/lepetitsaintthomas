@@ -49,7 +49,14 @@ const loadMetrics = async () => {
   }
 };
 
+let started = false;
+
 /** Start reporting CWV (CLS/LCP/INP) with attribution to GA4. Idempotent-safe. */
 export const reportWebVitalsToGA4 = () => {
+  if (started) {
+    return;
+  }
+
+  started = true;
   void loadMetrics();
 };

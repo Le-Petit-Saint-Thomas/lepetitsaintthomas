@@ -148,7 +148,7 @@ const galleryImages = [
     <div class="flex flex-col items-center gap-10">
       <MotionH2 align="center" text={t('press.title')} />
       <div data-reveal="fade-up" class="w-full">
-        <PressLogoStrip client:visible logos={pressLogos} />
+        <PressLogoStrip client:visible locale={locale} logos={pressLogos} />
       </div>
     </div>
   </Section>

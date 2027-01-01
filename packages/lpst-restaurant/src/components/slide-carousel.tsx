@@ -84,6 +84,8 @@ export const Carousel = ({
       onPointerUp={onPointerUp}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <AnimatePresence initial={false}>
         <motion.div
@@ -115,13 +117,13 @@ export const Carousel = ({
         </span>
       ) : null}
 
-      <div className="absolute right-5 bottom-5 flex gap-1.5">
+      <div className="absolute right-3 bottom-3 flex gap-1">
         <motion.button
           type="button"
           aria-label={t('previousImage')}
           onClick={() => go(active - 1)}
-          className="appearance-none border-0 bg-transparent p-1.5 text-white"
-          whileHover={{ scale: 1.3 }}
+          className="flex size-11 appearance-none items-center justify-center border-0 bg-transparent text-white"
+          whileHover={{ scale: 1.2 }}
           whileTap={{ scale: 0.9 }}
           transition={{ damping: 15, stiffness: 400, type: 'spring' }}
         >
@@ -131,8 +133,8 @@ export const Carousel = ({
           type="button"
           aria-label={t('nextImage')}
           onClick={() => go(active + 1)}
-          className="appearance-none border-0 bg-transparent p-1.5 text-white"
-          whileHover={{ scale: 1.3 }}
+          className="flex size-11 appearance-none items-center justify-center border-0 bg-transparent text-white"
+          whileHover={{ scale: 1.2 }}
           whileTap={{ scale: 0.9 }}
           transition={{ damping: 15, stiffness: 400, type: 'spring' }}
         >
