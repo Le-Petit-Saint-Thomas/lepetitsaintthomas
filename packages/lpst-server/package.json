@@ -26,7 +26,7 @@
     "drizzle-orm": "1.0.0-rc.5",
     "effect": "4.2.1",
     "lpst-emails": "workspace:*",
-    "nodemailer": "10.6.1",
+    "nodemailer": "11.4.1",
     "pg": "8.23.1",
     "validator": "13.15.35"
   },
