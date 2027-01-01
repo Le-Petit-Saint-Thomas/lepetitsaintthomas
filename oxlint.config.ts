@@ -195,6 +195,8 @@ export default defineConfig({
   },
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
+    '**/.alchemy',
+    '**/.alchemy/**',
     '**/.cloudflare',
     '**/.cloudflare/**',
     '**/env.d.ts',
