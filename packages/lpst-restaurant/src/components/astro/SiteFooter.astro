@@ -43,7 +43,7 @@ const link =
           style="--stagger-delay:0s;"
           class="flex flex-col gap-5"
         >
-          <h2 class="font-barlow text-cream/90 text-[11px] font-semibold tracking-[0.22em] uppercase">
+          <h2 class="font-barlow text-cream/65 text-[11px] font-semibold tracking-[0.22em] uppercase">
             {t('findUs')}
           </h2>
           <address class="flex flex-col gap-5 not-italic">
@@ -69,7 +69,7 @@ const link =
           style="--stagger-delay:0.08s;"
           class="flex flex-col gap-5"
         >
-          <h2 class="font-barlow text-cream/90 text-[11px] font-semibold tracking-[0.22em] uppercase">
+          <h2 class="font-barlow text-cream/65 text-[11px] font-semibold tracking-[0.22em] uppercase">
             {t('hours')}
           </h2>
           <dl class="text-cream/90 text-sm leading-relaxed font-light">
@@ -85,7 +85,7 @@ const link =
           style="--stagger-delay:0.16s;"
           class="flex flex-col gap-5"
         >
-          <h2 class="font-barlow text-cream/90 text-[11px] font-semibold tracking-[0.22em] uppercase">
+          <h2 class="font-barlow text-cream/65 text-[11px] font-semibold tracking-[0.22em] uppercase">
             {t('followUs')}
           </h2>
           <div class="flex items-center gap-3">
@@ -131,10 +131,10 @@ const link =
           style="--stagger-delay:0.24s;"
           class="flex flex-col gap-5"
         >
-          <h2 class="font-barlow text-cream/90 text-[11px] font-semibold tracking-[0.22em] uppercase">
+          <h2 class="font-barlow text-cream/65 text-[11px] font-semibold tracking-[0.22em] uppercase">
             {t('newsletter')}
           </h2>
-          <p class="text-cream/90 text-sm leading-relaxed font-light">
+          <p class="text-cream/85 text-sm leading-relaxed font-light">
             {tn('blurb')}
           </p>
           <NewsletterSignup client:visible locale={locale} />
@@ -147,7 +147,7 @@ const link =
     <div class="flex flex-col items-center justify-between gap-4 py-6 text-center md:flex-row md:text-left">
       <nav
         aria-label={locale === 'en' ? 'Legal and site links' : 'Liens utiles et mentions légales'}
-        class="text-cream/90 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs font-light"
+        class="text-cream/75 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs font-light"
       >
         <a href={localizedPath(locale, '/actualites')} class={`${link} inline-flex min-h-11 items-center md:min-h-0`}>
           {t('news')}
@@ -174,7 +174,7 @@ const link =
           {t('design')}
         </a>
       </nav>
-      <p class="text-cream/90 text-xs font-light">
+      <p class="text-cream/65 text-xs font-light">
         {t('credit')}{' '}
         <a
           href="https://sarahmoinard.com/"
