@@ -11,8 +11,8 @@
     "typecheck": "bun check --no-script"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.29",
-    "better-auth": "1.7.29",
+    "@better-auth/passkey": "1.7.32",
+    "better-auth": "1.7.32",
     "effect": "4.2.1",
     "lpst-web-server": "workspace:*"
   },

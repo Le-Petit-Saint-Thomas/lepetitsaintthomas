@@ -16,11 +16,11 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.29",
-    "@better-auth/passkey": "1.7.29",
+    "@better-auth/drizzle-adapter": "1.7.32",
+    "@better-auth/passkey": "1.7.32",
     "@distilled.cloud/gcp": "1.0.0-rc.24",
     "@effect/sql-d1": "4.2.1",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.32",
     "drizzle-orm": "1.0.0-rc.5",
     "effect": "4.2.1",
     "lpst-emails": "workspace:*",
