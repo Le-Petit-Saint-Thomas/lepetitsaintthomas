@@ -663,7 +663,7 @@ describe('lpst-web-server middleware', () => {
       status: 301,
     });
 
-    // Dev localhost, preview domains, POST requests, and /api/* are never broken.
+    // Dev localhost, preview domains, POST requests, and static/API prefixes are never broken.
     expect(
       matchCanonicalRedirect(
         new Request('http://localhost:4321/menu'),
@@ -693,9 +693,23 @@ describe('lpst-web-server middleware', () => {
         canonical
       )
     ).toBeUndefined();
+    for (const staticPath of [
+      '/_astro/BaseLayout.hash.css',
+      '/_img/hero.webp',
+      '/api/health',
+      '/assets/logo.svg',
+      '/fonts/barlow-400.woff2',
+    ]) {
+      expect(
+        matchCanonicalRedirect(
+          new Request(`http://www.lepetitsaintthomas.com${staticPath}`),
+          canonical
+        )
+      ).toBeUndefined();
+    }
   });
 
-  test('runWebMiddleware resolves single-hop canonical + redirect, sets SWR cache headers on HTML, and noindex + no-store on 404', async () => {
+  test('runWebMiddleware resolves single-hop canonical + redirect, sets revalidating cache headers on HTML, and noindex + no-store on 404', async () => {
     const canonical: CanonicalUrlOptions = {
       aliasHosts: ['www.lepetitsaintthomas.com'],
       origin: 'https://lepetitsaintthomas.com',
@@ -726,7 +740,8 @@ describe('lpst-web-server middleware', () => {
     );
     expect(singleHop.headers.get('cache-control')).toContain('max-age=');
 
-    // 200 HTML response gets SWR Cache-Control + Vary: Accept-Encoding.
+    // 200 HTML response gets revalidating Cache-Control + Vary: Accept-Encoding so
+    // browsers/CDNs never serve stale HTML referencing replaced /_astro/*.css hashes.
     const htmlRes = await runWebMiddleware({
       appName: 'lpst-restaurant',
       canonical,
@@ -741,8 +756,15 @@ describe('lpst-web-server middleware', () => {
     });
 
     expect(htmlRes.status).toBe(200);
+    expect(DEFAULT_HTML_CACHE_CONTROL).toBe(
+      'public, max-age=0, must-revalidate'
+    );
     expect(htmlRes.headers.get('cache-control')).toBe(
-      DEFAULT_HTML_CACHE_CONTROL
+      'public, max-age=0, must-revalidate'
+    );
+    expect(htmlRes.headers.get('cache-control')).not.toContain('s-maxage');
+    expect(htmlRes.headers.get('cache-control')).not.toContain(
+      'stale-while-revalidate'
     );
     expect(htmlRes.headers.get('vary')).toContain('Accept-Encoding');
 

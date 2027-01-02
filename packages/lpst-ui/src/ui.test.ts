@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
@@ -18,6 +20,19 @@ const TurnstileProbe = ({ siteKey }: { readonly siteKey?: string }) => {
 
   return createElement('div', null, turnstile.widget);
 };
+
+const toLinearChannel = (channel: number): number => {
+  const srgb = channel / 255;
+
+  return srgb <= 4045 / 100_000
+    ? srgb / 12.92
+    : ((srgb + 0.055) / 1.055) ** 2.4;
+};
+
+const relativeLuminance = (rgb: readonly [number, number, number]): number =>
+  0.2126 * toLinearChannel(rgb[0]) +
+  0.7152 * toLinearChannel(rgb[1]) +
+  0.0722 * toLinearChannel(rgb[2]);
 
 describe('lpst-ui components and helpers', () => {
   test('cn merges conditional and conflicting Tailwind classes', () => {
@@ -144,5 +159,50 @@ describe('lpst-ui components and helpers', () => {
         createElement(TurnstileProbe, { siteKey: '0xTESTSITEKEY' })
       )
     ).toBe('<div><div></div></div>');
+  });
+
+  test('date-field.css renders disabled dates with legible contrast and without double-fading opacity', () => {
+    const css = readFileSync(
+      new URL('components/date-field.css', import.meta.url),
+      'utf-8'
+    );
+    const opacityMatch = /--rdp-disabled-opacity:\s*(?<opacity>[0-9.]+)/u.exec(
+      css
+    );
+    const disabledRuleMatch =
+      /\.lpst-rdp\s+\.rdp-disabled\s+\.rdp-day_button\s*\{(?<block>[^}]+)\}/u.exec(
+        css
+      );
+
+    expect(opacityMatch?.groups).toBeDefined();
+    expect(disabledRuleMatch?.groups).toBeDefined();
+
+    const opacity = Number(opacityMatch?.groups?.opacity);
+    const disabledBlock = disabledRuleMatch?.groups?.block ?? '';
+    const colorMatch = /color:\s*#(?<hex>[0-9a-f]{6})/iu.exec(disabledBlock);
+
+    expect(opacity).toBe(1);
+    expect(colorMatch?.groups?.hex).toBeDefined();
+
+    const hex = colorMatch?.groups?.hex ?? '';
+    const parseChannel = (offset: number): number =>
+      Number.parseInt(hex.slice(offset, offset + 2), 16);
+    const contrastOver = (bg: readonly [number, number, number]): number => {
+      const fg: readonly [number, number, number] = [
+        parseChannel(0) * opacity + bg[0] * (1 - opacity),
+        parseChannel(2) * opacity + bg[1] * (1 - opacity),
+        parseChannel(4) * opacity + bg[2] * (1 - opacity),
+      ];
+      const lBg = relativeLuminance(bg);
+      const lFg = relativeLuminance(fg);
+
+      return (Math.max(lBg, lFg) + 0.05) / (Math.min(lBg, lFg) + 0.05);
+    };
+
+    // White popover (lpst-restaurant) passes WCAG AA (>= 4.5:1); cream popover (lpst-housing) >= 4.0:1.
+    expect(contrastOver([255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOver([244, 239, 233])).toBeGreaterThanOrEqual(4);
+    expect(disabledBlock).toContain('text-decoration: line-through');
+    expect(disabledBlock).toContain('cursor: not-allowed');
   });
 });

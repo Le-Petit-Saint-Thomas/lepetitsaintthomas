@@ -10,7 +10,7 @@
   --rdp-day_button-height: 38px;
   --rdp-day_button-border-radius: 0;
   --rdp-selected-border: none;
-  --rdp-disabled-opacity: 0.3;
+  --rdp-disabled-opacity: 1;
   --rdp-outside-opacity: 0.4;
   --rdp-today-color: #b55416;
   --rdp-weekday-opacity: 1;
@@ -97,7 +97,7 @@
 .lpst-rdp .rdp-day:not(.rdp-disabled):not(.rdp-selected) .rdp-day_button:hover {
   background-color: #f4efe9;
 }
-.lpst-rdp .rdp-today:not(.rdp-selected) .rdp-day_button {
+.lpst-rdp .rdp-today:not(.rdp-selected):not(.rdp-disabled) .rdp-day_button {
   font-weight: 700;
   color: #b55416;
 }
@@ -131,8 +131,11 @@
   color: #b55416;
   font-weight: 700;
 }
+/* Disabled days: single-layer muted ink (no stacked opacity) so blocked dates
+   remain legible while clearly distinct from selectable #2b2622 dates. */
 .lpst-rdp .rdp-disabled .rdp-day_button {
-  color: #b9b0a9;
+  color: #7d726b;
   text-decoration: line-through;
+  text-decoration-color: rgba(125, 114, 107, 0.7);
   cursor: not-allowed;
 }
