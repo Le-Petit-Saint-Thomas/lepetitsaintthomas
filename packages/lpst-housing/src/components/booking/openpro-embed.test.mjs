@@ -58,12 +58,13 @@ const findElementByType = (node, targetType) => {
 
 // Execute the production component and its effects. Only React's hook plumbing
 // and the external vendor DOM/timer boundaries are controlled by the harness.
-const createHarness = (element, vendorApi) => {
+const createHarness = (element, vendorApi, windowOverrides = {}) => {
   const states = [];
   const effects = [];
   const intervals = new Map();
   const moduleCache = new Map();
   let intervalId = 0;
+  const mockWindow = { AllianceReseaux: vendorApi, ...windowOverrides };
 
   const loadModule = (modulePath) => {
     if (moduleCache.has(modulePath)) {
@@ -110,7 +111,7 @@ const createHarness = (element, vendorApi) => {
 
         return intervalId;
       },
-      window: { AllianceReseaux: vendorApi },
+      window: mockWindow,
     });
 
     moduleCache.set(modulePath, loaded.exports);
@@ -118,11 +119,16 @@ const createHarness = (element, vendorApi) => {
     return loaded.exports;
   };
 
-  return { effects, intervals, loadModule, states };
+  return { effects, intervals, loadModule, mockWindow, states };
 };
 
-const loadPollingEffect = (element, vendorApi, props = {}) => {
-  const harness = createHarness(element, vendorApi);
+const loadPollingEffect = (
+  element,
+  vendorApi,
+  props = {},
+  windowOverrides = {}
+) => {
+  const harness = createHarness(element, vendorApi, windowOverrides);
 
   harness.loadModule(componentPath).OpenProEmbed({
     ui: 'OSMB-131925-1',
@@ -132,6 +138,7 @@ const loadPollingEffect = (element, vendorApi, props = {}) => {
   return {
     effects: harness.effects,
     intervals: harness.intervals,
+    mockWindow: harness.mockWindow,
     states: harness.states,
   };
 };
@@ -412,4 +419,169 @@ test('BaseLayout vendor CSS guard blocks OpenPro theme links while allowing app 
   assert.equal(appended[0], appLink);
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0], appLink);
+});
+
+test('openpro.css pins explicit overlay z-indices and mobile scrollbar clearance', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  assert.match(
+    openproCss,
+    /\.os-overlay-mask\s*\{[^}]*z-index:\s*9998\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.os-overlay:not\(\.OverlayPlusInfo\)[\s\S]*?z-index:\s*9999\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.OverlayPlusInfo[\s\S]*?z-index:\s*10001\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /&\s*\.BlocSupplement\s*\{[^}]*scrollbar-gutter:\s*stable\s*!important[^}]*padding:\s*4px\s+12px\s+4px\s+0\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /@media\s*\(max-width:\s*809px\)[\s\S]*?\.OsPanierPopIn\s+\.BlocSupplement\s*\{[^}]*padding:\s*4px\s+14px\s+4px\s+0\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /html\[lang='en'\]\s+\.OsPanierPopIn:not\(\.oslangue-fr\)/u
+  );
+});
+
+const createMemoryStorage = () => {
+  const store = new Map();
+
+  return {
+    getItem: (key) => store.get(key) ?? null,
+    removeItem: (key) => store.delete(key),
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+};
+
+test('OpenProEmbed reloads once on stale View Transition return or locale change without looping', async () => {
+  const storage = createMemoryStorage();
+  let reloads = 0;
+
+  const staleRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'fr' },
+    {
+      __lpstOpenProStale: true,
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  staleRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 1);
+
+  // Guard blocks an immediate second reload for the same URL.
+  staleRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 1);
+
+  // Locale change (/book -> /en/book) triggers a clean reload on the new URL.
+  const localeSwitchRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'uk' },
+    {
+      __lpstOpenProLangue: 'fr',
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/en/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  localeSwitchRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 2);
+
+  // Same-page tab switch (same locale, not stale) must NOT reload.
+  const tabSwitchRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'fr', ui: 'OSMB-131925-2' },
+    {
+      __lpstOpenProLangue: 'fr',
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  const cleanup = tabSwitchRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 2);
+  cleanup();
+});
+
+test('BaseLayout progressive reveal arming clears pending state if motion runtime fails to load', () => {
+  const layoutSource = readFileSync(
+    path.join(srcRoot, 'layouts/BaseLayout.astro'),
+    'utf-8'
+  );
+  const globalsCss = readFileSync(
+    path.join(srcRoot, 'styles/globals.css'),
+    'utf-8'
+  );
+
+  assert.match(
+    globalsCss,
+    /html\[data-motion-reveal\]\s+\[data-reveal='fade'\]/u
+  );
+
+  const match = /const motionRevealArmScript = `(?<script>[\s\S]*?)`;/u.exec(
+    layoutSource
+  );
+  assert.ok(
+    match?.groups?.script,
+    'BaseLayout.astro should define motionRevealArmScript'
+  );
+
+  const timers = [];
+  const root = { dataset: {} };
+  const sandbox = {
+    clearTimeout: () => {
+      // No-op in unit sandbox.
+    },
+    document: { documentElement: root },
+    setTimeout: (fn, delay) => {
+      timers.push({ delay, fn });
+
+      return timers.length;
+    },
+    window: {
+      matchMedia: () => ({ matches: false }),
+    },
+  };
+
+  runInNewContext(match.groups.script, sandbox);
+  assert.equal(root.dataset.motionReveal, 'pending');
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].delay, 1500);
+
+  // If the external motion JS fails to load, the fail-safe timer clears the gate.
+  timers[0].fn();
+  assert.equal(root.dataset.motionReveal, undefined);
 });

@@ -123,6 +123,7 @@ const t = getTranslations(locale, 'footer');
             content.sitemapLinks.map((l) => (
               <a
                 href={localizedPath(locale, l.href)}
+                data-astro-reload={l.href === '/book' ? '' : undefined}
                 class="text-ink inline-flex min-h-[44px] w-fit items-center font-serif text-[18px] leading-[19.8px] font-normal tracking-[-0.01em] transition-opacity duration-300 hover:opacity-70 md:min-h-0 md:text-[22px] md:leading-[24.2px] lg:text-[28px] lg:leading-[30.8px]"
               >
                 {l.label}

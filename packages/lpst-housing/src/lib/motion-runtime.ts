@@ -383,6 +383,17 @@ export const installHousingMotionRuntime = () => {
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
+    if (window.__lpstMotionFailsafeTimer !== undefined) {
+      clearTimeout(window.__lpstMotionFailsafeTimer);
+      delete window.__lpstMotionFailsafeTimer;
+    }
+
+    if (prefersReducedMotion) {
+      delete document.documentElement.dataset['motionReveal'];
+    } else if (document.documentElement.dataset['motionReveal'] === 'pending') {
+      document.documentElement.dataset['motionReveal'] = 'armed';
+    }
+
     const abort = new AbortController();
     pageAbort = abort;
 
@@ -513,9 +524,21 @@ export const installHousingMotionRuntime = () => {
   };
 
   document.addEventListener('astro:before-swap', (event) => {
+    if (document.body.dataset['openproGuard'] === 'true') {
+      window.__lpstOpenProStale = true;
+
+      for (const node of document.querySelectorAll(OVERLAY_SELECTOR)) {
+        node.remove();
+      }
+    }
+
     if (isBeforeSwapEvent(event)) {
       navigationKind = readNavigationKind(event);
       preserveCookieConsent(event.newDocument);
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        event.newDocument.documentElement.dataset['motionReveal'] = 'armed';
+      }
     } else {
       navigationKind = 'push';
     }

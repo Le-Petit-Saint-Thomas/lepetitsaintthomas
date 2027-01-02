@@ -1139,6 +1139,7 @@
 .os-overlay-mask {
   position: fixed !important;
   inset: 0 !important;
+  z-index: 9998 !important;
   width: auto !important;
   height: auto !important;
   background: rgba(23, 15, 11, 0.55) !important;
@@ -1186,6 +1187,7 @@
   inset: 0 !important;
   left: 0 !important;
   top: 0 !important;
+  z-index: 9999 !important;
   transform: none !important;
   width: 100vw !important;
   max-width: none !important;
@@ -1210,6 +1212,7 @@
   left: 50vw !important;
   top: 50vh !important;
   top: 50dvh !important;
+  z-index: 10001 !important;
   transform: translate(-50%, -50%) !important;
   width: min(420px, calc(100vw - 32px)) !important;
   max-width: min(420px, calc(100vw - 32px)) !important;
@@ -1380,8 +1383,9 @@
     overflow-y: auto !important;
     overflow-x: hidden !important;
     overscroll-behavior: contain !important;
+    scrollbar-gutter: stable !important;
     -webkit-overflow-scrolling: touch !important;
-    padding: 4px 0 !important;
+    padding: 4px 12px 4px 0 !important;
   }
 
   /* Hide vendor-masked elements cleanly across both modern and legacy popups */
@@ -1850,16 +1854,22 @@ body
 
 /* ======================================================================
    EN localisation for CSS-generated labels inside the supplements modal.
-   Matches both <html lang="en"> and OpenPro's own .oslangue-uk root class.
+   Matches both <html lang="en"> (unless OpenPro rendered .oslangue-fr) and
+   OpenPro's own .oslangue-uk root class.
    ====================================================================== */
-html[lang='en'] .OsPanierPopIn .SupplementObligatoire .Libelle::after,
+html[lang='en']
+  .OsPanierPopIn:not(.oslangue-fr)
+  .SupplementObligatoire
+  .Libelle::after,
 .OsPanierPopIn.oslangue-uk .SupplementObligatoire .Libelle::after {
   content: 'Mandatory' !important;
 }
 
-html[lang='en'] .OsPanierPopIn .GroupeSupplementOptionnel::before,
 html[lang='en']
-  .OsPanierPopIn
+  .OsPanierPopIn:not(.oslangue-fr)
+  .GroupeSupplementOptionnel::before,
+html[lang='en']
+  .OsPanierPopIn:not(.oslangue-fr)
   .SupplementObligatoire
   + .SupplementOptionnel::before,
 .OsPanierPopIn.oslangue-uk .GroupeSupplementOptionnel::before,
@@ -1869,12 +1879,12 @@ html[lang='en']
   content: 'Optional' !important;
 }
 
-html[lang='en'] .OsPanierPopIn .LibellePrixOption::before,
+html[lang='en'] .OsPanierPopIn:not(.oslangue-fr) .LibellePrixOption::before,
 .OsPanierPopIn.oslangue-uk .LibellePrixOption::before {
   content: 'Supplements subtotal' !important;
 }
 
-html[lang='en'] .OsPanierPopIn .LibellePrixTotal::before,
+html[lang='en'] .OsPanierPopIn:not(.oslangue-fr) .LibellePrixTotal::before,
 .OsPanierPopIn.oslangue-uk .LibellePrixTotal::before {
   content: 'Stay total' !important;
 }
@@ -1896,6 +1906,11 @@ html[lang='en'] .OsPanierPopIn .LibellePrixTotal::before,
   .OsPanierPopIn .BlocTitre {
     font-size: 28px !important;
     padding: 0 52px 14px 0 !important;
+  }
+
+  /* Keep right-aligned € totals clear of mobile vertical scrollbars */
+  .OsPanierPopIn .BlocSupplement {
+    padding: 4px 14px 4px 0 !important;
   }
 
   /* Sheet close chip: 40×40px touch target floored clear of Dynamic Island */

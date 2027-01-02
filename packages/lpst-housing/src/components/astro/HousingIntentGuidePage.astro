@@ -149,6 +149,7 @@ const galleryAspects = [
             <div class="flex flex-wrap gap-x-[36px] gap-y-[14px] pt-[6px]">
               <a
                 href={localizedPath(locale, '/book')}
+                data-astro-reload
                 class="text-ink inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
               >
                 <MxpSlideUnderline>
@@ -375,6 +376,7 @@ const galleryAspects = [
             page.relatedLinks.map((item) => (
               <a
                 href={localizedPath(locale, item.href)}
+                data-astro-reload={item.href === '/book' ? '' : undefined}
                 class="border-ink/15 hover:bg-cream-2/35 group grid grid-cols-1 items-baseline gap-[8px] border-t py-[22px] transition-colors last:border-b md:grid-cols-[5fr_7fr] md:gap-[40px]"
               >
                 <span class="text-ink font-serif text-[22px] leading-[1.15] font-normal md:text-[28px]">

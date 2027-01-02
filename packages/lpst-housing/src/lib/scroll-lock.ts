@@ -10,7 +10,10 @@ export interface ScrollLockApi {
 
 declare global {
   interface Window {
+    __lpstMotionFailsafeTimer?: ReturnType<typeof setTimeout>;
     __lpstOpenProCssGuardInstalled?: boolean;
+    __lpstOpenProLangue?: string;
+    __lpstOpenProStale?: boolean;
     __lpstScrollLock?: ScrollLockApi;
   }
 }

@@ -40,12 +40,69 @@ interface AllianceReseauxApi {
 /** Le Clos's OpenPro account constants (cart id + integration id). */
 const COMMON_OPTS = { idIntegration: 316, idPanier: 'MQUxMTE' } as const;
 const POLL_MS = 250;
+const RELOAD_GUARD_KEY = 'lpst:openpro-reload';
+const RELOAD_GUARD_WINDOW_MS = 3000;
 
 declare global {
   interface Window {
     AllianceReseaux?: unknown;
+    __lpstOpenProLangue?: string;
+    __lpstOpenProStale?: boolean;
   }
 }
+
+const isStaleOpenProSingleton = (langue: string): boolean =>
+  window.__lpstOpenProStale === true ||
+  (window.__lpstOpenProLangue !== undefined &&
+    window.__lpstOpenProLangue !== langue);
+
+const clearReloadGuard = (): void => {
+  try {
+    window.sessionStorage?.removeItem(RELOAD_GUARD_KEY);
+  } catch {
+    // Storage may be unavailable in restricted contexts.
+  }
+};
+
+const tryReloadForFreshOpenPro = (): boolean => {
+  const { location } = window;
+
+  if (!location) {
+    return false;
+  }
+
+  const currentHref = location.href ?? '';
+  const now = Date.now();
+
+  try {
+    const raw = window.sessionStorage?.getItem(RELOAD_GUARD_KEY);
+
+    if (raw) {
+      const separator = raw.indexOf(':');
+      const lastTs = Number(separator === -1 ? '' : raw.slice(0, separator));
+      const lastHref = separator === -1 ? '' : raw.slice(separator + 1);
+
+      if (
+        lastHref === currentHref &&
+        Number.isFinite(lastTs) &&
+        now - lastTs < RELOAD_GUARD_WINDOW_MS
+      ) {
+        return false;
+      }
+    }
+
+    window.sessionStorage?.setItem(
+      RELOAD_GUARD_KEY,
+      `${String(now)}:${currentHref}`
+    );
+  } catch {
+    // Storage may be unavailable in restricted contexts.
+  }
+
+  location.reload();
+
+  return true;
+};
 
 const isReadyApi = (api: unknown): api is AllianceReseauxApi => {
   if (!api || typeof api !== 'object' || !('Widget' in api)) {
@@ -129,6 +186,18 @@ export const OpenProEmbed = ({
       return;
     }
 
+    // OpenPro keeps mutable singleton state (OsPanier, cached overlay nodes,
+    // oslangue-*) on window that breaks if Astro View Transitions swapped away
+    // from /book and returned or changed locale (/book <-> /en/book). Reload
+    // once for a clean document before initializing the widget.
+    if (isStaleOpenProSingleton(langue)) {
+      if (tryReloadForFreshOpenPro()) {
+        return;
+      }
+    } else {
+      clearReloadGuard();
+    }
+
     let cancelled = false;
     let attempts = 0;
     let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -175,6 +244,7 @@ export const OpenProEmbed = ({
         widget.PreApp('panier.target', '_blank');
         widget.Initialise();
         el.dataset.initialized = 'true';
+        window.__lpstOpenProLangue = langue;
 
         return false;
       }

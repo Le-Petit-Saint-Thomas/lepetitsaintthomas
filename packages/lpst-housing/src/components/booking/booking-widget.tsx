@@ -34,15 +34,22 @@ export const BookingWidget = ({ locale }: { readonly locale: Locale }) => {
       `script[src="${OPENPRO_SCRIPT_SRC}"]`
     );
 
-    if (existing || window.AllianceReseaux !== undefined) {
-      return;
+    if (!existing && window.AllianceReseaux === undefined) {
+      const script = document.createElement('script');
+      script.src = OPENPRO_SCRIPT_SRC;
+      script.async = true;
+      script.addEventListener('error', () => setScriptFailed(true));
+      document.head.append(script);
     }
 
-    const script = document.createElement('script');
-    script.src = OPENPRO_SCRIPT_SRC;
-    script.async = true;
-    script.addEventListener('error', () => setScriptFailed(true));
-    document.head.append(script);
+    return () => {
+      if (
+        window.AllianceReseaux !== undefined ||
+        window.__lpstOpenProLangue !== undefined
+      ) {
+        window.__lpstOpenProStale = true;
+      }
+    };
   }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {

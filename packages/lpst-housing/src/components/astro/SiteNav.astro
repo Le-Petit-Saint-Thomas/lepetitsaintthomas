@@ -20,6 +20,14 @@ const restaurantUrl =
   locale === 'en'
     ? 'https://lepetitsaintthomas.com/en'
     : 'https://lepetitsaintthomas.com/';
+
+const isBookingPath = (pathname: string): boolean => {
+  const normalized = pathname.replace(/\/+$/u, '') || '/';
+
+  return normalized === '/book' || normalized === '/en/book';
+};
+
+const isOnBookingPage = isBookingPath(currentPath);
 ---
 
 <div
@@ -106,28 +114,35 @@ const restaurantUrl =
 
       <div class="flex items-center gap-[2px]">
         {
-          routing.locales.map((loc, i) => (
-            <span class="flex items-center gap-[2px]">
-              {i > 0 ? (
-                <span aria-hidden="true" class="opacity-50">
-                  /
-                </span>
-              ) : null}
-              <a
-                href={switchLocalePath(currentPath, loc)}
-                hreflang={loc}
-                aria-label={loc === 'fr' ? 'Français' : 'English'}
-                aria-current={loc === locale ? 'true' : undefined}
-                class={`inline-flex min-h-[44px] min-w-[32px] cursor-pointer items-center justify-center px-[4px] font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity md:min-h-0 md:min-w-0 md:px-[2px] lg:text-[14px] ${
-                  loc === locale
-                    ? 'opacity-100'
-                    : 'opacity-80 hover:opacity-100'
-                }`}
-              >
-                {loc}
-              </a>
-            </span>
-          ))
+          routing.locales.map((loc, i) => {
+            const targetHref = switchLocalePath(currentPath, loc);
+            const reloadForBooking =
+              isOnBookingPage || isBookingPath(targetHref);
+
+            return (
+              <span class="flex items-center gap-[2px]">
+                {i > 0 ? (
+                  <span aria-hidden="true" class="opacity-50">
+                    /
+                  </span>
+                ) : null}
+                <a
+                  href={targetHref}
+                  hreflang={loc}
+                  data-astro-reload={reloadForBooking ? '' : undefined}
+                  aria-label={loc === 'fr' ? 'Français' : 'English'}
+                  aria-current={loc === locale ? 'true' : undefined}
+                  class={`inline-flex min-h-[44px] min-w-[32px] cursor-pointer items-center justify-center px-[4px] font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase transition-opacity md:min-h-0 md:min-w-0 md:px-[2px] lg:text-[14px] ${
+                    loc === locale
+                      ? 'opacity-100'
+                      : 'opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  {loc}
+                </a>
+              </span>
+            );
+          })
         }
       </div>
 
@@ -138,6 +153,7 @@ const restaurantUrl =
 
       <a
         href={localizedPath(locale, '/book')}
+        data-astro-reload
         data-nav-close-trigger
         class="flex min-h-[44px] items-center border border-current px-[11px] py-[7px] transition-colors duration-300 hover:bg-current/10 md:min-h-0 md:px-[16px] md:py-[9px]"
       >
@@ -263,6 +279,7 @@ const restaurantUrl =
                   <li>
                     <a
                       href={localizedPath(locale, l.href)}
+                      data-astro-reload={l.href === '/book' ? '' : undefined}
                       data-nav-close-trigger
                       class="text-ink font-serif text-[24px] leading-[24px] font-normal md:text-[32px] md:leading-[32px] lg:text-[40px] lg:leading-[40px]"
                     >

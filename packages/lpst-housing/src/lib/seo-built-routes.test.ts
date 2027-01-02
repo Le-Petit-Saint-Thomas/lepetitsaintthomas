@@ -8,6 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { toMarkdownUrl } from 'lpst-web-server/markdown';
+import { DEFAULT_HTML_CACHE_CONTROL } from 'lpst-web-server/middleware';
 import {
   AI_SEARCH_CITATION_CRAWLERS,
   AI_TRAINING_GROUNDING_CRAWLERS,
@@ -468,12 +469,12 @@ const checkResponseHeaderViolations = (route: RouteRender): string[] => {
     violations.push(`${route.path}: status ${String(route.response.status)}`);
   }
 
-  if (
-    !(route.response.headers.get('cache-control') ?? '').includes(
-      'stale-while-revalidate'
-    )
-  ) {
-    violations.push(`${route.path}: missing stale-while-revalidate`);
+  const cacheControl = route.response.headers.get('cache-control');
+
+  if (cacheControl !== DEFAULT_HTML_CACHE_CONTROL) {
+    violations.push(
+      `${route.path}: expected Cache-Control "${DEFAULT_HTML_CACHE_CONTROL}", got "${String(cacheControl)}"`
+    );
   }
 
   if (route.response.headers.get('vary') !== 'Accept, Accept-Encoding') {
@@ -1170,7 +1171,7 @@ describe('lpst-housing built Worker SEO & copy-invariance audit', () => {
     }
   }, 30_000);
 
-  test('every built route returns 200 with SWR cache headers, security headers, exact canonical, and social metadata', () => {
+  test('every built route returns 200 with expected HTML cache headers, security headers, exact canonical, and social metadata', () => {
     expect(renderedRoutes.length).toBe(46);
 
     const violations = renderedRoutes.flatMap(checkMetadataViolations);
