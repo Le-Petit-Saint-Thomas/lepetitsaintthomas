@@ -58,12 +58,13 @@ const findElementByType = (node, targetType) => {
 
 // Execute the production component and its effects. Only React's hook plumbing
 // and the external vendor DOM/timer boundaries are controlled by the harness.
-const createHarness = (element, vendorApi) => {
+const createHarness = (element, vendorApi, windowOverrides = {}) => {
   const states = [];
   const effects = [];
   const intervals = new Map();
   const moduleCache = new Map();
   let intervalId = 0;
+  const mockWindow = { AllianceReseaux: vendorApi, ...windowOverrides };
 
   const loadModule = (modulePath) => {
     if (moduleCache.has(modulePath)) {
@@ -110,7 +111,7 @@ const createHarness = (element, vendorApi) => {
 
         return intervalId;
       },
-      window: { AllianceReseaux: vendorApi },
+      window: mockWindow,
     });
 
     moduleCache.set(modulePath, loaded.exports);
@@ -118,11 +119,16 @@ const createHarness = (element, vendorApi) => {
     return loaded.exports;
   };
 
-  return { effects, intervals, loadModule, states };
+  return { effects, intervals, loadModule, mockWindow, states };
 };
 
-const loadPollingEffect = (element, vendorApi, props = {}) => {
-  const harness = createHarness(element, vendorApi);
+const loadPollingEffect = (
+  element,
+  vendorApi,
+  props = {},
+  windowOverrides = {}
+) => {
+  const harness = createHarness(element, vendorApi, windowOverrides);
 
   harness.loadModule(componentPath).OpenProEmbed({
     ui: 'OSMB-131925-1',
@@ -132,6 +138,7 @@ const loadPollingEffect = (element, vendorApi, props = {}) => {
   return {
     effects: harness.effects,
     intervals: harness.intervals,
+    mockWindow: harness.mockWindow,
     states: harness.states,
   };
 };
@@ -266,4 +273,315 @@ test('openpro.css collapses OpenPro 600px preload pop-in out of mobile layout', 
     openproCss,
     /\.OsPanierPopIn\.PopInAvant15:not\(\.os-overlay\)\s*\{[^}]*max-width:\s*100vw\s*!important/u
   );
+});
+
+test('openpro.css covers modern supplements DOM, hides .Masque nodes, and avoids duplicate empty-day operators', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  assert.match(openproCss, /\.LigneSupplement\s*\{/u);
+  assert.match(
+    openproCss,
+    /\.BlocSupplement\s+\.Masque[\s\S]*?display:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OperateurJours:has\(\+\s*\.NbJours:empty\)[\s\S]*?display:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /body\s+\.OsPanierPopIn\.PopInAvant15\.Lock\s+\.close\s*\{/u
+  );
+});
+
+test('openpro.css localizes generated supplement labels for both FR and EN', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  for (const label of [
+    "'Obligatoire'",
+    "'En option'",
+    "'Sous-total suppléments'",
+    "'Total du séjour'",
+    "'Mandatory'",
+    "'Optional'",
+    "'Supplements subtotal'",
+    "'Stay total'",
+  ]) {
+    assert.ok(
+      openproCss.includes(label),
+      `openpro.css should define localized label ${label}`
+    );
+  }
+
+  assert.match(openproCss, /html\[lang='en'\]\s+\.OsPanierPopIn/u);
+  assert.match(openproCss, /\.OsPanierPopIn\.oslangue-uk/u);
+});
+
+test('openpro.css neutralizes .Attente select GIF leaks, disables both prev/next etat0 arrows, and aligns mobile breakpoint with globals.css', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+  const globalsCss = readFileSync(
+    path.join(srcRoot, 'styles/globals.css'),
+    'utf-8'
+  );
+
+  assert.match(globalsCss, /--breakpoint-md:\s*810px;/u);
+  assert.match(openproCss, /@media\s*\(max-width:\s*809px\)/u);
+  assert.doesNotMatch(openproCss, /@media\s*\(max-width:\s*767px\)/u);
+
+  assert.match(
+    openproCss,
+    /\.OsWrapSelect\.attente[\s\S]*?background-image:\s*none\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsWrapSelect\.attente\s+select[\s\S]*?visibility:\s*visible\s*!important/u
+  );
+  assert.match(openproCss, /\.PlanningMoisPrec\.etat0/u);
+  assert.match(openproCss, /\.PlanningMoisSuiv\.etat0/u);
+  assert.match(
+    openproCss,
+    /\.BtnReserver\.BtnReserverExemple\s*\{[^}]*pointer-events:\s*none\s*!important/u
+  );
+});
+
+const createFakeLinkNode = (href) => ({
+  getAttribute: (name) => (name === 'href' ? href : null),
+  nodeType: 1,
+  tagName: 'LINK',
+});
+
+const createFakeDomNodeCtor = (appended, inserted) => ({
+  prototype: {
+    appendChild(node) {
+      appended.push(node);
+
+      return node;
+    },
+    insertBefore(node) {
+      inserted.push(node);
+
+      return node;
+    },
+  },
+});
+
+test('BaseLayout vendor CSS guard blocks OpenPro theme links while allowing app stylesheets', () => {
+  const layoutSource = readFileSync(
+    path.join(srcRoot, 'layouts/BaseLayout.astro'),
+    'utf-8'
+  );
+  const guardPattern =
+    /const openProVendorCssGuardScript = `(?<script>[\s\S]*?)`;/u;
+  const match = guardPattern.exec(layoutSource);
+  assert.ok(
+    match?.groups?.script,
+    'BaseLayout.astro should define openProVendorCssGuardScript'
+  );
+
+  const appended = [];
+  const inserted = [];
+  const fakeDomNode = createFakeDomNodeCtor(appended, inserted);
+
+  const sandbox = {
+    Node: fakeDomNode,
+    URL,
+    window: { location: { href: 'https://leclosdupetitsaintthomas.com/book' } },
+  };
+  const guardCode = match.groups.script.replaceAll(String.raw`\\`, '\\');
+  runInNewContext(guardCode, sandbox);
+
+  const target = {};
+  const vendorThemeLink = createFakeLinkNode(
+    'https://gadget.open-system.fr/widgets/themes/mbp-v2/api.min.css'
+  );
+  const loopbackWidgetLink = createFakeLinkNode(
+    'http://127.0.0.1:8080/widgets/custom.css'
+  );
+  const appLink = createFakeLinkNode('/_astro/BaseLayout.ByTc9cbB.css');
+
+  const callAppend = fakeDomNode.prototype['appendChild'];
+  const callInsert = fakeDomNode.prototype['insertBefore'];
+
+  callAppend.call(target, vendorThemeLink);
+  callInsert.call(target, loopbackWidgetLink, null);
+  callAppend.call(target, appLink);
+  callInsert.call(target, appLink, null);
+
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0], appLink);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0], appLink);
+});
+
+test('openpro.css pins explicit overlay z-indices and mobile scrollbar clearance', () => {
+  const openproCss = readFileSync(
+    path.join(srcRoot, 'styles/openpro.css'),
+    'utf-8'
+  );
+
+  assert.match(
+    openproCss,
+    /\.os-overlay-mask\s*\{[^}]*z-index:\s*9998\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.os-overlay:not\(\.OverlayPlusInfo\)[\s\S]*?z-index:\s*9999\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /\.OsPanierPopIn\.OverlayPlusInfo[\s\S]*?z-index:\s*10001\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /&\s*\.BlocSupplement\s*\{[^}]*scrollbar-gutter:\s*stable\s*!important[^}]*padding:\s*4px\s+12px\s+4px\s+0\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /@media\s*\(max-width:\s*809px\)[\s\S]*?\.OsPanierPopIn\s+\.BlocSupplement\s*\{[^}]*padding:\s*4px\s+14px\s+4px\s+0\s*!important/u
+  );
+  assert.match(
+    openproCss,
+    /html\[lang='en'\]\s+\.OsPanierPopIn:not\(\.oslangue-fr\)/u
+  );
+});
+
+const createMemoryStorage = () => {
+  const store = new Map();
+
+  return {
+    getItem: (key) => store.get(key) ?? null,
+    removeItem: (key) => store.delete(key),
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+};
+
+test('OpenProEmbed reloads once on stale View Transition return or locale change without looping', async () => {
+  const storage = createMemoryStorage();
+  let reloads = 0;
+
+  const staleRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'fr' },
+    {
+      __lpstOpenProStale: true,
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  staleRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 1);
+
+  // Guard blocks an immediate second reload for the same URL.
+  staleRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 1);
+
+  // Locale change (/book -> /en/book) triggers a clean reload on the new URL.
+  const localeSwitchRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'uk' },
+    {
+      __lpstOpenProLangue: 'fr',
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/en/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  localeSwitchRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 2);
+
+  // Same-page tab switch (same locale, not stale) must NOT reload.
+  const tabSwitchRun = loadPollingEffect(
+    { childNodes: [], dataset: {} },
+    undefined,
+    { langue: 'fr', ui: 'OSMB-131925-2' },
+    {
+      __lpstOpenProLangue: 'fr',
+      location: {
+        href: 'https://leclosdupetitsaintthomas.com/book',
+        reload: () => {
+          reloads += 1;
+        },
+      },
+      sessionStorage: storage,
+    }
+  );
+
+  const cleanup = tabSwitchRun.effects[0]();
+  await Promise.resolve();
+  assert.equal(reloads, 2);
+  cleanup();
+});
+
+test('BaseLayout progressive reveal arming clears pending state if motion runtime fails to load', () => {
+  const layoutSource = readFileSync(
+    path.join(srcRoot, 'layouts/BaseLayout.astro'),
+    'utf-8'
+  );
+  const globalsCss = readFileSync(
+    path.join(srcRoot, 'styles/globals.css'),
+    'utf-8'
+  );
+
+  assert.match(
+    globalsCss,
+    /html\[data-motion-reveal\]\s+\[data-reveal='fade'\]/u
+  );
+
+  const match = /const motionRevealArmScript = `(?<script>[\s\S]*?)`;/u.exec(
+    layoutSource
+  );
+  assert.ok(
+    match?.groups?.script,
+    'BaseLayout.astro should define motionRevealArmScript'
+  );
+
+  const timers = [];
+  const root = { dataset: {} };
+  const sandbox = {
+    clearTimeout: () => {
+      // No-op in unit sandbox.
+    },
+    document: { documentElement: root },
+    setTimeout: (fn, delay) => {
+      timers.push({ delay, fn });
+
+      return timers.length;
+    },
+    window: {
+      matchMedia: () => ({ matches: false }),
+    },
+  };
+
+  runInNewContext(match.groups.script, sandbox);
+  assert.equal(root.dataset.motionReveal, 'pending');
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].delay, 1500);
+
+  // If the external motion JS fails to load, the fail-safe timer clears the gate.
+  timers[0].fn();
+  assert.equal(root.dataset.motionReveal, undefined);
 });

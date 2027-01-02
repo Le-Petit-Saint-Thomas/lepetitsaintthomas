@@ -12,6 +12,7 @@ import {
 import type { GiftCardAnalyticsRecord } from '#gift-card/analytics.ts';
 import {
   classifyGiftCardRow,
+  extractZipEntries,
   parseCsvGrid,
   parseGiftCardDate,
   parseGiftCardFile,
@@ -369,5 +370,23 @@ describe('gift card spreadsheet parser and classifier', () => {
       notes: 'non valide',
       status: 'invalid',
     });
+  });
+
+  test('rejects truncated or out-of-bounds ZIP archives cleanly', () => {
+    const valid = buildZip({ 'xl/workbook.xml': '<workbook/>' });
+    const truncated = valid.slice(0, valid.byteLength - 10);
+
+    expect(() => extractZipEntries(truncated)).toThrow('Invalid ZIP archive');
+
+    const badCentralDir = new Uint8Array(22);
+    const view = new DataView(badCentralDir.buffer);
+
+    view.setUint32(0, 0x06_05_4b_50, true);
+    view.setUint32(12, 9999, true);
+    view.setUint32(16, 0, true);
+
+    expect(() => extractZipEntries(badCentralDir)).toThrow(
+      'Invalid ZIP archive: central directory exceeds archive bounds'
+    );
   });
 });

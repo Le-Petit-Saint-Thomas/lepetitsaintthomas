@@ -25,7 +25,6 @@ import {
   formatSignedInt,
   formatSignedPercent,
   getDeltaTone,
-  MAX_ANALYTICS_RANGE_DAYS,
   PERIOD_PRESETS,
   yearOfIso,
 } from '../lib/gift-card-analytics.ts';
@@ -262,7 +261,7 @@ const CoffretBreakdown = <M>(
                       .children(
                         h.span
                           .class(
-                            'font-barlow text-muted-foreground w-12 shrink-0 text-[11px] tabular-nums'
+                            'font-barlow text-muted-foreground w-14 shrink-0 text-[11px] tabular-nums'
                           )
                           .children(compareLabel),
                         h.div
@@ -287,7 +286,7 @@ const CoffretBreakdown = <M>(
                       .children(
                         h.span
                           .class(
-                            'font-barlow text-foreground w-12 shrink-0 text-[11px] font-semibold tabular-nums'
+                            'font-barlow text-foreground w-14 shrink-0 text-[11px] font-semibold tabular-nums'
                           )
                           .children(currentLabel),
                         h.div
@@ -367,10 +366,10 @@ const PeriodFilterBar = <M>(
                 })
                 .class(
                   cx(
-                    'font-barlow inline-flex h-9 cursor-pointer items-center border px-3 text-xs font-semibold tracking-[0.06em] uppercase transition-colors',
+                    'font-barlow focus-visible:ring-ring inline-flex h-9 cursor-pointer items-center border px-3 text-xs font-semibold tracking-[0.06em] uppercase transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
                     isActive
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-border bg-cream/60 text-foreground/70 hover:border-primary/50 hover:text-foreground'
+                      ? 'border-primary-solid bg-primary-solid text-white'
+                      : 'border-border bg-cream/60 text-foreground/70 hover:border-primary-solid/60 hover:text-foreground'
                   )
                 )
                 .on('click', options.onSelectPreset(preset.id))
@@ -380,10 +379,10 @@ const PeriodFilterBar = <M>(
           h.span
             .attr('aria-hidden', 'true')
             .class('bg-border hidden h-5 w-px sm:inline-block'),
-          h.div.class('flex flex-wrap items-center gap-2').children(
+          h.div.class('flex min-w-0 flex-wrap items-center gap-2').children(
             h.div
               .class(
-                'border-input bg-background font-barlow hover:border-primary/60 focus-within:border-ring focus-within:ring-ring/30 inline-flex h-9 items-center gap-1.5 border px-2.5 text-xs tabular-nums transition-colors focus-within:ring-2'
+                'border-input bg-background font-barlow hover:border-primary-solid/60 focus-within:border-ring focus-within:ring-ring/30 inline-flex min-h-9 max-w-full flex-wrap items-center gap-1.5 border px-2.5 py-1 text-xs tabular-nums transition-colors focus-within:ring-2'
               )
               .children(
                 AdminIcon(h, 'calendar', 'text-primary/80 size-3.5 shrink-0'),
@@ -398,7 +397,7 @@ const PeriodFilterBar = <M>(
                     type: 'date',
                   })
                   .class(
-                    'text-foreground bg-transparent text-xs font-medium outline-none'
+                    'text-foreground min-w-0 bg-transparent text-xs font-medium outline-none'
                   )
                   .value(options.from)
                   .on('change', ({ value }) => options.onChangeFrom(value)),
@@ -417,7 +416,7 @@ const PeriodFilterBar = <M>(
                     type: 'date',
                   })
                   .class(
-                    'text-foreground bg-transparent text-xs font-medium outline-none'
+                    'text-foreground min-w-0 bg-transparent text-xs font-medium outline-none'
                   )
                   .value(options.to)
                   .on('change', ({ value }) => options.onChangeTo(value))
@@ -475,9 +474,7 @@ const PeriodFilterBar = <M>(
         h.p
           .attr('role', 'alert')
           .class('font-barlow text-destructive text-xs')
-          .children(
-            `${options.rangeError} (maximum ${String(MAX_ANALYTICS_RANGE_DAYS)} jours).`
-          )
+          .children(options.rangeError)
     );
 
 export const GiftCardsView = <M>(
@@ -524,9 +521,7 @@ export const GiftCardsView = <M>(
             .children(
               h.p
                 .class('font-barlow text-destructive mb-4 text-sm')
-                .children(
-                  'Erreur lors du chargement des statistiques de bons cadeaux.'
-                ),
+                .children(options.error),
               AdminButton(h, {
                 children: ['Réessayer'],
                 onPress: options.onRetry,

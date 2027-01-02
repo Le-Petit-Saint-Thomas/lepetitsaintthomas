@@ -19,7 +19,6 @@
         "includeSuggestionsInTsc": false,
         "allowedUnstableApis": [
           "@effect/platform-bun",
-          "@effect/sql-pg",
           "@effect/ui-devtools",
           "effect"
         ],

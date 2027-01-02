@@ -1,5 +1,6 @@
 import { Link, Text } from '@react-email/components';
 
+import { mailtoHref } from '../components/format.tsx';
 import {
   Callout,
   link,
@@ -30,7 +31,7 @@ export const NewsletterNotice = ({ email }: NewsletterNoticeProps) => (
           textAlign: 'center',
         }}
       >
-        <Link href={`mailto:${email}`} style={link}>
+        <Link href={mailtoHref(email)} style={link}>
           {email}
         </Link>
       </Text>

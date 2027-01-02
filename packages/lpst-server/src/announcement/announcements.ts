@@ -61,7 +61,12 @@ export const AnnouncementsLive = Layer.effect(
 
       save: ({ content, isActive, title }) =>
         Effect.gen(function* save() {
-          if (!isJsonString(title) || !isJsonString(content) || title === '' || content === '') {
+          if (
+            !isJsonString(title) ||
+            !isJsonString(content) ||
+            title.trim() === '' ||
+            content.trim() === ''
+          ) {
             return yield* refuse(400, {
               error: 'Title and content are required',
             });
@@ -71,7 +76,7 @@ export const AnnouncementsLive = Layer.effect(
             return yield* refuse(400, { error: 'Title is too long' });
           }
 
-          const change = { content, isActive: Boolean(isActive), title };
+          const change = { content, isActive: isActive === true, title };
           const existing = yield* current;
 
           return yield* (

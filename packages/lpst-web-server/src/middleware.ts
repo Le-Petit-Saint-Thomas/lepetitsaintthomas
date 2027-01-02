@@ -33,6 +33,8 @@ export interface PrefixRedirectRule {
 export type RedirectRule = ExactRedirectRule | PrefixRedirectRule;
 
 export interface SecurityHeadersOptions {
+  /** Optional per-app Content-Security-Policy header value (not clobbering existing CSP). */
+  readonly contentSecurityPolicy?: string;
   readonly noIndex?: boolean;
 }
 
@@ -46,7 +48,7 @@ export interface CanonicalUrlOptions {
 export interface CacheControlOptions {
   /** Cache-Control for 404/5xx error responses. Defaults to `no-store`. */
   readonly error?: string;
-  /** Cache-Control for 200 `text/html` pages and `.md` companion URLs. Defaults to `public, max-age=300, s-maxage=3600, stale-while-revalidate=86400`. */
+  /** Cache-Control for 200 `text/html` pages and `.md` companion URLs. Defaults to `public, max-age=0, must-revalidate`. */
   readonly html?: string;
   /**
    * Cache-Control for `Accept: text/markdown` content-negotiated responses served
@@ -59,8 +61,7 @@ export interface CacheControlOptions {
   readonly permanentRedirect?: string;
 }
 
-export const DEFAULT_HTML_CACHE_CONTROL =
-  'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
+export const DEFAULT_HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 export const DEFAULT_NEGOTIATED_MARKDOWN_CACHE_CONTROL =
   'private, max-age=300, no-transform';
@@ -77,7 +78,13 @@ export const DEFAULT_SECURITY_HEADERS = {
 
 const LOCAL_DEV_HOSTS = new Set(['127.0.0.1', '[::1]', '::1', 'localhost']);
 
-const SKIP_CANONICAL_PREFIXES = ['/_astro/', '/_img/', '/api/'];
+const SKIP_CANONICAL_PREFIXES = [
+  '/_astro/',
+  '/_img/',
+  '/api/',
+  '/assets/',
+  '/fonts/',
+];
 
 const stripTrailingSlash = (pathname: string): string =>
   pathname.length > 1 && pathname.endsWith('/')
@@ -229,6 +236,24 @@ export const matchCanonicalRedirect = (
   };
 };
 
+const appendRedirectQuery = (
+  destination: string,
+  search: string,
+  preserveQuery?: boolean
+): string => {
+  if (preserveQuery === false || search.length === 0) {
+    return destination;
+  }
+
+  if (destination.includes('?')) {
+    const stripped = search.startsWith('?') ? search.slice(1) : search;
+
+    return stripped.length === 0 ? destination : `${destination}&${stripped}`;
+  }
+
+  return `${destination}${search}`;
+};
+
 /** Matches a URL against declarative redirect rules, preserving query strings when configured. */
 export const matchRedirect = (
   url: URL,
@@ -242,10 +267,12 @@ export const matchRedirect = (
   for (const rule of rules) {
     if (rule.kind === 'exact') {
       if (pathname === canonicalizePathname(rule.source)) {
-        const suffix = rule.preserveQuery === false ? '' : url.search;
-
         return {
-          location: `${rule.destination}${suffix}`,
+          location: appendRedirectQuery(
+            rule.destination,
+            url.search,
+            rule.preserveQuery
+          ),
           status: rule.status,
         };
       }
@@ -263,10 +290,13 @@ export const matchRedirect = (
         const destBase = rule.destinationPrefix.endsWith('/')
           ? rule.destinationPrefix
           : `${rule.destinationPrefix}/`;
-        const suffix = rule.preserveQuery === false ? '' : url.search;
 
         return {
-          location: `${destBase}${rest}${suffix}`,
+          location: appendRedirectQuery(
+            `${destBase}${rest}`,
+            url.search,
+            rule.preserveQuery
+          ),
           status: rule.status,
         };
       }
@@ -291,6 +321,17 @@ export const applySecurityHeaders = (
 
   if (options.noIndex === true && !headers.has('x-robots-tag')) {
     headers.set('x-robots-tag', 'noindex, nofollow');
+  }
+
+  if (
+    options.contentSecurityPolicy !== undefined &&
+    options.contentSecurityPolicy.trim().length > 0 &&
+    !headers.has('content-security-policy')
+  ) {
+    headers.set(
+      'content-security-policy',
+      options.contentSecurityPolicy.trim()
+    );
   }
 
   return new Response(response.body, {
@@ -554,7 +595,7 @@ export const runWebMiddleware = (options: {
       const effectiveSecurity: SecurityHeadersOptions =
         options.security?.noIndex === true ||
         isNonCanonicalPreviewHost(url, options.canonical)
-          ? { noIndex: true }
+          ? { ...options.security, noIndex: true }
           : (options.security ?? {});
       const mismatchedProto = hasMismatchedForwardedProto(options.request, url);
       const canonicalRedirect =

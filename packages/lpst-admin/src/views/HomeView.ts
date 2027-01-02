@@ -15,6 +15,7 @@ export interface HomeViewOptions<M> {
   readonly onNavigateSection: (section: AdminSectionId) => M;
   readonly onRegisterPasskey: M;
   readonly passkeyState: 'idle' | 'added' | 'failed';
+  readonly registeringPasskey: boolean;
   readonly user: AdminUser;
 }
 
@@ -70,7 +71,7 @@ export const HomeView = <M>(h: Html.H<M>, options: HomeViewOptions<M>) => {
     .children(
       h.p
         .class(
-          'font-barlow text-primary text-xs font-semibold tracking-[0.18em] uppercase'
+          'font-barlow text-primary-solid text-xs font-semibold tracking-[0.18em] uppercase'
         )
         .children('Administration'),
       h.h1
@@ -89,13 +90,13 @@ export const HomeView = <M>(h: Html.H<M>, options: HomeViewOptions<M>) => {
             .key(card.id)
             .attr('type', 'button')
             .class(
-              'border-border hover:border-primary group flex cursor-pointer flex-col items-start gap-2 border bg-white p-5 text-left transition-colors'
+              'border-border hover:border-primary-solid focus-visible:ring-ring group flex cursor-pointer flex-col items-start gap-2 border bg-white p-5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
             )
             .on('click', options.onNavigateSection(card.id))
             .children(
               h.span
                 .class(
-                  'text-primary flex items-center gap-2 font-serif text-xl italic'
+                  'text-primary-solid flex items-center gap-2 font-serif text-xl italic'
                 )
                 .children(AdminIcon(h, card.icon, 'size-4'), card.label),
               h.span
@@ -121,7 +122,12 @@ export const HomeView = <M>(h: Html.H<M>, options: HomeViewOptions<M>) => {
           ),
         h.div.class('mt-4').children(
           AdminButton(h, {
-            children: ["Ajouter une clé d'accès"],
+            children: [
+              options.registeringPasskey
+                ? 'Enregistrement…'
+                : "Ajouter une clé d'accès",
+            ],
+            disabled: options.registeringPasskey,
             onPress: options.onRegisterPasskey,
             size: 'sm',
             variant: 'outline',

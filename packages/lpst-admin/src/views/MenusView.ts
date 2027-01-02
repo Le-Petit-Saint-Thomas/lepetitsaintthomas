@@ -13,7 +13,7 @@ import {
 } from '../ui/Primitives.ts';
 
 export interface MenusViewOptions<M> {
-  readonly busyType: MenuType | null;
+  readonly busyTypes: readonly MenuType[];
   readonly confirmDeleteType: MenuType | null;
   readonly error: string | null;
   readonly loading: boolean;
@@ -40,7 +40,7 @@ const MenuCard = <M>(
     .children(
       h.div.class('mb-4 flex items-center justify-between gap-4').children(
         h.div.children(
-          h.h3
+          h.h2
             .class('text-foreground font-serif text-xl italic')
             .children(MENU_TYPE_LABELS[menu.type]),
           h.span
@@ -75,7 +75,7 @@ const MenuCard = <M>(
               target: '_blank',
             })
             .class(
-              'border-border font-barlow text-foreground/80 hover:border-primary hover:text-primary inline-flex h-11 items-center gap-2 border bg-white px-4 text-xs font-semibold tracking-[0.16em] uppercase transition-colors'
+              'border-border font-barlow text-foreground/80 hover:border-primary-solid hover:text-primary-solid focus-visible:ring-ring inline-flex h-11 items-center gap-2 border bg-white px-4 text-xs font-semibold tracking-[0.16em] uppercase transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
             )
             .children(AdminIcon(h, 'eye'), 'Voir'),
         hasPdf &&
@@ -132,7 +132,7 @@ export const MenusView = <M>(h: Html.H<M>, options: MenusViewOptions<M>) =>
           .class('flex flex-col gap-4')
           .children(
             options.menus.map((menu) =>
-              MenuCard(h, menu, options.busyType === menu.type, options)
+              MenuCard(h, menu, options.busyTypes.includes(menu.type), options)
             )
           ),
       AdminConfirmDialog(h, {
@@ -143,7 +143,7 @@ export const MenusView = <M>(h: Html.H<M>, options: MenusViewOptions<M>) =>
             : '',
         loading:
           options.confirmDeleteType !== null &&
-          options.busyType === options.confirmDeleteType,
+          options.busyTypes.includes(options.confirmDeleteType),
         onCancel: options.onCancelDelete,
         onConfirm: options.onConfirmDelete,
         open: options.confirmDeleteType !== null,

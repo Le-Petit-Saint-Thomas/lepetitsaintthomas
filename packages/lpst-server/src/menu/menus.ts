@@ -61,6 +61,17 @@ export interface MenusService {
 
 export class Menus extends Context.Service<Menus, MenusService>()('lpst-server/menu/Menus') {}
 
+const timestampFromMenuUrl = (pdfUrl: string | null): number | undefined => {
+  if (pdfUrl === null) {
+    return undefined;
+  }
+
+  const match = /\/(?<ts>\d+)\.pdf$/u.exec(pdfUrl);
+  const parsed = match?.groups?.['ts'] === undefined ? Number.NaN : Number(match.groups['ts']);
+
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+};
+
 export const MenusLive = Layer.effect(
   Menus,
   Effect.gen(function* MenusLive() {
@@ -145,8 +156,8 @@ export const MenusLive = Layer.effect(
             return yield* refuse(404, { error: 'Menu not found' });
           }
 
-          yield* discard(stored.pdfUrl);
           yield* db.delete(menu).where(eq(menu.id, stored.id)).pipe(Effect.orDie);
+          yield* discard(stored.pdfUrl);
           yield* Effect.logInfo('Menu deleted', { type });
         }),
 
@@ -154,19 +165,17 @@ export const MenusLive = Layer.effect(
         Effect.gen(function* save() {
           const entry = yield* known(type);
           const now = yield* DateTime.now;
+          const stored = yield* find(entry.type);
+          const nowMs = DateTime.toEpochMillis(now);
+          const previousTs = timestampFromMenuUrl(stored?.pdfUrl ?? null);
+          const uploadTs = previousTs !== undefined && nowMs <= previousTs ? previousTs + 1 : nowMs;
 
           const pdfUrl =
             pdf === undefined
               ? undefined
               : yield* storage
-                  .upload(
-                    `menus/${type}/${DateTime.toEpochMillis(now)}.pdf`,
-                    pdf,
-                    'application/pdf'
-                  )
+                  .upload(`menus/${type}/${uploadTs}.pdf`, pdf, 'application/pdf')
                   .pipe(Effect.orDie);
-
-          const stored = yield* find(entry.type);
 
           if (stored === undefined) {
             const [created] = yield* db
@@ -187,10 +196,6 @@ export const MenusLive = Layer.effect(
             return created;
           }
 
-          if (pdfUrl !== undefined) {
-            yield* discard(stored.pdfUrl);
-          }
-
           const change: Partial<Menu> = { updatedAt: DateTime.toDate(now) };
 
           if (pdfUrl !== undefined) {
@@ -202,6 +207,10 @@ export const MenusLive = Layer.effect(
           }
 
           const saved = yield* update(stored.id, change);
+
+          if (pdfUrl !== undefined && stored.pdfUrl !== pdfUrl) {
+            yield* discard(stored.pdfUrl);
+          }
 
           yield* Effect.logInfo('Menu updated', {
             hasNewPdf: pdf !== undefined,

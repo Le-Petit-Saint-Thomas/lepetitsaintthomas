@@ -10,6 +10,7 @@ import { Console, Effect } from 'effect';
 import { runScript } from './cli.ts';
 import { pull } from './commands.ts';
 import { formatChanges } from './diff.ts';
+import { fixturePath } from './fixture.ts';
 import { scenarios } from './scenarios/index.ts';
 
 runScript(['--write-fixture'], (flags) =>
@@ -30,7 +31,7 @@ runScript(['--write-fixture'], (flags) =>
       );
 
       if (result.fixtureWritten) {
-        yield* Console.log(`Wrote ${scenario.fixture.pathname}`);
+        yield* Console.log(`Wrote ${fixturePath(scenario.fixture)}`);
       }
     }
   })

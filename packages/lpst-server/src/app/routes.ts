@@ -140,11 +140,16 @@ export const peerAddressOf = (request: Request, trustCloudflareEdge = false): st
     }
   }
 
-  const peer = request.headers['x-forwarded-for']?.split(',').at(-1)?.trim();
+  const forwardedParts = request.headers['x-forwarded-for']
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const peer = forwardedParts?.at(-1);
   const viaLoopback = peer !== undefined && LOOPBACK.has(peer);
+  const loopbackCfIp = viaLoopback ? request.headers['cf-connecting-ip']?.trim() : undefined;
 
   return (
-    (viaLoopback ? request.headers['cf-connecting-ip']?.trim() : undefined) ??
+    (loopbackCfIp !== undefined && loopbackCfIp !== '' ? loopbackCfIp : undefined) ??
     peer ??
     Option.getOrElse(request.remoteAddress, () => 'unknown')
   );
@@ -154,6 +159,11 @@ export const peerAddressOf = (request: Request, trustCloudflareEdge = false): st
 export const VISITOR_HEADER = 'x-lpst-visitor';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const PDF_MAGIC_PREFIX = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+
+const hasPdfMagic = (bytes: Uint8Array): boolean =>
+  bytes.byteLength >= PDF_MAGIC_PREFIX.length &&
+  PDF_MAGIC_PREFIX.every((byte, index) => bytes[index] === byte);
 
 const readPublishedFlag = (value: JsonValue | File | null | undefined) =>
   value === undefined || value === null ? undefined : value === 'true' || value === true;
@@ -164,7 +174,7 @@ const decodeNamePart = (value: JsonValue | undefined) =>
 /** The PDF and the published flag of a menu upload (multipart or JSON). */
 const readMenuChange = (request: Request) =>
   Effect.gen(function* readMenuChange() {
-    if (!(request.headers['content-type'] ?? '').startsWith('multipart/')) {
+    if (!(request.headers['content-type'] ?? '').toLowerCase().startsWith('multipart/')) {
       const payload = yield* readJson(request);
       const body = asRecord(payload);
 
@@ -199,11 +209,16 @@ const readMenuChange = (request: Request) =>
       return yield* refuse(413, { error: 'The PDF exceeds 10 MB' });
     }
 
-    const bytes = yield* Effect.promise(() => file.arrayBuffer());
+    const buffer = yield* Effect.promise(() => file.arrayBuffer());
+    const bytes = new Uint8Array(buffer);
+
+    if (!hasPdfMagic(bytes)) {
+      return yield* refuse(400, { error: 'Only PDF files are allowed' });
+    }
 
     return {
       isActive: readPublishedFlag(form.get('isActive')),
-      pdf: new Uint8Array(bytes),
+      pdf: bytes,
     };
   });
 
@@ -230,10 +245,15 @@ const pdfCors = (request: Request): Record<string, string> => {
     : { vary: 'Origin' };
 };
 
-const pdfHeaders = (file: StoredFile) => {
+const IMMUTABLE_MENU_KEY_RE = /^menus\/[a-z0-9_-]+\/\d{10,}\.pdf$/u;
+
+const pdfCacheControl = (key: string): string =>
+  IMMUTABLE_MENU_KEY_RE.test(key) ? 'public, max-age=31536000, immutable' : 'public, max-age=60';
+
+const pdfHeaders = (key: string, file: StoredFile) => {
   const entries: [string, string][] = [
     ['accept-ranges', 'bytes'],
-    ['cache-control', 'public, max-age=60'],
+    ['cache-control', pdfCacheControl(key)],
     ['content-disposition', 'inline'],
     ['content-type', 'application/pdf'],
   ];
@@ -257,20 +277,44 @@ const pdfHeaders = (file: StoredFile) => {
   return Record.fromEntries(entries);
 };
 
-// The reader's copy is current: its ETag matches, or (without one) it is
-// no older than the file.
+const pdfNotModifiedHeaders = (key: string, file: StoredFile) => {
+  const entries: [string, string][] = [
+    ['accept-ranges', 'bytes'],
+    ['cache-control', pdfCacheControl(key)],
+  ];
+
+  if (file.etag !== undefined) {
+    entries.push(['etag', file.etag]);
+  }
+
+  if (file.lastModified !== undefined) {
+    entries.push(['last-modified', file.lastModified.toUTCString()]);
+  }
+
+  return Record.fromEntries(entries);
+};
+
+// RFC 9110 §8.8.3.2 weak comparison: strip optional `W/` prefix on either side.
+const stripWeakEtagPrefix = (etag: string): string =>
+  etag.startsWith('W/') || etag.startsWith('w/') ? etag.slice(2) : etag;
+
+// The reader's copy is current: its ETag matches (weak comparison), or
+// (without one) it is no older than the file.
 const isFresh = (request: Request, file: StoredFile): boolean => {
   const tags = request.headers['if-none-match'];
 
   if (tags !== undefined) {
-    return (
-      file.etag !== undefined &&
-      tags.split(',').some((tag) => {
-        const candidate = tag.trim();
+    if (file.etag === undefined) {
+      return false;
+    }
 
-        return candidate === '*' || candidate === file.etag;
-      })
-    );
+    const current = stripWeakEtagPrefix(file.etag.trim());
+
+    return tags.split(',').some((tag) => {
+      const candidate = tag.trim();
+
+      return candidate === '*' || stripWeakEtagPrefix(candidate) === current;
+    });
   }
 
   const since = Date.parse(request.headers['if-modified-since'] ?? '');
@@ -473,19 +517,60 @@ export const RoutesLive = HttpRouter.use(
         const range =
           head || request.headers['if-range'] !== undefined ? undefined : request.headers['range'];
 
+        const hasConditionalValidator =
+          request.headers['if-none-match'] !== undefined ||
+          request.headers['if-modified-since'] !== undefined;
+
+        const handleStorageError = (error: {
+          readonly contentRange?: string | undefined;
+          readonly status: number | undefined;
+        }) => {
+          if (error.status === 404) {
+            return Effect.succeed(bare(404, cors));
+          }
+
+          if (error.status === 416) {
+            const rangeHeaders =
+              error.contentRange === undefined
+                ? cors
+                : { ...cors, 'content-range': error.contentRange };
+
+            return Effect.succeed(bare(416, rangeHeaders));
+          }
+
+          return Effect.logWarning('Menu PDF storage read failed').pipe(Effect.as(bare(502, cors)));
+        };
+
+        // Per RFC 9110 §13.2.2, conditional validators are evaluated before
+        // Range so a fresh client gets a clean 304 without a Range read or 416.
+        if (!head && range !== undefined && hasConditionalValidator) {
+          const headResult = yield* storage.get(key, { head: true }).pipe(
+            Effect.map((meta) =>
+              isFresh(request, meta)
+                ? bare(304, { ...cors, ...pdfNotModifiedHeaders(key, meta) })
+                : null
+            ),
+            Effect.catch(handleStorageError)
+          );
+
+          if (headResult !== null) {
+            return headResult;
+          }
+        }
+
         if (range !== undefined && !isByteRange(range)) {
           return bare(416, cors);
         }
 
         return yield* storage.get(key, { head, range }).pipe(
           Effect.map((file) => {
-            const headers = { ...cors, ...pdfHeaders(file) };
-
             if (isFresh(request, file)) {
               void file.body?.cancel();
 
-              return bare(304, headers);
+              return bare(304, { ...cors, ...pdfNotModifiedHeaders(key, file) });
             }
+
+            const headers = { ...cors, ...pdfHeaders(key, file) };
 
             return head || file.body === undefined
               ? bare(file.contentRange === undefined ? 200 : 206, headers)
@@ -496,11 +581,7 @@ export const RoutesLive = HttpRouter.use(
                   })
                 );
           }),
-          Effect.catch((error) =>
-            error.status === 404 || error.status === 416
-              ? Effect.succeed(bare(error.status, cors))
-              : Effect.logWarning('Menu PDF storage read failed').pipe(Effect.as(bare(502, cors)))
-          )
+          Effect.catch(handleStorageError)
         );
       })
     );
@@ -657,7 +738,7 @@ export const RoutesLive = HttpRouter.use(
       Effect.gen(function* issueGiftCard() {
         const key = Option.match(giftCardKey, {
           onNone: () => '',
-          onSome: Redacted.value,
+          onSome: (secret) => Redacted.value(secret).trim(),
         });
 
         if (!/^[a-f0-9]{64}$/u.test(key)) {
@@ -694,20 +775,6 @@ export const RoutesLive = HttpRouter.use(
       })
     );
 
-    // Anything else: the same JSON 404 as ever, through the edge like the rest.
-    yield* route('*', '/*', () =>
-      Effect.succeed(
-        json(
-          {
-            status: 404,
-            title: 'The specified resource was not found.',
-            type: 'https://tools.ietf.org/html/rfc7231#section-6.5.4',
-          },
-          404
-        )
-      )
-    );
-
     // A helper for the Make scenario: PayPal's Latin-1 names, made readable.
     yield* route('POST', '/make/decode-name', (request) =>
       Effect.gen(function* decodeNames() {
@@ -723,6 +790,20 @@ export const RoutesLive = HttpRouter.use(
           lastName,
         });
       })
+    );
+
+    // Anything else: the same JSON 404 as ever, through the edge like the rest.
+    yield* route('*', '/*', () =>
+      Effect.succeed(
+        json(
+          {
+            status: 404,
+            title: 'The specified resource was not found.',
+            type: 'https://tools.ietf.org/html/rfc7231#section-6.5.4',
+          },
+          404
+        )
+      )
     );
   })
 );

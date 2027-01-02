@@ -61,6 +61,27 @@ const isTimingsMap = (value: unknown): value is TimingsMap =>
   !Array.isArray(value) &&
   Object.values(value).every(isNumber);
 
+interface TimingsDocument {
+  readonly files: TimingsMap;
+}
+
+const isTimingsDocument = (value: unknown): value is TimingsDocument =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  'files' in value &&
+  isTimingsMap(value.files);
+
+export const parseShardTimingsJson = (raw: string): TimingsMap => {
+  const parsed: unknown = JSON.parse(raw);
+
+  if (isTimingsMap(parsed)) {
+    return parsed;
+  }
+
+  return isTimingsDocument(parsed) ? parsed.files : {};
+};
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const expectedIndex = args.indexOf('--expected');
@@ -88,11 +109,8 @@ if (import.meta.main) {
     ? rawExpected.filter(isString)
     : [];
 
-  const readShard = async (shardPath: string): Promise<TimingsMap> => {
-    const parsed: unknown = await Bun.file(shardPath).json();
-
-    return isTimingsMap(parsed) ? parsed : {};
-  };
+  const readShard = async (shardPath: string): Promise<TimingsMap> =>
+    parseShardTimingsJson(await Bun.file(shardPath).text());
 
   const shardMaps = await Promise.all(shardPaths.map(readShard));
 

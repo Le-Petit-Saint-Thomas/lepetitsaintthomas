@@ -2,7 +2,12 @@ import { Database } from 'bun:sqlite';
 
 import { expect, test } from 'vitest';
 
-import { createLocalD1Database, execSqlStatements } from '#shared/local-d1.ts';
+import {
+  createLocalD1Database,
+  D1_MAX_BOUND_PARAMETERS,
+  execSqlStatements,
+  splitSqlStatements,
+} from '#shared/local-d1.ts';
 import { applyLocalMigrations } from '#shared/migrations.ts';
 import { loadTestMigrations } from '#test/app.ts';
 
@@ -182,6 +187,45 @@ test('renders idempotent D1 SQLite statements from a legacy Postgres export incl
         user_id: 'user-1',
       },
     ]);
+  } finally {
+    sqlite.close();
+  }
+});
+
+test('splitSqlStatements preserves comment-preceded statements and semicolons inside string literals, and local D1 enforces the 100-parameter cap', async () => {
+  const script = [
+    '-- Header comment must not drop the first statement',
+    'INSERT INTO "Announcement" ("id", "title", "content", "isActive", "createdAt", "updatedAt")',
+    "VALUES ('ann-1', 'Fêtes', 'Bonjour;\nÀ bientôt', 1, 1700000000000, 1700000000000);",
+    '/* Block comment */',
+    'INSERT INTO "BlockedDate" ("id", "date", "reason", "createdAt", "updatedAt") VALUES (\'bd-1\', \'2026-12-25\', \'Noël; fermé\', 1700000000000, 1700000000000);',
+  ].join('\n');
+
+  expect(splitSqlStatements(script)).toHaveLength(2);
+
+  const sqlite = new Database(':memory:');
+  const d1 = createLocalD1Database(sqlite);
+
+  try {
+    await applyLocalMigrations(d1, loadTestMigrations());
+    const executed = await execSqlStatements(d1, script);
+
+    expect(executed.statements).toBe(2);
+
+    const ann = await d1.prepare('SELECT id, content FROM "Announcement"').all();
+
+    expect(ann.results).toEqual([{ content: 'Bonjour;\nÀ bientôt', id: 'ann-1' }]);
+
+    // D1's 100 bound-parameter limit rejects asynchronously.
+    const placeholders = Array.from({ length: D1_MAX_BOUND_PARAMETERS + 1 }, () => '?').join(', ');
+    const params = Array.from({ length: D1_MAX_BOUND_PARAMETERS + 1 }, (_, i) => i);
+
+    await expect(
+      d1
+        .prepare(`SELECT 1 WHERE 0 IN (${placeholders})`)
+        .bind(...params)
+        .all()
+    ).rejects.toThrow('too many SQL variables');
   } finally {
     sqlite.close();
   }

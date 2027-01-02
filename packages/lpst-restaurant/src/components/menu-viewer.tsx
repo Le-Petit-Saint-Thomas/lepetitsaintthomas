@@ -93,9 +93,10 @@ export const MenuViewer = ({ locale }: { readonly locale: Locale }) => {
 
   return (
     <div className="min-h-[68svh]">
-      {sortedMenus.map((menu) => (
+      {sortedMenus.map((menu, index) => (
         <PdfDocument
           key={menu.type}
+          deferUntilVisible={index > 0}
           pdf={menu.pdfUrl}
           errorMessage={t('viewer.error')}
           loadingLabel={t('viewer.loading')}

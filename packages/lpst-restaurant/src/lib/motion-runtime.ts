@@ -2,6 +2,12 @@ import Lenis from 'lenis';
 import { mountMotionEngine } from 'lpst-ui/lib/motion-engine';
 import type { MotionEngineController } from 'lpst-ui/lib/motion-engine';
 
+import {
+  disarmMotionReveal,
+  markMotionRevealReady,
+  preserveMotionRevealOnSwap,
+} from '@/lib/motion-reveal';
+
 const NAV_HIDE_THRESHOLD = 140;
 const NAV_SCROLL_DELTA = 6;
 
@@ -58,6 +64,29 @@ const preserveCookieConsent = (newDocument: Document) => {
     ) {
       newDocument.documentElement.classList.add(cls);
     }
+  }
+};
+
+const syncDrawerPanel = (
+  drawer: HTMLElement | null,
+  toggle: HTMLButtonElement | null,
+  next: boolean
+): void => {
+  if (!drawer) {
+    return;
+  }
+
+  const hadFocusInside =
+    !next &&
+    document.activeElement instanceof Node &&
+    drawer.contains(document.activeElement);
+
+  drawer.classList.toggle('translate-x-0', next);
+  drawer.classList.toggle('translate-x-full', !next);
+  drawer.inert = !next;
+
+  if (hadFocusInside) {
+    toggle?.focus();
   }
 };
 
@@ -150,11 +179,7 @@ const mountRestaurantNav = (signal: AbortSignal): (() => void) => {
       backdrop.setAttribute('aria-hidden', String(!next));
     }
 
-    if (drawer) {
-      drawer.classList.toggle('translate-x-0', next);
-      drawer.classList.toggle('translate-x-full', !next);
-      drawer.inert = !next;
-    }
+    syncDrawerPanel(drawer, toggle, next);
 
     document.body.style.overflow = next ? 'hidden' : '';
 
@@ -322,10 +347,17 @@ export const installRestaurantMotionRuntime = () => {
     const abort = new AbortController();
     pageAbort = abort;
 
-    engine = mountMotionEngine({
-      align: 'center',
-      mobileFactor: 0.4,
-    });
+    try {
+      engine = mountMotionEngine({
+        align: 'center',
+        mobileFactor: 0.4,
+      });
+    } catch (error) {
+      disarmMotionReveal();
+      throw error;
+    }
+
+    markMotionRevealReady();
 
     cleanupNav = mountRestaurantNav(abort.signal);
 
@@ -426,6 +458,10 @@ export const installRestaurantMotionRuntime = () => {
     if (isBeforeSwapEvent(event)) {
       navigationKind = readNavigationKind(event);
       preserveCookieConsent(event.newDocument);
+      preserveMotionRevealOnSwap(
+        event.newDocument,
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
     } else {
       navigationKind = 'push';
     }

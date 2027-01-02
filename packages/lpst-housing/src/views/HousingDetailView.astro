@@ -13,7 +13,11 @@ import { localizedPath } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { pageMetadata } from '@/lib/seo';
-import { housingJsonLd, localeUrl } from '@/lib/structured-data';
+import {
+  HOUSING_FACTS,
+  housingJsonLd,
+  localeUrl,
+} from '@/lib/structured-data';
 
 interface Props {
   readonly locale: Locale;
@@ -70,9 +74,18 @@ const staggeredGalleryOverrides = new Map<
   [
     'le-clos-du-petit-saint-thomas',
     [
-      { alt: 'Le salon', src: '/photos/gallery/optimized/clos-about-1.webp' },
-      { alt: 'Le salon', src: '/photos/gallery/optimized/clos-about-3.webp' },
-      { alt: "L'entrée", src: '/photos/gallery/optimized/clos-about-2.webp' },
+      {
+        alt: locale === 'en' ? 'The living room' : 'Le salon',
+        src: '/photos/gallery/optimized/clos-about-1.webp',
+      },
+      {
+        alt: locale === 'en' ? 'The living room' : 'Le salon',
+        src: '/photos/gallery/optimized/clos-about-3.webp',
+      },
+      {
+        alt: locale === 'en' ? 'The entrance' : "L'entrée",
+        src: '/photos/gallery/optimized/clos-about-2.webp',
+      },
     ],
   ],
 ]);
@@ -115,9 +128,15 @@ const {
 const t = getTranslations(locale, 'housingDetail');
 const tc = getTranslations(locale, 'common');
 
-const title = hotel.name.includes('Le Clos du Petit Saint Thomas')
-  ? `${hotel.name} — ${hotel.tagline}`
-  : `${hotel.name} — Le Clos du Petit Saint Thomas`;
+const housingFacts = HOUSING_FACTS.get(slug);
+
+let title = `${hotel.name} — Le Clos du Petit Saint Thomas`;
+
+if (hotel.name.includes('Le Clos du Petit Saint Thomas')) {
+  title = `${hotel.name} — ${hotel.tagline}`;
+} else if (locale === 'en' && housingFacts) {
+  title = `${hotel.name} (${String(housingFacts.occupancy)} Guests) — Le Clos du Petit Saint Thomas`;
+}
 
 const seo = pageMetadata({
   description: hotel.description,
@@ -196,6 +215,7 @@ const HERO_MASK =
           </div>
           <a
             href={localizedPath(locale, '/book')}
+            data-astro-reload
             class="text-cream mt-[20px] inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase md:mt-0 lg:text-[16px] lg:leading-[16px]"
           >
             <MxpSlideUnderline>{tc('bookNow')}</MxpSlideUnderline>
@@ -430,16 +450,24 @@ const HERO_MASK =
         <div class="w-full overflow-hidden">
           <div class="animate-marquee flex w-max gap-[10px]">
             {
-              loopedGallery.map((img) => (
-                <div class="relative h-[290px] w-[351px] shrink-0 overflow-hidden md:h-[298px] md:w-[360px] lg:h-[476px] lg:w-[576px]">
-                  <ResponsivePicture
-                    src={img.src}
-                    alt={img.alt}
-                    sizes="(min-width: 1024px) 576px, 360px"
-                    class="absolute inset-0 h-full w-full object-cover"
-                  />
-                </div>
-              ))
+              loopedGallery.map((img, idx) => {
+                const isClone = idx >= hotel.galleryImages.length;
+
+                return (
+                  <div
+                    aria-hidden={isClone ? 'true' : undefined}
+                    class="relative h-[290px] w-[351px] shrink-0 overflow-hidden md:h-[298px] md:w-[360px] lg:h-[476px] lg:w-[576px]"
+                  >
+                    <ResponsivePicture
+                      src={img.src}
+                      alt={isClone ? '' : img.alt}
+                      ariaHidden={isClone}
+                      sizes="(min-width: 1024px) 576px, 360px"
+                      class="absolute inset-0 h-full w-full object-cover"
+                    />
+                  </div>
+                );
+              })
             }
           </div>
         </div>
@@ -503,6 +531,7 @@ const HERO_MASK =
         <div data-reveal="fade" style="--reveal-delay:0.15s;">
           <a
             href={localizedPath(locale, '/book')}
+            data-astro-reload
             class="text-cream inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px]"
           >
             <MxpSlideUnderline>{tc('bookNow')}</MxpSlideUnderline>

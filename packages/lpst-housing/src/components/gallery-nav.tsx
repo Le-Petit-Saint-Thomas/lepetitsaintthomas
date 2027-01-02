@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MxpSlideUnderline } from '@/components/slide-underline';
+import { getTranslations } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/routing';
 
 interface NavGroup {
   axis: string;
@@ -15,7 +17,15 @@ interface NavGroup {
  *            scroll-down and slides back in on scroll-up.
  * Active room = the last section whose top has scrolled past 30% of the viewport.
  */
-export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
+export const GalleryNav = ({
+  groups,
+  locale = 'fr',
+}: {
+  readonly groups: NavGroup[];
+  readonly locale?: Locale;
+}) => {
+  const tn = getTranslations(locale, 'nav');
+  const navLabel = tn('galleryAria');
   const anchors = useMemo(
     () => groups.flatMap((g) => g.rooms.map((r) => r.anchor)),
     [groups]
@@ -25,6 +35,7 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [barH, setBarH] = useState(60);
 
   // Measure the collapsed bar so we can slide it fully off the top (its own height
@@ -44,10 +55,27 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
   }, []);
 
   useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  useEffect(() => {
     const sections = anchors
       .map((a) => ({
         anchor: a,
-        el: document.querySelector<HTMLElement>(`#${a}`),
+        el: document.querySelector<HTMLElement>(`#${CSS.escape(a)}`),
       }))
       .filter((s): s is { anchor: string; el: HTMLElement } => s.el !== null);
 
@@ -131,14 +159,20 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
         className="sticky top-[70px] z-20 mb-[14px] transition-transform duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)] md:hidden"
       >
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={activeRoom?.label ?? groups[0]?.axis ?? 'Galerie'}
-          className="border-ink/15 bg-cream text-ink flex w-full items-center justify-between gap-[12px] border-y px-[14px] py-[12px] text-left"
+          aria-controls="gallery-room-menu"
+          aria-label={
+            activeRoom
+              ? `${navLabel}: ${activeRoom.axis} — ${activeRoom.label}`
+              : navLabel
+          }
+          className="border-ink/15 bg-cream text-ink flex min-h-[48px] w-full items-center justify-between gap-[12px] border-y px-[14px] py-[12px] text-left"
         >
           <span className="flex min-w-0 flex-col">
-            <span className="text-ink/50 truncate font-serif text-[12px] leading-[1.2]">
+            <span className="text-ink/60 truncate font-serif text-[12px] leading-[1.2]">
               {activeRoom?.axis}
             </span>
             <span className="truncate font-sans text-[15px] leading-[1.2] font-semibold">
@@ -163,12 +197,13 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
 
         {open ? (
           <nav
-            aria-label="Gallery"
-            className="border-ink/15 bg-cream absolute inset-x-0 top-full flex max-h-[65vh] flex-col gap-[18px] overflow-y-auto border-b px-[14px] py-[16px] shadow-[0_12px_24px_-12px_rgba(0,0,0,0.25)]"
+            id="gallery-room-menu"
+            aria-label={navLabel}
+            className="border-ink/15 bg-cream absolute inset-x-0 top-full flex max-h-[65vh] flex-col gap-[16px] overflow-y-auto border-b px-[14px] py-[16px] shadow-[0_12px_24px_-12px_rgba(0,0,0,0.25)]"
           >
             {groups.map((group) => (
-              <div key={group.axis} className="flex flex-col gap-[10px]">
-                <span className="text-ink font-serif text-[16px] leading-[1] font-normal">
+              <div key={group.axis} className="flex flex-col">
+                <span className="text-ink pb-[4px] font-serif text-[16px] leading-[1.2] font-normal">
                   {group.axis}
                 </span>
                 {group.rooms.map((room) => (
@@ -177,8 +212,8 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
                     href={`#${room.anchor}`}
                     onClick={() => setOpen(false)}
                     aria-current={active === room.anchor ? 'true' : undefined}
-                    className={`text-ink font-sans text-[14px] leading-[1] font-semibold tracking-[-0.01em] transition-opacity duration-200 ${
-                      active === room.anchor ? 'opacity-100' : 'opacity-50'
+                    className={`text-ink flex min-h-[44px] items-center font-sans text-[14px] leading-[1.2] font-semibold tracking-[-0.01em] transition-opacity duration-200 ${
+                      active === room.anchor ? 'opacity-100' : 'opacity-65'
                     }`}
                   >
                     {room.label}
@@ -192,7 +227,10 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
 
       {/* md+ — sticky left column */}
       <aside className="hidden md:block md:w-[183px] md:shrink-0 lg:w-[243px]">
-        <nav className="sticky top-[120px] flex flex-col gap-[24px]">
+        <nav
+          aria-label={navLabel}
+          className="sticky top-[120px] flex flex-col gap-[24px]"
+        >
           {groups.map((group) => (
             <div key={group.axis} className="flex flex-col gap-[12px]">
               <span className="text-ink font-serif text-[18px] leading-[1] font-normal lg:text-[22px]">
@@ -206,7 +244,7 @@ export const GalleryNav = ({ groups }: { groups: NavGroup[] }) => {
                   className={`text-ink inline-block w-fit font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] transition-opacity duration-300 lg:text-[16px] lg:leading-[16px] ${
                     active === room.anchor
                       ? 'opacity-100'
-                      : 'opacity-40 hover:opacity-100'
+                      : 'opacity-60 hover:opacity-100'
                   }`}
                 >
                   <MxpSlideUnderline>{room.label}</MxpSlideUnderline>

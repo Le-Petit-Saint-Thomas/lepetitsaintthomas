@@ -208,6 +208,53 @@ describe('lpst-housing Effect v4 server layer', () => {
     expect(await invalidEmailRes.json()).toMatchObject({
       tag: 'ValidationError',
     });
+
+    const oversizedPayloads = [
+      {
+        email: 'guest@example.com',
+        firstName: 'A'.repeat(101),
+        lastName: 'Martin',
+        message: 'Bonjour',
+      },
+      {
+        email: `${'a'.repeat(245)}@example.com`,
+        firstName: 'Camille',
+        lastName: 'Martin',
+        message: 'Bonjour',
+      },
+      {
+        email: 'guest@example.com',
+        firstName: 'Camille',
+        lastName: 'Martin',
+        message: 'Bonjour',
+        phone: '0'.repeat(41),
+      },
+      {
+        email: 'guest@example.com',
+        firstName: 'Camille',
+        lastName: 'Martin',
+        message: 'Bonjour',
+        phone: ' 0600000000 ',
+      },
+    ];
+
+    for (const payload of oversizedPayloads) {
+      const res = await Effect.runPromise(
+        submitHousingContact(
+          new Request('https://leclosdupetitsaintthomas.com/api/contact', {
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          })
+        ).pipe(
+          Effect.catch((error) => Effect.succeed(toErrorResponse(error))),
+          Effect.provide(testRuntimeLayer(() => new Response('ok')))
+        )
+      );
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ tag: 'ValidationError' });
+    }
   });
 
   test('contact handler surfaces upstream HTTP refusal status cleanly', async () => {

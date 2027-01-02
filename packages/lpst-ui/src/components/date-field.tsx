@@ -11,8 +11,16 @@ import { cn } from '../lib/utils';
 // Built-in strings, keyed by language. `locale` is a BCP-47 tag (defaults to
 // "fr-FR"), while public forms pass the active locale (see ReservationForm).
 const STRINGS = {
-  en: { clear: 'Clear date', placeholder: 'Choose a date' },
-  fr: { clear: 'Effacer la date', placeholder: 'Choisir une date' },
+  en: {
+    clear: 'Clear date',
+    dialogLabel: 'Choose a date',
+    placeholder: 'Choose a date',
+  },
+  fr: {
+    clear: 'Effacer la date',
+    dialogLabel: 'Choisir une date',
+    placeholder: 'Choisir une date',
+  },
 } as const;
 
 export const DateField = ({
@@ -38,6 +46,7 @@ export const DateField = ({
 }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const strings = locale.toLowerCase().startsWith('en')
     ? STRINGS.en
@@ -65,7 +74,7 @@ export const DateField = ({
       return;
     }
 
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (
         ref.current &&
         e.target instanceof Node &&
@@ -75,12 +84,18 @@ export const DateField = ({
       }
     };
 
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
 
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -95,8 +110,12 @@ export const DateField = ({
         )}
       >
         <button
+          ref={triggerRef}
           type="button"
           id={id}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          data-invalid={invalid ? 'true' : undefined}
           onClick={() => setOpen((v) => !v)}
           className={cn(
             'font-barlow flex h-full flex-1 items-center justify-between gap-2 px-3.5 text-sm outline-none',
@@ -108,29 +127,42 @@ export const DateField = ({
               ? valueFmt.format(value)
               : (placeholder ?? strings.placeholder)}
           </span>
-          <CalendarIcon className="text-foreground/40 size-4 shrink-0" />
+          <CalendarIcon
+            aria-hidden="true"
+            className="text-foreground/40 size-4 shrink-0"
+          />
         </button>
         {clearable && value && (
           <button
             type="button"
             aria-label={strings.clear}
             onClick={() => onChange()}
-            className="text-foreground/40 hover:text-foreground flex h-full items-center px-2 transition-colors"
+            className="text-foreground/40 hover:text-foreground focus-visible:text-foreground flex h-full items-center px-2 transition-colors outline-none"
           >
-            <X className="size-4" />
+            <X aria-hidden="true" className="size-4" />
           </button>
         )}
       </div>
 
       {open && (
-        <div className="border-border bg-popover absolute top-[calc(100%+6px)] left-0 z-50 border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]">
+        <dialog
+          open
+          aria-label={strings.dialogLabel}
+          className="border-border bg-popover text-popover-foreground absolute top-[calc(100%+6px)] right-auto left-0 z-50 m-0 w-max max-w-[calc(100vw-2rem)] overflow-x-auto border p-3 shadow-[0_8px_30px_-12px_rgba(43,38,34,0.35)]"
+        >
           <DayPicker
             className="lpst-rdp"
             mode="single"
+            weekStartsOn={1}
+            defaultMonth={value}
             selected={value}
             onSelect={(d) => {
-              onChange(d);
+              if (d !== undefined || clearable) {
+                onChange(d);
+              }
+
               setOpen(false);
+              triggerRef.current?.focus();
             }}
             disabled={disabled}
             formatters={{
@@ -138,7 +170,7 @@ export const DateField = ({
               formatWeekdayName: (d) => dowFmt.format(d),
             }}
           />
-        </div>
+        </dialog>
       )}
     </div>
   );

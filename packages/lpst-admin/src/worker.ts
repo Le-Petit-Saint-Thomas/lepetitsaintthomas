@@ -70,19 +70,60 @@ const resolveCanonicalOrigin = (rawSiteUrl: string | undefined): string => {
     : ADMIN_CANONICAL.origin;
 };
 
+const STATIC_ASSET_EXTENSION_RE =
+  /\.(?:avif|css|gif|ico|jpeg|jpg|js|json|map|mjs|otf|pdf|png|svg|ttf|txt|wasm|webp|woff|woff2|xml)$/iu;
+
+const IMMUTABLE_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+const HTML_SHELL_CACHE_CONTROL = 'private, no-cache, no-store';
+
+const isStaticAssetPath = (pathname: string): boolean => {
+  const lower = pathname.toLowerCase();
+
+  return (
+    lower.startsWith('/assets/') ||
+    lower.startsWith('/logos/') ||
+    STATIC_ASSET_EXTENSION_RE.test(lower)
+  );
+};
+
+const isHashedAssetPath = (pathname: string): boolean =>
+  pathname.toLowerCase().startsWith('/assets/');
+
+const cancelResponseBody = async (response: Response): Promise<void> => {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Ignore stream cancellation errors on discarded responses.
+  }
+};
+
+const staticAssetNotFoundResponse = (method: string): Response =>
+  new Response(method === 'HEAD' ? null : 'Not found', {
+    headers: {
+      'cache-control': 'no-store',
+      'content-type': 'text/plain; charset=utf-8',
+    },
+    status: 404,
+  });
+
 /**
- * Ensures error responses and admin HTML shells are never stored in shared
- * caches or stale browser caches across deployments (stale `index.html` after
- * a deploy breaks hashed `/assets/*` chunk loads).
+ * Ensures error responses are never cached (overwriting any upstream
+ * `_headers` directive), admin HTML shells are never stored across
+ * deployments (stale `index.html` breaks hashed `/assets/*` chunk loads), and
+ * successful hashed `/assets/*` responses carry 1-year `immutable` caching.
  */
-const withAdminCachePolicy = (response: Response): Response => {
+const withAdminCachePolicy = (
+  response: Response,
+  pathname: string,
+  isSpaFallback: boolean
+): Response => {
   const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
   const isError = response.status >= 400;
   const isHtml = contentType.startsWith('text/html');
 
-  if (isHtml) {
+  if (isError) {
     const headers = new Headers(response.headers);
-    headers.set('cache-control', 'private, no-cache, no-store');
+    headers.set('cache-control', 'no-store');
 
     return new Response(response.body, {
       headers,
@@ -91,22 +132,105 @@ const withAdminCachePolicy = (response: Response): Response => {
     });
   }
 
-  if (!isError || response.headers.has('cache-control')) {
-    return response;
+  if (isHtml || isSpaFallback) {
+    const headers = new Headers(response.headers);
+    headers.set('cache-control', HTML_SHELL_CACHE_CONTROL);
+
+    return new Response(response.body, {
+      headers,
+      status: response.status,
+      statusText: response.statusText,
+    });
   }
 
-  const headers = new Headers(response.headers);
-  headers.set('cache-control', 'no-store');
+  if (
+    isHashedAssetPath(pathname) &&
+    (response.status === 200 || response.status === 304)
+  ) {
+    const headers = new Headers(response.headers);
+    headers.set('cache-control', IMMUTABLE_ASSET_CACHE_CONTROL);
 
-  return new Response(response.body, {
-    headers,
-    status: response.status,
-    statusText: response.statusText,
-  });
+    return new Response(response.body, {
+      headers,
+      status: response.status,
+      statusText: response.statusText,
+    });
+  }
+
+  return response;
 };
 
 const isReadMethod = (method: string): boolean =>
   method === 'GET' || method === 'HEAD';
+
+const fetchSpaShell = async (
+  assetsFetcher: AssetsFetcher,
+  request: Request,
+  url: URL
+): Promise<Response> => {
+  const buildShellRequest = (shellPath: '/' | '/index.html'): Request =>
+    new Request(new URL(shellPath, url.origin), {
+      headers: request.headers,
+      method: request.method,
+    });
+
+  // Under Cloudflare's default `htmlHandling: 'auto-trailing-slash'`, `/`
+  // serves `/index.html` with 200 OK whereas `/index.html` 307-redirects to
+  // `/`. Try `/` first and fall back to `/index.html` when `htmlHandling` is
+  // `'none'` or a custom asset fetcher keys directly on `/index.html`.
+  if (url.pathname !== '/') {
+    const rootResponse = await assetsFetcher.fetch(buildShellRequest('/'));
+
+    if (rootResponse.status !== 404) {
+      return rootResponse;
+    }
+
+    await cancelResponseBody(rootResponse);
+  }
+
+  if (url.pathname === '/index.html') {
+    return staticAssetNotFoundResponse(request.method);
+  }
+
+  return await assetsFetcher.fetch(buildShellRequest('/index.html'));
+};
+
+const fetchAdminAssetOrSpa = async (
+  assetsFetcher: AssetsFetcher,
+  request: Request,
+  url: URL
+): Promise<Response> => {
+  const response = await assetsFetcher.fetch(request);
+  const staticAsset = isStaticAssetPath(url.pathname);
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+
+  // Defensive guard: never serve an HTML document for a static asset path even
+  // if an upstream asset layer falls back to index.html.
+  if (
+    staticAsset &&
+    response.status < 400 &&
+    contentType.startsWith('text/html')
+  ) {
+    await cancelResponseBody(response);
+
+    return staticAssetNotFoundResponse(request.method);
+  }
+
+  if (response.status === 404) {
+    if (staticAsset || !isReadMethod(request.method)) {
+      await cancelResponseBody(response);
+
+      return staticAssetNotFoundResponse(request.method);
+    }
+
+    await cancelResponseBody(response);
+    const shellResponse = await fetchSpaShell(assetsFetcher, request, url);
+
+    return withAdminCachePolicy(shellResponse, '/index.html', true);
+  }
+
+  return withAdminCachePolicy(response, url.pathname, false);
+};
 
 export const handleAdminWorkerRequest = async (
   request: Request,
@@ -196,10 +320,10 @@ export const handleAdminWorkerRequest = async (
       withRequestLogging(
         ADMIN_DEFAULTS.appName,
         request,
-        Effect.promise(() => assetsFetcher.fetch(request)).pipe(
-          Effect.map((res) =>
-            applySecurityHeaders(withAdminCachePolicy(res), { noIndex: true })
-          ),
+        Effect.promise(() =>
+          fetchAdminAssetOrSpa(assetsFetcher, request, url)
+        ).pipe(
+          Effect.map((res) => applySecurityHeaders(res, { noIndex: true })),
           Effect.catchCause((cause) =>
             Effect.logError('Admin ASSETS fetch failed', cause).pipe(
               Effect.as(

@@ -55,18 +55,30 @@ const CopyCell = <M>(
   onCopy: (value: string) => M,
   className?: string
 ) => {
-  const copyable = text.trim().length > 0 && text.trim() !== '—';
+  const trimmed = text.trim();
+  const copyable = trimmed.length > 0 && trimmed !== '—';
+
+  if (!copyable) {
+    return h.td
+      .class(cx('px-3 py-3 align-top', className ?? 'whitespace-nowrap'))
+      .children(text);
+  }
 
   return h.td
-    .class(
-      cx(
-        'px-3 py-3 align-top',
-        className ?? 'whitespace-nowrap',
-        copyable && 'cursor-pointer hover:text-primary'
-      )
-    )
-    .on('click', () => (copyable ? onCopy(text.trim()) : undefined))
-    .children(text);
+    .class(cx('px-3 py-3 align-top', className ?? 'whitespace-nowrap'))
+    .children(
+      h.button
+        .attrs({
+          'aria-label': `Copier ${trimmed}`,
+          title: 'Cliquer pour copier',
+          type: 'button',
+        })
+        .class(
+          'hover:text-primary-solid focus-visible:ring-ring cursor-pointer border-0 bg-transparent p-0 text-left text-inherit transition-colors focus-visible:ring-2 focus-visible:outline-none'
+        )
+        .on('click', onCopy(trimmed))
+        .children(text)
+    );
 };
 
 const toCategoryFilter = (value: string): BookingCategoryFilter => {
@@ -107,6 +119,13 @@ export const BookingsView = <M>(
   });
 
   const totalPages = Math.max(1, Math.ceil(options.total / BOOKINGS_PAGE_SIZE));
+  const hasFilters =
+    options.categoryFilter !== '' ||
+    options.arrivalDateFilter.length > 0 ||
+    options.createdDateFilter.length > 0;
+  const countLabel = hasFilters
+    ? `${String(filtered.length)} sur ${String(options.total)} réservation${options.total > 1 ? 's' : ''}`
+    : `${String(options.total)} réservation${options.total > 1 ? 's' : ''}`;
 
   return AdminPageFrame(h, {
     action: AdminButton(h, {
@@ -139,27 +158,34 @@ export const BookingsView = <M>(
                 'font-barlow text-foreground/65 text-[11px] font-semibold tracking-[0.12em] uppercase'
               )
               .children('Catégorie'),
-            h.select
-              .attr('id', 'booking-category-filter')
-              .class(
-                'border-input bg-white font-barlow focus-visible:border-ring focus-visible:ring-ring/30 h-11 min-w-44 border px-3 text-sm outline-none focus-visible:ring-2'
+            h.div.class('relative').children(
+              h.select
+                .attr('id', 'booking-category-filter')
+                .class(
+                  'border-input bg-white font-barlow text-foreground hover:border-primary/60 focus-visible:border-ring focus-visible:ring-ring/30 h-11 w-full min-w-48 cursor-pointer appearance-none border pr-9 pl-3 text-sm transition-colors outline-none focus-visible:ring-2'
+                )
+                .value(options.categoryFilter)
+                .on('change', ({ value }) =>
+                  options.onChangeCategoryFilter(toCategoryFilter(value))
+                )
+                .children(
+                  h.option.attr('value', '').children('Toutes catégories'),
+                  h.option
+                    .attr('value', 'RESTAURANT')
+                    .children(CATEGORY_LABELS.RESTAURANT),
+                  h.option
+                    .attr('value', 'WINEBAR')
+                    .children(CATEGORY_LABELS.WINEBAR),
+                  h.option
+                    .attr('value', 'CATERING')
+                    .children(CATEGORY_LABELS.CATERING)
+                ),
+              AdminIcon(
+                h,
+                'chevronDown',
+                'text-foreground/45 pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 shrink-0'
               )
-              .value(options.categoryFilter)
-              .on('change', ({ value }) =>
-                options.onChangeCategoryFilter(toCategoryFilter(value))
-              )
-              .children(
-                h.option.attr('value', '').children('Toutes catégories'),
-                h.option
-                  .attr('value', 'RESTAURANT')
-                  .children(CATEGORY_LABELS.RESTAURANT),
-                h.option
-                  .attr('value', 'WINEBAR')
-                  .children(CATEGORY_LABELS.WINEBAR),
-                h.option
-                  .attr('value', 'CATERING')
-                  .children(CATEGORY_LABELS.CATERING)
-              )
+            )
           ),
           h.div.class('flex flex-col gap-1.5').children(
             h.label
@@ -281,9 +307,7 @@ export const BookingsView = <M>(
           h.div.class('mt-5 flex items-center justify-between').children(
             h.span
               .class('font-barlow text-foreground/60 text-sm')
-              .children(
-                `${String(options.total)} réservation${options.total > 1 ? 's' : ''}`
-              ),
+              .children(countLabel),
             h.div.class('flex items-center gap-3').children(
               AdminButton(h, {
                 ariaLabel: 'Page précédente',

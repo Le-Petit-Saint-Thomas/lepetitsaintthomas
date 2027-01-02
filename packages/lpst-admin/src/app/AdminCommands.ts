@@ -18,7 +18,7 @@ import {
   MenuSchema,
   MenuTypeSchema,
 } from '../domain/models.ts';
-import type { Announcement, Menu } from '../domain/models.ts';
+import type { Announcement } from '../domain/models.ts';
 
 const SessionResultSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
@@ -30,6 +30,7 @@ const SessionResultSchema = Schema.Struct({
 const SimpleOutcomeSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const PasskeySignInResultSchema = Schema.Struct({
@@ -45,12 +46,15 @@ const MenusResultSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   menus: Schema.Array(MenuSchema),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const MenuMutationResultSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   menus: Schema.NullOr(Schema.Array(MenuSchema)),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
+  updatedMenu: Schema.NullOr(MenuSchema),
 });
 
 const MenuUploadResultSchema = Schema.Struct({
@@ -58,36 +62,43 @@ const MenuUploadResultSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   menus: Schema.NullOr(Schema.Array(MenuSchema)),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
+  updatedMenu: Schema.NullOr(MenuSchema),
 });
 
 const AnnouncementResultSchema = Schema.Struct({
   announcement: Schema.NullOr(AnnouncementSchema),
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const BookingsResultSchema = Schema.Struct({
   data: Schema.NullOr(BookingListResponseSchema),
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const BlockedDatesResultSchema = Schema.Struct({
   blockedDates: Schema.Array(BlockedDateSchema),
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const GiftCardAnalyticsResultSchema = Schema.Struct({
   data: Schema.NullOr(GiftCardAnalyticsResponseSchema),
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const BlockSingleResultSchema = Schema.Struct({
   blockedDates: Schema.NullOr(Schema.Array(BlockedDateSchema)),
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const BlockRangeResultSchema = Schema.Struct({
@@ -95,6 +106,7 @@ const BlockRangeResultSchema = Schema.Struct({
   count: Schema.Finite,
   error: Schema.NullOr(Schema.String),
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
 
 const UnblockResultSchema = Schema.Struct({
@@ -102,17 +114,31 @@ const UnblockResultSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   isPeriod: Schema.Boolean,
   ok: Schema.Boolean,
+  unauthorized: Schema.Boolean,
 });
+
+const isUnauthorized = (error: AdminApiError): boolean => error.status === 401;
 
 const nonEmpty = (value: string): string | undefined =>
   value.length > 0 ? value : undefined;
 
+const hasValidBlockedFilter = (from: string, to: string): boolean =>
+  from.length === 0 || to.length === 0 || from <= to;
+
 const toSimpleOutcome = (
   effect: Effect.Effect<void, AdminApiError>
-): Effect.Effect<{ readonly error: string | null; readonly ok: boolean }> =>
+): Effect.Effect<{
+  readonly error: string | null;
+  readonly ok: boolean;
+  readonly unauthorized: boolean;
+}> =>
   Effect.match(effect, {
-    onFailure: (error) => ({ error: error.message, ok: false }),
-    onSuccess: () => ({ error: null, ok: true }),
+    onFailure: (error) => ({
+      error: error.message,
+      ok: false,
+      unauthorized: isUnauthorized(error),
+    }),
+    onSuccess: () => ({ error: null, ok: true, unauthorized: false }),
   });
 
 const toAnnouncementOutcome = (
@@ -121,26 +147,21 @@ const toAnnouncementOutcome = (
   readonly announcement: Announcement | null;
   readonly error: string | null;
   readonly ok: boolean;
+  readonly unauthorized: boolean;
 }> =>
   Effect.match(effect, {
     onFailure: (error) => ({
       announcement: null,
       error: error.message,
       ok: false,
+      unauthorized: isUnauthorized(error),
     }),
-    onSuccess: (announcement) => ({ announcement, error: null, ok: true }),
-  });
-
-const toMenuMutationOutcome = (
-  effect: Effect.Effect<readonly Menu[], AdminApiError>
-): Effect.Effect<{
-  readonly error: string | null;
-  readonly menus: Menu[] | null;
-  readonly ok: boolean;
-}> =>
-  Effect.match(effect, {
-    onFailure: (error) => ({ error: error.message, menus: null, ok: false }),
-    onSuccess: (menus) => ({ error: null, menus: [...menus], ok: true }),
+    onSuccess: (announcement) => ({
+      announcement,
+      error: null,
+      ok: true,
+      unauthorized: false,
+    }),
   });
 
 export class LoadSessionCommand extends Command.Service<LoadSessionCommand>()(
@@ -278,11 +299,13 @@ export class LoadMenusCommand extends Command.Service<LoadMenusCommand>()(
             error: error.message,
             menus: [],
             ok: false,
+            unauthorized: isUnauthorized(error),
           }),
           onSuccess: (menus) => ({
             error: null,
             menus: [...menus],
             ok: true,
+            unauthorized: false,
           }),
         });
     })
@@ -301,11 +324,28 @@ export class ToggleMenuCommand extends Command.Service<ToggleMenuCommand>()(
       const backend = yield* AdminBackend;
 
       return ({ type }) =>
-        toMenuMutationOutcome(
-          backend
-            .toggleMenuActive(type)
-            .pipe(Effect.andThen(backend.fetchMenus))
-        );
+        Effect.matchEffect(backend.toggleMenuActive(type), {
+          onFailure: (error) =>
+            Effect.succeed({
+              error: error.message,
+              menus: null,
+              ok: false,
+              unauthorized: isUnauthorized(error),
+              updatedMenu: null,
+            }),
+          onSuccess: (updatedMenu) =>
+            backend.fetchMenus.pipe(
+              Effect.map((menus) => [...menus]),
+              Effect.orElseSucceed(() => null),
+              Effect.map((menus) => ({
+                error: null,
+                menus,
+                ok: true,
+                unauthorized: false,
+                updatedMenu,
+              }))
+            ),
+        });
     })
   );
 }
@@ -322,9 +362,28 @@ export class DeleteMenuCommand extends Command.Service<DeleteMenuCommand>()(
       const backend = yield* AdminBackend;
 
       return ({ type }) =>
-        toMenuMutationOutcome(
-          backend.deleteMenu(type).pipe(Effect.andThen(backend.fetchMenus))
-        );
+        Effect.matchEffect(backend.deleteMenu(type), {
+          onFailure: (error) =>
+            Effect.succeed({
+              error: error.message,
+              menus: null,
+              ok: false,
+              unauthorized: isUnauthorized(error),
+              updatedMenu: null,
+            }),
+          onSuccess: () =>
+            backend.fetchMenus.pipe(
+              Effect.map((menus) => [...menus]),
+              Effect.orElseSucceed(() => null),
+              Effect.map((menus) => ({
+                error: null,
+                menus,
+                ok: true,
+                unauthorized: false,
+                updatedMenu: null,
+              }))
+            ),
+        });
     })
   );
 }
@@ -351,7 +410,7 @@ const pickPdfFromBrowser = (): Effect.Effect<File | null> => {
         Effect.sync(() => {
           const element = globalThis.document.createElement('input');
           element.type = 'file';
-          element.accept = 'application/pdf';
+          element.accept = 'application/pdf,.pdf';
           element.style.display = 'none';
 
           const handleChange = () => {
@@ -409,6 +468,73 @@ const pickPdfFromBrowser = (): Effect.Effect<File | null> => {
   );
 };
 
+const PDF_MAGIC_PREFIX = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+
+const MAX_MENU_PDF_BYTES = 10 * 1024 * 1024;
+
+const hasPdfSignature = (file: File): Effect.Effect<boolean> =>
+  Effect.tryPromise({
+    catch: () => false,
+    try: async () => {
+      const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+
+      return (
+        header.length === PDF_MAGIC_PREFIX.length &&
+        PDF_MAGIC_PREFIX.every((byte, idx) => header[idx] === byte)
+      );
+    },
+  }).pipe(Effect.orElseSucceed(() => false));
+
+export const validateAndNormalizeMenuPdf = (
+  file: File
+): Effect.Effect<
+  | { readonly error: null; readonly file: File }
+  | { readonly error: string; readonly file: null }
+> =>
+  Effect.gen(function* validatePdf() {
+    if (file.size === 0) {
+      return {
+        error: 'Le fichier PDF est vide',
+        file: null,
+      };
+    }
+
+    if (file.size > MAX_MENU_PDF_BYTES) {
+      return {
+        error: 'Le fichier ne doit pas dépasser 10 Mo',
+        file: null,
+      };
+    }
+
+    if (file.type === 'application/pdf') {
+      return { error: null, file };
+    }
+
+    const fallbackMime =
+      file.type === '' ||
+      file.type === 'application/x-pdf' ||
+      file.type === 'application/octet-stream';
+
+    if (fallbackMime && file.name.toLowerCase().endsWith('.pdf')) {
+      const validHeader = yield* hasPdfSignature(file);
+
+      if (validHeader) {
+        return {
+          error: null,
+          file: new File([file], file.name, {
+            lastModified: file.lastModified,
+            type: 'application/pdf',
+          }),
+        };
+      }
+    }
+
+    return {
+      error: 'Seuls les fichiers PDF sont acceptés',
+      file: null,
+    };
+  });
+
 export class PickAndUploadMenuPdfCommand extends Command.Service<PickAndUploadMenuPdfCommand>()(
   'lpst-admin/PickAndUploadMenuPdf',
   {
@@ -425,39 +551,58 @@ export class PickAndUploadMenuPdfCommand extends Command.Service<PickAndUploadMe
 
       return ({ isActive, type }) =>
         Effect.gen(function* run() {
-          const file = yield* pickPdfFromBrowser();
+          const pickedFile = yield* pickPdfFromBrowser();
 
-          if (file === null) {
+          if (pickedFile === null) {
             return {
               cancelled: true,
               error: null,
               menus: null,
               ok: true,
+              unauthorized: false,
+              updatedMenu: null,
             };
           }
 
-          if (file.type !== 'application/pdf') {
+          const validated = yield* validateAndNormalizeMenuPdf(pickedFile);
+
+          if (validated.file === null) {
             return {
               cancelled: false,
-              error: 'Seuls les fichiers PDF sont acceptés',
+              error: validated.error,
               menus: null,
               ok: false,
+              unauthorized: false,
+              updatedMenu: null,
             };
           }
 
-          if (file.size > 10 * 1024 * 1024) {
-            return {
-              cancelled: false,
-              error: 'Le fichier ne doit pas dépasser 10 Mo',
-              menus: null,
-              ok: false,
-            };
-          }
+          const normalizedFile = validated.file;
 
-          const outcome = yield* toMenuMutationOutcome(
-            backend
-              .uploadMenuPdf(type, file, isActive)
-              .pipe(Effect.andThen(backend.fetchMenus))
+          const outcome = yield* Effect.matchEffect(
+            backend.uploadMenuPdf(type, normalizedFile, isActive),
+            {
+              onFailure: (error) =>
+                Effect.succeed({
+                  error: error.message,
+                  menus: null,
+                  ok: false,
+                  unauthorized: isUnauthorized(error),
+                  updatedMenu: null,
+                }),
+              onSuccess: (updatedMenu) =>
+                backend.fetchMenus.pipe(
+                  Effect.map((menus) => [...menus]),
+                  Effect.orElseSucceed(() => null),
+                  Effect.map((menus) => ({
+                    error: null,
+                    menus,
+                    ok: true,
+                    unauthorized: false,
+                    updatedMenu,
+                  }))
+                ),
+            }
           );
 
           return { ...outcome, cancelled: false };
@@ -541,11 +686,13 @@ export class LoadBookingsCommand extends Command.Service<LoadBookingsCommand>()(
             data: null,
             error: error.message,
             ok: false,
+            unauthorized: isUnauthorized(error),
           }),
           onSuccess: (data) => ({
             data,
             error: null,
             ok: true,
+            unauthorized: false,
           }),
         });
     })
@@ -588,11 +735,13 @@ export class LoadBlockedDatesCommand extends Command.Service<LoadBlockedDatesCom
             blockedDates: [],
             error: error.message,
             ok: false,
+            unauthorized: isUnauthorized(error),
           }),
           onSuccess: (data) => ({
             blockedDates: [...data.blockedDates],
             error: null,
             ok: true,
+            unauthorized: false,
           }),
         });
     })
@@ -616,28 +765,36 @@ export class BlockSingleDateCommand extends Command.Service<BlockSingleDateComma
       const backend = yield* AdminBackend;
 
       return ({ date, filterFrom, filterTo, reason }) =>
-        Effect.match(
-          backend
-            .blockDates({ date, reason: nonEmpty(reason.trim()) })
-            .pipe(
-              Effect.andThen(
-                backend.fetchBlockedDates(
-                  nonEmpty(filterFrom),
-                  nonEmpty(filterTo)
-                )
-              )
-            ),
+        Effect.matchEffect(
+          backend.blockDates({ date, reason: nonEmpty(reason.trim()) }),
           {
-            onFailure: (error) => ({
-              blockedDates: null,
-              error: error.message,
-              ok: false,
-            }),
-            onSuccess: (data) => ({
-              blockedDates: [...data.blockedDates],
-              error: null,
-              ok: true,
-            }),
+            onFailure: (error) =>
+              Effect.succeed({
+                blockedDates: null,
+                error: error.message,
+                ok: false,
+                unauthorized: isUnauthorized(error),
+              }),
+            onSuccess: () =>
+              hasValidBlockedFilter(filterFrom, filterTo)
+                ? backend
+                    .fetchBlockedDates(nonEmpty(filterFrom), nonEmpty(filterTo))
+                    .pipe(
+                      Effect.map((data) => [...data.blockedDates]),
+                      Effect.orElseSucceed(() => null),
+                      Effect.map((blockedDates) => ({
+                        blockedDates,
+                        error: null,
+                        ok: true,
+                        unauthorized: false,
+                      }))
+                    )
+                : Effect.succeed({
+                    blockedDates: null,
+                    error: null,
+                    ok: true,
+                    unauthorized: false,
+                  }),
           }
         );
     })
@@ -662,34 +819,39 @@ export class BlockDateRangeCommand extends Command.Service<BlockDateRangeCommand
       const backend = yield* AdminBackend;
 
       return ({ filterFrom, filterTo, from, reason, to }) =>
-        Effect.match(
-          backend
-            .blockDates({ from, reason: nonEmpty(reason.trim()), to })
-            .pipe(
-              Effect.flatMap(({ count }) =>
-                backend
-                  .fetchBlockedDates(nonEmpty(filterFrom), nonEmpty(filterTo))
-                  .pipe(
-                    Effect.map((data) => ({
-                      blockedDates: [...data.blockedDates],
-                      count,
-                    }))
-                  )
-              )
-            ),
+        Effect.matchEffect(
+          backend.blockDates({ from, reason: nonEmpty(reason.trim()), to }),
           {
-            onFailure: (error) => ({
-              blockedDates: null,
-              count: 0,
-              error: error.message,
-              ok: false,
-            }),
-            onSuccess: ({ blockedDates, count }) => ({
-              blockedDates,
-              count,
-              error: null,
-              ok: true,
-            }),
+            onFailure: (error) =>
+              Effect.succeed({
+                blockedDates: null,
+                count: 0,
+                error: error.message,
+                ok: false,
+                unauthorized: isUnauthorized(error),
+              }),
+            onSuccess: ({ count }) =>
+              hasValidBlockedFilter(filterFrom, filterTo)
+                ? backend
+                    .fetchBlockedDates(nonEmpty(filterFrom), nonEmpty(filterTo))
+                    .pipe(
+                      Effect.map((data) => [...data.blockedDates]),
+                      Effect.orElseSucceed(() => null),
+                      Effect.map((blockedDates) => ({
+                        blockedDates,
+                        count,
+                        error: null,
+                        ok: true,
+                        unauthorized: false,
+                      }))
+                    )
+                : Effect.succeed({
+                    blockedDates: null,
+                    count,
+                    error: null,
+                    ok: true,
+                    unauthorized: false,
+                  }),
           }
         );
     })
@@ -717,18 +879,23 @@ export class UnblockPeriodCommand extends Command.Service<UnblockPeriodCommand>(
             backend.unblockDates(dates)
           );
 
-          const refreshed = yield* backend
-            .fetchBlockedDates(nonEmpty(filterFrom), nonEmpty(filterTo))
-            .pipe(
-              Effect.map((data) => [...data.blockedDates]),
-              Effect.orElseSucceed(() => null)
-            );
+          const refreshed =
+            !deleteResult.unauthorized &&
+            hasValidBlockedFilter(filterFrom, filterTo)
+              ? yield* backend
+                  .fetchBlockedDates(nonEmpty(filterFrom), nonEmpty(filterTo))
+                  .pipe(
+                    Effect.map((data) => [...data.blockedDates]),
+                    Effect.orElseSucceed(() => null)
+                  )
+              : null;
 
           return {
             blockedDates: refreshed,
             error: deleteResult.error,
             isPeriod: dates.length > 1,
             ok: deleteResult.ok,
+            unauthorized: deleteResult.unauthorized,
           };
         });
     })
@@ -744,9 +911,11 @@ export const CopyTextCommand = Command.make(
       try: async () => {
         const clipboard = globalThis.navigator?.clipboard;
 
-        if (clipboard !== undefined) {
-          await clipboard.writeText(text);
+        if (clipboard === undefined) {
+          return false;
         }
+
+        await clipboard.writeText(text);
 
         return true;
       },
@@ -779,11 +948,13 @@ export class LoadGiftCardAnalyticsCommand extends Command.Service<LoadGiftCardAn
               data: null,
               error: error.message,
               ok: false,
+              unauthorized: isUnauthorized(error),
             }),
             onSuccess: (data) => ({
               data,
               error: null,
               ok: true,
+              unauthorized: false,
             }),
           }
         );

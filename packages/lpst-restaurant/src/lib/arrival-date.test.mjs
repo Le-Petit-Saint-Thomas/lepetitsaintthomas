@@ -23,6 +23,7 @@ afterEach(() => {
 const DEVICE_ZONES = [
   'America/New_York',
   'Europe/London',
+  'Asia/Tokyo',
   'Pacific/Kiritimati',
 ];
 
@@ -38,6 +39,9 @@ const CASES = [
   ['2026-03-29', '12:15', '2026-03-29T10:15:00.000Z'],
   // CEST→CET switch day
   ['2026-10-25', '12:15', '2026-10-25T11:15:00.000Z'],
+  // Catering civil date resolved to 00:00 Paris wall-clock (never shifts day east of Paris)
+  ['2026-06-15', '00:00', '2026-06-14T22:00:00.000Z'],
+  ['2026-01-15', '00:00', '2026-01-14T23:00:00.000Z'],
 ];
 
 test('the process timezone is not Europe/Paris', () => {

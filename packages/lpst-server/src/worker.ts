@@ -178,7 +178,7 @@ export const createWorkerHandler = () => {
 
       const response = await handlerFor(env).handler(rewritten.request);
 
-      if (!rewritten.stripSetCookie) {
+      if (!rewritten.stripSetCookie || !response.headers.has('set-cookie')) {
         return response;
       }
 
@@ -186,7 +186,17 @@ export const createWorkerHandler = () => {
 
       cleanHeaders.delete('set-cookie');
 
-      return new Response(response.body, {
+      const nullBodyStatus =
+        response.status === 101 ||
+        response.status === 204 ||
+        response.status === 205 ||
+        response.status === 304;
+
+      if (nullBodyStatus) {
+        void response.body?.cancel();
+      }
+
+      return new Response(nullBodyStatus ? null : response.body, {
         headers: cleanHeaders,
         status: response.status,
         statusText: response.statusText,

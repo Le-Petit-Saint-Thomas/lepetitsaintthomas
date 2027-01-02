@@ -12,6 +12,11 @@ import { localizedPath } from '@/config/seo';
 import { getTranslations } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/routing';
 import { fromIsoDay, toParisIso } from '@/lib/arrival-date';
+import {
+  isValidPhone,
+  normalizePhone,
+  parseValidSeats,
+} from '@/lib/booking-validation';
 import { isEmail } from '@/lib/email';
 
 type Variant = 'restaurant' | 'catering';
@@ -69,6 +74,7 @@ const Field = ({
   children,
   className,
   error,
+  errorId,
   htmlFor,
   label,
   required,
@@ -76,6 +82,7 @@ const Field = ({
   readonly children: React.ReactNode;
   readonly className?: string;
   readonly error?: string;
+  readonly errorId?: string;
   readonly htmlFor?: string;
   readonly label: string;
   readonly required?: boolean;
@@ -85,23 +92,281 @@ const Field = ({
   return (
     <Group
       className={cn('flex min-w-0 flex-col gap-2 border-0 p-0', className)}
-      aria-label={htmlFor ? undefined : label}
     >
       {htmlFor ? (
         <Label htmlFor={htmlFor} required={required}>
           {label}
         </Label>
       ) : (
-        <span className="font-barlow text-foreground/70 text-xs font-semibold tracking-[0.12em] uppercase">
+        <legend className="font-barlow text-foreground/70 mb-2 p-0 text-xs font-semibold tracking-[0.12em] uppercase">
           {label}
           {required ? <span className="text-primary ml-0.5">*</span> : null}
-        </span>
+        </legend>
       )}
       {children}
       {error ? (
-        <span className="font-barlow text-destructive text-xs">{error}</span>
+        <span
+          id={errorId}
+          role="alert"
+          className="font-barlow text-destructive text-xs"
+        >
+          {error}
+        </span>
       ) : null}
     </Group>
+  );
+};
+
+interface VariantScopedState {
+  readonly errors: Errors;
+  readonly slot: string;
+  readonly status: 'idle' | 'ok' | 'error';
+  readonly variant: Variant;
+}
+
+const validateReservation = ({
+  date,
+  email,
+  firstName,
+  isResto,
+  lastName,
+  phone,
+  seats,
+  slot,
+  t,
+}: {
+  readonly date: Date | undefined;
+  readonly email: string;
+  readonly firstName: string;
+  readonly isResto: boolean;
+  readonly lastName: string;
+  readonly phone: string;
+  readonly seats: string;
+  readonly slot: string;
+  readonly t: ReturnType<typeof getTranslations>;
+}): Errors => {
+  const e: Errors = {};
+
+  if (!firstName.trim()) {
+    e.firstName = t('validation.firstName');
+  }
+
+  if (!lastName.trim()) {
+    e.lastName = t('validation.lastName');
+  }
+
+  if (!email.trim()) {
+    e.email = t('validation.email');
+  } else if (!isEmail(email)) {
+    e.email = t('validation.emailInvalid');
+  }
+
+  if (!phone.trim()) {
+    e.phone = t('validation.phone');
+  } else if (!isValidPhone(phone)) {
+    e.phone = t('validation.phoneInvalid');
+  }
+
+  if (!seats.trim()) {
+    e.seats = t(isResto ? 'validation.seats' : 'validation.guests');
+  } else if (parseValidSeats(seats) === undefined) {
+    e.seats = t('validation.seatsInvalid');
+  }
+
+  if (!date) {
+    e.date = t(isResto ? 'validation.date' : 'validation.dateCatering');
+  }
+
+  if (isResto && !slot) {
+    e.slot = t('validation.slot');
+  }
+
+  return e;
+};
+
+const buildReservationPayload = ({
+  comment,
+  date,
+  email,
+  eventLocation,
+  firstName,
+  isResto,
+  lastName,
+  phone,
+  seats,
+  slot,
+  turnstileToken,
+}: {
+  readonly comment: string;
+  readonly date: Date | undefined;
+  readonly email: string;
+  readonly eventLocation: string;
+  readonly firstName: string;
+  readonly isResto: boolean;
+  readonly lastName: string;
+  readonly phone: string;
+  readonly seats: string;
+  readonly slot: string;
+  readonly turnstileToken: string | undefined;
+}): ReservationPayload => {
+  const payload: ReservationPayload = {
+    category: isResto ? 'RESTAURANT' : 'CATERING',
+    email: email.trim(),
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
+    phone: normalizePhone(phone),
+  };
+
+  if (date) {
+    // Resolve both restaurant slots and catering event dates in Europe/Paris
+    // so visitors outside Paris never shift the picked civil day.
+    payload.arrivalDate =
+      isResto && slot ? toParisIso(date, slot) : toParisIso(date, '00:00');
+  }
+
+  if (comment.trim().length > 0) {
+    payload.comment = comment.trim();
+  }
+
+  if (!isResto && eventLocation.trim().length > 0) {
+    payload.eventLocation = eventLocation.trim();
+  }
+
+  const parsedSeats = parseValidSeats(seats);
+
+  if (parsedSeats !== undefined) {
+    payload.seats = parsedSeats;
+  }
+
+  if (turnstileToken) {
+    payload.turnstileToken = turnstileToken;
+  }
+
+  return payload;
+};
+
+const SchedulePicker = ({
+  error,
+  isSunday,
+  onSelect,
+  slot,
+  t,
+}: {
+  readonly error?: string;
+  readonly isSunday: boolean;
+  readonly onSelect: (slot: string) => void;
+  readonly slot: string;
+  readonly t: ReturnType<typeof getTranslations>;
+}) => (
+  <Field
+    label={t('fields.schedule')}
+    required
+    error={error}
+    errorId="slot-error"
+    className="sm:col-span-2"
+  >
+    <div className="flex flex-col gap-3">
+      {[
+        { closed: false, name: t('slots.lunch'), slots: LUNCH },
+        { closed: isSunday, name: t('slots.dinner'), slots: DINNER },
+      ].map((group) => (
+        <div key={group.name} className="flex flex-col gap-1.5">
+          <span className="font-barlow text-foreground/50 text-[11px] tracking-[0.12em] uppercase">
+            {group.name}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {group.slots.map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={group.closed}
+                aria-disabled={group.closed}
+                aria-pressed={slot === s}
+                onClick={() => onSelect(s)}
+                className={cn(
+                  'font-barlow min-h-11 border px-3.5 py-2 text-sm transition-colors',
+                  'disabled:pointer-events-none disabled:opacity-50',
+                  slot === s
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-input bg-background text-foreground hover:border-primary'
+                )}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </Field>
+);
+
+const errorDesc = (error: string | undefined, id: string) =>
+  error ? id : undefined;
+
+const ReservationSuccess = ({
+  bgImage,
+  dateLocale,
+  locale,
+  priority,
+  t,
+  variant,
+}: {
+  readonly bgImage: string;
+  readonly dateLocale: string;
+  readonly locale: Locale;
+  readonly priority: boolean;
+  readonly t: ReturnType<typeof getTranslations>;
+  readonly variant: Variant;
+}) => {
+  const closBookUrl =
+    dateLocale === 'en-GB'
+      ? 'https://leclosdupetitsaintthomas.com/en/book'
+      : 'https://leclosdupetitsaintthomas.com/book';
+
+  return (
+    <div className="relative overflow-hidden px-5 py-16 lg:py-24">
+      <ResponsivePicture
+        src={bgImage}
+        alt=""
+        ariaHidden
+        priority={priority}
+        sizes="100vw"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="relative z-10 mx-auto max-w-3xl bg-white/85 p-10 text-center backdrop-blur">
+        <h2 className="text-primary font-serif text-2xl italic md:text-3xl">
+          {t('thanks')}
+        </h2>
+        <p className="font-barlow text-foreground/80 mt-4 text-[15px] leading-relaxed font-light">
+          {t(`${variant}.success`)}
+        </p>
+        <div className="border-border mt-8 border-t pt-6 text-center">
+          <p className="text-primary font-serif text-xl italic">
+            {t('stayCrossSell.title')}
+          </p>
+          <p className="font-barlow text-foreground/75 mx-auto mt-2 max-w-xl text-sm leading-relaxed font-light">
+            {t('stayCrossSell.body')}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <a
+              href={localizedPath(locale, '/sejour-gastronomique-vendee')}
+              className="border-primary bg-primary font-barlow hover:text-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
+            >
+              {t('stayCrossSell.guideCta')}
+            </a>
+            <a
+              href={closBookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="border-primary text-primary font-barlow hover:bg-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-300 hover:text-white"
+            >
+              {t('stayCrossSell.closCta')}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -177,14 +442,27 @@ export const ReservationForm = ({
     return () => clearTimeout(timeout);
   }, [today]);
 
-  const [slot, setSlot] = useState<string>('');
+  const [variantState, setVariantState] = useState<VariantScopedState>({
+    errors: {},
+    slot: '',
+    status: 'idle',
+    variant,
+  });
   const [comment, setComment] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
   const [isMutating, setIsMutating] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'ok' | 'error'>('idle');
 
   const isResto = variant === 'restaurant';
   const isSunday = Boolean(date) && date?.getDay() === SUNDAY;
+  const activeState =
+    variantState.variant === variant
+      ? variantState
+      : { errors: {}, slot: '', status: 'idle' as const, variant };
+  const { errors, slot, status } = activeState;
+
+  const setSlot = (nextSlot: string) =>
+    setVariantState({ ...activeState, slot: nextSlot });
+  const setStatus = (nextStatus: 'idle' | 'ok' | 'error') =>
+    setVariantState({ ...activeState, status: nextStatus });
 
   const onDateChange = (d?: Date) => {
     setDate(d);
@@ -194,88 +472,38 @@ export const ReservationForm = ({
     }
   };
 
-  const validate = (): Errors => {
-    const e: Errors = {};
-
-    if (!firstName.trim()) {
-      e.firstName = t('validation.firstName');
-    }
-
-    if (!lastName.trim()) {
-      e.lastName = t('validation.lastName');
-    }
-
-    if (!email.trim()) {
-      e.email = t('validation.email');
-    } else if (!isEmail(email)) {
-      e.email = t('validation.emailInvalid');
-    }
-
-    if (!phone.trim()) {
-      e.phone = t('validation.phone');
-    }
-
-    if (!seats.trim()) {
-      e.seats = t(isResto ? 'validation.seats' : 'validation.guests');
-    }
-
-    if (!date) {
-      e.date = t(isResto ? 'validation.date' : 'validation.dateCatering');
-    }
-
-    if (isResto && !slot) {
-      e.slot = t('validation.slot');
-    }
-
-    return e;
-  };
-
   const onSubmit = async (ev: SubmitEvent<HTMLFormElement>) => {
     ev.preventDefault();
-    setStatus('idle');
-    const e = validate();
-    setErrors(e);
+    const e = validateReservation({
+      date,
+      email,
+      firstName,
+      isResto,
+      lastName,
+      phone,
+      seats,
+      slot,
+      t,
+    });
+    setVariantState({ ...activeState, errors: e, status: 'idle' });
 
     if (Object.keys(e).length > 0) {
       return;
     }
 
-    let arrivalDate: string | undefined;
-
-    if (date) {
-      arrivalDate =
-        isResto && slot ? toParisIso(date, slot) : new Date(date).toISOString();
-    }
-
-    const normalizedPhone = phone.replaceAll(/[\s.()-]/gu, '');
-
-    const payload: ReservationPayload = {
-      category: isResto ? 'RESTAURANT' : 'CATERING',
-      email: email.trim(),
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      phone: normalizedPhone,
-    };
-
-    if (arrivalDate !== undefined) {
-      payload.arrivalDate = arrivalDate;
-    }
-
-    if (comment.trim().length > 0) {
-      payload.comment = comment.trim();
-    }
-
-    if (!isResto && eventLocation.trim().length > 0) {
-      payload.eventLocation = eventLocation.trim();
-    }
-
-    if (seats) {
-      payload.seats = Number(seats);
-    }
-
-    if (turnstile.token) {
-      payload.turnstileToken = turnstile.token;
-    }
+    const payload = buildReservationPayload({
+      comment,
+      date,
+      email,
+      eventLocation,
+      firstName,
+      isResto,
+      lastName,
+      phone,
+      seats,
+      slot,
+      turnstileToken: turnstile.token,
+    });
 
     setIsMutating(true);
     let sent: boolean;
@@ -298,54 +526,15 @@ export const ReservationForm = ({
   };
 
   if (status === 'ok') {
-    const closBookUrl =
-      dateLocale === 'en-GB'
-        ? 'https://leclosdupetitsaintthomas.com/en/book'
-        : 'https://leclosdupetitsaintthomas.com/book';
-
     return (
-      <div className="relative overflow-hidden px-5 py-16 lg:py-24">
-        <ResponsivePicture
-          src={bgImage}
-          alt=""
-          ariaHidden
-          priority={priority}
-          sizes="100vw"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="relative z-10 mx-auto max-w-3xl bg-white/85 p-10 text-center backdrop-blur">
-          <h2 className="text-primary font-serif text-2xl italic md:text-3xl">
-            {t('thanks')}
-          </h2>
-          <p className="font-barlow text-foreground/80 mt-4 text-[15px] leading-relaxed font-light">
-            {t(`${variant}.success`)}
-          </p>
-          <div className="border-border mt-8 border-t pt-6 text-center">
-            <p className="text-primary font-serif text-xl italic">
-              {t('stayCrossSell.title')}
-            </p>
-            <p className="font-barlow text-foreground/75 mx-auto mt-2 max-w-xl text-sm leading-relaxed font-light">
-              {t('stayCrossSell.body')}
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <a
-                href={localizedPath(locale, '/sejour-gastronomique-vendee')}
-                className="border-primary bg-primary font-barlow hover:text-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors duration-300 hover:bg-transparent"
-              >
-                {t('stayCrossSell.guideCta')}
-              </a>
-              <a
-                href={closBookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border-primary text-primary font-barlow hover:bg-primary border px-5 py-2.5 text-xs font-semibold tracking-[0.16em] uppercase transition-colors duration-300 hover:text-white"
-              >
-                {t('stayCrossSell.closCta')}
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ReservationSuccess
+        bgImage={bgImage}
+        dateLocale={dateLocale}
+        locale={locale}
+        priority={priority}
+        t={t}
+        variant={variant}
+      />
     );
   }
 
@@ -379,6 +568,7 @@ export const ReservationForm = ({
             htmlFor="firstName"
             required
             error={errors.firstName}
+            errorId="firstName-error"
           >
             <Input
               id="firstName"
@@ -386,6 +576,7 @@ export const ReservationForm = ({
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               aria-invalid={Boolean(errors.firstName)}
+              aria-describedby={errorDesc(errors.firstName, 'firstName-error')}
             />
           </Field>
           <Field
@@ -393,6 +584,7 @@ export const ReservationForm = ({
             htmlFor="lastName"
             required
             error={errors.lastName}
+            errorId="lastName-error"
           >
             <Input
               id="lastName"
@@ -400,6 +592,7 @@ export const ReservationForm = ({
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               aria-invalid={Boolean(errors.lastName)}
+              aria-describedby={errorDesc(errors.lastName, 'lastName-error')}
             />
           </Field>
           <Field
@@ -407,6 +600,7 @@ export const ReservationForm = ({
             htmlFor="email"
             required
             error={errors.email}
+            errorId="email-error"
             className="sm:col-span-2"
           >
             <Input
@@ -416,6 +610,7 @@ export const ReservationForm = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={Boolean(errors.email)}
+              aria-describedby={errorDesc(errors.email, 'email-error')}
             />
           </Field>
           <Field
@@ -423,6 +618,7 @@ export const ReservationForm = ({
             htmlFor="phone"
             required
             error={errors.phone}
+            errorId="phone-error"
           >
             <Input
               id="phone"
@@ -431,6 +627,7 @@ export const ReservationForm = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               aria-invalid={Boolean(errors.phone)}
+              aria-describedby={errorDesc(errors.phone, 'phone-error')}
             />
           </Field>
 
@@ -440,14 +637,17 @@ export const ReservationForm = ({
               htmlFor="seats"
               required
               error={errors.seats}
+              errorId="seats-error"
             >
               <Input
                 id="seats"
                 type="number"
                 min={1}
+                max={500}
                 value={seats}
                 onChange={(e) => setSeats(e.target.value)}
                 aria-invalid={Boolean(errors.seats)}
+                aria-describedby={errorDesc(errors.seats, 'seats-error')}
               />
             </Field>
           ) : (
@@ -465,6 +665,7 @@ export const ReservationForm = ({
             htmlFor="date"
             required
             error={errors.date}
+            errorId="date-error"
             className={isResto ? undefined : 'sm:col-span-1'}
           >
             <DateField
@@ -487,58 +688,29 @@ export const ReservationForm = ({
               htmlFor="seatsC"
               required
               error={errors.seats}
+              errorId="seatsC-error"
             >
               <Input
                 id="seatsC"
                 type="number"
                 min={1}
+                max={500}
                 value={seats}
                 onChange={(e) => setSeats(e.target.value)}
                 aria-invalid={Boolean(errors.seats)}
+                aria-describedby={errorDesc(errors.seats, 'seatsC-error')}
               />
             </Field>
           )}
 
           {isResto ? (
-            <Field
-              label={t('fields.schedule')}
-              required
+            <SchedulePicker
               error={errors.slot}
-              className="sm:col-span-2"
-            >
-              <div className="flex flex-col gap-3">
-                {[
-                  { closed: false, name: t('slots.lunch'), slots: LUNCH },
-                  { closed: isSunday, name: t('slots.dinner'), slots: DINNER },
-                ].map((group) => (
-                  <div key={group.name} className="flex flex-col gap-1.5">
-                    <span className="font-barlow text-foreground/50 text-[11px] tracking-[0.12em] uppercase">
-                      {group.name}
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {group.slots.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          disabled={group.closed}
-                          aria-disabled={group.closed}
-                          onClick={() => setSlot(s)}
-                          className={cn(
-                            'font-barlow border px-3 py-1.5 text-sm transition-colors',
-                            'disabled:pointer-events-none disabled:opacity-50',
-                            slot === s
-                              ? 'border-primary bg-primary text-white'
-                              : 'border-input bg-background text-foreground hover:border-primary'
-                          )}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Field>
+              isSunday={isSunday}
+              onSelect={setSlot}
+              slot={slot}
+              t={t}
+            />
           ) : null}
 
           <Field

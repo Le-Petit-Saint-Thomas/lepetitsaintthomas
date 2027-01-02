@@ -16,6 +16,7 @@ const trimmedNonEmpty = Schema.String.pipe(
 
 const trimmedEmail = Schema.String.pipe(
   Schema.check(Schema.isTrimmed()),
+  Schema.check(Schema.isMaxLength(254)),
   Schema.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u))
 );
 

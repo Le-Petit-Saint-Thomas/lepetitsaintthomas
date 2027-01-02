@@ -30,14 +30,8 @@ const bodyType =
   <section
     class="mx-auto flex w-full max-w-[800px] flex-col gap-[60px] px-[14px] pb-[120px] md:px-0 md:pb-[160px] lg:pb-[200px]"
   >
-    <header
-      data-reveal="stagger-fade"
-      data-reveal-amount="0.3"
-      class="flex flex-col gap-[20px]"
-    >
+    <header class="flex flex-col gap-[20px]">
       <h1
-        data-stagger-item
-        style="--stagger-delay:0s;"
         class="text-ink font-serif text-[48px] leading-[48px] font-normal md:text-[72px] md:leading-[68px] lg:text-[90px] lg:leading-[84px]"
       >
         {title}
@@ -45,8 +39,6 @@ const bodyType =
       {
         lastUpdate ? (
           <div
-            data-stagger-item
-            style="--stagger-delay:0.08s;"
             class="text-ink flex flex-row gap-[5px] font-sans text-[14px] leading-[16.8px] font-medium tracking-[-0.04em] md:text-[16px] md:leading-[19.2px]"
           >
             <span>{t('lastUpdate')}</span>
@@ -55,14 +47,8 @@ const bodyType =
         ) : null
       }
       {
-        introParagraphs.map((p, idx) => (
-          <p
-            data-stagger-item
-            style={`--stagger-delay:${Number(((lastUpdate ? 2 : 1) * 0.08 + idx * 0.08).toFixed(2))}s;`}
-            class={bodyType}
-          >
-            {p}
-          </p>
+        introParagraphs.map((p) => (
+          <p class={bodyType}>{p}</p>
         ))
       }
     </header>

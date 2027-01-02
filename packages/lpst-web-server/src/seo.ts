@@ -46,12 +46,14 @@ const encodeJsonLd = Schema.encodeUnknownOption(
   Schema.fromJsonString(Schema.Unknown)
 );
 
-/** Escape script-closing markup while retaining valid JSON-LD text. */
+/** Escape HTML/script-closing markup and Unicode line separators while retaining valid JSON. */
 export const serializeJsonLd = (data: JsonLdData | JsonLdGraph): string =>
-  Option.getOrElse(encodeJsonLd(data), () => '{}').replaceAll(
-    '<',
-    String.raw`\u003c`
-  );
+  Option.getOrElse(encodeJsonLd(data), () => '{}')
+    .replaceAll('<', String.raw`\u003c`)
+    .replaceAll('>', String.raw`\u003e`)
+    .replaceAll('&', String.raw`\u0026`)
+    .replaceAll('\u2028', String.raw`\u2028`)
+    .replaceAll('\u2029', String.raw`\u2029`);
 
 export interface RobotsRule {
   readonly allow?: string | readonly string[];
@@ -306,11 +308,11 @@ export const formatSitemapXml = (
         )
         .join('\n');
 
-      const lines = [
-        '  <url>',
-        `    <loc>${escapeXml(entry.url)}</loc>`,
-        links,
-      ];
+      const lines = ['  <url>', `    <loc>${escapeXml(entry.url)}</loc>`];
+
+      if (links.length > 0) {
+        lines.push(links);
+      }
 
       if (entry.lastModifiedIso !== undefined) {
         lines.push(
@@ -319,7 +321,7 @@ export const formatSitemapXml = (
       }
 
       lines.push(
-        `    <changefreq>${entry.changeFrequency}</changefreq>`,
+        `    <changefreq>${escapeXml(entry.changeFrequency)}</changefreq>`,
         `    <priority>${entry.priority}</priority>`,
         '  </url>'
       );

@@ -7,6 +7,7 @@ import { render } from '@react-email/render';
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 
+import { sanitizeSubject } from './components/format.tsx';
 import {
   BookingNotice,
   QuoteReceived,
@@ -14,6 +15,7 @@ import {
 } from './emails/booking.tsx';
 import type {
   BookingEmailProps,
+  BookingKind,
   BookingNoticeProps,
 } from './emails/booking.tsx';
 import { ContactNotice, ContactReceived } from './emails/contact.tsx';
@@ -27,6 +29,7 @@ import type { NewsletterNoticeProps } from './emails/newsletter.tsx';
 
 export type {
   BookingEmailProps,
+  BookingKind,
   BookingNoticeProps,
 } from './emails/booking.tsx';
 
@@ -44,8 +47,6 @@ export interface RenderedEmail {
   readonly text: string;
 }
 
-export type BookingKind = 'reservation' | 'quote';
-
 const rendered = async (
   subject: string,
   element: ReactElement
@@ -55,7 +56,7 @@ const rendered = async (
     render(element, { plainText: true }),
   ]);
 
-  return { html, subject, text };
+  return { html, subject: sanitizeSubject(subject), text };
 };
 
 const requestName = (kind: BookingKind): string =>
@@ -81,7 +82,7 @@ export const bookingNoticeEmail = (
 ): Promise<RenderedEmail> =>
   rendered(
     `Le Petit Saint Thomas - Demande de ${requestName(kind)}`,
-    createElement(BookingNotice, props)
+    createElement(BookingNotice, { ...props, kind })
   );
 
 /** To the restaurant, after a newsletter subscription. */

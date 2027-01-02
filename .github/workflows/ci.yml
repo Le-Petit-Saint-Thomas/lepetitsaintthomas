@@ -305,7 +305,7 @@ jobs:
           budget-seconds: '60'
       - id: plan
         run: |
-          last=$(git tag --list 'release-*' --sort=-creatordate | head -n 1)
+          last=$(git tag --merged "$HEAD" --list 'release-*' --sort=-creatordate | head -n 1)
           if [[ -n $last ]]; then base=$(git rev-list -n 1 "$last"); else base=; fi
           if [[ $(git rev-parse origin/main) != "$HEAD" ]]; then
             echo "main has moved on: the newer run releases." >&2
@@ -404,8 +404,14 @@ jobs:
               --write-out '%{http_code}' --connect-timeout 10 --max-time 15 "$URL") || code=000
             if [[ $PROJECT == lpst-server ]]; then
               if [[ $code == 200 ]] && grep -qx 'OK' "$body_file"; then
-                echo "Healthy: $URL answered 200 OK."
-                exit 0
+                : > "$body_file"
+                health_code=$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
+                  --connect-timeout 10 --max-time 15 "$HEALTH_URL") || health_code=000
+                if [[ $health_code == 200 ]] && grep -q '^\[' "$body_file"; then
+                  echo "Healthy: $URL (200 OK) and $HEALTH_URL (200 D1 JSON array)."
+                  exit 0
+                fi
+                echo "API D1 health check not ready yet ($HEALTH_URL -> $health_code)."
               fi
             elif [[ $PROJECT == lpst-admin ]]; then
               if [[ $code == 302 ]]; then
@@ -475,6 +481,10 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           tag="release-$(date --utc +%Y.%m.%d)-${SHA::7}"
+          if gh release view "$tag" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub Release $tag already exists."
+            exit 0
+          fi
           gh release create "$tag" \
             --repo "$REPOSITORY" \
             --target "$SHA" \

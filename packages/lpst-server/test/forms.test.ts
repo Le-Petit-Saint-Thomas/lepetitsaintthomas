@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 import type { JsonObject, JsonValue } from '#app/http.ts';
 import {
+  peerAddressOf,
   PROXY_CLIENT_IP_HEADER,
   PROXY_CLIENT_IP_SIG_HEADER,
   PROXY_CLIENT_IP_TS_HEADER,
@@ -170,6 +171,75 @@ test.each([
     ],
     status: 400,
   });
+  expect(app.sentMail).toHaveLength(0);
+});
+
+test.each([
+  ['Feb 31 rollover', '2026-02-31T11:15:00.000Z'],
+  ['Apr 31 rollover', '2026-04-31T11:15:00.000Z'],
+  ['24:00:00 rollover', '2026-12-05T24:00:00.000Z'],
+])('a table with an impossible calendar date or time is refused: %s', async (_why, arrivalDate) => {
+  const answer = await app.request('/booking', post({ ...table, arrivalDate }));
+
+  expect(answer.status).toBe(400);
+  expect(app.sentMail).toHaveLength(0);
+});
+
+test('a restaurant table on a blocked date is refused while catering stays open', async () => {
+  const blocked = await app.request(
+    '/blocked-dates',
+    post({ date: '2026-12-05', reason: 'Privatisation' }, ADMIN)
+  );
+
+  expect(blocked.status).toBe(201);
+
+  const refusedTable = await app.request('/booking', post(table));
+
+  expect(refusedTable.status).toBe(400);
+  await expect(refusedTable.json()).resolves.toMatchObject({
+    errors: [{ message: 'arrivalDate is on a blocked date', path: ['arrivalDate'] }],
+    status: 400,
+  });
+  expect(app.sentMail).toHaveLength(0);
+
+  const allowedCatering = await app.request(
+    '/booking',
+    post({
+      arrivalDate: '2026-12-05T11:15:00.000Z',
+      category: 'CATERING',
+      email: 'camille@example.com',
+      eventLocation: 'Challans',
+      firstName: 'Camille',
+      lastName: 'Martin',
+      phone: '+33612345678',
+    })
+  );
+
+  expect(allowedCatering.status).toBe(201);
+});
+
+test('CR/LF and control characters in contact or booking identity fields fail 400 with zero emails sent', async () => {
+  const contactInjected = await app.request(
+    '/contact',
+    post({
+      email: 'camille@example.com',
+      firstName: 'Camille\r\nBcc: victim@example.com',
+      lastName: 'Martin',
+      message: 'Bonjour',
+    })
+  );
+
+  expect(contactInjected.status).toBe(400);
+
+  const bookingInjected = await app.request(
+    '/booking',
+    post({
+      ...table,
+      firstName: 'Camille\nDupont',
+    })
+  );
+
+  expect(bookingInjected.status).toBe(400);
   expect(app.sentMail).toHaveLength(0);
 });
 
@@ -385,12 +455,14 @@ const checkWith = (env: Record<string, string>, token: JsonValue | undefined) =>
     )
   );
 
-test('TURNSTILE_SECRET_KEY, unset or empty, turns the check off; set, it is on', async () => {
+test('TURNSTILE_SECRET_KEY, unset or empty, turns the check off; set, it is on and trimmed', async () => {
   expect(Exit.isSuccess(await checkWith({}, undefined))).toBe(true);
   expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: '' }, undefined))).toBe(true);
+  expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: '   \n' }, undefined))).toBe(true);
   expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: 'secret' }, undefined))).toBe(
     false
   );
+  expect(Exit.isSuccess(await checkWith({ TURNSTILE_SECRET_KEY: ' secret\n' }, '   '))).toBe(false);
 });
 
 describe('with a Turnstile key', () => {
@@ -427,11 +499,15 @@ describe('with a Turnstile key', () => {
       post({ email: 'guarded@example.com', ...body }, { 'x-forwarded-for': '203.0.113.9' })
     );
 
-  test('a submission without a token is refused, without asking Cloudflare', async () => {
+  test('a submission without a token or with a whitespace token is refused, without asking Cloudflare', async () => {
     const answer = await subscribe({});
 
     expect(answer.status).toBe(403);
     await expect(answer.json()).resolves.toEqual({ status: 403, title: 'Bot check failed' });
+
+    const blank = await subscribe({ turnstileToken: '   ' });
+
+    expect(blank.status).toBe(403);
     expect(asked).toHaveLength(0);
     expect(guarded.sentMail).toHaveLength(0);
   });
@@ -585,6 +661,24 @@ describe('SRE hardening regressions (validation limits, signed Worker IP forward
     expect(oversizedName.status).toBe(400);
 
     expect(app.sentMail).toHaveLength(0);
+  });
+
+  test('peerAddressOf ignores empty x-forwarded-for or empty cf-connecting-ip values', () => {
+    expect(peerAddressOf(makeProxyMockRequest({ 'x-forwarded-for': '   ' }), false)).toBe(
+      'unknown'
+    );
+    expect(
+      peerAddressOf(makeProxyMockRequest({ 'x-forwarded-for': '203.0.113.7,   ' }), false)
+    ).toBe('203.0.113.7');
+    expect(
+      peerAddressOf(
+        makeProxyMockRequest({
+          'cf-connecting-ip': '   ',
+          'x-forwarded-for': '127.0.0.1',
+        }),
+        false
+      )
+    ).toBe('127.0.0.1');
   });
 
   test('Gmail API and object-storage timeout wrappers abort hung operations cleanly', async () => {

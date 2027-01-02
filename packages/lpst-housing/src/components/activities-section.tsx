@@ -118,12 +118,12 @@ export const ActivitiesSection = ({ locale }: { readonly locale: Locale }) => {
                 ref={(el) => {
                   itemRefs.current[i] = el;
                 }}
-                aria-current={i <= revealed ? 'true' : undefined}
+                data-active={i <= revealed ? 'true' : undefined}
               >
                 <div className="flex items-center pt-[20px] pb-[20px] md:pt-[40px] md:pb-[40px]">
                   <h3
                     className={`font-serif text-[32px] leading-[32px] font-normal tracking-[-0.04em] transition-colors duration-500 md:text-[48px] md:leading-[48px] lg:text-[60px] lg:leading-[60px] ${
-                      i <= revealed ? 'text-ink' : 'text-[#c7c7c7]'
+                      i <= revealed ? 'text-ink' : 'text-ink/50'
                     }`}
                   >
                     {a.title}

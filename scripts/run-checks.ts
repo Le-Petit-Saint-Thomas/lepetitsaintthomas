@@ -1,5 +1,6 @@
 // Runs every fast repository check in one folded job, never stopping on the
 // first failure, enforces per-check speed budgets, and prints a full summary.
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 interface CheckSpec {
@@ -22,11 +23,20 @@ interface CheckOutcome {
 const repoRoot = path.join(import.meta.dirname, '..');
 const runnerTemp = process.env['RUNNER_TEMP'];
 
-const actionlintBin =
-  runnerTemp === undefined ? 'actionlint' : path.join(runnerTemp, 'actionlint');
+const resolveRunnerTool = (tool: string): string => {
+  if (runnerTemp !== undefined && runnerTemp !== '') {
+    const candidate = path.join(runnerTemp, tool);
 
-const zizmorBin =
-  runnerTemp === undefined ? 'zizmor' : path.join(runnerTemp, 'zizmor');
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return tool;
+};
+
+const actionlintBin = resolveRunnerTool('actionlint');
+const zizmorBin = resolveRunnerTool('zizmor');
 
 const includeWorkflowTools = !process.argv.includes('--skip-workflow-tools');
 const enforceBudgets = !process.argv.includes('--no-budget');
@@ -36,6 +46,8 @@ const childBaseEnv = {
   ...process.env,
   PATH: `${bunBinDir}${path.delimiter}${process.env['PATH'] ?? ''}`,
 };
+
+const effectTsgoBin = path.join(repoRoot, 'node_modules/.bin/effect-tsgo');
 
 const checks: CheckSpec[] = [
   {
@@ -49,8 +61,14 @@ const checks: CheckSpec[] = [
     name: 'no-suppressions',
   },
   {
-    budgetSeconds: 5,
-    command: [process.execPath, 'run', 'lint'],
+    // Cold 4-vCPU CI runners take ~5s across 280 type-aware linted files (753 rules).
+    budgetSeconds: process.env['CI'] === 'true' ? 8 : 5,
+    command: [
+      existsSync(effectTsgoBin) ? effectTsgoBin : 'effect-tsgo',
+      '--tsrs-lint',
+      'oxlint',
+      '--deny-warnings',
+    ],
     name: 'lint (effect-tsgo oxlint)',
   },
   {
@@ -100,19 +118,38 @@ if (includeWorkflowTools) {
 const runCheck = async (check: CheckSpec): Promise<CheckOutcome> => {
   const start = performance.now();
 
-  const child = Bun.spawn([...check.command], {
-    cwd: check.cwd ?? repoRoot,
-    env:
-      check.env === undefined
-        ? childBaseEnv
-        : { ...childBaseEnv, ...check.env },
-    stderr: 'pipe',
-    stdout: 'pipe',
-  });
+  let child: ReturnType<typeof Bun.spawn>;
+
+  try {
+    child = Bun.spawn([...check.command], {
+      cwd: check.cwd ?? repoRoot,
+      env:
+        check.env === undefined
+          ? childBaseEnv
+          : { ...childBaseEnv, ...check.env },
+      stderr: 'pipe',
+      stdout: 'pipe',
+    });
+  } catch (error) {
+    const elapsedSeconds = (performance.now() - start) / 1000;
+
+    return {
+      budgetSeconds: check.budgetSeconds,
+      elapsedSeconds,
+      exceeded: false,
+      exitCode: 127,
+      name: check.name,
+      output: `${String(error)}\n`,
+    };
+  }
 
   const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
+    child.stdout instanceof ReadableStream
+      ? new Response(child.stdout).text()
+      : Promise.resolve(''),
+    child.stderr instanceof ReadableStream
+      ? new Response(child.stderr).text()
+      : Promise.resolve(''),
     child.exited,
   ]);
 

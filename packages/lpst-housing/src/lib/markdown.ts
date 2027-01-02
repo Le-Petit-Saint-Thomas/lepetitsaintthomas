@@ -203,9 +203,13 @@ const renderHousingDetailMarkdown = (
   const facts = HOUSING_FACTS.get(slug);
   const isEn = locale === 'en';
 
-  const title = hotel.name.includes(SITE_NAME)
-    ? `${hotel.name} — ${hotel.tagline}`
-    : `${hotel.name} — ${SITE_NAME}`;
+  let title = `${hotel.name} — ${SITE_NAME}`;
+
+  if (hotel.name.includes(SITE_NAME)) {
+    title = `${hotel.name} — ${hotel.tagline}`;
+  } else if (isEn && facts) {
+    title = `${hotel.name} (${String(facts.occupancy)} Guests) — ${SITE_NAME}`;
+  }
 
   const specsBlock = facts
     ? [

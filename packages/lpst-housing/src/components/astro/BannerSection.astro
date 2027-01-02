@@ -152,6 +152,7 @@ const BANNER_MASK =
         >
           <a
             href={localizedPath(locale, ctaHref)}
+            data-astro-reload={ctaHref === '/book' ? '' : undefined}
             class="text-cream inline-block font-sans text-[12px] leading-[12px] font-semibold tracking-[-0.01em] uppercase lg:text-[16px] lg:leading-[16px] lg:tracking-[-0.16px]"
           >
             <MxpSlideUnderline>{ctaLabel}</MxpSlideUnderline>

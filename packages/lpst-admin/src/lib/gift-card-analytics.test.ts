@@ -96,11 +96,16 @@ describe('Europe/Paris date & preset helpers', () => {
     ).toBeNull();
   });
 
-  test('range validation enforces ordering and 366-day max', () => {
+  test('range validation enforces ordering, valid calendar dates, year bounds, and 366-day max', () => {
     expect(isValidAnalyticsRange('2026-12-18', '2026-12-18')).toBe(true);
     expect(isValidAnalyticsRange('2026-12-19', '2026-12-18')).toBe(false);
     expect(isValidAnalyticsRange('2024-01-01', '2024-12-31')).toBe(true);
     expect(isValidAnalyticsRange('2024-01-01', '2025-01-01')).toBe(false);
+    expect(isValidAnalyticsRange('2026-02-30', '2026-03-01')).toBe(false);
+    expect(isValidAnalyticsRange('not-a-date', '2026-03-01')).toBe(false);
+    expect(isValidAnalyticsRange('1999-12-01', '1999-12-10')).toBe(false);
+    expect(isValidAnalyticsRange('2101-01-01', '2101-01-10')).toBe(false);
+    expect(defaultCompareYear('2000-01-01')).toBe(2000);
   });
 
   test('compareYear defaults and generates a continuous descending year list from 2025 through upcoming years', () => {

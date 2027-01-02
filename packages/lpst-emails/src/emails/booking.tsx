@@ -1,5 +1,6 @@
 import { Link, Text } from '@react-email/components';
 
+import { mailtoHref, multilineText, telHref } from '../components/format.tsx';
 import {
   Callout,
   Details,
@@ -9,6 +10,8 @@ import {
   Subtitle,
   Title,
 } from '../components/restaurant-layout.tsx';
+
+export type BookingKind = 'reservation' | 'quote';
 
 export interface BookingEmailProps {
   /** The arrival, already written out in French, when one was given. */
@@ -22,6 +25,7 @@ export interface BookingNoticeProps extends BookingEmailProps {
   readonly comment?: string | undefined;
   readonly email: string;
   readonly eventLocation?: string | undefined;
+  readonly kind?: BookingKind | undefined;
   readonly phone: string;
 }
 
@@ -54,7 +58,7 @@ export const ReservationReceived = ({
     </Text>
     <Details
       items={[
-        { label: 'Date', value: date ?? '-' },
+        { label: 'Date', value: date?.trim() ? date : '-' },
         {
           label: 'Nombre de personnes',
           value: seats === undefined ? '-' : String(seats),
@@ -77,36 +81,40 @@ export const QuoteReceived = ({
   firstName,
   lastName,
   seats,
-}: BookingEmailProps) => (
-  <RestaurantLayout
-    note={QUESTIONS}
-    preview="Votre demande de devis traiteur a bien été prise en compte"
-  >
-    <Title>Merci pour votre demande !</Title>
-    <Text style={{ ...paragraph, margin: '0 0 6px' }}>
-      Bonjour {firstName} {lastName},
-    </Text>
-    <Text style={paragraph}>
-      Nous avons bien reçu votre demande de devis traiteur.
-    </Text>
-    {date === undefined && seats === undefined ? null : (
-      <Details
-        items={[
-          date === undefined ? undefined : { label: 'Date', value: date },
-          seats === undefined
-            ? undefined
-            : { label: 'Nombre de personnes', value: String(seats) },
-        ]}
-      />
-    )}
-    <Callout title="Nous revenons vers vous très vite">
-      <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
-        Nous allons vous recontacter très prochainement pour préparer votre
-        devis. Merci !
+}: BookingEmailProps) => {
+  const hasDate = date !== undefined && date.trim() !== '';
+
+  return (
+    <RestaurantLayout
+      note={QUESTIONS}
+      preview="Votre demande de devis traiteur a bien été prise en compte"
+    >
+      <Title>Merci pour votre demande !</Title>
+      <Text style={{ ...paragraph, margin: '0 0 6px' }}>
+        Bonjour {firstName} {lastName},
       </Text>
-    </Callout>
-  </RestaurantLayout>
-);
+      <Text style={paragraph}>
+        Nous avons bien reçu votre demande de devis traiteur.
+      </Text>
+      {!hasDate && seats === undefined ? null : (
+        <Details
+          items={[
+            hasDate ? { label: 'Date', value: date } : undefined,
+            seats === undefined
+              ? undefined
+              : { label: 'Nombre de personnes', value: String(seats) },
+          ]}
+        />
+      )}
+      <Callout title="Nous revenons vers vous très vite">
+        <Text style={{ ...paragraph, fontSize: 15, lineHeight: '24px' }}>
+          Nous allons vous recontacter très prochainement pour préparer votre
+          devis. Merci !
+        </Text>
+      </Callout>
+    </RestaurantLayout>
+  );
+};
 
 /** To the restaurant: the details of a table or catering request. */
 export const BookingNotice = ({
@@ -115,51 +123,69 @@ export const BookingNotice = ({
   email,
   eventLocation,
   firstName,
+  kind,
   lastName,
   phone,
   seats,
-}: BookingNoticeProps) => (
-  <RestaurantLayout preview={`Demande de ${firstName} ${lastName}`}>
-    <Title>
-      {eventLocation
-        ? 'Nouvelle demande de devis'
-        : 'Nouvelle demande de réservation'}
-    </Title>
-    <Details
-      items={[
-        { label: 'Nom', value: `${firstName} ${lastName}` },
-        {
-          label: 'Email',
-          value: (
-            <Link href={`mailto:${email}`} style={link}>
-              {email}
-            </Link>
-          ),
-        },
-        {
-          label: 'Téléphone',
-          value: (
-            <Link href={`tel:${phone.replaceAll(' ', '')}`} style={link}>
-              {phone}
-            </Link>
-          ),
-        },
-        eventLocation
-          ? { label: 'Lieu de l’évènement', value: eventLocation }
-          : undefined,
-        {
-          label: 'Nombre de couverts',
-          value: seats === undefined ? '-' : String(seats),
-        },
-        { label: 'Date', value: date ?? '-' },
-      ]}
-    />
-    <Subtitle>Commentaire</Subtitle>
-    <Text style={{ ...paragraph, margin: 0, whiteSpace: 'pre-wrap' }}>
-      {comment || '-'}
-    </Text>
-  </RestaurantLayout>
-);
+}: BookingNoticeProps) => {
+  const hasLocation =
+    eventLocation !== undefined && eventLocation.trim() !== '';
+  const isQuote = kind === undefined ? hasLocation : kind === 'quote';
+  const phoneHref = telHref(phone);
+
+  return (
+    <RestaurantLayout preview={`Demande de ${firstName} ${lastName}`}>
+      <Title>
+        {isQuote
+          ? 'Nouvelle demande de devis'
+          : 'Nouvelle demande de réservation'}
+      </Title>
+      <Details
+        items={[
+          { label: 'Nom', value: `${firstName} ${lastName}` },
+          {
+            label: 'Email',
+            value: (
+              <Link href={mailtoHref(email)} style={link}>
+                {email}
+              </Link>
+            ),
+          },
+          {
+            label: 'Téléphone',
+            value:
+              phoneHref === undefined ? (
+                phone
+              ) : (
+                <Link href={phoneHref} style={link}>
+                  {phone}
+                </Link>
+              ),
+          },
+          hasLocation
+            ? { label: 'Lieu de l’évènement', value: eventLocation }
+            : undefined,
+          {
+            label: 'Nombre de couverts',
+            value: seats === undefined ? '-' : String(seats),
+          },
+          { label: 'Date', value: date?.trim() ? date : '-' },
+        ]}
+      />
+      <Subtitle>Commentaire</Subtitle>
+      <Text
+        style={{
+          ...paragraph,
+          margin: 0,
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+        }}
+      >
+        {comment?.trim() ? multilineText(comment) : '-'}
+      </Text>
+    </RestaurantLayout>
+  );
+};
 
 ReservationReceived.PreviewProps = {
   date: 'samedi 6 décembre 2026 à 12:15',

@@ -56,6 +56,10 @@ const formatContactFooter = (locale: Locale): string => {
   const m = getMessages(locale);
   const heading =
     locale === 'en' ? '## Contact & Hours' : '## Contact & horaires';
+  const sisterUrl =
+    locale === 'en'
+      ? 'https://leclosdupetitsaintthomas.com/en'
+      : SISTER_LODGING_URL;
 
   return [
     heading,
@@ -66,7 +70,7 @@ const formatContactFooter = (locale: Locale): string => {
     `- **${locale === 'en' ? 'Bookings & takeaway' : 'Réservations & plats à emporter'}**: ${RESTAURANT_CONTACT.bookingsEmail}`,
     `- **${m.footer.hoursWedSat}**: ${m.footer.hoursWedSatTime}`,
     `- **${m.footer.hoursSun}**: ${m.footer.hoursSunTime}`,
-    `- **${locale === 'en' ? 'Sister 4★ lodging' : 'Hébergement partenaire 4★'}**: [Le Clos du Petit Saint Thomas](${SISTER_LODGING_URL})`,
+    `- **${locale === 'en' ? 'Sister 4★ lodging' : 'Hébergement partenaire 4★'}**: [Le Clos du Petit Saint Thomas](${sisterUrl})`,
   ].join('\n');
 };
 
@@ -320,6 +324,10 @@ const renderTakeawayMarkdown = (locale: Locale): MarkdownDocument => {
 const renderBookingMarkdown = (locale: Locale): MarkdownDocument => {
   const m = getMessages(locale);
   const b = m.booking;
+  const sisterBookUrl =
+    locale === 'en'
+      ? 'https://leclosdupetitsaintthomas.com/en/book'
+      : 'https://leclosdupetitsaintthomas.com/book';
 
   const body = joinMarkdownBlocks([
     `# ${b.section.title} — ${SITE_NAME}`,
@@ -327,7 +335,7 @@ const renderBookingMarkdown = (locale: Locale): MarkdownDocument => {
     `## ${b.restaurant.title}\n\n${b.restaurant.subtitle}`,
     `## ${b.catering.title}\n\n${b.catering.subtitle}`,
     `${b.section.footnotePre} ${RESTAURANT_CONTACT.phoneNational} ${b.section.footnoteMid} ${RESTAURANT_CONTACT.bookingsEmail}.`,
-    `## ${b.stayCrossSell.title}\n\n${b.stayCrossSell.body}\n\n- [${b.stayCrossSell.guideCta}](${localizedUrl(locale, '/sejour-gastronomique-vendee')})\n- [${b.stayCrossSell.closCta}](${SISTER_LODGING_URL})`,
+    `## ${b.stayCrossSell.title}\n\n${b.stayCrossSell.body}\n\n- [${b.stayCrossSell.guideCta}](${localizedUrl(locale, '/sejour-gastronomique-vendee')})\n- [${b.stayCrossSell.closCta}](${sisterBookUrl})`,
     formatContactFooter(locale),
   ]);
 
@@ -463,7 +471,7 @@ const renderCgvMarkdown = (locale: Locale): MarkdownDocument => {
     `> ${m.metaDescription}`,
     `## ${m.restaurant.title}\n\n${m.restaurant.p1}\n\n**${m.restaurant.paymentLabel}** ${m.restaurant.paymentValue}`,
     `## ${m.catering.title}\n\n${m.catering.p1}`,
-    `## ${m.disputes.title}\n\n${m.disputes.p1Before}[${m.disputes.linkLabel}](https://ec.europa.eu/consumers/odr/main/index.cfm?event=main.home2.show&lng=FR)${m.disputes.p1After}`,
+    `## ${m.disputes.title}\n\n${m.disputes.p1Before}[${m.disputes.linkLabel}](https://ec.europa.eu/consumers/odr/main/index.cfm?event=main.home2.show&lng=${locale === 'en' ? 'EN' : 'FR'})${m.disputes.p1After}`,
   ]);
 
   return buildDoc({

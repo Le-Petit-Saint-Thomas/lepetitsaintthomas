@@ -25,9 +25,6 @@ declare global {
   interface ImportMetaEnv {
     readonly PUBLIC_TURNSTILE_SITE_KEY?: string;
   }
-  interface ImportMeta {
-    readonly env: ImportMetaEnv;
-  }
 }
 
 const readBridgeSiteKey = (): string | undefined => {
@@ -70,9 +67,11 @@ interface RenderOptions {
   readonly 'error-callback': () => void;
   readonly 'expired-callback': () => void;
   readonly sitekey: string;
+  readonly 'timeout-callback': () => void;
 }
 
 interface TurnstileApi {
+  readonly ready?: (callback: () => void) => void;
   readonly remove: (widgetId: string) => void;
   readonly render: (
     container: HTMLElement,
@@ -90,17 +89,73 @@ const api = (): TurnstileApi | undefined =>
 const waiting = new Set<(turnstile: TurnstileApi) => void>();
 let script: HTMLScriptElement | undefined;
 
+const invokeReady = (
+  turnstile: TurnstileApi,
+  onReady: (instance: TurnstileApi) => void
+) => {
+  if (turnstile.ready !== undefined) {
+    try {
+      turnstile.ready(() => onReady(turnstile));
+
+      return;
+    } catch {
+      // Fall back to direct invocation if `ready()` throws.
+    }
+  }
+
+  onReady(turnstile);
+};
+
+const findExistingScript = (): HTMLScriptElement | undefined => {
+  const existing = document.querySelector<HTMLScriptElement>(
+    `script[src="${SCRIPT_URL}"]`
+  );
+
+  return existing ?? undefined;
+};
+
+const notifyWaiters = (targetScript: HTMLScriptElement) => {
+  const started = api();
+
+  if (started === undefined) {
+    // Script loaded without initializing `window.turnstile` (e.g. a blocker
+    // returning an empty 200): reset so the next mount can retry cleanly.
+    targetScript.remove();
+
+    if (script === targetScript) {
+      script = undefined;
+    }
+  } else {
+    for (const waiter of waiting) {
+      invokeReady(started, waiter);
+    }
+  }
+
+  waiting.clear();
+};
+
+const resetFailedScript = (targetScript: HTMLScriptElement) => {
+  // The next form to mount tries again.
+  targetScript.remove();
+
+  if (script === targetScript) {
+    script = undefined;
+  }
+
+  waiting.clear();
+};
+
 /**
  * Calls `ready` once Cloudflare's script has run, adding the script on first
- * use (one for every widget on the page). The answer stops the wait. When
- * the script cannot load (a blocker, no network), `ready` is never called:
- * the form is sent without a token, and the API decides.
+ * use (one for every widget on the page, deduplicated across Astro islands and
+ * view transitions). When the script cannot load (a blocker, no network),
+ * `ready` is never called: the form is sent without a token, and the API decides.
  */
 const whenLoaded = (ready: (turnstile: TurnstileApi) => void): (() => void) => {
   const loaded = api();
 
   if (loaded !== undefined) {
-    ready(loaded);
+    invokeReady(loaded, ready);
 
     return () => {
       // Nothing is waiting.
@@ -109,30 +164,31 @@ const whenLoaded = (ready: (turnstile: TurnstileApi) => void): (() => void) => {
 
   waiting.add(ready);
 
-  if (script === undefined) {
-    const added = document.createElement('script');
+  if (script === undefined || !script.isConnected) {
+    const existing = findExistingScript();
 
-    added.src = SCRIPT_URL;
-    added.async = true;
-    added.addEventListener('load', () => {
-      const started = api();
+    if (existing === undefined) {
+      const added = document.createElement('script');
 
-      if (started !== undefined) {
-        for (const waiter of waiting) {
-          waiter(started);
-        }
-      }
-
-      waiting.clear();
-    });
-    added.addEventListener('error', () => {
-      // The next form to mount tries again.
-      added.remove();
-      script = undefined;
-      waiting.clear();
-    });
-    document.head.append(added);
-    script = added;
+      added.src = SCRIPT_URL;
+      added.async = true;
+      added.addEventListener('load', () => notifyWaiters(added), {
+        once: true,
+      });
+      added.addEventListener('error', () => resetFailedScript(added), {
+        once: true,
+      });
+      document.head.append(added);
+      script = added;
+    } else {
+      script = existing;
+      existing.addEventListener('load', () => notifyWaiters(existing), {
+        once: true,
+      });
+      existing.addEventListener('error', () => resetFailedScript(existing), {
+        once: true,
+      });
+    }
   }
 
   return () => {
@@ -177,7 +233,11 @@ export const TurnstileWidget = ({
         const turnstile = api();
 
         if (turnstile !== undefined && widgetId.current !== undefined) {
-          turnstile.reset(widgetId.current);
+          try {
+            turnstile.reset(widgetId.current);
+          } catch {
+            // A stale/detached Turnstile widget must never break form submission.
+          }
         }
       },
     }),
@@ -185,37 +245,58 @@ export const TurnstileWidget = ({
   );
 
   useEffect(() => {
+    let active = true;
+
     const stopWaiting = whenLoaded((turnstile) => {
-      if (container.current === null) {
+      if (
+        !active ||
+        container.current === null ||
+        widgetId.current !== undefined
+      ) {
         return;
       }
 
-      widgetId.current =
-        turnstile.render(container.current, {
-          appearance: 'interaction-only',
-          callback: (token) => {
-            report.current(token);
-          },
-          'error-callback': () => {
-            report.current(undefined);
-          },
-          'expired-callback': () => {
-            report.current(undefined);
-          },
-          sitekey: siteKey,
-        }) ?? undefined;
+      try {
+        container.current.replaceChildren();
+        widgetId.current =
+          turnstile.render(container.current, {
+            appearance: 'interaction-only',
+            callback: (token) => {
+              report.current(token);
+            },
+            'error-callback': () => {
+              report.current(undefined);
+            },
+            'expired-callback': () => {
+              report.current(undefined);
+            },
+            sitekey: siteKey,
+            'timeout-callback': () => {
+              report.current(undefined);
+            },
+          }) ?? undefined;
+      } catch {
+        widgetId.current = undefined;
+        report.current(undefined);
+      }
     });
 
     return () => {
+      active = false;
       stopWaiting();
 
       const turnstile = api();
 
       if (turnstile !== undefined && widgetId.current !== undefined) {
-        turnstile.remove(widgetId.current);
+        try {
+          turnstile.remove(widgetId.current);
+        } catch {
+          // Ignore teardown errors if Cloudflare already removed the widget.
+        }
       }
 
       widgetId.current = undefined;
+      report.current(undefined);
     };
   }, [siteKey]);
 

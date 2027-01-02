@@ -5,10 +5,23 @@ import { DateTime, Effect, Option } from 'effect';
 import { isJsonNumber, isJsonString, ValidationFailed } from '#app/http.ts';
 import type { Issue, JsonObject } from '#app/http.ts';
 
-// A bare address: no display name, brackets, quotes or separators.
+// A bare address: no display name, brackets, quotes, controls or separators.
 const EMAIL = /^[^\s@<>()[\],;:"\\]+@[^\s@.<>()[\],;:"\\]+(?:\.[^\s@.<>()[\],;:"\\]+)+$/u;
 
-export const isEmail = (value: string): boolean => value.length <= 320 && EMAIL.test(value);
+export const hasControlChars = (value: string): boolean => {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+export const isEmail = (value: string): boolean =>
+  value.length <= 320 && !hasControlChars(value) && EMAIL.test(value);
 
 /** `YYYY-MM-DD` naming a day that exists (2025-02-30 does not). */
 export const isCalendarDate = (value: string): boolean => {
@@ -21,10 +34,30 @@ export const isCalendarDate = (value: string): boolean => {
   return Option.isSome(parsed) && DateTime.formatIsoDateUtc(parsed.value) === value;
 };
 
-/** An ISO 8601 instant in UTC, as `Date.prototype.toISOString` writes it. */
-export const isInstant = (value: string): boolean =>
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u.test(value) &&
-  !Number.isNaN(Date.parse(value));
+const INSTANT_RE =
+  /^(?<date>\d{4}-\d{2}-\d{2})T(?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2})(?:\.\d+)?Z$/u;
+
+/** An ISO 8601 instant in UTC naming a real calendar date and valid wall-clock time. */
+export const isInstant = (value: string): boolean => {
+  const parts = INSTANT_RE.exec(value)?.groups;
+
+  if (parts === undefined) {
+    return false;
+  }
+
+  const date = parts['date'] ?? '';
+  const hour = Number(parts['hour']);
+  const minute = Number(parts['minute']);
+  const second = Number(parts['second']);
+
+  return (
+    isCalendarDate(date) &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    !Number.isNaN(Date.parse(value))
+  );
+};
 
 export class Fields {
   readonly #body: JsonObject;
@@ -46,6 +79,7 @@ export class Fields {
       readonly max?: number;
       readonly min?: number;
       readonly optional?: boolean;
+      readonly singleLine?: boolean;
       readonly trim?: boolean;
     } = {}
   ): string | undefined {
@@ -60,6 +94,10 @@ export class Fields {
     }
 
     const value = rules.trim === true ? raw.trim() : raw;
+
+    if (rules.singleLine === true && hasControlChars(value)) {
+      return this.issue(name, 'Must not contain line breaks or control characters');
+    }
 
     if (rules.min !== undefined && value.length < rules.min) {
       return this.issue(name, `Must be at least ${rules.min} characters`);

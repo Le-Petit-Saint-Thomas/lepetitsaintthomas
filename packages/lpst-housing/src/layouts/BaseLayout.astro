@@ -115,6 +115,21 @@ const openProVendorCssGuardScript = `(function () {
   };
 })();`;
 
+const motionRevealArmScript = `(function () {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  } catch (e) {}
+  var root = document.documentElement;
+  if (root.dataset.motionReveal === "armed") return;
+  root.dataset.motionReveal = "pending";
+  if (window.__lpstMotionFailsafeTimer) clearTimeout(window.__lpstMotionFailsafeTimer);
+  window.__lpstMotionFailsafeTimer = setTimeout(function () {
+    if (root.dataset.motionReveal === "pending") {
+      delete root.dataset.motionReveal;
+    }
+  }, 1500);
+})();`;
+
 const gaConsentDefaultScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'granted',security_storage:'granted',wait_for_update:500});gtag('set','ads_data_redaction',true);gtag('set','url_passthrough',true);`;
 
 const serializedPublicConfig = serializeJsonLd(publicRuntimeConfig);
@@ -135,7 +150,7 @@ const robotsContent = isNoIndex
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f5f3ee" />
+    <meta name="theme-color" content="#ede9e4" />
     <meta name="application-name" content={SITE_NAME} />
     <meta name="robots" content={robotsContent} />
     <title>{seo.title}</title>
@@ -243,6 +258,12 @@ const robotsContent = isNoIndex
     <script
       is:inline
       set:html={`window.__LPST_PUBLIC_CONFIG__=${serializedPublicConfig};`}
+    />
+
+    <script
+      is:inline
+      id="motion-reveal-arm"
+      set:html={motionRevealArmScript}
     />
 
     {

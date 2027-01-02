@@ -34,15 +34,22 @@ export const BookingWidget = ({ locale }: { readonly locale: Locale }) => {
       `script[src="${OPENPRO_SCRIPT_SRC}"]`
     );
 
-    if (existing || window.AllianceReseaux !== undefined) {
-      return;
+    if (!existing && window.AllianceReseaux === undefined) {
+      const script = document.createElement('script');
+      script.src = OPENPRO_SCRIPT_SRC;
+      script.async = true;
+      script.addEventListener('error', () => setScriptFailed(true));
+      document.head.append(script);
     }
 
-    const script = document.createElement('script');
-    script.src = OPENPRO_SCRIPT_SRC;
-    script.async = true;
-    script.addEventListener('error', () => setScriptFailed(true));
-    document.head.append(script);
+    return () => {
+      if (
+        window.AllianceReseaux !== undefined ||
+        window.__lpstOpenProLangue !== undefined
+      ) {
+        window.__lpstOpenProStale = true;
+      }
+    };
   }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -91,7 +98,7 @@ export const BookingWidget = ({ locale }: { readonly locale: Locale }) => {
 
   return (
     <div className="flex w-full flex-col gap-[24px] md:gap-[30px]">
-      <p className="text-label text-ink/50">{t('booking.selectProperty')}</p>
+      <p className="text-label text-ink/65">{t('booking.selectProperty')}</p>
 
       <div
         role="tablist"
@@ -115,10 +122,10 @@ export const BookingWidget = ({ locale }: { readonly locale: Locale }) => {
               }}
               onClick={() => setActive(i)}
               onKeyDown={onKeyDown}
-              className={`after:bg-ink relative -mb-px pb-[10px] font-serif text-[22px] leading-none transition-colors after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:transition-opacity md:text-[26px] ${
+              className={`after:bg-ink focus-visible:outline-ink relative -mb-px cursor-pointer pb-[10px] font-serif text-[22px] leading-none transition-colors after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4 md:text-[26px] ${
                 selected
                   ? 'text-ink after:opacity-100'
-                  : 'text-ink/35 hover:text-ink/70 after:opacity-0'
+                  : 'text-ink/55 hover:text-ink/80 after:opacity-0'
               }`}
             >
               {t(tab.labelKey)}

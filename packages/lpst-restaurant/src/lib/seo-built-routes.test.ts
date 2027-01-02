@@ -442,11 +442,12 @@ const checkResponseHeaderViolations = (route: RouteRender): string[] => {
   }
 
   if (
-    !(route.response.headers.get('cache-control') ?? '').includes(
-      'stale-while-revalidate'
-    )
+    route.response.headers.get('cache-control') !==
+    'public, max-age=0, must-revalidate'
   ) {
-    violations.push(`${route.path}: missing stale-while-revalidate`);
+    violations.push(
+      `${route.path}: expected Cache-Control: public, max-age=0, must-revalidate, got ${String(route.response.headers.get('cache-control'))}`
+    );
   }
 
   if (route.response.headers.get('vary') !== 'Accept, Accept-Encoding') {
@@ -1084,7 +1085,7 @@ describe('lpst-restaurant built Worker SEO & copy-invariance audit', () => {
     }
   }, 30_000);
 
-  test('every built route returns 200 with SWR cache headers, security headers, exact canonical, and social metadata', () => {
+  test('every built route returns 200 with must-revalidate HTML cache headers, security headers, exact canonical, and social metadata', () => {
     expect(renderedRoutes.length).toBe(32);
 
     const violations = renderedRoutes.flatMap(checkMetadataViolations);
@@ -1424,6 +1425,39 @@ describe('lpst-restaurant built Worker SEO & copy-invariance audit', () => {
     expect(headersContent).toContain('/_astro/*');
     expect(headersContent).toContain('/_img/*');
     expect(headersContent).toContain('immutable');
+  });
+
+  test('built routes ship the [data-reveal] fail-safe bootstrap, scope reveal hiding under html[data-motion-reveal], and keep sage footer color intact', () => {
+    const homeRoute = renderedRoutes.find((route) => route.path === '/');
+
+    expect(homeRoute).toBeDefined();
+
+    for (const route of renderedRoutes) {
+      expect(
+        route.html,
+        `${route.path}: missing motion-reveal-failsafe bootstrap script`
+      ).toContain('id="motion-reveal-failsafe"');
+    }
+
+    const astroDir = path.join(BUILT_ASSETS_DIR, '_astro');
+    const baseLayoutCss = readdirSync(astroDir).find(
+      (name) => name.startsWith('BaseLayout.') && name.endsWith('.css')
+    );
+
+    expect(baseLayoutCss).toBeDefined();
+
+    const css = readFileSync(path.join(astroDir, baseLayoutCss ?? ''), 'utf-8');
+
+    expect(css).toContain('html[data-motion-reveal]');
+    expect(css).not.toMatch(/(?:^|[,}])\s*\[data-reveal=['"]?fade-up['"]?\]/u);
+    expect(css).not.toMatch(/(?:^|[,}])\s*\[data-reveal=['"]?blur['"]?\]/u);
+    expect(css).not.toMatch(
+      /(?:^|[,}])\s*\[data-reveal=['"]?blur-words['"]?\]/u
+    );
+    expect(css).not.toMatch(
+      /(?:^|[,}])\s*\[data-reveal=['"]?stagger-fade-up['"]?\]/u
+    );
+    expect(css).toContain('--color-sage:#778d6c');
   });
 
   test('zero broken internal links, zero www sister links, clean 301 canonicalization, and noindex 404 handling', async () => {

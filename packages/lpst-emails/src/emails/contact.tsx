@@ -1,5 +1,6 @@
 import { Link, Text } from '@react-email/components';
 
+import { mailtoHref, multilineText, telHref } from '../components/format.tsx';
 import {
   Callout,
   Details,
@@ -18,7 +19,12 @@ export interface ContactEmailProps {
 }
 
 // The visitor's own words, kept as typed: line breaks and all.
-const quoted = { ...paragraph, fontSize: 15, whiteSpace: 'pre-wrap' } as const;
+const quoted = {
+  ...paragraph,
+  fontSize: 15,
+  whiteSpace: 'pre-wrap',
+  wordBreak: 'break-word',
+} as const;
 
 /** To the visitor: their message to Le Clos was received. */
 export const ContactReceived = ({
@@ -55,42 +61,51 @@ export const ContactNotice = ({
   lastName,
   message,
   phone,
-}: ContactEmailProps) => (
-  <HousingLayout
-    // Le Clos answers this one: it must not say "ne pas y répondre".
-    automatic={false}
-    note={`Répondez directement à cet e-mail pour contacter ${firstName}.`}
-    preview={`Nouveau message depuis le formulaire de contact - ${firstName} ${lastName}`}
-  >
-    <Title>Nouveau message de contact</Title>
-    <Text style={paragraph}>
-      Vous avez reçu un nouveau message depuis le formulaire de contact du site.
-    </Text>
-    <Details
-      items={[
-        { label: 'Nom', value: `${firstName} ${lastName}` },
-        {
-          label: 'E-mail',
-          value: (
-            <Link href={`mailto:${email}`} style={link}>
-              {email}
-            </Link>
-          ),
-        },
-        phone
-          ? {
-              label: 'Téléphone',
-              value: (
-                <Link href={`tel:${phone}`} style={link}>
-                  {phone}
-                </Link>
-              ),
-            }
-          : undefined,
-      ]}
-    />
-    <Callout align="left" title="Message">
-      <Text style={quoted}>{message}</Text>
-    </Callout>
-  </HousingLayout>
-);
+}: ContactEmailProps) => {
+  const hasPhone = phone !== undefined && phone.trim() !== '';
+  const phoneHref = hasPhone ? telHref(phone) : undefined;
+
+  return (
+    <HousingLayout
+      // Le Clos answers this one: it must not say "ne pas y répondre".
+      automatic={false}
+      note={`Répondez directement à cet e-mail pour contacter ${firstName}.`}
+      preview={`Nouveau message depuis le formulaire de contact - ${firstName} ${lastName}`}
+    >
+      <Title>Nouveau message de contact</Title>
+      <Text style={paragraph}>
+        Vous avez reçu un nouveau message depuis le formulaire de contact du
+        site.
+      </Text>
+      <Details
+        items={[
+          { label: 'Nom', value: `${firstName} ${lastName}` },
+          {
+            label: 'E-mail',
+            value: (
+              <Link href={mailtoHref(email)} style={link}>
+                {email}
+              </Link>
+            ),
+          },
+          hasPhone
+            ? {
+                label: 'Téléphone',
+                value:
+                  phoneHref === undefined ? (
+                    phone
+                  ) : (
+                    <Link href={phoneHref} style={link}>
+                      {phone}
+                    </Link>
+                  ),
+              }
+            : undefined,
+        ]}
+      />
+      <Callout align="left" title="Message">
+        <Text style={quoted}>{multilineText(message)}</Text>
+      </Callout>
+    </HousingLayout>
+  );
+};

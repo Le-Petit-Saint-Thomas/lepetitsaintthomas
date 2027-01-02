@@ -76,6 +76,25 @@ test('assets.lepetitsaintthomas.com serves /menus/* from R2 without cookies and 
   expect(partial.headers.get('content-range')).toBe(`bytes 0-3/${pdfBytes.byteLength}`);
   await expect(partial.text()).resolves.toBe('%PDF');
 
+  const notModified = await worker.fetch(
+    new Request('https://assets.lepetitsaintthomas.com/menus/menu/1.pdf', {
+      headers: { 'if-none-match': ok.headers.get('etag') ?? '' },
+    }),
+    env
+  );
+
+  expect(notModified.status).toBe(304);
+
+  const preflight = await worker.fetch(
+    new Request('https://assets.lepetitsaintthomas.com/menus/menu/1.pdf', {
+      headers: { origin: 'https://lepetitsaintthomas.com' },
+      method: 'OPTIONS',
+    }),
+    env
+  );
+
+  expect(preflight.status).toBe(204);
+
   const blockedPath = await worker.fetch(
     new Request('https://assets.lepetitsaintthomas.com/health'),
     env
@@ -113,6 +132,30 @@ test('api.lepetitsaintthomas.com answers /health and rejects Content-Length abov
   expect(health.status).toBe(200);
   await expect(health.text()).resolves.toBe('OK');
   expect(health.headers.get('x-frame-options')).toBe('DENY');
+  expect(health.headers.get('vary')).toBe('Origin');
+
+  // Production Worker must refuse localhost origins while allowing production origins.
+  const localhostOrigin = await worker.fetch(
+    new Request('https://api.lepetitsaintthomas.com/menu/public', {
+      headers: { origin: 'http://localhost:3001' },
+    }),
+    env
+  );
+
+  expect(localhostOrigin.status).toBe(403);
+  expect(localhostOrigin.headers.get('access-control-allow-origin')).toBeNull();
+
+  const prodOrigin = await worker.fetch(
+    new Request('https://api.lepetitsaintthomas.com/menu/public', {
+      headers: { origin: 'https://admin.lepetitsaintthomas.com' },
+    }),
+    env
+  );
+
+  expect(prodOrigin.status).toBe(200);
+  expect(prodOrigin.headers.get('access-control-allow-origin')).toBe(
+    'https://admin.lepetitsaintthomas.com'
+  );
 
   const oversized = await worker.fetch(
     new Request('https://api.lepetitsaintthomas.com/menu/menu', {

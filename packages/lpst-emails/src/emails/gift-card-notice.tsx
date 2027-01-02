@@ -1,5 +1,6 @@
 import { Link, Text } from '@react-email/components';
 
+import { mailtoHref } from '../components/format.tsx';
 import {
   Action,
   Callout,
@@ -59,7 +60,7 @@ export const GiftCardNotice = ({
         {
           label: 'Email de l’acheteur',
           value: (
-            <Link href={`mailto:${payerEmail}`} style={link}>
+            <Link href={mailtoHref(payerEmail)} style={link}>
               {payerEmail}
             </Link>
           ),

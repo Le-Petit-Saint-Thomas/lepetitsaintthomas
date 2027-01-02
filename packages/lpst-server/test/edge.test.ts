@@ -8,7 +8,7 @@ const KEY = 'a'.repeat(64);
 let app: TestApp;
 
 beforeAll(async () => {
-  app = await startApp({ env: { GIFT_CARD_API_KEY: KEY } });
+  app = await startApp({ env: { GIFT_CARD_API_KEY: ` ${KEY}\n` } });
 });
 
 afterAll(async () => {
@@ -121,7 +121,7 @@ test('a gift card needs the dedicated key, checked before the body', async () =>
 test("PayPal's Latin-1 names are decoded for Make", async () => {
   const answer = await app.request(
     '/make/decode-name',
-    post({ firstName: 'Ga%EBtan', lastName: 'DUPONT' })
+    post({ firstName: '  Ga%EBtan  ', lastName: ' DUPONT ' })
   );
 
   await expect(answer.json()).resolves.toEqual({

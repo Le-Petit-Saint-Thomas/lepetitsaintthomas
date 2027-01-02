@@ -149,8 +149,21 @@ test('nothing is released unless every check passed on main (with zero Docker or
   assert.match(ci.jobs.plan.if, /github\.event_name == 'push'/u);
   assert.match(ci.jobs.plan.if, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(ci.jobs.plan.if, /needs\.ci\.result == 'success'/u);
+  assert.match(
+    ci.jobs.plan.steps.at(-1).run,
+    /git tag --merged "\$HEAD" --list 'release-\*'/u
+  );
   assert.equal(ci.jobs.release.needs, 'plan');
   assert.match(ci.jobs.release.if, /needs\.plan\.outputs\.any == 'true'/u);
+
+  const dependabot = parse(
+    readFileSync(join(root, '.github/dependabot.yml'), 'utf-8')
+  );
+  assert.equal(
+    dependabot.updates.some((entry) => entry['package-ecosystem'] === 'docker'),
+    false,
+    'retired Docker Dependabot ecosystem must stay removed'
+  );
 
   // `--cwd` must follow `bun run` so server tests actually execute.
   const serverRun = ci.jobs.server.steps.find((step) =>
@@ -366,6 +379,11 @@ test('privileged infra preview excludes forks, manual operations require main, a
   assert.match(w.jobs.apply.if, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(w.jobs.apply.if, /needs\.wait-for-ci\.result == 'success'/u);
   assert.equal(w.jobs.apply.needs, 'wait-for-ci');
+  assert.ok(
+    Number.isInteger(w.jobs['wait-for-ci']['timeout-minutes']) &&
+      w.jobs['wait-for-ci']['timeout-minutes'] > 0,
+    'wait-for-ci must define a bounded timeout-minutes'
+  );
   assert.equal(w.on.workflow_dispatch.inputs.operation.default, 'preview');
 
   for (const job of [w.jobs.preview, w.jobs.apply]) {
@@ -633,15 +651,19 @@ test('CI release public HTTPS script enforces strict 200/Access checks and handl
     assert.notEqual(badAdmin.status, 0, badHeaders);
   }
 
-  // 7. API Worker passes ONLY on 200 with exact body "OK".
+  // 7. API Worker passes ONLY when /health is 200 OK AND /menu/public returns a 200 D1 JSON array.
   assert.equal(
     runWithRules(
       ciStep,
       {
         'https://api.lepetitsaintthomas.com/health': { body: 'OK', code: 200 },
+        'https://api.lepetitsaintthomas.com/menu/public': {
+          body: '[]',
+          code: 200,
+        },
       },
       {
-        HEALTH_URL: 'https://api.lepetitsaintthomas.com/health',
+        HEALTH_URL: 'https://api.lepetitsaintthomas.com/menu/public',
         PROJECT: 'lpst-server',
         URL: 'https://api.lepetitsaintthomas.com/health',
       }
@@ -656,9 +678,31 @@ test('CI release public HTTPS script enforces strict 200/Access checks and handl
           body: 'DEGRADED',
           code: 200,
         },
+        'https://api.lepetitsaintthomas.com/menu/public': {
+          body: '[]',
+          code: 200,
+        },
       },
       {
-        HEALTH_URL: 'https://api.lepetitsaintthomas.com/health',
+        HEALTH_URL: 'https://api.lepetitsaintthomas.com/menu/public',
+        PROJECT: 'lpst-server',
+        URL: 'https://api.lepetitsaintthomas.com/health',
+      }
+    ).status,
+    0
+  );
+  assert.notEqual(
+    runWithRules(
+      ciStep,
+      {
+        'https://api.lepetitsaintthomas.com/health': { body: 'OK', code: 200 },
+        'https://api.lepetitsaintthomas.com/menu/public': {
+          body: '{"error":"d1 failed"}',
+          code: 500,
+        },
+      },
+      {
+        HEALTH_URL: 'https://api.lepetitsaintthomas.com/menu/public',
         PROJECT: 'lpst-server',
         URL: 'https://api.lepetitsaintthomas.com/health',
       }

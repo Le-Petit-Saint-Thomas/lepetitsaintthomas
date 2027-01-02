@@ -15,6 +15,8 @@ import {
 } from '@react-email/components';
 import type { ReactNode } from 'react';
 
+import { safeActionHref } from './format.tsx';
+
 /**
  * What makes an email the restaurant's or Le Clos's: the same page (a small
  * centred logo above a thin rule, a title, the message, and a footer with
@@ -235,6 +237,10 @@ export const createLayout = (brand: Brand) => {
   }) => {
     const cells = items.filter((item): item is DetailItem => Boolean(item));
 
+    if (cells.length === 0) {
+      return null;
+    }
+
     // An odd count: the first item, the one that matters most, spans the
     // card's width, and the rest go two by two below it.
     const rows: DetailItem[][] =
@@ -303,28 +309,36 @@ export const createLayout = (brand: Brand) => {
   }: {
     children: ReactNode;
     href: string;
-  }) => (
-    <Section style={{ margin: '24px 0 8px', textAlign: align }}>
-      <Link
-        href={href}
-        style={{
-          // Outlined like the site's "Réserver" in the editorial style.
-          backgroundColor: editorial ? 'transparent' : brand.button,
-          border: `1px solid ${brand.button}`,
-          color: editorial ? brand.button : '#ffffff',
-          display: 'inline-block',
-          fontFamily: brand.font,
-          fontSize: 13,
-          letterSpacing: '1.5px',
-          padding: '13px 26px',
-          textDecoration: 'none',
-          textTransform: 'uppercase',
-        }}
-      >
-        {children}
-      </Link>
-    </Section>
-  );
+  }) => {
+    const safeHref = safeActionHref(href);
+
+    if (safeHref === undefined) {
+      return null;
+    }
+
+    return (
+      <Section style={{ margin: '24px 0 8px', textAlign: align }}>
+        <Link
+          href={safeHref}
+          style={{
+            // Outlined like the site's "Réserver" in the editorial style.
+            backgroundColor: editorial ? 'transparent' : brand.button,
+            border: `1px solid ${brand.button}`,
+            color: editorial ? brand.button : '#ffffff',
+            display: 'inline-block',
+            fontFamily: brand.font,
+            fontSize: 13,
+            letterSpacing: '1.5px',
+            padding: '13px 26px',
+            textDecoration: 'none',
+            textTransform: 'uppercase',
+          }}
+        >
+          {children}
+        </Link>
+      </Section>
+    );
+  };
 
   const Layout = ({
     automatic = true,

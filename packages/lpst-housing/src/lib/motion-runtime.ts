@@ -2,6 +2,7 @@ import Lenis from 'lenis';
 import { mountMotionEngine } from 'lpst-ui/lib/motion-engine';
 import type { MotionEngineController } from 'lpst-ui/lib/motion-engine';
 
+import { trackPageView } from '@/lib/analytics';
 import '@/lib/scroll-lock';
 
 const NAV_HIDE_THRESHOLD = 120;
@@ -89,6 +90,7 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
   const drawer = root.querySelector<HTMLElement>('[data-nav-drawer]');
   const logoLight = root.querySelector<HTMLElement>('[data-logo-light]');
   const logoDark = root.querySelector<HTMLElement>('[data-logo-dark]');
+  const isLightTone = root.dataset['tone'] === 'on-light';
   const drawerOverlapsLogoMedia = window.matchMedia('(max-width: 700px)');
 
   let isOpen = false;
@@ -100,7 +102,8 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
       return;
     }
 
-    const useDarkLogo = isOpen && drawerOverlapsLogoMedia.matches;
+    const useDarkLogo =
+      isLightTone || (isOpen && drawerOverlapsLogoMedia.matches);
 
     logoLight.classList.toggle('opacity-0', useDarkLogo);
     logoLight.classList.toggle('opacity-100', !useDarkLogo);
@@ -122,22 +125,7 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
     }
   };
 
-  const setOpen = (next: boolean) => {
-    if (next === isOpen) {
-      return;
-    }
-
-    isOpen = next;
-    root.dataset['open'] = String(next);
-
-    if (next) {
-      isHidden = false;
-    }
-
-    controls?.classList.toggle('text-ink', next);
-    toggle?.classList.toggle('text-ink', next);
-    syncLogoContrast();
-
+  const syncDrawerDom = (next: boolean) => {
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(next));
       toggle.setAttribute(
@@ -152,7 +140,7 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
       backdrop.classList.toggle('opacity-100', next);
       backdrop.classList.toggle('opacity-0', !next);
       backdrop.classList.toggle('pointer-events-none', !next);
-      backdrop.tabIndex = next ? 0 : -1;
+      backdrop.tabIndex = -1;
       backdrop.setAttribute('aria-hidden', String(!next));
     }
 
@@ -162,20 +150,55 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
       drawer.setAttribute('aria-hidden', String(!next));
       drawer.inert = !next;
     }
+  };
 
+  const setOpen = (next: boolean, options: { restoreFocus?: boolean } = {}) => {
+    if (next === isOpen) {
+      return;
+    }
+
+    const focusWasInDrawer =
+      drawer !== null && drawer.contains(document.activeElement);
+
+    isOpen = next;
+    root.dataset['open'] = String(next);
+
+    if (next) {
+      isHidden = false;
+    }
+
+    if (!isLightTone) {
+      controls?.classList.toggle('text-ink', next);
+      toggle?.classList.toggle('text-ink', next);
+    }
+
+    syncLogoContrast();
+    syncDrawerDom(next);
     document.body.style.overflow = next ? 'hidden' : '';
 
     if (next) {
       window.__lpstScrollLock?.lock();
+      const firstFocusable = drawer?.querySelector<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
     } else {
       window.__lpstScrollLock?.unlock();
+
+      if (options.restoreFocus === true || focusWasInDrawer) {
+        toggle?.focus();
+      }
     }
 
     syncVisibility();
   };
 
   toggle?.addEventListener('click', () => setOpen(!isOpen), { signal });
-  backdrop?.addEventListener('click', () => setOpen(false), { signal });
+  backdrop?.addEventListener(
+    'click',
+    () => setOpen(false, { restoreFocus: true }),
+    { signal }
+  );
 
   for (const el of root.querySelectorAll('[data-nav-close-trigger]')) {
     el.addEventListener('click', () => setOpen(false), { signal });
@@ -188,8 +211,38 @@ const mountHousingNav = (signal: AbortSignal): (() => void) => {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape' && isOpen) {
-        setOpen(false);
+      if (!isOpen) {
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        setOpen(false, { restoreFocus: true });
+
+        return;
+      }
+
+      if (event.key === 'Tab' && drawer) {
+        const focusables = [
+          ...(toggle ? [toggle] : []),
+          ...drawer.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          ),
+        ].filter((el) => el.offsetParent !== null);
+
+        if (focusables.length === 0) {
+          return;
+        }
+
+        const [first] = focusables;
+        const last = focusables.at(-1);
+
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
       }
     },
     { signal }
@@ -330,6 +383,17 @@ export const installHousingMotionRuntime = () => {
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
+    if (window.__lpstMotionFailsafeTimer !== undefined) {
+      clearTimeout(window.__lpstMotionFailsafeTimer);
+      delete window.__lpstMotionFailsafeTimer;
+    }
+
+    if (prefersReducedMotion) {
+      delete document.documentElement.dataset['motionReveal'];
+    } else if (document.documentElement.dataset['motionReveal'] === 'pending') {
+      document.documentElement.dataset['motionReveal'] = 'armed';
+    }
+
     const abort = new AbortController();
     pageAbort = abort;
 
@@ -460,9 +524,21 @@ export const installHousingMotionRuntime = () => {
   };
 
   document.addEventListener('astro:before-swap', (event) => {
+    if (document.body.dataset['openproGuard'] === 'true') {
+      window.__lpstOpenProStale = true;
+
+      for (const node of document.querySelectorAll(OVERLAY_SELECTOR)) {
+        node.remove();
+      }
+    }
+
     if (isBeforeSwapEvent(event)) {
       navigationKind = readNavigationKind(event);
       preserveCookieConsent(event.newDocument);
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        event.newDocument.documentElement.dataset['motionReveal'] = 'armed';
+      }
     } else {
       navigationKind = 'push';
     }
@@ -472,6 +548,10 @@ export const installHousingMotionRuntime = () => {
 
   document.addEventListener('astro:page-load', () => {
     mountPage();
+
+    if (navigationKind !== 'initial') {
+      trackPageView();
+    }
   });
 
   if (document.readyState === 'loading') {

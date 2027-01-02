@@ -59,9 +59,13 @@ const readTimings = async (filePath: string): Promise<TimingsMap> => {
     return {};
   }
 
-  const parsed: unknown = await file.json();
+  try {
+    const parsed: unknown = await file.json();
 
-  return isTimingsDocument(parsed) ? (parsed.files ?? {}) : {};
+    return isTimingsDocument(parsed) ? (parsed.files ?? {}) : {};
+  } catch {
+    return {};
+  }
 };
 
 const args = process.argv.slice(2);
@@ -69,6 +73,13 @@ const shardArg = args.find((arg) => arg.startsWith('--shards='));
 
 const shardCount =
   shardArg === undefined ? 2 : Number(shardArg.slice('--shards='.length));
+
+if (!Number.isInteger(shardCount) || shardCount < 1) {
+  process.stderr.write(
+    `Invalid --shards value "${shardArg ?? ''}": expected a positive integer.\n`
+  );
+  process.exit(2);
+}
 
 const timingsArg = args.find((arg) => arg.startsWith('--timings='));
 

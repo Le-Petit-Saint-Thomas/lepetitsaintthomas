@@ -4,18 +4,22 @@ import { AdminButton, AdminSpinner, GoogleMark } from '../ui/Primitives.ts';
 
 export interface LoginViewOptions<M> {
   readonly authFailed: boolean;
+  readonly googleSigningIn: boolean;
   readonly isLoading: boolean;
   readonly onSignInWithGoogle: M;
   readonly onSignInWithPasskey: M;
+  readonly passkeySigningIn: boolean;
   readonly passkeyState: 'idle' | 'added' | 'failed';
 }
 
 export const LoginView = <M>(h: Html.H<M>, options: LoginViewOptions<M>) => {
   if (options.isLoading) {
-    return h.div
+    return h.main
       .class('flex min-h-screen items-center justify-center bg-cream')
       .children(AdminSpinner(h));
   }
+
+  const signingIn = options.googleSigningIn || options.passkeySigningIn;
 
   return h.main
     .class('flex min-h-screen items-center justify-center bg-cream px-5 py-16')
@@ -56,14 +60,25 @@ export const LoginView = <M>(h: Html.H<M>, options: LoginViewOptions<M>) => {
             ),
           h.div.class('mt-6 flex flex-col gap-3').children(
             AdminButton(h, {
-              children: [GoogleMark(h), 'Se connecter avec Google'],
+              children: [
+                GoogleMark(h),
+                options.googleSigningIn
+                  ? 'Connexion…'
+                  : 'Se connecter avec Google',
+              ],
               className: 'w-full',
+              disabled: signingIn,
               onPress: options.onSignInWithGoogle,
               variant: 'primary',
             }),
             AdminButton(h, {
-              children: ["Utiliser une clé d'accès"],
+              children: [
+                options.passkeySigningIn
+                  ? 'Vérification…'
+                  : "Utiliser une clé d'accès",
+              ],
               className: 'w-full',
+              disabled: signingIn,
               onPress: options.onSignInWithPasskey,
               variant: 'outline',
             })

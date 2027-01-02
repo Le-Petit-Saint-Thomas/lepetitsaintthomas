@@ -80,8 +80,8 @@ const panelLabel =
             data-logo-light
             src="/logos/logo-blanc.svg"
             alt="Le Petit Saint Thomas"
-            width="190"
-            height="40"
+            width="227"
+            height="32"
             decoding="async"
             class="absolute inset-0 h-full w-full object-contain object-left opacity-100 transition-opacity duration-500"
           />
@@ -90,8 +90,8 @@ const panelLabel =
             src="/logos/logo-orange.svg"
             alt=""
             aria-hidden="true"
-            width="190"
-            height="40"
+            width="227"
+            height="32"
             decoding="async"
             class="absolute inset-0 h-full w-full object-contain object-left opacity-0 transition-opacity duration-500"
           />
@@ -158,11 +158,11 @@ const panelLabel =
         </div>
       </div>
 
-      <div class="ml-auto flex items-center gap-4 lg:hidden">
-        <div class="flex items-center gap-1.5">
+      <div class="ml-auto flex items-center gap-1 lg:hidden">
+        <div class="flex items-center">
           {
             routing.locales.map((loc, i) => (
-              <span class="flex items-center gap-1.5">
+              <span class="flex items-center">
                 {i > 0 ? (
                   <span aria-hidden="true" class="opacity-40">
                     /
@@ -173,7 +173,7 @@ const panelLabel =
                   hreflang={loc}
                   aria-label={loc === 'fr' ? 'Français' : 'English'}
                   aria-current={loc === locale ? 'true' : undefined}
-                  class={`font-barlow cursor-pointer text-[12px] font-semibold tracking-[0.1em] uppercase transition-opacity ${
+                  class={`font-barlow inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-2 text-[12px] font-semibold tracking-[0.1em] uppercase transition-opacity ${
                     loc === locale
                       ? 'opacity-100'
                       : 'opacity-50 hover:opacity-100'
@@ -191,19 +191,19 @@ const panelLabel =
           aria-label={t('openMenu')}
           aria-expanded="false"
           aria-controls="primary-menu"
-          class="group relative h-[30px] w-10 cursor-pointer"
+          class="group relative size-11 cursor-pointer"
         >
           <span
             data-bar-top
             aria-hidden="true"
             class="absolute block h-px origin-center bg-current"
-            style="left:9px;top:14.5px;width:22px;"
+            style="left:11px;top:21.5px;width:22px;"
           ></span>
           <span
             data-bar-bottom
             aria-hidden="true"
             class="absolute block h-px origin-center bg-current"
-            style="left:9px;top:14.5px;width:22px;"
+            style="left:11px;top:21.5px;width:22px;"
           ></span>
         </button>
       </div>
@@ -228,7 +228,7 @@ const panelLabel =
     inert
     class="bg-cream text-foreground fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] translate-x-full flex-col justify-between px-7 pt-24 pb-12 transition-transform duration-500 md:px-10 md:pt-28 lg:hidden"
   >
-    <nav class="flex flex-col gap-5">
+    <nav aria-label={t('siteNavAria')} class="flex flex-col gap-5">
       <p class={panelLabel}>{t('panelLabel')}</p>
       <ul class="flex flex-col gap-1.5">
         {

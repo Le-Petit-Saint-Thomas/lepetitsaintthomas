@@ -111,8 +111,13 @@ const resolveBrowserApiUrl = (): string => {
   return DEFAULT_API_URL;
 };
 
+const ApiErrorIssueSchema = Schema.Struct({
+  message: Schema.optional(Schema.String),
+});
+
 const ApiErrorBodySchema = Schema.Struct({
   error: Schema.optional(Schema.String),
+  errors: Schema.optional(Schema.Array(ApiErrorIssueSchema)),
   message: Schema.optional(Schema.String),
   title: Schema.optional(Schema.String),
 });
@@ -127,9 +132,15 @@ const extractApiErrorMessage = (
   fallback: string
 ): Effect.Effect<string> =>
   Schema.decodeEffect(Schema.fromJsonString(ApiErrorBodySchema))(bodyText).pipe(
-    Effect.map(
-      (parsed) => parsed.error ?? parsed.title ?? parsed.message ?? fallback
-    ),
+    Effect.map((parsed) => {
+      const firstIssue = parsed.errors?.[0]?.message;
+
+      if (firstIssue !== undefined && firstIssue.trim().length > 0) {
+        return firstIssue;
+      }
+
+      return parsed.error ?? parsed.title ?? parsed.message ?? fallback;
+    }),
     Effect.orElseSucceed(() => fallback)
   );
 
@@ -164,6 +175,24 @@ const credentialedFetchLayer = FetchHttpClient.layer.pipe(
   )
 );
 
+const resolveOAuthCallbackPath = (): string => {
+  if (globalThis.window === undefined) {
+    return '/';
+  }
+
+  const { pathname } = globalThis.window.location;
+
+  if (
+    pathname.startsWith('/') &&
+    !pathname.startsWith('//') &&
+    pathname.length > 0
+  ) {
+    return pathname;
+  }
+
+  return '/';
+};
+
 const triggerCsvDownload = (csvBlob: Blob): void => {
   if (globalThis.document === undefined || globalThis.URL === undefined) {
     return;
@@ -179,10 +208,39 @@ const triggerCsvDownload = (csvBlob: Blob): void => {
   globalThis.URL.revokeObjectURL(url);
 };
 
+export type AuthFetch = (
+  input: string | URL | Request,
+  init?: RequestInit
+) => Promise<Response>;
+
 export interface AdminBackendOptions {
+  readonly authFetch?: AuthFetch;
   readonly requestTimeout?: Duration.Input;
   readonly uploadTimeout?: Duration.Input;
 }
+
+const SESSION_ERROR_MESSAGE = 'Erreur lors de la vérification de session';
+const GOOGLE_LOGIN_ERROR_MESSAGE = 'Erreur lors de la connexion Google';
+const PASSKEY_LOGIN_ERROR_MESSAGE =
+  "Erreur lors de la connexion par clé d'accès";
+const LOGOUT_ERROR_MESSAGE = 'Erreur lors de la déconnexion';
+const REGISTER_PASSKEY_ERROR_MESSAGE =
+  "Erreur lors de l'enregistrement de la clé d'accès";
+
+const resolveAuthResultError = (
+  error: { readonly message?: string; readonly status?: number },
+  fallback: string
+): AdminApiError =>
+  new AdminApiError({
+    message:
+      error.status !== undefined &&
+      error.status > 0 &&
+      error.message !== undefined &&
+      error.message.trim().length > 0
+        ? error.message
+        : fallback,
+    status: error.status,
+  });
 
 export const makeLiveAdminBackend = (
   apiUrl = resolveBrowserApiUrl(),
@@ -194,10 +252,18 @@ export const makeLiveAdminBackend = (
       options.requestTimeout ?? DEFAULT_ADMIN_REQUEST_TIMEOUT;
     const uploadTimeout = options.uploadTimeout ?? UPLOAD_ADMIN_REQUEST_TIMEOUT;
 
+    const authFetchOptions =
+      options.authFetch === undefined
+        ? { credentials: 'include' as const }
+        : {
+            credentials: 'include' as const,
+            customFetchImpl: options.authFetch,
+          };
+
     const authClient = createAuthClient({
       basePath: '/auth',
       baseURL: apiUrl,
-      fetchOptions: { credentials: 'include' },
+      fetchOptions: authFetchOptions,
       plugins: [passkeyClient()],
     });
 
@@ -226,9 +292,9 @@ export const makeLiveAdminBackend = (
       Effect.gen(function* runChecked() {
         const response = yield* client.execute(request).pipe(
           Effect.mapError(
-            (cause) =>
+            () =>
               new AdminApiError({
-                message: String(cause),
+                message: fallbackError,
               })
           )
         );
@@ -424,7 +490,7 @@ export const makeLiveAdminBackend = (
 
       getSession: withAuthTimeout(
         Effect.tryPromise({
-          catch: (cause) => new AdminApiError({ message: String(cause) }),
+          catch: () => new AdminApiError({ message: SESSION_ERROR_MESSAGE }),
           try: async () => {
             const result = await authClient.getSession();
 
@@ -435,20 +501,22 @@ export const makeLiveAdminBackend = (
             return mapBetterAuthUser(result.data.user);
           },
         }),
-        'Erreur lors de la vérification de session'
+        SESSION_ERROR_MESSAGE
       ),
 
       loginWithGoogle: withAuthTimeout(
         Effect.tryPromise({
-          catch: (cause) => new AdminApiError({ message: String(cause) }),
+          catch: () =>
+            new AdminApiError({ message: GOOGLE_LOGIN_ERROR_MESSAGE }),
           try: async () => {
             const origin =
               globalThis.window === undefined
                 ? 'https://admin.lepetitsaintthomas.com'
                 : globalThis.window.location.origin;
+            const callbackPath = resolveOAuthCallbackPath();
 
             return await authClient.signIn.social({
-              callbackURL: `${origin}/`,
+              callbackURL: `${origin}${callbackPath}`,
               errorCallbackURL: `${origin}/?error=auth_failed`,
               provider: 'google',
             });
@@ -457,20 +525,20 @@ export const makeLiveAdminBackend = (
           Effect.flatMap((result) =>
             result?.error !== undefined && result.error !== null
               ? Effect.fail(
-                  new AdminApiError({
-                    message:
-                      result.error.message ??
-                      'Erreur lors de la connexion Google',
-                  })
+                  resolveAuthResultError(
+                    result.error,
+                    GOOGLE_LOGIN_ERROR_MESSAGE
+                  )
                 )
               : Effect.void
           )
         ),
-        'Erreur lors de la connexion Google'
+        GOOGLE_LOGIN_ERROR_MESSAGE
       ),
 
       loginWithPasskey: Effect.tryPromise({
-        catch: (cause) => new AdminApiError({ message: String(cause) }),
+        catch: () =>
+          new AdminApiError({ message: PASSKEY_LOGIN_ERROR_MESSAGE }),
         try: async () => {
           const result = await authClient.signIn.passkey();
 
@@ -480,25 +548,23 @@ export const makeLiveAdminBackend = (
 
       logout: withAuthTimeout(
         Effect.tryPromise({
-          catch: (cause) => new AdminApiError({ message: String(cause) }),
+          catch: () => new AdminApiError({ message: LOGOUT_ERROR_MESSAGE }),
           try: async () => await authClient.signOut(),
         }).pipe(
           Effect.flatMap((result) =>
             result?.error !== undefined && result.error !== null
               ? Effect.fail(
-                  new AdminApiError({
-                    message:
-                      result.error.message ?? 'Erreur lors de la déconnexion',
-                  })
+                  resolveAuthResultError(result.error, LOGOUT_ERROR_MESSAGE)
                 )
               : Effect.void
           )
         ),
-        'Erreur lors de la déconnexion'
+        LOGOUT_ERROR_MESSAGE
       ),
 
       registerPasskey: Effect.tryPromise({
-        catch: (cause) => new AdminApiError({ message: String(cause) }),
+        catch: () =>
+          new AdminApiError({ message: REGISTER_PASSKEY_ERROR_MESSAGE }),
         try: async () => {
           const result = await authClient.passkey.addPasskey({});
 

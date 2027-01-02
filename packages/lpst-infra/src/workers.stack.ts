@@ -447,12 +447,13 @@ export const resolveApiUrlForStage = (
   if (
     parsed.username !== '' ||
     parsed.password !== '' ||
+    (parsed.pathname !== '' && parsed.pathname !== '/') ||
     parsed.search !== '' ||
     parsed.hash !== ''
   ) {
     return Effect.fail(
       configFailure(
-        `Invalid API_URL "${candidate}": credentials, query strings, and fragments are not allowed`
+        `Invalid API_URL "${candidate}": credentials, paths, query strings, and fragments are not allowed`
       )
     );
   }
@@ -663,6 +664,7 @@ const makeAstroWorkerProgram = (options: {
       limits,
       name: scriptName,
       observability: resolveWorkerObservability(stage),
+      prerenderEnvironment: 'node',
       rootDir: WORKER_ROOT_DIRS[options.app],
       sessionKVBindingName: false,
       version,
@@ -691,8 +693,21 @@ export const housingWorkerProgram = makeAstroWorkerProgram({
 });
 
 /**
+ * Routes every `lpst-admin` request through `src/worker.ts` with
+ * `notFoundHandling: 'none'` so missing/stale `/assets/*` bundles never fall
+ * back to `200 text/html` or receive `immutable` caching on `404` from
+ * Cloudflare's Asset Worker `_headers`, while SPA routes explicitly fall back
+ * to the app shell with `Cache-Control: private, no-cache, no-store`.
+ */
+export const ADMIN_ASSETS_CONFIG = {
+  notFoundHandling: 'none',
+  runWorkerFirst: true,
+} as const;
+
+/**
  * `lpst-admin` Effect UI + Cloudflare Worker (`src/worker.ts` serves
- * `/api/health`, `/api/config`, and SPA routes with `X-Robots-Tag: noindex`).
+ * `/api/health`, `/api/config`, immutable `/assets/*`, and SPA routes with
+ * `X-Robots-Tag: noindex`).
  */
 export const adminWorkerProgram = Effect.gen(function* deployAdmin() {
   const rawStage = yield* Stage;
@@ -708,10 +723,7 @@ export const adminWorkerProgram = Effect.gen(function* deployAdmin() {
   const limits = yield* readConfiguredLimits;
 
   const worker = yield* Cloudflare.Website.EffectUI(invariant.logicalId, {
-    assets: {
-      notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/*', '!/assets/*'],
-    },
+    assets: ADMIN_ASSETS_CONFIG,
     domain,
     env: {
       API_URL: apiUrl,

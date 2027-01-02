@@ -8,7 +8,7 @@ export const GET: APIRoute = () => {
 
   return Response.json(
     {
-      background_color: '#f5f3ee',
+      background_color: '#ede9e4',
       description: metaT('description'),
       display: 'standalone',
       icons: [
@@ -20,7 +20,7 @@ export const GET: APIRoute = () => {
       name: SITE_NAME,
       short_name: 'Le Clos',
       start_url: '/',
-      theme_color: '#f5f3ee',
+      theme_color: '#ede9e4',
     },
     {
       headers: {

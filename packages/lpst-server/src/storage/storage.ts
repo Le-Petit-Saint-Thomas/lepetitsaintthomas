@@ -41,6 +41,8 @@ export class StorageFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('StorageFailed', {
   cause: Schema.Unknown,
+  /** Optional `Content-Range` (e.g. `bytes *\/<size>`) for 416 responses. */
+  contentRange: Schema.optional(Schema.String),
   /** The store's own status, when it answered: 404 and 416 pass through. */
   status: Schema.UndefinedOr(Schema.Finite),
 }) {}
@@ -163,7 +165,11 @@ const toR2Range = (parsed: ParsedRange): R2RangeSpec => {
     return { offset: parsed.from };
   }
 
-  return { length: parsed.to - parsed.from + 1, offset: parsed.from };
+  const span = parsed.to - parsed.from;
+
+  return span >= Number.MAX_SAFE_INTEGER
+    ? { offset: parsed.from }
+    : { length: span + 1, offset: parsed.from };
 };
 
 const resolveRangeBounds = (
@@ -200,8 +206,7 @@ const isStorageFailed = Schema.is(StorageFailed);
 
 const isRangeError = (cause: unknown): boolean =>
   isRangeErrorObject(cause) &&
-  (cause.code === 10_039 ||
-    (isString(cause.message) && cause.message.toLowerCase().includes('range')));
+  (cause.code === 10_039 || (isString(cause.message) && /\brange\b/iu.test(cause.message)));
 
 const failed = (cause: unknown): StorageFailed =>
   isStorageFailed(cause)
@@ -267,7 +272,11 @@ export const StorageLive = Layer.effect(
               if (bounds === undefined) {
                 void found.body.cancel();
 
-                return yield* new StorageFailed({ cause: 'InvalidRange', status: 416 });
+                return yield* new StorageFailed({
+                  cause: 'InvalidRange',
+                  contentRange: `bytes */${found.size}`,
+                  status: 416,
+                });
               }
 
               return {

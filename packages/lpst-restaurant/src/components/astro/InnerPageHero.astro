@@ -27,16 +27,16 @@ const { alt, eyebrow, image, title } = Astro.props;
     {
       eyebrow ? (
         <p
-          class="text-label animate-fade-up text-white/85"
-          style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.1s;"
+          class="text-label animate-rise-in text-white/90"
+          style="--rise-dur:0.8s;--rise-y:12px;--rise-delay:0s;"
         >
           {eyebrow}
         </p>
       ) : null
     }
     <h1
-      class="animate-fade-up mt-3 font-serif text-[44px] leading-[1.02] text-white italic md:text-[72px]"
-      style="--rise-dur:0.9s;--rise-y:20px;--rise-delay:0.2s;"
+      class="animate-rise-in mt-3 font-serif text-[44px] leading-[1.02] text-white italic md:text-[72px]"
+      style="--rise-dur:0.9s;--rise-y:16px;--rise-delay:0s;"
     >
       {title}
     </h1>

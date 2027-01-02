@@ -554,13 +554,15 @@ export const GiftCardChart = <M>(
                   return h.button
                     .key(option.id)
                     .attrs({
+                      'aria-controls': 'gift-card-chart-panel',
                       'aria-selected': selected ? 'true' : 'false',
+                      id: `gift-card-chart-tab-${option.id}`,
                       role: 'tab',
                       type: 'button',
                     })
                     .class(
                       cx(
-                        'font-barlow cursor-pointer px-3 py-1 text-xs font-semibold transition-colors',
+                        'font-barlow focus-visible:ring-ring cursor-pointer px-3 py-1 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
                         selected
                           ? 'border-border text-foreground border bg-white'
                           : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -572,104 +574,120 @@ export const GiftCardChart = <M>(
               )
           )
         ),
-      h.div.class('overflow-x-auto').children(
-        h.div
-          .class('relative min-w-[560px]')
-          .on('pointerleave', onHoverIndex(null))
-          .children(
-            h.svg
-              .attrs({
-                'aria-label': `${MODE_TITLES[mode]} : comparaison ${compareLabel} contre ${currentLabel}`,
-                viewBox: `0 0 ${String(CHART_WIDTH)} ${String(CHART_HEIGHT)}`,
-              })
-              .class('font-barlow block h-auto w-full select-none')
-              .children(
-                scale.ticks.map((tick) => {
-                  const y = yPosOf(tick, scale.max);
+      h.div
+        .attrs({
+          'aria-labelledby': `gift-card-chart-tab-${mode}`,
+          id: 'gift-card-chart-panel',
+          role: 'tabpanel',
+        })
+        .class('overflow-x-auto')
+        .children(
+          h.div
+            .class('relative min-w-[560px]')
+            .on('pointerleave', onHoverIndex(null))
+            .children(
+              h.svg
+                .attrs({
+                  'aria-label': `${MODE_TITLES[mode]} : comparaison ${compareLabel} contre ${currentLabel}`,
+                  role: 'img',
+                  viewBox: `0 0 ${String(CHART_WIDTH)} ${String(CHART_HEIGHT)}`,
+                })
+                .class('font-barlow block h-auto w-full select-none')
+                .children(
+                  scale.ticks.map((tick) => {
+                    const y = yPosOf(tick, scale.max);
 
-                  return h.g.key(String(tick)).children(
-                    h.line.attrs({
-                      stroke: COLOR_GRID,
-                      'stroke-dasharray': tick === 0 ? undefined : '3 3',
-                      x1: String(PAD_LEFT),
-                      x2: String(CHART_WIDTH - PAD_RIGHT),
-                      y1: String(y),
-                      y2: String(y),
-                    }),
-                    h.svgText
+                    return h.g.key(String(tick)).children(
+                      h.line.attrs({
+                        stroke: COLOR_GRID,
+                        'stroke-dasharray': tick === 0 ? undefined : '3 3',
+                        x1: String(PAD_LEFT),
+                        x2: String(CHART_WIDTH - PAD_RIGHT),
+                        y1: String(y),
+                        y2: String(y),
+                      }),
+                      h.svgText
+                        .attrs({
+                          fill: COLOR_AXIS,
+                          'font-size': '10.5',
+                          'text-anchor': 'end',
+                          x: String(PAD_LEFT - 8),
+                          y: String(y + 3.5),
+                        })
+                        .style({ fontVariantNumeric: 'tabular-nums' })
+                        .children(formatYAxisTick(tick, mode))
+                    );
+                  }),
+                  mode === 'cumulative' &&
+                    CumulativeSeries(h, daily, scale.max, activeIndex),
+                  mode !== 'cumulative' &&
+                    DailyBarsSeries(
+                      h,
+                      daily,
+                      scale.max,
+                      mode,
+                      activeIndex,
+                      peak
+                    ),
+                  daily.map((point, index) => {
+                    if (!axisIndices.has(index)) {
+                      return false;
+                    }
+
+                    const centerX = xCenterOf(index, daily.length);
+
+                    return h.svgText
+                      .key(point.currentDate)
                       .attrs({
-                        fill: COLOR_AXIS,
+                        fill:
+                          activeIndex === index ? COLOR_CURRENT : COLOR_AXIS,
                         'font-size': '10.5',
-                        'text-anchor': 'end',
-                        x: String(PAD_LEFT - 8),
-                        y: String(y + 3.5),
+                        'font-weight': activeIndex === index ? '600' : '400',
+                        'text-anchor': 'middle',
+                        x: String(centerX),
+                        y: String(CHART_HEIGHT - 8),
                       })
                       .style({ fontVariantNumeric: 'tabular-nums' })
-                      .children(formatYAxisTick(tick, mode))
-                  );
-                }),
-                mode === 'cumulative' &&
-                  CumulativeSeries(h, daily, scale.max, activeIndex),
-                mode !== 'cumulative' &&
-                  DailyBarsSeries(h, daily, scale.max, mode, activeIndex, peak),
-                daily.map((point, index) => {
-                  if (!axisIndices.has(index)) {
-                    return false;
-                  }
-
-                  const centerX = xCenterOf(index, daily.length);
-
-                  return h.svgText
-                    .key(point.currentDate)
-                    .attrs({
-                      fill: activeIndex === index ? COLOR_CURRENT : COLOR_AXIS,
-                      'font-size': '10.5',
-                      'font-weight': activeIndex === index ? '600' : '400',
-                      'text-anchor': 'middle',
-                      x: String(centerX),
-                      y: String(CHART_HEIGHT - 8),
-                    })
-                    .style({ fontVariantNumeric: 'tabular-nums' })
-                    .children(
-                      formatChartAxisLabel(
-                        point.currentDate,
-                        index,
-                        singleMonth
-                      )
-                    );
-                })
-              ),
-            daily.length > 0 &&
-              h.div
-                .style(overlayInsetStyle)
-                .class('absolute flex items-stretch')
-                .children(
-                  daily.map((point, index) => {
-                    const label = `${formatFrenchDateFull(point.currentDate)} : ${formatCardCount(point.currentCount)}, ${formatEur(point.currentVolumeCents)} (cumul ${formatEur(point.currentCumulativeCents)}) contre ${formatCardCount(point.compareCount)}, ${formatEur(point.compareVolumeCents)}`;
-
-                    return h.button
-                      .key(point.currentDate)
-                      .attrs({ 'aria-label': label, type: 'button' })
-                      .class(
-                        'focus-visible:outline-primary h-full flex-1 bg-transparent focus-visible:outline-1'
-                      )
-                      .on('pointerenter', onHoverIndex(index))
-                      .on('focus', onHoverIndex(index))
-                      .on('blur', onHoverIndex(null));
+                      .children(
+                        formatChartAxisLabel(
+                          point.currentDate,
+                          index,
+                          singleMonth
+                        )
+                      );
                   })
                 ),
-            activePoint !== undefined &&
-              activeIndex !== null &&
-              ChartTooltip(
-                h,
-                activeIndex,
-                activePoint,
-                daily.length,
-                mode,
-                currentLabel,
-                compareLabel
-              )
-          )
-      )
+              daily.length > 0 &&
+                h.div
+                  .style(overlayInsetStyle)
+                  .class('absolute flex items-stretch')
+                  .children(
+                    daily.map((point, index) => {
+                      const label = `${formatFrenchDateFull(point.currentDate)} : ${formatCardCount(point.currentCount)}, ${formatEur(point.currentVolumeCents)} (cumul ${formatEur(point.currentCumulativeCents)}) contre ${formatCardCount(point.compareCount)}, ${formatEur(point.compareVolumeCents)}`;
+
+                      return h.button
+                        .key(point.currentDate)
+                        .attrs({ 'aria-label': label, type: 'button' })
+                        .class(
+                          'focus-visible:outline-primary h-full flex-1 bg-transparent focus-visible:outline-1'
+                        )
+                        .on('pointerenter', onHoverIndex(index))
+                        .on('focus', onHoverIndex(index))
+                        .on('blur', onHoverIndex(null));
+                    })
+                  ),
+              activePoint !== undefined &&
+                activeIndex !== null &&
+                ChartTooltip(
+                  h,
+                  activeIndex,
+                  activePoint,
+                  daily.length,
+                  mode,
+                  currentLabel,
+                  compareLabel
+                )
+            )
+        )
     );
 };

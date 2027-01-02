@@ -2,9 +2,12 @@
 // The token comes from MAKE_API_TOKEN and is never printed: it stays
 // Redacted until the SDK is built with it.
 import { Make, MakeError } from '@makehq/sdk';
+import type { JSONValue } from '@makehq/sdk';
 import { Config, Context, Effect, Layer, Redacted, Schema } from 'effect';
 
 import type { ScenarioBlueprint, ScenarioScheduling } from './compile.ts';
+import { isNumber, isObject } from './json.ts';
+import { isScenarioBlueprint, isScenarioScheduling } from './live.ts';
 import type { LiveScenario } from './live.ts';
 
 export class MakeRequestFailed extends Schema.TaggedError<
@@ -39,18 +42,6 @@ export class MakeClient extends Context.Service<
   MakeClientService
 >()('lpst-automation/make/client/MakeClient') {}
 
-/**
- * `GET /scenarios/{id}/blueprint`. The SDK's `blueprints.get` reads the same
- * route but drops the version, so the client asks the route itself.
- */
-interface BlueprintResponse {
-  readonly response: {
-    readonly blueprint: ScenarioBlueprint;
-    readonly scheduling: ScenarioScheduling;
-    readonly version?: number;
-  };
-}
-
 const failure =
   (operation: 'read' | 'update', scenarioId: number) =>
   (cause: unknown): MakeRequestFailed =>
@@ -62,18 +53,54 @@ const failure =
       status: cause instanceof MakeError ? cause.statusCode : undefined,
     });
 
+const parseBlueprintResponse = (
+  scenarioId: number,
+  payload: JSONValue
+): Effect.Effect<LiveScenario, MakeRequestFailed> => {
+  const invalid = () =>
+    Effect.fail(
+      new MakeRequestFailed({
+        message: 'Make returned an unexpected blueprint payload',
+        operation: 'read',
+        scenarioId,
+        status: undefined,
+      })
+    );
+
+  if (!isObject(payload)) {
+    return invalid();
+  }
+
+  const response = payload['response'];
+
+  if (!isObject(response)) {
+    return invalid();
+  }
+
+  const { blueprint, scheduling, version } = response;
+
+  if (
+    !isScenarioBlueprint(blueprint) ||
+    !isScenarioScheduling(scheduling) ||
+    (version !== undefined && !isNumber(version))
+  ) {
+    return invalid();
+  }
+
+  return Effect.succeed({
+    blueprint,
+    scheduling,
+    version,
+  });
+};
+
 export const makeClient = (make: Make): MakeClientService => ({
   read: (scenarioId) =>
     Effect.tryPromise({
       catch: failure('read', scenarioId),
-      try: () =>
-        make.fetch<BlueprintResponse>(`/scenarios/${scenarioId}/blueprint`),
+      try: () => make.fetch<JSONValue>(`/scenarios/${scenarioId}/blueprint`),
     }).pipe(
-      Effect.map(({ response }) => ({
-        blueprint: response.blueprint,
-        scheduling: response.scheduling,
-        version: response.version,
-      }))
+      Effect.flatMap((payload) => parseBlueprintResponse(scenarioId, payload))
     ),
 
   update: (scenarioId, { blueprint, scheduling }) =>
@@ -102,12 +129,25 @@ export const makeClient = (make: Make): MakeClientService => ({
     }),
 });
 
+const NonEmptyTrimmed = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
+
+const MakeZoneHost = Schema.Trim.pipe(
+  Schema.check(
+    Schema.isPattern(
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d+)?$/iu
+    )
+  )
+);
+
 export const MakeClientLive = Layer.effect(
   MakeClient,
   Effect.gen(function* MakeClientLive() {
-    const token = yield* Config.Redacted('MAKE_API_TOKEN');
+    const token = yield* Config.schema(
+      Schema.Redacted(NonEmptyTrimmed),
+      'MAKE_API_TOKEN'
+    );
 
-    const zone = yield* Config.String('MAKE_ZONE').pipe(
+    const zone = yield* Config.schema(MakeZoneHost, 'MAKE_ZONE').pipe(
       Config.withDefault('eu1.make.com')
     );
 

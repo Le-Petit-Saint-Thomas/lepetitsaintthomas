@@ -16,6 +16,7 @@ export interface AvailabilityViewOptions<M> {
   readonly blockingSingle: boolean;
   readonly confirmUnblock: BlockedPeriod | null;
   readonly error: string | null;
+  readonly filterError: string | null;
   readonly filterFrom: string;
   readonly filterTo: string;
   readonly loading: boolean;
@@ -248,7 +249,14 @@ export const AvailabilityView = <M>(
                     )
                     .children("Jusqu'au"),
                   h.input
-                    .attrs({ id: 'filter-to', type: 'date' })
+                    .attrs({
+                      id: 'filter-to',
+                      min:
+                        options.filterFrom.length > 0
+                          ? options.filterFrom
+                          : undefined,
+                      type: 'date',
+                    })
                     .class(
                       'border-input bg-white font-barlow focus-visible:border-ring focus-visible:ring-ring/30 h-10 w-44 border px-3 text-sm outline-none focus-visible:ring-2'
                     )
@@ -257,7 +265,13 @@ export const AvailabilityView = <M>(
                 )
               )
             ),
-          options.error !== null &&
+          options.filterError !== null &&
+            h.p
+              .attr('role', 'alert')
+              .class('font-barlow text-destructive text-xs')
+              .children(options.filterError),
+          options.filterError === null &&
+            options.error !== null &&
             h.div.class('py-10 text-center').children(
               h.p
                 .class('font-barlow text-destructive mb-4 text-sm')
@@ -268,16 +282,19 @@ export const AvailabilityView = <M>(
                 variant: 'outline',
               })
             ),
-          options.error === null &&
+          options.filterError === null &&
+            options.error === null &&
             options.loading &&
             h.div.class('flex justify-center py-16').children(AdminSpinner(h)),
-          options.error === null &&
+          options.filterError === null &&
+            options.error === null &&
             !options.loading &&
             periods.length === 0 &&
             h.p
               .class('font-barlow text-foreground/50 py-10 text-center text-sm')
               .children('Aucune date bloquée sur cette période.'),
-          options.error === null &&
+          options.filterError === null &&
+            options.error === null &&
             !options.loading &&
             periods.length > 0 &&
             h.ul.class('border-border border bg-white').children(

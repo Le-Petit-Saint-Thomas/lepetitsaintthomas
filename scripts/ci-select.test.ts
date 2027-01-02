@@ -97,15 +97,37 @@ describe('selectTargets', () => {
     expect(result.runInfra).toBe(false);
   });
 
-  test('propagates Alchemy infra changes to lpst-infra tests', () => {
-    const result = selectTargets(
+  test('propagates Alchemy infra changes and Worker contract files to lpst-infra tests', () => {
+    for (const file of [
+      'packages/lpst-infra/src/api.stack.ts',
+      'packages/lpst-restaurant/astro.config.ts',
+      'packages/lpst-housing/astro.config.ts',
+      'packages/lpst-admin/public/_headers',
+      'packages/lpst-admin/src/worker.ts',
+      'packages/lpst-server/src/worker.ts',
+      'packages/lpst-server/drizzle/0000_init.sql',
+      'packages/lpst-admin/package.json',
+    ]) {
+      const result = selectTargets([file], reverseDeps, false);
+
+      expect(result.runInfra).toBe(true);
+    }
+
+    const infraOnly = selectTargets(
       ['packages/lpst-infra/src/api.stack.ts'],
       reverseDeps,
       false
     );
 
-    expect(result.runInfra).toBe(true);
-    expect(result.runServer).toBe(false);
+    expect(infraOnly.runInfra).toBe(true);
+    expect(infraOnly.runServer).toBe(false);
+  });
+
+  test('propagates hk.pkl hook config changes to scripts unit tests', () => {
+    const result = selectTargets(['hk.pkl'], reverseDeps, false);
+
+    expect(result.full).toBe(false);
+    expect(result.unitRoots).toEqual(['scripts']);
   });
 
   test('propagates restaurant/housing public asset changes to lpst-emails tests', () => {

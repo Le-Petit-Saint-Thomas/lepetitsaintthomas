@@ -1,4 +1,9 @@
-import { motion, useScroll, useTransform } from 'framer-motion';
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 
 import { ResponsivePicture } from '@/components/responsive-picture';
@@ -215,6 +220,7 @@ export const ServicesHorizontalScroller = ({
   headingLine1,
   headingLine2,
 }: Props) => {
+  const reduce = useReducedMotion() === true;
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
@@ -230,7 +236,7 @@ export const ServicesHorizontalScroller = ({
     return () => mq.removeEventListener('change', update);
   }, []);
 
-  if (!isDesktop) {
+  if (!isDesktop || reduce) {
     return (
       <ServicesVerticalStack
         locale={locale}

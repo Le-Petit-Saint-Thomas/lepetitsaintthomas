@@ -7,6 +7,8 @@ import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { SecureRandom } from 'effect/crypto';
 
+import { isEmail } from '#shared/fields.ts';
+
 /** Better Auth's routes live under this path of the API's origin. */
 export const authBasePath = '/auth';
 
@@ -22,8 +24,11 @@ export const googleCallbackPath = `${authBasePath}/callback/google`;
 /** The only mail domain allowed into the backoffice. */
 export const staffDomain = 'lepetitsaintthomas.com';
 
-export const isStaffEmail = (email: string): boolean =>
-  email.toLowerCase().endsWith(`@${staffDomain}`);
+export const isStaffEmail = (email: string): boolean => {
+  const lower = email.toLowerCase();
+
+  return isEmail(lower) && lower.endsWith(`@${staffDomain}`);
+};
 
 export interface AuthSettings {
   /** The backoffice's origin: the one browser origin allowed to sign in. */
@@ -88,6 +93,27 @@ export const makeAuth = (settings: AuthSettings, database: AuthDatabase) =>
             if (!isStaffEmail(user.email) || !user.emailVerified) {
               throw new APIError('FORBIDDEN', {
                 message: 'This account is not allowed to sign in',
+              });
+            }
+
+            return { data: user };
+          },
+        },
+        update: {
+          // Never allow an existing staff account to be switched to a non-staff
+          // or unverified email address.
+          before: async (user) => {
+            await Promise.resolve();
+
+            if (user.email !== undefined && !isStaffEmail(user.email)) {
+              throw new APIError('FORBIDDEN', {
+                message: 'This account is not allowed to sign in',
+              });
+            }
+
+            if (user.emailVerified === false) {
+              throw new APIError('FORBIDDEN', {
+                message: 'This account must remain verified',
               });
             }
 

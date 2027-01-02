@@ -540,5 +540,74 @@ describe('lpst-restaurant Effect v4 server layer', () => {
     expect(
       resolveRestaurantMarkdown('/non-existent-random-123')
     ).toBeUndefined();
+
+    const enBookingMd = resolveRestaurantMarkdown('/en/booking');
+    expect(enBookingMd?.markdown).toContain(
+      'https://leclosdupetitsaintthomas.com/en/book'
+    );
+    expect(enBookingMd?.markdown).toContain(
+      'https://leclosdupetitsaintthomas.com/en)'
+    );
+
+    const enCgvMd = resolveRestaurantMarkdown('/en/cgv');
+    expect(enCgvMd?.markdown).toContain('lng=EN');
+  });
+
+  test('booking and newsletter reject oversized (>254 char) email addresses before upstream', async () => {
+    let upstreamCalls = 0;
+    const mockHttp = makeMockHttpClient(() => {
+      upstreamCalls += 1;
+
+      return Response.json({ ok: true });
+    });
+
+    const hugeEmail = `${'a'.repeat(250)}@example.com`;
+    const bookingReq = new Request(
+      'https://lepetitsaintthomas.com/api/booking',
+      {
+        body: JSON.stringify({
+          category: 'CATERING',
+          email: hugeEmail,
+          firstName: 'Claire',
+          lastName: 'Martin',
+          phone: '+33612345678',
+        }),
+        headers: { 'content-type': 'application/json' },
+        method: 'POST',
+      }
+    );
+    const newsletterReq = new Request(
+      'https://lepetitsaintthomas.com/api/newsletter',
+      {
+        body: JSON.stringify({ email: hugeEmail }),
+        headers: { 'content-type': 'application/json' },
+        method: 'POST',
+      }
+    );
+
+    const [bookingRes, newsletterRes] = await Promise.all([
+      runApiHandler(
+        {
+          defaults: RESTAURANT_DEFAULTS,
+          fallbackEnv: {},
+          httpClientLayer: mockHttp,
+          request: bookingReq,
+        },
+        submitRestaurantBooking(bookingReq)
+      ),
+      runApiHandler(
+        {
+          defaults: RESTAURANT_DEFAULTS,
+          fallbackEnv: {},
+          httpClientLayer: mockHttp,
+          request: newsletterReq,
+        },
+        submitNewsletterSubscription(newsletterReq)
+      ),
+    ]);
+
+    expect(bookingRes.status).toBe(400);
+    expect(newsletterRes.status).toBe(400);
+    expect(upstreamCalls).toBe(0);
   });
 });

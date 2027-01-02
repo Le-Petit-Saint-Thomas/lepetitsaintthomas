@@ -9,20 +9,29 @@ import type { Locale } from '@/i18n/routing';
 
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const ERROR_ALERT_ID = 'contact-form-error';
+
 const FormField = ({
   label,
   name,
   type = 'text',
   textarea = false,
   autoComplete,
+  maxLength,
   required = false,
+  invalid = false,
+  describedBy,
 }: {
   readonly label: string;
   readonly name: string;
   readonly type?: string;
   readonly textarea?: boolean;
   readonly autoComplete?: string;
+  readonly maxLength?: number;
   readonly required?: boolean;
+  readonly invalid?: boolean;
+  readonly describedBy?: string;
 }) => (
   <label className="flex flex-col gap-2">
     <span className="sr-only">{label}</span>
@@ -31,8 +40,11 @@ const FormField = ({
         name={name}
         placeholder={label}
         rows={5}
+        maxLength={maxLength}
         required={required}
-        className="border-ink/30 text-ink focus:border-ink h-[150px] resize-none border-b bg-transparent py-4 font-sans text-[16px] leading-[19.2px] transition-colors outline-none"
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? describedBy : undefined}
+        className="border-ink/30 text-ink focus:border-ink focus-visible:outline-ink h-[150px] resize-none border-b bg-transparent py-4 font-sans text-[16px] leading-[19.2px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       />
     ) : (
       <input
@@ -40,8 +52,11 @@ const FormField = ({
         type={type}
         placeholder={label}
         autoComplete={autoComplete}
+        maxLength={maxLength}
         required={required}
-        className="border-ink/30 text-ink focus:border-ink border-b bg-transparent py-4 font-sans text-[16px] leading-[19.2px] transition-colors outline-none"
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? describedBy : undefined}
+        className="border-ink/30 text-ink focus:border-ink focus-visible:outline-ink border-b bg-transparent py-4 font-sans text-[16px] leading-[19.2px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       />
     )}
   </label>
@@ -72,6 +87,9 @@ export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
   const turnstile = useTurnstile();
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -95,18 +113,41 @@ export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
       payload.turnstileToken = turnstile.token;
     }
 
-    if (
-      !payload.firstName ||
-      !payload.lastName ||
-      !payload.email ||
-      !payload.message
-    ) {
+    const missing = new Set<string>();
+
+    if (!payload.firstName) {
+      missing.add('firstName');
+    }
+
+    if (!payload.lastName) {
+      missing.add('lastName');
+    }
+
+    if (!payload.email) {
+      missing.add('email');
+    }
+
+    if (!payload.message) {
+      missing.add('message');
+    }
+
+    if (missing.size > 0) {
+      setInvalidFields(missing);
       setStatus('error');
       setErrorMessage(tf('requiredError'));
 
       return;
     }
 
+    if (!EMAIL_PATTERN.test(payload.email)) {
+      setInvalidFields(new Set(['email']));
+      setStatus('error');
+      setErrorMessage(tf('invalidEmail'));
+
+      return;
+    }
+
+    setInvalidFields(new Set());
     setStatus('submitting');
     setErrorMessage('');
 
@@ -191,12 +232,18 @@ export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
           label={tf('firstName')}
           name="firstName"
           autoComplete="given-name"
+          maxLength={100}
+          invalid={invalidFields.has('firstName')}
+          describedBy={ERROR_ALERT_ID}
           required
         />
         <FormField
           label={tf('lastName')}
           name="lastName"
           autoComplete="family-name"
+          maxLength={100}
+          invalid={invalidFields.has('lastName')}
+          describedBy={ERROR_ALERT_ID}
           required
         />
       </div>
@@ -205,6 +252,9 @@ export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
         name="email"
         type="email"
         autoComplete="email"
+        maxLength={254}
+        invalid={invalidFields.has('email')}
+        describedBy={ERROR_ALERT_ID}
         required
       />
       <FormField
@@ -212,13 +262,23 @@ export const ContactForm = ({ locale }: { readonly locale: Locale }) => {
         name="phone"
         type="tel"
         autoComplete="tel"
+        maxLength={40}
       />
-      <FormField label={tf('message')} name="message" textarea required />
+      <FormField
+        label={tf('message')}
+        name="message"
+        maxLength={5000}
+        invalid={invalidFields.has('message')}
+        describedBy={ERROR_ALERT_ID}
+        textarea
+        required
+      />
 
       {turnstile.widget}
 
       {status === 'error' && errorMessage ? (
         <p
+          id={ERROR_ALERT_ID}
           role="alert"
           aria-live="assertive"
           className="font-sans text-[14px] leading-[19.6px] font-normal tracking-[-0.04em] text-[#9b2c2c] lg:text-[16px] lg:leading-[22.4px]"
