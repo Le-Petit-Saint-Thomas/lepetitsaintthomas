@@ -374,6 +374,8 @@ const hasHandledMessage = (
     return Option.isSome(parsed) && parsed.value._tag === tag;
   });
 
+const failingAuthFetch = () => Promise.reject(new TypeError('Failed to fetch'));
+
 const makeTestLayer = (url: string, options?: SampleBackendOptions) =>
   Layer.mergeAll(
     TestHost.layer(),
@@ -2323,6 +2325,12 @@ describe('lpst-admin Effect UI application', () => {
           yield* menusPlay
             .expect(HtmlLocator.role('dialog', { name: 'Menu de navigation' }))
             .toExist();
+          yield* menusPlay.click(
+            HtmlLocator.role('button', { name: 'Fermer le menu' })
+          );
+          yield* menusPlay
+            .expect(HtmlLocator.role('dialog', { name: 'Menu de navigation' }))
+            .toBeAbsent();
         })
       ).pipe(Effect.provide(makeTestLayer('/menus')))
     );
@@ -2339,5 +2347,288 @@ describe('lpst-admin Effect UI application', () => {
         })
       ).pipe(Effect.provide(makeTestLayer('/gift-cards')))
     );
+  });
+
+  test('Cloudflare Worker serves existing /assets/* as immutable, returns 404 no-store for missing static assets, and falls back SPA routes to index shell', async () => {
+    const cloudflareStyleAssets = {
+      fetch: (req: Request) => {
+        const { pathname } = new URL(req.url);
+
+        if (pathname === '/') {
+          return Promise.resolve(
+            new Response('<!doctype html><html><body>admin</body></html>', {
+              headers: {
+                'cache-control': 'public, max-age=3600',
+                'content-type': 'text/html; charset=utf-8',
+              },
+              status: 200,
+            })
+          );
+        }
+
+        // Mimic Cloudflare auto-trailing-slash redirecting /index.html -> /
+        if (pathname === '/index.html') {
+          return Promise.resolve(
+            new Response(null, {
+              headers: { location: '/' },
+              status: 307,
+            })
+          );
+        }
+
+        if (pathname === '/assets/index-CURRENT.css') {
+          return Promise.resolve(
+            new Response('body { color: #2b2622; }', {
+              headers: { 'content-type': 'text/css; charset=utf-8' },
+              status: 200,
+            })
+          );
+        }
+
+        // Simulate Cloudflare asset-worker attaching _headers even to 404s.
+        if (pathname.startsWith('/assets/')) {
+          return Promise.resolve(
+            new Response('Not found', {
+              headers: {
+                'cache-control': 'public, max-age=31536000, immutable',
+                'content-type': 'text/plain; charset=utf-8',
+              },
+              status: 404,
+            })
+          );
+        }
+
+        return Promise.resolve(new Response('Not found', { status: 404 }));
+      },
+    };
+
+    // Existing hashed asset gets 200 + immutable caching + security headers.
+    const currentCss = await handleAdminWorkerRequest(
+      new Request(
+        'https://admin.lepetitsaintthomas.com/assets/index-CURRENT.css'
+      ),
+      { ASSETS: cloudflareStyleAssets }
+    );
+    expect(currentCss.status).toBe(200);
+    expect(currentCss.headers.get('content-type')).toContain('text/css');
+    expect(currentCss.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable'
+    );
+    expect(currentCss.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    // Missing / stale hashed CSS MUST return 404 text/plain + no-store (never 200 HTML, never immutable).
+    const staleCss = await handleAdminWorkerRequest(
+      new Request(
+        'https://admin.lepetitsaintthomas.com/assets/index-OLDHASH.css'
+      ),
+      { ASSETS: cloudflareStyleAssets }
+    );
+    expect(staleCss.status).toBe(404);
+    expect(staleCss.headers.get('content-type')).toBe(
+      'text/plain; charset=utf-8'
+    );
+    expect(staleCss.headers.get('cache-control')).toBe('no-store');
+    expect(staleCss.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(staleCss.headers.get('x-content-type-options')).toBe('nosniff');
+
+    // HEAD on missing asset returns 404 with empty body and no-store.
+    const headStaleCss = await handleAdminWorkerRequest(
+      new Request(
+        'https://admin.lepetitsaintthomas.com/assets/index-OLDHASH.css',
+        { method: 'HEAD' }
+      ),
+      { ASSETS: cloudflareStyleAssets }
+    );
+    expect(headStaleCss.status).toBe(404);
+    expect(headStaleCss.headers.get('cache-control')).toBe('no-store');
+    expect(await headStaleCss.text()).toBe('');
+
+    // Missing /logos/* and static file extensions also return 404 text/plain + no-store.
+    for (const missingPath of [
+      '/logos/missing.svg',
+      '/chunk.js',
+      '/module.mjs',
+      '/bundle.js.map',
+      '/photo.webp',
+      '/font.woff2',
+      '/manifest.json',
+      '/sitemap.xml',
+      '/notes.txt',
+    ]) {
+      const res = await handleAdminWorkerRequest(
+        new Request(`https://admin.lepetitsaintthomas.com${missingPath}`),
+        { ASSETS: cloudflareStyleAssets }
+      );
+      expect(res.status).toBe(404);
+      expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+
+    // SPA routes fall back cleanly to the HTML shell with private, no-cache, no-store.
+    for (const spaPath of ['/menus', '/gift-cards', '/menus/subpath']) {
+      const res = await handleAdminWorkerRequest(
+        new Request(`https://admin.lepetitsaintthomas.com${spaPath}`),
+        { ASSETS: cloudflareStyleAssets }
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/html');
+      expect(res.headers.get('cache-control')).toBe(
+        'private, no-cache, no-store'
+      );
+      expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(await res.text()).toContain('admin');
+    }
+
+    // Defensive guard: even if upstream ASSETS erroneously returned 200 HTML for /assets/*, convert to 404 no-store.
+    const poisonedAssets = {
+      fetch: () =>
+        Promise.resolve(
+          new Response('<!doctype html><html></html>', {
+            headers: {
+              'cache-control': 'public, max-age=31536000, immutable',
+              'content-type': 'text/html; charset=utf-8',
+            },
+            status: 200,
+          })
+        ),
+    };
+    const guarded = await handleAdminWorkerRequest(
+      new Request(
+        'https://admin.lepetitsaintthomas.com/assets/index-OLDHASH.css'
+      ),
+      { ASSETS: poisonedAssets }
+    );
+    expect(guarded.status).toBe(404);
+    expect(guarded.headers.get('content-type')).toBe(
+      'text/plain; charset=utf-8'
+    );
+    expect(guarded.headers.get('cache-control')).toBe('no-store');
+
+    // When ASSETS keys directly on /index.html (e.g. htmlHandling: 'none'), SPA fallback still serves it.
+    const indexOnlyAssets = {
+      fetch: (req: Request) => {
+        const { pathname } = new URL(req.url);
+
+        if (pathname === '/index.html') {
+          return Promise.resolve(
+            new Response('<!doctype html><html><body>shell</body></html>', {
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+              status: 200,
+            })
+          );
+        }
+
+        return Promise.resolve(new Response('Not found', { status: 404 }));
+      },
+    };
+    const spaFallback = await handleAdminWorkerRequest(
+      new Request('https://admin.lepetitsaintthomas.com/gift-cards'),
+      { ASSETS: indexOnlyAssets }
+    );
+    expect(spaFallback.status).toBe(200);
+    expect(spaFallback.headers.get('cache-control')).toBe(
+      'private, no-cache, no-store'
+    );
+    expect(await spaFallback.text()).toContain('shell');
+  });
+
+  test('makeLiveAdminBackend returns localized French errors on auth network failures instead of raw TypeError strings', async () => {
+    const noopHttpClient = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make(() => Effect.never)
+    );
+
+    const runWithFailingAuth = <A>(
+      op: (backend: AdminBackendService) => Effect.Effect<A, AdminApiError>
+    ) =>
+      Effect.runPromiseExit(
+        Effect.gen(function* run() {
+          const backend = yield* makeLiveAdminBackend(
+            'https://api.example.test',
+            { authFetch: failingAuthFetch }
+          );
+
+          return yield* op(backend);
+        }).pipe(Effect.provide(noopHttpClient))
+      );
+
+    const cases: readonly {
+      readonly expected: string;
+      readonly op: (
+        backend: AdminBackendService
+      ) => Effect.Effect<unknown, AdminApiError>;
+    }[] = [
+      {
+        expected: 'Erreur lors de la vérification de session',
+        op: (backend) => backend.getSession,
+      },
+      {
+        expected: 'Erreur lors de la connexion Google',
+        op: (backend) => backend.loginWithGoogle,
+      },
+      {
+        expected: "Erreur lors de la connexion par clé d'accès",
+        op: (backend) => backend.loginWithPasskey,
+      },
+      {
+        expected: 'Erreur lors de la déconnexion',
+        op: (backend) => backend.logout,
+      },
+      {
+        expected: "Erreur lors de l'enregistrement de la clé d'accès",
+        op: (backend) => backend.registerPasskey,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const exit = await runWithFailingAuth(testCase.op);
+
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+
+        expect(error?.message).toBe(testCase.expected);
+        expect(error?.message).not.toContain('TypeError');
+        expect(error?.message).not.toContain('Failed to fetch');
+      }
+    }
+  });
+
+  test('parsePreviewBlocks decodes named and numeric HTML entities without double-decoding or allowing obfuscated script links', () => {
+    const blocks = parsePreviewBlocks(
+      [
+        '<p>Mets &amp; vins &mdash; &quot;L&#39;été&quot; 20&nbsp;€ &#x2014; &lt;Menu&gt; &amp;lt;brut&amp;gt;</p>',
+        '<p><strong>Pain &amp; beurre</strong> et <a href="https://lepetitsaintthomas.com/?a=1&amp;b=2">Carte &amp; tarifs</a></p>',
+        '<p><a href="&#106;avascript:alert(1)">Lien bloqué</a></p>',
+      ].join('\n')
+    );
+
+    expect(blocks).toEqual([
+      {
+        kind: 'p',
+        nodes: [
+          {
+            kind: 'text',
+            text: 'Mets & vins &mdash; "L\'été" 20\u00A0€ — <Menu> &lt;brut&gt;',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        nodes: [
+          { kind: 'strong', text: 'Pain & beurre' },
+          { kind: 'text', text: ' et ' },
+          {
+            href: 'https://lepetitsaintthomas.com/?a=1&b=2',
+            kind: 'link',
+            text: 'Carte & tarifs',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        nodes: [{ kind: 'text', text: 'Lien bloqué' }],
+      },
+    ]);
   });
 });

@@ -158,27 +158,34 @@ export const BookingsView = <M>(
                 'font-barlow text-foreground/65 text-[11px] font-semibold tracking-[0.12em] uppercase'
               )
               .children('Catégorie'),
-            h.select
-              .attr('id', 'booking-category-filter')
-              .class(
-                'border-input bg-white font-barlow focus-visible:border-ring focus-visible:ring-ring/30 h-11 min-w-44 border px-3 text-sm outline-none focus-visible:ring-2'
+            h.div.class('relative').children(
+              h.select
+                .attr('id', 'booking-category-filter')
+                .class(
+                  'border-input bg-white font-barlow text-foreground hover:border-primary/60 focus-visible:border-ring focus-visible:ring-ring/30 h-11 w-full min-w-48 cursor-pointer appearance-none border pr-9 pl-3 text-sm transition-colors outline-none focus-visible:ring-2'
+                )
+                .value(options.categoryFilter)
+                .on('change', ({ value }) =>
+                  options.onChangeCategoryFilter(toCategoryFilter(value))
+                )
+                .children(
+                  h.option.attr('value', '').children('Toutes catégories'),
+                  h.option
+                    .attr('value', 'RESTAURANT')
+                    .children(CATEGORY_LABELS.RESTAURANT),
+                  h.option
+                    .attr('value', 'WINEBAR')
+                    .children(CATEGORY_LABELS.WINEBAR),
+                  h.option
+                    .attr('value', 'CATERING')
+                    .children(CATEGORY_LABELS.CATERING)
+                ),
+              AdminIcon(
+                h,
+                'chevronDown',
+                'text-foreground/45 pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 shrink-0'
               )
-              .value(options.categoryFilter)
-              .on('change', ({ value }) =>
-                options.onChangeCategoryFilter(toCategoryFilter(value))
-              )
-              .children(
-                h.option.attr('value', '').children('Toutes catégories'),
-                h.option
-                  .attr('value', 'RESTAURANT')
-                  .children(CATEGORY_LABELS.RESTAURANT),
-                h.option
-                  .attr('value', 'WINEBAR')
-                  .children(CATEGORY_LABELS.WINEBAR),
-                h.option
-                  .attr('value', 'CATERING')
-                  .children(CATEGORY_LABELS.CATERING)
-              )
+            )
           ),
           h.div.class('flex flex-col gap-1.5').children(
             h.label

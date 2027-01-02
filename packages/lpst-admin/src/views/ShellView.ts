@@ -95,56 +95,88 @@ const ComingSoonPanel = <M>(
 const SidebarContent = <M>(
   h: Html.H<M>,
   options: ShellViewOptions<M>,
-  prefix: string
+  prefix: 'desktop' | 'mobile'
 ) => {
   const property = findProperty(options.activePropertyId);
   const navDisabled = property.status !== 'live';
+  const isMobile = prefix === 'mobile';
 
   return h.div.class('bg-cream flex h-full flex-col').children(
-    h.div.class('border-border border-b px-5 py-4').children(
-      h.button
-        .attrs({ 'aria-label': 'Accueil administration', type: 'button' })
-        .class(
-          'focus-visible:ring-ring flex w-full cursor-pointer items-center justify-center focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
+    h.div
+      .class(
+        cx(
+          'border-border border-b',
+          isMobile
+            ? 'flex items-center justify-between gap-3 py-3 pr-2 pl-4'
+            : 'px-5 py-4'
         )
-        .on('click', options.onNavigateHome)
-        .children(
-          h.img
-            .attrs({
-              alt: 'Le Petit Saint Thomas',
-              height: '40',
-              src: '/logos/logo-orange.svg',
-              width: '160',
-            })
-            .class('h-6 w-auto')
-        )
-    ),
+      )
+      .children(
+        h.button
+          .attrs({ 'aria-label': 'Accueil administration', type: 'button' })
+          .class(
+            cx(
+              'focus-visible:ring-ring flex cursor-pointer items-center focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
+              isMobile
+                ? 'min-w-0 flex-1 justify-start'
+                : 'w-full justify-center'
+            )
+          )
+          .on('click', options.onNavigateHome)
+          .children(
+            h.img
+              .attrs({
+                alt: 'Le Petit Saint Thomas',
+                height: '32',
+                src: '/logos/logo-orange.svg',
+                width: '227',
+              })
+              .class(
+                isMobile ? 'h-auto max-h-6 w-auto max-w-full' : 'h-6 w-auto'
+              )
+          ),
+        isMobile &&
+          h.button
+            .attrs({ 'aria-label': 'Fermer le menu', type: 'button' })
+            .class(
+              'text-foreground/65 hover:text-primary-solid focus-visible:ring-ring inline-flex size-11 shrink-0 cursor-pointer items-center justify-center transition-colors focus-visible:ring-2 focus-visible:outline-none'
+            )
+            .on('click', options.onCloseMobileDrawer)
+            .children(AdminIcon(h, 'x', 'size-5'))
+      ),
     h.div.class('border-border border-b px-3 py-3').children(
       h.label
         .attr('for', `${prefix}-property-switcher`)
         .class('sr-only')
         .children('Établissement'),
-      h.select
-        .attr('id', `${prefix}-property-switcher`)
-        .class(
-          'border-border bg-white font-barlow text-foreground focus-visible:border-ring h-10 w-full cursor-pointer border px-3 text-sm font-medium outline-none'
-        )
-        .value(options.activePropertyId)
-        .on('change', ({ value }) =>
-          options.onSelectProperty(value === 'leclos' ? 'leclos' : 'lpst')
-        )
-        .children(
-          PROPERTIES.map((prop) =>
-            h.option
-              .key(prop.id)
-              .attr('value', prop.id)
-              .children(
-                prop.status === 'coming_soon'
-                  ? `${prop.shortName} (bientôt)`
-                  : prop.shortName
-              )
+      h.div.class('relative').children(
+        h.select
+          .attr('id', `${prefix}-property-switcher`)
+          .class(
+            'border-border bg-white font-barlow text-foreground hover:border-primary/60 focus-visible:border-ring focus-visible:ring-ring/30 h-10 w-full cursor-pointer appearance-none border pr-9 pl-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2'
           )
-        ),
+          .value(options.activePropertyId)
+          .on('change', ({ value }) =>
+            options.onSelectProperty(value === 'leclos' ? 'leclos' : 'lpst')
+          )
+          .children(
+            PROPERTIES.map((prop) =>
+              h.option
+                .key(prop.id)
+                .attr('value', prop.id)
+                .children(
+                  prop.status === 'coming_soon'
+                    ? `${prop.shortName} (bientôt)`
+                    : prop.shortName
+                )
+            )
+          ),
+        AdminIcon(
+          h,
+          'chevronDown',
+          'text-foreground/45 pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 shrink-0'
+        )
+      ),
       h.a
         .attrs({
           href: property.siteUrl,
@@ -292,16 +324,7 @@ export const ShellView = <M>(h: Html.H<M>, options: ShellViewOptions<M>) => {
           .class(
             'border-border absolute inset-y-0 left-0 w-72 max-w-[82%] border-r shadow-xl'
           )
-          .children(
-            h.button
-              .attrs({ 'aria-label': 'Fermer le menu', type: 'button' })
-              .class(
-                'text-foreground/65 hover:text-primary-solid focus-visible:ring-ring absolute top-2 right-2 z-10 inline-flex size-11 cursor-pointer items-center justify-center transition-colors focus-visible:ring-2 focus-visible:outline-none'
-              )
-              .on('click', options.onCloseMobileDrawer)
-              .children(AdminIcon(h, 'x', 'size-5')),
-            SidebarContent(h, options, 'mobile')
-          )
+          .children(SidebarContent(h, options, 'mobile'))
       ),
     h.main
       .class('min-w-0 flex-1')

@@ -11,6 +11,7 @@ import ApiStack from './api.stack.js';
 import HousingStack from './housing.stack.js';
 import RestaurantStack from './restaurant.stack.js';
 import WorkersStack, {
+  ADMIN_ASSETS_CONFIG,
   assertUnifiedStackStage,
   DEFAULT_API_URL,
   isProductionStage,
@@ -116,7 +117,16 @@ describe('Alchemy Cloudflare Workers stacks', () => {
     expect(restaurantConfigSource).toContain('session: false');
     expect(housingConfigSource).toContain('session: false');
     expect(workersStackSource).toContain("prerenderEnvironment: 'node'");
-    expect(readFileSync(adminHeaders, 'utf8')).toContain('X-Robots-Tag: noindex, nofollow');
+    const adminHeadersSource = readFileSync(adminHeaders, 'utf8');
+    expect(adminHeadersSource).toContain('X-Robots-Tag: noindex, nofollow');
+    expect(adminHeadersSource).not.toContain('immutable');
+  });
+
+  test('routes lpst-admin through Worker with notFoundHandling none so missing /assets/* never return 200 HTML or immutable 404s', () => {
+    expect(ADMIN_ASSETS_CONFIG).toEqual({
+      notFoundHandling: 'none',
+      runWorkerFirst: true,
+    });
   });
 
   test('legacy Docker and Hetzner directories have been removed completely', () => {

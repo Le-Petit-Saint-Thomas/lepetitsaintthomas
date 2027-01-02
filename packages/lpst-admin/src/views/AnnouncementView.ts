@@ -74,19 +74,64 @@ const INLINE_TAG_REGEX =
 
 const HREF_ATTR_REGEX = /\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
 
+const NAMED_HTML_ENTITIES = new Map<string, string>([
+  ['amp', '&'],
+  ['apos', "'"],
+  ['gt', '>'],
+  ['lt', '<'],
+  ['nbsp', '\u00A0'],
+  ['quot', '"'],
+]);
+
+const HTML_ENTITY_REGEX = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/giu;
+
+const decodeHtmlEntities = (raw: string): string =>
+  raw.replaceAll(
+    HTML_ENTITY_REGEX,
+    (
+      match: string,
+      dec: string | undefined,
+      hex: string | undefined,
+      named: string | undefined
+    ): string => {
+      if (named !== undefined) {
+        return NAMED_HTML_ENTITIES.get(named.toLowerCase()) ?? match;
+      }
+
+      let codePoint = Number.NaN;
+
+      if (dec !== undefined) {
+        codePoint = Number.parseInt(dec, 10);
+      } else if (hex !== undefined) {
+        codePoint = Number.parseInt(hex, 16);
+      }
+
+      if (
+        !Number.isInteger(codePoint) ||
+        codePoint <= 0 ||
+        codePoint > 0x10_ff_ff ||
+        (codePoint >= 0xd8_00 && codePoint <= 0xdf_ff)
+      ) {
+        return match;
+      }
+
+      return String.fromCodePoint(codePoint);
+    }
+  );
+
 const stripTags = (raw: string): string =>
-  raw
-    .replaceAll(/<[^>]+>/gu, ' ')
-    .replaceAll(/\s+/gu, ' ')
-    .trim();
+  decodeHtmlEntities(
+    raw.replaceAll(/<[^>]+>/gu, ' ').replaceAll(/\s+/gu, ' ')
+  ).trim();
 
 const normalizeInlineText = (raw: string): string =>
-  raw.replaceAll(/<[^>]+>/gu, ' ').replaceAll(/\s+/gu, ' ');
+  decodeHtmlEntities(raw.replaceAll(/<[^>]+>/gu, ' ').replaceAll(/\s+/gu, ' '));
 
 const extractHref = (attrs: string): string | undefined => {
   const match = HREF_ATTR_REGEX.exec(attrs);
+  const raw = match?.groups?.['dq'] ?? match?.groups?.['sq'];
 
-  return match?.groups?.['dq'] ?? match?.groups?.['sq'];
+  return raw === undefined ? undefined : decodeHtmlEntities(raw);
 };
 
 const sanitizePreviewHref = (raw: string): string | undefined => {
@@ -129,7 +174,10 @@ const parseInlineNodes = (raw: string): readonly PreviewInlineNode[] => {
     const previous = nodes.at(-1);
 
     if (previous?.kind === 'text') {
-      const merged = `${previous.text}${text}`.replaceAll(/\s+/gu, ' ');
+      const merged = `${previous.text}${text}`.replaceAll(
+        /[ \t\r\n\f\v]+/gu,
+        ' '
+      );
 
       nodes[nodes.length - 1] = { kind: 'text', text: merged };
     } else {
