@@ -13,6 +13,7 @@ import type { RestaurantSeoMetadata } from '@/config/seo';
 import { GOOGLE_SITE_VERIFICATION, SITE_NAME } from '@/config/site';
 import type { Locale } from '@/i18n/routing';
 import { formatSrcSet, getImageMeta } from '@/lib/image-manifest';
+import { MOTION_REVEAL_BOOTSTRAP_SCRIPT } from '@/lib/motion-reveal';
 import { resolveRestaurantRuntimeConfig } from '@/server/runtime';
 
 import '@/styles/globals.css';
@@ -170,6 +171,12 @@ const robotsContent = isNoIndex
         }
       </style>
     </noscript>
+
+    <script
+      is:inline
+      id="motion-reveal-failsafe"
+      set:html={MOTION_REVEAL_BOOTSTRAP_SCRIPT}
+    />
 
     <script
       is:inline

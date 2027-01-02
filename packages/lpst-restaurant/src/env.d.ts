@@ -13,6 +13,7 @@ interface ImportMeta {
 }
 
 interface Window {
+  __lpstMotionFailsafe?: number;
   __lpstScrollLock?: {
     readonly lock: () => void;
     readonly unlock: () => void;

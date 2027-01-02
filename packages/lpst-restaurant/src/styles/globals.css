@@ -239,8 +239,10 @@
   }
 }
 
-/* Scroll-driven reveal primitives (matching Framer Motion HEAD timings). */
-[data-reveal='fade-up'] {
+/* Scroll-driven reveal primitives (matching Framer Motion HEAD timings).
+   Scoped to html[data-motion-reveal] so sections remain visible if the motion
+   runtime bundle fails to load or executes after the fail-safe timeout. */
+html[data-motion-reveal] [data-reveal='fade-up'] {
   opacity: 0;
   transform: translateY(var(--reveal-y, 24px));
   transition:
@@ -249,12 +251,12 @@
     transform var(--reveal-dur, 0.9s) cubic-bezier(0.16, 1, 0.3, 1)
       var(--reveal-delay, 0s);
 }
-[data-reveal='fade-up'][data-revealed='true'] {
+html[data-motion-reveal] [data-reveal='fade-up'][data-revealed='true'] {
   opacity: 1;
   transform: translateY(0);
 }
 
-[data-reveal='blur'] {
+html[data-motion-reveal] [data-reveal='blur'] {
   opacity: 0;
   filter: blur(10px);
   transition:
@@ -263,12 +265,12 @@
     filter var(--reveal-dur, 1.2s) cubic-bezier(0.16, 1, 0.3, 1)
       var(--reveal-delay, 0s);
 }
-[data-reveal='blur'][data-revealed='true'] {
+html[data-motion-reveal] [data-reveal='blur'][data-revealed='true'] {
   opacity: 1;
   filter: blur(0px);
 }
 
-[data-reveal='blur-words'] [data-blur-word] {
+html[data-motion-reveal] [data-reveal='blur-words'] [data-blur-word] {
   opacity: 0;
   filter: blur(10px);
   transition:
@@ -277,12 +279,14 @@
     filter var(--reveal-dur, 1.2s) cubic-bezier(0.16, 1, 0.3, 1)
       var(--blur-delay, 0s);
 }
-[data-reveal='blur-words'][data-revealed='true'] [data-blur-word] {
+html[data-motion-reveal]
+  [data-reveal='blur-words'][data-revealed='true']
+  [data-blur-word] {
   opacity: 1;
   filter: blur(0px);
 }
 
-[data-reveal='stagger-fade-up'] [data-stagger-item] {
+html[data-motion-reveal] [data-reveal='stagger-fade-up'] [data-stagger-item] {
   opacity: 0;
   transform: translateY(var(--reveal-y, 16px));
   transition:
@@ -291,7 +295,9 @@
     transform var(--reveal-dur, 0.8s) cubic-bezier(0.16, 1, 0.3, 1)
       var(--stagger-delay, 0s);
 }
-[data-reveal='stagger-fade-up'][data-revealed='true'] [data-stagger-item] {
+html[data-motion-reveal]
+  [data-reveal='stagger-fade-up'][data-revealed='true']
+  [data-stagger-item] {
   opacity: 1;
   transform: translateY(0);
 }

@@ -2,6 +2,12 @@ import Lenis from 'lenis';
 import { mountMotionEngine } from 'lpst-ui/lib/motion-engine';
 import type { MotionEngineController } from 'lpst-ui/lib/motion-engine';
 
+import {
+  disarmMotionReveal,
+  markMotionRevealReady,
+  preserveMotionRevealOnSwap,
+} from '@/lib/motion-reveal';
+
 const NAV_HIDE_THRESHOLD = 140;
 const NAV_SCROLL_DELTA = 6;
 
@@ -341,10 +347,17 @@ export const installRestaurantMotionRuntime = () => {
     const abort = new AbortController();
     pageAbort = abort;
 
-    engine = mountMotionEngine({
-      align: 'center',
-      mobileFactor: 0.4,
-    });
+    try {
+      engine = mountMotionEngine({
+        align: 'center',
+        mobileFactor: 0.4,
+      });
+    } catch (error) {
+      disarmMotionReveal();
+      throw error;
+    }
+
+    markMotionRevealReady();
 
     cleanupNav = mountRestaurantNav(abort.signal);
 
@@ -445,6 +458,10 @@ export const installRestaurantMotionRuntime = () => {
     if (isBeforeSwapEvent(event)) {
       navigationKind = readNavigationKind(event);
       preserveCookieConsent(event.newDocument);
+      preserveMotionRevealOnSwap(
+        event.newDocument,
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
     } else {
       navigationKind = 'push';
     }
