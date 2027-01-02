@@ -47,6 +47,8 @@ const childBaseEnv = {
   PATH: `${bunBinDir}${path.delimiter}${process.env['PATH'] ?? ''}`,
 };
 
+const effectTsgoBin = path.join(repoRoot, 'node_modules/.bin/effect-tsgo');
+
 const checks: CheckSpec[] = [
   {
     budgetSeconds: 1,
@@ -59,8 +61,14 @@ const checks: CheckSpec[] = [
     name: 'no-suppressions',
   },
   {
-    budgetSeconds: 5,
-    command: [process.execPath, 'run', 'lint'],
+    // Cold 4-vCPU CI runners take ~5s across 280 type-aware linted files (753 rules).
+    budgetSeconds: process.env['CI'] === 'true' ? 8 : 5,
+    command: [
+      existsSync(effectTsgoBin) ? effectTsgoBin : 'effect-tsgo',
+      '--tsrs-lint',
+      'oxlint',
+      '--deny-warnings',
+    ],
     name: 'lint (effect-tsgo oxlint)',
   },
   {
