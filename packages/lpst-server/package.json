@@ -19,10 +19,10 @@
     "@better-auth/drizzle-adapter": "1.7.29",
     "@better-auth/passkey": "1.7.29",
     "@distilled.cloud/gcp": "1.0.0-rc.24",
-    "@effect/sql-d1": "4.2.1",
+    "@effect/sql-d1": "4.2.3",
     "better-auth": "1.7.29",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.2.1",
+    "effect": "4.2.3",
     "lpst-emails": "workspace:*",
     "validator": "13.15.35"
   },
